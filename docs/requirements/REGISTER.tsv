@@ -1472,73 +1472,73 @@ D12-01-08	Investigate observed issues / Review the latest actual application scr
 D12-01-09	Investigate observed issues / Review the latest actual application screenshots and investigate	Narrow-window layout behavior.	partial	MR-6U	prototypes/gpui-client/app/src/ui/shell.rs		seen at 700 and 960 px for the community; other screens open
 D12-01-10	Investigate observed issues / Review the latest actual application screenshots and investigate	Magenta screenshot backgrounds: determine whether these are screenshot-composition artifacts or actual rendering defects.	implemented	MR-6U	docs/visual/README.md		from the script that lays pictures side by side
 D12-01-11	Investigate observed issues	Fix confirmed defects. Do not remove legitimate recovery warnings merely to improve appearance.	rule	MR-6U			
-D12-02-01	Strengthen Bridge's original identity	The current interface remains visually similar to Discord.	unchecked	MR-6U			
-D12-02-02	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	Distinctive community navigation.	unchecked	MR-6U			
-D12-02-03	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	Original iconography.	unchecked	MR-6U			
-D12-02-04	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	Consistent brand colors.	unchecked	MR-6U			
-D12-02-05	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	More recognizable default avatars.	unchecked	MR-6U			
-D12-02-06	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	Refined profile cards.	unchecked	MR-6U			
-D12-02-07	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	Distinctive module navigation.	unchecked	MR-6U			
-D12-02-08	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	Improved visual hierarchy.	unchecked	MR-6U			
-D12-02-09	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	Consistent spacing and typography.	unchecked	MR-6U			
-D12-02-10	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	Original interaction patterns where they improve usability.	unchecked	MR-6U			
-D12-02-11	Strengthen Bridge's original identity	Do not sacrifice familiar navigation simply to appear different.	unchecked	MR-6U			
-D12-02-12	Strengthen Bridge's original identity	Preserve the existing Original Bridge layout as a selectable preset.	unchecked	MR-6U			
-D12-03-01	Extend the design across the entire product	Do not spend excessive development time repeatedly polishing only the messaging screen.	unchecked	MR-6U MR-7			
-D12-03-02	Extend the design across the entire product / Apply the same design quality to	Bridge Core.	unchecked	MR-6U MR-7			
-D12-03-03	Extend the design across the entire product / Apply the same design quality to	Direct messages and group conversations.	unchecked	MR-6U MR-7			
-D12-03-04	Extend the design across the entire product / Apply the same design quality to	Bridge World.	unchecked	MR-6U MR-7			
-D12-03-05	Extend the design across the entire product / Apply the same design quality to	Bridge Play and all ten approved games.	unchecked	MR-6U MR-7			
-D12-03-06	Extend the design across the entire product / Apply the same design quality to	Bridge Workspace.	unchecked	MR-6U MR-7			
-D12-03-07	Extend the design across the entire product / Apply the same design quality to	Bridge Knowledge.	unchecked	MR-6U MR-7			
-D12-03-08	Extend the design across the entire product / Apply the same design quality to	Bridge Intelligence.	unchecked	MR-6U MR-7			
-D12-03-09	Extend the design across the entire product / Apply the same design quality to	Bridge Discover.	unchecked	MR-6U MR-7			
-D12-03-10	Extend the design across the entire product / Apply the same design quality to	Bridge Automation.	unchecked	MR-6U MR-7			
-D12-03-11	Extend the design across the entire product / Apply the same design quality to	Bridge Spaces.	unchecked	MR-6U MR-7			
-D12-03-12	Extend the design across the entire product / Apply the same design quality to	Bridge Continuity.	unchecked	MR-6U MR-7			
-D12-03-13	Extend the design across the entire product / Apply the same design quality to	Bridge Studio.	unchecked	MR-6U MR-7			
-D12-03-14	Extend the design across the entire product / Apply the same design quality to	Bridge Connect.	unchecked	MR-6U MR-7			
-D12-03-15	Extend the design across the entire product / Apply the same design quality to	Bridge Creator.	unchecked	MR-6U MR-7			
-D12-03-16	Extend the design across the entire product / Apply the same design quality to	Bridge Media.	unchecked	MR-6U MR-7			
-D12-03-17	Extend the design across the entire product / Apply the same design quality to	Bridge Identity.	unchecked	MR-6U MR-7			
-D12-03-18	Extend the design across the entire product / Apply the same design quality to	Bridge Digital Wellbeing.	unchecked	MR-6U MR-7			
-D12-03-19	Extend the design across the entire product / Apply the same design quality to	Bridge Labs.	unchecked	MR-6U MR-7			
-D12-03-20	Extend the design across the entire product / Apply the same design quality to	Marketplace.	unchecked	MR-6U MR-7			
-D12-03-21	Extend the design across the entire product / Apply the same design quality to	Appearance Studio.	unchecked	MR-6U MR-7			
-D12-03-22	Extend the design across the entire product / Apply the same design quality to	Control Center.	unchecked	MR-6U MR-7			
-D12-03-23	Extend the design across the entire product / Apply the same design quality to	Administration.	unchecked	MR-6U MR-7			
-D12-03-24	Extend the design across the entire product / Apply the same design quality to	Moderation and appeals.	unchecked	MR-P7-09			
-D12-03-25	Extend the design across the entire product / Apply the same design quality to	Voice calls.	unchecked	MR-6U MR-7			
-D12-03-26	Extend the design across the entire product / Apply the same design quality to	Video calls.	unchecked	MR-6U MR-7			
-D12-03-27	Extend the design across the entire product / Apply the same design quality to	Screen sharing.	unchecked	MR-6U MR-7			
-D12-03-28	Extend the design across the entire product / Apply the same design quality to	Login, registration and onboarding.	unchecked	MR-6U MR-7			
-D12-03-29	Extend the design across the entire product	Preserve every existing feature and previously approved requirement.	unchecked	MR-6U MR-7			
+D12-02-01	Strengthen Bridge's original identity	The current interface remains visually similar to Discord.	context	MR-6U			
+D12-02-02	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	Distinctive community navigation.	partial	MR-6U	prototypes/gpui-client/app/src/ui/modules.rs		Hub, Space and Flow naming and a module rail exist; community navigation is still three columns.
+D12-02-03	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	Original iconography.	partial	MR-6U	prototypes/gpui-client/app/src/icons.rs		The desktop client draws its own icons; the web client uses common shapes.
+D12-02-04	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	Consistent brand colors.	tested	MR-6U	client/brand/bridge-mark.svg docs/BRAND.md	scripts/brand/brand.test.mjs	One brand palette checked by check:brand on every platform.
+D12-02-05	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	More recognizable default avatars.	partial	MR-6U	client/js/core/avatar-color.ts		Initials on a colour chosen per person, always readable; no new avatar design.
+D12-02-06	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	Refined profile cards.	partial	MR-6U	client/js/core/MemberProfilePopover.svelte		Not redesigned in this package.
+D12-02-07	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	Distinctive module navigation.	partial	MR-6U	prototypes/gpui-client/app/src/ui/modules.rs		The desktop module rail; the web client opens modules from the toolbar.
+D12-02-08	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	Improved visual hierarchy.	partial	MR-6U	client/css/tokens.css	client/tests/text-size.test.ts	Type scale and toolbar groups improved.
+D12-02-09	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	Consistent spacing and typography.	partial	MR-6U	client/css/tokens.css	client/tests/design-system-tokens.test.ts	Shared tokens; not every surface uses them yet.
+D12-02-10	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	Original interaction patterns where they improve usability.	partial	MR-6U	prototypes/gpui-client/app/src/ui/studio.rs		The Appearance Studio beside the conversation; few other new patterns.
+D12-02-11	Strengthen Bridge's original identity	Do not sacrifice familiar navigation simply to appear different.	rule	MR-6U	client/css/tokens.css		
+D12-02-12	Strengthen Bridge's original identity	Preserve the existing Original Bridge layout as a selectable preset.	tested	MR-6U	prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/appearance.rs	The original layout is a preset of the desktop studio, held to the pixel by a test.
+D12-03-01	Extend the design across the entire product	Do not spend excessive development time repeatedly polishing only the messaging screen.	rule	MR-6U MR-7	client/css/tokens.css		
+D12-03-02	Extend the design across the entire product / Apply the same design quality to	Bridge Core.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Bridge Core follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-03	Extend the design across the entire product / Apply the same design quality to	Direct messages and group conversations.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Direct messages and groups follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-04	Extend the design across the entire product / Apply the same design quality to	Bridge World.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Bridge World follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-05	Extend the design across the entire product / Apply the same design quality to	Bridge Play and all ten approved games.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Bridge Play follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-06	Extend the design across the entire product / Apply the same design quality to	Bridge Workspace.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Workspace follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-07	Extend the design across the entire product / Apply the same design quality to	Bridge Knowledge.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Knowledge follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-08	Extend the design across the entire product / Apply the same design quality to	Bridge Intelligence.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Intelligence follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-09	Extend the design across the entire product / Apply the same design quality to	Bridge Discover.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Discover follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-10	Extend the design across the entire product / Apply the same design quality to	Bridge Automation.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Automation follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-11	Extend the design across the entire product / Apply the same design quality to	Bridge Spaces.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Spaces follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-12	Extend the design across the entire product / Apply the same design quality to	Bridge Continuity.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Continuity follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-13	Extend the design across the entire product / Apply the same design quality to	Bridge Studio.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Studio follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-14	Extend the design across the entire product / Apply the same design quality to	Bridge Connect.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Connect follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-15	Extend the design across the entire product / Apply the same design quality to	Bridge Creator.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Creator follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-16	Extend the design across the entire product / Apply the same design quality to	Bridge Media.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Media follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-17	Extend the design across the entire product / Apply the same design quality to	Bridge Identity.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Identity follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-18	Extend the design across the entire product / Apply the same design quality to	Bridge Digital Wellbeing.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Digital Wellbeing follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-19	Extend the design across the entire product / Apply the same design quality to	Bridge Labs.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Labs follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-20	Extend the design across the entire product / Apply the same design quality to	Marketplace.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Marketplace follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-21	Extend the design across the entire product / Apply the same design quality to	Appearance Studio.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Appearance Studio follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-22	Extend the design across the entire product / Apply the same design quality to	Control Center.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Control Center follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-23	Extend the design across the entire product / Apply the same design quality to	Administration.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Administration follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-24	Extend the design across the entire product / Apply the same design quality to	Moderation and appeals.	partial	MR-P7-09	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Moderation and appeals follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-25	Extend the design across the entire product / Apply the same design quality to	Voice calls.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Voice calls follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-26	Extend the design across the entire product / Apply the same design quality to	Video calls.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Video calls follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-27	Extend the design across the entire product / Apply the same design quality to	Screen sharing.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Screen sharing follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-28	Extend the design across the entire product / Apply the same design quality to	Login, registration and onboarding.	partial	MR-6U MR-7	client/css/tokens.css prototypes/gpui-client/app/src/ui/modules.rs		Login, registration and onboarding follows the shared tokens, theme and text size; a review of its own design has not been done.
+D12-03-29	Extend the design across the entire product	Preserve every existing feature and previously approved requirement.	rule	MR-6U MR-7	client/css/tokens.css		
 D12-04-01	Unified module navigation	Design a coherent navigation system that makes all Bridge modules easy to discover without overcrowding the interface.	live	MR-6U MR-7	prototypes/gpui-client/app/src/ui/modules.rs	prototypes/gpui-client/app/src/ui/modules.rs	13 modules that exist natively; missing ones are not shown
 D12-04-02	Unified module navigation / Support	Configurable module navigation.	tested	MR-6U MR-7	prototypes/gpui-client/app/src/ui/modules.rs	prototypes/gpui-client/app/src/ui/modules.rs	
 D12-04-03	Unified module navigation / Support	Favorite modules.	tested	MR-6U MR-7	prototypes/gpui-client/app/src/ui/modules.rs	prototypes/gpui-client/app/src/ui/modules.rs	
 D12-04-04	Unified module navigation / Support	Recently used modules.	implemented	MR-6U MR-7	prototypes/gpui-client/app/src/ui/modules.rs		
-D12-04-05	Unified module navigation / Support	Context-sensitive actions.	unchecked	MR-6U MR-7			
+D12-04-05	Unified module navigation / Support	Context-sensitive actions.	partial	MR-6U MR-7	prototypes/gpui-client/app/src/ui/menu.rs		Context menus exist; actions do not change with the module everywhere.
 D12-04-06	Unified module navigation / Support	Command palette integration.	implemented	MR-6U MR-7	prototypes/gpui-client/app/src/ui/menu.rs		
 D12-04-07	Unified module navigation / Support	Keyboard shortcuts.	partial	MR-6U MR-7	prototypes/gpui-client/app/src/ui.rs		one shortcut for the list, none for each module
-D12-04-08	Unified module navigation / Support	Collapsible navigation.	unchecked	MR-6U MR-7			
+D12-04-08	Unified module navigation / Support	Collapsible navigation.	partial	MR-6U MR-7	prototypes/gpui-client/app/src/ui/modules.rs		The web client has a focus layout; the module rail does not fold.
 D12-04-09	Unified module navigation / Support	User-defined module ordering.	tested	MR-6U MR-7	prototypes/gpui-client/app/src/ui/modules.rs	prototypes/gpui-client/app/src/ui/modules.rs	
-D12-04-10	Unified module navigation / Support	Space-specific navigation.	unchecked	MR-6U MR-7			
-D12-04-11	Unified module navigation / Support	Responsive layouts.	unchecked	MR-6U MR-7			
-D12-04-12	Unified module navigation	Inactive modules must not consume unnecessary CPU, RAM or GPU resources.	unchecked	MR-6U MR-7			
-D12-05-01	Improve voice and video interfaces / Develop polished, accessible interfaces for	Individual and group calls.	unchecked	MR-6U MR-P8			
+D12-04-10	Unified module navigation / Support	Space-specific navigation.	partial	MR-6U MR-7	prototypes/gpui-client/app/src/ui/modules.rs		Navigation is the same in every space.
+D12-04-11	Unified module navigation / Support	Responsive layouts.	tested	MR-6U MR-7	client/css/modules/responsive-fixes.css	e2e/tests/cross-browser-narrow.spec.ts	
+D12-04-12	Unified module navigation	Inactive modules must not consume unnecessary CPU, RAM or GPU resources.	partial	MR-6U MR-7	prototypes/gpui-client/app/src/ui/modules.rs	prototypes/gpui-client/app/src/ui/vitals.rs	Measurements run only while someone looks; other modules are not shown to stop work when hidden.
+D12-05-01	Improve voice and video interfaces / Develop polished, accessible interfaces for	Individual and group calls.	partial	MR-6U MR-P8	prototypes/gpui-client/app/src/ui/room.rs		Desktop call room with participants; not redesigned.
 D12-05-02	Improve voice and video interfaces / Develop polished, accessible interfaces for	Voice channels.	live	MR-6U MR-P8	prototypes/gpui-client/app/src/ui/shell.rs	prototypes/gpui-client/app/tests/state_tests.rs	
 D12-05-03	Improve voice and video interfaces / Develop polished, accessible interfaces for	Video grids.	live	MR-6U MR-P8	prototypes/gpui-client/app/src/video/mod.rs	prototypes/gpui-client/app/src/video/mod.rs	test pictures through the SFU, no real camera
 D12-05-04	Improve voice and video interfaces / Develop polished, accessible interfaces for	Active speaker indicators.	live	MR-6U MR-P8	prototypes/gpui-client/app/src/voice.rs	prototypes/gpui-client/app/src/voice.rs	from the sound that arrives
-D12-05-05	Improve voice and video interfaces / Develop polished, accessible interfaces for	Screen-sharing previews.	unchecked	MR-6U MR-P8			
-D12-05-06	Improve voice and video interfaces / Develop polished, accessible interfaces for	Participant controls.	unchecked	MR-6U MR-P8			
-D12-05-07	Improve voice and video interfaces / Develop polished, accessible interfaces for	Microphone and camera settings.	unchecked	MR-6U MR-P8			
-D12-05-08	Improve voice and video interfaces / Develop polished, accessible interfaces for	Connection quality.	unchecked	MR-6U MR-P8			
-D12-05-09	Improve voice and video interfaces / Develop polished, accessible interfaces for	Reconnection.	unchecked	MR-6U MR-P8			
-D12-05-10	Improve voice and video interfaces / Develop polished, accessible interfaces for	Audio device selection.	unchecked	MR-6U MR-P8			
-D12-05-11	Improve voice and video interfaces / Develop polished, accessible interfaces for	Stream quality.	unchecked	MR-6U MR-P8			
-D12-05-12	Improve voice and video interfaces / Develop polished, accessible interfaces for	Picture-in-picture where supported.	unchecked	MR-6U MR-P8			
-D12-05-13	Improve voice and video interfaces	Preserve all media security requirements, existing acceptance thresholds and feature gates.	unchecked	MR-6U MR-P8			
-D12-05-14	Improve voice and video interfaces	MEDIA-11 remains open. Controller Pass remains disabled by default.	unchecked	MR-6U MR-P8			
+D12-05-05	Improve voice and video interfaces / Develop polished, accessible interfaces for	Screen-sharing previews.	partial	MR-6U MR-P8	prototypes/gpui-client/app/src/ui/share.rs		A picker with previews of screens and windows exists.
+D12-05-06	Improve voice and video interfaces / Develop polished, accessible interfaces for	Participant controls.	partial	MR-6U MR-P8	prototypes/gpui-client/app/src/ui/room.rs		Mute, camera and leave controls exist.
+D12-05-07	Improve voice and video interfaces / Develop polished, accessible interfaces for	Microphone and camera settings.	partial	MR-6U MR-P8	prototypes/gpui-client/app/src/ui/room.rs		Device lists in the room.
+D12-05-08	Improve voice and video interfaces / Develop polished, accessible interfaces for	Connection quality.	live	MR-6U MR-P8	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	Connection and media lines in the Control Center.
+D12-05-09	Improve voice and video interfaces / Develop polished, accessible interfaces for	Reconnection.	partial	MR-6U MR-P8	prototypes/gpui-client/app/src/voice.rs		The call reconnects by itself; the interface for it was not redesigned.
+D12-05-10	Improve voice and video interfaces / Develop polished, accessible interfaces for	Audio device selection.	partial	MR-6U MR-P8	prototypes/gpui-client/app/src/ui/room.rs		Input and output device lists.
+D12-05-11	Improve voice and video interfaces / Develop polished, accessible interfaces for	Stream quality.	live	MR-6U MR-P8	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	Each stream is described by what changed between two looks.
+D12-05-12	Improve voice and video interfaces / Develop polished, accessible interfaces for	Picture-in-picture where supported.	none	MR-6U MR-P8			No picture-in-picture yet.
+D12-05-13	Improve voice and video interfaces	Preserve all media security requirements, existing acceptance thresholds and feature gates.	rule	MR-6U MR-P8	docs/quality/floors.json		
+D12-05-14	Improve voice and video interfaces	MEDIA-11 remains open. Controller Pass remains disabled by default.	rule	MR-6U MR-P8	docs/MEDIA_RELIABILITY.md		
 D12-06-01	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Performance.	live	MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	
 D12-06-02	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	CPU, RAM, GPU and VRAM.	partial	MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	no load of the graphics card
 D12-06-03	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	FPS and frame timing.	live	MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	
@@ -1546,63 +1546,63 @@ D12-06-04	Improve Control Center / Develop a coherent dashboard with clearly org
 D12-06-05	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Voice and video quality.	partial	MR-9-05	prototypes/gpui-client/app/src/ui/vitals.rs		lost packets only
 D12-06-06	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Battery and thermal conditions.	implemented	MR-9	prototypes/gpui-client/app/src/ui/vitals.rs prototypes/gpui-client/shell/src/heat.rs	prototypes/gpui-client/shell/src/heat.rs	heat on macOS only
 D12-06-07	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Running modules.	live	MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	
-D12-06-08	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Storage and cache management.	unchecked	MR-9			
-D12-06-09	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Account security.	unchecked	MR-9			
-D12-06-10	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Trusted devices.	unchecked	MR-9			
-D12-06-11	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Active sessions.	unchecked	MR-9			
-D12-06-12	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Encryption.	unchecked	MR-9			
-D12-06-13	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Privacy.	unchecked	MR-9			
-D12-06-14	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Recovery.	unchecked	MR-9			
-D12-06-15	Improve Control Center	Use lightweight visualizations where they provide meaningful information.	unchecked	MR-9			
+D12-06-08	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Storage and cache management.	tested	MR-9	prototypes/gpui-client/app/src/ui/center.rs	prototypes/gpui-client/app/src/ui/center.rs	What is kept, how much, and a way to clear it.
+D12-06-09	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Account security.	tested	MR-9	prototypes/gpui-client/app/src/ui/center.rs	prototypes/gpui-client/app/src/ui/center.rs	Two-step sign-in and its backup codes, the e-mail address.
+D12-06-10	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Trusted devices.	partial	MR-9	prototypes/gpui-client/app/src/ui/center.rs		Devices are counted as sessions; there is no list of trusted devices.
+D12-06-11	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Active sessions.	tested	MR-9	prototypes/gpui-client/app/src/ui/center.rs	prototypes/gpui-client/app/src/ui/center.rs	Number of sessions, with a way to the security panel.
+D12-06-12	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Encryption.	tested	MR-9	prototypes/gpui-client/app/src/ui/center.rs	prototypes/gpui-client/app/src/ui/center.rs	Whether the encryption keys are ready.
+D12-06-13	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Privacy.	tested	MR-9	prototypes/gpui-client/app/src/ui/center.rs	prototypes/gpui-client/app/src/ui/center.rs	Who may write, what notices say, and moving data.
+D12-06-14	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Recovery.	partial	MR-9	prototypes/gpui-client/app/src/ui/center.rs		Backup codes left are shown; there is no recovery section.
+D12-06-15	Improve Control Center	Use lightweight visualizations where they provide meaningful information.	live	MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	Small graphs only while someone looks.
 D12-06-16	Improve Control Center	Clearly distinguish measured, estimated and unavailable metrics.	implemented	MR-9	prototypes/gpui-client/app/src/ui/vitals.rs		
 D12-06-17	Improve Control Center	Do not continuously collect expensive metrics when the dashboard is closed.	tested	MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	
-D12-07-01	Comprehensive visual testing / Test every relevant interface across	All ten approved themes.	unchecked	MR-6U MR-14R			
-D12-07-02	Comprehensive visual testing / Test every relevant interface across	All approved layouts.	unchecked	MR-6U MR-14R			
-D12-07-03	Comprehensive visual testing / Test every relevant interface across	All six message styles.	unchecked	MR-6U MR-14R			
-D12-07-04	Comprehensive visual testing / Test every relevant interface across	Narrow and wide windows.	unchecked	MR-6U MR-14R			
-D12-07-05	Comprehensive visual testing / Test every relevant interface across	High-DPI displays.	unchecked	MR-6U MR-14R			
-D12-07-06	Comprehensive visual testing / Test every relevant interface across	Different font sizes.	unchecked	MR-6U MR-14R			
-D12-07-07	Comprehensive visual testing / Test every relevant interface across	Different interface densities.	unchecked	MR-6U MR-14R			
-D12-07-08	Comprehensive visual testing / Test every relevant interface across	Long usernames.	unchecked	MR-6U MR-14R			
-D12-07-09	Comprehensive visual testing / Test every relevant interface across	Long channel names.	unchecked	MR-6U MR-14R			
-D12-07-10	Comprehensive visual testing / Test every relevant interface across	Large communities.	unchecked	MR-6U MR-14R			
-D12-07-11	Comprehensive visual testing / Test every relevant interface across	Long conversations.	unchecked	MR-6U MR-14R			
-D12-07-12	Comprehensive visual testing / Test every relevant interface across	Multilingual content.	unchecked	MR-6U MR-14R			
-D12-07-13	Comprehensive visual testing / Test every relevant interface across	RTL layouts.	unchecked	MR-6U MR-14R			
-D12-07-14	Comprehensive visual testing / Test every relevant interface across	Empty states.	unchecked	MR-6U MR-14R			
-D12-07-15	Comprehensive visual testing / Test every relevant interface across	Loading states.	unchecked	MR-6U MR-14R			
-D12-07-16	Comprehensive visual testing / Test every relevant interface across	Error states.	unchecked	MR-6U MR-14R			
-D12-07-17	Comprehensive visual testing / Test every relevant interface across	Offline states.	unchecked	MR-6U MR-14R			
-D12-07-18	Comprehensive visual testing / Test every relevant interface across	Reconnection states.	unchecked	MR-6U MR-14R			
-D12-07-19	Comprehensive visual testing / Test every relevant interface across	Storage failure states.	unchecked	MR-6U MR-14R			
-D12-07-20	Comprehensive visual testing / Test every relevant interface across	Accessibility configurations.	unchecked	MR-6U MR-14R			
-D12-07-21	Comprehensive visual testing	Capture actual screenshots and maintain reproducible visual regression evidence.	unchecked	MR-6U MR-14R			
-D12-07-22	Comprehensive visual testing	Do not confuse mockups or simulated states with verified live functionality.	unchecked	MR-6U MR-14R			
-D12-08-01	Preserve performance and architecture	Rust + GPUI remains the primary native desktop architecture.	unchecked	MR-3D MR-8			
-D12-08-02	Preserve performance and architecture	Do not introduce new Electron functionality or unnecessary WebViews.	unchecked	MR-3D MR-8			
-D12-08-03	Preserve performance and architecture / Preserve	Idle RAM below 100 MB.	unchecked	MR-3D MR-8			
-D12-08-04	Preserve performance and architecture / Preserve	Idle CPU below 0.5%.	unchecked	MR-3D MR-8			
-D12-08-05	Preserve performance and architecture / Preserve	Cold startup below one second.	unchecked	MR-8-03			
-D12-08-06	Preserve performance and architecture / Preserve	Local search below 50 ms.	unchecked	MR-3D MR-8			
-D12-08-07	Preserve performance and architecture / Preserve	Efficient frame presentation.	unchecked	MR-3D MR-8			
-D12-08-08	Preserve performance and architecture / Preserve	Adaptive refresh rates up to 480 Hz and higher where supported.	unchecked	MR-3D MR-8			
-D12-08-09	Preserve performance and architecture / Preserve	Zero unnecessary idle rendering.	unchecked	MR-3D MR-8			
-D12-08-10	Preserve performance and architecture / Preserve	Smooth operation on 4 GB RAM systems.	unchecked	MR-3D MR-8			
-D12-08-11	Preserve performance and architecture	Preserve existing Windows and macOS performance improvements.	unchecked	MR-3D MR-8			
-D12-08-12	Preserve performance and architecture	Measure before-and-after performance using equivalent workloads.	unchecked	MR-3D MR-8			
-D12-08-13	Preserve performance and architecture	Reject decorative effects that introduce unjustified resource consumption.	unchecked	MR-3D MR-8			
-D12-09-01	Accessibility and interaction quality	Verify keyboard navigation, focus indicators, screen readers, contrast, font scaling, reduced motion and high-contrast themes.	unchecked	MR-13			
-D12-09-02	Accessibility and interaction quality	Check all hover, pressed, selected, disabled, loading and error states.	unchecked	MR-13			
-D12-09-03	Accessibility and interaction quality	Never allow visual customization to hide security warnings, encryption indicators or emergency controls.	unchecked	MR-13			
-D12-10-01	Continue development	Save this supplementary directive in the existing master requirements documents.	unchecked	MR-6U MR-14R			
-D12-10-02	Continue development	Integrate it into the current roadmap without replacing previous directives.	unchecked	MR-6U MR-14R			
-D12-10-03	Continue development	Do not restart completed work.	unchecked	MR-6U MR-14R			
-D12-10-04	Continue development	Do not create competing development branches.	unchecked	MR-6U MR-14R			
-D12-10-05	Continue development	Do not pause security, E2EE, reliability, native parity or other approved development work.	unchecked	MR-6U MR-14R			
-D12-10-06	Continue development	Fix confirmed issues and continue in substantial development batches.	unchecked	MR-6U MR-14R			
-D12-10-07	Continue development	Do not repeatedly request routine approval.	unchecked	MR-6U MR-14R			
-D12-10-08	Continue development	Report actual implementation changes, before-and-after screenshots, performance measurements, test results, CI status and remaining issues in Turkish.	unchecked	MR-6U MR-14R			
-D12-10-09	Continue development	The objective is to make Bridge a visually distinctive, premium, accessible, highly customizable and exceptionally lightweight social operating platform, with consistent quality across every approved module.	unchecked	MR-6U MR-14R			
+D12-07-01	Comprehensive visual testing / Test every relevant interface across	All ten approved themes.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		All ten themes are in the desktop studio; CI compares dark, light and AMOLED in the web client only.
+D12-07-02	Comprehensive visual testing / Test every relevant interface across	All approved layouts.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		Arrangements are held by desktop tests; not every interface is pictured with each.
+D12-07-03	Comprehensive visual testing / Test every relevant interface across	All six message styles.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		Six styles in the desktop studio; not pictured in CI.
+D12-07-04	Comprehensive visual testing / Test every relevant interface across	Narrow and wide windows.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		Narrow windows in three browser engines.
+D12-07-05	Comprehensive visual testing / Test every relevant interface across	High-DPI displays.	physical	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		Needs a high-DPI display.
+D12-07-06	Comprehensive visual testing / Test every relevant interface across	Different font sizes.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		Text size is tested for its scale; interfaces are not pictured at each size.
+D12-07-07	Comprehensive visual testing / Test every relevant interface across	Different interface densities.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		Two densities; not pictured in CI.
+D12-07-08	Comprehensive visual testing / Test every relevant interface across	Long usernames.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		Not pictured with long names yet.
+D12-07-09	Comprehensive visual testing / Test every relevant interface across	Long channel names.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		Not pictured with long names yet.
+D12-07-10	Comprehensive visual testing / Test every relevant interface across	Large communities.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		The member list is tested with 161 members.
+D12-07-11	Comprehensive visual testing / Test every relevant interface across	Long conversations.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		Message history paging is tested end to end.
+D12-07-12	Comprehensive visual testing / Test every relevant interface across	Multilingual content.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		Ten languages are checked for missing keys; not pictured in each.
+D12-07-13	Comprehensive visual testing / Test every relevant interface across	RTL layouts.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		There is an RTL stylesheet; not pictured.
+D12-07-14	Comprehensive visual testing / Test every relevant interface across	Empty states.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		Empty states are tested in components.
+D12-07-15	Comprehensive visual testing / Test every relevant interface across	Loading states.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		Loading states are tested in components.
+D12-07-16	Comprehensive visual testing / Test every relevant interface across	Error states.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		Error states are tested in components.
+D12-07-17	Comprehensive visual testing / Test every relevant interface across	Offline states.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		Offline sending and reload are tested end to end.
+D12-07-18	Comprehensive visual testing / Test every relevant interface across	Reconnection states.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		Reconnection is tested in the browser and on Android.
+D12-07-19	Comprehensive visual testing / Test every relevant interface across	Storage failure states.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		Storage failures are shown in the desktop client (keeping.rs).
+D12-07-20	Comprehensive visual testing / Test every relevant interface across	Accessibility configurations.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		axe runs on the flows; not with every setting.
+D12-07-21	Comprehensive visual testing	Capture actual screenshots and maintain reproducible visual regression evidence.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts	e2e/tests/visual-review.spec.ts	Screenshots are taken in the visual project; only rhythm and themes are asserted.
+D12-07-22	Comprehensive visual testing	Do not confuse mockups or simulated states with verified live functionality.	rule	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		
+D12-08-01	Preserve performance and architecture	Rust + GPUI remains the primary native desktop architecture.	rule	MR-3D MR-8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md		
+D12-08-02	Preserve performance and architecture	Do not introduce new Electron functionality or unnecessary WebViews.	rule	MR-3D MR-8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md		
+D12-08-03	Preserve performance and architecture / Preserve	Idle RAM below 100 MB.	live	MR-3D MR-8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md	prototypes/gpui-client/scripts/measure-macos.mjs	45 to 65 MB at rest on macOS.
+D12-08-04	Preserve performance and architecture / Preserve	Idle CPU below 0.5%.	live	MR-3D MR-8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md	prototypes/gpui-client/scripts/measure-macos.mjs	0.10 to 0.13 % of one core at rest.
+D12-08-05	Preserve performance and architecture / Preserve	Cold startup below one second.	partial	MR-8-03	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md		Warm start under a second; the coldest start measured was 1.9 s.
+D12-08-06	Preserve performance and architecture / Preserve	Local search below 50 ms.	partial	MR-3D MR-8	prototypes/gpui-client/app/src/search		Local search exists; its time was not measured against 50 ms.
+D12-08-07	Preserve performance and architecture / Preserve	Efficient frame presentation.	partial	MR-3D MR-8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md		Not measured on real hardware.
+D12-08-08	Preserve performance and architecture / Preserve	Adaptive refresh rates up to 480 Hz and higher where supported.	partial	MR-3D MR-8	prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/appearance.rs	Seen at 144 Hz; faster screens not available.
+D12-08-09	Preserve performance and architecture / Preserve	Zero unnecessary idle rendering.	live	MR-3D MR-8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md	prototypes/gpui-client/scripts/measure-macos.mjs	
+D12-08-10	Preserve performance and architecture / Preserve	Smooth operation on 4 GB RAM systems.	physical	MR-3D MR-8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md		Needs a 4 GB machine.
+D12-08-11	Preserve performance and architecture	Preserve existing Windows and macOS performance improvements.	rule	MR-3D MR-8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md		
+D12-08-12	Preserve performance and architecture	Measure before-and-after performance using equivalent workloads.	partial	MR-3D MR-8	scripts/bench/compare.mjs	scripts/bench/bench.test.mjs	Tooling exists; the redesign was not measured.
+D12-08-13	Preserve performance and architecture	Reject decorative effects that introduce unjustified resource consumption.	rule	MR-3D MR-8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md		
+D12-09-01	Accessibility and interaction quality	Verify keyboard navigation, focus indicators, screen readers, contrast, font scaling, reduced motion and high-contrast themes.	partial	MR-13	client/tests/theme-contrast-aa.test.ts e2e/tests/a11y.flows.spec.ts	client/tests/text-size.test.ts	Contrast, keyboard, font scaling and axe are automated; screen readers need people.
+D12-09-02	Accessibility and interaction quality	Check all hover, pressed, selected, disabled, loading and error states.	partial	MR-13	client/css/modules/messages.css	client/tests/composer-states.test.ts	Checked for the composer; not for every control.
+D12-09-03	Accessibility and interaction quality	Never allow visual customization to hide security warnings, encryption indicators or emergency controls.	rule	MR-13	prototypes/gpui-client/app/src/appearance.rs		
+D12-10-01	Continue development	Save this supplementary directive in the existing master requirements documents.	implemented	MR-6U MR-14R	docs/MASTER-DIRECTIVES.md docs/requirements/REGISTER.tsv		
+D12-10-02	Continue development	Integrate it into the current roadmap without replacing previous directives.	rule	MR-6U MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D12-10-03	Continue development	Do not restart completed work.	rule	MR-6U MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D12-10-04	Continue development	Do not create competing development branches.	rule	MR-6U MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D12-10-05	Continue development	Do not pause security, E2EE, reliability, native parity or other approved development work.	rule	MR-6U MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D12-10-06	Continue development	Fix confirmed issues and continue in substantial development batches.	rule	MR-6U MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D12-10-07	Continue development	Do not repeatedly request routine approval.	rule	MR-6U MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D12-10-08	Continue development	Report actual implementation changes, before-and-after screenshots, performance measurements, test results, CI status and remaining issues in Turkish.	rule	MR-6U MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D12-10-09	Continue development	The objective is to make Bridge a visually distinctive, premium, accessible, highly customizable and exceptionally lightweight social operating platform, with consistent quality across every approved module.	context	MR-6U MR-14R			
 D13-01-01	Audit the current implementation	Review the latest screenshots and existing native media implementation.	context	MR-P8			
 D13-01-02	Audit the current implementation	The current interface displays multiple video streams, but the streams occupy excessive vertical space and the second stream appears disproportionately compressed.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	lab on one Mac, test pattern through the SFU, no real camera
 D13-01-03	Audit the current implementation / Investigate and resolve	Incorrect video aspect ratios.	live	MR-P8	prototypes/gpui-client/app/src/video/mod.rs	prototypes/gpui-client/app/src/video/mod.rs	the drawing library forces the shape of a picture on its place
