@@ -76,7 +76,7 @@
   <div class="plugin-dev-note">
     {t('markup_plugin_eklemek_icin_dab7599', "💡 Plugin eklemek için")} <code>plugins/</code> {t('markup_klasorune_yeni_bir_dizin_ekleyin_ve_sunucuyu_yen_a43906a', "klasörüne yeni bir dizin ekleyin ve sunucuyu yeniden başlatın.")}
     <a
-      href="https://github.com/bridge/bridge/blob/main/plugins/README.md"
+      href="https://github.com/fatihcayiroglu/Bridge/blob/main/plugins/README.md"
       target="_blank"
       rel="noopener"
       class="plugin-dev-link"

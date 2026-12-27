@@ -393,7 +393,7 @@
 
 <style>
   .inbox-backdrop { position: fixed; inset: 0; height: var(--bridge-visual-viewport-height, 100dvh); z-index: var(--layer-modal); display: flex; justify-content: flex-end; background: color-mix(in srgb, var(--bg-0) 64%, transparent); backdrop-filter: blur(5px); }
-  .inbox-panel { display: grid; grid-template-rows: auto auto minmax(0, 1fr); width: min(470px, 100%); height: 100%; color: var(--text-primary); background: var(--bg-2); border-left: 1px solid var(--border-strong); box-shadow: var(--shadow-xl); }
+  .inbox-panel { box-sizing: border-box; padding-right: var(--safe-right); display: grid; grid-template-rows: auto auto minmax(0, 1fr); width: min(470px, 100%); height: 100%; color: var(--text-primary); background: var(--bg-2); border-left: 1px solid var(--border-strong); box-shadow: var(--shadow-xl); }
   .inbox-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 72px; padding: 14px 16px 12px 20px; background: var(--bg-3); border-bottom: 1px solid var(--border); }
   .eyebrow { display: block; color: var(--brand-ink); font: 750 var(--text-2xs)/1 var(--font-sans); letter-spacing: .12em; }
   h2 { margin: 5px 0 0; font-size: var(--text-xl); line-height: 1; }
@@ -427,7 +427,7 @@
   .inbox-state button { padding: 7px 11px; color: var(--text-primary); cursor: pointer; background: var(--bg-4); border: 1px solid var(--border-strong); border-radius: var(--radius-control); }
   .inbox-state.error strong { color: var(--danger); }
   @media (max-width: 600px) {
-    .inbox-panel { width: 100%; height: var(--bridge-visual-viewport-height, 100dvh); }
+    .inbox-panel { width: 100%; padding-left: var(--safe-left); height: var(--bridge-visual-viewport-height, 100dvh); }
     .inbox-header { padding: calc(12px + env(safe-area-inset-top)) 14px 10px 16px; }
     .inbox-filters { scrollbar-width: none; }
     .inbox-filters::-webkit-scrollbar { display: none; }

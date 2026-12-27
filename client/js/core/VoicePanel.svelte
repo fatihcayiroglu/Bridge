@@ -374,7 +374,7 @@
       if (ok !== false) {
         videoOn = true;
         const localStream = r.getLocalStream();
-        if (localStream) sfuAddVideoTile('local', localStream, currentUser()?.displayName ?? 'Ben', true, false);
+        if (localStream) sfuAddVideoTile('local', localStream, currentUser()?.displayName ?? t('voice_tile_you'), true, false);
       }
     }
   }

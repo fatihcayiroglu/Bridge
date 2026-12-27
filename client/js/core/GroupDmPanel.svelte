@@ -1171,6 +1171,7 @@
      büyüyordu ve panel kabuğun ALTINA, belge akışına düşüyordu (1280×720'de
      y=625'ten başlayıp 1109px — konuşmanın çoğu ve yazma alanı ekran dışında). */
   .gdm-panel {
+    box-sizing: border-box; padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
     position: fixed;
     inset: 0;
     z-index: var(--z-dm-panel);
@@ -1311,7 +1312,7 @@
   .gdm-mobile-back { display: none; }
 
   @media (max-width: 700px) {
-    .gdm-panel { height: var(--bridge-visual-viewport-height, 100dvh); padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+    .gdm-panel { height: var(--bridge-visual-viewport-height, 100dvh); }
     .gdm-sidebar { width: 100%; border-right: 0; }
     .gdm-chat { display: none; min-height: 0; }
     .gdm-panel.conversation-open .gdm-sidebar { display: none; }
@@ -1325,7 +1326,7 @@
     .gdm-header-actions .btn { min-width: 40px; min-height: 40px; padding: 0; }
     .gdm-messages { padding: 10px; overscroll-behavior: contain; }
     .dm-msg-body { max-width: min(82%, 520px); }
-    .gdm-input-area { padding: 10px calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left)); }
+    .gdm-input-area { padding: 10px; }
     .gdm-input, .gdm-input-area .btn { min-height: 44px; }
     .modal-overlay { align-items: flex-end; padding-top: env(safe-area-inset-top); }
     .modal-card { width: 100%; max-height: 82dvh; overflow: auto; border-radius: var(--radius-modal) var(--radius-modal) 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }

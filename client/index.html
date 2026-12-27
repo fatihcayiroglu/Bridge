@@ -160,8 +160,9 @@
           <div class="auth-divider"><span data-i18n="auth_divider_or">or</span></div>
           <button type="button" class="btn btn-secondary passkey-btn" data-auth-action="passkey-login" aria-describedby="passkey-login-help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="9" r="4.500"/><path d="M8 13.500V21M8 17.500h3M12.500 9H21v3.500M17 9v2.500"/></svg><span data-i18n="passkey_sign_in">Sign in with a passkey</span></button>
           <p class="auth-note" id="passkey-login-help" data-i18n="passkey_login_title">Fingerprint, face recognition or a security key</p>
-          <button type="button" class="auth-link auth-pair" data-auth-action="pair" data-i18n="pair_open" data-testid="pair-open">Sign in with another device</button>
         </div>
+        <!-- Not a part of the passkeys: it also works in a browser that has none. -->
+        <button type="button" class="auth-link auth-pair" data-auth-action="pair" data-i18n="pair_open" data-testid="pair-open">Sign in with another device</button>
       </form>
       <form id="twofactor-login-form" style="display:none" novalidate>
         <div class="form-group"><label for="l-2fa-code" data-i18n="twofactor_code_label">Two-factor code</label><input type="text" id="l-2fa-code" inputmode="numeric" autocomplete="one-time-code" placeholder="123456 or a backup code" data-i18n-placeholder="twofactor_code_placeholder" data-auth-enter="complete-2fa" aria-describedby="auth-msg"></div>

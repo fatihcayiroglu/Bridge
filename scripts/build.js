@@ -134,6 +134,7 @@ const mediasoupUnusedPlugin = {
 // ── Ana JS build (ESM splitting) ──────────────────────────────────────────────
 
 // X-P8-J: locale chunks share ONE key list instead of repeating 2,605 keys ten times (scripts/i18n-compact.js).
+const { shortScopes } = require('./svelte-scope.js');
 const { i18nCompactPlugin } = require('./i18n-compact.js');
 const i18nCompact = i18nCompactPlugin(path.join(__dirname, '../client/js/core/i18n'));
 
@@ -236,7 +237,7 @@ async function buildJS() {
     plugins: [
       mediasoupUnusedPlugin,
       i18nCompact,
-      ...(esbuildSvelte ? [esbuildSvelte({ compilerOptions: { css: 'external', runes: true } })] : []),
+      ...(esbuildSvelte ? [esbuildSvelte({ compilerOptions: { css: 'external', runes: true, cssHash: shortScopes(path.join(__dirname, '..')) } })] : []),
     ],
   });
 

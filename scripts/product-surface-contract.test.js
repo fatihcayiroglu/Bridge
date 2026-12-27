@@ -1109,7 +1109,12 @@ test('critical auth, social, search and settings surfaces share the mobile visua
   assert.match(serverSettings, /flex-direction: row/,
     'server settings categories must become a horizontal mobile tab rail');
   assert.match(serverSettings, /--bridge-visual-viewport-height/);
-  assert.match(serverSettings, /env\(safe-area-inset-top\)/);
+  // The insets have one name for every window, and the name takes them from the device.
+  assert.match(serverSettings, /var\(--safe-top\)/);
+  assert.match(serverSettings, /var\(--safe-bottom\)/);
+  for (const side of ['top', 'right', 'bottom', 'left']) {
+    assert.match(read('client/css/tokens.css'), new RegExp(`--safe-${side}: env\\(safe-area-inset-${side}, 0px\\);`));
+  }
 
   assert.match(search, /@media \(max-width: 600px\)/);
   assert.match(search, /height: var\(--bridge-visual-viewport-height, 100dvh\)/);
@@ -2668,6 +2673,25 @@ test('application state machines are keyed on literals, never on translated text
   assert.match(checker, /isHandlerAssignment/);
 });
 
+test('a word that a condition chooses is found, also when no list of Turkish words has it', () => {
+  const { scan } = require('./check-i18n-hardcoded.js');
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'i18n-choice-'));
+  try {
+    fs.mkdirSync(path.join(dir, 'js'));
+    fs.writeFileSync(path.join(dir, 'js/One.svelte'), [
+      '<script lang="ts">',
+      "  const word = (v) => v === 'a' ? t('x') : 'Devral';",
+      "  const item = { label: 'Voice Check' };",
+      "  const sent = await f(t('x'), { method: 'Post' });",
+      '</script>',
+      "<button aria-label={last ? 'Tamamla' : t('next')}>{busy ? t('sending') : 'Raporla'}</button>",
+      "<b>{name ?? 'Webhook'}</b><i>{state === 'Raporla' ? t('a') : t('b', 'Yedek')}</i>",
+      "<p>{f({ kind: 'Word' })}{csv ? t('c') : 'CSV indir'}</p>",
+    ].join('\n'));
+    assert.deepEqual(scan(dir).map((hit) => JSON.parse(hit.slice(hit.indexOf(': ') + 2))).sort(), ['CSV indir', 'Devral', 'Raporla', 'Tamamla', 'Voice Check']);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('the Helm chart references only templates that exist', () => {
   const templateDir = path.join(ROOT, 'k8s/helm/bridge/templates');
   const present = new Set(fs.readdirSync(templateDir));
@@ -3179,7 +3203,8 @@ test('hardcoded-copy gate sees untranslated branches next to t() and Svelte scri
     write('AsciiBranch.svelte', `<button>{open ? t("cancel") : 'Yeni ileti'}</button>\n`);
     write('AsciiToast.ts', `export const done = () => toast('Webhook silindi', 'success');\n`);
     // Negative controls: a CSS custom property (the word "var" is deliberately NOT a Turkish
-    // word here — it produced 3 false positives in the trial) and an English label.
+    // word here — it produced 3 false positives in the trial). An English word that is chosen next to
+    // a translated one is no control any more: it is shown to everybody as well (2026-12-27).
     write('CssVar.svelte', `<span style={active ? 'var(--brand)' : 'var(--bg-4)'}>{t('x')}</span>\n`);
     write('English.svelte', `<button>{busy ? t('busy') : 'Trending'}</button>\n`);
     // Final21 Phase 19: INFLECTED ASCII Turkish ("Silinemedi" = could not delete) matched no whole
@@ -3202,7 +3227,7 @@ test('hardcoded-copy gate sees untranslated branches next to t() and Svelte scri
     ].join('\n'));
 
     const hits = scan(dir);
-    assert.equal(hits.length, 11, hits.join('\n'));
+    assert.equal(hits.length, 12, hits.join('\n'));
     assert.ok(hits.some((row) => /VoiceLabels\.ts:1 user-property: "Mikrofonu aç"/.test(row)), hits.join('\n'));
     assert.ok(hits.some((row) => /index\.html:1 shell-attr:aria-label: "Sunucu menüsü"/.test(row)), hits.join('\n'));
     assert.ok(hits.some((row) => /index\.html:3 shell-text: "Kanallar"/.test(row)), hits.join('\n'));
@@ -3212,7 +3237,8 @@ test('hardcoded-copy gate sees untranslated branches next to t() and Svelte scri
     assert.ok(!hits.some((row) => /EnglishSuffixes/.test(row)), hits.join('\n'));
     assert.ok(hits.some((row) => /AsciiBranch\.svelte:1 expression: "Yeni ileti"/.test(row)), hits.join('\n'));
     assert.ok(hits.some((row) => /AsciiToast\.ts:1 user-call: "Webhook silindi"/.test(row)), hits.join('\n'));
-    assert.ok(!hits.some((row) => /CssVar|English/.test(row)), hits.join('\n'));
+    assert.ok(!hits.some((row) => /CssVar/.test(row)), hits.join('\n'));
+    assert.ok(hits.some((row) => /English\.svelte:1 expression: "Trending"/.test(row)), hits.join('\n'));
     assert.ok(hits.some((row) => /Nested\.svelte:2 text: "Kaydet"/.test(row)), hits.join('\n'));
     assert.ok(hits.some((row) => /Branch\.svelte:1 expression: "Kur"/.test(row)), hits.join('\n'));
     assert.ok(hits.some((row) => /Dialog\.svelte:2 user-property: "Kaydet"/.test(row)), hits.join('\n'));

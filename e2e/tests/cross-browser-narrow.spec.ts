@@ -182,9 +182,15 @@ test('a tip does not stay after a press, and the keyboard still brings it', asyn
   await page.evaluate(() => document.getElementById('btn-header-more')!.focus());
   await page.waitForTimeout(400);
   expect(await tip()).toBe(0);
-  // From a field, where the focus is always shown: WebKit's Tab goes past buttons unless the system says otherwise.
-  await page.locator('#msg-input').focus();
-  await page.keyboard.press('ArrowLeft');
-  await page.evaluate(() => document.getElementById('btn-header-more')!.focus());
+  // With the key itself, from the button before it: what a browser shows after `focus()` in a script is its own matter.
+  // Safari goes past buttons unless Option is held.
+  const tab = test.info().project.name === 'webkit' ? 'Alt+Tab' : 'Tab';
+  await page.evaluate(() => {
+    const more = document.getElementById('btn-header-more')!;
+    const all = [...document.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex]')].filter((n) => n.tabIndex >= 0 && !n.hasAttribute('disabled') && n.checkVisibility({ visibilityProperty: true }));
+    all[all.indexOf(more) - 1]!.focus();
+  });
+  await page.keyboard.press(tab);
+  await expect(page.locator('#btn-header-more')).toBeFocused();
   await expect.poll(tip).toBe(1);
 });

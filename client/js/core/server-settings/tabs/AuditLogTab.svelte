@@ -142,7 +142,7 @@
   }
 
   function stateLabel(value: PermissionChange['before']): string {
-    return value === 'allow' ? t("ui_izin_ver", "İzin ver") : value === 'deny' ? 'Reddet' : 'Devral';
+    return value === 'allow' ? t("ui_izin_ver", "İzin ver") : value === 'deny' ? t('perm_deny_label') : t('perm_inherit_label');
   }
 
   function toggleDetails(key: string): void {
@@ -316,8 +316,8 @@
   <footer class="al-footer">
     <span>{t('audit_export_hint', 'Dışa aktarma mevcut filtreleri ve en fazla 500 kaydı içerir.')}</span>
     <div>
-      <button type="button" onclick={() => exportAudit('csv')} disabled={Boolean(exporting)}>{exporting === 'csv' ? t("surface_haz_rlan_yor_aa7fb7") : 'CSV indir'}</button>
-      <button type="button" onclick={() => exportAudit('json')} disabled={Boolean(exporting)}>{exporting === 'json' ? t("surface_haz_rlan_yor_aa7fb7") : 'JSON indir'}</button>
+      <button type="button" onclick={() => exportAudit('csv')} disabled={Boolean(exporting)}>{exporting === 'csv' ? t("surface_haz_rlan_yor_aa7fb7") : t('audit_download', undefined, { format: 'CSV' })}</button>
+      <button type="button" onclick={() => exportAudit('json')} disabled={Boolean(exporting)}>{exporting === 'json' ? t("surface_haz_rlan_yor_aa7fb7") : t('audit_download', undefined, { format: 'JSON' })}</button>
     </div>
   </footer>
 </div>

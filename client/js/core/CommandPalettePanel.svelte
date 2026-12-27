@@ -359,7 +359,7 @@
     if (sid && permissionBits !== null && hasPerm(permissionBits, PERM_MANAGE_SERVER)
       && BridgeRegistry.has('openServerSettings')) {
       serverActions.push({
-        id: 'server-health', label: 'Sistem Durumu', category: t('cp_category_server', 'Sunucu'), icon: 'diagnostics',
+        id: 'server-health', label: t('markup_sistem_durumu_c05e0f0'), category: t('cp_category_server', 'Sunucu'), icon: 'diagnostics',
         description: t("ui_veritabani_yuklemeler_realtime_ve_voice_servis_durum", "Veritabanı, yüklemeler, realtime ve voice servis durumunu aç"),
         keywords: ['health', 'status', 'sistem', 'durum', 'operator', 'servis'],
         action: () => BridgeRegistry.call('openServerSettings', 'health'),
@@ -397,7 +397,7 @@
     );
     if (BridgeRegistry.has('openVoiceCheck')) {
       voice.push({
-        id: 'voice-check', label: 'Voice Check', category: t('cp_category_voice', 'Ses'), icon: 'diagnostics',
+        id: 'voice-check', label: t('voice_check'), category: t('cp_category_voice', 'Ses'), icon: 'diagnostics',
         description: t("ui_mikrofon_cihaz_ve_baglanti_tanilamasi", "Mikrofon, cihaz ve bağlantı tanılaması"),
         keywords: ['voice check', 'diagnostics', 'tanılama', 'mikrofon testi', 'ses testi'],
         action: () => BridgeRegistry.call('openVoiceCheck'),

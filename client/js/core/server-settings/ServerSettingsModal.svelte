@@ -239,7 +239,7 @@
     position: fixed;
     inset: 0;
     z-index: var(--layer-modal);
-    padding: var(--space-6);
+    padding: max(var(--space-6), var(--safe-top)) max(var(--space-6), var(--safe-right)) max(var(--space-6), var(--safe-bottom)) max(var(--space-6), var(--safe-left));
     background: color-mix(in srgb, var(--bg-0) 82%, transparent);
     backdrop-filter: blur(6px);
     align-items: center;
@@ -250,7 +250,7 @@
   .ss-card {
     width: min(920px, calc(100vw - (var(--space-6) * 2)));
     height: min(720px, calc(var(--bridge-visual-viewport-height, 100dvh) - (var(--space-6) * 2)));
-    min-height: 0;
+    min-height: 0; max-width: 100%; max-height: 100%;
     background: var(--bg-primary, #1e1f22);
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-modal);
@@ -350,7 +350,7 @@
   }
 
   @media (max-width: 720px) {
-    .ss-overlay { padding: var(--space-3); align-items: stretch; }
+    .ss-overlay { padding: max(var(--space-3), var(--safe-top)) max(var(--space-3), var(--safe-right)) max(var(--space-3), var(--safe-bottom)) max(var(--space-3), var(--safe-left)); align-items: stretch; }
     .ss-card {
       width: 100%;
       height: calc(var(--bridge-visual-viewport-height, 100dvh) - (var(--space-3) * 2));
@@ -386,7 +386,8 @@
       border-radius: 0;
       padding-bottom: env(safe-area-inset-bottom);
     }
-    .ss-header { padding-top: max(var(--space-3), env(safe-area-inset-top)); }
+    .ss-header { padding-top: max(var(--space-3), var(--safe-top)); }
+    .ss-close { top: max(var(--space-3), var(--safe-top)); }
     .ss-nav { padding-inline: max(var(--space-3), env(safe-area-inset-left)) max(var(--space-3), env(safe-area-inset-right)); }
     .ss-content { padding: var(--space-4); }
   }

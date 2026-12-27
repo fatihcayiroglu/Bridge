@@ -438,7 +438,7 @@
         </div>
         {#if myRole === 'listener'}
           <button class:active={handRaised} class="stage-primary" type="button" onclick={toggleHand} disabled={handBusy} aria-pressed={handRaised}>
-            {handBusy ? t("dm_sending") : handRaised ? 'Elini indir' : t("surface_el_kald_r_03cf1a")}
+            {handBusy ? t("dm_sending") : handRaised ? t('stage_lower_hand') : t("surface_el_kald_r_03cf1a")}
           </button>
         {/if}
       </footer>

@@ -54,6 +54,11 @@ const API = getAPI();
 let registrationInFlight = false;
 let loginInFlight = false;
 
+/** That a passkey was made or used in this browser; not which one and not whose. */
+const HERE = 'bridge_passkey_here';
+function rememberHere(): void { try { localStorage.setItem(HERE, '1'); } catch { /* without storage only the button offers it */ } }
+function knownHere(): boolean { try { return localStorage.getItem(HERE) === '1'; } catch { return false; } }
+
 // ── base64url <-> ArrayBuffer ───────────────────────────────────────────────
 // WebAuthn API ikili veri ister; sunucu base64url dizeleri konusur.
 
@@ -190,6 +195,7 @@ export async function registerPasskey(name?: string, say: typeof showAuthMsg = s
     }
     say(t('passkey_saved', 'Passkey kaydedildi.'), 'success');
     log.info('passkey kaydedildi');
+    rememberHere();
     return true;
   } catch (err) {
     log.warn('passkey kaydı başarısız', err);
@@ -246,8 +252,14 @@ function stopOffering(): void {
   offering = null;
 }
 
-/** Quiet: nobody asked for it, so nothing is said when it does not work. */
+/**
+ * Quiet: nobody asked for it, so nothing is said when it does not work.
+ * The server is asked before anybody has pressed anything, and it counts per address: a school, where everybody who chooses the field
+ * asks once, would use up the sign-ins with a passkey of the others and be shut out for ten minutes. So only a browser that has had a
+ * passkey asks; everywhere else the button does.
+ */
 export async function offerPasskeys(): Promise<void> {
+  if (!knownHere()) return;
   const possible = isSupported() && window.PublicKeyCredential.isConditionalMediationAvailable;
   if (offering || loginInFlight || !possible || waitOf('passkey-login')) return;
   const mine = new AbortController();
@@ -278,7 +290,8 @@ async function girisYap(username?: string, signal?: AbortSignal): Promise<boolea
   });
   const opts = await govde(baslaRes);
   if (!baslaRes.ok) {
-    if (!signal) noteRefusal('/api/webauthn/login/begin', baslaRes, opts);
+    // Also of the quiet one: asking again before the time is over would only make it longer.
+    noteRefusal('/api/webauthn/login/begin', baslaRes, opts);
     if (!signal) showAuthMsg(safeApiErrorMessage(baslaRes, t('passkey_login_start_failed', 'Passkey girişi başlatılamadı.'), { report: true }));
     return false;
   }
@@ -334,6 +347,7 @@ async function girisYap(username?: string, signal?: AbortSignal): Promise<boolea
   if (typeof sonuc.token !== 'string' || !sonuc.user) {
     throw new PasskeyFlowError(t('passkey_invalid_session', 'Sunucu geçerli bir oturum döndürmedi.'));
   }
+  rememberHere();
   await startApp(sonuc.token, sonuc.user as never, sonuc.stepUp);
   log.info('passkey ile giriş yapıldı');
   return true;

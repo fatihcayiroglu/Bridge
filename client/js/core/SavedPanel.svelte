@@ -489,7 +489,7 @@
 
 <style>
   .saved-backdrop { position: fixed; inset: 0; height: var(--bridge-visual-viewport-height, 100dvh); z-index: 1450; background: color-mix(in srgb, var(--bg-0) 64%, transparent); }
-  .saved-panel { position: absolute; inset: 0 0 0 auto; width: min(430px, 94vw); display: flex; flex-direction: column; overflow-y: auto; background: var(--bg-2); border-left: 1px solid var(--bg-5); box-shadow: var(--shadow-lg); color: var(--text-1); }
+  .saved-panel { box-sizing: border-box; padding-right: var(--safe-right); position: absolute; inset: 0 0 0 auto; width: min(430px, 94vw); display: flex; flex-direction: column; overflow-y: auto; background: var(--bg-2); border-left: 1px solid var(--bg-5); box-shadow: var(--shadow-lg); color: var(--text-1); }
   .saved-header { min-height: 90px; padding: 18px 18px 15px 20px; display: flex; align-items: flex-start; gap: 12px; border-bottom: 1px solid var(--bg-5); }
   .saved-header > div { min-width: 0; flex: 1; }
   .saved-header h2 { margin: 2px 0 0; font-size: 21px; letter-spacing: -.02em; }
@@ -520,7 +520,7 @@
   .saved-state.error strong { color: var(--danger); }
   .saved-state button { margin-top: 8px; }
   @media (max-width: 600px) {
-    .saved-panel { width: 100%; height: var(--bridge-visual-viewport-height, 100dvh); }
+    .saved-panel { width: 100%; padding-left: var(--safe-left); height: var(--bridge-visual-viewport-height, 100dvh); }
     .saved-header { padding-top: calc(14px + env(safe-area-inset-top)); }
     .saved-list { padding: 8px; }
     .saved-item { display: grid; grid-template-columns: minmax(0, 1fr) 44px; }

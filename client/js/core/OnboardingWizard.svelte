@@ -424,7 +424,7 @@
         </button>
       {/if}
 
-      <button class="ow-btn ow-btn-primary" onclick={next} aria-label={isLast ? 'Tamamla' : t("surface_sonraki_ad_m_afa07d")}>
+      <button class="ow-btn ow-btn-primary" onclick={next} aria-label={isLast ? t("finish") : t("surface_sonraki_ad_m_afa07d")}>
         {isLast ? t("finish") : t('continue', 'Devam')}
       </button>
     </div>

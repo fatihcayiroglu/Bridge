@@ -215,7 +215,7 @@
     background: color-mix(in srgb, var(--bg-0, #1e1f22) 62%, transparent);
   }
   .pin-panel {
-    position: fixed; z-index: var(--z-modal); top: 64px; right: 24px;
+    position: fixed; z-index: var(--z-modal); top: max(64px, var(--safe-top)); right: max(24px, var(--safe-right));
     width: min(420px, calc(100vw - 32px));
     max-height: min(640px, calc(var(--bridge-visual-viewport-height, 100dvh) - 96px));
     display: flex; flex-direction: column;

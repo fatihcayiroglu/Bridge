@@ -63,19 +63,20 @@ async function start(page: Page, action: string): Promise<boolean> {
 }
 
 /** What is wrong with how it lies. */
-const faults = (page: Page) => page.evaluate(() => {
+const faults = (page: Page, safe = [0, 0, 0, 0]) => page.evaluate((unsafe) => {
+  const [above, right, below, left] = unsafe as [number, number, number, number];
   const out = new Set<string>();
   const front = document.querySelector<HTMLElement>('[data-surface]');
   if (!front) return ['gone'];
-  const name = (one: Element) => `${one.tagName.toLowerCase()}.${(one.getAttribute('class') ?? one.id).replace(/svelte-\S+/g, '').trim().slice(0, 40)} "${(one.textContent || one.getAttribute('aria-label') || '').trim().slice(0, 24)}"`;
+  const name = (one: Element) => `${one.tagName.toLowerCase()}.${(one.getAttribute('class') ?? one.id).replace(/\b_\w{4}\b/g, '').trim().slice(0, 40)} "${(one.textContent || one.getAttribute('aria-label') || '').trim().slice(0, 24)}"`;
   if (document.documentElement.scrollWidth > innerWidth + 1) out.add('the window scrolls sideways');
   const visible = (one: Element) => { const s = getComputedStyle(one); const r = one.getBoundingClientRect(); return s.visibility !== 'hidden' && s.display !== 'none' && r.width > 1 && r.height > 1 && !one.closest('.sr-only, .visually-hidden, [aria-hidden="true"]'); };
   const moves = (one: Element, way: 'X' | 'Y'): boolean => { for (let up: Element | null = one.parentElement; up; up = up.parentElement) { const s = getComputedStyle(up); if (/auto|scroll/.test(way === 'X' ? s.overflowX : s.overflowY) && (way === 'X' ? up.scrollWidth > up.clientWidth + 1 : up.scrollHeight > up.clientHeight + 1)) return true; } return false; };
   for (const one of front.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [role="tab"], [role="switch"], [role="menuitem"]')) {
     if (!visible(one)) continue;
     const r = one.getBoundingClientRect();
-    if ((r.left < -1 || r.right > innerWidth + 1) && !moves(one, 'X')) out.add(`leaves sideways: ${name(one)}`);
-    if ((r.top < -1 || r.bottom > innerHeight + 1) && !moves(one, 'Y')) out.add(`cannot be reached: ${name(one)}`);
+    if ((r.left < left - 1 || r.right > innerWidth - right + 1) && !moves(one, 'X')) out.add(`leaves sideways: ${name(one)}`);
+    if ((r.top < above - 1 || r.bottom > innerHeight - below + 1) && !moves(one, 'Y')) out.add(`cannot be reached: ${name(one)}`);
     if (one instanceof HTMLSelectElement && !one.multiple && one.size < 2 && getComputedStyle(one).backgroundImage === 'none') out.add(`no arrow: ${name(one)}`);
     const field = one.closest('label')?.getBoundingClientRect() ?? r;
     if (Math.max(r.width, field.width) < 24 || Math.max(r.height, field.height) < 24) if (getComputedStyle(one).display !== 'inline') out.add(`too small ${Math.round(r.width)}x${Math.round(r.height)}: ${name(one)}`);
@@ -90,7 +91,7 @@ const faults = (page: Page) => page.evaluate(() => {
     if (!clips && one.scrollWidth > one.clientWidth + 2 && one.getBoundingClientRect().left + one.scrollWidth > box.right + 2 && s.display !== 'inline' && !moves(one, 'X')) out.add(`words stick out: ${name(one)}`);
   }
   return [...out];
-});
+}, safe);
 /** Everything that is said on it. */
 const said = (page: Page) => page.evaluate(() => {
   const front = document.querySelector('[data-surface]');
@@ -172,3 +173,41 @@ LOCALES.forEach((locale, at) => test(`surfaces in ${locale}`, async ({ page, req
   }
   if (!process.env.SURFACES_REPORT) expect(mine).toEqual([]);
 }));
+
+/** A browser that is zoomed shows a smaller window with more dots for each point; 400 % of 1280x1024 is the 320x256 of WCAG 1.4.10. */
+const ZOOMED = [[1093, 614, 1.25], [911, 512, 1.5], [683, 384, 2], [320, 256, 4], [390, 844, 3]] as const;
+/** What a phone keeps for its camera, its corners and its home indicator: above, right, below, left. */
+const PHONES = [[390, 844, [47, 0, 34, 0]], [844, 390, [0, 47, 21, 47]]] as const;
+
+for (const locale of ['de', 'tr'] as const) test(`zoom, dense screens and the safe area of a phone in ${locale}`, async ({ page, request, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium lets a test say how dense a screen is and what a phone keeps for itself');
+  test.setTimeout(900_000);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await sign(page, await somebody(request, `${locale}z`), locale, 'dark');
+  const device = await page.context().newCDPSession(page);
+  const look = async (width: number, height: number, deviceScaleFactor: number, [top, right, bottom, left]: readonly number[] = [0, 0, 0, 0]) => {
+    // The insets first: a phone that is turned says its new size when they are known.
+    await device.send('Emulation.setSafeAreaInsetsOverride' as never, { insets: { top, right, bottom, left, topMax: top, rightMax: right, bottomMax: bottom, leftMax: left } } as never);
+    await device.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor, mobile: false });
+    await page.waitForTimeout(150);
+  };
+  const mine: string[] = [];
+  for (const action of SURFACES) {
+    await look(1366, 768, 1);
+    await each(page, action, async (where) => {
+      const measure = async (name: string, safe?: readonly number[]) => {
+        let wrong = await faults(page, safe as number[] | undefined);
+        if (wrong.length) { await page.waitForTimeout(500); wrong = await faults(page, safe as number[] | undefined); }
+        note(`${locale} ${where} ${name}`, wrong);
+        mine.push(...wrong.map((one) => `${where} ${name}: ${one}`));
+      };
+      for (const [width, height, dots] of ZOOMED) { await look(width, height, dots); await measure(`${width}x${height}@${dots}`); }
+      for (const [width, height, safe] of PHONES) { await look(width, height, 3, safe); await measure(`${width}x${height} phone`, safe); }
+      await look(1366, 768, 1);
+    });
+    await page.reload();
+    await expect(page.locator('#app')).toBeVisible({ timeout: 25_000 });
+    await page.waitForTimeout(600);
+  }
+  if (!process.env.SURFACES_REPORT) expect(mine).toEqual([]);
+});

@@ -4761,8 +4761,17 @@ mod presses {
         let mut labels = nodes.iter().filter_map(|(_, n)| n.label());
         let cancel = labels.find(|l| l.starts_with("İptal: ") && l.ends_with(": günaydın"));
         let cancel = cancel.expect("what is cancelled is named").to_string();
-        let cancel = h.button(&cancel).unwrap();
-        h.ask(cancel, Action::Click);
+        let button = h.button(&cancel).unwrap();
+        h.ask(button, Action::Click);
+        assert!(h.drain().is_empty(), "asked first");
+        let no = h.button("İptal").unwrap();
+        h.ask(no, Action::Click);
+        assert!(h.drain().is_empty(), "the answer was no");
+        let button = h.button(&cancel).unwrap();
+        h.ask(button, Action::Click);
+        let yes = cancel.replacen("İptal", "Sil", 1);
+        let yes = h.button(&yes).unwrap();
+        h.ask(yes, Action::Click);
         let (_, change) = asked(&mut h);
         assert_eq!(change, Some(LaterChange::Cancel { id: "m9".into() }));
     }

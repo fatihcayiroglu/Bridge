@@ -438,7 +438,7 @@
         class="thread-composer"
         rows="2"
         maxlength="2000"
-        placeholder={thread?.locked ? 'Bu thread kilitli' : t("surface_thread_e_yan_tla_b9955c")}
+        placeholder={thread?.locked ? t("ui_bu_thread_kilitli") : t("surface_thread_e_yan_tla_b9955c")}
         disabled={!thread || thread.locked || sending}
         bind:value={draft}
         oninput={persistDraft}

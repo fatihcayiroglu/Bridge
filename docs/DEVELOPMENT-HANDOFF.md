@@ -35,6 +35,25 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 two tests of `scripts/disk` (need GNU `tar`); five tests need `npm ci` in `electron/`.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-27, second (Apple M2): why CI was red, telephones with a notch, questions before removing (directive 38)
+
+- **CI failed for causes of its own**: focusing the name field asked the server for passkeys each time, also where none was ever used; 20 in five minutes, then the address is shut out. It is asked only on a device that
+  used a passkey (`webauthn-svelte.ts`), and not again before `Retry-After`. The test server allows more session renewals (`RL_REFRESH_MAX` in `scripts/e2e-server.js`): all tests come from one address. **The limits of production are as they were.**
+- **The bundle was 67 KB over its budget.** Not raised: class names of components are short now (`scripts/svelte-scope.js`, two that meet stop the build) and texts that are the same in several places are kept once.
+- **Notch and rounded corners**: `--safe-*` in `tokens.css`, used by every window that fills the screen. A browser at 400 % and the insets of a telephone are part of `cross-browser-surfaces.spec.ts`.
+- **Asked before it is gone**: removing a friend (web) and deleting a scheduled message (web and desktop). The button that blocks somebody said "Deny" in English and "Verweigern" in German.
+- **Who may change a community** is asked of the server itself: `community-authorization.pgtest.ts` takes every changing route from the real list of routes and calls it as an outsider and as a plain member; nothing may change.
+  A new route is in it by itself, and needs a body in `BODIES` if it looks at the body first.
+- **Ten texts were Turkish (or English) in every language** ("Raporla", "Elini indir", "CSV indir", "Voice Check" …): they stood next to a translated half of a condition, and the check knew Turkish words from a list only.
+  It now finds every capitalised word that a condition chooses (`check-i18n-hardcoded.js`).
+- **Every button of the server settings is pressed** by `server-administration-buttons.spec.ts` and has to do something. Found: buttons that could not be pressed and did not look like it, a guide in a repository that is not ours.
+- **Checked**: Chromium, the whole suite with the settings of CI, 596 of 607; seven of the others need a second loopback address, which macOS does not have (CI has), four were repaired and pass. WebKit: pairing, narrow, passwords, soundboard.
+- **Put right**: the register said since `7fa9d0ca` that the surface sweep ran in WebKit in tr, de and ja (D38-02-06). The only run on record had failed in all three; the row says so now.
+- **Not checked**: Firefox here (CI), real telephones, native on Windows and Linux.
+- **Pictures of others in the desktop client**: one that is hidden is no longer turned into colours (16 ms and 33 MB for each picture in 4K, measured on an M2; in a call of two the other side goes on sending), and a
+  large screen in a small place is kept 400 points high (4K: 8 ms, 1 MB).
+- **Passkeys**: what was decided about the second factor, old passkeys, how long events are kept and why no place is kept is in [`ADR-0005`](ADR-0005-webauthn-passkey.md).
+
 ## Batch of 2026-12-27 (Apple M2): the application-wide audit and the soundboard (directives 38, 39)
 
 - **The soundboard stands on the message composer**, never over it or the navigation. Since long ago it was put into `.chat-area`, which no page of Bridge has (only the tests had made one up), and two older style sheets

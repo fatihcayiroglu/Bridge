@@ -31,6 +31,8 @@ pub struct Later {
     pub list: Listing<Vec<ScheduledMessage>>,
     stale: bool,
     asked_at: i64,
+    /// Deleting this message is asked about: its text is kept nowhere else.
+    pub confirm: Option<String>,
     /// Why the message was not scheduled.
     pub refused: Option<String>,
     /// The fields belong to another account, or were used.
@@ -142,8 +144,21 @@ impl AppState {
         self.inbox.notice = Some(i18n::tf(Msg::LaterFailedNotice, &[("place", &place)]));
     }
 
-    pub fn cancel_later(&mut self, id: &str, now: i64) -> Vec<Command> {
-        self.read_later(Some(LaterChange::Cancel { id: id.into() }), now)
+    pub fn ask_cancel_later(&mut self, id: Option<&str>) {
+        self.social.later.confirm = id.map(str::to_string);
+    }
+
+    /// The message that was asked about is not sent.
+    pub fn cancel_later(&mut self, now: i64) -> Vec<Command> {
+        let Some(id) = self.social.later.confirm.clone() else {
+            return vec![];
+        };
+        let commands = self.read_later(Some(LaterChange::Cancel { id }), now);
+        // The question stays while another change is on its way.
+        if !commands.is_empty() {
+            self.social.later.confirm = None;
+        }
+        commands
     }
 
     pub(super) fn apply_later(
@@ -269,7 +284,7 @@ mod tests {
             channel_id,
             text,
             at,
-        }) = &change
+        }) = &change.clone()
         else {
             panic!("{change:?}")
         };
@@ -286,7 +301,9 @@ mod tests {
         let (generation, _) = asked(&s.send_later("x", &hour, NOW)).unwrap();
         answer(&mut s, generation, change, None, &[]);
         assert!(s.social.later.clear_fields);
-        assert!(s.inbox.notice.as_ref().unwrap().contains(&hour));
+        // Said in the order of the language, unlike the time that is typed.
+        let told = crate::ui::date_of(*at);
+        assert!(s.inbox.notice.as_ref().unwrap().contains(&told));
         s.selected_channel = Some("f1".into());
         assert!(s.send_later("x", &hour, NOW).is_empty(), "a forum");
     }
@@ -315,7 +332,12 @@ mod tests {
     #[test]
     fn a_message_too_late_to_cancel_is_said() {
         let mut s = open();
-        let (generation, change) = asked(&s.cancel_later("m", NOW)).unwrap();
+        assert!(asked(&s.cancel_later(NOW)).is_none(), "asked first");
+        s.ask_cancel_later(Some("m"));
+        s.ask_cancel_later(None);
+        assert!(asked(&s.cancel_later(NOW)).is_none(), "the answer was no");
+        s.ask_cancel_later(Some("m"));
+        let (generation, change) = asked(&s.cancel_later(NOW)).unwrap();
         assert_eq!(change, Some(LaterChange::Cancel { id: "m".into() }));
         answer(&mut s, generation, change, Some("gönderiliyor"), &[]);
         assert_eq!(s.inbox.notice.as_deref(), Some("gönderiliyor"));
@@ -338,6 +360,7 @@ mod tests {
             result: Ok(vec![serde_json::from_value(failed).unwrap()]),
         });
         assert!(asked(&s.later_due(NOW + LOOK_MS * 9)).is_none());
-        assert!(asked(&s.cancel_later("m", NOW)).is_some());
+        s.ask_cancel_later(Some("m"));
+        assert!(asked(&s.cancel_later(NOW)).is_some());
     }
 }

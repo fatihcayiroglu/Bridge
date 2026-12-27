@@ -47,14 +47,22 @@ function keysModule(keys) {
 /** A locale module equivalent to `export default <table>`, using the shared key list. */
 function compactLocaleModule(table, keys) {
   const known = new Set(keys);
-  const values = keys.map((k) => (Object.prototype.hasOwnProperty.call(table, k) ? table[k] : 0));
+  // 0: the locale does not have this key. A number n: the same text as at n - 1, where that is shorter than writing it again.
+  const first = new Map();
+  const values = keys.map((k, i) => {
+    if (!Object.prototype.hasOwnProperty.call(table, k)) return 0;
+    const text = table[k];
+    const at = first.get(text);
+    if (at === undefined) { first.set(text, i); return text; }
+    return String(at + 1).length < Buffer.byteLength(JSON.stringify(text)) ? at + 1 : text;
+  });
   const extra = {};
   for (const k of Object.keys(table)) if (!known.has(k)) extra[k] = table[k];
   return [
     `import { I18N_KEYS } from ${JSON.stringify(KEYS_MODULE)};`,
     `const V = ${JSON.stringify(values)};`,
     'const translations = {};',
-    'for (let i = 0; i < I18N_KEYS.length; i++) if (V[i] !== 0) translations[I18N_KEYS[i]] = V[i];',
+    "for (let i = 0; i < I18N_KEYS.length; i++) if (V[i] !== 0) translations[I18N_KEYS[i]] = typeof V[i] === 'number' ? V[V[i] - 1] : V[i];",
     `Object.assign(translations, ${JSON.stringify(extra)});`,
     'export default translations;',
     '',

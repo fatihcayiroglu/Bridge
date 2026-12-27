@@ -1383,7 +1383,7 @@ describe('VoicePanel — branch-complete production edge behavior', () => {
 
     await (mockRegistry['voicePanel:toggleVideo'] as Function)();
     await domTick();
-    expect(rendered.container.querySelector('[data-tile-id="local"]')?.textContent).toContain('Ben');
+    expect(rendered.container.querySelector('[data-tile-id="local"]')?.textContent).toContain(t('voice_tile_you'));
 
     (mockRegistry['voicePanel:pinMessage'] as Function)('message-fallback', 'channel-fallback');
     expect(socket.emit).toHaveBeenCalledWith('message:pin', {

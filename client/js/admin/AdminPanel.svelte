@@ -116,7 +116,7 @@
     { id: 'logs' as const,           icon: '📋', label: t('admin_logs', 'Loglar'),              needs: 'audit.read' },
     { id: 'broadcast' as const,      icon: '📢', label: t('admin_broadcast', 'Duyuru'),         needs: 'broadcast.send' },
     { id: 'reaction-roles' as const, icon: '⚡', label: t("ui_reaction_rol", "Reaction Rol"),   needs: 'servers.read' },
-    { id: 'marketplace' as const,    icon: '🛒', label: 'Marketplace',                          needs: 'marketplace.moderate' },
+    { id: 'marketplace' as const,    icon: '🛒', label: t('mkt_title'),                         needs: 'marketplace.moderate' },
   ].filter((tab) => may(tab.needs)));
 
   // ── Utils ─────────────────────────────────────────────────────

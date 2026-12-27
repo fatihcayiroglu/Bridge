@@ -102,3 +102,17 @@ describe('dialogs', () => {
     expect(sheet.dataset.footRoom).toBe('loose');
   });
 });
+
+describe('what a phone keeps for its camera and its home indicator', () => {
+  afterEach(() => { for (const side of ['top', 'right', 'bottom', 'left']) root.style.removeProperty(`--safe-${side}`); });
+  it('is left free by a menu on every side', () => {
+    root.style.setProperty('--safe-left', '47px'); root.style.setProperty('--safe-right', '47px');
+    root.style.setProperty('--safe-top', '20px'); root.style.setProperty('--safe-bottom', '34px');
+    expect(clampFloatingRect({ left: 0, top: 0, width: 200, height: 100, margin: 8 })).toEqual({ left: 47, top: 20 });
+    expect(clampFloatingRect({ left: 900, top: 900, width: 200, height: 100, margin: 8 })).toEqual({ left: 390 - 200 - 47, top: 844 - 100 - 34 });
+  });
+  it('is no more than the usual distance where it keeps less', () => {
+    root.style.setProperty('--safe-left', '3px');
+    expect(clampFloatingRect({ left: 0, top: 300, width: 200, height: 100, margin: 8 }).left).toBe(8);
+  });
+});

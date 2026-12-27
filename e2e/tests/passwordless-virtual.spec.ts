@@ -43,7 +43,7 @@ test('two passkeys take the place of the password, and a password can come back'
   })).authenticatorId;
   const first = await plug('internal');
 
-  await loginViaUI(page, user.username, user.password);
+  await loginViaUI(page, user.username, user.password, ORIGIN);
   await expect(page.locator('#app')).toBeVisible({ timeout: 25_000 });
   await security(page);
   const remove = page.getByTestId('sec-password-remove'), said = page.getByTestId('sec-password-said');
@@ -55,13 +55,13 @@ test('two passkeys take the place of the password, and a password can come back'
     await expect(page.getByTestId('sec-passkey-remove')).toHaveCount(count, { timeout: 15_000 });
   };
 
-  await takeAway();
-  await expect(said).toHaveAttribute('role', 'alert');
-  const missing = await said.textContent();
+  // An account may change its password three times in five minutes: that is as in production, and all of them are needed here. What is
+  // said without any passkey is asked in passwordless.test.ts and account-care-parts.svelte.test.ts.
   await addKey(1);
   await takeAway();
-  // One passkey and nothing to recover with: the reason is another one now.
-  await expect(said).not.toHaveText(missing!);
+  // One passkey and nothing to recover with.
+  await expect(said).toHaveAttribute('role', 'alert');
+  await expect(said).toHaveText(tr.sec_password_need_second);
   await shot('second-way');
   await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId: first });
   await plug('usb');

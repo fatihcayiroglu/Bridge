@@ -180,12 +180,40 @@ pub fn render_image(frame: &I420Frame) -> Option<Arc<RenderImage>> {
     Some(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])))
 }
 
+/// How high a picture is kept that is shown small: at most 200 points, with two dots for each.
+const SMALL_HIGH: u32 = 400;
+
+/// A large picture for a small place. A screen comes in one size only, so it is made smaller here: what is kept for
+/// drawing, and carried to the graphics card for every picture, falls from 33 MB in 4K to 1 MB.
+fn for_a_small_one(frame: &I420Frame) -> Option<I420Frame> {
+    let wide = u64::from(frame.width) * u64::from(SMALL_HIGH) / u64::from(frame.height.max(1));
+    frame.reduced(wide as u32, SMALL_HIGH)
+}
+
 pub(crate) struct VideoSessionSink {
     tiles: VideoTiles,
     generation: u64,
 }
 
+impl Shared {
+    /// Whether a picture of it is of any use now.
+    fn takes(&self, generation: u64, producer_id: &str) -> bool {
+        // On its way still, or from somebody who cannot be told to stop.
+        let unwanted = self.wants.get(producer_id) == Some(&Want::Nothing);
+        self.generation == generation
+            && !self.ended.contains(producer_id)
+            && !(unwanted && self.tiles.contains_key(producer_id))
+    }
+}
+
 impl VideoSessionSink {
+    /// How much is needed of a picture that comes now; none if nobody sees it.
+    fn takes(&self, producer_id: &str) -> Option<Want> {
+        let shared = self.tiles.shared.lock().unwrap();
+        let want = shared.wants.get(producer_id).copied().unwrap_or(Want::All);
+        (shared.takes(self.generation, producer_id)).then_some(want)
+    }
+
     /// Whose pictures these are.
     pub(crate) fn name(&self, id: &str, name: &str) {
         let mut shared = self.tiles.shared.lock().unwrap();
@@ -237,17 +265,22 @@ impl VideoSessionSink {
 
 impl VideoSink for VideoSessionSink {
     fn on_video_frame(&self, producer_id: &str, kind: VideoKind, frame: &I420Frame) {
-        let Some(image) = render_image(frame) else {
+        // Asked before the colours are worked out: that is 33 MB for one picture in 4K. In a call of two the other
+        // side goes on sending what is hidden here.
+        let Some(want) = self.takes(producer_id) else {
+            return;
+        };
+        let little = match want {
+            Want::Small => for_a_small_one(frame),
+            _ => None,
+        };
+        let Some(image) = render_image(little.as_ref().unwrap_or(frame)) else {
             return;
         };
         {
             let mut shared = self.tiles.shared.lock().unwrap();
-            if shared.generation != self.generation || shared.ended.contains(producer_id) {
-                return;
-            }
-            // On its way still, or from a server that does not know the word.
-            let unwanted = shared.wants.get(producer_id) == Some(&Want::Nothing);
-            if unwanted && shared.tiles.contains_key(producer_id) {
+            // It may have ended or been hidden meanwhile.
+            if !shared.takes(self.generation, producer_id) {
                 return;
             }
             let frames = shared
@@ -444,6 +477,26 @@ mod tests {
         assert_eq!(sink.news(), [("p1".to_string(), Want::Small)]);
         sink.on_video_frame("p1", VideoKind::Camera, &f);
         assert_eq!(tiles.shown()[0].image.size(0).width.0, 64);
+    }
+
+    #[test]
+    fn a_large_picture_in_a_small_place_is_kept_small() {
+        let (tiles, _wake) = VideoTiles::new();
+        let sink = tiles.start_session();
+        let size = |f: &I420Frame| {
+            sink.on_video_frame("p1", VideoKind::Screen, f);
+            let size = tiles.shown()[0].image.size(0);
+            (size.width.0, size.height.0)
+        };
+        let large = I420Frame::blank(1920, 1080);
+        assert_eq!(size(&large), (1920, 1080), "nobody said how it is shown");
+        tiles.want([("p1".into(), Want::Small)].into());
+        assert_eq!(size(&large), (710, 400));
+        assert_eq!(tiles.producers()[0].2, (1920, 1080), "what is sent is told");
+        assert_eq!(size(&I420Frame::blank(320, 180)), (320, 180));
+        assert_eq!(size(&I420Frame::blank(1080, 1920)), (224, 400));
+        tiles.want([("p1".into(), Want::All)].into());
+        assert_eq!(size(&large), (1920, 1080));
     }
 
     #[test]

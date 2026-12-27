@@ -422,7 +422,7 @@
      Tokens follow ServerEventsPanel.svelte. */
   #bot-marketplace-modal {
     position: fixed; inset: 0; z-index: var(--layer-modal);
-    display: grid; place-items: center; padding: 24px;
+    display: grid; place-items: center; padding: max(24px, var(--safe-top)) max(24px, var(--safe-right)) max(24px, var(--safe-bottom)) max(24px, var(--safe-left));
     background: color-mix(in srgb, var(--bg-0) 82%, transparent);
     backdrop-filter: blur(8px);
   }
@@ -537,7 +537,7 @@
 
   #mp-detail-overlay {
     position: fixed; inset: 0; z-index: var(--layer-modal);
-    display: grid; place-items: center; padding: 24px;
+    display: grid; place-items: center; padding: max(24px, var(--safe-top)) max(24px, var(--safe-right)) max(24px, var(--safe-bottom)) max(24px, var(--safe-left));
     background: color-mix(in srgb, var(--bg-0) 60%, transparent);
   }
   .mp-det-panel {
@@ -574,7 +574,7 @@
   }
   /* A telephone on its side has no height to give away: there the whole window scrolls, its head with it. */
   @media (max-height: 500px) {
-    #bot-marketplace-modal, #mp-detail-overlay { padding: 0; }
+    #bot-marketplace-modal, #mp-detail-overlay { padding: 0 var(--safe-right) 0 var(--safe-left); }
     .mp-panel, .mp-det-panel { width: 100%; height: var(--bridge-visual-viewport-height, 100dvh); max-height: none; border-radius: 0; }
     .mp-header { gap: 4px; padding-top: max(8px, env(safe-area-inset-top)); }
     .mp-subtitle { display: none; }
@@ -583,7 +583,7 @@
     .mp-grid-wrap, .mp-sidebar { overflow: visible; }
   }
   @media (max-width: 640px) {
-    #bot-marketplace-modal, #mp-detail-overlay { padding: 0; }
+    #bot-marketplace-modal, #mp-detail-overlay { padding: 0 var(--safe-right) 0 var(--safe-left); }
     .mp-panel, .mp-det-panel { width: 100%; height: var(--bridge-visual-viewport-height, 100dvh); max-height: none; border-radius: 0; }
     .mp-header { padding-top: max(16px, env(safe-area-inset-top)); }
     .mp-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }

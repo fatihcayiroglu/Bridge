@@ -106,9 +106,14 @@ impl I420Frame {
 
     /// Not larger than this, each point the mean of those it stands for.
     pub fn smaller(self, wide: u32, high: u32) -> Self {
+        self.reduced(wide, high).unwrap_or(self)
+    }
+
+    /// The same of a picture that is needed as it is as well; none if it is not larger than this.
+    pub fn reduced(&self, wide: u32, high: u32) -> Option<Self> {
         let (wide, high) = (wide.max(2) & !1, high.max(2) & !1);
         if (wide >= self.width && high >= self.height) || wide > self.width || high > self.height {
-            return self;
+            return None;
         }
         let mut data = Vec::with_capacity(Self::byte_len(wide, high));
         for (plane, half) in [(self.y(), 1), (self.u(), 2), (self.v(), 2)] {
@@ -120,12 +125,12 @@ impl I420Frame {
                 &mut data,
             );
         }
-        Self {
+        Some(Self {
             width: wide,
             height: high,
             data,
             captured: self.captured,
-        }
+        })
     }
 
     pub fn y(&self) -> &[u8] {

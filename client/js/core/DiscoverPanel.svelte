@@ -775,7 +775,7 @@
     max-width: none;
     min-height: var(--bridge-visual-viewport-height, 100dvh);
     margin: 0;
-    padding: 24px 20px 48px;
+    padding: max(24px, var(--safe-top)) max(20px, var(--safe-right)) calc(48px + var(--safe-bottom)) max(20px, var(--safe-left));
     background: var(--bg-1, #0f1117);
   }
 
@@ -783,8 +783,8 @@
 
   .discover-close {
     position: absolute;
-    top: 16px;
-    right: 20px;
+    top: max(16px, var(--safe-top));
+    right: max(20px, var(--safe-right));
     width: 36px;
     height: 36px;
     display: flex;

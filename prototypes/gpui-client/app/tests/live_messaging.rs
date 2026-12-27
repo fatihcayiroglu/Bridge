@@ -738,11 +738,17 @@ fn a_message_is_sent_later() {
     assert_eq!(item.channel_id, channel);
     // Somebody else's message is not theirs to cancel.
     lab.0[0].state.inbox.notice = None;
-    lab.0[0].act(|s| s.cancel_later(&item.id, now()));
+    lab.0[0].act(|s| {
+        s.ask_cancel_later(Some(&item.id));
+        s.cancel_later(now())
+    });
     wait_due(&mut lab, 15, "nobody cancels for another", |a, _| {
         idle(a) && a.state.inbox.notice.is_some()
     });
-    lab.0[1].act(|s| s.cancel_later(&item.id, now()));
+    lab.0[1].act(|s| {
+        s.ask_cancel_later(Some(&item.id));
+        s.cancel_later(now())
+    });
     wait_due(&mut lab, 15, "a cancelled message is gone", |_, b| {
         waiting(b).is_some_and(|l| l.is_empty())
     });

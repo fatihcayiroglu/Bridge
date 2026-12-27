@@ -199,7 +199,8 @@
     const confirmed = await confirmProductAction({
       title: t("ui_kullaniciyi_engelle", "Kullanıcıyı engelle"),
       message: t('friend_remove_confirm_named', '{name} ile arkadaşlık kaldırılacak ve doğrudan etkileşimler engellenecek.', { name }),
-      confirmLabel: t('perm_deny_label'),
+      // Not `perm_deny_label`: that one is for a right that is refused, and reads "Deny" in English.
+      confirmLabel: t("ui_kullaniciyi_engelle", "Kullanıcıyı engelle"),
       // The canonical option is `tone`; `destructive` was silently ignored, so
       // the block-user confirmation rendered without its danger styling.
       tone: 'danger',
@@ -277,13 +278,21 @@
   }
 
   async function removeFriend(): Promise<void> {
-    if (!userId || friendBusy) return;
+    if (!userId || friendBusy || friendState !== 'friend') return;
+    const target = userId;
+    const confirmed = await confirmProductAction({
+      title: t('friend_remove_title', 'Arkadaşlıktan çıkarılsın mı?'),
+      message: t('friend_remove_message', '{name} arkadaş listenden çıkarılacak. Yeniden arkadaş olmak için istek göndermen gerekir.', { name }),
+      confirmLabel: t("surface_arkadasl_ktan_c_kar_11343e"),
+      tone: 'danger',
+    });
+    if (!confirmed || !isVisible || friendBusy || userId !== target) return;
     const generation = requestGeneration;
     friendBusy = true; friendNote = '';
     try {
       const apiFetch = BridgeRegistry.get<(u: string, o?: RequestInit) => Promise<Response>>('apiFetch');
       if (!apiFetch) throw new Error(t("ui_apifetch_yok", "apiFetch yok"));
-      const res = await apiFetch(`${apiBase()}/api/friends/${encodeURIComponent(userId)}`, { method: 'DELETE' });
+      const res = await apiFetch(`${apiBase()}/api/friends/${encodeURIComponent(target)}`, { method: 'DELETE' });
       if (generation !== requestGeneration) return;
       if (!res.ok) { friendNote = t("ui_arkadasliktan_cikarilamadi", "Arkadaşlıktan çıkarılamadı."); return; }
       friendState = 'none';
@@ -467,7 +476,7 @@
         {/if}
         {#if blockState === 'clear'}
           <button type="button" class="mp-block" onclick={blockUser} disabled={blockBusy}>
-            {blockBusy ? t('profile_blocking') : t('perm_deny_label')}
+            {blockBusy ? t('profile_blocking') : t("ui_kullaniciyi_engelle", "Kullanıcıyı engelle")}
           </button>
         {:else if blockState === 'blocked'}
           <button type="button" class="mp-block" onclick={unblockUser} disabled={blockBusy}>

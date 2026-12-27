@@ -951,6 +951,8 @@ pub enum Msg {
     SessionEnded,
     LaterFailed,
     LaterFailedNotice,
+    LaterDeleteAsk,
+    LaterDeleteWhat,
     IconField,
     Feeds,
     FeedNew,
@@ -1826,7 +1828,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 1796] = [
+pub static CATALOG: [Entry; 1798] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -16705,6 +16707,38 @@ pub static CATALOG: [Entry; 1796] = [
             "Uma mensagem agendada não pôde ser enviada: {place}",
             "Eine geplante Nachricht konnte nicht gesendet werden: {place}",
             "Un message programmé n’a pas pu être envoyé : {place}",
+        ],
+    ),
+    e(
+        Msg::LaterDeleteAsk,
+        Some("schedule_delete_title"),
+        [
+            "Zamanlanmış mesaj silinsin mi?",
+            "Delete scheduled message?",
+            "¿Eliminar el mensaje programado?",
+            "Удалить запланированное сообщение?",
+            "予約メッセージを削除しますか？",
+            "예약 메시지를 삭제할까요?",
+            "要删除定时消息吗？",
+            "Eliminar a mensagem agendada?",
+            "Geplante Nachricht löschen?",
+            "Supprimer le message programmé ?",
+        ],
+    ),
+    e(
+        Msg::LaterDeleteWhat,
+        Some("schedule_delete_message"),
+        [
+            "Mesaj gönderilmeyecek ve metni silinecek.",
+            "The message will not be sent and its text will be deleted.",
+            "El mensaje no se enviará y su texto se eliminará.",
+            "Сообщение не будет отправлено, а его текст будет удалён.",
+            "メッセージは送信されず、本文も削除されます。",
+            "메시지가 전송되지 않으며 내용도 삭제됩니다.",
+            "消息将不会发送，其内容也会被删除。",
+            "A mensagem não será enviada e o seu texto será eliminado.",
+            "Die Nachricht wird nicht gesendet und ihr Text wird gelöscht.",
+            "Le message ne sera pas envoyé et son texte sera supprimé.",
         ],
     ),
     e(

@@ -164,7 +164,7 @@ const env = {
   // DEGISEN (yalnizca bu betikte, her biri asagida OLCULEN gerekcesiyle —
   // fikstur trafigi icin VERIM butceleri):
   //   RL_GLOBAL_MAX, RL_SERVERS_MAX, RL_CHANNELS_MAX, RL_ROLES_MAX, RL_API_MAX,
-  //   soket baglanti/olay sinirlari, RL_REGISTER_MAX, RL_LOGIN_MAX,
+  //   soket baglanti/olay sinirlari, RL_REGISTER_MAX, RL_LOGIN_MAX, RL_REFRESH_MAX,
   //   MAX_REG_PER_HOUR, RL_CSRF_MAX, RL_SETTINGS_MAX, RL_WEBHOOKS_MAX
   //
   // DEGISMEYEN (kimlik korumalari URETIM degeriyle kalir):
@@ -262,6 +262,10 @@ const env = {
   // Three engines pair their devices from one address; how the limits themselves hold is tested on the server.
   RL_PAIR_BEGIN_MAX: process.env.E2E_RL_PAIR_BEGIN_MAX || '500',
   RL_LOGIN_MAX: process.env.E2E_RL_LOGIN_MAX || '2000',
+  // Every page that is opened renews its session once: 30 a minute for one address (production, unchanged). The whole suite opens
+  // its pages from one address and a fast computer passes that; ten refusals then shut that address out for ten minutes, and tests
+  // that have nothing to do with it fail (measured 2026-12-27: `ratelimit.auto_ban.applied`, prefix `refresh`).
+  RL_REFRESH_MAX: process.env.E2E_RL_REFRESH_MAX || '2000',
 
   // ── SAATLIK HESAP ACMA TAVANI (AYRI BIR KORUMA KATMANI) ──────────────────
   // `RL_REGISTER_MAX` hiz sinirlayicidir; bu ise `lib/captcha.ts` icindeki

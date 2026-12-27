@@ -117,7 +117,7 @@ test.describe('ilk çalıştırma — tanıtım turu', () => {
     const { page, close } = await freshUser(browser);
     try {
       await expect(page.locator(WIZARD)).toBeVisible({ timeout: 15_000 });
-      await page.getByRole('button', { name: 'Onboarding\'i atla' }).click();
+      await page.getByRole('button', { name: 'Karşılama adımlarını atla' }).click();
       await expect(page.locator(WIZARD)).toBeHidden();
     } finally { await close(); }
   });

@@ -122,6 +122,17 @@ function blankTranslationCalls(expr) {
   }
   return out;
 }
+// A WORD THAT IS CHOSEN IS SAID, IN WHATEVER LANGUAGE IT IS. `{busy ? t("…") : 'Raporla'}`, `'Elini indir'`, `'Mevcut'` and seven more
+// were in no list of Turkish words, so they were shown in Turkish to everybody with this gate green (found 2026-12-27). In what is drawn,
+// a capitalised word that a condition chooses is a text; names that are the same everywhere are the only ones that may stay.
+const SAME_EVERYWHERE = new Set(['Bridge', 'Webhook', 'Space', 'Ed25519']);
+function isSaidInAChoice(expr, index, text) {
+  if (SAME_EVERYWHERE.has(text) || !/^(?:\p{Lu}\p{Ll}{2,}|\p{Lu}\p{Ll}* \p{L}|\p{Lu}{2,5} \p{L})/u.test(text)) return false;
+  // `key: 'Value'` of an object, `f(a, 'Value')` and `=== 'Value'` are not choices.
+  const before = expr.slice(0, index).trimEnd();
+  if (/\?\?$|[^?]\?$/.test(before)) return true;
+  return before.endsWith(':') && /\?/.test(before) && !/[{,]\s*[\w$'"-]+\s*:$/.test(before);
+}
 function walk(dir, ext, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
@@ -173,7 +184,7 @@ function scan(clientDir = CLIENT) {
       const expr = blankTranslationCalls(m[1]);
       for (const sm of expr.matchAll(/(["'`])((?:\\.|(?!\1)[\s\S])*)\1/g)) {
         const text = sm[2];
-        if (!TURKISH.test(text)) continue;
+        if (!TURKISH.test(text) && !isSaidInAChoice(expr, sm.index, text)) continue;
         // APPLICATION STATE IS NOT PRODUCT CHROME.
         // A literal that is compared against (`asama === 'yenile'`) or assigned to
         // a variable inside an event handler (`onclick={() => asama = 'yenile'}`)
@@ -219,12 +230,25 @@ function scan(clientDir = CLIENT) {
       ['user-property', /(?<![.\w$])(?:label|title|description|hint|placeholder|ariaLabel|emptyText|message|\w+Label)\s*:\s*(["'`])((?:\\.|(?!\1)[\s\S])*?)\1/g],
       ['accessible-attr', /\.setAttribute\(\s*(["'])(?:aria-[^"']+|title|placeholder|alt)\1\s*,\s*(["'`])((?:\\.|(?!\2)[\s\S])*?)\2/g],
     ];
+    // The same choice in the code of a component, where the line says its other half through t().
+    if (file.endsWith('.svelte')) {
+      let at = 0;
+      for (const line of src.split('\n')) {
+        if (/\bt\s*\(/.test(line)) {
+          const rest = blankTranslationCalls(line);
+          for (const sm of rest.matchAll(/(["'])((?:\\.|(?!\1).)*)\1/g)) if (isSaidInAChoice(rest, sm.index, sm[2])) hit(file, original, at + sm.index, 'choice', sm[2]);
+        }
+        at += line.length + 1;
+      }
+    }
     for (const [kind, rx] of patterns) {
       for (const m of src.matchAll(rx)) {
         const rawText = kind === 'accessible-attr' ? m[3] : m[2];
         const quote = kind === 'accessible-attr' ? m[2] : m[1];
         const text = quote === '`' ? visibleTemplateText(rawText) : rawText;
-        if (!text || !TURKISH.test(text)) continue;
+        // `label: 'Voice Check'` stood in English in the command palette of every language.
+        const label = /^label/.test(m[0]) && /^\p{Lu}\p{Ll}{2,}/u.test(text) && !SAME_EVERYWHERE.has(text);
+        if (!text || (!TURKISH.test(text) && !label)) continue;
         // worker/local UI dictionaries are translation owners, not hardcoded sinks.
         const before = src.slice(Math.max(0, m.index - 160), m.index);
         if (file.endsWith('/sw.ts') && /SW_COPY[\s\S]*$/.test(before) && m.index < src.indexOf('function normalizeWorkerLocale')) continue;

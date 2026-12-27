@@ -152,7 +152,7 @@ describe('Audit Log admin UX', () => {
 
     await waitFor(() => expect(preview().textContent).toContain('#staff'));
     expect(preview().textContent).toContain('VIEW_CHANNELS');
-    expect(preview().textContent).toContain('İzin ver → Reddet');
+    expect(preview().textContent).toContain('İzin ver → Engelle');
     await fireEvent.click(button('Ayrıntıları gör'));
     expect(preview().textContent).toContain('SEND_MESSAGES');
     expect(preview().textContent).toContain('Daha yeni değişiklik var.');
@@ -272,7 +272,7 @@ describe('Audit Log admin UX', () => {
     await fireEvent.click(detailButtons[0]);
     expect(preview().textContent).not.toContain('Not: Ayrıntılı not');
     await fireEvent.click(detailButtons[1]);
-    expect(preview().textContent).toContain('Reddet');
+    expect(preview().textContent).toContain('Engelle');
     expect(preview().textContent).toContain('Devral');
     expect(preview().textContent).toContain('Sabitlendi');
   });

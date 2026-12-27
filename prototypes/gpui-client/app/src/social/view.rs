@@ -1076,12 +1076,28 @@ impl ClientView {
         } else {
             Msg::ModerationCancel
         };
-        row()
+        let words = row()
             .child(div().flex_1().child(about.clone()))
-            .when(failed, |row| row.child(line(t(Msg::LaterFailed), RED)))
-            .child(self.small(key, away, &about, cx, move |v, cx| {
-                v.act(|s| s.cancel_later(&id, now_ms() as i64), cx)
-            }))
+            .when(failed, |row| row.child(line(t(Msg::LaterFailed), RED)));
+        if self.state.social.later.confirm.as_ref() != Some(&message.id) {
+            let ask = self.small(key, away, &about, cx, move |v, cx| {
+                v.state.ask_cancel_later(Some(&id));
+                cx.notify();
+            });
+            return words.child(ask).into_any_element();
+        }
+        let question = format!("{} {}", t(Msg::LaterDeleteAsk), t(Msg::LaterDeleteWhat));
+        let yes = self.small("later-yes".into(), Msg::Delete, &about, cx, |v, cx| {
+            v.act(|s| s.cancel_later(now_ms() as i64), cx)
+        });
+        let no = self.small("later-no".into(), Msg::ModerationCancel, "", cx, |v, cx| {
+            v.state.ask_cancel_later(None);
+            cx.notify();
+        });
+        kit::card()
+            .child(words)
+            .child(line(question, RED))
+            .child(row().child(yes).child(no))
             .into_any_element()
     }
 

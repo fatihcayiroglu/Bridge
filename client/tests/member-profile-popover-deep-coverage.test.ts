@@ -102,6 +102,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** Removing somebody is asked first; the answer is given in the product's own dialog. */
+async function removeFriend(answer: 'confirm' | 'cancel' = 'confirm'): Promise<void> {
+  friendButton()!.click();
+  const button = () => document.querySelector<HTMLButtonElement>(`[data-product-dialog-action="${answer}"]`);
+  await vi.waitFor(() => expect(button()).not.toBeNull());
+  button()!.click();
+  await vi.waitFor(() => { flushSync(); expect(button()).toBeNull(); });
+}
+
 describe('MemberProfilePopover deep behavior', () => {
   it('renders canonical optional fields, a safe relative avatar, presence, and encoded endpoint ids', async () => {
     open();
@@ -327,14 +336,14 @@ describe('MemberProfilePopover deep behavior', () => {
     await vi.waitFor(() => expect(friendButton()?.textContent).toContain('Arkadaşlıktan çıkar'));
 
     removeMode = 'http';
-    friendButton()!.click();
+    await removeFriend();
     await vi.waitFor(() => {
       flushSync();
       expect(host.querySelector('.mp-note')?.textContent).toContain('Arkadaşlıktan çıkarılamadı');
     });
 
     removeMode = 'throw';
-    friendButton()!.click();
+    await removeFriend();
     await vi.waitFor(() => expect(apiFetch.mock.calls.filter(([, init]) => init?.method === 'DELETE')).toHaveLength(2));
     await vi.waitFor(() => {
       flushSync();
@@ -343,12 +352,35 @@ describe('MemberProfilePopover deep behavior', () => {
     });
 
     removeMode = 'ok';
-    friendButton()!.click();
+    await removeFriend();
     await vi.waitFor(() => {
       flushSync();
       expect(friendButton()?.textContent).toContain('Arkadaş ekle');
     });
     expect(apiFetch.mock.calls.some(([url, init]) => url.endsWith('/friends/user%2Fa') && init?.method === 'DELETE')).toBe(true);
+  });
+
+  it('asks before a friend is removed, and does nothing when the answer is no or somebody else was opened meanwhile', async () => {
+    let listed = USER_ID;
+    installApi(async (url) => url.includes('/api/users/') ? response(PROFILE)
+      : url.endsWith('/api/friends') ? response([{ _id: listed }]) : response([]));
+    const removals = () => apiFetch.mock.calls.filter(([, init]) => init?.method === 'DELETE');
+    open();
+    await waitForProfile();
+    await vi.waitFor(() => expect(friendButton()?.textContent).toContain('Arkadaşlıktan çıkar'));
+
+    await removeFriend('cancel');
+    expect(removals()).toHaveLength(0);
+    expect(friendButton()?.textContent).toContain('Arkadaşlıktan çıkar');
+
+    friendButton()!.click();
+    await vi.waitFor(() => expect(document.querySelector('[data-product-dialog-action="confirm"]')).not.toBeNull());
+    listed = 'somebody-else';
+    open('somebody-else');
+    await waitForProfile();
+    document.querySelector<HTMLButtonElement>('[data-product-dialog-action="confirm"]')?.click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(removals()).toHaveLength(0);
   });
 
   it('handles a missing action owner for add and remove without leaving the UI busy', async () => {
@@ -370,7 +402,7 @@ describe('MemberProfilePopover deep behavior', () => {
     await waitForProfile();
     await vi.waitFor(() => expect(friendButton()?.textContent).toContain('Arkadaşlıktan çıkar'));
     BridgeRegistry.unregister('apiFetch');
-    friendButton()!.click();
+    await removeFriend();
     await vi.waitFor(() => {
       flushSync();
       expect(friendButton()?.disabled).toBe(false);
@@ -589,7 +621,7 @@ describe('MemberProfilePopover deep behavior', () => {
     open('first');
     await waitForProfile('first User');
     await vi.waitFor(() => expect(friendButton()?.textContent).toContain('Arkadaşlıktan çıkar'));
-    friendButton()!.click();
+    await removeFriend();
     listedFriend = 'second';
     open('second');
     await waitForProfile('second User');
@@ -599,7 +631,7 @@ describe('MemberProfilePopover deep behavior', () => {
     expect(friendButton()?.textContent).toContain('Arkadaşlıktan çıkar');
 
     pendingRemoval = deferred<Response>();
-    friendButton()!.click();
+    await removeFriend();
     listedFriend = 'third';
     open('third');
     await waitForProfile('third User');

@@ -384,6 +384,7 @@ import { safeApiErrorMessage } from './api-error.ts';
     padding: var(--space-1);
     display: grid; gap: 1px;
     max-width: min(300px, calc(100vw - 24px));
+    max-height: calc(var(--bridge-visual-viewport-height, 100dvh) - max(8px, var(--safe-top)) - max(8px, var(--safe-bottom))); overflow-y: auto; overscroll-behavior: contain;
   }
   .sm-item {
     display: flex; align-items: center; gap: var(--space-3);

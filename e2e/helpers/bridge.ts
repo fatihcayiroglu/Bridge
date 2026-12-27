@@ -390,8 +390,9 @@ async function loginViaUI(
   page: import('@playwright/test').Page,
   username: string,
   password: string,
+  /** Passkeys belong to a name: a test with them needs the page of that name and not of the address. */
+  base = process.env.BASE_URL || 'http://127.0.0.1:3000',
 ): Promise<void> {
-  const base = process.env.BASE_URL || 'http://127.0.0.1:3000';
   await page.goto(base, { waitUntil: 'domcontentloaded' });
 
   const user = page.locator('#l-username');

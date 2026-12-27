@@ -104,7 +104,7 @@ test.describe('Onboarding Wizard — App Entegrasyonu', () => {
     await settle(page);
 
     // İlk adımda ikincil buton "Atla"dır; sonraki adımlarda "← Geri" olur.
-    await expect(w.getByRole('button', { name: "Onboarding'i atla" })).toBeVisible();
+    await expect(w.getByRole('button', { name: 'Karşılama adımlarını atla' })).toBeVisible();
     await w.getByRole('button', { name: 'Sonraki adım' }).click();
     await settle(page);
     await expect(w.getByRole('button', { name: 'Önceki adım' })).toBeVisible();
@@ -115,7 +115,7 @@ test.describe('Onboarding Wizard — App Entegrasyonu', () => {
     const w = wizard(page);
     await expect(w).toBeVisible({ timeout: 15_000 });
     await settle(page);
-    await w.getByRole('button', { name: "Onboarding'i atla" }).click();
+    await w.getByRole('button', { name: 'Karşılama adımlarını atla' }).click();
     await expect(w).toBeHidden();
   });
 
@@ -143,9 +143,9 @@ test.describe('Onboarding Wizard — App Entegrasyonu', () => {
     await expect(w).toBeVisible({ timeout: 15_000 });
     await settle(page);
 
-    // Son adıma kadar ilerle: birincil buton son adımda 'Tamamla' adını alır.
+    // Son adıma kadar ilerle: birincil buton son adımda 'Başla' adını alır.
     for (let i = 0; i < 12; i++) {
-      const done = w.getByRole('button', { name: 'Tamamla' });
+      const done = w.getByRole('button', { name: 'Başla' });
       if (await done.count() > 0) { await done.click(); break; }
       await w.getByRole('button', { name: 'Sonraki adım' }).click();
       await settle(page);

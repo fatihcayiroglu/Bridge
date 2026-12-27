@@ -68,7 +68,7 @@
       </label>
       <label><span>{t('markup_ek_bilgi_8dfb865', "Ek bilgi")} <small>{t("mod_optional")}</small></span><textarea bind:value={detail} maxlength="500" rows="4" disabled={busy}></textarea></label>
       {#if error}<p class="edit-history-error" role="alert">{error}</p>{/if}
-      <div class="report-actions"><button type="button" onclick={close} disabled={busy}>{t("cancel")}</button><button type="button" class="danger-submit" onclick={() => void submit()} disabled={busy}>{busy ? t("dm_sending") : 'Raporla'}</button></div>
+      <div class="report-actions"><button type="button" onclick={close} disabled={busy}>{t("cancel")}</button><button type="button" class="danger-submit" onclick={() => void submit()} disabled={busy}>{busy ? t("dm_sending") : t('mkt_report')}</button></div>
     </div>
   </div>
 </div>

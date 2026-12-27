@@ -409,7 +409,7 @@
           <div class="vcheck-section-head">
             <div><h3 id="vcheck-mic-test">{t('markup_mikrofon_testi_da6ab65', "Mikrofon testi")}</h3><p>{t('vc_level_local', 'Seviye yalnız tarayıcı belleğinde analiz edilir.')}</p></div>
             <button type="button" class="vcheck-primary" onclick={startMicTest}>
-              {testing ? 'Testi durdur' : t("surface_testi_baslat_6ceeb7")}
+              {testing ? t('device_stop_test') : t("surface_testi_baslat_6ceeb7")}
             </button>
           </div>
           <div class="vcheck-meter" role="progressbar" aria-label={t('vc_mic_level', 'Mikrofon giriş seviyesi')}
@@ -529,7 +529,7 @@
             </span>
           </div>
           <dl class="vcheck-details">
-            <div><dt>{t("voice_turn_config")}</dt><dd>{iceReadiness.state !== 'ready' ? t("ui_olculemiyor") : iceReadiness.turnConfigured ? 'Mevcut' : t("surface_yap_land_r_lmam_s_ab9284")}</dd></div>
+            <div><dt>{t("voice_turn_config")}</dt><dd>{iceReadiness.state !== 'ready' ? t("ui_olculemiyor") : iceReadiness.turnConfigured ? t('voice_turn_ready') : t("surface_yap_land_r_lmam_s_ab9284")}</dd></div>
             <div><dt>{t("voice_ice_transport_policy")}</dt><dd>{iceReadiness.transportPolicy === 'relay' ? t("surface_yaln_z_relay_16ce01") : iceReadiness.transportPolicy === 'all' ? t("surface_dogrudan_relay_78c399") : t("ui_olculemiyor")}</dd></div>
             <div><dt>{t('markup_ice_sunucu_girdisi_252407e', "ICE sunucu girdisi")}</dt><dd>{iceReadiness.state === 'ready' ? iceReadiness.serverCount : '—'}</dd></div>
             <div><dt>{t("voice_operator_warning")}</dt><dd>{iceReadiness.state === 'ready' ? iceReadiness.warning ? t("surface_var_yap_land_rmay_kontrol_edin_1dcbda") : t('voice_check_none', 'Yok') : '—'}</dd></div>
@@ -593,7 +593,7 @@
 .vcheck-muted { margin: 6px 0 0; font-size: var(--text-sm); color: var(--text-muted); }
 .vcheck-warn  { margin: 8px 0 0; font-size: var(--text-sm); color: var(--warning-text, var(--yellow)); }
 
-  .vcheck-overlay { position: fixed; inset: 0; z-index: var(--layer-modal); display: grid; place-items: center; padding: 20px; background: color-mix(in srgb, var(--bg-0) 82%, transparent); backdrop-filter: blur(8px) saturate(110%); }
+  .vcheck-overlay { position: fixed; inset: 0; z-index: var(--layer-modal); display: grid; place-items: center; padding: max(20px, var(--safe-top)) max(20px, var(--safe-right)) max(20px, var(--safe-bottom)) max(20px, var(--safe-left)); background: color-mix(in srgb, var(--bg-0) 82%, transparent); backdrop-filter: blur(8px) saturate(110%); }
   .vcheck-panel { width: min(720px, 100%); max-height: min(780px, calc(var(--bridge-visual-viewport-height, 100dvh) - 40px)); display: flex; flex-direction: column; overflow: hidden; color: var(--text-primary); background: var(--bg-2); border: 1px solid var(--border-strong); border-radius: var(--radius-modal); box-shadow: var(--shadow-xl); }
   .vcheck-header { display: flex; gap: 18px; align-items: flex-start; padding: 20px 22px 16px; background: var(--bg-3); border-bottom: 1px solid var(--border); }
   .vcheck-header > div { flex: 1; min-width: 0; }
@@ -628,6 +628,8 @@
   .vcheck-errors ul { margin: 7px 0 0; padding-left: 20px; display: grid; gap: 4px; font-size: var(--type-body-sm); }
   .vcheck-footer { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 12px 22px; color: var(--text-muted); background: var(--bg-3); border-top: 1px solid var(--border); font-size: var(--type-caption); }
   .vcheck-footer span { flex: 1 1 180px; }
-  @media (max-width: 720px) { .vcheck-overlay { padding: 0; align-items: stretch; } .vcheck-panel { width: 100%; max-height: none; height: var(--bridge-visual-viewport-height, 100dvh); border: 0; border-radius: 0; } .vcheck-header { padding-top: max(12px, env(safe-area-inset-top)); } .vcheck-body { padding-bottom: calc(16px + env(safe-area-inset-bottom)); } .vcheck-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .vcheck-details { grid-template-columns: 1fr; } .vcheck-details div:nth-child(odd) { border-right: 0; } }
+  @media (max-width: 720px) { .vcheck-overlay { padding: 0; align-items: stretch; } .vcheck-panel { width: 100%; max-height: none; height: var(--bridge-visual-viewport-height, 100dvh); border: 0; border-radius: 0; } .vcheck-header { padding-top: max(12px, env(safe-area-inset-top)); } .vcheck-footer { padding-bottom: max(12px, var(--safe-bottom)); } .vcheck-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .vcheck-details { grid-template-columns: 1fr; } .vcheck-details div:nth-child(odd) { border-right: 0; } }
+  /* Zoomed in, or on a telephone on its side, there is no height to give away: head and foot move with the rest. */
+  @media (max-height: 480px) { .vcheck-panel { display: block; overflow-y: auto; } .vcheck-body { overflow: visible; } }
   @media (prefers-reduced-motion: reduce) { .vcheck-meter span { transition: none; } }
 </style>

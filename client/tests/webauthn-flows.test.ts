@@ -20,7 +20,9 @@ import { t } from '../js/core/i18n/index.ts';
 //    ve mesaj gosterilmeli. Sessiz yutma, dugmeye basip hicbir sey olmamasi
 //    demektir — bu ozelligin duzeltmek icin var oldugu kusurun ta kendisi.
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 
 const authMsg: Array<{ msg: string; tur?: string }> = [];
 const startAppCagrilari: Array<{ token: string; user: unknown }> = [];
@@ -45,7 +47,7 @@ vi.mock('../js/core/api-fetch.ts', () => ({
 
 import {
   isSupported, isPlatformAuthenticatorAvailable,
-  passkeyLogin, registerPasskey, listPasskeys, deletePasskey,
+  passkeyLogin, registerPasskey, listPasskeys, deletePasskey, offerPasskeys,
 } from '../js/core/webauthn-svelte.ts';
 
 // ── Yardimcilar ─────────────────────────────────────────────────────────────
@@ -357,6 +359,56 @@ describe('passkey ile giris', () => {
 });
 
 // ════════════════════════════════════════════════════════════════════════════
+describe('a browser without passkeys', () => {
+  it('still offers the sign-in with another device: that needs no passkey', () => {
+    const page = new DOMParser().parseFromString(readFileSync(join(process.cwd(), 'index.html'), 'utf8'), 'text/html');
+    expect(page.querySelector('.auth-passkey [data-auth-action="passkey-login"]')).not.toBeNull();
+    expect(page.querySelector('#login-credentials [data-auth-action="pair"]')).not.toBeNull();
+    expect(page.querySelector('.auth-passkey [data-auth-action="pair"]')).toBeNull();
+  });
+});
+
+describe('the passkeys among the suggestions of the username field', () => {
+  let asked: CredentialRequestOptions[];
+  beforeEach(() => {
+    asked = [];
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-01-01T00:00:00Z'));
+    vi.stubGlobal('PublicKeyCredential', Object.assign(function () {}, { isConditionalMediationAvailable: async () => true }));
+    vi.stubGlobal('navigator', { credentials: { get: async (options: CredentialRequestOptions) => { asked.push(options); return null; }, create: vi.fn() } });
+    localStorage.removeItem('bridge_passkey_here');
+  });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); localStorage.removeItem('bridge_passkey_here'); });
+
+  it('asks the server nothing in a browser that never had one: a whole school would be shut out by looking at the page', async () => {
+    fetchYanitlari = [yanit(200, GIRIS_SECENEK)];
+    await offerPasskeys();
+    expect(fetchCagrilari).toHaveLength(0);
+    expect(asked).toHaveLength(0);
+  });
+
+  it('offers them where one was used, without a window', async () => {
+    localStorage.setItem('bridge_passkey_here', '1');
+    fetchYanitlari = [yanit(200, GIRIS_SECENEK)];
+    await offerPasskeys();
+    expect(fetchCagrilari.map((c) => c.url)).toEqual(['/api/webauthn/login/begin']);
+    expect(asked[0]!.mediation).toBe('conditional');
+    expect(authMsg).toHaveLength(0);
+  });
+
+  it('does not ask again before the time of a refusal is over, and says nothing', async () => {
+    localStorage.setItem('bridge_passkey_here', '1');
+    fetchYanitlari = [yanit(429, { retryAfter: 90 }), yanit(200, GIRIS_SECENEK)];
+    await offerPasskeys();
+    await offerPasskeys();
+    expect(fetchCagrilari).toHaveLength(1);
+    expect(authMsg).toHaveLength(0);
+    vi.setSystemTime(new Date('2027-01-01T00:01:31Z'));
+    await offerPasskeys();
+    expect(fetchCagrilari).toHaveLength(2);
+  });
+});
+
 describe('passkey kaydi', () => {
   const kimlikOlustur = () => {
     (navigator.credentials.create as ReturnType<typeof vi.fn>).mockResolvedValue({

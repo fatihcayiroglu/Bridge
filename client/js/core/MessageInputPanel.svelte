@@ -24,6 +24,7 @@
 -->
 <script lang="ts">
   import { onMount, onDestroy, type Snippet } from 'svelte';
+  import { confirmProductAction } from './product-dialog.ts';
   import { percent, t, localeTag} from './i18n/reactive.svelte.ts';
   import { messageText } from './messages/message-format.ts';
   import {
@@ -170,6 +171,14 @@
   async function cancelScheduled(id: string): Promise<void> {
     const apiFetch = BridgeRegistry.get<(url: string, init?: RequestInit) => Promise<Response>>('apiFetch');
     if (!apiFetch || !id || scheduledCancellingId) return;
+    // The text is kept nowhere else.
+    const confirmed = await confirmProductAction({
+      title: t('schedule_delete_title', 'Zamanlanmış mesaj silinsin mi?'),
+      message: t('schedule_delete_message', 'Mesaj gönderilmeyecek ve metni silinecek.'),
+      confirmLabel: t('msg_action_delete'),
+      tone: 'danger',
+    });
+    if (!confirmed || scheduledCancellingId) return;
     scheduledCancellingId = id;
     scheduledManageError = '';
     try {
