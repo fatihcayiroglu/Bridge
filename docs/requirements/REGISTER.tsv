@@ -1400,59 +1400,59 @@ D11-09-23	Appearance Studio integration / Support	Appearance profiles.	tested	MR
 D11-09-24	Appearance Studio integration / Support	Import and export.	tested	MR-6A	prototypes/gpui-client/app/src/appearance.rs prototypes/gpui-client/app/src/ui/studio.rs	prototypes/gpui-client/app/src/appearance.rs	Import and export of a look (desktop client).
 D11-09-25	Appearance Studio integration / Support	Safe recovery from invalid configurations.	tested	MR-6A	prototypes/gpui-client/app/src/appearance.rs prototypes/gpui-client/app/src/ui/studio.rs	prototypes/gpui-client/app/src/appearance.rs	A look that cannot be used gives way to the last good one (desktop client).
 D11-09-26	Appearance Studio integration	Keep simple customization separate from advanced customization.	tested	MR-6A	prototypes/gpui-client/app/src/appearance.rs prototypes/gpui-client/app/src/ui/studio.rs	prototypes/gpui-client/app/src/appearance.rs	The studio has a simple and an advanced mode (desktop client).
-D11-10-01	Responsive and adaptive interface / Ensure the interface remains usable across	Small laptop displays.	unchecked	MR-6U MR-6A			
-D11-10-02	Responsive and adaptive interface / Ensure the interface remains usable across	Standard desktop monitors.	unchecked	MR-6U MR-6A			
-D11-10-03	Responsive and adaptive interface / Ensure the interface remains usable across	High-DPI displays.	unchecked	MR-6U MR-6A			
-D11-10-04	Responsive and adaptive interface / Ensure the interface remains usable across	Ultrawide monitors.	unchecked	MR-6U MR-6A			
-D11-10-05	Responsive and adaptive interface / Ensure the interface remains usable across	Multi-monitor configurations.	unchecked	MR-6U MR-6A			
-D11-10-06	Responsive and adaptive interface / Ensure the interface remains usable across	Different operating-system scaling settings.	unchecked	MR-6U MR-6A			
-D11-10-07	Responsive and adaptive interface / Ensure the interface remains usable across	Small and large application windows.	unchecked	MR-6U MR-6A			
-D11-10-08	Responsive and adaptive interface	Implement adaptive layouts instead of simply shrinking every element.	unchecked	MR-6U MR-6A			
-D11-10-09	Responsive and adaptive interface	Preserve keyboard navigation and accessibility when panels collapse or move.	unchecked	MR-6U MR-6A			
-D11-11-01	Native performance requirements	All visual improvements must preserve Rust + GPUI as the primary desktop architecture.	unchecked	MR-3D MR-8			
-D11-11-02	Native performance requirements	Do not introduce Electron, unnecessary WebViews or expensive browser-based rendering.	unchecked	MR-3D MR-8			
-D11-11-03	Native performance requirements / Preserve the existing performance targets	Idle RAM below 100 MB.	unchecked	MR-3D MR-8			
-D11-11-04	Native performance requirements / Preserve the existing performance targets	Idle CPU below 0.5%.	unchecked	MR-3D MR-8			
-D11-11-05	Native performance requirements / Preserve the existing performance targets	Cold startup below one second.	unchecked	MR-8-03			
-D11-11-06	Native performance requirements / Preserve the existing performance targets	Efficient frame presentation.	unchecked	MR-3D MR-8			
-D11-11-07	Native performance requirements / Preserve the existing performance targets	Adaptive refresh rates up to 480 Hz and higher where supported.	unchecked	MR-3D MR-8			
-D11-11-08	Native performance requirements / Preserve the existing performance targets	No unnecessary rendering while idle.	unchecked	MR-8-08			
-D11-11-09	Native performance requirements / Preserve the existing performance targets	Smooth operation on computers with 4 GB RAM.	unchecked	MR-8-06			
-D11-11-10	Native performance requirements	Preserve the existing Windows and macOS performance improvements.	unchecked	MR-3D MR-8			
-D11-11-11	Native performance requirements	Use GPU acceleration where appropriate, bounded caches, efficient layouts, virtualization and event-driven rendering.	unchecked	MR-3D MR-8			
-D11-11-12	Native performance requirements	Animations must not cause continuous rendering when the interface is idle.	unchecked	MR-3D MR-8			
-D11-12-01	Accessibility / Verify	WCAG 2.2 AA contrast where applicable.	unchecked	MR-13			
-D11-12-02	Accessibility / Verify	Keyboard navigation.	unchecked	MR-13			
-D11-12-03	Accessibility / Verify	Visible focus indicators.	unchecked	MR-13			
-D11-12-04	Accessibility / Verify	Screen-reader compatibility.	unchecked	MR-13			
-D11-12-05	Accessibility / Verify	Accessible tooltips.	unchecked	MR-13			
-D11-12-06	Accessibility / Verify	Font scaling.	unchecked	MR-13			
-D11-12-07	Accessibility / Verify	Reduced motion.	unchecked	MR-6A-09 MR-13-07			
-D11-12-08	Accessibility / Verify	Color-vision accessibility.	unchecked	MR-13			
-D11-12-09	Accessibility / Verify	High-contrast themes.	unchecked	MR-13			
-D11-12-10	Accessibility / Verify	NVDA, VoiceOver and Orca support.	unchecked	MR-13			
-D11-12-11	Accessibility	Never hide security warnings, encryption indicators, consent dialogs or emergency controls through visual customization.	unchecked	MR-13			
-D11-13-01	Visual verification	Do not consider the redesign complete merely because the code compiles.	unchecked	MR-6U MR-14R			
-D11-13-02	Visual verification / Capture actual before-and-after screenshots of	Login and registration.	unchecked	MR-6U-01			
-D11-13-03	Visual verification / Capture actual before-and-after screenshots of	Community messaging.	unchecked	MR-6U MR-14R			
-D11-13-04	Visual verification / Capture actual before-and-after screenshots of	Direct messages.	unchecked	MR-6U-04			
-D11-13-05	Visual verification / Capture actual before-and-after screenshots of	Group conversations.	unchecked	MR-6U MR-14R			
-D11-13-06	Visual verification / Capture actual before-and-after screenshots of	Voice channels.	unchecked	MR-6U MR-14R			
-D11-13-07	Visual verification / Capture actual before-and-after screenshots of	Video calls.	unchecked	MR-6U MR-14R			
-D11-13-08	Visual verification / Capture actual before-and-after screenshots of	Screen sharing.	unchecked	MR-6U MR-14R			
-D11-13-09	Visual verification / Capture actual before-and-after screenshots of	Member lists.	unchecked	MR-6U MR-14R			
-D11-13-10	Visual verification / Capture actual before-and-after screenshots of	Settings.	unchecked	MR-6U MR-14R			
-D11-13-11	Visual verification / Capture actual before-and-after screenshots of	Appearance Studio.	unchecked	MR-6U MR-14R			
-D11-13-12	Visual verification / Capture actual before-and-after screenshots of	Control Center.	unchecked	MR-6U MR-14R			
-D11-13-13	Visual verification / Capture actual before-and-after screenshots of	Marketplace.	unchecked	MR-6U MR-14R			
-D11-13-14	Visual verification / Capture actual before-and-after screenshots of	Games.	unchecked	MR-6U MR-14R			
-D11-13-15	Visual verification / Capture actual before-and-after screenshots of	Bridge World.	unchecked	MR-6U MR-14R			
-D11-13-16	Visual verification / Capture actual before-and-after screenshots of	Workspace.	unchecked	MR-6U MR-14R			
-D11-13-17	Visual verification / Capture actual before-and-after screenshots of	Administration.	unchecked	MR-6U MR-14R			
-D11-13-18	Visual verification	Verify dark and light themes, different window sizes and display scaling configurations.	unchecked	MR-6U MR-14R			
-D11-13-19	Visual verification	Run actual native applications on Windows, Linux and macOS where available.	unchecked	MR-6U MR-14R			
-D11-13-20	Visual verification	Add visual regression tests where technically appropriate.	unchecked	MR-6U MR-14R			
-D11-13-21	Visual verification	Measure performance before and after the redesign using equivalent workloads.	unchecked	MR-6U MR-14R			
+D11-10-01	Responsive and adaptive interface / Ensure the interface remains usable across	Small laptop displays.	tested	MR-6U MR-6A	client/css/modules/responsive-fixes.css	e2e/tests/cross-browser-narrow.spec.ts	Narrow and short windows in Chromium, Firefox and WebKit.
+D11-10-02	Responsive and adaptive interface / Ensure the interface remains usable across	Standard desktop monitors.	tested	MR-6U MR-6A	client/css/modules/responsive-fixes.css	e2e/tests/cross-browser-core.spec.ts	
+D11-10-03	Responsive and adaptive interface / Ensure the interface remains usable across	High-DPI displays.	physical	MR-6U MR-6A	client/css/modules/responsive-fixes.css		Needs a person on a high-DPI display.
+D11-10-04	Responsive and adaptive interface / Ensure the interface remains usable across	Ultrawide monitors.	partial	MR-6U MR-6A	client/css/modules/responsive-fixes.css		No ultrawide layout or test yet.
+D11-10-05	Responsive and adaptive interface / Ensure the interface remains usable across	Multi-monitor configurations.	physical	MR-6U MR-6A	client/css/modules/responsive-fixes.css		Needs real displays (docs/acceptance/PLATFORM-MATRIX.md).
+D11-10-06	Responsive and adaptive interface / Ensure the interface remains usable across	Different operating-system scaling settings.	physical	MR-6U MR-6A	client/css/modules/responsive-fixes.css		Needs real operating-system scaling settings.
+D11-10-07	Responsive and adaptive interface / Ensure the interface remains usable across	Small and large application windows.	tested	MR-6U MR-6A	client/css/modules/responsive-fixes.css	e2e/tests/cross-browser-narrow.spec.ts	
+D11-10-08	Responsive and adaptive interface	Implement adaptive layouts instead of simply shrinking every element.	tested	MR-6U MR-6A	client/css/modules/responsive-fixes.css client/js/core/shell-actions.ts	client/tests/ux-final21-shell.test.ts	Tools move into More instead of shrinking.
+D11-10-09	Responsive and adaptive interface	Preserve keyboard navigation and accessibility when panels collapse or move.	tested	MR-6U MR-6A	client/js/core/shell-actions.ts	client/tests/ux-final21-shell.test.ts	The More menu is a keyboard menu and returns focus.
+D11-11-01	Native performance requirements	All visual improvements must preserve Rust + GPUI as the primary desktop architecture.	rule	MR-3D MR-8	prototypes/gpui-client/app/src/main.rs		
+D11-11-02	Native performance requirements	Do not introduce Electron, unnecessary WebViews or expensive browser-based rendering.	rule	MR-3D MR-8	prototypes/gpui-client/app/src/main.rs		
+D11-11-03	Native performance requirements / Preserve the existing performance targets	Idle RAM below 100 MB.	live	MR-3D MR-8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md	prototypes/gpui-client/scripts/measure-macos.mjs	45 to 65 MB at rest measured on macOS; Windows met as well (same document).
+D11-11-04	Native performance requirements / Preserve the existing performance targets	Idle CPU below 0.5%.	live	MR-3D MR-8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md	prototypes/gpui-client/scripts/measure-macos.mjs	0.10 to 0.13 % of one core at rest on macOS.
+D11-11-05	Native performance requirements / Preserve the existing performance targets	Cold startup below one second.	partial	MR-8-03	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md		Warm start 0.2 s on an M2 and 0.5 s on a Windows laptop; the coldest start measured was 1.9 s.
+D11-11-06	Native performance requirements / Preserve the existing performance targets	Efficient frame presentation.	partial	MR-3D MR-8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md		Frame pacing not measured on real hardware yet.
+D11-11-07	Native performance requirements / Preserve the existing performance targets	Adaptive refresh rates up to 480 Hz and higher where supported.	partial	MR-3D MR-8	prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/appearance.rs	Follows the screen rate, seen at 144 Hz; faster screens were not available.
+D11-11-08	Native performance requirements / Preserve the existing performance targets	No unnecessary rendering while idle.	live	MR-8-08	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md	prototypes/gpui-client/scripts/measure-macos.mjs	Next to no processor use at rest.
+D11-11-09	Native performance requirements / Preserve the existing performance targets	Smooth operation on computers with 4 GB RAM.	physical	MR-8-06	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md		Needs a 4 GB machine.
+D11-11-10	Native performance requirements	Preserve the existing Windows and macOS performance improvements.	rule	MR-3D MR-8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md		
+D11-11-11	Native performance requirements	Use GPU acceleration where appropriate, bounded caches, efficient layouts, virtualization and event-driven rendering.	rule	MR-3D MR-8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md		
+D11-11-12	Native performance requirements	Animations must not cause continuous rendering when the interface is idle.	live	MR-3D MR-8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md	prototypes/gpui-client/scripts/measure-macos.mjs	No continuous rendering at rest was measured.
+D11-12-01	Accessibility / Verify	WCAG 2.2 AA contrast where applicable.	tested	MR-13	client/css/tokens.css	client/tests/theme-contrast-aa.test.ts	
+D11-12-02	Accessibility / Verify	Keyboard navigation.	tested	MR-13	client/js/core/shell-actions.ts	e2e/tests/a11y-keyboard-journeys.spec.ts	
+D11-12-03	Accessibility / Verify	Visible focus indicators.	tested	MR-13	client/css/modules/messages.css	client/tests/composer-states.test.ts	Focus rings are checked for the composer; axe checks focus order on the flows.
+D11-12-04	Accessibility / Verify	Screen-reader compatibility.	partial	MR-13	client/index.html	e2e/tests/a11y.flows.spec.ts	axe checks names and roles; no session with a real screen reader.
+D11-12-05	Accessibility / Verify	Accessible tooltips.	tested	MR-13	client/css/modules/modals.css	client/tests/ux-final21-shell.test.ts	Tooltips show on keyboard focus and buttons carry labels.
+D11-12-06	Accessibility / Verify	Font scaling.	tested	MR-13	client/js/core/product-preferences.ts	client/tests/text-size.test.ts	
+D11-12-07	Accessibility / Verify	Reduced motion.	implemented	MR-6A-09 MR-13-07	client/css/tokens.css prototypes/gpui-client/app/src/appearance.rs		prefers-reduced-motion in the web client; calm motion in the desktop studio.
+D11-12-08	Accessibility / Verify	Color-vision accessibility.	partial	MR-13	client/css/tokens.css		Status is shown by shape or text as well as colour in places; not checked everywhere.
+D11-12-09	Accessibility / Verify	High-contrast themes.	partial	MR-13	prototypes/gpui-client/app/src/theme.rs	prototypes/gpui-client/app/src/theme.rs	High Contrast exists in the desktop client; the web client has no high-contrast theme yet.
+D11-12-10	Accessibility / Verify	NVDA, VoiceOver and Orca support.	physical	MR-13	client/index.html		Needs people with NVDA, VoiceOver and Orca.
+D11-12-11	Accessibility	Never hide security warnings, encryption indicators, consent dialogs or emergency controls through visual customization.	rule	MR-13	prototypes/gpui-client/app/src/appearance.rs		
+D11-13-01	Visual verification	Do not consider the redesign complete merely because the code compiles.	rule	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		
+D11-13-02	Visual verification / Capture actual before-and-after screenshots of	Login and registration.	partial	MR-6U-01	e2e/tests/visual-review.spec.ts		The visual review suite captures login, messaging, direct and group messages, member list, settings and administration; before-and-after sets for this redesign are not taken yet.
+D11-13-03	Visual verification / Capture actual before-and-after screenshots of	Community messaging.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		The visual review suite captures login, messaging, direct and group messages, member list, settings and administration; before-and-after sets for this redesign are not taken yet.
+D11-13-04	Visual verification / Capture actual before-and-after screenshots of	Direct messages.	partial	MR-6U-04	e2e/tests/visual-review.spec.ts		The visual review suite captures login, messaging, direct and group messages, member list, settings and administration; before-and-after sets for this redesign are not taken yet.
+D11-13-05	Visual verification / Capture actual before-and-after screenshots of	Group conversations.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		The visual review suite captures login, messaging, direct and group messages, member list, settings and administration; before-and-after sets for this redesign are not taken yet.
+D11-13-06	Visual verification / Capture actual before-and-after screenshots of	Voice channels.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		The visual review suite captures login, messaging, direct and group messages, member list, settings and administration; before-and-after sets for this redesign are not taken yet.
+D11-13-07	Visual verification / Capture actual before-and-after screenshots of	Video calls.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		The visual review suite captures login, messaging, direct and group messages, member list, settings and administration; before-and-after sets for this redesign are not taken yet.
+D11-13-08	Visual verification / Capture actual before-and-after screenshots of	Screen sharing.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		The visual review suite captures login, messaging, direct and group messages, member list, settings and administration; before-and-after sets for this redesign are not taken yet.
+D11-13-09	Visual verification / Capture actual before-and-after screenshots of	Member lists.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		The visual review suite captures login, messaging, direct and group messages, member list, settings and administration; before-and-after sets for this redesign are not taken yet.
+D11-13-10	Visual verification / Capture actual before-and-after screenshots of	Settings.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		The visual review suite captures login, messaging, direct and group messages, member list, settings and administration; before-and-after sets for this redesign are not taken yet.
+D11-13-11	Visual verification / Capture actual before-and-after screenshots of	Appearance Studio.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		The visual review suite captures login, messaging, direct and group messages, member list, settings and administration; before-and-after sets for this redesign are not taken yet.
+D11-13-12	Visual verification / Capture actual before-and-after screenshots of	Control Center.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		The visual review suite captures login, messaging, direct and group messages, member list, settings and administration; before-and-after sets for this redesign are not taken yet.
+D11-13-13	Visual verification / Capture actual before-and-after screenshots of	Marketplace.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		The visual review suite captures login, messaging, direct and group messages, member list, settings and administration; before-and-after sets for this redesign are not taken yet.
+D11-13-14	Visual verification / Capture actual before-and-after screenshots of	Games.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		The visual review suite captures login, messaging, direct and group messages, member list, settings and administration; before-and-after sets for this redesign are not taken yet.
+D11-13-15	Visual verification / Capture actual before-and-after screenshots of	Bridge World.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		The visual review suite captures login, messaging, direct and group messages, member list, settings and administration; before-and-after sets for this redesign are not taken yet.
+D11-13-16	Visual verification / Capture actual before-and-after screenshots of	Workspace.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		The visual review suite captures login, messaging, direct and group messages, member list, settings and administration; before-and-after sets for this redesign are not taken yet.
+D11-13-17	Visual verification / Capture actual before-and-after screenshots of	Administration.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		The visual review suite captures login, messaging, direct and group messages, member list, settings and administration; before-and-after sets for this redesign are not taken yet.
+D11-13-18	Visual verification	Verify dark and light themes, different window sizes and display scaling configurations.	partial	MR-6U MR-14R	e2e/tests/visual-review.spec.ts		Dark, light and AMOLED compared in CI; display scaling not covered.
+D11-13-19	Visual verification	Run actual native applications on Windows, Linux and macOS where available.	tested	MR-6U MR-14R	.github/workflows/desktop-native-gates.yml	electron/scripts/ci-windows-first-run.mjs	Native apps start on Windows, Linux and macOS runners (docs/acceptance/PLATFORM-MATRIX.md).
+D11-13-20	Visual verification	Add visual regression tests where technically appropriate.	tested	MR-6U MR-14R	e2e/tests/visual-review.spec.ts	e2e/tests/visual-review.spec.ts	Vertical rhythm and applied themes are asserted in CI.
+D11-13-21	Visual verification	Measure performance before and after the redesign using equivalent workloads.	partial	MR-6U MR-14R	e2e/tests/perf-benchmark.spec.ts scripts/bench/compare.mjs	scripts/bench/bench.test.mjs	Tooling for equal before-and-after measurements exists; the redesign has not been measured yet.
 D11-14-01	Development continuity	Integrate these refinements into the existing Native UI/UX Redesign and Appearance Studio requirements.	rule	MR-6U MR-6A			
 D11-14-02	Development continuity	Do not restart the project or create a competing development branch.	rule	MR-6U MR-6A			
 D11-14-03	Development continuity	Do not remove existing functionality.	rule	MR-6U MR-6A			
