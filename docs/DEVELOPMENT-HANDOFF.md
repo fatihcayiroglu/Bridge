@@ -35,6 +35,16 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `electron/`; tests that use a second loopback address fail there and pass in CI.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-27, seventh (Apple M2): results, matchmaking, invitations and tournaments of the ten games (directive 40 part 3)
+
+All of it needs `SOCIAL_WORLD_ENABLED=true`, which stays off until the owner accepts the world.
+
+- `209c7b08`, `34f23944`: the server keeps how each round ended (migration 120); rankings of a community, one's own record and achievements, in the world panel and the Games panel.
+- `f73e9f04`: looking for others who want the same game. The two are named to each other and go to a voice channel only when they accept.
+- `78fec2db`: tournaments (migration 121, `serverTournaments.ts`, `bracket.ts`) and inviting one member. A pairing is decided only by a round the server ran, in which exactly those two played and one won; nobody can write a result.
+- Found on the way: the task that looks for players was not waited for at the end of a session, so the connection was now and then not closed cleanly (two live tests failed in about one of three runs; eight runs in a row pass since).
+- Open in the world and the games: a map, a gamepad, coming only to watch, voice by distance in the world, rooms people furnish, a match that outlives its node. The register has them.
+
 ## Batch of 2026-12-27, sixth (Apple M2): the Appearance settings (directives 43, 44)
 
 - **Defect**: Classic, Focus and Compact did nothing. Nobody applied the layout and nobody kept it. `core/layout-prefs.ts` does both, the

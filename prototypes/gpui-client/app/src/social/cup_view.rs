@@ -183,7 +183,12 @@ impl ClientView {
         let others = others.filter(|_| manages && cup.state != TournamentState::Ended);
         let out = others.map(|p| {
             let key = format!("cup-out-{}-{}", cup.id, p.user_id);
-            ask(key, Msg::CupTakeOut, &p.name, leave(&p.user_id))
+            let label = format!("{}: {}", t(Msg::CupTakeOut), p.name);
+            let out = leave(&p.user_id);
+            self.chip(key, &label, false, cx, move |v, cx| {
+                v.state.social.cups.confirm = Some(out.clone());
+                cx.notify();
+            })
         });
         let out: Vec<AnyElement> = out.collect();
         let next = next.map(|(words, id, name)| {

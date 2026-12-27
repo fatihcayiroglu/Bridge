@@ -29,7 +29,10 @@ impl ClientView {
         let of = &self.state.social.games;
         let rows = games::CATALOG.iter().map(|info| {
             let [min, max] = [info.min_players, info.max_players].map(|n| n.to_string());
-            let seats = i18n::tf(Msg::GamesPlayers, &[("min", &min), ("max", &max)]);
+            let seats = match min == max {
+                true => i18n::tf(Msg::GamesPlayersExactly, &[("n", &max)]),
+                false => i18n::tf(Msg::GamesPlayers, &[("min", &min), ("max", &max)]),
+            };
             let looked = of.seeking.as_ref().is_some_and(|(w, _)| w.game == info.id);
             let words = div()
                 .child(kit::strong(info.title))

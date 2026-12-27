@@ -339,6 +339,7 @@ pub enum Msg {
     GamesTitle,
     GamesFind,
     GamesPlayers,
+    GamesPlayersExactly,
     GamesSeekHint,
     GamesSeeking,
     GamesWaiting,
@@ -1922,7 +1923,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 1892] = [
+pub static CATALOG: [Entry; 1893] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -7077,6 +7078,22 @@ pub static CATALOG: [Entry; 1892] = [
             "{min}–{max} jogadores",
             "{min}–{max} Spieler",
             "{min} à {max} joueurs",
+        ],
+    ),
+    e(
+        Msg::GamesPlayersExactly,
+        None,
+        [
+            "{n} oyuncu",
+            "{n} players",
+            "{n} jugadores",
+            "Игроков: {n}",
+            "{n}人",
+            "{n}명",
+            "{n} 名玩家",
+            "{n} jogadores",
+            "{n} Spieler",
+            "{n} joueurs",
         ],
     ),
     e(

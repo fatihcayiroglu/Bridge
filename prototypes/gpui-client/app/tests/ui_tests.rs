@@ -3042,6 +3042,15 @@ mod presses {
         assert!(h.button_like(met).is_some());
         press(&mut h, "Şimdi değil: Mini Golf 3D");
 
+        // Who manages it sees whom they take out before they are asked.
+        press(&mut h, "Çıkar: Ayşe");
+        press(&mut h, "Çıkar: Turnuvadan çıkarılsın mı?");
+        let out = CupChange::Leave {
+            id: "t1".into(),
+            user_id: "u9".into(),
+        };
+        assert_eq!(answer(&mut h, running.clone(), None), Some(out));
+
         // To leave is asked about, and a refusal is said.
         press(&mut h, "Ayrıl: Kupa");
         assert!(
