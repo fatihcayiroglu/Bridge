@@ -2612,96 +2612,96 @@ D22-12-08	Çalışma talimatları	Normal geliştirme, test, commit ve doğrulama
 D22-12-09	Çalışma talimatları	Gerçek işletim sistemi izinleri, ücretli işlemler, yıkıcı değişiklikler veya kritik mimari kararlar gerektiğinde kullanıcıya danış.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
 D22-12-10	Çalışma talimatları	Tamamlanan işleri, ölçüm sonuçlarını ve kalan eksiklikleri Türkçe raporla.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
 D22-12-11	Çalışma talimatları	Bu paketi tamamladıktan sonra Bridge'in mevcut P7–P10 ana geliştirme yol haritasına kaldığın yerden devam et. MEDIA-11 ve diğer açık kabul maddelerini yeterli gerçek doğrulama olmadan kapatma.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
-D23-01-01	Giriş ve kayıt ekranı	Yeni Bridge logosunu ve köprü temalı arka planı koru.	unchecked	MR-6U MR-13			
-D23-01-02	Giriş ve kayıt ekranı	Giriş ve kayıt kartlarının boyutunu pencere yüksekliğine göre otomatik ayarla.	unchecked	MR-6U MR-13			
-D23-01-03	Giriş ve kayıt ekranı	Kayıt ekranının alt kısmının kesilmesini önle.	unchecked	MR-6U MR-13			
-D23-01-04	Giriş ve kayıt ekranı	Gerektiğinde düzgün kaydırma desteği sağla.	unchecked	MR-6U MR-13			
-D23-01-05	Giriş ve kayıt ekranı	Sign In ve Create Account sekmelerindeki düşük renk kontrastını düzelt.	unchecked	MR-6U MR-13			
-D23-01-06	Giriş ve kayıt ekranı	Aktif, pasif, odaklanılmış ve devre dışı bileşenleri görsel olarak ayır.	unchecked	MR-6U MR-13			
-D23-01-07	Giriş ve kayıt ekranı	Giriş, kayıt, parola kurtarma ve e-posta doğrulama ekranlarında ortak tasarım sistemi kullan.	unchecked	MR-6U MR-13			
-D23-01-08	Giriş ve kayıt ekranı	Parola güç göstergesini daha açıklayıcı hale getir.	unchecked	MR-6U MR-13			
-D23-01-09	Giriş ve kayıt ekranı	Caps Lock uyarısını ve parola gösterme/gizleme özelliğini doğrula.	unchecked	MR-6U MR-13			
-D23-01-10	Giriş ve kayıt ekranı	Giriş yapmadan tema ve dil değiştirilebilmesini sağla.	unchecked	MR-6U MR-13			
-D23-01-11	Giriş ve kayıt ekranı	Yüklenme, başarılı işlem, hatalı giriş ve bağlantı kesintisi durumlarını düzgün göster.	unchecked	MR-6U MR-13			
-D23-01-12	Giriş ve kayıt ekranı	Klavye navigasyonu, ekran okuyucu, otomatik doldurma ve parola yöneticisi uyumluluğunu doğrula.	unchecked	MR-6U MR-13			
-D23-02-01	Passkey arayüzü	Son ekran görüntüsündeki Rename, Remove ve Add a passkey düğmeleri biçimlendirilmemiş varsayılan tarayıcı düğmeleri gibi görünüyor. Bu sorunu gider.	unchecked	MR-13			
-D23-02-02	Passkey arayüzü	Bütün düğmeleri Bridge'in ortak tasarım bileşenlerine geçir.	unchecked	MR-13			
-D23-02-03	Passkey arayüzü	Her Passkey için düzenli bir cihaz kartı oluştur.	unchecked	MR-13			
-D23-02-04	Passkey arayüzü	Cihaz adı, oluşturulma tarihi ve son kullanım tarihini göster.	unchecked	MR-13			
-D23-02-05	Passkey arayüzü	Desteklenen doğrulayıcı türlerini doğru şekilde belirt.	unchecked	MR-13			
-D23-02-06	Passkey arayüzü	Passkey ekleme, yeniden adlandırma ve kaldırma işlemlerini tutarlı hale getir.	unchecked	MR-13			
-D23-02-07	Passkey arayüzü	Kaldırma işleminde güvenli onay ve gerektiğinde yeniden kimlik doğrulama iste.	unchecked	MR-13			
-D23-02-08	Passkey arayüzü	Kullanıcının son erişim yöntemini yanlışlıkla kaldırarak hesabına erişimini kaybetmesini önle.	unchecked	MR-13			
-D23-02-09	Passkey arayüzü	Birden fazla Passkey kullanımını destekle.	unchecked	MR-13			
-D23-02-10	Passkey arayüzü	Başarılı ve başarısız işlemleri anlaşılır bildirimlerle göster.	unchecked	MR-13			
-D23-02-11	Passkey arayüzü	WebAuthn ve Passkey güvenlik kontrollerini uçtan uca doğrula.	unchecked	MR-13			
-D23-03-01	Güvenlik ayarları tasarımı	Ayarlar penceresindeki aşırı yoğun gölgeyi azalt.	unchecked	MR-6U MR-13			
-D23-03-02	Güvenlik ayarları tasarımı	Sağ taraftaki gereksiz boş alanı gider.	unchecked	MR-6U MR-13			
-D23-03-03	Güvenlik ayarları tasarımı	İçerik genişliğini pencere boyutuna göre dinamik ayarla.	unchecked	MR-6U MR-13			
-D23-03-04	Güvenlik ayarları tasarımı	Güvenlik bölümlerini tutarlı kartlar ve başlıklarla düzenle.	unchecked	MR-6U MR-13			
-D23-03-05	Güvenlik ayarları tasarımı	Güvenlik geçmişini simgeler, işlem türleri ve okunabilir zaman bilgileriyle göster.	unchecked	MR-6U MR-13			
-D23-03-06	Güvenlik ayarları tasarımı	Uzun güvenlik geçmişlerinde sayfalama veya verimli listeleme kullan.	unchecked	MR-6U MR-13			
-D23-03-07	Güvenlik ayarları tasarımı	Kaydırma alanlarının içerikleri kesmesini önle.	unchecked	MR-6U MR-13			
-D23-03-08	Güvenlik ayarları tasarımı	Ayarlar menüsünün küçük ve büyük pencerelerde düzgün çalışmasını sağla.	unchecked	MR-6U MR-13			
-D23-04-01	İki faktörlü kimlik doğrulama	Mevcut 2FA altyapısını denetle ve eksiklerini tamamla.	unchecked	MR-13			
-D23-04-02	İki faktörlü kimlik doğrulama	TOTP tabanlı doğrulama.	unchecked	MR-13			
-D23-04-03	İki faktörlü kimlik doğrulama	QR kod ve manuel kurulum anahtarı.	unchecked	MR-13			
-D23-04-04	İki faktörlü kimlik doğrulama	Tek kullanımlık kurtarma kodları.	unchecked	MR-13			
-D23-04-05	İki faktörlü kimlik doğrulama	Kurtarma kodlarının güvenli saklanması ve yenilenmesi.	unchecked	MR-13			
-D23-04-06	İki faktörlü kimlik doğrulama	2FA etkinleştirme ve devre dışı bırakma işlemlerinde yeniden kimlik doğrulama.	unchecked	MR-13			
-D23-04-07	İki faktörlü kimlik doğrulama	Tekrar kullanılan doğrulama kodlarının reddedilmesi.	unchecked	MR-13			
-D23-04-08	İki faktörlü kimlik doğrulama	Hatalı denemelere karşı hız sınırlaması.	unchecked	MR-13			
-D23-04-09	İki faktörlü kimlik doğrulama	Güvenli hesap kurtarma senaryoları.	unchecked	MR-13			
-D23-04-10	İki faktörlü kimlik doğrulama	Passkey ve 2FA arasındaki güvenlik politikasının açık ve tutarlı olması.	unchecked	MR-13			
-D23-04-11	İki faktörlü kimlik doğrulama	Güvenlik mekanizmalarını yalnızca arayüz düzeyinde tamamlanmış sayma.	unchecked	MR-13			
+D23-01-01	Giriş ve kayıt ekranı	Yeni Bridge logosunu ve köprü temalı arka planı koru.	implemented	MR-6U MR-13	prototypes/gpui-client/app/src/ui/sign_in.rs		
+D23-01-02	Giriş ve kayıt ekranı	Giriş ve kayıt kartlarının boyutunu pencere yüksekliğine göre otomatik ayarla.	partial	MR-6U MR-13	client/js/core/auth-screen.ts prototypes/gpui-client/app/src/ui/sign_in.rs		Not checked at every height.
+D23-01-03	Giriş ve kayıt ekranı	Kayıt ekranının alt kısmının kesilmesini önle.	partial	MR-6U MR-13	client/js/core/auth-screen.ts		Not checked at every height.
+D23-01-04	Giriş ve kayıt ekranı	Gerektiğinde düzgün kaydırma desteği sağla.	implemented	MR-6U MR-13	client/js/core/auth-screen.ts		
+D23-01-05	Giriş ve kayıt ekranı	Sign In ve Create Account sekmelerindeki düşük renk kontrastını düzelt.	partial	MR-6U MR-13	client/css/tokens.css		Not measured against WCAG contrast.
+D23-01-06	Giriş ve kayıt ekranı	Aktif, pasif, odaklanılmış ve devre dışı bileşenleri görsel olarak ayır.	tested	MR-6U MR-13	client/css/tokens.css	client/tests/design-system-tokens.test.ts	
+D23-01-07	Giriş ve kayıt ekranı	Giriş, kayıt, parola kurtarma ve e-posta doğrulama ekranlarında ortak tasarım sistemi kullan.	implemented	MR-6U MR-13	prototypes/gpui-client/app/src/ui/sign_in.rs prototypes/gpui-client/app/src/forms.rs		One form description for sign-in, sign-up, recovery and pairing. Same as D21-01-08.
+D23-01-08	Giriş ve kayıt ekranı	Parola güç göstergesini daha açıklayıcı hale getir.	tested	MR-6U MR-13	client/js/core/registration-rules.ts	client/tests/auth-strength-words.test.ts	Web; the desktop app sends sign-up to the web page. Same as D22-04-02.
+D23-01-09	Giriş ve kayıt ekranı	Caps Lock uyarısını ve parola gösterme/gizleme özelliğini doğrula.	tested	MR-6U MR-13	prototypes/gpui-client/app/src/ui/sign_in.rs	prototypes/gpui-client/app/src/ui/sign_in.rs	Hidden again when it is sent. Same as D22-03-04.
+D23-01-10	Giriş ve kayıt ekranı	Giriş yapmadan tema ve dil değiştirilebilmesini sağla.	tested	MR-6U MR-13	prototypes/gpui-client/app/src/ui/sign_in.rs	prototypes/gpui-client/app/src/ui/sign_in.rs	Same as D21-01-10.
+D23-01-11	Giriş ve kayıt ekranı	Yüklenme, başarılı işlem, hatalı giriş ve bağlantı kesintisi durumlarını düzgün göster.	tested	MR-6U MR-13	prototypes/gpui-client/app/src/ui/sign_in.rs	prototypes/gpui-client/app/src/ui/sign_in.rs	A server that is gone, waiting, wrong sign-in. Same as D22-03-08.
+D23-01-12	Giriş ve kayıt ekranı	Klavye navigasyonu, ekran okuyucu, otomatik doldurma ve parola yöneticisi uyumluluğunu doğrula.	partial	MR-6U MR-13	client/js/core/auth-screen.ts		Browsers fill; the desktop app does not reach OS password managers. Same as D22-03-02.
+D23-02-01	Passkey arayüzü	Son ekran görüntüsündeki Rename, Remove ve Add a passkey düğmeleri biçimlendirilmemiş varsayılan tarayıcı düğmeleri gibi görünüyor. Bu sorunu gider.	tested	MR-13	client/js/core/settings/tabs/PasskeysPart.svelte	client/tests/passkeys-part.test.ts	Bridge buttons (ui-btn) for rename, remove and add.
+D23-02-02	Passkey arayüzü	Bütün düğmeleri Bridge'in ortak tasarım bileşenlerine geçir.	tested	MR-13	client/js/core/settings/tabs/PasskeysPart.svelte	client/tests/passkeys-part.test.ts	
+D23-02-03	Passkey arayüzü	Her Passkey için düzenli bir cihaz kartı oluştur.	tested	MR-13	client/js/core/settings/tabs/PasskeysPart.svelte	client/tests/passkeys-part.test.ts	
+D23-02-04	Passkey arayüzü	Cihaz adı, oluşturulma tarihi ve son kullanım tarihini göster.	tested	MR-13	client/js/core/settings/tabs/PasskeysPart.svelte	client/tests/passkeys-part.test.ts	Name, where it lives, when added and last used.
+D23-02-05	Passkey arayüzü	Desteklenen doğrulayıcı türlerini doğru şekilde belirt.	tested	MR-13	client/js/core/settings/tabs/PasskeysPart.svelte	client/tests/passkeys-part.test.ts	Device, phone, security key or password manager.
+D23-02-06	Passkey arayüzü	Passkey ekleme, yeniden adlandırma ve kaldırma işlemlerini tutarlı hale getir.	tested	MR-13	client/js/core/settings/tabs/PasskeysPart.svelte	client/tests/passkeys-part.test.ts	
+D23-02-07	Passkey arayüzü	Kaldırma işleminde güvenli onay ve gerektiğinde yeniden kimlik doğrulama iste.	tested	MR-13	client/js/core/settings/tabs/PasskeysPart.svelte client/js/core/step-up.ts	client/tests/passkeys-part.test.ts	Removal asks once more, and the server asks for a fresh proof.
+D23-02-08	Passkey arayüzü	Kullanıcının son erişim yöntemini yanlışlıkla kaldırarak hesabına erişimini kaybetmesini önle.	tested	MR-13	server/routes/webauthn.ts	client/tests/passkeys-part.test.ts	The last way in cannot be removed.
+D23-02-09	Passkey arayüzü	Birden fazla Passkey kullanımını destekle.	tested	MR-13	client/js/core/settings/tabs/PasskeysPart.svelte	client/tests/passkeys-part.test.ts	
+D23-02-10	Passkey arayüzü	Başarılı ve başarısız işlemleri anlaşılır bildirimlerle göster.	tested	MR-13	client/js/core/settings/tabs/PasskeysPart.svelte	client/tests/passkeys-part.test.ts	
+D23-02-11	Passkey arayüzü	WebAuthn ve Passkey güvenlik kontrollerini uçtan uca doğrula.	tested	MR-13	server/routes/webauthn.ts	server/tests/webauthn.test.ts server/tests/webauthn-crypto-hardening.test.ts	
+D23-03-01	Güvenlik ayarları tasarımı	Ayarlar penceresindeki aşırı yoğun gölgeyi azalt.	partial	MR-6U MR-13	client/js/core/settings/tabs/SecurityTab.svelte		Not compared with a before picture.
+D23-03-02	Güvenlik ayarları tasarımı	Sağ taraftaki gereksiz boş alanı gider.	partial	MR-6U MR-13	client/js/core/settings/tabs/SecurityTab.svelte		
+D23-03-03	Güvenlik ayarları tasarımı	İçerik genişliğini pencere boyutuna göre dinamik ayarla.	partial	MR-6U MR-13	client/js/core/settings/tabs/SecurityTab.svelte		
+D23-03-04	Güvenlik ayarları tasarımı	Güvenlik bölümlerini tutarlı kartlar ve başlıklarla düzenle.	implemented	MR-6U MR-13	client/js/core/settings/tabs/SecurityTab.svelte		One card per part.
+D23-03-05	Güvenlik ayarları tasarımı	Güvenlik geçmişini simgeler, işlem türleri ve okunabilir zaman bilgileriyle göster.	implemented	MR-6U MR-13	client/js/core/settings/tabs/HistoryPart.svelte		
+D23-03-06	Güvenlik ayarları tasarımı	Uzun güvenlik geçmişlerinde sayfalama veya verimli listeleme kullan.	partial	MR-6U MR-13	client/js/core/settings/tabs/HistoryPart.svelte		The newest entries only.
+D23-03-07	Güvenlik ayarları tasarımı	Kaydırma alanlarının içerikleri kesmesini önle.	partial	MR-6U MR-13	client/js/core/settings/tabs/SecurityTab.svelte		
+D23-03-08	Güvenlik ayarları tasarımı	Ayarlar menüsünün küçük ve büyük pencerelerde düzgün çalışmasını sağla.	partial	MR-6U MR-13	client/js/core/settings/tabs/SecurityTab.svelte		
+D23-04-01	İki faktörlü kimlik doğrulama	Mevcut 2FA altyapısını denetle ve eksiklerini tamamla.	tested	MR-13	server/routes/twoFactor.ts	server/tests/twofactor-challenge-authority.test.ts server/tests/twofactor-disable-authz.test.ts	Same as D22-06-01.
+D23-04-02	İki faktörlü kimlik doğrulama	TOTP tabanlı doğrulama.	tested	MR-13	server/routes/twoFactor.ts	server/tests/twofactor-backup-codes.test.ts	Same as D22-06-02.
+D23-04-03	İki faktörlü kimlik doğrulama	QR kod ve manuel kurulum anahtarı.	tested	MR-13	client/js/core/settings/tabs/SecurityTab.svelte	client/tests/security-tab-2fa.test.ts	
+D23-04-04	İki faktörlü kimlik doğrulama	Tek kullanımlık kurtarma kodları.	tested	MR-13	server/routes/twoFactor.ts	server/tests/twofactor-backup-codes.test.ts	Same as D22-06-02.
+D23-04-05	İki faktörlü kimlik doğrulama	Kurtarma kodlarının güvenli saklanması ve yenilenmesi.	tested	MR-13	server/routes/twoFactor.ts	server/tests/twofactor-backup-codes.test.ts	Codes are kept hashed and can be made anew.
+D23-04-06	İki faktörlü kimlik doğrulama	2FA etkinleştirme ve devre dışı bırakma işlemlerinde yeniden kimlik doğrulama.	tested	MR-13	server/lib/stepUp.ts	server/tests/p7-step-up-core.test.ts server/tests/p7-step-up-route-matrix.test.ts	Same as D22-06-05.
+D23-04-07	İki faktörlü kimlik doğrulama	Tekrar kullanılan doğrulama kodlarının reddedilmesi.	tested	MR-13	server/routes/twoFactor.ts	server/tests/twofactor-challenge-authority.test.ts	
+D23-04-08	İki faktörlü kimlik doğrulama	Hatalı denemelere karşı hız sınırlaması.	tested	MR-13	server/routes/twoFactor.ts	server/tests/twofactor-challenge-authority.test.ts	
+D23-04-09	İki faktörlü kimlik doğrulama	Güvenli hesap kurtarma senaryoları.	tested	MR-13	server/routes/email.ts	server/tests/email.test.ts	Same as D22-06-03.
+D23-04-10	İki faktörlü kimlik doğrulama	Passkey ve 2FA arasındaki güvenlik politikasının açık ve tutarlı olması.	implemented	MR-13	client/js/core/settings/tabs/PasskeysPart.svelte		A passkey counts as a second factor, and the page says so.
+D23-04-11	İki faktörlü kimlik doğrulama	Güvenlik mekanizmalarını yalnızca arayüz düzeyinde tamamlanmış sayma.	rule	MR-13	docs/DEVELOPMENT-HANDOFF.md		
 D23-05-01	Cihaz ve oturum yönetimi	Aktif oturumları ve bağlı cihazları göster.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
 D23-05-02	Cihaz ve oturum yönetimi	Mevcut cihazı belirginleştir.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
-D23-05-03	Cihaz ve oturum yönetimi	İşletim sistemi, istemci türü ve son etkinlik zamanını göster.	unchecked	MR-13			
+D23-05-03	Cihaz ve oturum yönetimi	İşletim sistemi, istemci türü ve son etkinlik zamanını göster.	tested	MR-13	client/js/core/settings/tabs/SessionsPart.svelte client/js/core/settings/session-names.ts	server/tests/account-sessions.test.ts	
 D23-05-04	Cihaz ve oturum yönetimi	Tek bir oturumu veya diğer bütün oturumları sonlandırma desteği sağla.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
-D23-05-05	Cihaz ve oturum yönetimi	Parola değişikliğinden sonra oturum iptal politikasını doğrula.	unchecked	MR-13			
+D23-05-05	Cihaz ve oturum yönetimi	Parola değişikliğinden sonra oturum iptal politikasını doğrula.	tested	MR-13	server/routes/auth.ts	server/tests/session-revocation.test.ts	
 D23-05-06	Cihaz ve oturum yönetimi	İptal edilen oturumların erişim ve yenileme token'larını kullanmasını engelle.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
-D23-05-07	Cihaz ve oturum yönetimi	Şüpheli giriş ve yeni cihaz bildirimlerini mevcut gizlilik politikasına uygun şekilde geliştir.	unchecked	MR-13			
-D23-05-08	Cihaz ve oturum yönetimi	Gereksiz kişisel veri ve cihaz parmak izi toplama.	unchecked	MR-13			
-D23-06-01	Hesap kurtarma ve e-posta güvenliği	Kurtarma e-postası ekleme, değiştirme ve doğrulama süreçlerini tamamla.	unchecked	MR-13			
-D23-06-02	Hesap kurtarma ve e-posta güvenliği	Doğrulanmamış e-postaları hesap kurtarmada kullanma.	unchecked	MR-13			
-D23-06-03	Hesap kurtarma ve e-posta güvenliği	Parola sıfırlama bağlantılarının süreli ve tek kullanımlık olmasını sağla.	unchecked	MR-13			
-D23-06-04	Hesap kurtarma ve e-posta güvenliği	E-posta değiştirme işlemlerinde güvenli yeniden doğrulama uygula.	unchecked	MR-13			
-D23-06-05	Hesap kurtarma ve e-posta güvenliği	Hesap varlığının dışarıdan tespit edilmesini önle.	unchecked	MR-13			
-D23-06-06	Hesap kurtarma ve e-posta güvenliği	E-posta adresi olmayan kullanıcılar için mevcut güvenli kurtarma yöntemlerini açıkça göster.	unchecked	MR-13			
-D23-06-07	Hesap kurtarma ve e-posta güvenliği	Parolaları, doğrulama kodlarını, kurtarma kodlarını ve token'ları loglara yazma.	unchecked	MR-13			
-D23-07-01	Tema, dil ve erişilebilirlik	Mevcut 10 temayı ve 10 dili koru.	unchecked	MR-6U MR-13			
-D23-07-02	Tema, dil ve erişilebilirlik	Giriş, kayıt ve güvenlik ekranlarında bütün temaları doğrula.	unchecked	MR-6U MR-13			
-D23-07-03	Tema, dil ve erişilebilirlik	Çevrilmemiş metinleri ve taşan uzun çevirileri düzelt.	unchecked	MR-6U MR-13			
-D23-07-04	Tema, dil ve erişilebilirlik	Açık ve koyu temalarda yeterli renk kontrastı sağla.	unchecked	MR-6U MR-13			
-D23-07-05	Tema, dil ve erişilebilirlik	HiDPI ve farklı ekran ölçeklendirmelerini destekle.	unchecked	MR-6U MR-13			
-D23-07-06	Tema, dil ve erişilebilirlik	Fare, klavye, dokunmatik ekran ve yardımcı erişilebilirlik teknolojileriyle uyumluluğu doğrula.	unchecked	MR-6U MR-13			
-D23-07-07	Tema, dil ve erişilebilirlik	Appearance Studio ve Control Center ile tasarım tutarlılığını koru.	unchecked	MR-6U MR-13			
-D23-08-01	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Hesap oluşturma ve giriş.	unchecked	MR-14R			
-D23-08-02	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Passkey ile kayıt ve giriş.	unchecked	MR-14R			
-D23-08-03	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Passkey ekleme, adlandırma ve kaldırma.	unchecked	MR-14R			
-D23-08-04	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Parola değiştirme ve sıfırlama.	unchecked	MR-14R			
-D23-08-05	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Kurtarma e-postası doğrulama.	unchecked	MR-14R			
-D23-08-06	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	2FA ve kurtarma kodları.	unchecked	MR-14R			
-D23-08-07	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Oturum iptali.	unchecked	MR-14R			
-D23-08-08	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Bağlantı kesintisi ve yeniden bağlantı.	unchecked	MR-14R			
-D23-08-09	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Yetkisiz hesap erişimi girişimlerinin reddedilmesi.	unchecked	MR-14R			
-D23-08-10	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Tekrar kullanılan veya süresi dolmuş kimlik doğrulama verilerinin reddedilmesi.	unchecked	MR-14R			
-D23-08-11	Güvenlik ve regresyon doğrulaması	Rust + GPUI yerel istemcisi ile mevcut web ve mobil istemciler arasındaki güvenlik ve işlev tutarlılığını koru. Chromium, Firefox ve WebKit üzerinde ilgili web akışlarını doğrula.	unchecked	MR-14R			
-D23-09-01	Geliştirme kuralları	Rust + GPUI mimarisini koru.	unchecked	MR-14R			
-D23-09-02	Geliştirme kuralları	Electron veya gereksiz WebView bağımlılığı ekleme.	unchecked	MR-14R			
-D23-09-03	Geliştirme kuralları	Mevcut güvenlik, gizlilik ve E2EE gereksinimlerini gevşetme.	unchecked	MR-14R			
-D23-09-04	Geliştirme kuralları	Yeni güvenlik açıkları veya gereksiz bağımlılıklar oluşturma.	unchecked	MR-14R			
-D23-09-05	Geliştirme kuralları	Testleri silme, zayıflatma veya uyarıları gizleme.	unchecked	MR-14R			
-D23-09-06	Geliştirme kuralları	Sıfır hata, sıfır uyarı ve sıfır gerekçesiz test atlama hedefini koru.	unchecked	MR-14R			
-D23-09-07	Geliştirme kuralları	Ara aşamalarda hedefli testlerle ilerle.	unchecked	MR-14R			
-D23-09-08	Geliştirme kuralları	Her küçük değişiklik için kapsamlı CI başlatma.	unchecked	MR-14R			
-D23-09-09	Geliştirme kuralları	Paket sonunda kapsamlı regresyon ve CI doğrulaması gerçekleştir.	unchecked	MR-14R			
-D23-09-10	Geliştirme kuralları	Önceki ve sonraki ekran görüntülerini karşılaştır.	unchecked	MR-14R			
-D23-09-11	Geliştirme kuralları	Eklenen ve silinen kod satırlarını dil bazında raporla.	unchecked	MR-14R			
-D23-09-12	Geliştirme kuralları	Gerçek donanım veya platform erişimi gerektiren doğrulama engellerini açıkça belirt.	unchecked	MR-14R			
-D23-09-13	Geliştirme kuralları	Bu yönergeyi ana geliştirme belgelerine sıradaki ek yönerge olarak kaydet.	unchecked	MR-14R			
-D23-09-14	Geliştirme kuralları	Bu iyileştirmeler nedeniyle medya motoru geliştirmesini durdurma. 4K, 8K, yüksek FPS, donanımsal codec, zero-copy, sistem sesi, 16 eşzamanlı yayın, MEDIA-11 ve P7–P10 yol haritasındaki bütün mevcut gereksinimlere devam et.	unchecked	MR-14R			
-D23-09-15	Geliştirme kuralları	Rutin kararlar için tekrar onay bekleme. Büyük ve tutarlı geliştirme paketleriyle ilerle. Sonuçları Türkçe raporla.	unchecked	MR-14R			
+D23-05-07	Cihaz ve oturum yönetimi	Şüpheli giriş ve yeni cihaz bildirimlerini mevcut gizlilik politikasına uygun şekilde geliştir.	tested	MR-13	server/lib/captcha.ts	server/tests/p7-b3-suspicious-login-log.test.ts	Same as D22-07-02.
+D23-05-08	Cihaz ve oturum yönetimi	Gereksiz kişisel veri ve cihaz parmak izi toplama.	rule	MR-13	server/routes/auth.ts		
+D23-06-01	Hesap kurtarma ve e-posta güvenliği	Kurtarma e-postası ekleme, değiştirme ve doğrulama süreçlerini tamamla.	tested	MR-13	server/routes/email.ts	server/tests/email.test.ts	
+D23-06-02	Hesap kurtarma ve e-posta güvenliği	Doğrulanmamış e-postaları hesap kurtarmada kullanma.	tested	MR-13	server/routes/email.ts	server/tests/email.test.ts	
+D23-06-03	Hesap kurtarma ve e-posta güvenliği	Parola sıfırlama bağlantılarının süreli ve tek kullanımlık olmasını sağla.	tested	MR-13	server/routes/email.ts	server/tests/email.test.ts	Same as D22-06-04.
+D23-06-04	Hesap kurtarma ve e-posta güvenliği	E-posta değiştirme işlemlerinde güvenli yeniden doğrulama uygula.	tested	MR-13	server/routes/email.ts server/lib/stepUp.ts	server/tests/p7-step-up-route-matrix.test.ts	
+D23-06-05	Hesap kurtarma ve e-posta güvenliği	Hesap varlığının dışarıdan tespit edilmesini önle.	tested	MR-13	server/routes/auth.ts	server/tests/auth.test.ts	Same as D22-07-03.
+D23-06-06	Hesap kurtarma ve e-posta güvenliği	E-posta adresi olmayan kullanıcılar için mevcut güvenli kurtarma yöntemlerini açıkça göster.	partial	MR-13	client/js/core/settings/tabs/SecurityTab.svelte		Passkeys, recovery codes and pairing exist; the page does not gather them under one heading.
+D23-06-07	Hesap kurtarma ve e-posta güvenliği	Parolaları, doğrulama kodlarını, kurtarma kodlarını ve token'ları loglara yazma.	tested	MR-13	server/lib/redact.ts	server/tests/redact.test.ts server/tests/runtime-secrets.test.ts	Same as D22-07-08.
+D23-07-01	Tema, dil ve erişilebilirlik	Mevcut 10 temayı ve 10 dili koru.	tested	MR-6U MR-13	prototypes/gpui-client/app/src/i18n/catalog.rs	scripts/check-i18n-parity.js	Text overflow not checked in all languages. Same as D22-08-06.
+D23-07-02	Tema, dil ve erişilebilirlik	Giriş, kayıt ve güvenlik ekranlarında bütün temaları doğrula.	partial	MR-6U MR-13	prototypes/gpui-client/app/src/ui/sign_in.rs		Not checked in every theme.
+D23-07-03	Tema, dil ve erişilebilirlik	Çevrilmemiş metinleri ve taşan uzun çevirileri düzelt.	tested	MR-6U MR-13	prototypes/gpui-client/app/src/i18n/catalog.rs	scripts/check-i18n-parity.js	Text overflow not checked in all languages. Same as D22-08-06.
+D23-07-04	Tema, dil ve erişilebilirlik	Açık ve koyu temalarda yeterli renk kontrastı sağla.	partial	MR-6U MR-13	client/js/core/auth-screen.ts prototypes/gpui-client/app/src/ui/sign_in.rs		Not measured against WCAG contrast. Same as D22-01-01.
+D23-07-05	Tema, dil ve erişilebilirlik	HiDPI ve farklı ekran ölçeklendirmelerini destekle.	physical	MR-6U MR-13	docs/acceptance/PLATFORM-MATRIX.md		Needs screens with other scaling. Same as D22-02-03.
+D23-07-06	Tema, dil ve erişilebilirlik	Fare, klavye, dokunmatik ekran ve yardımcı erişilebilirlik teknolojileriyle uyumluluğu doğrula.	physical	MR-6U MR-13	docs/acceptance/PLATFORM-MATRIX.md		Needs Narrator, VoiceOver and Orca. Same as D22-09-07.
+D23-07-07	Tema, dil ve erişilebilirlik	Appearance Studio ve Control Center ile tasarım tutarlılığını koru.	rule	MR-6U MR-13	prototypes/gpui-client/app/src/appearance.rs		
+D23-08-01	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Hesap oluşturma ve giriş.	tested	MR-14R	server/routes/auth.ts	server/tests/auth.test.ts prototypes/gpui-client/app/src/ui/sign_in.rs	Same as D22-11-01.
+D23-08-02	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Passkey ile kayıt ve giriş.	tested	MR-14R	server/routes/webauthn.ts server/routes/twoFactor.ts	server/tests/webauthn.test.ts server/tests/twofactor-backup-codes.test.ts	Same as D22-11-03.
+D23-08-03	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Passkey ekleme, adlandırma ve kaldırma.	tested	MR-14R	server/routes/webauthn.ts	client/tests/passkeys-part.test.ts server/tests/webauthn.test.ts	
+D23-08-04	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Parola değiştirme ve sıfırlama.	tested	MR-14R	server/routes/email.ts	server/tests/email.test.ts	Same as D22-11-04.
+D23-08-05	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Kurtarma e-postası doğrulama.	tested	MR-14R	server/routes/email.ts	server/tests/email.test.ts	Same as D22-11-02.
+D23-08-06	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	2FA ve kurtarma kodları.	tested	MR-14R	server/routes/webauthn.ts server/routes/twoFactor.ts	server/tests/webauthn.test.ts server/tests/twofactor-backup-codes.test.ts	Same as D22-11-03.
+D23-08-07	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Oturum iptali.	tested	MR-14R	server/routes/auth.ts	server/tests/account-sessions.test.ts server/tests/session-revocation.test.ts	Same as D22-06-06.
+D23-08-08	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Bağlantı kesintisi ve yeniden bağlantı.	tested	MR-14R	prototypes/gpui-client/app/src/ui/sign_in.rs	prototypes/gpui-client/app/src/ui/sign_in.rs	Same as D22-11-05.
+D23-08-09	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Yetkisiz hesap erişimi girişimlerinin reddedilmesi.	tested	MR-14R	server/routes/auth.ts	server/tests/auth.test.ts server/tests/login-limits-http.test.ts	
+D23-08-10	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Tekrar kullanılan veya süresi dolmuş kimlik doğrulama verilerinin reddedilmesi.	tested	MR-14R	server/routes/email.ts	server/tests/email.test.ts	Same as D22-06-04.
+D23-08-11	Güvenlik ve regresyon doğrulaması	Rust + GPUI yerel istemcisi ile mevcut web ve mobil istemciler arasındaki güvenlik ve işlev tutarlılığını koru. Chromium, Firefox ve WebKit üzerinde ilgili web akışlarını doğrula.	partial	MR-14R	docs/acceptance/platform-matrix.json	scripts/acceptance/platform-matrix.test.mjs	See docs/acceptance/PLATFORM-MATRIX.md.
+D23-09-01	Geliştirme kuralları	Rust + GPUI mimarisini koru.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D23-09-02	Geliştirme kuralları	Electron veya gereksiz WebView bağımlılığı ekleme.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D23-09-03	Geliştirme kuralları	Mevcut güvenlik, gizlilik ve E2EE gereksinimlerini gevşetme.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D23-09-04	Geliştirme kuralları	Yeni güvenlik açıkları veya gereksiz bağımlılıklar oluşturma.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D23-09-05	Geliştirme kuralları	Testleri silme, zayıflatma veya uyarıları gizleme.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D23-09-06	Geliştirme kuralları	Sıfır hata, sıfır uyarı ve sıfır gerekçesiz test atlama hedefini koru.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D23-09-07	Geliştirme kuralları	Ara aşamalarda hedefli testlerle ilerle.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D23-09-08	Geliştirme kuralları	Her küçük değişiklik için kapsamlı CI başlatma.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D23-09-09	Geliştirme kuralları	Paket sonunda kapsamlı regresyon ve CI doğrulaması gerçekleştir.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D23-09-10	Geliştirme kuralları	Önceki ve sonraki ekran görüntülerini karşılaştır.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D23-09-11	Geliştirme kuralları	Eklenen ve silinen kod satırlarını dil bazında raporla.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D23-09-12	Geliştirme kuralları	Gerçek donanım veya platform erişimi gerektiren doğrulama engellerini açıkça belirt.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D23-09-13	Geliştirme kuralları	Bu yönergeyi ana geliştirme belgelerine sıradaki ek yönerge olarak kaydet.	implemented	MR-14R	docs/MASTER-DIRECTIVES.md docs/requirements/REGISTER.tsv		
+D23-09-14	Geliştirme kuralları	Bu iyileştirmeler nedeniyle medya motoru geliştirmesini durdurma. 4K, 8K, yüksek FPS, donanımsal codec, zero-copy, sistem sesi, 16 eşzamanlı yayın, MEDIA-11 ve P7–P10 yol haritasındaki bütün mevcut gereksinimlere devam et.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D23-09-15	Geliştirme kuralları	Rutin kararlar için tekrar onay bekleme. Büyük ve tutarlı geliştirme paketleriyle ilerle. Sonuçları Türkçe raporla.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
 D24-01-01	Oturum ve cihaz yönetimi	Mevcut oturumu her zaman listenin en üstünde göster.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
 D24-01-02	Oturum ve cihaz yönetimi	Diğer oturumları son etkinlik zamanına göre sırala.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
 D24-01-03	Oturum ve cihaz yönetimi	Bilgisayar, telefon, tablet, tarayıcı ve yerel istemciler için uygun simgeler kullan.	unchecked	MR-13			
