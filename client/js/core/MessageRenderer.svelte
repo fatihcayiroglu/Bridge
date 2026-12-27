@@ -29,6 +29,8 @@
   import ReportDialog from './ReportDialog.svelte';
   import VoiceMessagePlayer from './voice/VoiceMessagePlayer.svelte';
   import { formatMessage, messageText, type FormatNode } from './messages/message-format.ts';
+  import { linkRisk, type LinkRisk } from './messages/link-risk.ts';
+  import { confirmProductAction } from './product-dialog.ts';
 
   export interface MessageData {
     _id: string;
@@ -169,6 +171,25 @@
   let historyReturnFocus: HTMLElement | null = null;
   let reportOpen = $state(false);
   let reportReturnFocus: HTMLElement | null = null;
+
+  /** A link that looks like somewhere it is not is opened only after the person has read what is odd about it. */
+  async function openLink(event: MouseEvent, href: string, shown: string): Promise<void> {
+    const risk = linkRisk(href, shown);
+    if (!risk) return;
+    event.preventDefault();
+    const said: Record<LinkRisk, string> = {
+      userinfo: t('link_risk_userinfo'), lookalike: t('link_risk_lookalike'),
+      address: t('link_risk_address'), plain: t('link_risk_plain'),
+    };
+    const go = await confirmProductAction({
+      title: t('link_risk_title'),
+      message: href,
+      warning: said[risk],
+      confirmLabel: t('link_risk_open'),
+      tone: 'danger',
+    });
+    if (go) window.open(href, '_blank', 'noopener,noreferrer');
+  }
 
   function openReport(event?: Event): void {
     if (!onReport || isOwn || !isDelivered) return;
@@ -629,7 +650,7 @@
 
 {#snippet formatted(nodes: FormatNode[])}
   {#each nodes as node, index (index)}
-    {#if node.kind === 'text'}{node.text}{:else if node.kind === 'strong'}<strong>{@render formatted(node.children)}</strong>{:else if node.kind === 'em'}<em>{@render formatted(node.children)}</em>{:else if node.kind === 'underline'}<u>{@render formatted(node.children)}</u>{:else if node.kind === 'strike'}<s>{@render formatted(node.children)}</s>{:else if node.kind === 'code'}<code class="md-code">{node.text}</code>{:else if node.kind === 'codeblock'}<pre class="md-pre" data-language={node.language || undefined}><code>{node.text}</code></pre>{:else if node.kind === 'quote'}<blockquote class="md-quote">{@render formatted(node.children)}</blockquote>{:else if node.kind === 'link'}<a class="md-link" href={node.href} target="_blank" rel="noopener noreferrer">{node.text}</a>{/if}
+    {#if node.kind === 'text'}{node.text}{:else if node.kind === 'strong'}<strong>{@render formatted(node.children)}</strong>{:else if node.kind === 'em'}<em>{@render formatted(node.children)}</em>{:else if node.kind === 'underline'}<u>{@render formatted(node.children)}</u>{:else if node.kind === 'strike'}<s>{@render formatted(node.children)}</s>{:else if node.kind === 'code'}<code class="md-code">{node.text}</code>{:else if node.kind === 'codeblock'}<pre class="md-pre" data-language={node.language || undefined}><code>{node.text}</code></pre>{:else if node.kind === 'quote'}<blockquote class="md-quote">{@render formatted(node.children)}</blockquote>{:else if node.kind === 'link'}<a class="md-link" class:md-link-odd={!!linkRisk(node.href, node.text)} href={node.href} target="_blank" rel="noopener noreferrer" onclick={(e) => void openLink(e, node.href, node.text)}>{node.text}</a>{/if}
   {/each}
 {/snippet}
 
@@ -1132,6 +1153,7 @@
   .msg-content .md-pre code { font-family: var(--font-mono); font-size: calc(13px * var(--font-scale, 1)); }
   .msg-content .md-quote { margin: 2px 0; padding-left: 10px; border-left: 3px solid var(--border-strong); color: var(--text-secondary); }
   .msg-content .md-link { color: var(--brand-ink, var(--brand)); text-decoration: underline; text-underline-offset: 2px; }
+  .msg-content .md-link-odd { text-decoration-style: wavy; text-decoration-color: var(--warning, currentColor); }
   .msg-reply-ref {
     display: flex; gap: 6px; font-size: calc(12px * var(--font-scale, 1)); color: var(--text-3);
     position: relative; border-left: 0; padding-left: 22px; margin: -1px 0 4px;

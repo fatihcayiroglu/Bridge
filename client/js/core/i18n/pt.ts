@@ -3500,6 +3500,12 @@ const translations: Record<string, string> = {
   "auth_birth_date_hint": "não é guardada; só decide se você recebe as proteções para menores de 18",
   "auth_birth_required": "Informe sua data de nascimento.",
   "auth_age_too_young": "Bridge é para pessoas com {age} anos ou mais.",
+  "link_risk_title": "Antes de abrir este link",
+  "link_risk_open": "Abrir mesmo assim",
+  "link_risk_userinfo": "O endereço começa com um nome e um @; o navegador abre o site depois do @, não o de antes.",
+  "link_risk_lookalike": "O nome do site tem letras de outro alfabeto; pode imitar um site que você conhece.",
+  "link_risk_address": "O link vai direto para um endereço IP, não para um nome de site.",
+  "link_risk_plain": "O link não é criptografado (http); alguém no caminho pode alterar a página que você vê.",
 };
 
 export default translations;

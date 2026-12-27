@@ -3500,6 +3500,12 @@ const translations: Record<string, string> = {
   "auth_birth_date_hint": "不会保存；只用来决定你是否获得 18 岁以下的保护",
   "auth_birth_required": "请输入你的出生日期。",
   "auth_age_too_young": "Bridge 仅供 {age} 岁及以上的人使用。",
+  "link_risk_title": "打开此链接之前",
+  "link_risk_open": "仍然打开",
+  "link_risk_userinfo": "地址以一个名称和 @ 开头；浏览器会打开 @ 之后的网站，而不是之前的。",
+  "link_risk_lookalike": "网站名称中含有其他文字的字母；它可能在模仿你熟悉的网站。",
+  "link_risk_address": "该链接直接指向一个 IP 地址，而不是网站名称。",
+  "link_risk_plain": "该链接未加密（http）；途中的人可能会篡改你看到的页面。",
 };
 
 export default translations;

@@ -3471,5 +3471,11 @@ const translations: Record<string, string> = {
   "auth_birth_date_hint": "saklanmaz; yalnızca 18 yaş altı korumalarını alıp almayacağını belirler",
   "auth_birth_required": "Doğum tarihini gir.",
   "auth_age_too_young": "Bridge {age} yaş ve üstü içindir.",
+  "link_risk_title": "Bu bağlantıyı açmadan önce",
+  "link_risk_open": "Yine de aç",
+  "link_risk_userinfo": "Adresin başında bir ad ve @ var; tarayıcı @ işaretinden sonraki siteye gider, öndekine değil.",
+  "link_risk_lookalike": "Site adında başka bir alfabeden harfler var; tanıdık bir sitenin taklidi olabilir.",
+  "link_risk_address": "Bağlantı bir site adına değil, doğrudan bir IP adresine gidiyor.",
+  "link_risk_plain": "Bağlantı şifrelenmemiş (http); yoldaki biri gördüğünüz sayfayı değiştirebilir.",
 };
 export default translations;

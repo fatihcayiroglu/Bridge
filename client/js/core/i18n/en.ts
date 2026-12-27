@@ -3466,5 +3466,11 @@ const translations: Record<string, string> = {
   "auth_birth_date_hint": "not kept; it only decides whether you get the protections for people under 18",
   "auth_birth_required": "Enter your date of birth.",
   "auth_age_too_young": "Bridge is for people aged {age} and over.",
+  "link_risk_title": "Before you open this link",
+  "link_risk_open": "Open anyway",
+  "link_risk_userinfo": "The address starts with a name and an @; the browser goes to the site after the @, not the one before it.",
+  "link_risk_lookalike": "The site name has letters from another alphabet; it may imitate a site you know.",
+  "link_risk_address": "The link goes straight to an IP address, not to a site name.",
+  "link_risk_plain": "The link is not encrypted (http); someone on the way could change the page you see.",
 };
 export default translations;

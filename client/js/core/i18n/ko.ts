@@ -3500,6 +3500,12 @@ const translations: Record<string, string> = {
   "auth_birth_date_hint": "저장되지 않으며, 18세 미만 보호를 받을지 여부만 정합니다",
   "auth_birth_required": "생년월일을 입력하세요.",
   "auth_age_too_young": "Bridge는 {age}세 이상만 이용할 수 있습니다.",
+  "link_risk_title": "이 링크를 열기 전에",
+  "link_risk_open": "그래도 열기",
+  "link_risk_userinfo": "주소가 이름과 @로 시작합니다. 브라우저는 @ 앞이 아니라 뒤의 사이트로 이동합니다.",
+  "link_risk_lookalike": "사이트 이름에 다른 문자 체계의 글자가 있습니다. 아는 사이트를 흉내 낸 것일 수 있습니다.",
+  "link_risk_address": "링크가 사이트 이름이 아니라 IP 주소로 바로 연결됩니다.",
+  "link_risk_plain": "이 링크는 암호화되지 않았습니다(http). 중간에 있는 누군가가 보이는 페이지를 바꿀 수 있습니다.",
 };
 
 export default translations;
