@@ -1102,34 +1102,34 @@ D10-43-10	Experience Lab and competitive evaluation / Preserve the previously ap
 D10-43-11	Experience Lab and competitive evaluation / Preserve the previously approved Experience Lab scope	Reproducible measurements.	tested	MR-14R	scripts/bench/compare.mjs	scripts/bench/bench.test.mjs	Mann-Whitney U, p < 0.05, at least 5 samples each; no verdict across machines.
 D10-43-12	Experience Lab and competitive evaluation	Do not recruit external participants without approval.	rule	MR-14R	docs/USABILITY-RESEARCH.md		
 D10-43-13	Experience Lab and competitive evaluation	Do not claim Bridge is superior to competing products without comparable evidence.	rule	MR-14R	scripts/bench/compare.mjs docs/USABILITY-RESEARCH.md		
-D10-44-01	Release and support preparation / Complete	Internal testing.	unchecked	MR-14R			
-D10-44-02	Release and support preparation / Complete	Closed alpha.	unchecked	MR-14R			
-D10-44-03	Release and support preparation / Complete	Closed beta.	unchecked	MR-14R			
-D10-44-04	Release and support preparation / Complete	Public beta.	unchecked	MR-14R			
-D10-44-05	Release and support preparation / Complete	Release candidates.	unchecked	MR-14R			
-D10-44-06	Release and support preparation / Complete	Stable release acceptance.	unchecked	MR-14R			
-D10-44-07	Release and support preparation / Complete	Native installers.	unchecked	MR-14R-01			
-D10-44-08	Release and support preparation / Complete	Upgrade.	unchecked	MR-14R			
-D10-44-09	Release and support preparation / Complete	Repair.	unchecked	MR-14R			
-D10-44-10	Release and support preparation / Complete	Uninstall.	unchecked	MR-14R			
-D10-44-11	Release and support preparation / Complete	Signed distribution.	unchecked	MR-14R			
-D10-44-12	Release and support preparation / Complete	Update integrity.	unchecked	MR-14R-05			
-D10-44-13	Release and support preparation / Complete	Reproducible builds where practical.	unchecked	MR-10S-04			
-D10-44-14	Release and support preparation / Complete	Platform acceptance.	unchecked	MR-14R			
-D10-44-15	Release and support preparation / Complete	Onboarding.	unchecked	MR-14R-08			
-D10-44-16	Release and support preparation / Complete	Help center.	unchecked	MR-14R			
-D10-44-17	Release and support preparation / Complete	FAQ.	unchecked	MR-14R			
-D10-44-18	Release and support preparation / Complete	Support tickets.	unchecked	MR-14R			
-D10-44-19	Release and support preparation / Complete	Account recovery guidance.	unchecked	MR-14R			
-D10-44-20	Release and support preparation / Complete	Troubleshooting.	unchecked	MR-14R			
-D10-44-21	Release and support preparation / Complete	Migration guides.	unchecked	MR-14R			
-D10-44-22	Release and support preparation / Complete	Self-hosting documentation.	unchecked	MR-14R			
-D10-44-23	Release and support preparation / Complete	Changelog.	unchecked	MR-14R			
-D10-44-24	Release and support preparation / Complete	Localization.	unchecked	MR-14R			
-D10-44-25	Release and support preparation / Complete	Vulnerability disclosure.	unchecked	MR-14R			
-D10-44-26	Release and support preparation / Complete	Independent audit preparation.	unchecked	MR-10S-11			
-D10-44-27	Release and support preparation	Define explicit entry and exit criteria for every release stage.	unchecked	MR-14R			
-D10-44-28	Release and support preparation	Do not publish releases or recruit external users without approval.	unchecked	MR-14R			
+D10-44-01	Release and support preparation / Complete	Internal testing.	implemented	MR-14R	docs/release/stages.json scripts/release/stage-gate.mjs docs/RELEASE-STAGES.md		Entry and exit criteria checked by the stage gate; Bridge is in this stage now.
+D10-44-02	Release and support preparation / Complete	Closed alpha.	owner	MR-14R	docs/release/stages.json scripts/release/stage-gate.mjs docs/RELEASE-STAGES.md	scripts/release/stage-gate.test.mjs	Criteria defined and checked; starting needs the owner to approve invitations (rule D10-44-28).
+D10-44-03	Release and support preparation / Complete	Closed beta.	owner	MR-14R	docs/release/stages.json scripts/release/stage-gate.mjs docs/RELEASE-STAGES.md	scripts/release/stage-gate.test.mjs	Criteria defined and checked; starting needs the owner to approve recruiting.
+D10-44-04	Release and support preparation / Complete	Public beta.	owner	MR-14R	docs/release/stages.json scripts/release/stage-gate.mjs docs/RELEASE-STAGES.md	scripts/release/stage-gate.test.mjs	Criteria defined and checked; opening sign-up and publishing need the owner.
+D10-44-05	Release and support preparation / Complete	Release candidates.	owner	MR-14R	docs/release/stages.json scripts/release/stage-gate.mjs docs/RELEASE-STAGES.md	scripts/release/stage-gate.test.mjs	Criteria defined and checked; needs signed installers and the owner.
+D10-44-06	Release and support preparation / Complete	Stable release acceptance.	owner	MR-14R	docs/release/stages.json scripts/release/stage-gate.mjs docs/RELEASE-STAGES.md	scripts/release/stage-gate.test.mjs	Criteria defined and checked; publishing a stable release needs the owner.
+D10-44-07	Release and support preparation / Complete	Native installers.	tested	MR-14R-01	electron/package.json .github/workflows/desktop-native-gates.yml	electron/scripts/ci-windows-first-run.mjs electron/scripts/ci-macos-first-run.mjs electron/scripts/ci-linux-window-smoke.sh	NSIS, DMG/ZIP, AppImage/DEB/Snap built and started by CI, unsigned.
+D10-44-08	Release and support preparation / Complete	Upgrade.	tested	MR-14R	scripts/selfhost/bridgectl.sh electron/updater.ts	scripts/selfhost/bridgectl.test.mjs electron/tests/updater-install.test.ts	Self-host: backup first, previous image back if not ready. Desktop: in-app updater, off for unsigned builds.
+D10-44-09	Release and support preparation / Complete	Repair.	tested	MR-14R	scripts/selfhost/bridgectl.sh	scripts/selfhost/bridgectl.test.mjs	Self-host repair; desktop repair is running the installer again.
+D10-44-10	Release and support preparation / Complete	Uninstall.	tested	MR-14R	scripts/selfhost/bridgectl.sh electron/package.json	scripts/selfhost/bridgectl.test.mjs	Self-host uninstall keeps data unless an exact confirmation is given; NSIS uninstaller on Windows.
+D10-44-11	Release and support preparation / Complete	Signed distribution.	owner	MR-14R	electron/package.json electron/updatePolicy.ts		Needs code-signing certificates and an Apple Developer ID, which cost money; builds are unsigned until the owner provides them.
+D10-44-12	Release and support preparation / Complete	Update integrity.	tested	MR-14R-05	electron/updatePolicy.ts	electron/tests/updatePolicy.test.ts	Unsigned feeds are refused unless the build is an explicit unsigned channel; signed feeds bind downloads to the publisher.
+D10-44-13	Release and support preparation / Complete	Reproducible builds where practical.	partial	MR-10S-04	scripts/deterministic-zip.js scripts/package-release.js	scripts/release-integrity.test.js	Server release archive is byte-for-byte reproducible; desktop and mobile installers are not.
+D10-44-14	Release and support preparation / Complete	Platform acceptance.	partial	MR-14R	docs/CROSS_PLATFORM_RELEASE_READINESS.md		Automated launch on all five platforms; real-device acceptance and signed releases still to do.
+D10-44-15	Release and support preparation / Complete	Onboarding.	tested	MR-14R-08	client/js/core/OnboardingWizard.svelte	e2e/tests/onboarding.spec.ts	
+D10-44-16	Release and support preparation / Complete	Help center.	tested	MR-14R	client/js/core/settings/tabs/HelpTab.svelte docs/HELP.md	client/tests/help-tab.test.ts	
+D10-44-17	Release and support preparation / Complete	FAQ.	tested	MR-14R	client/js/core/settings/tabs/HelpTab.svelte docs/HELP.md	client/tests/help-tab.test.ts	
+D10-44-18	Release and support preparation / Complete	Support tickets.	tested	MR-14R	server/routes/feedback.ts server/db/repositories/FeedbackRepository.ts client/js/admin/AdminFeedback.svelte client/js/core/settings/FeedbackCard.svelte	server/tests/feedback-route.test.ts server/tests/pg-integration/feedback.pgtest.ts client/tests/feedback-card.test.ts client/tests/admin-feedback.test.ts	
+D10-44-19	Release and support preparation / Complete	Account recovery guidance.	tested	MR-14R	client/js/core/settings/tabs/HelpTab.svelte	client/tests/help-tab.test.ts	
+D10-44-20	Release and support preparation / Complete	Troubleshooting.	tested	MR-14R	client/js/core/settings/tabs/HelpTab.svelte docs/HELP.md	client/tests/help-tab.test.ts	
+D10-44-21	Release and support preparation / Complete	Migration guides.	implemented	MR-14R	MIGRATION.md MIGRATION_GUIDE_S3.md docs/POSTGRES_MIGRATION.md docs/P7_D3_RELEASE_UPGRADE_PATH.md		
+D10-44-22	Release and support preparation / Complete	Self-hosting documentation.	implemented	MR-14R	DEPLOYMENT_GUIDE.md KURULUM.md docs/CONFIGURATION.md docs/BACKUP-RESTORE.md install.sh		
+D10-44-23	Release and support preparation / Complete	Changelog.	implemented	MR-14R	CHANGELOG.md scripts/release/stage-gate.mjs		A changelog entry for the version is a stable entry criterion.
+D10-44-24	Release and support preparation / Complete	Localization.	tested	MR-14R	client/js/core/i18n	scripts/check-i18n-parity.js scripts/check-i18n-usage.js	10 languages with key and placeholder parity in CI; only Turkish and English read by native speakers.
+D10-44-25	Release and support preparation / Complete	Vulnerability disclosure.	tested	MR-14R	SECURITY.md server/lib/securityTxt.ts	server/tests/security-txt.test.ts	
+D10-44-26	Release and support preparation / Complete	Independent audit preparation.	implemented	MR-10S-11	docs/AUDIT-PREPARATION.md		Scope, hand-over and rules ready; commissioning an audit is the owner's decision.
+D10-44-27	Release and support preparation	Define explicit entry and exit criteria for every release stage.	tested	MR-14R	docs/release/stages.json scripts/release/stage-gate.mjs	scripts/release/stage-gate.test.mjs	
+D10-44-28	Release and support preparation	Do not publish releases or recruit external users without approval.	rule	MR-14R	scripts/release/stage-gate.mjs docs/RELEASE-STAGES.md		
 D10-45-01	Complete cross-platform acceptance / Preserve full platform coverage	Windows.	unchecked	MR-14R			
 D10-45-02	Complete cross-platform acceptance / Preserve full platform coverage	Linux.	unchecked	MR-14R			
 D10-45-03	Complete cross-platform acceptance / Preserve full platform coverage	macOS.	unchecked	MR-14R			

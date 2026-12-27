@@ -423,6 +423,19 @@ docker compose exec -T postgres psql -U bridge bridge \
 
 ## Güncelleme
 
+### install.sh ile kurulduysa: `bridgectl.sh` (önerilen)
+
+```bash
+bash /opt/bridge/scripts/selfhost/bridgectl.sh upgrade     # önce veritabanı yedeği, sonra derleme; hazır olmazsa önceki imaja döner
+bash /opt/bridge/scripts/selfhost/bridgectl.sh repair      # .env'deki zorunlu ayarları ve veri klasörlerini denetler, konteynerleri yeniden kurar
+bash /opt/bridge/scripts/selfhost/bridgectl.sh uninstall   # konteynerleri ve programı kaldırır; /var/lib/bridge kalır
+bash /opt/bridge/scripts/selfhost/bridgectl.sh uninstall --delete-data --confirm "delete all bridge data"   # verileri de siler, geri dönüşü yok
+```
+
+`upgrade` yedeği okuyamazsa ya da yedek boşsa hiçbir şeyi değiştirmeden durur. Yeni sürüm `/api/health/ready`
+ile hazır olmazsa önceki imajı geri koyar; yeni sürüm şemayı değiştirdiyse geri yükleme komutunu ve yedeğin yolunu
+yazar (`BRIDGE_RESTORE_CONFIRM=RESTORE backup/restore.sh …`). Migration'lar ileri doğru uygulanır; geri dönüş yedekle olur.
+
 ### Docker Compose (basit, kısa kesinti var)
 
 ```bash
