@@ -47,6 +47,7 @@ import { authMiddleware } from '../middleware/auth';
 import { capabilityOnly } from '../lib/adminAuthority';
 import { cache } from '../lib/redisAdapter';
 import logger from '../lib/logger';
+import { redact } from '../lib/redact';
 
 // Hata raporları için hafıza içi istatistik (prod'da external log sistemine gönder)
 interface ClientErrorStats {
@@ -108,11 +109,11 @@ function sanitizedRecent(value: unknown, now = Date.now()): Record<string, unkno
         at > now || at <= now - RECENT_MAX_AGE_MS) return [];
     return [{
       type: typeof record.type === 'string' ? record.type.slice(0, 24) : 'unknown',
-      message: typeof record.message === 'string' ? record.message.slice(0, 500) : '',
+      message: redact(record.message, 500).text,
       source: safeErrorSource(record.source),
       line: safeErrorLocation(record.line),
       col: safeErrorLocation(record.col),
-      stack: typeof record.stack === 'string' ? record.stack.slice(0, 3000) : '',
+      stack: redact(record.stack, 3000).text,
       receivedAt: at,
     }];
   }).slice(-MAX_RECENT);
@@ -158,14 +159,15 @@ router.post(
 
     const report = {
       type:      body.type      || 'unknown',
-      message:   String(body.message).slice(0, 500),
+      // Directive 43: what identifies a person or opens an account is taken out before anything is kept.
+      message:   redact(String(body.message), 500).text,
       source:    safeErrorSource(body.source),
       line:      safeErrorLocation(body.line),
       col:       safeErrorLocation(body.col),
-      stack:     String(body.stack   || '').slice(0, 3000),
+      stack:     redact(String(body.stack || ''), 3000).text,
       // No IP, user id, URL, user-agent, locale or client-supplied timestamps
-      // in Redis recent reports. Diagnostic message/stack may still contain
-      // user-supplied information; they are subject to short, bounded retention.
+      // in Redis recent reports. Message and stack are redacted (lib/redact.ts)
+      // and subject to short, bounded retention.
       receivedAt: Date.now(),
     };
 

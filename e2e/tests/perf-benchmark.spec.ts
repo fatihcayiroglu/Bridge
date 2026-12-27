@@ -266,6 +266,8 @@ test('product performance benchmark', async ({ page, request }) => {
     label: LABEL,
     iterations: ITERATIONS,
     timings: Object.fromEntries(samples.map(s => [s.name, stats(s.ms)])),
+    // Raw samples, so scripts/bench/from-perfjson.mjs + compare.mjs can test a difference rather than eyeball it.
+    samples: Object.fromEntries(samples.map(s => [s.name, s.ms])),
     cold: coldRuntime,
     afterSession: afterRuntime,
   };

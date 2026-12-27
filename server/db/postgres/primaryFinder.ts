@@ -65,8 +65,10 @@ export function choosePrimary(probes: Probe[]): Choice {
   if (primaries.length === 0) return { ok: false, reason: 'no_primary', regions: [] };
   const highest = Math.max(...primaries.map((p) => p.timeline as number));
   const top = primaries.filter((p) => p.timeline === highest);
-  if (top.length > 1) return { ok: false, reason: 'split_brain', regions: top.map((p) => p.region) };
-  return { ok: true, region: top[0].region, timeline: highest, fenced: primaries.filter((p) => p !== top[0]).map((p) => p.region) };
+  const [chosen, ...others] = top;
+  if (!chosen) return { ok: false, reason: 'no_primary', regions: [] };
+  if (others.length > 0) return { ok: false, reason: 'split_brain', regions: top.map((p) => p.region) };
+  return { ok: true, region: chosen.region, timeline: highest, fenced: primaries.filter((p) => p !== chosen).map((p) => p.region) };
 }
 
 const PROBE_SQL = `SELECT pg_is_in_recovery() AS standby,

@@ -3996,6 +3996,44 @@ paths:
         '200':
           description: Account export
       operationId: get_account_export
+  /feedback:
+    post:
+      tags:
+      - Account
+      summary: Send feedback to the operators; the text is redacted, diagnostics are what the person saw
+      responses:
+        '201':
+          description: Kept
+        '400':
+          description: Not a kind, no text, or diagnostics that are not allowed
+      operationId: post_feedback
+    get:
+      tags:
+      - Admin
+      summary: Feedback, newest first (feedback.read)
+      responses:
+        '200':
+          description: The feedback
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      operationId: get_feedback
+  /feedback/{id}/close:
+    post:
+      tags:
+      - Admin
+      summary: Mark feedback as dealt with (feedback.read)
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Closed
+        '404':
+          description: No such open feedback
+      operationId: post_feedback_close
   /guardian:
     get:
       tags:

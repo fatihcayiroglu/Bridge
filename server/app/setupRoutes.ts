@@ -57,6 +57,7 @@ import mobilePushRouter                     from '../routes/mobilePush';
 import webpushRouter                        from '../routes/webpush';
 import accountRouter                        from '../routes/account';
 import guardianRouter                       from '../routes/guardian';
+import feedbackRouter                       from '../routes/feedback';
 import { adminPersonalDataRequestsRouter }  from '../routes/personalDataRequests';
 import interactionsRouter                   from '../routes/interactions';
 import channelPermsRouter                   from '../routes/channelPerms';
@@ -200,6 +201,7 @@ export function setupRoutes(app: Application): void {
   // Kisisel veri disa aktarma + hesap silme (FAZ 5/6).
   mountApi('/account', accountRouter);
   mountApi('/guardian', guardianRouter);
+  mountApi('/feedback', feedbackRouter);
   mountApi('/interactions', interactionsRouter);
   mountApi('/servers/:sid/channels/:cid/permissions', channelPermsRouter);
   mountApi('/webhooks', botsRouter);

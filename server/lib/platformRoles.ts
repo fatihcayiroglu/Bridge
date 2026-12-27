@@ -25,6 +25,7 @@ export const CAPABILITIES = [
   'marketplace.moderate',
   'reaction_roles.manage', // rules for roles by reaction in any community
   'data_requests.handle',  // requests of people for their own data
+  'feedback.read',         // feedback people sent, redacted (routes/feedback.ts)
   'roles.read', 'roles.manage',
 ] as const;
 export type Capability = typeof CAPABILITIES[number];
@@ -37,7 +38,7 @@ export const BUILT_IN_ROLES = Object.freeze({
   security: ['stats.read', 'users.read', 'network.read', 'network.ban', 'audit.read', 'audit.verify', 'sso.read', 'federation.read', 'federation.keys', 'quarantine.read', 'roles.read'],
   trust_safety: ['stats.read', 'users.read', 'users.email', 'users.delete', 'servers.read', 'servers.delete', 'content.remove', 'appeals.review', 'network.read', 'network.ban', 'quarantine.read', 'quarantine.delete', 'marketplace.moderate'],
   moderator: ['users.read', 'servers.read', 'content.remove', 'appeals.review', 'quarantine.read', 'marketplace.moderate'],
-  support: ['users.read', 'users.email', 'servers.read', 'data_requests.handle'],
+  support: ['users.read', 'users.email', 'servers.read', 'data_requests.handle', 'feedback.read'],
   auditor: ['stats.read', 'servers.read', 'audit.read', 'audit.verify', 'roles.read', 'network.read', 'federation.read', 'infrastructure.read'],
 } as const satisfies Record<string, readonly Capability[]>);
 export type BuiltInRole = keyof typeof BUILT_IN_ROLES;

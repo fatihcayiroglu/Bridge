@@ -14,6 +14,7 @@
   import FilePick from '../../ui/FilePick.svelte';
   import TranscriptionSettings from '../../voice/transcription/TranscriptionSettings.svelte';
   import ParentalControls from '../ParentalControls.svelte';
+  import FeedbackCard from '../FeedbackCard.svelte';
   let gameActivityOpen = $state(false);
   let listeningActivityOpen = $state(false);
   let gameSdkOpen = $state(false);
@@ -502,6 +503,7 @@
   </div>
 
   <ParentalControls ageBand={typeof me?.ageBand === 'string' ? me.ageBand : 'undeclared'} onLocks={(locks) => { dmLocked = locks.dmFriends; }} />
+  <FeedbackCard />
   {#if dmLocked}
     <p class="field-note" data-testid="guardian-dm-locked">{t('guardian_dm_locked_note', 'Your guardian keeps direct messages to friends.')}</p>
   {/if}

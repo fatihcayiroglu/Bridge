@@ -18,6 +18,8 @@ export const DELIBERATELY_UNREACHABLE: Record<string, string> = {
   lockDmFriends: '124 guardian_links: raw parameterized SQL in db/repositories/GuardianRepository.ts only',
   lockSuggestionsOff: '124 guardian_links: raw parameterized SQL in db/repositories/GuardianRepository.ts only',
   activeAt: '124 guardian_links: raw parameterized SQL in db/repositories/GuardianRepository.ts only',
+  diagnostics: '125 feedback: raw parameterized SQL in db/repositories/FeedbackRepository.ts only',
+  area: '125 feedback: raw parameterized SQL in db/repositories/FeedbackRepository.ts only',
   cutSeal: '114 audit_log_cuts: raw parameterized SQL in db/repositories/sealedAudit.ts only',
   cutKey: '114 audit_log_cuts: raw parameterized SQL in db/repositories/sealedAudit.ts only',
   cutAt: '114 audit_log_cuts: raw parameterized SQL in db/repositories/sealedAudit.ts only',

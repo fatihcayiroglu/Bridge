@@ -54,6 +54,8 @@ export const LIFECYCLE: LifecycleRule[] = [
     why: 'Kişinin kazandığı eşleşmeler; hesapla birlikte gider.' },
   { table: 'game_tournaments',      columns: ['createdBy', 'winnerId'], disposition: 'ANONYMIZE',
     why: 'Turnuva topluluğundur ve öteki oyuncular için kalır; kimin açtığı ve kazandığı silinir.' },
+  { table: 'feedback',              columns: ['userId'],   disposition: 'ANONYMIZE',
+    why: 'Geri bildirim işletmecilere yazılmıştır ve kalır; kimin yazdığı silinir. FK zaten SET NULL (migration 125).' },
   { table: 'guardian_links',        columns: ['teenId', 'guardianId'], disposition: 'DELETE',
     why: 'Ebeveyn denetimi bağı; iki taraftan biri hesabını silince bağ anlamını yitirir. FK zaten CASCADE (migration 124).' },
   { table: 'refresh_tokens',        columns: ['userId'],   disposition: 'DELETE',

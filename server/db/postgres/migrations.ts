@@ -1241,6 +1241,19 @@ const EXTRA_TABLES: string[] = [
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_guardian_links_pair ON guardian_links("teenId", "guardianId")`,
   `CREATE INDEX IF NOT EXISTS idx_guardian_links_guardian ON guardian_links("guardianId")`,
+  // Migration 125 — feedback to the operators (routes/feedback.ts).
+  `CREATE TABLE IF NOT EXISTS feedback (
+    _id TEXT PRIMARY KEY,
+    "userId" TEXT REFERENCES users(_id) ON DELETE SET NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('problem', 'idea', 'praise')),
+    area TEXT,
+    body TEXT NOT NULL,
+    diagnostics JSONB,
+    "createdAt" BIGINT NOT NULL,
+    "closedAt" BIGINT
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_feedback_open ON feedback("createdAt") WHERE "closedAt" IS NULL`,
+  `CREATE INDEX IF NOT EXISTS idx_feedback_user ON feedback("userId")`,
   // Migration 074 — storage format of channel message text (0 legacy sanitized, 1 raw).
   // Mirrored here so a booting instance never writes `contentFormat` into a table without it.
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS "contentFormat" SMALLINT NOT NULL DEFAULT 0`,

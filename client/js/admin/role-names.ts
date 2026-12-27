@@ -39,6 +39,7 @@ const CAPABILITIES: Names = {
   'reaction_roles.manage': { labelKey: 'adm_cap_reaction_roles_manage' },
   'marketplace.moderate': { labelKey: 'adm_cap_marketplace_moderate' },
   'data_requests.handle': { labelKey: 'adm_cap_data_requests_handle' },
+  'feedback.read': { labelKey: 'adm_cap_feedback_read' },
   'roles.read': { labelKey: 'adm_cap_roles_read' },
   'roles.manage': { labelKey: 'adm_cap_roles_manage' },
 };

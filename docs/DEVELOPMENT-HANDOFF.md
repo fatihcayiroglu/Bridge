@@ -178,7 +178,13 @@ of NATIVE-PARITY.md is met and real devices have been accepted. Identifier until
 ### What is left
 
 The register counts it: `node scripts/requirements-register.js`. On this push: 2065 unchecked, 116 not there, 269 partial, 40 blocked, 3 waiting for the owner. "Unchecked" means that nobody
-compared it with the code, not that it is missing; rows up to D10-42 have been compared. Next in order: D10-43.
+compared it with the code, not that it is missing; rows up to D10-43 have been compared. Next in order: D10-44.
+
+- **D10-43 (feedback and measurements):** one redactor (`server/lib/redact.ts`) now covers client error reports and
+  in-app feedback (`/api/feedback`, migration 125, `feedback.read` for support, card in Settings → Privacy with the
+  diagnostics shown before sending). Benchmark results record their hardware and workload and are compared only on
+  equal terms (`scripts/bench/`). Usability sessions with people and competitor measurements wait on the owner
+  (`docs/USABILITY-RESEARCH.md`).
 Waiting for the owner: closing MEDIA-11, switching on the world and Controller Pass, the larger caption model, payments, `'wasm-unsafe-eval'`, encrypted private channels, read
 receipts (M9), a second host (N7), YouTube frames.
 
