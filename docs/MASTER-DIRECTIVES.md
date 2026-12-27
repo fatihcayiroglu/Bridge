@@ -5577,9 +5577,35 @@ In Turkish, as it was given.
 >
 > Preserve the existing design and keyboard accessibility. Fix only confirmed issues, run targeted regression tests and continue with the remaining approved P7–P10 requirements without waiting for approval.
 
-## 45. Language and Theme on the sign-in screen (2026-12-27)
+## 45. The whole remaining scope, including native Android and iOS (2026-12-27)
 
-> Fix the login screen’s Language and Theme dropdowns. Currently, only the dropdown arrows are visible, while the selected values are missing. Ensure both controls display their current selections correctly across supported languages, themes and screen sizes, including mobile. Preserve the existing design and accessibility. Run targeted regression tests, commit the fix and continue with the remaining P7–P10 requirements.
+> Take over the entire remaining Bridge development scope from Claude.
+>
+> Recover the latest GitHub development branch, commits, requirements register, master roadmap, ADRs and development handoff documents. Preserve all completed work.
+>
+> Complete all remaining approved requirements, including:
+>
+> * P7–P10 requirements and all unchecked, missing or partial requirements.
+> * Live Captions and remaining media defects, including MEDIA-11.
+> * Native Android with Kotlin and Jetpack Compose.
+> * Native iOS with Swift and SwiftUI.
+> * Shared Rust core and secure native bindings.
+> * Shared game logic, Rapier physics and cross-platform game integration.
+> * All ten games and Bridge World.
+> * All approved Bridge ecosystem modules.
+> * Connection sounds, notifications, accessibility, localization and responsive layouts.
+> * Security, offline synchronization, resource efficiency, performance and reliability.
+> * Cross-platform builds, packaging and acceptance tests.
+>
+> Follow the latest architectural decisions, including ADR-0018 where available. Preserve working implementations until their replacements demonstrate verified parity.
+>
+> Work autonomously. Do not stop after planning, auditing or individual milestones. Complete every independently actionable requirement.
+>
+> Maintain all existing security guarantees, test thresholds and acceptance criteria. Document genuine hardware and external-service blockers separately.
+>
+> Commit and push coherent checkpoints frequently. Keep the final integration as a single PR. Do not merge into main without owner authorization and successful CI.
+>
+> Continue until no independently actionable approved development work remains.
 
 ## 46. Native mobile clients: Kotlin/Compose and Swift/SwiftUI (2026-12-27)
 
@@ -5637,3 +5663,7 @@ In Turkish, as it was given.
 >
 > Preserve normal voice quality, spatial audio behavior and the existing Bridge design. Fix confirmed defects without weakening privacy or acceptance criteria.
 > Commit and push the verified changes, then continue with all remaining approved development requirements.
+
+## 49. Language and Theme on the sign-in screen (2026-12-27)
+
+> Fix the login screen’s Language and Theme dropdowns. Currently, only the dropdown arrows are visible, while the selected values are missing. Ensure both controls display their current selections correctly across supported languages, themes and screen sizes, including mobile. Preserve the existing design and accessibility. Run targeted regression tests, commit the fix and continue with the remaining P7–P10 requirements.

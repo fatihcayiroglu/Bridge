@@ -266,6 +266,16 @@ const env = {
   // its pages from one address and a fast computer passes that; ten refusals then shut that address out for ten minutes, and tests
   // that have nothing to do with it fail (measured 2026-12-27: `ratelimit.auto_ban.applied`, prefix `refresh`).
   RL_REFRESH_MAX: process.env.E2E_RL_REFRESH_MAX || '2000',
+  // OLCULEN (Quality Gate 51994957654): giris sayfasi, kullanici adi alani odak
+  // aldiginda passkey onerisini kendiliginden baslatir (`/api/webauthn/login/begin`,
+  // client/js/core/webauthn-svelte.ts offerPasskeys). Paket giris sayfasini tek bir
+  // adresten yuzlerce kez acar; `webauthn` kovasi (IP basina 20 / 5 dk) 10 kez asilinca
+  // otomatik ban 127.0.0.1'i 10 dakika kapatti ve Chromium, Firefox ve WebKit
+  // paketlerinde 60'tan fazla test 403 ile dustu:
+  //   "Otomatik ban: HTTP rate limit (webauthn) 10x asildi"
+  // Bu da bir VERIM kovasidir. Ban esigi ve suresi DEGISMEDI; passkey'in kendisi
+  // (meydan okuma, imza, sayac) sunucuda ve webauthn-virtual.spec'te dogrulanir.
+  RL_WEBAUTHN_MAX: process.env.E2E_RL_WEBAUTHN_MAX || '2000',
 
   // ── SAATLIK HESAP ACMA TAVANI (AYRI BIR KORUMA KATMANI) ──────────────────
   // `RL_REGISTER_MAX` hiz sinirlayicidir; bu ise `lib/captcha.ts` icindeki
