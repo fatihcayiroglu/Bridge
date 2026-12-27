@@ -3353,6 +3353,17 @@ const translations: Record<string, string> = {
   "cue_announce_desc": "Та же строка зачитывается; звонки сразу, остальное — когда тихо.",
   "cue_vibrate": "Вибрация",
   "cue_vibrate_desc": "Для личных сообщений, упоминаний и звонков.",
+  // The age policy at sign-up (server/lib/ageAssurance.ts).
+  "age_prompt_title": "Сколько тебе лет?",
+  "age_prompt_text": "Bridge теперь спрашивает дату рождения у каждого аккаунта, чтобы лучше защищать подростков. Хранится только то, младше ли тебе 18 лет, но не сама дата.",
+  "age_prompt_too_young": "Bridge предназначен для людей от {age} лет. Этот аккаунт можно удалить в настройках, в разделе «Аккаунт».",
+  "age_prompt_failed": "Не получилось. Попробуй ещё раз чуть позже.",
+  "age_prompt_later": "Позже",
+  "age_prompt_save": "Сохранить",
+  "auth_birth_date": "Дата рождения",
+  "auth_birth_date_hint": "не сохраняется; она лишь определяет, действуют ли для вас защиты для младше 18 лет",
+  "auth_birth_required": "Укажите дату рождения.",
+  "auth_age_too_young": "Bridge — для людей от {age} лет.",
 };
 
 export default translations;

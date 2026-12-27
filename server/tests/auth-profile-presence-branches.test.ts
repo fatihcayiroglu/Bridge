@@ -103,7 +103,7 @@ let token = '';
 const USER = 'profiluser';
 
 async function registerAndLogin(username = USER, password = 'parola-1234'): Promise<string> {
-  await request(app).post('/api/register').send({ username, password, displayName: 'Profil' });
+  await request(app).post('/api/register').send({ birthDate: '1990-01-01', username, password, displayName: 'Profil' });
   const login = await request(app).post('/api/login').send({ username, password });
   return String(login.body.token ?? '');
 }
@@ -137,7 +137,7 @@ describe('POST /register — kota ve kimlik anahtarı', () => {
     claimRegistrationSlot.mockResolvedValue(false);
 
     const res = await request(app).post('/api/register')
-      .send({ username: 'kotadolu', password: 'parola-1234' });
+      .send({ birthDate: '1990-01-01', username: 'kotadolu', password: 'parola-1234' });
 
     expect(res.status).toBe(429);
     expect(res.body.retryAfter).toBe(1234);
@@ -147,7 +147,7 @@ describe('POST /register — kota ve kimlik anahtarı', () => {
 
   it('kullanıcı adı ZATEN ALINMIŞSA 409 verilir ve kota harcanmaz', async () => {
     const res = await request(app).post('/api/register')
-      .send({ username: USER, password: 'parola-1234' });
+      .send({ birthDate: '1990-01-01', username: USER, password: 'parola-1234' });
 
     expect(res.status).toBe(409);
     expect(claimRegistrationSlot).not.toHaveBeenCalled();

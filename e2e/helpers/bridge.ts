@@ -482,7 +482,7 @@ async function registerFreshUser(
 
   const reg = await request.post(`${BASE}/api/register`, {
     headers,
-    data: { username, email: `${username}@bridge-e2e.test`, password, displayName: `${label} E2E` },
+    data: { birthDate: '1990-01-01', username, email: `${username}@bridge-e2e.test`, password, displayName: `${label} E2E` },
   });
   if (reg.ok()) {
     const d = await reg.json() as { token?: string; accessToken?: string };

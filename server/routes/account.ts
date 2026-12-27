@@ -43,6 +43,7 @@ import { ACCESS_REQUEST_NOTE } from '../lib/personalExportPolicy';
 import { readFilteredPersonalData } from '../lib/personalDataFilters';
 import personalDataRequestsRouter from './personalDataRequests';
 import accountLookRouter from './accountLook';
+import accountAgeRouter from './accountAge';
 import { buildPortableIdentityExport, PortableIdentityValidationError, validatePortableIdentityV1, previewPortableIdentity, validatePortableImportExpectedFields, portableImportProposedFields } from '../lib/portableIdentity';
 import { evaluateStepUp, factorsOf, requiredLevel, requireStepUp } from '../lib/stepUp';
 import {
@@ -542,6 +543,7 @@ router.delete('/', authMiddleware, limits.write(), async (req: Request, res: Res
 // P10 (2026-12-10): personal-data access requests for what the export withholds.
 router.use('/data-requests', personalDataRequestsRouter);
 router.use('/look', accountLookRouter);
+router.use('/age', accountAgeRouter);
 
 export default router;
 

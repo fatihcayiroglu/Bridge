@@ -82,7 +82,7 @@ beforeEach(() => { _db._reset?.(); });
 const PAROLA = 'ilkParola123';
 
 async function kayit(username: string) {
-  const r = await request(app).post('/api/register').send({ username, password: PAROLA });
+  const r = await request(app).post('/api/register').send({ birthDate: '1990-01-01', username, password: PAROLA });
   return { token: r.body.token as string, userId: (r.body.user?._id ?? r.body.user?.id) as string };
 }
 

@@ -36,7 +36,7 @@ const TV = 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140
 let person = 0;
 interface Signed { token: string; id: string; grant: string; refresh: string }
 async function somebody(): Promise<Signed> {
-  const res = await request(app).post('/api/register').send({ username: `esles${++person}`, password: 'long-enough-1' });
+  const res = await request(app).post('/api/register').send({ birthDate: '1990-01-01', username: `esles${++person}`, password: 'long-enough-1' });
   expect(res.status).toBe(200);
   const grants = JSON.stringify(res.body.stepUp);
   const grant = [...grants.matchAll(/"(ey[^"]+)"/g)].map((m) => m[1]!).find((one) => JSON.parse(Buffer.from(one.split('.')[1]!, 'base64url').toString()).scope === 'account-security')!;

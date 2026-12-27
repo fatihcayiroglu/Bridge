@@ -361,7 +361,9 @@ function registerDmHandlers(socket: HandlerSocket, io: HandlerServer, user: { _i
         ? 'Bu kullanıcıyla mesajlaşamazsınız.'
         : access.reason === 'privacy_none'
           ? 'Bu kullanıcı DM almıyor.'
-          : 'Bu kullanıcı yalnızca arkadaşlarından DM kabul ediyor.';
+          : access.reason === 'age_protected'
+            ? 'This person can only be written to by friends.'
+            : 'Bu kullanıcı yalnızca arkadaşlarından DM kabul ediyor.';
       reject('DM_POLICY_DENIED', error, 'error:dm_privacy');
       return;
     }

@@ -567,6 +567,30 @@ class UserRepository {
     return true;
   }
 
+  /**
+   * The age of an account, once (lib/ageAssurance.ts). Only an account without a declaration
+   * takes one: a person cannot declare themselves older later on. A teen's account takes the
+   * teen defaults with it. False when it had one already.
+   */
+  async declareAge(id: string, age: { adultOn: string | null; assurance: 'self_declared'; teen: boolean }): Promise<boolean> {
+    const declaredAt = Date.now();
+    const rawPool = (db as unknown as { _pool?: { query: (sql: string, params: unknown[]) => Promise<{ rowCount?: number }> } })._pool;
+    const pool = postgresPoolOrTestFallback(typeof rawPool?.query === 'function' ? rawPool : null, 'UserRepository declareAge');
+    if (pool) {
+      return ((await pool.query(
+        `UPDATE users SET "adultOn" = $2, "ageAssurance" = $3, "ageDeclaredAt" = $4,
+           "dmPrivacy" = CASE WHEN $5::boolean THEN 'friends' ELSE "dmPrivacy" END,
+           "friendSuggestions" = CASE WHEN $5::boolean THEN FALSE ELSE "friendSuggestions" END
+         WHERE _id = $1 AND "ageAssurance" IS NULL`,
+        [id, age.adultOn, age.assurance, declaredAt, age.teen])).rowCount ?? 0) === 1;
+    }
+    const user = await db.users.findOne({ _id: id }) as { ageAssurance?: unknown } | null;
+    if (!user || user.ageAssurance) return false;
+    const teen = age.teen ? { dmPrivacy: 'friends', friendSuggestions: false } : {};
+    await db.users.update({ _id: id }, { $set: { adultOn: age.adultOn, ageAssurance: age.assurance, ageDeclaredAt: declaredAt, ...teen } });
+    return true;
+  }
+
   async setStatus(id: string, status: UserStatus) {
     return db.users.update({ _id: id }, { $set: { status } });
   }

@@ -22,7 +22,7 @@ const rec = (name, pass, detail = '') => {
 async function reg() {
   const u = `ctx_${rnd()}`;
   const r = await fetch(`${A}/api/register`, { method: 'POST', headers: H,
-    body: JSON.stringify({ username: u, email: `${u}@bridge-e2e.test`, password: 'CtxPass123!', displayName: `U-${u.slice(4)}` }) });
+    body: JSON.stringify({ birthDate: '1990-01-01', username: u, email: `${u}@bridge-e2e.test`, password: 'CtxPass123!', displayName: `U-${u.slice(4)}` }) });
   const b = await r.json();
   return { token: b.token || b.accessToken, id: b.user?._id || b.user?.id, username: u };
 }

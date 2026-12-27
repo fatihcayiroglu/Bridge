@@ -7,7 +7,7 @@ const rnd = () => Math.random().toString(36).slice(2, 10);
 async function reg(base) {
   const u = `p2_${rnd()}`;
   const r = await fetch(`${base}/api/register`, { method: 'POST', headers: H,
-    body: JSON.stringify({ username: u, email: `${u}@bridge-e2e.test`, password: 'ProbePass123!', displayName: 'P' }) });
+    body: JSON.stringify({ birthDate: '1990-01-01', username: u, email: `${u}@bridge-e2e.test`, password: 'ProbePass123!', displayName: 'P' }) });
   const b = await r.json();
   return { token: b.token || b.accessToken, id: b.user?._id || b.user?.id };
 }

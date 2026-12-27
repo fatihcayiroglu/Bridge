@@ -111,7 +111,7 @@ const app = buildApp();
 
 let seq = 0;
 async function register(username: string, password = 'parola-1234') {
-  return request(app).post('/api/register').send({ username, password, displayName: 'Ad' });
+  return request(app).post('/api/register').send({ birthDate: '1990-01-01', username, password, displayName: 'Ad' });
 }
 async function loginToken(username: string, password = 'parola-1234'): Promise<string> {
   const res = await request(app).post('/api/login').send({ username, password });

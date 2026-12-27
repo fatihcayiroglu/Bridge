@@ -63,6 +63,8 @@ import './core/dead-control-guard.ts';
 // import edilmiyordu; kullanıcı bağlantı kaybında HİÇBİR gösterge görmüyordu.
 // Shim `_instance` koruması ile tek örnek garantisi verir.
 import './core/offline-banner-svelte.ts';
+// The age policy: an account made before it is asked for a date of birth (server/lib/ageAssurance.ts).
+import './core/age-prompt-svelte.ts';
 // Sounds of messages, mentions, calls and the connection, each also shown and said (core/cues).
 import { startCues } from './core/cues/cue-wiring.ts';
 startCues();

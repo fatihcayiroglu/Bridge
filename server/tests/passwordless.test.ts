@@ -43,7 +43,7 @@ let person = 0;
 async function signUp() {
   const agent = request.agent(app);
   const name = `anahtar${++person}`;
-  const res = await agent.post('/api/register').send({ username: name, password: 'long-enough-1' });
+  const res = await agent.post('/api/register').send({ birthDate: '1990-01-01', username: name, password: 'long-enough-1' });
   const id = String(verifyToken(res.body.token)?.id);
   let token = res.body.token as string;
   return {

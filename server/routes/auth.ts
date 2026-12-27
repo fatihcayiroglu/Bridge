@@ -48,6 +48,7 @@ import captcha from '../lib/captcha';
 import { validateBody, schemas } from '../middleware/validate';
 
 import { sanitizeOwnUser, sanitizeUser, shownStatus } from '../lib/userUtils';
+import { declare as declareAge, minimumAge, TEEN_DEFAULTS } from '../lib/ageAssurance';
 import { changePresence, tellOwnDevices, PresenceUnavailableError } from '../lib/presenceChoice';
 import { generateCsrfToken } from '../lib/security';
 import { AVATAR_COLORS } from '../lib/brandDefaults';
@@ -142,11 +143,12 @@ const avatarUpload = multer({
  *         application/json:
  *           schema:
  *             type: object
- *             required: [username, password]
+ *             required: [username, password, birthDate]
  *             properties:
  *               username:    { type: string, minLength: 2, maxLength: 32, example: john_doe }
  *               password:    { type: string, minLength: 8, format: password }
  *               displayName: { type: string }
+ *               birthDate:   { type: string, format: date, description: Not kept; only whether the person is a teen until a day. }
  *     responses:
  *       201:
  *         description: Kayıt başarılı — JWT ve refresh token döner
@@ -182,6 +184,14 @@ router.post('/register',
     return res.status(400).json({ error: 'Username: letters, numbers and underscores only' });
   const problem = passwordProblem(password, username);
   if (problem) return res.status(400).json({ error: PASSWORD_PROBLEM_TEXT[problem], code: problem });
+  // The age policy (lib/ageAssurance.ts): a birth date is asked for and not kept. What it means is kept as a
+  // self-declaration, which is never taken for verified age.
+  const age = declareAge((req.body as Record<string, unknown>).birthDate);
+  if (!age.ok) {
+    return age.code === 'AGE_TOO_YOUNG'
+      ? res.status(403).json({ error: `Bridge is for people aged ${minimumAge()} and over.`, code: 'AGE_TOO_YOUNG', minimumAge: minimumAge() })
+      : res.status(400).json({ error: 'Provide your date of birth (YYYY-MM-DD).', code: 'AGE_INVALID' });
+  }
 
   if (givenEmail ? !email : emailRequired) return res.status(400).json({ error: 'Provide a valid email address', code: 'EMAIL_INVALID' });
 
@@ -221,6 +231,20 @@ router.post('/register',
     throw err;
   });
   if (!user) return res.status(409).json({ error: 'Username already taken' });
+  try {
+    if (!(await Users.declareAge(user._id, { adultOn: age.adultOn, assurance: 'self_declared', teen: age.band === 'teen' }))) {
+      throw new Error('the age of a new account was already set');
+    }
+    // The row now holds the age and, for a teen, the protective defaults: so does what is answered.
+    Object.assign(user, { adultOn: age.adultOn, ageAssurance: 'self_declared' }, age.band === 'teen' ? TEEN_DEFAULTS : {});
+  } catch (error) {
+    // An account must not exist without its age: a teen would have none of the protections.
+    await Users.delete(user._id).catch((rollbackError: unknown) => logger.error(
+      { err: rollbackError, userId: user._id, event: 'auth.registration_rollback_failed' },
+      'The age of a new account could not be kept and the account could not be removed.',
+    ));
+    throw error;
+  }
   if (email) await beginVerification(user as Account, email);
   if (emailRequired) return res.status(202).json({ requiresEmailVerification: true, resendToken: await resendTicket(user._id) });
 

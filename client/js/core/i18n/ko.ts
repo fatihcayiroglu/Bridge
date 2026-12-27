@@ -3353,6 +3353,17 @@ const translations: Record<string, string> = {
   "cue_announce_desc": "같은 한 줄을 읽어 줍니다. 전화는 바로, 나머지는 조용할 때.",
   "cue_vibrate": "진동",
   "cue_vibrate_desc": "다이렉트 메시지, 멘션, 전화가 올 때.",
+  // The age policy at sign-up (server/lib/ageAssurance.ts).
+  "age_prompt_title": "나이가 어떻게 되나요?",
+  "age_prompt_text": "Bridge는 청소년을 더 안전하게 지키기 위해 이제 모든 계정에 생년월일을 묻습니다. 날짜가 아니라 18세 미만인지 여부만 저장됩니다.",
+  "age_prompt_too_young": "Bridge는 {age}세 이상을 위한 서비스입니다. 이 계정은 설정의 계정 항목에서 삭제할 수 있습니다.",
+  "age_prompt_failed": "전송되지 않았습니다. 잠시 후 다시 시도하세요.",
+  "age_prompt_later": "나중에",
+  "age_prompt_save": "저장",
+  "auth_birth_date": "생년월일",
+  "auth_birth_date_hint": "저장되지 않으며, 18세 미만 보호를 받을지 여부만 정합니다",
+  "auth_birth_required": "생년월일을 입력하세요.",
+  "auth_age_too_young": "Bridge는 {age}세 이상만 이용할 수 있습니다.",
 };
 
 export default translations;

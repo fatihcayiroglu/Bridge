@@ -556,8 +556,10 @@ impl Api {
                 None,
                 None,
                 Some(
+                    // A fixture account is an adult one; the server's age policy asks every
+                    // registration for a date of birth (server/lib/ageAssurance.ts).
                     json!({ "username": username, "password": password, "displayName": display_name,
-                              "email": format!("{username}@gpui-client.test") }),
+                              "email": format!("{username}@gpui-client.test"), "birthDate": "1990-01-01" }),
                 ),
             )
             .await?;

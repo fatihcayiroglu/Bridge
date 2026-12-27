@@ -1,5 +1,7 @@
 // server/lib/userUtils.ts
 
+import { ageBand, assuranceOf, type AgeAssurance, type AgeBand } from './ageAssurance';
+
 export interface SafeUser {
   _id: string;
   id: string;
@@ -140,6 +142,10 @@ export type OwnUser = SafeUser & {
   hasPassword: boolean;
   /** Signs in through a company (SSO); such an account is given no password here. */
   companyAccount: boolean;
+  /** The age policy (lib/ageAssurance.ts): the band only, never a date. */
+  ageBand: AgeBand;
+  /** How the age is known; 'self_declared' is not verified age. Null: not declared yet. */
+  ageAssurance: AgeAssurance | null;
 };
 
 /** Private preferences are returned only on self-auth surfaces. */
@@ -164,5 +170,7 @@ export function sanitizeOwnUser(u: object): OwnUser {
     // fact is returned — never the hash.
     hasPassword: typeof row.password === 'string' && row.password.length > 0,
     companyAccount: typeof row.ssoProvider === 'string' && row.ssoProvider.length > 0,
+    ageBand: ageBand(row),
+    ageAssurance: assuranceOf(row),
   };
 }

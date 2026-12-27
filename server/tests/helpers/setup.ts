@@ -64,7 +64,7 @@ export async function createTestUser(app: Application, overrides: Partial<TestUs
 
   const res = await withBrowserLikeHeaders(request(app)
     .post('/api/register'))
-    .send({ username, password, displayName: username })
+    .send({ birthDate: '1990-01-01', username, password, displayName: username })
     .expect(200);
 
   const userId = res.body.user?._id || res.body.user?.id;

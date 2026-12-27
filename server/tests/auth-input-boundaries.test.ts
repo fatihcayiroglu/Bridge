@@ -77,7 +77,7 @@ const jwtLib = require('jsonwebtoken');
 
 /** Kayitli bir kullanici olusturur ve jetonunu dondurur. */
 async function register(username: string, password = 'securepass123') {
-  const res = await request(app).post('/api/register').send({ username, password });
+  const res = await request(app).post('/api/register').send({ birthDate: '1990-01-01', username, password });
   expect(res.status).toBe(200);
   return { token: res.body.token as string, user: res.body.user as Record<string, unknown> };
 }
@@ -99,7 +99,7 @@ describe('registration refuses an unusable identity', () => {
     ['a two-character username', 'ab'],
     ['a 33-character username', 'a'.repeat(33)],
   ])('rejects %s', async (_label, username) => {
-    const res = await request(app).post('/api/register').send({ username, password: 'securepass123' });
+    const res = await request(app).post('/api/register').send({ birthDate: '1990-01-01', username, password: 'securepass123' });
     expect(res.status).toBe(400);
     expect(res.body.error).toMatch(/at (least 3|most 32) characters/i);
   });
@@ -110,7 +110,7 @@ describe('registration refuses an unusable identity', () => {
     ['a dash', 'kotu-ad'],
     ['a non-ASCII letter', 'kullanici\u00e7'],
   ])('rejects a username containing %s', async (_label, username) => {
-    const res = await request(app).post('/api/register').send({ username, password: 'securepass123' });
+    const res = await request(app).post('/api/register').send({ birthDate: '1990-01-01', username, password: 'securepass123' });
     expect(res.status).toBe(400);
     expect(res.body.error).toMatch(/invalid format|letters, numbers and underscores/i);
   });
@@ -125,7 +125,7 @@ describe('registration refuses an unusable identity', () => {
     // bcrypt girdi uzunluguyla pahalilasir; ust sinir bir DoS korumasidir.
     const res = await request(app)
       .post('/api/register')
-      .send({ username: 'uzunparola', password: 'x'.repeat(129) });
+      .send({ birthDate: '1990-01-01', username: 'uzunparola', password: 'x'.repeat(129) });
     expect(res.status).toBe(400);
     expect(res.body.error).toMatch(/at most 128 characters|max 128/i);
   });

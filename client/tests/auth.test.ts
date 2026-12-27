@@ -113,6 +113,7 @@ function buildAuthDOM(): void {
         <input  id="r-displayname" value="">
         <input  id="r-username"    value="">
         <input  id="r-password"    type="password" value="">
+        <input  id="r-birthdate"   type="date" value="1990-01-01">
         <button class="btn-primary">Create Account</button>
       </div>
     </div>

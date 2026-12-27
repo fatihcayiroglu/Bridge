@@ -42,7 +42,7 @@ let person = 0;
 interface Signed { token: string; sid: string; id: string; refresh: string }
 
 async function sign(path: string, username: string, agent: string): Promise<Signed> {
-  const res = await request(app).post(path).set('User-Agent', agent).send({ username, password: 'long-enough-1' });
+  const res = await request(app).post(path).set('User-Agent', agent).send({ username, password: 'long-enough-1', birthDate: '1990-01-01' });
   expect(res.status).toBe(200);
   const claims = verifyToken(res.body.token);
   const cookie = String(res.headers['set-cookie']).match(/bridge_refresh=([^;]+)/)?.[1] ?? '';
@@ -151,7 +151,7 @@ describe('account sessions', () => {
 
     it('a new account and a changed password cannot take one', async () => {
       mockAsk.mockImplementation(async () => leaked('leaked-long-ago'));
-      const refused = await request(app).post('/api/register').send({ username: 'sizmis', password: 'leaked-long-ago' });
+      const refused = await request(app).post('/api/register').send({ birthDate: '1990-01-01', username: 'sizmis', password: 'leaked-long-ago' });
       expect([refused.status, refused.body.code]).toEqual([400, 'PASSWORD_LEAKED']);
       const { laptop } = await two();
       const change = await request(app).post('/api/change-password').set('Authorization', `Bearer ${laptop.token}`)

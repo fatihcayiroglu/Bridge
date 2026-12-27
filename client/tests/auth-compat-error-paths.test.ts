@@ -42,7 +42,7 @@ const shell = `
     <button class="btn-primary">Verify</button>
   </div>
   <form id="register-form"><button class="btn-primary">Create</button></form>
-  <input id="r-username" /><input id="r-displayname" /><input id="r-password" />
+  <input id="r-username" /><input id="r-displayname" /><input id="r-password" /><input id="r-birthdate" value="1990-01-01" />
   <div id="app"></div><div id="auth-screen"></div>
 `;
 

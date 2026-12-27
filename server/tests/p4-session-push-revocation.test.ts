@@ -64,7 +64,7 @@ beforeEach(() => { _db._reset?.(); });
 const PASSWORD = 'p4Password123';
 
 async function signUp(username: string) {
-  const r = await request(app).post('/api/register').send({ username, password: PASSWORD });
+  const r = await request(app).post('/api/register').send({ birthDate: '1990-01-01', username, password: PASSWORD });
   const cookie = setCookiesOf(r.headers).find((c) => c.startsWith('bridge_refresh='));
   return { token: r.body.token as string, userId: (r.body.user?._id ?? r.body.user?.id) as string, cookie: cookie?.split(';')[0] ?? '' };
 }

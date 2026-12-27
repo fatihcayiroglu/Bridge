@@ -1,7 +1,8 @@
 // server/lib/permissions.ts — Oturum 15: any cast'leri temizlendi, override tipleri eklendi
 // Discord-style permission system
 
-import { Servers, Members, Roles, Channels, Auth, ChannelPermissions } from '../db/repositories';
+import { Servers, Members, Roles, Channels, Auth, ChannelPermissions, Users } from '../db/repositories';
+import { ageBand, type AgeFields } from './ageAssurance';
 import { PERMS, parsePermissionMask, parsePermissionPair, VALID_PERMISSION_BITS } from './permissionMaskInvariant';
 import { memoizeInRequest } from './requestContext';
 
@@ -241,6 +242,24 @@ export async function resolvePermissionResolution(
   userId: string,
   serverId: string,
   channelId: string | null = null,
+): Promise<PermissionResolution> {
+  const resolution = await resolveMemberPermissionResolution(userId, serverId, channelId);
+  if (!channelId || resolution.permissions === 0) return resolution;
+  // The age policy (lib/ageAssurance.ts): a channel marked for adults (nsfw) is not there for a teen, not even
+  // in a community of their own. Only such a channel asks who the person is, so every other channel works as
+  // before; there, a person whose row cannot be read is refused (the read fails, and so does the check).
+  // Both reads are made once per request.
+  const channel = await memoizeInRequest(`perm:nsfw:${channelId}`, () => Channels.findById(channelId)) as { nsfw?: unknown } | null;
+  const adultsOnly = channel?.nsfw === true || channel?.nsfw === 1 || channel?.nsfw === '1';
+  if (!adultsOnly) return resolution;
+  const user = await memoizeInRequest(`perm:age:${userId}`, () => Users.findById(userId)) as AgeFields | null;
+  return ageBand(user) === 'teen' ? { ...resolution, permissions: 0 } : resolution;
+}
+
+async function resolveMemberPermissionResolution(
+  userId: string,
+  serverId: string,
+  channelId: string | null,
 ): Promise<PermissionResolution> {
   // ── İSTEK KAPSAMLI MEMO (v1.124) ────────────────────────────────────────
   // Aşağıdaki üç okuma `(userId, serverId)` için DEĞİŞMEZDİR; kanala göre

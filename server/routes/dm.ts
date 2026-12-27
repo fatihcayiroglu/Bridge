@@ -159,6 +159,7 @@ router.post('/:userId', authMiddleware, limits.dm(), async (req, res) => {
   if (!access.allowed) {
     if (access.reason === 'blocked') return res.status(403).json({ error: 'Bu kullanıcıyla mesajlaşamazsınız.' });
     if (access.reason === 'privacy_none') return res.status(403).json({ error: 'Bu kullanıcı DM almıyor.' });
+    if (access.reason === 'age_protected') return res.status(403).json({ error: 'This person can only be written to by friends.', code: 'AGE_PROTECTED' });
     return res.status(403).json({ error: 'Bu kullanıcı yalnızca arkadaşlarından DM kabul ediyor.' });
   }
 

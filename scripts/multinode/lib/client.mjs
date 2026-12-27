@@ -74,7 +74,7 @@ export async function register(base, prefix = 'mn') {
   const username = `${prefix}_${rnd()}`;
   const password = `Mn-${rnd()}-${rnd()}!`;
   const r = await request(base, 'POST', '/api/register', {
-    body: { username, email: `${username}@bridge-mn.test`, password, displayName: username },
+    body: { birthDate: '1990-01-01', username, email: `${username}@bridge-mn.test`, password, displayName: username },
   });
   if (r.status !== 200 && r.status !== 201) throw new Error(`register ${r.status} ${JSON.stringify(r.body)}`);
   return {

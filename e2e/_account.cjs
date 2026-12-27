@@ -27,7 +27,7 @@ async function mkUser(tag) {
   const username = `e2e_acct_${tag}_${Date.now().toString(36)}`;
   const r = await fetch(BASE + '/api/register', {
     method: 'POST', headers: { ...H0, 'X-CSRF-Token': await csrf() },
-    body: JSON.stringify({ username, password: PASS, email: `${username}@bridge-e2e.test`, displayName: tag }),
+    body: JSON.stringify({ username, password: PASS, email: `${username}@bridge-e2e.test`, displayName: tag, birthDate: '1990-01-01' }),
   });
   const j = await r.json().catch(() => ({}));
   const token = j.token || j.accessToken;

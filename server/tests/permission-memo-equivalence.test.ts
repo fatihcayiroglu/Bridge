@@ -37,7 +37,8 @@ jest.mock('../db/repositories', () => ({
       return ids.map(id => roles.get(`${s}:${id}`)).filter(Boolean);
     }),
   },
-  Channels: { findOverridesByChannel: jest.fn(async () => overrides) },
+  Channels: { findOverridesByChannel: jest.fn(async () => overrides), findById: jest.fn(async () => null) },
+  Users: { findById: jest.fn(async () => null) },
   ChannelPermissions: { findByChannel: jest.fn(async () => []) },
 }));
 

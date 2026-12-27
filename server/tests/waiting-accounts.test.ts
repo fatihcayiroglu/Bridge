@@ -41,7 +41,7 @@ const browser = () => {
   return {
     post,
     async signUp() {
-      const res = await post('register', { username: `hesap${++person}`, password: 'long-enough-1' });
+      const res = await post('register', { username: `hesap${++person}`, password: 'long-enough-1', birthDate: '1990-01-01' });
       expect(res.status).toBe(200);
       return { id: String(verifyToken(res.body.token)?.id), token: res.body.token as string, sid: String(verifyToken(res.body.token)?.sid), name: `hesap${person}` };
     },

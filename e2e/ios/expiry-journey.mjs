@@ -171,7 +171,7 @@ try {
     'Simulator UDID/version, built app and real PostgreSQL URL are mandatory');
   facts.stage = 'fixture';
   const username = `iosd2${Date.now().toString(36)}`;
-  const registered = await write('POST', '/api/register', null, { username, password });
+  const registered = await write('POST', '/api/register', null, { birthDate: '1990-01-01', username, password });
   const loggedIn = await write('POST', '/api/login', null, { username, password });
   const token = loggedIn.token || registered.token;
   assert(token, 'Fixture login token missing');

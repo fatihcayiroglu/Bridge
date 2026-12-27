@@ -70,7 +70,7 @@ describe('POST /api/register', () => {
   it('registers a new user', async () => {
     const res = await request(app)
       .post('/api/register')
-      .send({ username: 'testuser', password: 'securepass123' });
+      .send({ birthDate: '1990-01-01', username: 'testuser', password: 'securepass123' });
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('token');
     expect(res.body.user.username).toBe('testuser');
@@ -80,21 +80,66 @@ describe('POST /api/register', () => {
   });
 
   it('rejects duplicate username', async () => {
-    await request(app).post('/api/register').send({ username: 'testuser', password: 'securepass123' });
-    const res = await request(app).post('/api/register').send({ username: 'testuser', password: 'anotherpass123' });
+    await request(app).post('/api/register').send({ birthDate: '1990-01-01', username: 'testuser', password: 'securepass123' });
+    const res = await request(app).post('/api/register').send({ birthDate: '1990-01-01', username: 'testuser', password: 'anotherpass123' });
     expect(res.status).toBe(409);
     expect(res.body.error).toMatch(/taken/i);
   });
 
   it('rejects short password', async () => {
-    const res = await request(app).post('/api/register').send({ username: 'newuser2', password: 'short' });
+    const res = await request(app).post('/api/register').send({ birthDate: '1990-01-01', username: 'newuser2', password: 'short' });
     expect(res.status).toBe(400);
     expect(res.body.error).toMatch(/8 characters/i);
   });
 
   it('rejects invalid username characters', async () => {
-    const res = await request(app).post('/api/register').send({ username: 'bad user!', password: 'goodpassword' });
+    const res = await request(app).post('/api/register').send({ birthDate: '1990-01-01', username: 'bad user!', password: 'goodpassword' });
     expect(res.status).toBe(400);
+  });
+
+  describe('age policy (owner, 2026-12-27)', () => {
+    const yearsAgo = (years: number, days = 0): string => {
+      const now = new Date();
+      const d = new Date(Date.UTC(now.getUTCFullYear() - years, now.getUTCMonth(), now.getUTCDate() + days));
+      return d.toISOString().slice(0, 10);
+    };
+
+    it('asks for a date of birth and makes no account without one', async () => {
+      for (const birthDate of [undefined, '', '31/12/1990', '2999-01-01']) {
+        const res = await request(app).post('/api/register').send({ birthDate, username: 'nobirth', password: 'securepass123' });
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe('AGE_INVALID');
+      }
+      expect(await _db.users.findOne({ username: 'nobirth' })).toBeNull();
+    });
+
+    it('refuses people under 13 and says the minimum age', async () => {
+      const res = await request(app).post('/api/register').send({ birthDate: yearsAgo(13, 1), username: 'tooyoung', password: 'securepass123' });
+      expect(res.status).toBe(403);
+      expect(res.body).toMatchObject({ code: 'AGE_TOO_YOUNG', minimumAge: 13 });
+      expect(await _db.users.findOne({ username: 'tooyoung' })).toBeNull();
+    });
+
+    it('a teen starts with protective defaults; the birth date is not kept; the age is self-declared, not verified', async () => {
+      const birthDate = yearsAgo(15);
+      const res = await request(app).post('/api/register').send({ birthDate, username: 'teenager', password: 'securepass123' });
+      expect(res.status).toBe(200);
+      expect(res.body.user).toMatchObject({ ageBand: 'teen', ageAssurance: 'self_declared' });
+      const row = await requireDoc(_db.users, { username: 'teenager' }) as Record<string, unknown>;
+      expect(row).toMatchObject({ dmPrivacy: 'friends', friendSuggestions: false, ageAssurance: 'self_declared' });
+      expect(row.adultOn).toBe(yearsAgo(15 - 18));
+      expect(JSON.stringify(row)).not.toContain(birthDate);
+    });
+
+    it('an adult keeps the ordinary defaults', async () => {
+      const res = await request(app).post('/api/register').send({ birthDate: yearsAgo(30), username: 'grownup', password: 'securepass123' });
+      expect(res.status).toBe(200);
+      expect(res.body.user).toMatchObject({ ageBand: 'adult', ageAssurance: 'self_declared' });
+      const row = await requireDoc(_db.users, { username: 'grownup' }) as Record<string, unknown>;
+      expect(row.adultOn ?? null).toBeNull();
+      expect(row.ageAssurance).toBe('self_declared');
+      expect(row.dmPrivacy).not.toBe('friends');
+    });
   });
 
   it('does not strand a durable account when initial refresh-session persistence fails', async () => {
@@ -103,7 +148,7 @@ describe('POST /api/register', () => {
     try {
       const res = await request(app)
         .post('/api/register')
-        .send({ username: 'partialaccount', password: 'securepass123' });
+        .send({ birthDate: '1990-01-01', username: 'partialaccount', password: 'securepass123' });
 
       expect(res.status).toBe(500);
       expect(await _db.users.findOne({ username: 'partialaccount' })).toBeNull();
@@ -115,7 +160,7 @@ describe('POST /api/register', () => {
 
 describe('POST /api/login', () => {
   beforeEach(async () => {
-    await request(app).post('/api/register').send({ username: 'testuser', password: 'securepass123' });
+    await request(app).post('/api/register').send({ birthDate: '1990-01-01', username: 'testuser', password: 'securepass123' });
   });
 
   it('logs in with correct credentials', async () => {
@@ -211,7 +256,7 @@ describe('PATCH /api/me — privacy preferences', () => {
   it('DM ve presence tercihlerini sunucu truth olarak kalıcılaştırır', async () => {
     const registered = await request(app)
       .post('/api/register')
-      .send({ username: 'privacyuser', password: 'securepass123' });
+      .send({ birthDate: '1990-01-01', username: 'privacyuser', password: 'securepass123' });
     const token = registered.body.token;
 
     const updated = await request(app)
@@ -230,7 +275,7 @@ describe('PATCH /api/me — privacy preferences', () => {
   it('malformed profile payload 500 üretmez ve storage-owned bannerUrl enjekte edilemez', async () => {
     const registered = await request(app)
       .post('/api/register')
-      .send({ username: 'profilecontract', password: 'securepass123' });
+      .send({ birthDate: '1990-01-01', username: 'profilecontract', password: 'securepass123' });
     const auth = { Authorization: `Bearer ${registered.body.token}` };
 
     for (const body of [
@@ -251,7 +296,7 @@ describe('PATCH /api/me — privacy preferences', () => {
   it('geçersiz privacy enumlarını sessiz başarıyla kabul etmez', async () => {
     const registered = await request(app)
       .post('/api/register')
-      .send({ username: 'privacybad', password: 'securepass123' });
+      .send({ birthDate: '1990-01-01', username: 'privacybad', password: 'securepass123' });
     const res = await request(app)
       .patch('/api/me')
       .set('Authorization', `Bearer ${registered.body.token}`)
@@ -265,7 +310,7 @@ describe('POST /api/refresh', () => {
   let refreshToken: string;
 
   beforeEach(async () => {
-    await request(app).post('/api/register').send({ username: 'testuser', password: 'securepass123' });
+    await request(app).post('/api/register').send({ birthDate: '1990-01-01', username: 'testuser', password: 'securepass123' });
     const res = await request(app).post('/api/login').send({ username: 'testuser', password: 'securepass123' });
     // refreshToken now set via httpOnly cookie — read from Set-Cookie header
     const cookies = setCookiesOf(res.headers);
@@ -315,7 +360,7 @@ describe('POST /api/logout', () => {
 
   it('[SECURITY] browser path-scoped cookie is revoked server-side through the logout redirect', async () => {
     const agent = request.agent(app);
-    await agent.post('/api/register').send({ username: 'logoutuser', password: 'securepass123' });
+    await agent.post('/api/register').send({ birthDate: '1990-01-01', username: 'logoutuser', password: 'securepass123' });
     const login = await agent.post('/api/login').send({ username: 'logoutuser', password: 'securepass123' });
     const rawSetCookie = setCookiesOf(login.headers);
     const refreshCookie = rawSetCookie.find((value) => value.startsWith('bridge_refresh='));

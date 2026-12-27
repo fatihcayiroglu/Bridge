@@ -1,6 +1,7 @@
 // server/routes/friends.ts — Session 18: @openapi annotation eklendi
 // Mevcut mantık değişmedi; sadece JSDoc blokları eklendi.
 
+import { mayStartContact, type AgeFields } from '../lib/ageAssurance';
 import express from 'express';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 const router  = express.Router();
@@ -271,7 +272,11 @@ router.post('/request', authMiddleware, limits.friends(), async (req, res) => {
   }
 
   const existing = await Social.findFriendship(_u.id, target._id);
-  if (blocked || (existing && (existing.status === 'pending' || existing.status === 'accepted'))) {
+  // The age policy (lib/ageAssurance.ts): an adult, or a person whose age is not known, cannot ask a teen; the teen can
+  // ask them. The answer is the one for a block, so that nobody learns from it that the other is a teen.
+  const sender = await Users.findById(_u.id) as AgeFields | null;
+  const protectedTeen = !mayStartContact(sender, target as AgeFields, { friends: false });
+  if (blocked || protectedTeen || (existing && (existing.status === 'pending' || existing.status === 'accepted'))) {
     return res.status(409).json({ error: 'Already friends or request pending' });
   }
 

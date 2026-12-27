@@ -42,7 +42,7 @@ else; what is dropped keeps its row and says so.
 | MR-12 | Reliability and recovery | live | B4, F5, G8 | Every fault made on purpose, nothing lost | a real power cut; replication; the native update rolled back; Windows and macOS |
 | MR-13 | Accessibility and languages | partial | B6, P9-09 | WCAG 2.2 AA on the web; NVDA, VoiceOver and Orca journeys written down | screen readers with people; captions; own key bindings |
 | MR-14L | Legal and privacy | partial (drafts) | G1, G2 | Read by a lawyer | lawyer; age question |
-| MR-14T | Trust and safety | partial | G3, G4, G7 | Defaults by age group tested; an appeal is never decided by who decided first | owner: age policy; link warnings; the answer of the owner on the rules for appeals (N5) |
+| MR-14T | Trust and safety | partial | G3, G4, G7 | Defaults by age group tested; an appeal is never decided by who decided first | age policy decided 2026-12-27 and built (13+, teen defaults and contact limits tested; until then this column claimed tests that did not exist); grooming signals; link warnings; the answer of the owner on the rules for appeals (N5) |
 | MR-14A | Administration centre | partial | G5 | Roles instead of one `isAdmin` | health, storage, incidents, roles |
 | MR-14I | Infrastructure | partial | G6, G7, G8 | Tried between two hosts | second host and provider: owner |
 | MR-14R | Release preparation | partial | G9, G10, F5 | Entry and exit of all seven stages with evidence | certificates; people; owner for each release |

@@ -21,7 +21,7 @@ const idOf = (thing) => thing._id ?? thing.id;
 const tail = randomBytes(2).toString('hex');
 const person = async (username, displayName) => {
   const one = { username: `${username}${tail}`, password: `Lab!${randomBytes(9).toString('hex')}`, displayName };
-  const made = await call(null, 'POST', '/api/v1/register', { ...one, email: `${one.username}@look.test` });
+  const made = await call(null, 'POST', '/api/v1/register', { ...one, email: `${one.username}@look.test`, birthDate: '1990-01-01' });
   one.id = idOf(made.user);
   one.headers = { Authorization: `Bearer ${made.token}` };
   const csrf = await call(one, 'GET', '/api/csrf-token');

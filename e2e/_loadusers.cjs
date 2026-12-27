@@ -35,6 +35,7 @@ async function ensureUser(i, tag) {
     username, password: PASSWORD,
     email: `${username}@bridge-e2e.test`,
     displayName: `Load ${i}`,
+    birthDate: '1990-01-01',
   });
 
   // Once kayit; zaten varsa login.

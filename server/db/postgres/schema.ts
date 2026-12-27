@@ -50,6 +50,12 @@ CREATE TABLE IF NOT EXISTS users (
   "worldAppearance" JSONB,
   -- Migration 122: the look of the interface kept for the person's other devices; NULL until they ask for it.
   "savedLook" JSONB,
+  -- Migration 123: the age policy (lib/ageAssurance.ts). Not the birth date: the day the person becomes an adult
+  -- (NULL once they are one), how the age is known, and when it was declared. NULL: not declared.
+  "adultOn" DATE,
+  "ageAssurance" TEXT CONSTRAINT "users_ageAssurance_check"
+    CHECK ("ageAssurance" IS NULL OR "ageAssurance" IN ('self_declared', 'guardian_confirmed', 'verified')),
+  "ageDeclaredAt" BIGINT,
   bio TEXT NOT NULL DEFAULT '',
   website TEXT NOT NULL DEFAULT '',
   location TEXT NOT NULL DEFAULT '',

@@ -94,7 +94,7 @@ describe('POST /api/mobile/push/register', () => {
     const res = await request(app)
       .post('/api/mobile/push/register')
       .set('Authorization', `Bearer ${token(user._id)}`)
-      .send({ token: 'ios-device-token-abc123', platform: 'ios' });
+      .send({ birthDate: '1990-01-01', token: 'ios-device-token-abc123', platform: 'ios' });
     expect(res.status).toBe(200);
     expect(res.body.ok).toBe(true);
   });
@@ -103,7 +103,7 @@ describe('POST /api/mobile/push/register', () => {
     const res = await request(app)
       .post('/api/mobile/push/register')
       .set('Authorization', `Bearer ${token(user._id)}`)
-      .send({ token: 'fcm-token-xyz789', platform: 'android' });
+      .send({ birthDate: '1990-01-01', token: 'fcm-token-xyz789', platform: 'android' });
     expect(res.status).toBe(200);
     expect(res.body.ok).toBe(true);
   });
@@ -118,7 +118,7 @@ describe('POST /api/mobile/push/register', () => {
     const res = await request(app)
       .post('/api/mobile/push/register')
       .set('Authorization', `Bearer ${token(userId)}`)
-      .send({ token: 'new-ios-token', platform: 'ios' });
+      .send({ birthDate: '1990-01-01', token: 'new-ios-token', platform: 'ios' });
     expect(res.status).toBe(200);
     expect(res.body.ok).toBe(true);
   });
@@ -127,7 +127,7 @@ describe('POST /api/mobile/push/register', () => {
     const res = await request(app)
       .post('/api/mobile/push/register')
       .set('Authorization', `Bearer ${token(user._id)}`)
-      .send({ platform: 'ios' });
+      .send({ birthDate: '1990-01-01', platform: 'ios' });
     expect(res.status).toBe(400);
     expect(res.body.error).toMatch(/token/i);
   });
@@ -136,7 +136,7 @@ describe('POST /api/mobile/push/register', () => {
     const res = await request(app)
       .post('/api/mobile/push/register')
       .set('Authorization', `Bearer ${token(user._id)}`)
-      .send({ token: 'abc', platform: 'windows' });
+      .send({ birthDate: '1990-01-01', token: 'abc', platform: 'windows' });
     expect(res.status).toBe(400);
     expect(res.body.error).toMatch(/platform/i);
   });
@@ -144,7 +144,7 @@ describe('POST /api/mobile/push/register', () => {
   it('token olmadan 401 döner', async () => {
     const res = await request(app)
       .post('/api/mobile/push/register')
-      .send({ token: 'abc', platform: 'ios' });
+      .send({ birthDate: '1990-01-01', token: 'abc', platform: 'ios' });
     expect(res.status).toBe(401);
   });
 });

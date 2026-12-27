@@ -111,7 +111,7 @@ afterEach(() => {
 
 async function kayitliToken(username: string) {
   const r = await request(app).post('/api/register')
-    .send({ username, password: 'yuklemeParola123' });
+    .send({ birthDate: '1990-01-01', username, password: 'yuklemeParola123' });
   return r.body.token as string;
 }
 

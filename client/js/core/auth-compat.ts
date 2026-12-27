@@ -46,6 +46,8 @@ type AuthPayload = {
   requiresTwoFactor?: unknown;
   tempToken?: unknown;
   code?: unknown;
+  /** The minimum age of the installation, with AGE_TOO_YOUNG. */
+  minimumAge?: unknown;
   /** Seconds until it is worth trying again. */
   retryAfter?: unknown;
   /** The same from an address that is shut out altogether. */
@@ -697,6 +699,7 @@ export async function register(): Promise<void> {
   const displayName = text('r-displayname');
   const email = text('r-email');
   const password = el<HTMLInputElement>('r-password')?.value ?? '';
+  const birthDate = el<HTMLInputElement>('r-birthdate')?.value ?? '';
   if (!username || !password) {
     complain(t('adm_all_required'), username ? 'r-password' : 'r-username');
     return;
@@ -707,6 +710,11 @@ export async function register(): Promise<void> {
   const problem = registrationProblem(username, password);
   if (problem) {
     complain(problemText(problem) ?? '', problem.startsWith('username') ? 'r-username' : 'r-password');
+    return;
+  }
+  // The age policy: a date of birth is asked for and is not kept (server/lib/ageAssurance.ts).
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) {
+    complain(t('auth_birth_required', 'Enter your date of birth.'), 'r-birthdate');
     return;
   }
   const required = el<HTMLInputElement>('r-email')?.required === true;
@@ -724,12 +732,16 @@ export async function register(): Promise<void> {
   const transition = beginAuthTransition();
   setBusy('#register-form .btn-primary', true, t('create_account'));
   try {
-    const { response, payload } = await postAuth('/api/register', { username, password, displayName, ...(email ? { email } : {}), ...solved() });
+    const { response, payload } = await postAuth('/api/register', { username, password, displayName, birthDate, ...(email ? { email } : {}), ...solved() });
     if (!isCurrentAuthTransition(transition)) return;
     if (!response.ok) {
       if (rules?.enabled) await showCaptcha(atButton());
       const why = authResponseText(response, t('auth_register_failed', 'Kayıt oluşturulamadı.'), 'register', payload);
-      if (response.status === 409) complain(why, 'r-username');
+      if (payload.code === 'AGE_TOO_YOUNG') {
+        const age = typeof payload.minimumAge === 'number' ? payload.minimumAge : 13;
+        complain(t('auth_age_too_young', 'Bridge is for people aged {age} and over.', { age }), 'r-birthdate');
+      } else if (payload.code === 'AGE_INVALID') complain(t('auth_birth_required', 'Enter your date of birth.'), 'r-birthdate');
+      else if (response.status === 409) complain(why, 'r-username');
       else if (payload.code === 'PASSWORD_LEAKED') { noteLeaked(password); drawStrength(); complain(why, 'r-password'); }
       else showAuthMsg(why);
       return;

@@ -183,6 +183,7 @@ paths:
               required:
               - username
               - password
+              - birthDate
               properties:
                 username:
                   type: string
@@ -195,6 +196,10 @@ paths:
                   format: password
                 displayName:
                   type: string
+                birthDate:
+                  type: string
+                  format: date
+                  description: Not kept; only the day the person becomes an adult, while they are not one.
       responses:
         '201':
           description: Kayıt başarılı
@@ -204,6 +209,8 @@ paths:
                 $ref: '#/components/schemas/AuthResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '403':
+          description: Under the minimum age of this installation (AGE_TOO_YOUNG, with minimumAge)
         '409':
           description: Kullanıcı adı veya e-posta zaten alınmış
           content:
@@ -3979,6 +3986,30 @@ paths:
         '200':
           description: Account export
       operationId: get_account_export
+  /account/age:
+    get:
+      tags:
+      - Account
+      summary: How the caller's age is known
+      responses:
+        '200':
+          description: The band (teen, adult or undeclared), how it is known, and the minimum age here
+      operationId: get_account_age
+    post:
+      tags:
+      - Account
+      summary: Declare the age of an account made before the age policy
+      description: Once per account. The birth date is not kept; a self-declaration is never treated as verified age.
+      responses:
+        '200':
+          description: The band
+        '400':
+          description: Not a date of birth
+        '403':
+          description: Under the minimum age
+        '409':
+          description: Declared already
+      operationId: post_account_age
   /account/look:
     get:
       tags:
@@ -13875,7 +13906,11 @@ components:
       required:
       - username
       - password
+      - birthDate
       properties:
+        birthDate:
+          type: string
+          format: date
         username:
           type: string
           minLength: 3

@@ -272,7 +272,7 @@ async function write(method, url, token, body, stepUpGrant) {
 }
 async function account(label) {
   const username = `p4${label}${Date.now().toString(36)}`.slice(0, 24);
-  const reg = await http('POST', '/api/register', { body: { username, password: PASSWORD } });
+  const reg = await http('POST', '/api/register', { body: { birthDate: '1990-01-01', username, password: PASSWORD } });
   if (!reg.ok) throw new Error(`register ${label} failed (HTTP ${reg.status})`);
   const login = await http('POST', '/api/login', { body: { username, password: PASSWORD } });
   const token = login.json?.token || reg.json?.token;

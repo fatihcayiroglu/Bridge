@@ -3324,5 +3324,16 @@ const translations: Record<string, string> = {
   "cue_announce_desc": "Aynı satır okunur; aramalar hemen, gerisi sessizlik olunca.",
   "cue_vibrate": "Titreşim",
   "cue_vibrate_desc": "Doğrudan mesajlar, bahsetmeler ve aramalar için.",
+  // The age policy at sign-up (server/lib/ageAssurance.ts).
+  "age_prompt_title": "Kaç yaşındasın?",
+  "age_prompt_text": "Bridge, gençleri daha güvende tutmak için artık her hesaptan doğum tarihi istiyor. Tarih değil, yalnızca 18 yaşın altında olup olmadığın saklanır.",
+  "age_prompt_too_young": "Bridge {age} yaş ve üzeri kişiler içindir. Bu hesabı Ayarlar’da, Hesap bölümünden silebilirsin.",
+  "age_prompt_failed": "Bu gönderilemedi. Birazdan yeniden dene.",
+  "age_prompt_later": "Sonra",
+  "age_prompt_save": "Kaydet",
+  "auth_birth_date": "Doğum tarihi",
+  "auth_birth_date_hint": "saklanmaz; yalnızca 18 yaş altı korumalarını alıp almayacağını belirler",
+  "auth_birth_required": "Doğum tarihini gir.",
+  "auth_age_too_young": "Bridge {age} yaş ve üstü içindir.",
 };
 export default translations;

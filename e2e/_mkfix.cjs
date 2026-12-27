@@ -8,7 +8,7 @@ const UA = { 'Content-Type': 'application/json', Accept: 'application/json',
   for (const ad of ['alice', 'bob', 'carol']) {
     const u = `load_${ad}_${Date.now().toString(36)}`;
     const r = await fetch(BASE + '/api/register', { method: 'POST', headers: UA,
-      body: JSON.stringify({ username: u, password: 'LoadPass123!' }) });
+      body: JSON.stringify({ username: u, password: 'LoadPass123!', birthDate: '1990-01-01' }) });
     const j = await r.json().catch(() => ({}));
     if (!j.token) { console.error('kayit basarisiz', ad, r.status, JSON.stringify(j).slice(0,120)); process.exit(2); }
     out[ad] = j.token;

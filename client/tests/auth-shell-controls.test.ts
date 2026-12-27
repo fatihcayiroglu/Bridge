@@ -247,6 +247,7 @@ describe('registration', () => {
     input('r-displayname', 'Alice');
     input('r-username', 'alice_1');
     input('r-password', 'long-enough-pw');
+    input('r-birthdate', '1990-01-01');
     press('#register-form [data-auth-action="register"]');
     await settle();
     expect(message()).toBe(t('auth_username_taken', 'Bu kullanıcı adı zaten kullanılıyor.'));
@@ -256,8 +257,8 @@ describe('registration', () => {
     enter('r-password');
     await settle();
     expect(posts()).toEqual([
-      { url: 'http://test.local/api/register', body: { username: 'alice_1', password: 'long-enough-pw', displayName: 'Alice' } },
-      { url: 'http://test.local/api/register', body: { username: 'alice_1', password: 'long-enough-pw', displayName: 'Alice' } },
+      { url: 'http://test.local/api/register', body: { username: 'alice_1', password: 'long-enough-pw', displayName: 'Alice', birthDate: '1990-01-01' } },
+      { url: 'http://test.local/api/register', body: { username: 'alice_1', password: 'long-enough-pw', displayName: 'Alice', birthDate: '1990-01-01' } },
     ]);
     expect(localStorage.getItem('token')).toBe('access-3');
 
@@ -282,11 +283,29 @@ describe('registration', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('asks for a date of birth before any request, and says plainly when the account is too young', async () => {
+    await freshModule();
+    press('[data-auth-tab="register"]');
+    input('r-username', 'alice_1');
+    input('r-password', 'long-enough-pw');
+    press('#register-form [data-auth-action="register"]');
+    expect(message()).toBe(t('auth_birth_required'));
+    await settle();
+    expect(fetchMock).not.toHaveBeenCalled();
+    fetchMock.mockResolvedValueOnce(reply(403, { error: 'too young', code: 'AGE_TOO_YOUNG', minimumAge: 13 }));
+    input('r-birthdate', '2020-01-01');
+    press('#register-form [data-auth-action="register"]');
+    await settle();
+    expect(message()).toContain('13');
+    expect(localStorage.getItem('token')).toBeNull();
+  });
+
   it('says before any request what is wrong with a password everybody tries, and with an address', async () => {
     await freshModule();
     press('[data-auth-tab="register"]');
     input('r-username', 'alice_1');
     input('r-password', 'P@ssw0rd1');
+    input('r-birthdate', '1990-01-01');
     enter('r-username');
     expect(message()).toBe(t('auth_err_password_common'));
     expect($('#r-password').getAttribute('aria-invalid')).toBe('true');
@@ -309,6 +328,7 @@ describe('registration', () => {
     expect([...$('#auth-terms').querySelectorAll('a')].map((a) => a.href)).toEqual(['https://rules.example/terms']);
     input('r-username', 'alice_1');
     input('r-password', 'long-enough-pw');
+    input('r-birthdate', '1990-01-01');
     press('#register-form [data-auth-action="register"]');
     expect(message()).toBe(t('auth_forgot_invalid'));
     input('r-email', 'alice@example.test');
@@ -381,7 +401,9 @@ describe('registration', () => {
     fetchMock.mockReturnValueOnce(pending.promise);
     input('r-username', 'alice');
     input('r-password', 'long-enough-pw');
+    input('r-birthdate', '1990-01-01');
     press('#register-form [data-auth-action="register"]');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     press('[data-auth-tab="login"]');
     pending.reject(new TypeError('Failed to fetch'));
     await settle();

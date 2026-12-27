@@ -3353,6 +3353,17 @@ const translations: Record<string, string> = {
   "cue_announce_desc": "同じ一行を読み上げます。着信はすぐに、それ以外は読み上げが落ち着いてから。",
   "cue_vibrate": "バイブレーション",
   "cue_vibrate_desc": "ダイレクトメッセージ、メンション、着信で振動します。",
+  // The age policy at sign-up (server/lib/ageAssurance.ts).
+  "age_prompt_title": "何歳ですか？",
+  "age_prompt_text": "Bridgeは10代をより安全に守るため、すべてのアカウントに生年月日をお願いしています。保存されるのは18歳未満かどうかだけで、日付は保存されません。",
+  "age_prompt_too_young": "Bridgeは{age}歳以上の方のためのサービスです。このアカウントは設定の「アカウント」から削除できます。",
+  "age_prompt_failed": "送信できませんでした。少ししてからもう一度お試しください。",
+  "age_prompt_later": "後で",
+  "age_prompt_save": "保存",
+  "auth_birth_date": "生年月日",
+  "auth_birth_date_hint": "保存されません。18歳未満向けの保護を受けるかどうかだけを決めます",
+  "auth_birth_required": "生年月日を入力してください。",
+  "auth_age_too_young": "Bridge は {age} 歳以上の方が対象です。",
 };
 
 export default translations;

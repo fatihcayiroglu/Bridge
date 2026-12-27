@@ -44,7 +44,7 @@ PASS="DemoPass123!"
 echo "👤 Kayıt: $USER"
 REGISTER=$(curl -sf -X POST "$BASE/api/register" \
   -H "Content-Type: application/json" \
-  -d "{\"username\":\"$USER\",\"password\":\"$PASS\"}" || true)
+  -d "{\"username\":\"$USER\",\"password\":\"$PASS\",\"birthDate\":\"1990-01-01\"}" || true)
 
 if [ -z "$REGISTER" ]; then
   echo "ℹ️  Kayıt başarısız (kullanıcı var olabilir), giriş deneniyor..."

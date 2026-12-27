@@ -3353,6 +3353,17 @@ const translations: Record<string, string> = {
   "cue_announce_desc": "朗读同一行；来电立即朗读，其余等安静时。",
   "cue_vibrate": "振动",
   "cue_vibrate_desc": "用于私信、提及和来电。",
+  // The age policy at sign-up (server/lib/ageAssurance.ts).
+  "age_prompt_title": "你多大了？",
+  "age_prompt_text": "为了更好地保护青少年，Bridge 现在请每个帐户提供出生日期。只保存你是否未满 18 岁，不保存日期。",
+  "age_prompt_too_young": "Bridge 面向 {age} 岁及以上的人。你可以在“设置”的“帐户”中删除此帐户。",
+  "age_prompt_failed": "未能提交。请稍后再试。",
+  "age_prompt_later": "稍后",
+  "age_prompt_save": "保存",
+  "auth_birth_date": "出生日期",
+  "auth_birth_date_hint": "不会保存；只用来决定你是否获得 18 岁以下的保护",
+  "auth_birth_required": "请输入你的出生日期。",
+  "auth_age_too_young": "Bridge 仅供 {age} 岁及以上的人使用。",
 };
 
 export default translations;

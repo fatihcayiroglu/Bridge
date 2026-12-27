@@ -3353,6 +3353,17 @@ const translations: Record<string, string> = {
   "cue_announce_desc": "La même ligne est lue ; les appels tout de suite, le reste quand c’est calme.",
   "cue_vibrate": "Vibrer",
   "cue_vibrate_desc": "Pour les messages privés, les mentions et les appels.",
+  // The age policy at sign-up (server/lib/ageAssurance.ts).
+  "age_prompt_title": "Quel âge as-tu ?",
+  "age_prompt_text": "Bridge demande désormais une date de naissance à chaque compte, pour mieux protéger les adolescents. Seul le fait d’avoir moins de 18 ans est conservé, pas la date.",
+  "age_prompt_too_young": "Bridge est destiné aux personnes de {age} ans et plus. Tu peux supprimer ce compte dans Paramètres, sous Compte.",
+  "age_prompt_failed": "Cela n’a pas abouti. Réessaie dans un instant.",
+  "age_prompt_later": "Plus tard",
+  "age_prompt_save": "Enregistrer",
+  "auth_birth_date": "Date de naissance",
+  "auth_birth_date_hint": "elle n’est pas conservée ; elle décide seulement si vous avez les protections des moins de 18 ans",
+  "auth_birth_required": "Saisissez votre date de naissance.",
+  "auth_age_too_young": "Bridge est réservé aux personnes de {age} ans et plus.",
 };
 
 export default translations;

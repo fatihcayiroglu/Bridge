@@ -211,6 +211,8 @@ const ALLOWED_COLUMNS = new Set([
   // admin_logs (111) and audit_logs (114): written by db/repositories/sealedAudit.ts only.
   'seal', 'sealKey',
   'worldAppearance', 'savedLook',
+  // Migration 123 (users): the age policy.
+  'adultOn', 'ageAssurance', 'ageDeclaredAt',
 
   // -- Sema kaymasi duzeltmesi (v1.123) --------------------------
   // Asagidaki 6 ad `information_schema.columns` icinde GERCEKTEN vardir
