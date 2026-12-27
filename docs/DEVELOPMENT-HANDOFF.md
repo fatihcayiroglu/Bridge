@@ -178,7 +178,7 @@ of NATIVE-PARITY.md is met and real devices have been accepted. Identifier until
 ### What is left
 
 The register counts it: `node scripts/requirements-register.js`. On this push: 2065 unchecked, 116 not there, 269 partial, 40 blocked, 3 waiting for the owner. "Unchecked" means that nobody
-compared it with the code, not that it is missing; rows up to D10-41 have been compared. Next in order: D10-42.
+compared it with the code, not that it is missing; rows up to D10-42 have been compared. Next in order: D10-43.
 Waiting for the owner: closing MEDIA-11, switching on the world and Controller Pass, the larger caption model, payments, `'wasm-unsafe-eval'`, encrypted private channels, read
 receipts (M9), a second host (N7), YouTube frames.
 

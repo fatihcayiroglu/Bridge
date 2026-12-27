@@ -157,7 +157,7 @@
 .age-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .age-btn { min-height: 40px; padding: 0 16px; border-radius: 10px; font: inherit; cursor: pointer; }
 .age-btn-ghost { background: transparent; border: 1px solid var(--border, rgba(120,120,255,0.18)); color: inherit; }
-.age-btn-primary { background: var(--accent, #5865f2); border: 0; color: #fff; }
+.age-btn-primary { background: var(--brand, #2d9cdb); border: 0; color: #fff; }
 .age-btn:disabled { opacity: 0.6; cursor: default; }
 @media (max-width: 600px) {
   .age-backdrop { align-items: end; padding: 0; }

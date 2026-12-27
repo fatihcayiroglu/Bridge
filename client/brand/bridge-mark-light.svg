@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Bridge">
+  <!-- For light backgrounds: no tile; the towers and deck in brand blue, the cables in amber. -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M34 164 L80 72 Q128 190 176 72 L222 164" stroke="#a86400" stroke-width="11"/>
+    <path d="M80 64 V196 M176 64 V196" stroke="#1f7fc4" stroke-width="17"/>
+    <path d="M28 168 H228" stroke="#1f7fc4" stroke-width="16"/>
+    <path d="M106 136 V168 M128 146 V168 M150 136 V168" stroke="#a86400" stroke-width="7"/>
+  </g>
+</svg>
