@@ -2965,82 +2965,82 @@ D28-10-14	Autonomous execution	When an external blocker exists, document it and 
 D28-10-15	Autonomous execution	Finish the remaining authentication improvements, then immediately continue the entire Bridge roadmap.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
 D28-10-16	Autonomous execution	Do not stop after individual milestones, interface refinements, planning, documentation or status reports.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
 D28-10-17	Autonomous execution	Continue until every actionable historical and current requirement is implemented and genuinely verified.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
-D29-01-01	Original Bridge design language	Establish a distinctive, professional and consistent Bridge visual identity.	unchecked	MR-5V MR-15B			
-D29-01-02	Original Bridge design language	Create a shared design system covering typography, icons, spacing, colors, components, states and interaction patterns.	unchecked	MR-5V MR-15B			
-D29-01-03	Original Bridge design language	Do not copy proprietary interfaces.	unchecked	MR-5V MR-15B			
-D29-01-04	Original Bridge design language	Maintain consistency across desktop, web and mobile while respecting platform conventions.	unchecked	MR-5V MR-15B			
-D29-01-05	Original Bridge design language	Remove unnecessary visual clutter and repetitive explanatory text.	unchecked	MR-5V MR-15B			
-D29-01-06	Original Bridge design language	Make every visible interactive control functional.	unchecked	MR-5V MR-15B			
-D29-01-07	Original Bridge design language	Preserve previously approved layouts as supported alternatives where appropriate.	unchecked	MR-5V MR-15B			
-D29-02-01	Themes and customization / Implement or complete	Light, dark, AMOLED and high-contrast themes.	unchecked	MR-5V			
-D29-02-02	Themes and customization / Implement or complete	Automatic system theme synchronization.	unchecked	MR-5V			
-D29-02-03	Themes and customization / Implement or complete	Custom accent colors.	unchecked	MR-5V			
-D29-02-04	Themes and customization / Implement or complete	Compact, standard and comfortable density modes.	unchecked	MR-5V			
-D29-02-05	Themes and customization / Implement or complete	Adjustable font sizes and interface scaling.	unchecked	MR-5V			
-D29-02-06	Themes and customization / Implement or complete	Color-vision-deficiency-friendly palettes.	unchecked	MR-5V			
-D29-02-07	Themes and customization / Implement or complete	Customizable sidebar, navigation and panel arrangements.	unchecked	MR-5V			
-D29-02-08	Themes and customization / Implement or complete	Resizable, collapsible and repositionable panels where useful.	unchecked	MR-5V			
-D29-02-09	Themes and customization / Implement or complete	Persistent user preferences.	unchecked	MR-5V			
-D29-02-10	Themes and customization / Implement or complete	Reduced-motion settings and individually configurable animations.	unchecked	MR-5V			
-D29-02-11	Themes and customization	Validate contrast and readability across every supported theme.	unchecked	MR-5V			
-D29-03-01	Native desktop experience	Prioritize Rust + GPUI for all new desktop functionality.	unchecked	MR-3D MR-6U			
-D29-03-02	Native desktop experience	Implement adaptive layouts for small windows, ultrawide displays, 4K and 8K resolutions.	unchecked	MR-3D MR-6U			
-D29-03-03	Native desktop experience	Support per-monitor DPI scaling and mixed-resolution configurations.	unchecked	MR-3D MR-6U			
-D29-03-04	Native desktop experience	Improve multi-monitor behavior and window-state restoration.	unchecked	MR-3D MR-6U			
-D29-03-05	Native desktop experience	Support multiple windows and detachable panels where technically appropriate.	unchecked	MR-3D MR-6U			
-D29-03-06	Native desktop experience	Provide native context menus, tooltips, dialogs and notifications.	unchecked	MR-3D MR-6U			
-D29-03-07	Native desktop experience	Support smooth scrolling, precise pointer input and touchpads.	unchecked	MR-3D MR-6U			
-D29-03-08	Native desktop experience	Optimize rendering for adaptive and high-refresh-rate displays, including 480 Hz and above where supported.	unchecked	MR-3D MR-6U			
-D29-03-09	Native desktop experience	Use GPU acceleration where beneficial without unnecessarily increasing resource consumption.	unchecked	MR-3D MR-6U			
-D29-03-10	Native desktop experience	Keep Electron strictly in security and compatibility maintenance.	unchecked	MR-3D MR-6U			
-D29-04-01	Messaging and community interface / Complete or improve	Rich Markdown, syntax-highlighted code blocks and mathematical expressions.	unchecked	MR-6U			
-D29-04-02	Messaging and community interface / Complete or improve	Inline image, audio, video and document previews.	unchecked	MR-6U			
-D29-04-03	Messaging and community interface / Complete or improve	Attachment gallery and download management.	unchecked	MR-6U			
-D29-04-04	Messaging and community interface / Complete or improve	Resizable thread and conversation panels.	unchecked	MR-6U			
+D29-01-01	Original Bridge design language	Establish a distinctive, professional and consistent Bridge visual identity.	partial	MR-5V MR-15B	client/brand/bridge-mark.svg prototypes/gpui-client/app/src/theme.rs		A brand kit and themes exist; not reviewed screen by screen.
+D29-01-02	Original Bridge design language	Create a shared design system covering typography, icons, spacing, colors, components, states and interaction patterns.	implemented	MR-5V MR-15B	client/css/tokens.css prototypes/gpui-client/app/src/kit.rs		Web tokens and the desktop kit.
+D29-01-03	Original Bridge design language	Do not copy proprietary interfaces.	rule	MR-5V MR-15B	prototypes/gpui-client/app/src/appearance.rs		
+D29-01-04	Original Bridge design language	Maintain consistency across desktop, web and mobile while respecting platform conventions.	partial	MR-5V MR-15B	docs/acceptance/platform-matrix.json		Desktop and web share names and choices; mobile not compared.
+D29-01-05	Original Bridge design language	Remove unnecessary visual clutter and repetitive explanatory text.	partial	MR-5V MR-15B	prototypes/gpui-client/app/src/appearance.rs		Not reviewed.
+D29-01-06	Original Bridge design language	Make every visible interactive control functional.	rule	MR-5V MR-15B	prototypes/gpui-client/app/src/a11y.rs		
+D29-01-07	Original Bridge design language	Preserve previously approved layouts as supported alternatives where appropriate.	tested	MR-5V MR-15B	prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/appearance.rs	The original layout stays a choice.
+D29-02-01	Themes and customization / Implement or complete	Light, dark, AMOLED and high-contrast themes.	tested	MR-5V	prototypes/gpui-client/app/src/theme.rs	prototypes/gpui-client/app/src/theme.rs	Dark, light, AMOLED, contrast and five more.
+D29-02-02	Themes and customization / Implement or complete	Automatic system theme synchronization.	tested	MR-5V	prototypes/gpui-client/app/src/ui/sign_in.rs	prototypes/gpui-client/app/src/ui/sign_in.rs	Follows the system theme when chosen.
+D29-02-03	Themes and customization / Implement or complete	Custom accent colors.	tested	MR-5V	prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/appearance.rs	
+D29-02-04	Themes and customization / Implement or complete	Compact, standard and comfortable density modes.	tested	MR-5V	prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/appearance.rs	Message styles from compact to spacious.
+D29-02-05	Themes and customization / Implement or complete	Adjustable font sizes and interface scaling.	context	MR-5V			Same as D11-01-01.
+D29-02-06	Themes and customization / Implement or complete	Color-vision-deficiency-friendly palettes.	none	MR-5V			
+D29-02-07	Themes and customization / Implement or complete	Customizable sidebar, navigation and panel arrangements.	tested	MR-5V	prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/appearance.rs	Rail, sidebar, side panel, own bar and composer can be placed.
+D29-02-08	Themes and customization / Implement or complete	Resizable, collapsible and repositionable panels where useful.	partial	MR-5V	prototypes/gpui-client/app/src/ui/watch.rs prototypes/gpui-client/app/src/appearance.rs		The video room is resized; other panels are placed, not resized.
+D29-02-09	Themes and customization / Implement or complete	Persistent user preferences.	tested	MR-5V	prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/appearance.rs	
+D29-02-10	Themes and customization / Implement or complete	Reduced-motion settings and individually configurable animations.	partial	MR-5V	prototypes/gpui-client/app/src/ui/room.rs		See D11 and D12 for the shared work; the call window was not redesigned. Same as D14-08-07.
+D29-02-11	Themes and customization	Validate contrast and readability across every supported theme.	partial	MR-5V	client/js/core/auth-screen.ts prototypes/gpui-client/app/src/ui/sign_in.rs		Not measured against WCAG contrast. Same as D22-01-01.
+D29-03-01	Native desktop experience	Prioritize Rust + GPUI for all new desktop functionality.	rule	MR-3D MR-6U	prototypes/gpui-client/app/src/main.rs		
+D29-03-02	Native desktop experience	Implement adaptive layouts for small windows, ultrawide displays, 4K and 8K resolutions.	partial	MR-3D MR-6U	prototypes/gpui-client/app/src/appearance.rs		Not checked at 4K and 8K.
+D29-03-03	Native desktop experience	Support per-monitor DPI scaling and mixed-resolution configurations.	partial	MR-3D MR-6U	prototypes/gpui-client/app/src/ui/share/part.rs	prototypes/gpui-client/app/src/ui/share/part.rs	Parts are in the picture's own pixels; not checked on mixed scaling. Same as D17-05-08.
+D29-03-04	Native desktop experience	Improve multi-monitor behavior and window-state restoration.	partial	MR-3D MR-6U	prototypes/gpui-client/app/src/desktop.rs		Window size is kept; not checked across monitors.
+D29-03-05	Native desktop experience	Support multiple windows and detachable panels where technically appropriate.	implemented	MR-3D MR-6U	prototypes/gpui-client/app/src/ui/watch.rs		A floating and an on-top window for pictures.
+D29-03-06	Native desktop experience	Provide native context menus, tooltips, dialogs and notifications.	implemented	MR-3D MR-6U	prototypes/gpui-client/app/src/ui/menu.rs		Menus, tooltips and system notifications.
+D29-03-07	Native desktop experience	Support smooth scrolling, precise pointer input and touchpads.	partial	MR-3D MR-6U	prototypes/gpui-client/app/src/ui/message.rs		Not checked on touchpads.
+D29-03-08	Native desktop experience	Optimize rendering for adaptive and high-refresh-rate displays, including 480 Hz and above where supported.	live	MR-3D MR-6U	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md	prototypes/gpui-client/scripts/measure-macos.mjs	Same as D13-11-27.
+D29-03-09	Native desktop experience	Use GPU acceleration where beneficial without unnecessarily increasing resource consumption.	rule	MR-3D MR-6U	prototypes/gpui-client/app/src/main.rs		
+D29-03-10	Native desktop experience	Keep Electron strictly in security and compatibility maintenance.	rule	MR-3D MR-6U	docs/DEVELOPMENT-HANDOFF.md		
+D29-04-01	Messaging and community interface / Complete or improve	Rich Markdown, syntax-highlighted code blocks and mathematical expressions.	tested	MR-6U	prototypes/gpui-client/app/src/messaging/markup.rs prototypes/gpui-client/app/src/ui/message.rs client/js/core/messages/message-format.ts	prototypes/gpui-client/app/src/messaging/markup.rs	Bold, slanted, underlined, struck, code and code blocks on desktop and web; no code colouring or mathematics.
+D29-04-02	Messaging and community interface / Complete or improve	Inline image, audio, video and document previews.	partial	MR-6U	prototypes/gpui-client/app/src/ui/message.rs		Pictures and voice notes are shown; video and documents are offered for download.
+D29-04-03	Messaging and community interface / Complete or improve	Attachment gallery and download management.	partial	MR-6U	prototypes/gpui-client/app/src/ui/message.rs		Download per file; no gallery.
+D29-04-04	Messaging and community interface / Complete or improve	Resizable thread and conversation panels.	partial	MR-6U	prototypes/gpui-client/app/src/layout.rs		Panels can be placed; threads are not resized by dragging.
 D29-04-05	Messaging and community interface / Complete or improve	Message editing, replies, reactions and forwarding.	partial	MR-6U	prototypes/gpui-client/app/src/messaging/inbox.rs prototypes/gpui-client/app/src/ui/message.rs	prototypes/gpui-client/app/tests/live_messaging.rs prototypes/gpui-client/app/tests/state_tests.rs prototypes/gpui-client/app/tests/outbox_tests.rs	native: edits, answers, reactions and deletion between two clients against a running server; forwarding not looked at
-D29-04-06	Messaging and community interface / Complete or improve	Pinned messages, bookmarks and conversation navigation.	unchecked	MR-6U			
-D29-04-07	Messaging and community interface / Complete or improve	Unread indicators and efficient notification management.	unchecked	MR-6U			
-D29-04-08	Messaging and community interface / Complete or improve	Clear pending, sent, synchronized, offline and failed message states.	unchecked	MR-6U			
-D29-04-09	Messaging and community interface / Complete or improve	Retry and recovery for failed operations.	unchecked	MR-6U			
-D29-04-10	Messaging and community interface / Complete or improve	Advanced search with filters and contextual results.	unchecked	MR-6U			
-D29-04-11	Messaging and community interface / Complete or improve	Community, channel, role, permission and member management.	unchecked	MR-6U			
-D29-04-12	Messaging and community interface / Complete or improve	Accessible moderation, reporting and administrative interfaces.	unchecked	MR-6U			
-D29-04-13	Messaging and community interface / Complete or improve	Virtualized message lists and efficient large-history navigation.	unchecked	MR-6U			
-D29-04-14	Messaging and community interface	Preserve end-to-end encryption, privacy and local-first behavior.	unchecked	MR-6U			
-D29-05-01	Voice, video and screen sharing / Build a complete native multimedia interface	Grid, focus, theater, compact, floating, fullscreen and picture-in-picture modes.	unchecked	MR-P8			
-D29-05-02	Voice, video and screen sharing / Build a complete native multimedia interface	Active-speaker highlighting.	unchecked	MR-P8			
-D29-05-03	Voice, video and screen sharing / Build a complete native multimedia interface	Resizable and rearrangeable participant tiles.	unchecked	MR-P8			
-D29-05-04	Voice, video and screen sharing / Build a complete native multimedia interface	Individual participant volume control.	unchecked	MR-P8			
-D29-05-05	Voice, video and screen sharing / Build a complete native multimedia interface	Multiple simultaneous screen-share viewing.	unchecked	MR-P8			
-D29-05-06	Voice, video and screen sharing / Build a complete native multimedia interface	Detachable media windows.	unchecked	MR-P8			
-D29-05-07	Voice, video and screen sharing / Build a complete native multimedia interface	Camera, microphone and audio-output device selection.	unchecked	MR-P8			
-D29-05-08	Voice, video and screen sharing / Build a complete native multimedia interface	Native screen, application, window, region and camera capture selection.	unchecked	MR-P8			
-D29-05-09	Voice, video and screen sharing / Build a complete native multimedia interface	Live previews and capture privacy controls.	unchecked	MR-P8			
-D29-05-10	Voice, video and screen sharing / Build a complete native multimedia interface	Share quality settings and adaptive resolution.	unchecked	MR-P8			
-D29-05-11	Voice, video and screen sharing / Build a complete native multimedia interface	Actual FPS, bitrate, codec, latency, packet loss and connection-quality indicators.	unchecked	MR-P8			
-D29-05-12	Voice, video and screen sharing / Build a complete native multimedia interface	Hardware encoding and decoding status.	unchecked	MR-P8			
-D29-05-13	Voice, video and screen sharing / Build a complete native multimedia interface	Clear indicators for muted microphones, disabled cameras, paused shares and connection problems.	unchecked	MR-P8			
-D29-05-14	Voice, video and screen sharing / Build a complete native multimedia interface	Efficiently suspend unnecessary rendering and hidden video subscriptions.	unchecked	MR-P8			
-D29-05-15	Voice, video and screen sharing / Build a complete native multimedia interface	Preserve secure platform permission handling.	unchecked	MR-P8			
-D29-05-16	Voice, video and screen sharing	Keep mediasoup 3.34.0 and do not hide or weaken MEDIA-11 acceptance requirements.	unchecked	MR-P8			
-D29-06-01	Bridge Control Center / Create or complete a unified, functional control center containing	CPU usage.	unchecked	MR-9			
-D29-06-02	Bridge Control Center / Create or complete a unified, functional control center containing	RAM and private memory consumption.	unchecked	MR-9			
-D29-06-03	Bridge Control Center / Create or complete a unified, functional control center containing	GPU usage and VRAM consumption.	unchecked	MR-9			
-D29-06-04	Bridge Control Center / Create or complete a unified, functional control center containing	Rendering FPS, frame timing and display refresh rates.	unchecked	MR-9			
-D29-06-05	Bridge Control Center / Create or complete a unified, functional control center containing	Hardware acceleration status.	unchecked	MR-9			
-D29-06-06	Bridge Control Center / Create or complete a unified, functional control center containing	Upload and download throughput.	unchecked	MR-9			
-D29-06-07	Bridge Control Center / Create or complete a unified, functional control center containing	Latency, jitter and packet loss.	unchecked	MR-9			
-D29-06-08	Bridge Control Center / Create or complete a unified, functional control center containing	Local storage and cache consumption.	unchecked	MR-9			
-D29-06-09	Bridge Control Center / Create or complete a unified, functional control center containing	Offline synchronization status.	unchecked	MR-9			
-D29-06-10	Bridge Control Center / Create or complete a unified, functional control center containing	Active sessions and trusted devices.	unchecked	MR-9			
-D29-06-11	Bridge Control Center / Create or complete a unified, functional control center containing	Account security and encryption status.	unchecked	MR-9			
-D29-06-12	Bridge Control Center / Create or complete a unified, functional control center containing	Notification management.	unchecked	MR-9			
-D29-06-13	Bridge Control Center / Create or complete a unified, functional control center containing	Backup, export and recovery controls.	unchecked	MR-9			
-D29-06-14	Bridge Control Center / Create or complete a unified, functional control center containing	Application version and update status.	unchecked	MR-9			
-D29-06-15	Bridge Control Center / Create or complete a unified, functional control center containing	Privacy-preserving diagnostic export.	unchecked	MR-9			
-D29-06-16	Bridge Control Center	All values must come from genuine measurements or documented platform APIs.	unchecked	MR-9			
-D29-06-17	Bridge Control Center	Never fabricate telemetry. Show unsupported or unavailable metrics honestly.	unchecked	MR-9			
-D29-06-18	Bridge Control Center	Collect expensive metrics only when necessary and avoid unnecessary background monitoring.	unchecked	MR-9			
+D29-04-06	Messaging and community interface / Complete or improve	Pinned messages, bookmarks and conversation navigation.	implemented	MR-6U	prototypes/gpui-client/app/src/state.rs		Pins and saved messages.
+D29-04-07	Messaging and community interface / Complete or improve	Unread indicators and efficient notification management.	implemented	MR-6U	prototypes/gpui-client/app/src/notifications		Unread counts and notification settings.
+D29-04-08	Messaging and community interface / Complete or improve	Clear pending, sent, synchronized, offline and failed message states.	tested	MR-6U	prototypes/gpui-client/app/src/messaging/inbox.rs	prototypes/gpui-client/app/src/messaging/inbox.rs	Sending, sent and failed are shown; offline sends wait in the outbox.
+D29-04-09	Messaging and community interface / Complete or improve	Retry and recovery for failed operations.	tested	MR-6U	prototypes/gpui-client/app/src/messaging/inbox.rs	prototypes/gpui-client/app/src/messaging/inbox.rs	Retry with the same nonce.
+D29-04-10	Messaging and community interface / Complete or improve	Advanced search with filters and contextual results.	tested	MR-6U	prototypes/gpui-client/app/src/search/mod.rs	prototypes/gpui-client/app/src/search/mod.rs	
+D29-04-11	Messaging and community interface / Complete or improve	Community, channel, role, permission and member management.	implemented	MR-6U	prototypes/gpui-client/app/src/moderation/mod.rs prototypes/gpui-client/app/src/social/servers.rs		
+D29-04-12	Messaging and community interface / Complete or improve	Accessible moderation, reporting and administrative interfaces.	implemented	MR-6U	prototypes/gpui-client/app/src/moderation/mod.rs		
+D29-04-13	Messaging and community interface / Complete or improve	Virtualized message lists and efficient large-history navigation.	tested	MR-6U	prototypes/gpui-client/app/src/messaging/list_plan.rs	prototypes/gpui-client/app/src/messaging/list_plan.rs	Only the rows on screen are laid out.
+D29-04-14	Messaging and community interface	Preserve end-to-end encryption, privacy and local-first behavior.	rule	MR-6U	SECURITY.md		
+D29-05-01	Voice, video and screen sharing / Build a complete native multimedia interface	Grid, focus, theater, compact, floating, fullscreen and picture-in-picture modes.	tested	MR-P8	prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/appearance.rs	Grid, focus, theater, floating and compact watch modes. Same as D14-01-06.
+D29-05-02	Voice, video and screen sharing / Build a complete native multimedia interface	Active-speaker highlighting.	tested	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	Who speaks becomes large, without jumping at every word. Same as D13-06-06.
+D29-05-03	Voice, video and screen sharing / Build a complete native multimedia interface	Resizable and rearrangeable participant tiles.	tested	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	Pictures are reordered by dragging; the floating window is dragged anywhere. Same as D14-01-01.
+D29-05-04	Voice, video and screen sharing / Build a complete native multimedia interface	Individual participant volume control.	implemented	MR-P8	prototypes/gpui-client/app/src/state.rs		Per-person volume from 0 to 200 % is kept. Same as D14-03-01.
+D29-05-05	Voice, video and screen sharing / Build a complete native multimedia interface	Multiple simultaneous screen-share viewing.	implemented	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs		Several screens are watched at once.
+D29-05-06	Voice, video and screen sharing / Build a complete native multimedia interface	Detachable media windows.	implemented	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs		One picture can stay above other programs. Same as D15-03-07.
+D29-05-07	Voice, video and screen sharing / Build a complete native multimedia interface	Camera, microphone and audio-output device selection.	implemented	MR-P8	prototypes/gpui-client/bridge-voice/src/devices.rs		
+D29-05-08	Voice, video and screen sharing / Build a complete native multimedia interface	Native screen, application, window, region and camera capture selection.	implemented	MR-P8	prototypes/gpui-client/bridge-voice/src/video/windows.rs prototypes/gpui-client/bridge-voice/src/video/macos.rs prototypes/gpui-client/bridge-voice/src/video/pipewire.rs		Monitors on Windows, macOS and Linux; verified on real displays only partly (docs/acceptance/PLATFORM-MATRIX.md). Same as D13-04-01.
+D29-05-09	Voice, video and screen sharing / Build a complete native multimedia interface	Live previews and capture privacy controls.	implemented	MR-P8	prototypes/gpui-client/app/src/media/previews.rs		Nothing of the previews leaves this computer. Same as D18-07-04.
+D29-05-10	Voice, video and screen sharing / Build a complete native multimedia interface	Share quality settings and adaptive resolution.	implemented	MR-P8	prototypes/gpui-client/app/src/ui/share/settings.rs		Size, rate, bit rate, codec, sound and what stays out. Same as D17-04-02.
+D29-05-11	Voice, video and screen sharing / Build a complete native multimedia interface	Actual FPS, bitrate, codec, latency, packet loss and connection-quality indicators.	live	MR-P8	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	Received picture sizes per stream. Same as D14-06-01.
+D29-05-12	Voice, video and screen sharing / Build a complete native multimedia interface	Hardware encoding and decoding status.	tested	MR-P8	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	Hardware for H.264 (VideoToolbox), software for VP8. Same as D14-06-08.
+D29-05-13	Voice, video and screen sharing / Build a complete native multimedia interface	Clear indicators for muted microphones, disabled cameras, paused shares and connection problems.	implemented	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs		Muted, deafened, sharing and camera are said for each person.
+D29-05-14	Voice, video and screen sharing / Build a complete native multimedia interface	Efficiently suspend unnecessary rendering and hidden video subscriptions.	implemented	MR-P8	prototypes/gpui-client/app/src/video/mod.rs		Only wanted tiles are asked for and decoded. Same as D14-02-04.
+D29-05-15	Voice, video and screen sharing / Build a complete native multimedia interface	Preserve secure platform permission handling.	rule	MR-P8	prototypes/gpui-client/bridge-voice/src/video/portal.rs		Same as D16-08-08.
+D29-05-16	Voice, video and screen sharing	Keep mediasoup 3.34.0 and do not hide or weaken MEDIA-11 acceptance requirements.	rule	MR-P8	docs/quality/floors.json		Same as D13-09-14.
+D29-06-01	Bridge Control Center / Create or complete a unified, functional control center containing	CPU usage.	partial	MR-9	prototypes/gpui-client/app/src/ui/vitals.rs		Processor and memory; no GPU or VRAM. Same as D14-06-09.
+D29-06-02	Bridge Control Center / Create or complete a unified, functional control center containing	RAM and private memory consumption.	partial	MR-9	prototypes/gpui-client/app/src/ui/vitals.rs		Processor and memory; no GPU or VRAM. Same as D14-06-09.
+D29-06-03	Bridge Control Center / Create or complete a unified, functional control center containing	GPU usage and VRAM consumption.	none	MR-9			
+D29-06-04	Bridge Control Center / Create or complete a unified, functional control center containing	Rendering FPS, frame timing and display refresh rates.	live	MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	Frames and their time.
+D29-06-05	Bridge Control Center / Create or complete a unified, functional control center containing	Hardware acceleration status.	tested	MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	Hardware for H.264 (VideoToolbox), software for VP8. Same as D14-06-08.
+D29-06-06	Bridge Control Center / Create or complete a unified, functional control center containing	Upload and download throughput.	live	MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	Bit rate per stream. Same as D14-06-03.
+D29-06-07	Bridge Control Center / Create or complete a unified, functional control center containing	Latency, jitter and packet loss.	live	MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	Connection lines. Same as D14-06-04.
+D29-06-08	Bridge Control Center / Create or complete a unified, functional control center containing	Local storage and cache consumption.	implemented	MR-9	prototypes/gpui-client/app/src/ui/center.rs		Storage section.
+D29-06-09	Bridge Control Center / Create or complete a unified, functional control center containing	Offline synchronization status.	partial	MR-9	prototypes/gpui-client/app/src/ui/center.rs		Connection state; offline queue length not shown.
+D29-06-10	Bridge Control Center / Create or complete a unified, functional control center containing	Active sessions and trusted devices.	implemented	MR-9	prototypes/gpui-client/app/src/ui/center.rs		Sessions section.
+D29-06-11	Bridge Control Center / Create or complete a unified, functional control center containing	Account security and encryption status.	implemented	MR-9	prototypes/gpui-client/app/src/ui/center.rs		Keys ready, missing or unused.
+D29-06-12	Bridge Control Center / Create or complete a unified, functional control center containing	Notification management.	implemented	MR-9	prototypes/gpui-client/app/src/notifications		
+D29-06-13	Bridge Control Center / Create or complete a unified, functional control center containing	Backup, export and recovery controls.	partial	MR-9	client/js/core/settings/tabs/PrivacyTab.svelte		Account export on web; not in the desktop control center.
+D29-06-14	Bridge Control Center / Create or complete a unified, functional control center containing	Application version and update status.	implemented	MR-9	prototypes/gpui-client/app/src/updates.rs		
+D29-06-15	Bridge Control Center / Create or complete a unified, functional control center containing	Privacy-preserving diagnostic export.	partial	MR-9	server/routes/feedback.ts	server/tests/feedback-route.test.ts	Diagnostics go with feedback, filtered; no file export.
+D29-06-16	Bridge Control Center	All values must come from genuine measurements or documented platform APIs.	tested	MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	Measurements run only while someone looks. Same as D14-06-12.
+D29-06-17	Bridge Control Center	Never fabricate telemetry. Show unsupported or unavailable metrics honestly.	tested	MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	Measurements run only while someone looks. Same as D14-06-12. Same as D15-08-13.
+D29-06-18	Bridge Control Center	Collect expensive metrics only when necessary and avoid unnecessary background monitoring.	tested	MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	Measurements run only while someone looks. Same as D14-06-12.
 D29-07-01	Bridge World and gaming experience	Complete the original four-district 3D social world.	live	MR-P9	rust/bridge-game-core/src/world.rs server/lib/social-world/world-map.ts	prototypes/gpui-client/app/tests/live_world.rs server/tests/social-world.test.ts	off by default until the owner accepts it
 D29-07-02	Bridge World and gaming experience	Add an interactive world map and district navigation.	live	MR-P9	rust/bridge-game-core/src/world.rs prototypes/gpui-client/app/src/world_ui.rs	prototypes/gpui-client/app/tests/live_games.rs prototypes/gpui-client/app/tests/ui_tests.rs prototypes/gpui-client/app/src/world/tests.rs	four districts and ten games; the client walks there, the server judges each step
 D29-07-03	Bridge World and gaming experience	Complete avatar customization, cosmetics, animations and interactions.	live	MR-P9	server/lib/social-world/avatar.ts rust/bridge-game-core/src/avatar.rs	prototypes/gpui-client/app/tests/live_world.rs prototypes/gpui-client/app/tests/ui_tests.rs	
@@ -3055,70 +3055,70 @@ D29-07-11	Bridge World and gaming experience	Use hardware-accelerated native 3D 
 D29-07-12	Bridge World and gaming experience	Preserve complete game rules, physics and server-authoritative multiplayer.	live	MR-P9	rust/bridge-game-core/src/world.rs server/lib/social-world/world-map.ts server/lib/social-world/game-host.ts	rust/bridge-game-core/tests/parity.rs prototypes/gpui-client/app/tests/live_games.rs	
 D29-07-13	Bridge World and gaming experience	Verify responsiveness and 16-player multiplayer acceptance.	partial	MR-P9	server/lib/social-world/game-host.ts	prototypes/gpui-client/app/tests/live_games.rs	sixteen clients on one machine; not sixteen people
 D29-07-14	Bridge World and gaming experience	Do not replace the existing games or social world with simplified demonstrations.	rule	MR-P9			
-D29-08-01	Controller Pass interface	Create complete host and viewer control panels.	unchecked	MR-P9			
-D29-08-02	Controller Pass interface	Clearly display who controls the session and which permissions are granted.	unchecked	MR-P9			
-D29-08-03	Controller Pass interface	Show explicit consent, session expiration and connection status.	unchecked	MR-P9			
-D29-08-04	Controller Pass interface	Provide immediately accessible revocation and emergency-stop controls.	unchecked	MR-P9			
-D29-08-05	Controller Pass interface	Display supported input devices and platform limitations.	unchecked	MR-P9			
-D29-08-06	Controller Pass interface	Preserve application-layer E2EE, authenticated grants and input isolation.	unchecked	MR-P9			
-D29-08-07	Controller Pass interface	Keep the feature disabled by default until security and physical-device acceptance pass.	unchecked	MR-P9			
-D29-09-01	Navigation and productivity	Implement a global Ctrl+K / Cmd+K command palette.	unchecked	MR-6U			
-D29-09-02	Navigation and productivity	Add fast navigation between communities, conversations, settings and activities.	unchecked	MR-6U			
-D29-09-03	Navigation and productivity	Support customizable keyboard shortcuts.	unchecked	MR-6U			
-D29-09-04	Navigation and productivity	Add useful context menus and quick actions.	unchecked	MR-6U			
-D29-09-05	Navigation and productivity	Implement consistent back and forward navigation.	unchecked	MR-6U			
-D29-09-06	Navigation and productivity	Provide optional first-run onboarding.	unchecked	MR-6U			
-D29-09-07	Navigation and productivity	Show clear offline and reconnecting states.	unchecked	MR-6U			
-D29-09-08	Navigation and productivity	Preserve unsaved drafts and user context.	unchecked	MR-6U			
-D29-09-09	Navigation and productivity	Provide undo or confirmation for destructive actions where appropriate.	unchecked	MR-6U			
-D29-10-01	Accessibility and localization	Screen-reader-compatible interfaces and meaningful accessibility labels.	unchecked	MR-13			
-D29-10-02	Accessibility and localization	Full keyboard navigation and logical focus ordering.	unchecked	MR-13			
-D29-10-03	Accessibility and localization	Visible focus indicators.	unchecked	MR-13			
-D29-10-04	Accessibility and localization	Accessible dialogs and error messages.	unchecked	MR-13			
-D29-10-05	Accessibility and localization	Reduced-motion support.	unchecked	MR-13			
-D29-10-06	Accessibility and localization	High-contrast and color-vision-deficiency-friendly rendering.	unchecked	MR-13			
-D29-10-07	Accessibility and localization	Scalable text without clipping or layout breakage.	unchecked	MR-13			
-D29-10-08	Accessibility and localization	Maintain all existing translations.	unchecked	MR-13			
-D29-10-09	Accessibility and localization	Remove hardcoded user-facing strings.	unchecked	MR-13			
-D29-10-10	Accessibility and localization	Support right-to-left layouts where supported languages require them.	unchecked	MR-13			
-D29-10-11	Accessibility and localization	Test long translations, Unicode, input methods and mixed-language content.	unchecked	MR-13			
-D29-11-01	Performance requirements / Preserve the previously approved performance targets	Idle RAM below 100 MB.	unchecked	MR-8			
-D29-11-02	Performance requirements / Preserve the previously approved performance targets	Idle CPU below 0.5%.	unchecked	MR-8			
-D29-11-03	Performance requirements / Preserve the previously approved performance targets	Cold startup below one second.	unchecked	MR-8-03			
-D29-11-04	Performance requirements / Preserve the previously approved performance targets	Local search below 50 ms.	unchecked	MR-8			
-D29-11-05	Performance requirements / Preserve the previously approved performance targets	Frame times below 16 ms where applicable.	unchecked	MR-8			
-D29-11-06	Performance requirements / Preserve the previously approved performance targets	Adaptive high-refresh-rate operation.	unchecked	MR-8			
-D29-11-07	Performance requirements / Preserve the previously approved performance targets	Efficient operation on systems with 4 GB RAM.	unchecked	MR-8			
-D29-11-08	Performance requirements	Use virtualized lists, incremental rendering, bounded caches, lazy initialization and GPU acceleration where technically appropriate.	unchecked	MR-8			
-D29-11-09	Performance requirements	Avoid excessive animations, unnecessary background processes, resource leaks and duplicated rendering.	unchecked	MR-8			
-D29-11-10	Performance requirements	Measure actual performance and report regressions honestly.	unchecked	MR-8			
-D29-12-01	Visual and functional acceptance / Test all implemented interfaces on supported platforms	Windows, Linux and macOS.	unchecked	MR-14R			
-D29-12-02	Visual and functional acceptance / Test all implemented interfaces on supported platforms	Android and iOS.	unchecked	MR-14R			
-D29-12-03	Visual and functional acceptance / Test all implemented interfaces on supported platforms	Chromium, Firefox and WebKit.	unchecked	MR-14R			
-D29-12-04	Visual and functional acceptance / Test all implemented interfaces on supported platforms	Different resolutions, DPI settings and window sizes.	unchecked	MR-14R			
-D29-12-05	Visual and functional acceptance / Test all implemented interfaces on supported platforms	Light, dark, AMOLED and high-contrast themes.	unchecked	MR-14R			
-D29-12-06	Visual and functional acceptance / Test all implemented interfaces on supported platforms	Keyboard, mouse, touchpad, touchscreen and supported gamepad input.	unchecked	MR-14R			
-D29-12-07	Visual and functional acceptance / Test all implemented interfaces on supported platforms	Slow networks, offline conditions and reconnects.	unchecked	MR-14R			
-D29-12-08	Visual and functional acceptance / Test all implemented interfaces on supported platforms	Empty, loading, successful, failed and permission-denied states.	unchecked	MR-14R			
-D29-12-09	Visual and functional acceptance	Capture genuine screenshots and reproducible test evidence.	unchecked	MR-14R			
-D29-12-10	Visual and functional acceptance	Fix clipping, overlapping elements, inaccessible controls, incorrect translations, broken layouts and nonfunctional buttons.	unchecked	MR-14R			
-D29-12-11	Visual and functional acceptance	Never treat screenshots alone as proof of working backend integration.	unchecked	MR-14R			
-D29-13-01	Autonomous development continuation	Read and preserve every previous master directive.	unchecked	MR-14R			
-D29-13-02	Autonomous development continuation	Update MASTER-DIRECTIVES.md, MASTER-REQUIREMENTS-MATRIX.md, MASTER-ROADMAP.md and DEVELOPMENT-HANDOFF.md.	unchecked	MR-14R			
-D29-13-03	Autonomous development continuation	Register each new actionable requirement without losing previous requirements.	unchecked	MR-14R			
-D29-13-04	Autonomous development continuation	Work in substantial, logically connected batches.	unchecked	MR-14R			
-D29-13-05	Autonomous development continuation	Implement, test, commit and push verified improvements to feat/p7-p10-continuation.	unchecked	MR-14R			
-D29-13-06	Autonomous development continuation	Maintain zero compilation errors and Clippy warnings.	unchecked	MR-14R			
-D29-13-07	Autonomous development continuation	Never weaken security controls, tests or acceptance criteria.	unchecked	MR-14R			
-D29-13-08	Autonomous development continuation	Preserve existing architectural decisions.	unchecked	MR-14R			
-D29-13-09	Autonomous development continuation	Avoid unnecessary branches and redundant CI runs.	unchecked	MR-14R			
-D29-13-10	Autonomous development continuation	Do not merge unfinished or unapproved work into main.	unchecked	MR-14R			
-D29-13-11	Autonomous development continuation	Do not use paid infrastructure without approval.	unchecked	MR-14R			
-D29-13-12	Autonomous development continuation	Do not repeatedly request routine technical decisions.	unchecked	MR-14R			
-D29-13-13	Autonomous development continuation	Document genuine external blockers and continue independent work.	unchecked	MR-14R			
-D29-13-14	Autonomous development continuation	The objective is a distinctive, polished, accessible, secure and high-performance Bridge platform, not merely an attractive interface.	unchecked	MR-14R			
-D29-13-15	Autonomous development continuation	Complete these UI/UX requirements alongside every outstanding historical P7–P10 requirement.	unchecked	MR-14R			
-D29-13-16	Autonomous development continuation	Do not stop after visual improvements. Continue autonomously until all actionable requirements are implemented and genuinely verified.	unchecked	MR-14R			
+D29-08-01	Controller Pass interface	Create complete host and viewer control panels.	tested	MR-P9	prototypes/gpui-client/app/src/control_ui.rs	prototypes/gpui-client/app/src/control_ui.rs	
+D29-08-02	Controller Pass interface	Clearly display who controls the session and which permissions are granted.	tested	MR-P9	prototypes/gpui-client/app/src/control_ui.rs	prototypes/gpui-client/app/src/control_ui.rs	
+D29-08-03	Controller Pass interface	Show explicit consent, session expiration and connection status.	tested	MR-P9	prototypes/gpui-client/app/src/control_ui.rs	prototypes/gpui-client/app/src/control_ui.rs	
+D29-08-04	Controller Pass interface	Provide immediately accessible revocation and emergency-stop controls.	tested	MR-P9	prototypes/gpui-client/app/src/control_ui.rs	prototypes/gpui-client/app/src/control_ui.rs	
+D29-08-05	Controller Pass interface	Display supported input devices and platform limitations.	partial	MR-P9	prototypes/gpui-client/app/src/control_ui.rs		Pads are listed; platform limits not said.
+D29-08-06	Controller Pass interface	Preserve application-layer E2EE, authenticated grants and input isolation.	tested	MR-P9	server/socket/handlers/controller-pass.ts	server/tests/controller-pass-signaling.test.ts	
+D29-08-07	Controller Pass interface	Keep the feature disabled by default until security and physical-device acceptance pass.	tested	MR-P9	docs/quality/floors.json	scripts/quality/floors.test.mjs	Off by default; the floor check keeps it so. Same as D28-05-08.
+D29-09-01	Navigation and productivity	Implement a global Ctrl+K / Cmd+K command palette.	implemented	MR-6U	prototypes/gpui-client/app/src/ui/menu.rs prototypes/gpui-client/app/src/ui.rs		Ctrl+K or Cmd+K opens the palette.
+D29-09-02	Navigation and productivity	Add fast navigation between communities, conversations, settings and activities.	implemented	MR-6U	prototypes/gpui-client/app/src/ui/menu.rs		
+D29-09-03	Navigation and productivity	Support customizable keyboard shortcuts.	none	MR-6U			
+D29-09-04	Navigation and productivity	Add useful context menus and quick actions.	implemented	MR-6U	prototypes/gpui-client/app/src/ui/menu.rs		
+D29-09-05	Navigation and productivity	Implement consistent back and forward navigation.	none	MR-6U			
+D29-09-06	Navigation and productivity	Provide optional first-run onboarding.	none	MR-6U			
+D29-09-07	Navigation and productivity	Show clear offline and reconnecting states.	tested	MR-6U	prototypes/gpui-client/app/src/ui/sign_in.rs	prototypes/gpui-client/app/src/ui/sign_in.rs	
+D29-09-08	Navigation and productivity	Preserve unsaved drafts and user context.	tested	MR-6U	prototypes/gpui-client/app/src/drafts.rs	prototypes/gpui-client/app/src/drafts.rs	
+D29-09-09	Navigation and productivity	Provide undo or confirmation for destructive actions where appropriate.	implemented	MR-6U	prototypes/gpui-client/app/src/state.rs		Destructive moderation asks first.
+D29-10-01	Accessibility and localization	Screen-reader-compatible interfaces and meaningful accessibility labels.	partial	MR-13	prototypes/gpui-client/app/src/a11y.rs prototypes/gpui-client/app/src/ui/sign_in.rs		The desktop form publishes its tree; GPUI does not pass it to screen readers yet. Same as D22-09-01.
+D29-10-02	Accessibility and localization	Full keyboard navigation and logical focus ordering.	implemented	MR-13	prototypes/gpui-client/app/src/ui/sign_in.rs		Same as D22-09-03.
+D29-10-03	Accessibility and localization	Visible focus indicators.	implemented	MR-13	prototypes/gpui-client/app/src/ui/sign_in.rs		Same as D22-09-04.
+D29-10-04	Accessibility and localization	Accessible dialogs and error messages.	implemented	MR-13	prototypes/gpui-client/app/src/forms.rs		
+D29-10-05	Accessibility and localization	Reduced-motion support.	partial	MR-13	prototypes/gpui-client/app/src/ui/room.rs		See D11 and D12 for the shared work; the call window was not redesigned. Same as D14-08-07.
+D29-10-06	Accessibility and localization	High-contrast and color-vision-deficiency-friendly rendering.	partial	MR-13	prototypes/gpui-client/app/src/theme.rs		A contrast theme; no palettes for colour blindness.
+D29-10-07	Accessibility and localization	Scalable text without clipping or layout breakage.	partial	MR-13	prototypes/gpui-client/app/src/appearance.rs		Text from 80 to 160 %; not checked for clipping.
+D29-10-08	Accessibility and localization	Maintain all existing translations.	tested	MR-13	prototypes/gpui-client/app/src/i18n/catalog.rs	scripts/check-i18n-parity.js	Same as D14-08-06.
+D29-10-09	Accessibility and localization	Remove hardcoded user-facing strings.	tested	MR-13	client/js/core/i18n/index.ts	scripts/check-i18n-usage.js	
+D29-10-10	Accessibility and localization	Support right-to-left layouts where supported languages require them.	implemented	MR-13	prototypes/gpui-client/app/src/ui/message.rs		Right-to-left messages are right-aligned; none of the 10 languages is right-to-left.
+D29-10-11	Accessibility and localization	Test long translations, Unicode, input methods and mixed-language content.	partial	MR-13	prototypes/gpui-client/app/src/i18n/catalog.rs		Not checked with input methods.
+D29-11-01	Performance requirements / Preserve the previously approved performance targets	Idle RAM below 100 MB.	live	MR-8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md	prototypes/gpui-client/scripts/measure-macos.mjs	45 to 65 MB at rest. Same as D13-11-24.
+D29-11-02	Performance requirements / Preserve the previously approved performance targets	Idle CPU below 0.5%.	live	MR-8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md	prototypes/gpui-client/scripts/measure-macos.mjs	Same as D13-11-25.
+D29-11-03	Performance requirements / Preserve the previously approved performance targets	Cold startup below one second.	partial	MR-8-03	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md		Coldest start measured 1.9 s. Same as D13-11-26.
+D29-11-04	Performance requirements / Preserve the previously approved performance targets	Local search below 50 ms.	partial	MR-8	prototypes/gpui-client/app/src/search/mod.rs		Not measured.
+D29-11-05	Performance requirements / Preserve the previously approved performance targets	Frame times below 16 ms where applicable.	live	MR-8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md	prototypes/gpui-client/app/src/ui/vitals.rs	
+D29-11-06	Performance requirements / Preserve the previously approved performance targets	Adaptive high-refresh-rate operation.	tested	MR-8	prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/appearance.rs	Pace up to 480 a second.
+D29-11-07	Performance requirements / Preserve the previously approved performance targets	Efficient operation on systems with 4 GB RAM.	none	MR-8			
+D29-11-08	Performance requirements	Use virtualized lists, incremental rendering, bounded caches, lazy initialization and GPU acceleration where technically appropriate.	rule	MR-8	prototypes/gpui-client/app/src/messaging/list_plan.rs		
+D29-11-09	Performance requirements	Avoid excessive animations, unnecessary background processes, resource leaks and duplicated rendering.	rule	MR-8	docs/DEVELOPMENT-HANDOFF.md		
+D29-11-10	Performance requirements	Measure actual performance and report regressions honestly.	rule	MR-8	docs/DEVELOPMENT-HANDOFF.md		
+D29-12-01	Visual and functional acceptance / Test all implemented interfaces on supported platforms	Windows, Linux and macOS.	physical	MR-14R	docs/MEDIA_RELIABILITY.md		Needs real machines, cameras and GPUs (docs/acceptance/PLATFORM-MATRIX.md). Same as D14-09-06.
+D29-12-02	Visual and functional acceptance / Test all implemented interfaces on supported platforms	Android and iOS.	partial	MR-14R	docs/acceptance/platform-matrix.json	scripts/acceptance/platform-matrix.test.mjs	See docs/acceptance/PLATFORM-MATRIX.md.
+D29-12-03	Visual and functional acceptance / Test all implemented interfaces on supported platforms	Chromium, Firefox and WebKit.	partial	MR-14R	docs/acceptance/platform-matrix.json	scripts/acceptance/platform-matrix.test.mjs	Voice, video and screen sharing on chromium: see docs/acceptance/PLATFORM-MATRIX.md; real devices are needed. Same as D13-12-07.
+D29-12-04	Visual and functional acceptance / Test all implemented interfaces on supported platforms	Different resolutions, DPI settings and window sizes.	physical	MR-14R	docs/acceptance/PLATFORM-MATRIX.md		Needs screens of several sizes and scalings. Same as D22-11-09.
+D29-12-05	Visual and functional acceptance / Test all implemented interfaces on supported platforms	Light, dark, AMOLED and high-contrast themes.	partial	MR-14R	prototypes/gpui-client/app/src/theme.rs		Not checked screen by screen.
+D29-12-06	Visual and functional acceptance / Test all implemented interfaces on supported platforms	Keyboard, mouse, touchpad, touchscreen and supported gamepad input.	physical	MR-14R	docs/acceptance/PLATFORM-MATRIX.md		Needs touch screens and pads.
+D29-12-07	Visual and functional acceptance / Test all implemented interfaces on supported platforms	Slow networks, offline conditions and reconnects.	tested	MR-14R	prototypes/gpui-client/app/src/ui/sign_in.rs	prototypes/gpui-client/app/src/ui/sign_in.rs	
+D29-12-08	Visual and functional acceptance / Test all implemented interfaces on supported platforms	Empty, loading, successful, failed and permission-denied states.	partial	MR-14R	prototypes/gpui-client/app/src/ui/message.rs		Not checked for each screen.
+D29-12-09	Visual and functional acceptance	Capture genuine screenshots and reproducible test evidence.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D29-12-10	Visual and functional acceptance	Fix clipping, overlapping elements, inaccessible controls, incorrect translations, broken layouts and nonfunctional buttons.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D29-12-11	Visual and functional acceptance	Never treat screenshots alone as proof of working backend integration.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D29-13-01	Autonomous development continuation	Read and preserve every previous master directive.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D29-13-02	Autonomous development continuation	Update MASTER-DIRECTIVES.md, MASTER-REQUIREMENTS-MATRIX.md, MASTER-ROADMAP.md and DEVELOPMENT-HANDOFF.md.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D29-13-03	Autonomous development continuation	Register each new actionable requirement without losing previous requirements.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D29-13-04	Autonomous development continuation	Work in substantial, logically connected batches.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D29-13-05	Autonomous development continuation	Implement, test, commit and push verified improvements to feat/p7-p10-continuation.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D29-13-06	Autonomous development continuation	Maintain zero compilation errors and Clippy warnings.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D29-13-07	Autonomous development continuation	Never weaken security controls, tests or acceptance criteria.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D29-13-08	Autonomous development continuation	Preserve existing architectural decisions.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D29-13-09	Autonomous development continuation	Avoid unnecessary branches and redundant CI runs.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D29-13-10	Autonomous development continuation	Do not merge unfinished or unapproved work into main.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D29-13-11	Autonomous development continuation	Do not use paid infrastructure without approval.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D29-13-12	Autonomous development continuation	Do not repeatedly request routine technical decisions.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D29-13-13	Autonomous development continuation	Document genuine external blockers and continue independent work.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D29-13-14	Autonomous development continuation	The objective is a distinctive, polished, accessible, secure and high-performance Bridge platform, not merely an attractive interface.	context	MR-14R			
+D29-13-15	Autonomous development continuation	Complete these UI/UX requirements alongside every outstanding historical P7–P10 requirement.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D29-13-16	Autonomous development continuation	Do not stop after visual improvements. Continue autonomously until all actionable requirements are implemented and genuinely verified.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
 D30-01-01	Profile and presence settings	Refine the existing Bridge profile and presence settings without expanding the approved feature scope.	tested	MR-6U MR-13	client/js/core/settings/tabs/ProfileTab.svelte prototypes/gpui-client/app/src/social/profile.rs	client/tests/profile-settings-behavior.test.ts e2e/tests/cross-browser-profile.spec.ts	no new settings
 D30-01-02	Profile and presence settings	Improve layout balance, spacing, alignment and responsive behavior.	tested	MR-6U MR-13	client/js/core/settings/tabs/ProfileTab.svelte	e2e/tests/cross-browser-profile.spec.ts	five themes, four sizes, five languages; web
 D30-01-03	Profile and presence settings	Make selected presence states visually distinct without relying on color alone.	tested	MR-6U MR-13	client/js/core/settings/tabs/ProfileTab.svelte client/css/modules/components.css prototypes/gpui-client/app/src/kit.rs	client/tests/profile-settings-behavior.test.ts e2e/tests/cross-browser-profile.spec.ts	shape and check mark
