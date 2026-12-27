@@ -990,22 +990,22 @@ D10-37-17	Production readiness and legal requirements / Preserve and complete	In
 D10-37-18	Production readiness and legal requirements / Preserve and complete	Breach notification procedures.	blocked	MR-14L	docs/legal/BREACH-PROCEDURE.draft.md		a draft; a lawyer has to check it
 D10-37-19	Production readiness and legal requirements	Legal documents remain drafts until qualified legal review.	rule	MR-14L			
 D10-37-20	Production readiness and legal requirements	Do not claim legal certification or regulatory compliance without appropriate verification.	rule	MR-14L			
-D10-38-01	Trust and safety / Complete	Child safety.	unchecked	MR-14T-01			
-D10-38-02	Trust and safety / Complete	Age-appropriate defaults.	unchecked	MR-14T-02			
-D10-38-03	Trust and safety / Complete	Unwanted contact protection.	unchecked	MR-14T-03			
-D10-38-04	Trust and safety / Complete	Grooming prevention.	unchecked	MR-14T-04			
-D10-38-05	Trust and safety / Complete	Blocking.	unchecked	MR-14T			
-D10-38-06	Trust and safety / Complete	Reporting.	unchecked	MR-14T			
-D10-38-07	Trust and safety / Complete	Anti-spam.	unchecked	MR-14T			
-D10-38-08	Trust and safety / Complete	Anti-raid.	unchecked	MR-14T			
-D10-38-09	Trust and safety / Complete	Harmful-link warnings.	unchecked	MR-14T-07			
-D10-38-10	Trust and safety / Complete	Abuse detection.	unchecked	MR-14A-05			
-D10-38-11	Trust and safety / Complete	Moderation accountability.	unchecked	MR-14T-08			
-D10-38-12	Trust and safety / Complete	Appeals.	unchecked	MR-14T			
-D10-38-13	Trust and safety / Complete	Human review.	unchecked	MR-14T-10			
-D10-38-14	Trust and safety / Complete	Applicable parental controls.	unchecked	MR-14T			
-D10-38-15	Trust and safety / Complete	Privacy-preserving safety mechanisms.	unchecked	MR-14T-11			
-D10-38-16	Trust and safety	Avoid invasive surveillance and encryption backdoors.	unchecked	MR-14T			
+D10-38-01	Trust and safety / Complete	Child safety.	owner	MR-14T-01			there is no age of a person anywhere in the server (no birth date, no age group): child safety by age needs the owner's age policy first (MR-14T, "owner: age policy"); what does not depend on age is in D10-38-03 to 13
+D10-38-02	Trust and safety / Complete	Age-appropriate defaults.	owner	MR-14T-02			no defaults by age exist in the code, though MR-14T says "tested": checked 2026-12-27, nothing reads an age; waits for the owner's age policy
+D10-38-03	Trust and safety / Complete	Unwanted contact protection.	tested	MR-14T-03	server/lib/dmAccessPolicy.ts server/routes/dm.ts	server/tests/dm-access-policy-behavior.test.ts server/tests/dm-privacy-security.test.ts	who may write a direct message is decided on the server for every send; requests for new conversations have their own budget
+D10-38-04	Trust and safety / Complete	Grooming prevention.	owner	MR-14T-04			grooming signals need to know who is a minor (D10-38-01); unwanted contact, blocking and reporting apply to everyone meanwhile
+D10-38-05	Trust and safety / Complete	Blocking.	tested	MR-14T	server/routes/friends.ts	server/tests/blocks.test.ts server/tests/blocks-enforcement.test.ts	checked: the server enforces a block; each client not tried by hand here
+D10-38-06	Trust and safety / Complete	Reporting.	tested	MR-14T	server/routes/messages.ts	server/tests/messages-report-endpoint.test.ts server/tests/report-evidence-flow.test.ts server/tests/message-report-repository-branches.test.ts	durable, permission-scoped and duplicate-safe reports with evidence kept for a limited time
+D10-38-07	Trust and safety / Complete	Anti-spam.	tested	MR-14T	server/lib/abusePolicy.ts server/lib/messageContentPolicy.ts server/routes/automod.ts	server/tests/p7-abuse-policy.test.ts server/tests/automod.test.ts server/tests/automod-invisible-character-evasion.test.ts	
+D10-38-08	Trust and safety / Complete	Anti-raid.	tested	MR-14T	server/lib/raidProtection.ts	server/tests/p7-raid-protection.test.ts server/tests/p7-server-membership-raid.test.ts server/tests/p7-member-raid-hold-repository.test.ts	
+D10-38-09	Trust and safety / Complete	Harmful-link warnings.	none	MR-14T-07			no client warns before a link is opened, and the server does not judge links; MR-14T lists link warnings as open
+D10-38-10	Trust and safety / Complete	Abuse detection.	tested	MR-14A-05	server/lib/abusePolicy.ts server/lib/raidProtection.ts	server/tests/p7-abuse-policy.test.ts	also the attack lab between two nodes (scripts/abuse-lab, workflow abuse-lab.yml)
+D10-38-11	Trust and safety / Complete	Moderation accountability.	tested	MR-14T-08	server/routes/moderation.ts server/routes/appeals.ts	server/tests/channel-perms-audit-log-branches.test.ts server/tests/appeals-routes.test.ts	actions of moderators are written in the audit log of the community
+D10-38-12	Trust and safety / Complete	Appeals.	live	MR-14T	server/routes/appeals.ts server/lib/moderationReview.ts	server/tests/appeals-routes.test.ts server/tests/moderation-review.test.ts	MR-14T-09: whoever decided first cannot decide the appeal
+D10-38-13	Trust and safety / Complete	Human review.	tested	MR-14T-10	server/lib/moderationReview.ts	server/tests/moderation-review.test.ts	code and tests compared on 2026-12-27; how far automatic moderation acts alone was not read
+D10-38-14	Trust and safety / Complete	Applicable parental controls.	owner	MR-14T			parental controls need the owner's age policy (D10-38-01)
+D10-38-15	Trust and safety / Complete	Privacy-preserving safety mechanisms.	rule	MR-14T-11			
+D10-38-16	Trust and safety	Avoid invasive surveillance and encryption backdoors.	rule	MR-14T			see ADR-0016 for end-to-end encryption
 D10-39-01	Infrastructure and operations / Complete	Independent public status page.	unchecked	MR-14I-01			
 D10-39-02	Infrastructure and operations / Complete	Regional service status.	unchecked	MR-14I			
 D10-39-03	Infrastructure and operations / Complete	Messaging health.	unchecked	MR-14I			
