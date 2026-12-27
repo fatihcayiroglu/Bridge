@@ -1070,6 +1070,7 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
                 | world_ui::Act::Edit
                 | world_ui::Act::Results
                 | world_ui::Act::Controls
+                | world_ui::Act::Near
         ) {
             button.set_selected(item.tone == control_ui::Tone::Chosen);
         }

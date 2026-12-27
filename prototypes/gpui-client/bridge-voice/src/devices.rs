@@ -247,6 +247,7 @@ fn pick(input: bool, id: Option<&str>) -> Result<cpal::Device> {
 #[derive(Debug, Default)]
 struct Volumes {
     of_people: HashMap<String, f32>,
+    places: HashMap<String, Place>,
     owners: HashMap<String, String>,
 }
 
@@ -255,6 +256,57 @@ impl Volumes {
         let of_person = |user| self.of_people.get(user);
         let volume = self.owners.get(producer).and_then(of_person);
         volume.map_or(1., |v| v.clamp(0., 2.))
+    }
+
+    /// The same for the left and the right ear, with the place this person is heard from.
+    fn ears(&self, producer: &str) -> [f32; 2] {
+        let user = self.owners.get(producer);
+        let place = user.and_then(|user| self.places.get(user));
+        let [left, right] = place.map_or([1., 1.], |p| p.ears());
+        let volume = self.of(producer);
+        [volume * left, volume * right]
+    }
+}
+
+/// Where somebody is heard from.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Place {
+    /// 1 is close by, 0 is out of earshot.
+    pub gain: f32,
+    /// -1 is left, 1 is right.
+    pub pan: f32,
+}
+
+impl Place {
+    /// Straight ahead is as loud as without a place; to a side only the other ear hears less.
+    fn ears(self) -> [f32; 2] {
+        let (gain, pan) = (self.gain.clamp(0., 1.), self.pan.clamp(-1., 1.));
+        [gain * (1. - pan).min(1.), gain * (1. + pan).min(1.)]
+    }
+}
+
+/// What the ring to the speaker holds: one sound for both ears, or one for each.
+#[doc(hidden)]
+pub trait Sound: Copy + Send + 'static {
+    fn of(ears: [f32; 2]) -> Self;
+    fn ears(self) -> [f32; 2];
+}
+
+impl Sound for f32 {
+    fn of([left, right]: [f32; 2]) -> Self {
+        (left + right) / 2.
+    }
+    fn ears(self) -> [f32; 2] {
+        [self; 2]
+    }
+}
+
+impl Sound for [f32; 2] {
+    fn of(ears: [f32; 2]) -> Self {
+        ears
+    }
+    fn ears(self) -> [f32; 2] {
+        self
     }
 }
 
@@ -516,6 +568,11 @@ impl VoiceControls {
     /// How loud each person is heard, by user id: 1.0 is as sent. Who is not named is heard as sent.
     pub fn set_volumes(&self, of_people: HashMap<String, f32>) {
         self.volumes.lock().unwrap().of_people = of_people;
+    }
+
+    /// Where people are heard from, by user id. Who is not named is heard as if beside one.
+    pub fn set_places(&self, places: HashMap<String, Place>) {
+        self.volumes.lock().unwrap().places = places;
     }
 
     /// Who sends which sound: producer id → user id.
@@ -816,11 +873,11 @@ impl AudioSource for MicSource {
 // ── playback ─────────────────────────────────────────────────────────────────────────────────
 
 /// The real-time playback step: pop without blocking (silence on underrun or deafen), meter.
-pub fn playback_block<T: Copy>(
+pub fn playback_block<T: Copy, S: Sound>(
     out: &mut [T],
     channels: usize,
     from_f32: impl Fn(f32) -> T,
-    ring: &mut Consumer<f32>,
+    ring: &mut Consumer<S>,
     controls: &VoiceControls,
 ) {
     let stall = controls.inject_playback_stall_us.load(Ordering::Relaxed);
@@ -849,18 +906,24 @@ pub fn playback_block<T: Copy>(
     let mut peak = 0f32;
     let mut missing = 0u64;
     for frame in out.chunks_mut(channels.max(1)) {
-        let s = match ring.pop() {
-            Ok(s) => s,
+        let ears = match ring.pop() {
+            Ok(s) => s.ears(),
             Err(_) => {
                 missing += 1;
-                0.0
+                [0.0; 2]
             }
         };
-        let s = if deaf { 0.0 } else { s };
-        peak = peak.max(s.abs());
-        let v = from_f32(s.clamp(-1.0, 1.0));
-        for slot in frame {
-            *slot = v;
+        let ears = if deaf { [0.0; 2] } else { ears };
+        // One loudspeaker plays both.
+        let ears = if channels == 1 {
+            f32::of(ears).ears()
+        } else {
+            ears
+        };
+        peak = peak.max(ears[0].abs()).max(ears[1].abs());
+        let sound = ears.map(|s| from_f32(s.clamp(-1.0, 1.0)));
+        for (i, slot) in frame.iter_mut().enumerate() {
+            *slot = sound[i % 2];
         }
     }
     controls
@@ -981,7 +1044,7 @@ impl SpeakerSink {
         let rate = config.sample_rate;
         controls.playback_rate.store(rate, Ordering::Relaxed);
         let channels = config.channels as usize;
-        let (producer, consumer) = RingBuffer::new(rate as usize * RING_MS / 1000);
+        let (producer, consumer) = RingBuffer::<[f32; 2]>::new(rate as usize * RING_MS / 1000);
         #[cfg(target_os = "linux")]
         if let Some(target) = pulse::target(device, channels) {
             let stream = pulse::open_playback(target, rate, channels, consumer, controls.clone())?;
@@ -1046,7 +1109,7 @@ impl SpeakerSink {
 
     /// The device-independent part (tests drain the ring directly).
     pub fn with_ring(
-        ring: Producer<f32>,
+        ring: Producer<impl Sound>,
         device_rate: u32,
         controls: Arc<VoiceControls>,
         stream: Option<Stream>,
@@ -1055,7 +1118,7 @@ impl SpeakerSink {
     }
 
     fn with_device_ring(
-        ring: Producer<f32>,
+        ring: Producer<impl Sound>,
         device_rate: u32,
         controls: Arc<VoiceControls>,
         stream: Option<DeviceStream>,
@@ -1071,7 +1134,7 @@ impl SpeakerSink {
     /// Test seam: a speaker with an explicit ring policy.
     #[doc(hidden)]
     pub fn with_ring_policy(
-        ring: Producer<f32>,
+        ring: Producer<impl Sound>,
         device_rate: u32,
         controls: Arc<VoiceControls>,
         policy: RingPolicy,
@@ -1080,7 +1143,7 @@ impl SpeakerSink {
     }
 
     fn with_policy(
-        ring: Producer<f32>,
+        ring: Producer<impl Sound>,
         device_rate: u32,
         controls: Arc<VoiceControls>,
         stream: Option<DeviceStream>,
@@ -1195,27 +1258,31 @@ impl RingPolicy {
 
 /// Mixer state carried between ticks.
 struct MixState {
-    resampler: Resampler,
-    mix: Vec<f32>,
-    out: Vec<f32>,
+    /// One for each ear.
+    resamplers: [Resampler; 2],
+    mix: [Vec<f32>; 2],
+    out: [Vec<f32>; 2],
+    /// How loud each sound was at the end of the last tick, so that nothing jumps.
+    last: HashMap<String, [f32; 2]>,
     heard: bool,
 }
 
 impl MixState {
     fn new(device_rate: u32) -> Self {
         Self {
-            resampler: Resampler::new(RATE, device_rate),
-            mix: vec![0f32; FRAME],
-            out: Vec::with_capacity(device_rate as usize / 25),
+            resamplers: [(); 2].map(|()| Resampler::new(RATE, device_rate)),
+            mix: [(); 2].map(|()| vec![0f32; FRAME]),
+            out: [(); 2].map(|()| Vec::with_capacity(device_rate as usize / 25)),
+            last: HashMap::new(),
             heard: false,
         }
     }
 }
 
-fn mix_loop(
+fn mix_loop<S: Sound>(
     queues: Arc<Mutex<MixerQueues>>,
     stop: Arc<AtomicBool>,
-    mut ring: Producer<f32>,
+    mut ring: Producer<S>,
     device_rate: u32,
     controls: Arc<VoiceControls>,
     policy: RingPolicy,
@@ -1244,37 +1311,52 @@ fn mix_loop(
 
 /// One mixer tick: one frame from every peer queue, mixed and pushed into the device ring under
 /// `policy`. Separate from the timing loop so the ring policy can be checked on a simulated clock.
-fn mix_tick(
+fn mix_tick<S: Sound>(
     queues: &Mutex<MixerQueues>,
-    ring: &mut Producer<f32>,
+    ring: &mut Producer<S>,
     state: &mut MixState,
     controls: &VoiceControls,
     policy: &RingPolicy,
 ) {
     let MixState {
-        resampler,
+        resamplers,
         mix,
         out,
+        last,
         heard,
     } = state;
     let max_ring = policy.max;
-    mix.fill(0.0);
+    mix.iter_mut().for_each(|ear| ear.fill(0.0));
     let mut any = false;
     {
         let volumes = controls.volumes.lock().unwrap();
         let mut q = queues.lock().unwrap();
+        last.retain(|producer, _| q.peers.contains_key(producer));
         for (producer, frames) in &mut q.peers {
             if let Some(f) = frames.pop_front() {
                 any = true;
-                let volume = volumes.of(producer);
-                for (m, s) in mix.iter_mut().zip(f.iter()) {
-                    *m += *s as f32 / 32768.0 * volume;
+                let now = volumes.ears(producer);
+                let before = match last.get_mut(producer) {
+                    Some(last) => std::mem::replace(last, now),
+                    None => {
+                        last.insert(producer.clone(), now);
+                        now
+                    }
+                };
+                for ((mix, now), before) in mix.iter_mut().zip(now).zip(before) {
+                    let step = (now - before) / f.len().max(1) as f32;
+                    for (i, (m, s)) in mix.iter_mut().zip(f.iter()).enumerate() {
+                        *m += *s as f32 / 32768.0 * (before + step * (i + 1) as f32);
+                    }
                 }
             }
         }
     }
-    out.clear();
-    resampler.process(mix, out);
+    for ((resampler, mix), out) in resamplers.iter_mut().zip(mix).zip(out.iter_mut()) {
+        out.clear();
+        resampler.process(mix, out);
+    }
+    let length = out[0].len();
     // Skip silence when nothing is queued and the device already has enough buffered.
     *heard |= any;
     if policy.reserve > 0 && !controls.deafened() && capacity_used(ring) < policy.reserve {
@@ -1282,7 +1364,7 @@ fn mix_tick(
         // silence (counted) so a late write's catch-up is served from the ring.
         let pad = (policy.reserve - capacity_used(ring)).min(ring.slots());
         for _ in 0..pad {
-            let _ = ring.push(0.0);
+            let _ = ring.push(S::of([0.0; 2]));
         }
         if *heard {
             controls
@@ -1292,17 +1374,17 @@ fn mix_tick(
     }
     if (any || capacity_used(ring) < policy.idle_fill) && !controls.deafened() {
         let mut pushed = 0;
-        for &s in out.iter() {
+        for (&left, &right) in out[0].iter().zip(&out[1]) {
             if ring.slots() == 0 || capacity_used(ring) > max_ring {
                 break;
             }
-            let _ = ring.push(s.clamp(-1.0, 1.0));
+            let _ = ring.push(S::of([left, right].map(|s| s.clamp(-1.0, 1.0))));
             pushed += 1;
         }
-        if any && pushed < out.len() {
+        if any && pushed < length {
             controls
                 .mixer_dropped_samples
-                .fetch_add((out.len() - pushed) as u64, Ordering::Relaxed);
+                .fetch_add((length - pushed) as u64, Ordering::Relaxed);
         }
         if !any && *heard {
             controls
@@ -1312,7 +1394,7 @@ fn mix_tick(
     }
 }
 
-fn capacity_used(ring: &Producer<f32>) -> usize {
+fn capacity_used<S>(ring: &Producer<S>) -> usize {
     ring.buffer().capacity() - ring.slots()
 }
 
@@ -1549,7 +1631,7 @@ mod pulse {
         buf: &mut [u8],
         scratch: &mut Vec<f32>,
         channels: usize,
-        ring: &mut Consumer<f32>,
+        ring: &mut Consumer<impl Sound>,
         controls: &VoiceControls,
     ) -> usize {
         let n = buf.len() / 4 / channels * channels;
@@ -1598,7 +1680,7 @@ mod pulse {
         target: Target,
         rate: u32,
         channels: usize,
-        mut ring: Consumer<f32>,
+        mut ring: Consumer<impl Sound>,
         controls: Arc<VoiceControls>,
     ) -> Result<PulseStream> {
         let client = client()?;
@@ -1854,6 +1936,54 @@ mod tests {
         assert_eq!(peak("p1", &[("ada", 0.)]), 0.);
         assert_eq!(peak("p2", &[("ada", 0.)]), 0.25);
         assert_eq!(peak("unknown", &[("ada", 0.)]), 0.25);
+    }
+
+    #[test]
+    fn a_voice_comes_from_where_its_owner_stands() {
+        let controls = VoiceControls::new();
+        controls.set_owners(&HashMap::from([("p1".to_string(), "ada".to_string())]));
+        let (mut p, mut c) = RingBuffer::<[f32; 2]>::new(48_000);
+        let queues = Mutex::new(MixerQueues::default());
+        let policy = RingPolicy::cpal(48_000);
+        let mut state = MixState::new(48_000);
+        let mut tick = |place: Option<Place>| {
+            let places = place.map(|p| ("ada".to_string(), p));
+            controls.set_places(places.into_iter().collect());
+            let mut q = queues.lock().unwrap();
+            let frame = vec![8_192i16; FRAME];
+            q.peers.entry("p1".into()).or_default().push_back(frame);
+            drop(q);
+            mix_tick(&queues, &mut p, &mut state, &controls, &policy);
+            let mut out = vec![0f32; 2 * FRAME];
+            playback_block(&mut out, 2, |x| x, &mut c, &controls);
+            out.as_chunks::<2>().0.to_vec()
+        };
+        let place = |gain, pan| Some(Place { gain, pan });
+        // The resampler needs a moment at the beginning.
+        tick(None);
+        let beside = tick(None);
+        assert!(beside[9..FRAME - 9].iter().all(|e| *e == [0.25; 2]));
+        // Going away is a slope, not a step: a step is heard as a click.
+        let going = tick(place(0.5, 0.));
+        assert!((going[FRAME - 9][0] - 0.125).abs() < 0.002);
+        let jump = going[9..FRAME - 9]
+            .windows(2)
+            .map(|w| (w[1][0] - w[0][0]).abs());
+        assert!(jump.fold(0., f32::max) < 0.001);
+        tick(place(1., 0.8));
+        let right = tick(place(1., 0.8));
+        assert!((right[9][0] - 0.05).abs() < 1e-4 && (right[9][1] - 0.25).abs() < 1e-4);
+        tick(place(0., 0.));
+        assert!(tick(place(0., 0.))[9..].iter().all(|e| *e == [0.; 2]));
+        // How loud somebody was set counts as well, and one loudspeaker plays both sides.
+        controls.set_volumes(HashMap::from([("ada".to_string(), 2.)]));
+        tick(place(0.5, -1.));
+        assert!((tick(place(0.5, -1.))[9][0] - 0.25).abs() < 1e-4);
+        let (mut p, mut c) = RingBuffer::<[f32; 2]>::new(4);
+        p.push([0.5, 0.1]).unwrap();
+        let mut one = [0f32];
+        playback_block(&mut one, 1, |x| x, &mut c, &controls);
+        assert!((one[0] - 0.3).abs() < 1e-6);
     }
 
     #[test]

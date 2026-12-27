@@ -1294,6 +1294,8 @@ pub struct AppState {
     world_return: Option<WorldReturn>,
     /// This person's own avatar.
     pub world_look: Appearance,
+    /// People in the world are heard from where they stand, and less from afar.
+    pub world_near: bool,
     /// Which key and which button of a gamepad does what there.
     pub world_controls: crate::world::controls::Controls,
     /// People this person does not want to see in any world.
@@ -1381,6 +1383,7 @@ impl AppState {
         self.sound = old.sound;
         self.audio_devices = old.audio_devices;
         self.world_look = old.world_look;
+        self.world_near = old.world_near;
         self.world_controls = old.world_controls;
         // Nothing the last session still answers may be taken for an answer to the next.
         self.voice_attempt = old.voice_attempt;

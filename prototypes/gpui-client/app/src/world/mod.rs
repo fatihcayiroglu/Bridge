@@ -36,6 +36,32 @@ const EMOTE_SECONDS: f64 = 4.0;
 /// The server drops an avatar after 30 silent seconds.
 const HEARTBEAT_EVERY: f64 = 10.0;
 
+/// Where people are heard from, by their id.
+pub type Voices = BTreeMap<String, bridge_voice::devices::Place>;
+/// As in the voice rooms of the browser (`proximity-audio.ts`): as sent up to here, in metres …
+const NEAR: f64 = 2.0;
+/// … and not at all from here on.
+const OUT_OF_EARSHOT: f64 = 40.0;
+/// A voice from the side is still heard a little on the other one.
+const MOST_PAN: f64 = 0.8;
+
+fn heard_from(me: Vec2, at: Vec2) -> bridge_voice::devices::Place {
+    let (dx, dz) = (at.x - me.x, at.z - me.z);
+    let far = dx.hypot(dz);
+    let gain = if far >= OUT_OF_EARSHOT {
+        0.0
+    } else {
+        NEAR / far.max(NEAR)
+    };
+    // The camera looks towards -z: what is right in the picture is heard on the right. Close by
+    // there is no side, or stepping past somebody would throw their voice across.
+    let pan = dx / far.max(NEAR) * MOST_PAN;
+    bridge_voice::devices::Place {
+        gain: gain as f32,
+        pan: pan as f32,
+    }
+}
+
 /// Sent to the server as `world:<name>`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum WorldCommand {
@@ -732,6 +758,15 @@ impl WorldUi {
             })
             .collect();
         world::scene(self.position(), &people)
+    }
+
+    /// Everybody else here. Who is only in the voice room is not in it, and is heard as always.
+    pub fn voices(&self) -> Voices {
+        let me = self.position();
+        let others = self.people.iter().filter(|(id, _)| **id != self.me);
+        others
+            .map(|(id, p)| (id.clone(), heard_from(me, Vec2::new(p.pose.x, p.pose.z))))
+            .collect()
     }
 
     /// Names and where their owners' heads are, for the labels over the picture.

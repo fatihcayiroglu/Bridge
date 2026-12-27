@@ -29,7 +29,7 @@ use crate::{
     state::AppState,
     ui::ClientView,
     world::{
-        AvatarState, Reason, WorldCommand, WorldNotice,
+        AvatarState, Reason, Voices, WorldCommand, WorldNotice,
         controls::{Ask, Controls, Does, words},
         game::{GameUi, Phase, Press},
         look_from_json, look_json,
@@ -70,6 +70,8 @@ pub enum Act {
     Ask(Ask),
     /// All keys and buttons as they were at first.
     Usual,
+    /// People are heard from where they stand, or all alike.
+    Near,
 }
 
 /// One button. `slot` names its focus handle and accessibility node.
@@ -96,7 +98,8 @@ const MAP: usize = RESULTS + 1;
 const PLACES: usize = MAP + 1;
 const CONTROLS: usize = PLACES + District::ALL.len() + PORTALS.len();
 const CHOICE: usize = CONTROLS + 1;
-pub const SLOTS: usize = CHOICE + Ask::COUNT + 1;
+const NEAR: usize = CHOICE + Ask::COUNT + 1;
+pub const SLOTS: usize = NEAR + 1;
 /// The map in pixels, both ways.
 const MAP_SIDE: f32 = 256.;
 /// How many of the ranking are shown.
@@ -239,6 +242,13 @@ pub fn items(l: Locale, state: &AppState) -> Vec<Item> {
             add(PLACES + i, label, Act::Go(at), tone);
         }
     }
+
+    let tone = if state.world_near {
+        Tone::Chosen
+    } else {
+        Tone::Plain
+    };
+    add(NEAR, tx(Msg::WorldNear), Act::Near, tone);
 
     let tone = if world.controls {
         Tone::Chosen
@@ -547,6 +557,8 @@ pub struct WorldView {
     /// Where the avatar is kept between runs.
     look_file: Option<PathBuf>,
     controls_file: Option<PathBuf>,
+    /// Where the voices came from when it was last said.
+    voices: Voices,
 }
 
 impl ClientView {
@@ -660,6 +672,12 @@ impl ClientView {
                 }
                 vec![]
             }
+            Act::Near => {
+                let on = !self.state.world_near;
+                self.state.hear_by_distance(on);
+                self.sync_voices();
+                vec![]
+            }
             Act::Usual => {
                 self.state.world_controls = Controls::default();
                 self.save_controls();
@@ -708,6 +726,7 @@ impl ClientView {
     /// Starts or stops drawing, depending on whether the world is open.
     pub(crate) fn sync_world(&mut self, cx: &mut Context<Self>) {
         if self.state.world.is_none() {
+            self.sync_voices();
             let view = &mut self.world_view;
             view.keys.clear();
             view.pads = None;
@@ -736,6 +755,18 @@ impl ClientView {
         }));
     }
 
+    /// Tells the loudspeaker where everybody is heard from, when that has changed.
+    fn sync_voices(&mut self) {
+        let near = self.state.world.as_ref().filter(|_| self.state.world_near);
+        let voices = near.map(|w| w.voices()).unwrap_or_default();
+        if voices != self.world_view.voices {
+            if let Some(control) = &self.talk_control {
+                control.hear_from(&voices);
+            }
+            self.world_view.voices = voices;
+        }
+    }
+
     fn world_frame(&mut self, now: f64, cx: &mut Context<Self>) {
         let controls = &self.state.world_controls;
         let mut held = controls.held(&self.world_view.keys);
@@ -760,6 +791,10 @@ impl ClientView {
         let before = world.district();
         let step = world.step(now, held);
         let mut changed = world.district() != before;
+        self.sync_voices();
+        let Some(world) = &self.state.world else {
+            return;
+        };
         let view = &mut self.world_view;
         if let Some(renderer) = &mut view.renderer {
             match renderer.frame() {
@@ -1064,8 +1099,9 @@ impl ClientView {
                 .child(row(RESULTS..PLACES))
                 .children(self.world_map(l, cx))
                 .child(row(PLACES..CONTROLS))
+                .child(row(NEAR..SLOTS))
                 .child(row(CONTROLS..CHOICE))
-                .child(row(CHOICE..SLOTS));
+                .child(row(CHOICE..NEAR));
             let open = self.state.world.as_ref();
             let results = results(l, open.and_then(|w| w.results.as_ref()));
             if !results.is_empty() {

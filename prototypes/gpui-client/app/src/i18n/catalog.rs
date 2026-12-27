@@ -279,6 +279,7 @@ pub enum Msg {
     WorldWalkStart,
     WorldWalkActive,
     WorldPad,
+    WorldNear,
     WorldControls,
     WorldControlsUsual,
     WorldKeyFor,
@@ -1956,7 +1957,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 1926] = [
+pub static CATALOG: [Entry; 1927] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -6151,6 +6152,22 @@ pub static CATALOG: [Entry; 1926] = [
             "Controle conectado. Analógico esquerdo ou direcional: andar e mirar",
             "Gamepad verbunden. Linker Stick oder Steuerkreuz: gehen und zielen",
             "Manette connectée. Stick gauche ou croix : marcher et viser",
+        ],
+    ),
+    e(
+        Msg::WorldNear,
+        None,
+        [
+            "Sesleri uzaklığa göre duy",
+            "Hear voices by distance",
+            "Oír las voces según la distancia",
+            "Слышать голоса с учётом расстояния",
+            "距離に応じて声を聞く",
+            "거리에 따라 목소리 듣기",
+            "按距离听到声音",
+            "Ouvir as vozes conforme a distância",
+            "Stimmen nach Entfernung hören",
+            "Entendre les voix selon la distance",
         ],
     ),
     e(

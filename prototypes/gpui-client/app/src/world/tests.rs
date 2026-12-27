@@ -409,3 +409,33 @@ fn a_person_who_stands_still_stays_and_costs_no_drawing() {
     assert_eq!(beats, 2, "well within the server's 30 seconds");
     assert!(scenes[60..].windows(2).all(|w| w[0] == w[1]));
 }
+
+#[test]
+fn voices_come_from_where_people_stand() {
+    // The numbers of `gainForDistance` in proximity-audio.ts.
+    for (far, gain) in [
+        (0.0, 1.0),
+        (2.0, 1.0),
+        (4.0, 0.5),
+        (10.0, 0.2),
+        (39.9, 0.0501),
+        (40.0, 0.0),
+    ] {
+        let place = heard_from(at(0.0, 0.0), at(0.0, -far));
+        assert!(
+            (f64::from(place.gain) - gain).abs() < 1e-3,
+            "{far}: {place:?}"
+        );
+        assert_eq!(place.pan, 0.0, "straight ahead");
+    }
+    let pan = |x, z| heard_from(at(1.0, 0.0), at(x, z)).pan;
+    assert!((pan(11.0, 0.0) - 0.8).abs() < 1e-6 && (pan(-9.0, 0.0) + 0.8).abs() < 1e-6);
+    assert!(pan(1.2, 0.0).abs() < 0.1, "nobody jumps from ear to ear");
+    let ui = world_with(&["bob"], at(4.0, 0.0));
+    let voices = ui.voices();
+    assert_eq!(
+        voices.keys().collect::<Vec<_>>(),
+        ["bob"],
+        "nobody hears themselves"
+    );
+}

@@ -51,7 +51,8 @@ All of it needs `SOCIAL_WORLD_ENABLED=true`, which stays off until the owner acc
 - Detail of the 3D picture is a choice of the appearance (`worldDetail`), shown only where the server has the world. With reduced motion nobody hops or sways.
 - `cargo run --release -p bridge-gpu3d --example measure` compares card and processor. Apple M2: 0.6 ms against 8.1 ms for the world with 16 people at 720x405.
 - The rollback gate of `aa600e1d` was red: 121 points to the table of 120, so 120 cannot be undone alone. Declared in `rollback-classification.json`; the ordered chain is lossless. **Run `verify-migration-rollback.js --ordered` for every new migration.**
-- Open in the world and the games: voice by distance in the world, rooms people furnish, a match that outlives its node. The register has them.
+- Voice by distance in the world (`WorldUi::voices`, `VoiceControls::set_places`): the ring to the speaker holds both ears now; the numbers are those of `proximity-audio.ts`. A choice, off at first, kept in `sound.json`.
+- Open in the world and the games: rooms people furnish, a match that outlives its node. The register has them.
 
 ## Batch of 2026-12-27, sixth (Apple M2): the Appearance settings (directives 43, 44)
 

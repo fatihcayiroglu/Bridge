@@ -421,7 +421,7 @@ struct Fresh {
 pub struct ClientView {
     pub state: AppState,
     commands: UnboundedSender<Command>,
-    talk_control: Option<TalkControl>,
+    pub(crate) talk_control: Option<TalkControl>,
     pub composer: Entity<TextField>,
     pub moderation_target: Entity<TextField>,
     pub moderation_reason: Entity<TextField>,

@@ -2656,6 +2656,30 @@ mod world {
     }
 
     #[gpui::test]
+    fn voices_by_distance_are_a_choice_that_is_kept(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("sound.json");
+        let mut h = setup(cx);
+        h.cx.simulate_resize(gpui::size(gpui::px(1400.), gpui::px(3000.)));
+        h.view
+            .update(h.cx, |v, _| v.state.keep_sound_in(file.clone()));
+        h.enter(false);
+        let near = |h: &mut Harness| h.view.read_with(h.cx, |v, _| v.state.world_near);
+        assert!(
+            !near(&mut h),
+            "nobody goes silent without having asked for it"
+        );
+        h.click("Sesleri uzaklığa göre duy");
+        assert!(near(&mut h));
+        let kept: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        assert_eq!(kept["worldNear"], true);
+        h.click("Sesleri uzaklığa göre duy");
+        assert!(!near(&mut h));
+        assert_eq!(h.world_sent(), [], "it is nobody else's business");
+    }
+
+    #[gpui::test]
     fn everybody_chooses_their_own_keys_and_buttons(cx: &mut TestAppContext) {
         use bridge_gpui_client::world::controls::{Controls, Does};
         use gilrs::Button;

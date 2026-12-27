@@ -479,6 +479,12 @@ impl TalkControl {
         }
     }
 
+    /// Where the people of the world are heard from.
+    pub(crate) fn hear_from(&self, places: &crate::world::Voices) {
+        let places = places.iter().map(|(user, place)| (user.clone(), *place));
+        self.controls.set_places(places.collect());
+    }
+
     pub(crate) fn apply_preferences(&self, prefs: &VoicePrefs, immediate: bool) {
         let Ok(mut state) = self.state.lock() else {
             self.controls.set_talk_key(false);

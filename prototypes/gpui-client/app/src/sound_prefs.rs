@@ -36,6 +36,7 @@ impl AppState {
             Some((user.clone(), percent as u8))
         });
         self.voice_prefs.volumes = volumes.collect();
+        self.world_near = kept["worldNear"] == true;
         self.share_how = crate::media::How::from_kept(&kept["share"]);
         let loudness = LOUDNESS.into_iter().find(|p| kept["soundboard"] == *p);
         self.sound_loudness = loudness.map_or_else(Loudness::default, Loudness);
@@ -44,6 +45,11 @@ impl AppState {
 
     pub fn choose_loudness(&mut self, loudness: Loudness) {
         self.sound_loudness = loudness;
+        self.keep_sound();
+    }
+
+    pub(crate) fn hear_by_distance(&mut self, on: bool) {
+        self.world_near = on;
         self.keep_sound();
     }
 
@@ -68,6 +74,7 @@ impl AppState {
             "pushToTalk": self.voice_prefs.push_to_talk,
             "soundboard": self.sound_loudness.0,
             "people": self.voice_prefs.volumes,
+            "worldNear": self.world_near,
             "share": self.share_how.kept(),
         });
         if let Err(why) = bridge_shell::fsutil::write_atomic(file, kept.to_string().as_bytes()) {
@@ -107,6 +114,7 @@ mod tests {
         s.toggle_mute();
         s.choose_loudness(Loudness(25));
         s.share_like(|how| how.mirror = false);
+        s.hear_by_distance(true);
         s.set_volume_of("ada", 50);
         s.set_volume_of("bob", 150);
         s.set_volume_of("bob", 100);
@@ -117,6 +125,7 @@ mod tests {
         assert!(prefs.push_to_talk && !prefs.muted);
         assert_eq!(sent, [Command::VoicePrefs(prefs.clone())]);
         assert_eq!(later.sound_loudness, Loudness(25));
+        assert!(later.world_near && !AppState::default().world_near);
         assert_eq!((later.volume_of("ada"), later.volume_of("bob")), (50, 100));
         assert_eq!(later.voice_prefs.volumes.len(), 1);
         assert!(!later.share_how.mirror && later.share_how.without_us);
