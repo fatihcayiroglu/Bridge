@@ -489,7 +489,7 @@ impl ClientView {
             .when(i18n::is_rtl(&row.content), |d| d.justify_end())
             .children(parts.into_iter().map(|part| {
                 match part {
-                    Segment::Text(t) => div().min_w_0().child(t),
+                    Segment::Text(t) => styled(&t),
                     Segment::Mention { label, me } => div()
                         .px_0p5()
                         .rounded(px(3.))
@@ -887,6 +887,37 @@ impl ClientView {
         }
         items
     }
+}
+
+/// A run of a message as it was marked: bold, slanted, struck, code, or a block of code.
+fn styled(text: &str) -> gpui::Div {
+    use crate::messaging::markup::{Run, runs};
+    let parts = runs(text).into_iter().map(|run| match run {
+        Run::Text(words, look) => div()
+            .min_w_0()
+            .when(look.bold, |d| d.font_weight(FontWeight::BOLD))
+            .when(look.slanted, |d| d.italic())
+            .when(look.struck, |d| d.line_through())
+            .when(look.underlined, |d| d.underline())
+            .when(look.code, |d| {
+                d.font_family("monospace")
+                    .px_0p5()
+                    .rounded(px(3.))
+                    .bg(theme::rgb(theme::RAISED))
+            })
+            .child(words),
+        Run::Block(code) => div()
+            .w_full()
+            .my_1()
+            .px_2()
+            .py_1()
+            .rounded(kit::corner(kit::ROUND))
+            .bg(theme::rgb(theme::RAISED))
+            .font_family("monospace")
+            .text_size(kit::text(kit::NOTE))
+            .child(code),
+    });
+    div().min_w_0().flex().flex_wrap().children(parts)
 }
 
 #[cfg(test)]

@@ -11,6 +11,7 @@
 
 pub mod inbox;
 pub mod list_plan;
+pub mod markup;
 pub mod mentions;
 pub mod report;
 
