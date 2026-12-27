@@ -1,7 +1,7 @@
 id	section	requirement	state	group	code	tests	note
-D9-01-01	Reaction Roles and Marketplace	Do not remove the Reaction Roles or Marketplace tabs.	unchecked				
-D9-01-02	Reaction Roles and Marketplace	Both features are part of Bridge's approved product scope. Complete their missing server-side functionality instead of removing the interfaces.	unchecked				
-D9-01-03	Reaction Roles and Marketplace	Reaction Roles	unchecked				
+D9-01-01	Reaction Roles and Marketplace	Do not remove the Reaction Roles or Marketplace tabs.	live		client/js/core/server-settings/tabs/AutomationTab.svelte client/js/core/server-settings/tabs/PluginTab.svelte	e2e/tests/server-administration-buttons.spec.ts	both tabs are there and every button of them answers
+D9-01-02	Reaction Roles and Marketplace	Both features are part of Bridge's approved product scope. Complete their missing server-side functionality instead of removing the interfaces.	live		server/routes/reactionRoles.ts server/routes/marketplace.ts	server/tests/pg-integration/reaction-roles.pgtest.ts server/tests/pg-integration/marketplace.pgtest.ts	what is in it: D9-01-04 to 14 and D9-01-16 to 27
+D9-01-03	Reaction Roles and Marketplace	Reaction Roles	live		server/routes/reactionRoles.ts	server/tests/pg-integration/reaction-roles.pgtest.ts	heading of D9-01-04 to 14
 D9-01-04	Reaction Roles and Marketplace / Implement	Persistent reaction-to-role mappings.	live		server/routes/reactionRoles.ts	server/tests/pg-integration/reaction-roles.pgtest.ts prototypes/gpui-client/app/tests/live_messaging.rs	
 D9-01-05	Reaction Roles and Marketplace / Implement	Native and web configuration interfaces.	live		client/js/core/server-settings/tabs/AutomationTab.svelte prototypes/gpui-client/app/src/social/reaction_role_view.rs	client/tests/automation-tab-deep-coverage.test.ts prototypes/gpui-client/app/tests/live_messaging.rs	the web form by unit tests, the native client against a running server
 D9-01-06	Reaction Roles and Marketplace / Implement	Automatic role assignment and removal.	live		server/routes/reactionRoles.ts	server/tests/pg-integration/reaction-roles.pgtest.ts prototypes/gpui-client/app/tests/live_messaging.rs	
@@ -13,7 +13,7 @@ D9-01-11	Reaction Roles and Marketplace / Implement	Rate limiting and abuse prot
 D9-01-12	Reaction Roles and Marketplace / Implement	Audit records.	tested		server/routes/reactionRoles.ts	server/tests/pg-integration/reaction-roles.pgtest.ts	
 D9-01-13	Reaction Roles and Marketplace / Implement	Real PostgreSQL integration tests.	tested		server/routes/reactionRoles.ts	server/tests/pg-integration/reaction-roles.pgtest.ts	
 D9-01-14	Reaction Roles and Marketplace / Implement	Live end-to-end verification.	live		server/routes/reactionRoles.ts	prototypes/gpui-client/app/tests/live_messaging.rs	two native clients against a running server; not walked through in a browser
-D9-01-15	Reaction Roles and Marketplace	Marketplace	unchecked				
+D9-01-15	Reaction Roles and Marketplace	Marketplace	live		server/routes/marketplace.ts	e2e/tests/cross-browser-packages.spec.ts	heading of D9-01-16 to 27
 D9-01-16	Reaction Roles and Marketplace / Complete the existing marketplace foundation	Themes, plugins, bots, games and community templates.	tested	MR-P10-12	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte prototypes/gpui-client/app/src/social/packages.rs	e2e/tests/cross-browser-packages.spec.ts client/tests/marketplace-panels.test.ts server/tests/marketplace-routes.test.ts server/tests/pg-integration/marketplace.pgtest.ts	plugins on the server only by tests, not walked through in a browser
 D9-01-17	Reaction Roles and Marketplace / Complete the existing marketplace foundation	Search, categories and filtering.	live	MR-P10-12	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte prototypes/gpui-client/app/src/social/packages.rs	e2e/tests/cross-browser-packages.spec.ts client/tests/marketplace-panels.test.ts server/tests/marketplace-routes.test.ts server/tests/pg-integration/marketplace.pgtest.ts	
 D9-01-18	Reaction Roles and Marketplace / Complete the existing marketplace foundation	Package metadata and version management.	live	MR-P10-12	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte prototypes/gpui-client/app/src/social/packages.rs	e2e/tests/cross-browser-packages.spec.ts client/tests/marketplace-panels.test.ts server/tests/marketplace-routes.test.ts server/tests/pg-integration/marketplace.pgtest.ts	
@@ -26,97 +26,97 @@ D9-01-24	Reaction Roles and Marketplace / Complete the existing marketplace foun
 D9-01-25	Reaction Roles and Marketplace / Complete the existing marketplace foundation	Malicious package revocation.	live	MR-P10-12	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte prototypes/gpui-client/app/src/social/packages.rs	e2e/tests/cross-browser-packages.spec.ts client/tests/marketplace-panels.test.ts server/tests/marketplace-routes.test.ts server/tests/pg-integration/marketplace.pgtest.ts	
 D9-01-26	Reaction Roles and Marketplace / Complete the existing marketplace foundation	Sandboxed execution where applicable.	tested	MR-P10-12	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte prototypes/gpui-client/app/src/social/packages.rs	e2e/tests/cross-browser-packages.spec.ts client/tests/marketplace-panels.test.ts server/tests/marketplace-routes.test.ts server/tests/pg-integration/marketplace.pgtest.ts	plugins run in a sandbox, off by default; games are not downloaded or started
 D9-01-27	Reaction Roles and Marketplace / Complete the existing marketplace foundation	Native and web integration.	live	MR-P10-12	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte prototypes/gpui-client/app/src/social/packages.rs	e2e/tests/cross-browser-packages.spec.ts client/tests/marketplace-panels.test.ts server/tests/marketplace-routes.test.ts server/tests/pg-integration/marketplace.pgtest.ts	
-D9-01-28	Reaction Roles and Marketplace	Do not activate real payments, paid publishing or external commercial services without owner approval.	unchecked				
-D9-01-29	Reaction Roles and Marketplace	Do not use placeholder endpoints or simulated success responses as completed functionality.	unchecked				
-D9-02-01	Administrator security and role separation	Replace the overly broad administrator permission model with granular role-based access control.	unchecked				
-D9-02-02	Administrator security and role separation / Implement appropriate separation between	Platform owner.	unchecked				
-D9-02-03	Administrator security and role separation / Implement appropriate separation between	Infrastructure administrator.	unchecked				
-D9-02-04	Administrator security and role separation / Implement appropriate separation between	Security administrator.	unchecked				
-D9-02-05	Administrator security and role separation / Implement appropriate separation between	Trust and safety administrator.	unchecked				
-D9-02-06	Administrator security and role separation / Implement appropriate separation between	Moderator.	unchecked				
-D9-02-07	Administrator security and role separation / Implement appropriate separation between	Support operator.	unchecked				
-D9-02-08	Administrator security and role separation / Implement appropriate separation between	Read-only auditor.	unchecked				
-D9-02-09	Administrator security and role separation / Implement appropriate separation between	Custom scoped roles.	unchecked				
-D9-02-10	Administrator security and role separation	Enforce least privilege on the server, not only in the interface.	unchecked				
-D9-02-11	Administrator security and role separation	Require fresh authentication and appropriate step-up verification for sensitive operations, including administrator appointment, permission escalation, account deletion and critical security configuration changes.	unchecked				
-D9-02-12	Administrator security and role separation	Prevent self-escalation, unauthorized delegation and permission bypasses.	unchecked				
-D9-02-13	Administrator security and role separation	Preserve existing E2EE guarantees. Administrators must never gain access to encrypted private content through their administrative roles.	unchecked				
-D9-03-01	Tamper-evident audit records	Extend the existing keyed audit-log chain to community moderation and other relevant security-sensitive operations.	unchecked				
-D9-03-02	Tamper-evident audit records / Complete	Modification detection.	unchecked				
-D9-03-03	Tamper-evident audit records / Complete	Deletion detection.	unchecked				
-D9-03-04	Tamper-evident audit records / Complete	Insertion and reordering detection.	unchecked				
-D9-03-05	Tamper-evident audit records / Complete	External trusted checkpoints for detecting truncation of the newest records.	unchecked				
-D9-03-06	Tamper-evident audit records / Complete	Secure key storage separate from the database.	unchecked				
-D9-03-07	Tamper-evident audit records / Complete	Key rotation.	unchecked				
-D9-03-08	Tamper-evident audit records / Complete	Verification tools.	unchecked				
-D9-03-09	Tamper-evident audit records / Complete	Permission-controlled audit access.	unchecked				
-D9-03-10	Tamper-evident audit records / Complete	Privacy-preserving retention.	unchecked				
-D9-03-11	Tamper-evident audit records / Complete	Backup and recovery verification.	unchecked				
-D9-03-12	Tamper-evident audit records	Clearly document the limitations of tamper-evident logging. Do not claim that a keyed hash chain is tamper-proof.	unchecked				
-D9-03-13	Tamper-evident audit records	Verify the management panel in a running browser using real server responses.	unchecked				
-D9-04-01	Native macOS development	Rust 1.100.1 installation has been approved and completed.	unchecked				
-D9-04-02	Native macOS development	Continue native Rust + GPUI development on this Mac.	unchecked				
-D9-04-03	Native macOS development	You are authorized to install necessary free development dependencies, including CMake and required build tools, from verified official sources.	unchecked				
-D9-04-04	Native macOS development	Do not install unnecessary software, purchase services, weaken operating-system security or overwrite existing user data.	unchecked				
-D9-04-05	Native macOS development / Complete	Native ARM64 compilation.	unchecked				
-D9-04-06	Native macOS development / Complete	Rust core and GPUI tests.	unchecked				
-D9-04-07	Native macOS development / Complete	Real application startup.	unchecked				
-D9-04-08	Native macOS development / Complete	Login and messaging.	unchecked				
-D9-04-09	Native macOS development / Complete	Window rendering and resizing.	unchecked				
-D9-04-10	Native macOS development / Complete	Metal/GPU acceleration verification.	unchecked				
-D9-04-11	Native macOS development / Complete	Display refresh-rate detection.	unchecked				
-D9-04-12	Native macOS development / Complete	Keyboard and mouse interaction.	unchecked				
-D9-04-13	Native macOS development / Complete	macOS Keychain integration.	unchecked				
-D9-04-14	Native macOS development / Complete	E2EE functionality.	unchecked				
-D9-04-15	Native macOS development / Complete	Notifications.	unchecked	MR-6U-08			
-D9-04-16	Native macOS development / Complete	Voice and video functionality.	unchecked				
-D9-04-17	Native macOS development / Complete	Screen sharing with appropriate system permissions.	unchecked				
-D9-04-18	Native macOS development / Complete	File transfers.	unchecked				
-D9-04-19	Native macOS development / Complete	Games and shared game-core verification.	unchecked				
-D9-04-20	Native macOS development / Complete	Appearance Studio.	unchecked				
-D9-04-21	Native macOS development / Complete	Control Center.	unchecked				
-D9-04-22	Native macOS development / Complete	Accessibility and VoiceOver.	unchecked				
-D9-04-23	Native macOS development / Complete	Crash recovery.	unchecked	MR-12-01			
-D9-04-24	Native macOS development / Complete	Native application packaging.	unchecked				
-D9-04-25	Native macOS development / Measure actual performance on this Mac	Cold and warm startup.	unchecked				
-D9-04-26	Native macOS development / Measure actual performance on this Mac	Idle RAM and CPU.	unchecked				
-D9-04-27	Native macOS development / Measure actual performance on this Mac	GPU and VRAM usage where measurable.	unchecked				
-D9-04-28	Native macOS development / Measure actual performance on this Mac	Frame presentation times.	unchecked				
-D9-04-29	Native macOS development / Measure actual performance on this Mac	Display refresh rate.	unchecked				
-D9-04-30	Native macOS development / Measure actual performance on this Mac	Image-heavy conversations.	unchecked				
-D9-04-31	Native macOS development / Measure actual performance on this Mac	Voice and video calls.	unchecked				
-D9-04-32	Native macOS development / Measure actual performance on this Mac	Games.	unchecked				
-D9-04-33	Native macOS development / Measure actual performance on this Mac	Extended usage.	unchecked				
-D9-04-34	Native macOS development / Measure actual performance on this Mac	Battery and thermal behavior where measurable.	unchecked				
-D9-04-35	Native macOS development	Compare against the documented Windows baseline using equivalent workloads and measurement methods.	unchecked				
-D9-04-36	Native macOS development	Preserve our existing targets: below 100 MB idle RAM, below 0.5% idle CPU, below one-second cold startup, efficient frame presentation and adaptive refresh rates up to 480 Hz and beyond where supported.	unchecked				
-D9-04-37	Native macOS development	Do not claim hardware support that has not been verified.	unchecked				
-D9-05-01	Cross-platform correctness	Preserve the ARM64 and x86-64 deterministic game calculations.	unchecked				
-D9-05-02	Cross-platform correctness	Verify that Rust, TypeScript and WebAssembly implementations remain consistent wherever shared deterministic behavior is required.	unchecked				
-D9-05-03	Cross-platform correctness / Investigate remaining platform-specific test failures, including	macOS BSD versus GNU tooling differences.	unchecked				
-D9-05-04	Cross-platform correctness / Investigate remaining platform-specific test failures, including	Linux-specific multi-node tests.	unchecked				
-D9-05-05	Cross-platform correctness / Investigate remaining platform-specific test failures, including	Node.js SQLite typing.	unchecked				
-D9-05-06	Cross-platform correctness / Investigate remaining platform-specific test failures, including	Intermittent group-message failures.	unchecked				
-D9-05-07	Cross-platform correctness / Investigate remaining platform-specific test failures, including	Memory exhaustion during large test suites.	unchecked				
-D9-05-08	Cross-platform correctness	Do not weaken assertions or hide genuine failures.	unchecked				
-D9-05-09	Cross-platform correctness	Distinguish environment limitations from product defects.	unchecked				
-D9-05-10	Cross-platform correctness	Complete missing MinIO and pgvector integration verification using suitable isolated environments.	unchecked				
-D9-06-01	CI and regression verification	Check the latest Quality Gate, Rust/GPUI and Self-host Evidence results.	unchecked				
-D9-06-02	CI and regression verification	Investigate and fix genuine failures.	unchecked				
-D9-06-03	CI and regression verification	The previous full server test suite was not rerun after the final three corrections. Complete comprehensive regression verification at the next appropriate batch checkpoint.	unchecked				
-D9-06-04	CI and regression verification	Maintain existing coverage, security and acceptance thresholds.	unchecked				
-D9-06-05	CI and regression verification	Keep MEDIA-11 open according to the existing owner decision.	unchecked				
-D9-06-06	CI and regression verification	Preserve mediasoup 3.34.0 and continue investigating the remaining audio cost at 150 kbit/s and real-network verification.	unchecked				
-D9-06-07	CI and regression verification	Keep Controller Pass disabled by default until its required physical and independent security verification is complete.	unchecked				
-D9-07-01	Preserve all development instructions	Save the complete 20-section master continuation directive supplied in this conversation into `docs/MASTER-DIRECTIVES.md`, without summarizing away its requirements.	unchecked				
-D9-07-02	Preserve all development instructions	Also preserve this supplementary directive.	unchecked				
-D9-07-03	Preserve all development instructions / Maintain	`docs/MASTER-ROADMAP.md`	unchecked				
-D9-07-04	Preserve all development instructions / Maintain	`docs/MASTER-REQUIREMENTS-MATRIX.md`	unchecked				
-D9-07-05	Preserve all development instructions / Maintain	`docs/MASTER-DIRECTIVES.md`	unchecked				
-D9-07-06	Preserve all development instructions / Maintain	`docs/DEVELOPMENT-HANDOFF.md`	unchecked				
-D9-07-07	Preserve all development instructions	The original seven historical directives are currently unavailable in their complete original form. Preserve this fact explicitly and retain every recoverable requirement from the existing project records.	unchecked				
-D9-07-08	Preserve all development instructions	Do not invent missing historical instructions.	unchecked				
-D9-07-09	Preserve all development instructions	Ensure future development does not depend on Claude's conversation history or the currently unavailable claude-mem plugin.	unchecked				
+D9-01-28	Reaction Roles and Marketplace	Do not activate real payments, paid publishing or external commercial services without owner approval.	rule				
+D9-01-29	Reaction Roles and Marketplace	Do not use placeholder endpoints or simulated success responses as completed functionality.	rule				
+D9-02-01	Administrator security and role separation	Replace the overly broad administrator permission model with granular role-based access control.	live		server/lib/platformRoles.ts server/routes/admin/roles.ts	server/tests/pg-integration/platform-roles.pgtest.ts e2e/tests/administration-roles.spec.ts	web panel; the native client has no administration of the platform
+D9-02-02	Administrator security and role separation / Implement appropriate separation between	Platform owner.	live		server/lib/platformRoles.ts server/routes/admin/roles.ts	server/tests/pg-integration/platform-roles.pgtest.ts e2e/tests/administration-roles.spec.ts	isAdmin is the owner; only an owner makes another, and the last one stays
+D9-02-03	Administrator security and role separation / Implement appropriate separation between	Infrastructure administrator.	tested		server/lib/platformRoles.ts server/routes/admin/roles.ts	server/tests/platform-roles.test.ts server/tests/pg-integration/platform-roles.pgtest.ts	a built-in role
+D9-02-04	Administrator security and role separation / Implement appropriate separation between	Security administrator.	tested		server/lib/platformRoles.ts server/routes/admin/roles.ts	server/tests/platform-roles.test.ts server/tests/pg-integration/platform-roles.pgtest.ts	a built-in role
+D9-02-05	Administrator security and role separation / Implement appropriate separation between	Trust and safety administrator.	tested		server/lib/platformRoles.ts server/routes/admin/roles.ts	server/tests/platform-roles.test.ts server/tests/pg-integration/platform-roles.pgtest.ts	a built-in role
+D9-02-06	Administrator security and role separation / Implement appropriate separation between	Moderator.	tested		server/lib/platformRoles.ts server/routes/admin/roles.ts	server/tests/platform-roles.test.ts server/tests/pg-integration/platform-roles.pgtest.ts	a built-in role
+D9-02-07	Administrator security and role separation / Implement appropriate separation between	Support operator.	tested		server/lib/platformRoles.ts server/routes/admin/roles.ts	server/tests/platform-roles.test.ts server/tests/pg-integration/platform-roles.pgtest.ts	a built-in role
+D9-02-08	Administrator security and role separation / Implement appropriate separation between	Read-only auditor.	live		server/lib/platformRoles.ts server/routes/admin/roles.ts	server/tests/pg-integration/platform-roles.pgtest.ts e2e/tests/administration-roles.spec.ts	the built-in role auditor, given and used in a browser
+D9-02-09	Administrator security and role separation / Implement appropriate separation between	Custom scoped roles.	tested		server/lib/platformRoles.ts server/routes/admin/roles.ts	server/tests/pg-integration/platform-roles.pgtest.ts server/tests/platform-role-repository.test.ts	roles of rights one chooses
+D9-02-10	Administrator security and role separation	Enforce least privilege on the server, not only in the interface.	live		server/lib/adminAuthority.ts	server/tests/pg-integration/platform-roles.pgtest.ts e2e/tests/administration-roles.spec.ts	read from the database for each request
+D9-02-11	Administrator security and role separation	Require fresh authentication and appropriate step-up verification for sensitive operations, including administrator appointment, permission escalation, account deletion and critical security configuration changes.	tested		server/lib/stepUp.ts	server/tests/p7-step-up-route-matrix.test.ts server/tests/pg-integration/platform-roles.pgtest.ts	
+D9-02-12	Administrator security and role separation	Prevent self-escalation, unauthorized delegation and permission bypasses.	tested		server/lib/platformRoles.ts server/routes/admin/roles.ts	server/tests/pg-integration/platform-roles.pgtest.ts server/tests/platform-roles.test.ts	
+D9-02-13	Administrator security and role separation	Preserve existing E2EE guarantees. Administrators must never gain access to encrypted private content through their administrative roles.	tested		server/lib/platformRoles.ts	server/tests/platform-roles.test.ts	there is no right for it and the server has no key; no independent review
+D9-03-01	Tamper-evident audit records	Extend the existing keyed audit-log chain to community moderation and other relevant security-sensitive operations.	live		server/lib/logSeal.ts server/db/repositories/sealedAudit.ts	server/tests/pg-integration/audit-log-seal.pgtest.ts e2e/tests/administration-roles.spec.ts	administration and communities, one chain each
+D9-03-02	Tamper-evident audit records / Complete	Modification detection.	live		server/lib/logSeal.ts server/db/repositories/sealedAudit.ts	server/tests/pg-integration/audit-log-seal.pgtest.ts e2e/tests/administration-roles.spec.ts	a row changed in the database shows in the panel
+D9-03-03	Tamper-evident audit records / Complete	Deletion detection.	tested		server/lib/logSeal.ts server/db/repositories/sealedAudit.ts	server/tests/pg-integration/audit-log-seal.pgtest.ts	
+D9-03-04	Tamper-evident audit records / Complete	Insertion and reordering detection.	tested		server/lib/logSeal.ts server/db/repositories/sealedAudit.ts	server/tests/pg-integration/audit-log-seal.pgtest.ts	
+D9-03-05	Tamper-evident audit records / Complete	External trusted checkpoints for detecting truncation of the newest records.	tested		server/lib/logHeads.ts	server/tests/pg-integration/audit-log-seal.pgtest.ts	AUDIT_LOG_HEADS_FILE; without it a cut end does not show, which the panel says
+D9-03-06	Tamper-evident audit records / Complete	Secure key storage separate from the database.	implemented		server/lib/logSeal.ts		AUDIT_LOG_KEY is in the environment, not the database; without it the key comes from JWT_SECRET; no separate key service
+D9-03-07	Tamper-evident audit records / Complete	Key rotation.	tested		server/lib/logSeal.ts	server/tests/pg-integration/audit-log-seal.pgtest.ts	AUDIT_LOG_PREVIOUS_KEYS
+D9-03-08	Tamper-evident audit records / Complete	Verification tools.	live		server/db/verify-logs.ts server/routes/admin/core.ts	server/tests/pg-integration/audit-log-seal.pgtest.ts e2e/tests/administration-roles.spec.ts	
+D9-03-09	Tamper-evident audit records / Complete	Permission-controlled audit access.	live		server/routes/admin/core.ts	server/tests/pg-integration/audit-log-seal.pgtest.ts e2e/tests/administration-roles.spec.ts	audit.read and audit.verify
+D9-03-10	Tamper-evident audit records / Complete	Privacy-preserving retention.	tested		server/lib/logSeal.ts server/db/repositories/sealedAudit.ts	server/tests/pg-integration/audit-log-seal.pgtest.ts	AUDIT_LOG_RETENTION_DAYS, not set: for good
+D9-03-11	Tamper-evident audit records / Complete	Backup and recovery verification.	tested		server/lib/logSeal.ts server/db/repositories/sealedAudit.ts	server/tests/pg-integration/audit-log-seal.pgtest.ts	a restored copy is verified in the test; no drill with a whole backup since the seals
+D9-03-12	Tamper-evident audit records	Clearly document the limitations of tamper-evident logging. Do not claim that a keyed hash chain is tamper-proof.	implemented		docs/CONFIGURATION.md docs/THREAT_MODEL.md		
+D9-03-13	Tamper-evident audit records	Verify the management panel in a running browser using real server responses.	live		client/js/admin/AdminPanel.svelte	e2e/tests/administration-roles.spec.ts	roles, log and its check, in Chromium with the test server; the other tabs only in unit tests
+D9-04-01	Native macOS development	Rust 1.100.1 installation has been approved and completed.	context				
+D9-04-02	Native macOS development	Continue native Rust + GPUI development on this Mac.	live		prototypes/gpui-client/app/src/main.rs	prototypes/gpui-client/app/tests/live_messaging.rs	Apple M2
+D9-04-03	Native macOS development	You are authorized to install necessary free development dependencies, including CMake and required build tools, from verified official sources.	rule				
+D9-04-04	Native macOS development	Do not install unnecessary software, purchase services, weaken operating-system security or overwrite existing user data.	rule				
+D9-04-05	Native macOS development / Complete	Native ARM64 compilation.	live		prototypes/gpui-client/scripts/macos-vp8.sh	prototypes/gpui-client/app/tests/ui_tests.rs	aarch64-apple-darwin, here and in CI
+D9-04-06	Native macOS development / Complete	Rust core and GPUI tests.	tested		rust/Cargo.toml	prototypes/gpui-client/app/tests/ui_tests.rs rust/bridge-core/tests/robustness.rs	all of rust/ and the client, on an M2
+D9-04-07	Native macOS development / Complete	Real application startup.	live		prototypes/gpui-client/scripts/measure-macos.mjs	prototypes/gpui-client/app/tests/live_sign_in.rs	
+D9-04-08	Native macOS development / Complete	Login and messaging.	live		prototypes/gpui-client/app/src/main.rs	prototypes/gpui-client/app/tests/live_sign_in.rs prototypes/gpui-client/app/tests/live_messaging.rs	
+D9-04-09	Native macOS development / Complete	Window rendering and resizing.	partial		prototypes/gpui-client/app/src/ui.rs	prototypes/gpui-client/app/tests/ui_tests.rs	pictures of the window were looked at; it was resized in tests only
+D9-04-10	Native macOS development / Complete	Metal/GPU acceleration verification.	live		prototypes/gpui-client/scripts/measure-macos.mjs	prototypes/gpui-client/app/tests/ui_tests.rs	drawn with Metal; shaders compiled at the start, as the Metal compiler is not installed here
+D9-04-11	Native macOS development / Complete	Display refresh-rate detection.	partial		prototypes/gpui-spikes/vendor/gpui/src/platform/mac/display_link.rs		follows the display through CVDisplayLink; the rate was not compared with a second source; one display
+D9-04-12	Native macOS development / Complete	Keyboard and mouse interaction.	partial		prototypes/gpui-client/app/src/ui.rs	prototypes/gpui-client/app/tests/ui_tests.rs	made-up keys and mouse in tests; nobody has worked with it by hand on a Mac
+D9-04-13	Native macOS development / Complete	macOS Keychain integration.	live		rust/bridge-core/src/keystore.rs	rust/bridge-core/tests/os_keystore.rs	written, read by a fresh provider and removed in the real keychain of an M2
+D9-04-14	Native macOS development / Complete	E2EE functionality.	live		rust/bridge-e2ee/src/lib.rs	prototypes/gpui-client/app/tests/live_sealed.rs rust/bridge-e2ee/tests/conversations.rs	two clients on one Mac; no independent review
+D9-04-15	Native macOS development / Complete	Notifications.	partial	MR-6U-08	prototypes/gpui-client/shell/src/notify.rs		never seen on a Mac
+D9-04-16	Native macOS development / Complete	Voice and video functionality.	partial		prototypes/gpui-client/bridge-voice/src/video/macos.rs		pictures through the lab SFU between two clients; real speakers, microphones and people not
+D9-04-17	Native macOS development / Complete	Screen sharing with appropriate system permissions.	live		prototypes/gpui-client/bridge-voice/src/video/macos.rs	prototypes/gpui-client/bridge-voice/examples/macos_capture_probe.rs	screen, window and camera with the permission of the system; one display
+D9-04-18	Native macOS development / Complete	File transfers.	live		prototypes/gpui-client/app/src/main.rs	prototypes/gpui-client/app/tests/live_messaging.rs	
+D9-04-19	Native macOS development / Complete	Games and shared game-core verification.	tested		rust/bridge-game-core/src/lib.rs	rust/bridge-game-core/tests/parity.rs	rules on ARM; the games were not played on a Mac
+D9-04-20	Native macOS development / Complete	Appearance Studio.	tested		prototypes/gpui-client/app/src/ui/center.rs	prototypes/gpui-client/app/tests/ui_tests.rs	not worked through by hand on a Mac
+D9-04-21	Native macOS development / Complete	Control Center.	tested		prototypes/gpui-client/app/src/ui/center.rs	prototypes/gpui-client/app/tests/ui_tests.rs	not worked through by hand on a Mac
+D9-04-22	Native macOS development / Complete	Accessibility and VoiceOver.	partial		prototypes/gpui-client/app/src/ui.rs	prototypes/gpui-client/app/tests/ui_tests.rs	names and roles in tests; VoiceOver was not tried by a person
+D9-04-23	Native macOS development / Complete	Crash recovery.	tested	MR-12-01	prototypes/gpui-client/app/src/drafts.rs	prototypes/gpui-client/app/tests/outbox_kill.rs prototypes/gpui-client/app/tests/durable_drafts.rs	ended by force; no real loss of power
+D9-04-24	Native macOS development / Complete	Native application packaging.	live		prototypes/gpui-client/shell/packaging/macos/bundle.sh	prototypes/gpui-client/app/tests/ui_tests.rs	Bridge.app installed its version and started; not signed, not notarised (certificates: owner)
+D9-04-25	Native macOS development / Measure actual performance on this Mac	Cold and warm startup.	partial		docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md		warm 190 to 235 ms; the start nearest to a cold one 1.9 s on a busy computer; a cold start needs a restart
+D9-04-26	Native macOS development / Measure actual performance on this Mac	Idle RAM and CPU.	live		docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md	prototypes/gpui-client/scripts/measure-macos.mjs	45 to 65 MB, 0.10 to 0.13 % of one core at rest
+D9-04-27	Native macOS development / Measure actual performance on this Mac	GPU and VRAM usage where measurable.	partial		docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md		memory of the graphics from footprint; the load of the graphics chip is not measured
+D9-04-28	Native macOS development / Measure actual performance on this Mac	Frame presentation times.	partial		docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md		coding and turning pictures into colours were measured on the M2; pictures on the screen during use were not
+D9-04-29	Native macOS development / Measure actual performance on this Mac	Display refresh rate.	partial		prototypes/gpui-spikes/vendor/gpui/src/platform/mac/display_link.rs		follows the display through CVDisplayLink; the rate was not compared with a second source; one display
+D9-04-30	Native macOS development / Measure actual performance on this Mac	Image-heavy conversations.	partial		docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md		coding and turning pictures into colours were measured on the M2; pictures on the screen during use were not
+D9-04-31	Native macOS development / Measure actual performance on this Mac	Voice and video calls.	partial		docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md		coding and turning pictures into colours were measured on the M2; pictures on the screen during use were not
+D9-04-32	Native macOS development / Measure actual performance on this Mac	Games.	none				not measured on a Mac
+D9-04-33	Native macOS development / Measure actual performance on this Mac	Extended usage.	none				not measured on a Mac
+D9-04-34	Native macOS development / Measure actual performance on this Mac	Battery and thermal behavior where measurable.	partial		prototypes/gpui-client/app/src/ui/vitals.rs		the Control Center shows the heat; no measurement of battery or heat during use
+D9-04-35	Native macOS development	Compare against the documented Windows baseline using equivalent workloads and measurement methods.	partial		docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md		start, memory and rest beside the Windows laptop; scrolling, calls and pictures only on Windows or Linux
+D9-04-36	Native macOS development	Preserve our existing targets: below 100 MB idle RAM, below 0.5% idle CPU, below one-second cold startup, efficient frame presentation and adaptive refresh rates up to 480 Hz and beyond where supported.	partial		docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md		memory and processor at rest are met on Windows and macOS; cold start, frames and high rates are not shown
+D9-04-37	Native macOS development	Do not claim hardware support that has not been verified.	rule				
+D9-05-01	Cross-platform correctness	Preserve the ARM64 and x86-64 deterministic game calculations.	tested		rust/bridge-game-core/src/lib.rs	rust/bridge-game-core/tests/parity.rs	same vectors on ARM64 (M2) and x86-64 (CI)
+D9-05-02	Cross-platform correctness	Verify that Rust, TypeScript and WebAssembly implementations remain consistent wherever shared deterministic behavior is required.	tested		rust/bridge-game-core/src/lib.rs rust/bridge-game-wasm/src/lib.rs	rust/bridge-game-core/tests/parity.rs rust/bridge-game-wasm/web/scenes.test.mjs	WebAssembly in CI
+D9-05-03	Cross-platform correctness / Investigate remaining platform-specific test failures, including	macOS BSD versus GNU tooling differences.	partial		scripts/disk/stage-hygiene.cjs		two tests of scripts/disk still need GNU tar
+D9-05-04	Cross-platform correctness / Investigate remaining platform-specific test failures, including	Linux-specific multi-node tests.	live		scripts/multinode/run.mjs	scripts/multinode/scenarios	runs on macOS as well, there without the cases that need more loopback addresses
+D9-05-05	Cross-platform correctness / Investigate remaining platform-specific test failures, including	Node.js SQLite typing.	implemented		server/tsconfig.json		type checks of the server are clean with Node 25 here and with that of CI
+D9-05-06	Cross-platform correctness / Investigate remaining platform-specific test failures, including	Intermittent group-message failures.	partial		server/tests/helpers/loopbackOnly.js		explained by a port another process had, and not seen since; not proven
+D9-05-07	Cross-platform correctness / Investigate remaining platform-specific test failures, including	Memory exhaustion during large test suites.	implemented		docs/DEVELOPMENT-HANDOFF.md		how to run it with 8 GB is written down; CI runs the whole suite
+D9-05-08	Cross-platform correctness	Do not weaken assertions or hide genuine failures.	rule				
+D9-05-09	Cross-platform correctness	Distinguish environment limitations from product defects.	rule				
+D9-05-10	Cross-platform correctness	Complete missing MinIO and pgvector integration verification using suitable isolated environments.	tested		.github/workflows/quality-gate.yml	server/tests/pg-integration/minio-storage-boundary.pgtest.ts server/tests/pg-integration/pgvector-embedding.pgtest.ts	CI, commit 290e7bde; not on this Mac
+D9-06-01	CI and regression verification	Check the latest Quality Gate, Rust/GPUI and Self-host Evidence results.	rule				
+D9-06-02	CI and regression verification	Investigate and fix genuine failures.	rule				
+D9-06-03	CI and regression verification	The previous full server test suite was not rerun after the final three corrections. Complete comprehensive regression verification at the next appropriate batch checkpoint.	implemented		.github/workflows/quality-gate.yml		the whole server suite was green in CI at 290e7bde
+D9-06-04	CI and regression verification	Maintain existing coverage, security and acceptance thresholds.	rule				
+D9-06-05	CI and regression verification	Keep MEDIA-11 open according to the existing owner decision.	rule				
+D9-06-06	CI and regression verification	Preserve mediasoup 3.34.0 and continue investigating the remaining audio cost at 150 kbit/s and real-network verification.	partial		docs/MEDIASOUP_334_ADOPTION.md		3.34.0 is kept; the sound at 150 kbit/s and real networks are open (MEDIA-11)
+D9-06-07	CI and regression verification	Keep Controller Pass disabled by default until its required physical and independent security verification is complete.	rule				
+D9-07-01	Preserve all development instructions	Save the complete 20-section master continuation directive supplied in this conversation into `docs/MASTER-DIRECTIVES.md`, without summarizing away its requirements.	implemented		docs/MASTER-DIRECTIVES.md		
+D9-07-02	Preserve all development instructions	Also preserve this supplementary directive.	implemented		docs/MASTER-DIRECTIVES.md		
+D9-07-03	Preserve all development instructions / Maintain	`docs/MASTER-ROADMAP.md`	implemented		docs/MASTER-ROADMAP.md		
+D9-07-04	Preserve all development instructions / Maintain	`docs/MASTER-REQUIREMENTS-MATRIX.md`	implemented		docs/MASTER-REQUIREMENTS-MATRIX.md		
+D9-07-05	Preserve all development instructions / Maintain	`docs/MASTER-DIRECTIVES.md`	implemented		docs/MASTER-DIRECTIVES.md		
+D9-07-06	Preserve all development instructions / Maintain	`docs/DEVELOPMENT-HANDOFF.md`	implemented		docs/DEVELOPMENT-HANDOFF.md		
+D9-07-07	Preserve all development instructions	The original seven historical directives are currently unavailable in their complete original form. Preserve this fact explicitly and retain every recoverable requirement from the existing project records.	implemented		docs/MASTER-DIRECTIVES.md docs/MASTER-REQUIREMENTS-MATRIX.md		both say that the texts of the directives 1 to 7 are missing
+D9-07-08	Preserve all development instructions	Do not invent missing historical instructions.	rule				
+D9-07-09	Preserve all development instructions	Ensure future development does not depend on Claude's conversation history or the currently unavailable claude-mem plugin.	implemented		docs/DEVELOPMENT-HANDOFF.md		
 D9-08-01	Continuous development	Continue all unfinished requirements from the original P7–P10 scope and the master directive.	rule				
 D9-08-02	Continuous development	Do not limit development to the issues listed in this supplementary instruction.	rule				
 D9-08-03	Continuous development	Do not repeatedly stop to ask whether to implement already approved features. Continue authorized work independently.	rule				
@@ -133,187 +133,187 @@ D10-01-04	Purpose	Do not interpret roadmap summarization as permission to remove
 D10-01-05	Purpose	Continue current implementation without restarting completed work.	rule				
 D10-01-06	Purpose	Repository: https://github.com/fatihcayiroglu/Bridge	rule				
 D10-01-07	Purpose	Active branch: `feat/p7-p10-continuation`	rule				
-D10-02-01	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Original P7, P8, P9 and P10 specifications.	unchecked				
-D10-02-02	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Original 26 requirements and 28 expanded requirement areas.	unchecked				
-D10-02-03	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Master Development Directive.	unchecked				
-D10-02-04	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Production-Grade Native UI/UX Redesign.	unchecked				
-D10-02-05	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Appearance Studio Directive.	unchecked				
-D10-02-06	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Advanced Differentiation and Ecosystem Expansion Directive.	unchecked				
-D10-02-07	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Modular Architecture, Resilience and Next-Generation Social Experience Directive.	unchecked				
-D10-02-08	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Remaining Security, Reliability and Performance Gaps Directive.	unchecked				
-D10-02-09	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Production Readiness and Product Launch Directive.	unchecked				
-D10-02-10	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	The 20-section Master Development Continuation Directive.	unchecked				
-D10-02-11	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Supplementary macOS Validation and Remaining Implementation Gaps Directive.	unchecked				
-D10-02-12	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	All architecture decision records.	unchecked				
-D10-02-13	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Historical handoff documents.	unchecked				
-D10-02-14	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Owner decision registers.	unchecked				
-D10-02-15	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Acceptance registers.	unchecked				
-D10-02-16	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Previous implementation reports.	unchecked				
-D10-02-17	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Git history and relevant pull requests.	unchecked				
-D10-02-18	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Existing source code, tests and unfinished implementations.	unchecked				
-D10-02-19	Mandatory historical requirements reconciliation / Maintain	`docs/MASTER-DIRECTIVES.md`	unchecked				
-D10-02-20	Mandatory historical requirements reconciliation / Maintain	`docs/MASTER-REQUIREMENTS-MATRIX.md`	unchecked				
-D10-02-21	Mandatory historical requirements reconciliation / Maintain	`docs/MASTER-ROADMAP.md`	unchecked				
-D10-02-22	Mandatory historical requirements reconciliation / Maintain	`docs/DEVELOPMENT-HANDOFF.md`	unchecked				
-D10-02-23	Mandatory historical requirements reconciliation	Assign a permanent identifier to every individual requirement, including subrequirements.	unchecked				
-D10-02-24	Mandatory historical requirements reconciliation / For each requirement record	Original source.	unchecked				
-D10-02-25	Mandatory historical requirements reconciliation / For each requirement record	Exact requirement.	unchecked				
-D10-02-26	Mandatory historical requirements reconciliation / For each requirement record	Implementation status.	unchecked				
-D10-02-27	Mandatory historical requirements reconciliation / For each requirement record	Relevant source files.	unchecked				
-D10-02-28	Mandatory historical requirements reconciliation / For each requirement record	Dependencies.	unchecked				
-D10-02-29	Mandatory historical requirements reconciliation / For each requirement record	Acceptance criteria.	unchecked				
-D10-02-30	Mandatory historical requirements reconciliation / For each requirement record	Test evidence.	unchecked				
-D10-02-31	Mandatory historical requirements reconciliation / For each requirement record	Remaining work.	unchecked				
-D10-02-32	Mandatory historical requirements reconciliation / For each requirement record	External blockers.	unchecked				
-D10-02-33	Mandatory historical requirements reconciliation / For each requirement record	Owner decisions.	unchecked				
-D10-02-34	Mandatory historical requirements reconciliation / For each requirement record	Whether the requirement has been superseded.	unchecked				
-D10-02-35	Mandatory historical requirements reconciliation	Do not silently merge distinct requirements into vague headings.	unchecked				
-D10-02-36	Mandatory historical requirements reconciliation	Do not invent unavailable historical directive texts.	unchecked				
-D10-02-37	Mandatory historical requirements reconciliation	Explicitly identify missing historical information and continue all recoverable work.	unchecked				
-D10-02-38	Mandatory historical requirements reconciliation	The goal is zero lost requirements.	unchecked				
-D10-03-01	Technology and architectural decisions	Always select the best technology using measured evidence.	unchecked	MR-3D MR-3S			
-D10-03-02	Technology and architectural decisions	Evaluate performance, memory usage, security, reliability, maintainability, portability, developer productivity and long-term costs.	unchecked	MR-3D MR-3S			
-D10-03-03	Technology and architectural decisions / Mandatory decisions	Rust + GPUI is the primary native desktop architecture.	unchecked	MR-3D MR-3S			
-D10-03-04	Technology and architectural decisions / Mandatory decisions	No new Electron product features.	unchecked	MR-3D MR-3S			
-D10-03-05	Technology and architectural decisions / Mandatory decisions	Electron remains only a temporary compatibility and rollback implementation.	unchecked	MR-3D MR-3S			
-D10-03-06	Technology and architectural decisions / Mandatory decisions	Remove Electron after verified native parity and acceptance on Windows, Linux and macOS.	unchecked	MR-3D MR-3S			
-D10-03-07	Technology and architectural decisions / Mandatory decisions	Avoid unnecessary WebViews and browser runtimes.	unchecked	MR-3D MR-3S			
-D10-03-08	Technology and architectural decisions / Mandatory decisions	Preserve Node.js/TypeScript server, Svelte web and Capacitor mobile unless evidence justifies a superior replacement.	unchecked	MR-3D MR-3S			
-D10-03-09	Technology and architectural decisions / Mandatory decisions	Prefer shared Rust implementations for performance-sensitive and security-sensitive components where appropriate.	unchecked	MR-3D MR-3S			
-D10-03-10	Technology and architectural decisions / Mandatory decisions	Evaluate wgpu, Rapier, WebAssembly and other technologies through actual benchmarks.	unchecked	MR-3D MR-3S			
-D10-03-11	Technology and architectural decisions / Mandatory decisions	Do not assume GPUI integrations work without verification.	unchecked	MR-3D MR-3S			
-D10-03-12	Technology and architectural decisions / Mandatory decisions	Avoid permanently duplicated game rules.	unchecked	MR-3D MR-3S			
-D10-03-13	Technology and architectural decisions / Mandatory decisions	Preserve deterministic behavior across ARM64, x86-64, Rust, TypeScript and WebAssembly.	unchecked	MR-3D MR-3S			
-D10-03-14	Technology and architectural decisions / Mandatory decisions	Maintain one coherent product architecture.	unchecked	MR-3D MR-3S			
-D10-03-15	Technology and architectural decisions / Mandatory decisions	Avoid unnecessary microservices, repositories and framework migrations.	unchecked	MR-3D MR-3S			
-D10-04-01	Complete P7 — Trust and Social Foundation / Preserve and complete	Local-first architecture.	unchecked	MR-P7			
-D10-04-02	Complete P7 — Trust and Social Foundation / Preserve and complete	Encrypted SQLite storage.	unchecked	MR-P7			
-D10-04-03	Complete P7 — Trust and Social Foundation / Preserve and complete	Offline messaging and synchronization.	unchecked	MR-P7-02			
-D10-04-04	Complete P7 — Trust and Social Foundation / Preserve and complete	Offline communication capabilities within available network constraints.	unchecked	MR-P7			
-D10-04-05	Complete P7 — Trust and Social Foundation / Preserve and complete	CRDT-based collaboration and synchronization.	unchecked	MR-P7			
-D10-04-06	Complete P7 — Trust and Social Foundation / Preserve and complete	Reliable conflict resolution.	unchecked	MR-P7			
-D10-04-07	Complete P7 — Trust and Social Foundation / Preserve and complete	Secure authentication.	unchecked	MR-P7			
-D10-04-08	Complete P7 — Trust and Social Foundation / Preserve and complete	Passkeys.	unchecked	MR-P7			
-D10-04-09	Complete P7 — Trust and Social Foundation / Preserve and complete	Hardware security keys.	unchecked	MR-P7			
-D10-04-10	Complete P7 — Trust and Social Foundation / Preserve and complete	Two-factor authentication.	unchecked	MR-P7			
-D10-04-11	Complete P7 — Trust and Social Foundation / Preserve and complete	Account recovery.	unchecked	MR-P7			
-D10-04-12	Complete P7 — Trust and Social Foundation / Preserve and complete	Trusted devices.	unchecked	MR-P7			
-D10-04-13	Complete P7 — Trust and Social Foundation / Preserve and complete	Individual session management and revocation.	unchecked	MR-P7			
-D10-04-14	Complete P7 — Trust and Social Foundation / Preserve and complete	Risk-adaptive security.	unchecked	MR-P7-08			
-D10-04-15	Complete P7 — Trust and Social Foundation / Preserve and complete	Anti-spam.	unchecked	MR-P7			
-D10-04-16	Complete P7 — Trust and Social Foundation / Preserve and complete	Anti-raid.	unchecked	MR-P7			
-D10-04-17	Complete P7 — Trust and Social Foundation / Preserve and complete	Abuse prevention.	unchecked	MR-P7			
-D10-04-18	Complete P7 — Trust and Social Foundation / Preserve and complete	Privacy-preserving moderation.	unchecked	MR-P7			
-D10-04-19	Complete P7 — Trust and Social Foundation / Preserve and complete	Moderation appeals.	unchecked	MR-P7			
-D10-04-20	Complete P7 — Trust and Social Foundation / Preserve and complete	Metadata minimization.	unchecked	MR-P7-10 MR-10E-14			
-D10-04-21	Complete P7 — Trust and Social Foundation / Preserve and complete	Data portability.	unchecked	MR-P7			
-D10-04-22	Complete P7 — Trust and Social Foundation / Preserve and complete	Account deletion.	unchecked	MR-P7			
-D10-04-23	Complete P7 — Trust and Social Foundation / Preserve and complete	Community portability.	unchecked	MR-P7			
-D10-04-24	Complete P7 — Trust and Social Foundation / Preserve and complete	Secure export and import.	unchecked	MR-P7			
-D10-04-25	Complete P7 — Trust and Social Foundation / Preserve and complete	PostgreSQL scalability.	unchecked	MR-P7-11			
-D10-04-26	Complete P7 — Trust and Social Foundation / Preserve and complete	Data integrity.	unchecked	MR-P7			
-D10-04-27	Complete P7 — Trust and Social Foundation / Preserve and complete	Full privacy and security acceptance.	unchecked	MR-P7			
-D10-05-01	Complete P8 — Next-Generation Communication / Preserve and complete	QUIC and HTTP/3 evaluation.	unchecked	MR-P8			
-D10-05-02	Complete P8 — Next-Generation Communication / Preserve and complete	WebTransport.	unchecked	MR-P8			
-D10-05-03	Complete P8 — Next-Generation Communication / Preserve and complete	Transport abstraction.	unchecked	MR-P8			
-D10-05-04	Complete P8 — Next-Generation Communication / Preserve and complete	Secure transport fallback.	unchecked	MR-P8			
-D10-05-05	Complete P8 — Next-Generation Communication / Preserve and complete	Connection migration.	unchecked	MR-P8			
-D10-05-06	Complete P8 — Next-Generation Communication / Preserve and complete	Network switching.	unchecked	MR-P8			
-D10-05-07	Complete P8 — Next-Generation Communication / Preserve and complete	WebRTC.	unchecked	MR-P8			
-D10-05-08	Complete P8 — Next-Generation Communication / Preserve and complete	ICE, STUN and TURN.	unchecked	MR-P8			
-D10-05-09	Complete P8 — Next-Generation Communication / Preserve and complete	Secure SFU communication.	unchecked	MR-P8			
-D10-05-10	Complete P8 — Next-Generation Communication / Preserve and complete	Voice calls.	unchecked	MR-P8			
-D10-05-11	Complete P8 — Next-Generation Communication / Preserve and complete	Video calls.	unchecked	MR-P8			
-D10-05-12	Complete P8 — Next-Generation Communication / Preserve and complete	Group calls.	unchecked	MR-P8			
-D10-05-13	Complete P8 — Next-Generation Communication / Preserve and complete	Voice channels.	unchecked	MR-P8			
-D10-05-14	Complete P8 — Next-Generation Communication / Preserve and complete	Stage channels.	unchecked	MR-P8			
-D10-05-15	Complete P8 — Next-Generation Communication / Preserve and complete	Screen sharing.	unchecked	MR-P8			
-D10-05-16	Complete P8 — Next-Generation Communication / Preserve and complete	Window capture.	unchecked	MR-P8			
-D10-05-17	Complete P8 — Next-Generation Communication / Preserve and complete	Multi-monitor capture.	unchecked	MR-P8			
-D10-05-18	Complete P8 — Next-Generation Communication / Preserve and complete	Screen-sharing audio.	unchecked	MR-P8-10			
-D10-05-19	Complete P8 — Next-Generation Communication / Preserve and complete	Hardware encoding and decoding.	unchecked	MR-P8-07			
-D10-05-20	Complete P8 — Next-Generation Communication / Preserve and complete	AV1 and VP9.	unchecked	MR-P8			
-D10-05-21	Complete P8 — Next-Generation Communication / Preserve and complete	SVC and simulcast.	unchecked	MR-P8			
-D10-05-22	Complete P8 — Next-Generation Communication / Preserve and complete	Adaptive bitrate.	unchecked	MR-P8			
-D10-05-23	Complete P8 — Next-Generation Communication / Preserve and complete	Adaptive resolution.	unchecked	MR-P8			
-D10-05-24	Complete P8 — Next-Generation Communication / Preserve and complete	Adaptive frame rate.	unchecked	MR-P8			
-D10-05-25	Complete P8 — Next-Generation Communication / Preserve and complete	Congestion control.	unchecked	MR-P8			
-D10-05-26	Complete P8 — Next-Generation Communication / Preserve and complete	Jitter management.	unchecked	MR-P8			
-D10-05-27	Complete P8 — Next-Generation Communication / Preserve and complete	Packet-loss recovery.	unchecked	MR-P8			
-D10-05-28	Complete P8 — Next-Generation Communication / Preserve and complete	Noise suppression.	unchecked	MR-P8			
-D10-05-29	Complete P8 — Next-Generation Communication / Preserve and complete	Echo cancellation.	unchecked	MR-P8			
-D10-05-30	Complete P8 — Next-Generation Communication / Preserve and complete	Microphone and speaker selection.	unchecked	MR-P8			
-D10-05-31	Complete P8 — Next-Generation Communication / Preserve and complete	Push-to-talk.	unchecked	MR-P8			
-D10-05-32	Complete P8 — Next-Generation Communication / Preserve and complete	Voice activity detection.	unchecked	MR-P8			
-D10-05-33	Complete P8 — Next-Generation Communication / Preserve and complete	Voice messages.	unchecked	MR-P8			
-D10-05-34	Complete P8 — Next-Generation Communication / Preserve and complete	Audio waveforms.	unchecked	MR-P8			
-D10-05-35	Complete P8 — Next-Generation Communication / Preserve and complete	Optional transcription.	unchecked	MR-P8			
-D10-05-36	Complete P8 — Next-Generation Communication / Preserve and complete	Live captions.	unchecked	MR-P8			
-D10-05-37	Complete P8 — Next-Generation Communication / Preserve and complete	Positional and proximity voice.	unchecked	MR-P8			
-D10-05-38	Complete P8 — Next-Generation Communication / Preserve and complete	Game SDK.	unchecked	MR-5P-09 MR-15D-04			
-D10-05-39	Complete P8 — Next-Generation Communication / Preserve and complete	Safe game overlays.	unchecked	MR-P8			
-D10-05-40	Complete P8 — Next-Generation Communication / Preserve and complete	Controller Pass.	unchecked	MR-P8			
-D10-05-41	Complete P8 — Next-Generation Communication / Preserve and complete	WASM bot and plugin sandboxing.	unchecked	MR-P8-18			
-D10-05-42	Complete P8 — Next-Generation Communication / Preserve and complete	Secure resumable file transfers.	unchecked	MR-P8-19			
-D10-05-43	Complete P8 — Next-Generation Communication / Preserve and complete	Encrypted P2P file distribution.	unchecked	MR-P8			
-D10-05-44	Complete P8 — Next-Generation Communication / Preserve and complete	Community relay architecture.	unchecked	MR-P8-21			
-D10-05-45	Complete P8 — Next-Generation Communication / Preserve and complete	Matrix interoperability.	unchecked	MR-P8			
-D10-05-46	Complete P8 — Next-Generation Communication / Preserve and complete	IRC interoperability.	unchecked	MR-P8			
-D10-05-47	Complete P8 — Next-Generation Communication / Preserve and complete	Cross-platform communication parity.	unchecked	MR-P8			
-D10-05-48	Complete P8 — Next-Generation Communication	All transport optimizations must preserve security and privacy guarantees.	unchecked	MR-P8			
-D10-06-01	Complete P9 — Global Scale and Reliability / Preserve and complete	Multi-node architecture.	unchecked	MR-P9			
-D10-06-02	Complete P9 — Global Scale and Reliability / Preserve and complete	Multi-region deployment.	unchecked	MR-P9			
-D10-06-03	Complete P9 — Global Scale and Reliability / Preserve and complete	Regional routing.	unchecked	MR-P9			
-D10-06-04	Complete P9 — Global Scale and Reliability / Preserve and complete	Regional failover.	unchecked	MR-14I-08			
-D10-06-05	Complete P9 — Global Scale and Reliability / Preserve and complete	Distributed session management.	unchecked	MR-P9-03			
-D10-06-06	Complete P9 — Global Scale and Reliability / Preserve and complete	Distributed presence.	unchecked	MR-P9			
-D10-06-07	Complete P9 — Global Scale and Reliability / Preserve and complete	Distributed rate limiting.	unchecked	MR-14I-05			
-D10-06-08	Complete P9 — Global Scale and Reliability / Preserve and complete	PostgreSQL optimization.	unchecked	MR-P9			
-D10-06-09	Complete P9 — Global Scale and Reliability / Preserve and complete	Redis optimization.	unchecked	MR-P9			
-D10-06-10	Complete P9 — Global Scale and Reliability / Preserve and complete	Replication.	unchecked	MR-14I-09			
-D10-06-11	Complete P9 — Global Scale and Reliability / Preserve and complete	Partitioning where justified.	unchecked	MR-P9			
-D10-06-12	Complete P9 — Global Scale and Reliability / Preserve and complete	Fenced leases.	unchecked	MR-P9			
-D10-06-13	Complete P9 — Global Scale and Reliability / Preserve and complete	Reliable distributed queues.	unchecked	MR-P9			
-D10-06-14	Complete P9 — Global Scale and Reliability / Preserve and complete	Backpressure.	unchecked	MR-P9			
-D10-06-15	Complete P9 — Global Scale and Reliability / Preserve and complete	Circuit breakers.	unchecked	MR-P9			
-D10-06-16	Complete P9 — Global Scale and Reliability / Preserve and complete	Retry budgets.	unchecked	MR-P9			
-D10-06-17	Complete P9 — Global Scale and Reliability / Preserve and complete	Idempotency.	unchecked	MR-P9			
-D10-06-18	Complete P9 — Global Scale and Reliability / Preserve and complete	Zero-downtime migrations where achievable.	unchecked	MR-P9			
-D10-06-19	Complete P9 — Global Scale and Reliability / Preserve and complete	Backup and recovery.	unchecked	MR-9-18			
-D10-06-20	Complete P9 — Global Scale and Reliability / Preserve and complete	Point-in-time recovery.	unchecked	MR-12-14			
-D10-06-21	Complete P9 — Global Scale and Reliability / Preserve and complete	Disaster recovery.	unchecked	MR-P9			
-D10-06-22	Complete P9 — Global Scale and Reliability / Preserve and complete	Privacy-safe observability.	unchecked	MR-P9-11			
-D10-06-23	Complete P9 — Global Scale and Reliability / Preserve and complete	Capacity planning.	unchecked	MR-P9			
-D10-06-24	Complete P9 — Global Scale and Reliability / Preserve and complete	Realistic load testing.	unchecked	MR-P9			
-D10-06-25	Complete P9 — Global Scale and Reliability / Preserve and complete	Sustained soak testing.	unchecked	MR-P9			
-D10-06-26	Complete P9 — Global Scale and Reliability / Preserve and complete	Cellular network verification.	unchecked	MR-P9			
-D10-06-27	Complete P9 — Global Scale and Reliability / Preserve and complete	Real Android and iOS testing.	unchecked	MR-P9			
-D10-06-28	Complete P9 — Global Scale and Reliability / Preserve and complete	Regional voice and media performance.	unchecked	MR-P9			
-D10-06-29	Complete P9 — Global Scale and Reliability / Preserve and complete	Infrastructure cost modeling.	unchecked	MR-P9			
-D10-06-30	Complete P9 — Global Scale and Reliability / Preserve and complete	Staged scalability from 100 to 1,000,000 users.	unchecked	MR-P9			
-D10-06-31	Complete P9 — Global Scale and Reliability	Do not claim production scalability based only on isolated benchmarks or simulated connections.	unchecked	MR-P9			
-D10-07-01	Complete P10 — Social Ecosystem / Preserve and complete	Community discovery.	unchecked	MR-P10			
-D10-07-02	Complete P10 — Social Ecosystem / Preserve and complete	Event discovery.	unchecked	MR-P10			
-D10-07-03	Complete P10 — Social Ecosystem / Preserve and complete	Explainable recommendations.	unchecked	MR-P10			
-D10-07-04	Complete P10 — Social Ecosystem / Preserve and complete	User-controlled social graph.	unchecked	MR-P10-02			
-D10-07-05	Complete P10 — Social Ecosystem / Preserve and complete	Community Memory.	unchecked	MR-P10-03			
-D10-07-06	Complete P10 — Social Ecosystem / Preserve and complete	Personal and community knowledge.	unchecked	MR-P10			
-D10-07-07	Complete P10 — Social Ecosystem / Preserve and complete	Permission-aware indexing.	unchecked	MR-P10			
-D10-07-08	Complete P10 — Social Ecosystem / Preserve and complete	Optional AI-assisted features.	unchecked	MR-P10-05			
-D10-07-09	Complete P10 — Social Ecosystem / Preserve and complete	Shared playlists.	unchecked	MR-P10			
-D10-07-10	Complete P10 — Social Ecosystem / Preserve and complete	Social listening.	unchecked	MR-P10			
-D10-07-11	Complete P10 — Social Ecosystem / Preserve and complete	Synchronized media experiences.	unchecked	MR-P10			
-D10-07-12	Complete P10 — Social Ecosystem / Preserve and complete	Creator tools.	unchecked	MR-P10-07			
-D10-07-13	Complete P10 — Social Ecosystem / Preserve and complete	Community analytics.	unchecked	MR-P10-08			
-D10-07-14	Complete P10 — Social Ecosystem / Preserve and complete	Moderation transparency.	unchecked	MR-P10			
-D10-07-15	Complete P10 — Social Ecosystem / Preserve and complete	Appeals.	unchecked	MR-P10			
-D10-07-16	Complete P10 — Social Ecosystem / Preserve and complete	Developer APIs.	unchecked	MR-P10			
-D10-07-17	Complete P10 — Social Ecosystem / Preserve and complete	Plugin architecture.	unchecked	MR-P10			
-D10-07-18	Complete P10 — Social Ecosystem / Preserve and complete	Marketplace.	unchecked	MR-P10			
-D10-07-19	Complete P10 — Social Ecosystem / Preserve and complete	Federation.	unchecked	MR-P10			
-D10-07-20	Complete P10 — Social Ecosystem / Preserve and complete	Interoperability.	unchecked	MR-P10			
-D10-07-21	Complete P10 — Social Ecosystem / Preserve and complete	Portability.	unchecked	MR-P10			
-D10-07-22	Complete P10 — Social Ecosystem / Preserve and complete	Privacy-preserving personalization.	unchecked	MR-P10			
+D10-02-01	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Original P7, P8, P9 and P10 specifications.	implemented		docs/p7-p10-offline/REQUIREMENTS-MATRIX-P8-P10.md docs/P7_CLOSURE_REGISTER.md		
+D10-02-02	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Original 26 requirements and 28 expanded requirement areas.	implemented		docs/p7-p10-offline/REQUIREMENTS-MATRIX-P8-P10.md		word for word
+D10-02-03	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Master Development Directive.	blocked		docs/MASTER-DIRECTIVES.md		the original text is not in this repository; what was taken from it is in MASTER-ROADMAP.md; only the owner can add it
+D10-02-04	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Production-Grade Native UI/UX Redesign.	blocked		docs/MASTER-DIRECTIVES.md		the original text is not in this repository; what was taken from it is in MASTER-ROADMAP.md; only the owner can add it
+D10-02-05	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Appearance Studio Directive.	blocked		docs/MASTER-DIRECTIVES.md		the original text is not in this repository; what was taken from it is in MASTER-ROADMAP.md; only the owner can add it
+D10-02-06	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Advanced Differentiation and Ecosystem Expansion Directive.	blocked		docs/MASTER-DIRECTIVES.md		the original text is not in this repository; what was taken from it is in MASTER-ROADMAP.md; only the owner can add it
+D10-02-07	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Modular Architecture, Resilience and Next-Generation Social Experience Directive.	blocked		docs/MASTER-DIRECTIVES.md		the original text is not in this repository; what was taken from it is in MASTER-ROADMAP.md; only the owner can add it
+D10-02-08	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Remaining Security, Reliability and Performance Gaps Directive.	blocked		docs/MASTER-DIRECTIVES.md		the original text is not in this repository; what was taken from it is in MASTER-ROADMAP.md; only the owner can add it
+D10-02-09	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Production Readiness and Product Launch Directive.	blocked		docs/MASTER-DIRECTIVES.md		the original text is not in this repository; what was taken from it is in MASTER-ROADMAP.md; only the owner can add it
+D10-02-10	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	The 20-section Master Development Continuation Directive.	implemented		docs/MASTER-DIRECTIVES.md		
+D10-02-11	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Supplementary macOS Validation and Remaining Implementation Gaps Directive.	implemented		docs/MASTER-DIRECTIVES.md		
+D10-02-12	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	All architecture decision records.	partial		docs/MASTER-REQUIREMENTS-MATRIX.md		read for the rows that name them; not every one was read from end to end
+D10-02-13	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Historical handoff documents.	partial		docs/MASTER-REQUIREMENTS-MATRIX.md		read for the rows that name them; not every one was read from end to end
+D10-02-14	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Owner decision registers.	partial		docs/MASTER-REQUIREMENTS-MATRIX.md		read for the rows that name them; not every one was read from end to end
+D10-02-15	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Acceptance registers.	partial		docs/MASTER-REQUIREMENTS-MATRIX.md		read for the rows that name them; not every one was read from end to end
+D10-02-16	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Previous implementation reports.	partial		docs/MASTER-REQUIREMENTS-MATRIX.md		read for the rows that name them; not every one was read from end to end
+D10-02-17	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Git history and relevant pull requests.	partial		docs/MASTER-REQUIREMENTS-MATRIX.md		read for the rows that name them; not every one was read from end to end
+D10-02-18	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Existing source code, tests and unfinished implementations.	partial		docs/MASTER-REQUIREMENTS-MATRIX.md		read for the rows that name them; not every one was read from end to end
+D10-02-19	Mandatory historical requirements reconciliation / Maintain	`docs/MASTER-DIRECTIVES.md`	implemented		docs/MASTER-DIRECTIVES.md		
+D10-02-20	Mandatory historical requirements reconciliation / Maintain	`docs/MASTER-REQUIREMENTS-MATRIX.md`	implemented		docs/MASTER-REQUIREMENTS-MATRIX.md		
+D10-02-21	Mandatory historical requirements reconciliation / Maintain	`docs/MASTER-ROADMAP.md`	implemented		docs/MASTER-ROADMAP.md		
+D10-02-22	Mandatory historical requirements reconciliation / Maintain	`docs/DEVELOPMENT-HANDOFF.md`	implemented		docs/DEVELOPMENT-HANDOFF.md		
+D10-02-23	Mandatory historical requirements reconciliation	Assign a permanent identifier to every individual requirement, including subrequirements.	implemented		docs/requirements/REGISTER.tsv scripts/requirements-register.js		directives 9 to 39 sentence by sentence; directive 8 by its MR- rows
+D10-02-24	Mandatory historical requirements reconciliation / For each requirement record	Original source.	implemented		docs/requirements/REGISTER.tsv scripts/requirements-register.js		directives 9 to 39 sentence by sentence; directive 8 by its MR- rows
+D10-02-25	Mandatory historical requirements reconciliation / For each requirement record	Exact requirement.	implemented		docs/requirements/REGISTER.tsv scripts/requirements-register.js		directives 9 to 39 sentence by sentence; directive 8 by its MR- rows
+D10-02-26	Mandatory historical requirements reconciliation / For each requirement record	Implementation status.	implemented		docs/requirements/REGISTER.tsv scripts/requirements-register.js		directives 9 to 39 sentence by sentence; directive 8 by its MR- rows
+D10-02-27	Mandatory historical requirements reconciliation / For each requirement record	Relevant source files.	partial		docs/requirements/REGISTER.tsv scripts/requirements-register.js		for the rows that were checked
+D10-02-28	Mandatory historical requirements reconciliation / For each requirement record	Dependencies.	partial		docs/MASTER-REQUIREMENTS-MATRIX.md		kept for each group of rows and not for each row
+D10-02-29	Mandatory historical requirements reconciliation / For each requirement record	Acceptance criteria.	partial		docs/MASTER-REQUIREMENTS-MATRIX.md		kept for each group of rows and not for each row
+D10-02-30	Mandatory historical requirements reconciliation / For each requirement record	Test evidence.	partial		docs/requirements/REGISTER.tsv scripts/requirements-register.js		for the rows that were checked
+D10-02-31	Mandatory historical requirements reconciliation / For each requirement record	Remaining work.	partial		docs/MASTER-REQUIREMENTS-MATRIX.md		kept for each group of rows and not for each row
+D10-02-32	Mandatory historical requirements reconciliation / For each requirement record	External blockers.	partial		docs/MASTER-REQUIREMENTS-MATRIX.md		kept for each group of rows and not for each row
+D10-02-33	Mandatory historical requirements reconciliation / For each requirement record	Owner decisions.	partial		docs/MASTER-REQUIREMENTS-MATRIX.md		kept for each group of rows and not for each row
+D10-02-34	Mandatory historical requirements reconciliation / For each requirement record	Whether the requirement has been superseded.	implemented		docs/requirements/REGISTER.tsv scripts/requirements-register.js		a state of its own
+D10-02-35	Mandatory historical requirements reconciliation	Do not silently merge distinct requirements into vague headings.	rule				
+D10-02-36	Mandatory historical requirements reconciliation	Do not invent unavailable historical directive texts.	rule				
+D10-02-37	Mandatory historical requirements reconciliation	Explicitly identify missing historical information and continue all recoverable work.	rule				
+D10-02-38	Mandatory historical requirements reconciliation	The goal is zero lost requirements.	rule				
+D10-03-01	Technology and architectural decisions	Always select the best technology using measured evidence.	rule	MR-3D MR-3S			
+D10-03-02	Technology and architectural decisions	Evaluate performance, memory usage, security, reliability, maintainability, portability, developer productivity and long-term costs.	partial	MR-3D MR-3S	docs/p7-p10-offline/DESKTOP-ARCHITECTURE-COMPARISON-20261210.md		measured for the desktop; other choices are argued in the ADRs
+D10-03-03	Technology and architectural decisions / Mandatory decisions	Rust + GPUI is the primary native desktop architecture.	implemented	MR-3D MR-3S	docs/ADR-0015-rust-gpui-desktop-target.md		
+D10-03-04	Technology and architectural decisions / Mandatory decisions	No new Electron product features.	rule	MR-3D MR-3S			
+D10-03-05	Technology and architectural decisions / Mandatory decisions	Electron remains only a temporary compatibility and rollback implementation.	rule	MR-3D MR-3S			
+D10-03-06	Technology and architectural decisions / Mandatory decisions	Remove Electron after verified native parity and acceptance on Windows, Linux and macOS.	rule	MR-3D MR-3S			
+D10-03-07	Technology and architectural decisions / Mandatory decisions	Avoid unnecessary WebViews and browser runtimes.	implemented	MR-3D MR-3S	prototypes/gpui-client/app/Cargo.toml		the native client has no WebView
+D10-03-08	Technology and architectural decisions / Mandatory decisions	Preserve Node.js/TypeScript server, Svelte web and Capacitor mobile unless evidence justifies a superior replacement.	rule	MR-3D MR-3S			
+D10-03-09	Technology and architectural decisions / Mandatory decisions	Prefer shared Rust implementations for performance-sensitive and security-sensitive components where appropriate.	live	MR-3D MR-3S	rust/bridge-core/src/lib.rs rust/bridge-net/src/lib.rs rust/bridge-e2ee/src/lib.rs rust/bridge-game-core/src/lib.rs	rust/bridge-core/tests/robustness.rs rust/bridge-game-core/tests/parity.rs	used by the native client; the web client and the server do not use them
+D10-03-10	Technology and architectural decisions / Mandatory decisions	Evaluate wgpu, Rapier, WebAssembly and other technologies through actual benchmarks.	partial	MR-3D MR-3S	rust/bridge-game-wasm/src/lib.rs	rust/bridge-game-wasm/web/scenes.test.mjs	WebAssembly is built and compared; Rapier was not measured
+D10-03-11	Technology and architectural decisions / Mandatory decisions	Do not assume GPUI integrations work without verification.	rule	MR-3D MR-3S			
+D10-03-12	Technology and architectural decisions / Mandatory decisions	Avoid permanently duplicated game rules.	partial	MR-3D MR-3S	rust/bridge-game-core/src/lib.rs	rust/bridge-game-core/tests/parity.rs	the server still runs the rules in TypeScript; the vectors keep both equal
+D10-03-13	Technology and architectural decisions / Mandatory decisions	Preserve deterministic behavior across ARM64, x86-64, Rust, TypeScript and WebAssembly.	tested	MR-3D MR-3S	rust/bridge-game-core/src/lib.rs	rust/bridge-game-core/tests/parity.rs rust/bridge-game-wasm/web/scenes.test.mjs	ARM64 on an M2, x86-64 and WebAssembly in CI
+D10-03-14	Technology and architectural decisions / Mandatory decisions	Maintain one coherent product architecture.	rule	MR-3D MR-3S			
+D10-03-15	Technology and architectural decisions / Mandatory decisions	Avoid unnecessary microservices, repositories and framework migrations.	rule	MR-3D MR-3S			
+D10-04-01	Complete P7 — Trust and Social Foundation / Preserve and complete	Local-first architecture.	live	MR-P7	client/js/core/local-first rust/bridge-core/src/store.rs	e2e/tests/p7-local-first-acceptance.spec.ts prototypes/gpui-client/app/tests/live_outbox.rs	
+D10-04-02	Complete P7 — Trust and Social Foundation / Preserve and complete	Encrypted SQLite storage.	tested	MR-P7	rust/bridge-core/src/sqlite.rs rust/bridge-core/src/crypto.rs	rust/bridge-core/tests/sqlite_interop.rs rust/bridge-core/tests/os_keystore.rs	the web client keeps its encrypted records in IndexedDB
+D10-04-03	Complete P7 — Trust and Social Foundation / Preserve and complete	Offline messaging and synchronization.	live	MR-P7-02	rust/bridge-core/src/outbox.rs client/js/core/outbox-store.ts	e2e/tests/offline-queue.spec.ts e2e/tests/p7-offline-reload.spec.ts prototypes/gpui-client/app/tests/live_outbox.rs	
+D10-04-04	Complete P7 — Trust and Social Foundation / Preserve and complete	Offline communication capabilities within available network constraints.	partial	MR-P7	client/js/core/outbox-store.ts	e2e/tests/offline-queue.spec.ts	messages wait and history can be read; there is nothing between two devices without the server
+D10-04-05	Complete P7 — Trust and Social Foundation / Preserve and complete	CRDT-based collaboration and synchronization.	partial	MR-P7	docs/P7_TRUST_SOCIAL_FOUNDATION.md rust/bridge-core/src/oplog.rs	client/tests/local-first-operation-log.test.ts	a log of operations; CRDTs were left out on purpose (A5) until a case with several writers needs them
+D10-04-06	Complete P7 — Trust and Social Foundation / Preserve and complete	Reliable conflict resolution.	tested	MR-P7	rust/bridge-core/src/opsync.rs client/js/core/local-first	client/tests/local-first-message-operation-sync.test.ts rust/bridge-core/tests/concurrency.rs	
+D10-04-07	Complete P7 — Trust and Social Foundation / Preserve and complete	Secure authentication.	live	MR-P7	server/routes/auth.ts	e2e/tests/auth.spec.ts prototypes/gpui-client/app/tests/live_sign_in.rs	
+D10-04-08	Complete P7 — Trust and Social Foundation / Preserve and complete	Passkeys.	partial	MR-P7	server/routes/webauthn.ts	e2e/tests/webauthn-virtual.spec.ts e2e/tests/passwordless-virtual.spec.ts	web, with a made-up authenticator; the native client has none
+D10-04-09	Complete P7 — Trust and Social Foundation / Preserve and complete	Hardware security keys.	partial	MR-P7	server/routes/webauthn.ts	e2e/tests/webauthn-virtual.spec.ts	no real key was tried
+D10-04-10	Complete P7 — Trust and Social Foundation / Preserve and complete	Two-factor authentication.	live	MR-P7	server/routes/twoFactor.ts	e2e/tests/2fa.spec.ts	
+D10-04-11	Complete P7 — Trust and Social Foundation / Preserve and complete	Account recovery.	tested	MR-P7	server/routes/email.ts server/routes/twoFactor.ts	server/tests/twofactor-backup-codes.test.ts	by a verified address and by backup codes
+D10-04-12	Complete P7 — Trust and Social Foundation / Preserve and complete	Trusted devices.	none	MR-P7			open row of F2 in the roadmap; a session can be ended, but no device is called trusted
+D10-04-13	Complete P7 — Trust and Social Foundation / Preserve and complete	Individual session management and revocation.	live	MR-P7	server/lib/accountSessions.ts	server/tests/pg-integration/account-sessions.pgtest.ts e2e/tests/cross-browser-account.spec.ts	
+D10-04-14	Complete P7 — Trust and Social Foundation / Preserve and complete	Risk-adaptive security.	tested	MR-P7-08	server/lib/stepUp.ts server/lib/loginGuard.ts	server/tests/p7-step-up-moderation-burst.test.ts server/tests/login-limits-http.test.ts	more proof after a burst and after failures; no judgement by place or device
+D10-04-15	Complete P7 — Trust and Social Foundation / Preserve and complete	Anti-spam.	tested	MR-P7	server/lib/security.ts server/lib/automodRuntime.ts	server/tests/automod.test.ts server/tests/socket-rate-limit.test.ts	
+D10-04-16	Complete P7 — Trust and Social Foundation / Preserve and complete	Anti-raid.	tested	MR-P7	server/lib/raidProtection.ts	server/tests/p7-raid-protection.test.ts server/tests/p7-server-membership-raid.test.ts	
+D10-04-17	Complete P7 — Trust and Social Foundation / Preserve and complete	Abuse prevention.	tested	MR-P7	server/lib/abusePolicy.ts	server/tests/p7-abuse-policy.test.ts	
+D10-04-18	Complete P7 — Trust and Social Foundation / Preserve and complete	Privacy-preserving moderation.	tested	MR-P7	server/lib/reportEvidence.ts	server/tests/pg-integration/report-evidence.pgtest.ts server/tests/pg-integration/report-retention.pgtest.ts	
+D10-04-19	Complete P7 — Trust and Social Foundation / Preserve and complete	Moderation appeals.	live	MR-P7	server/lib/moderationAppeal.ts	server/tests/pg-integration/moderation-appeals.pgtest.ts prototypes/gpui-client/app/tests/live_appeals.rs	
+D10-04-20	Complete P7 — Trust and Social Foundation / Preserve and complete	Metadata minimization.	tested	MR-P7-10 MR-10E-14	server/lib/imageMetadata.ts server/lib/routineMediaLog.ts	e2e/tests/image-metadata.spec.ts server/tests/pg-integration/personal-data-privacy.pgtest.ts	pictures, logs and export; the server still sees who writes to whom and when
+D10-04-21	Complete P7 — Trust and Social Foundation / Preserve and complete	Data portability.	tested	MR-P7	server/lib/personalExportPolicy.ts	server/tests/personal-export-coverage.test.ts e2e/tests/privacy-lifecycle.spec.ts	
+D10-04-22	Complete P7 — Trust and Social Foundation / Preserve and complete	Account deletion.	live	MR-P7	server/lib/accountErasure.ts	e2e/tests/account-deletion-journey.spec.ts server/tests/pg-integration/account-erasure.pgtest.ts	
+D10-04-23	Complete P7 — Trust and Social Foundation / Preserve and complete	Community portability.	tested	MR-P7	server/lib/portableCommunity.ts server/lib/portableAtomicMappedApply.ts	server/tests/portable-community-export.test.ts server/tests/pg-integration/p7-atomic-mapped-apply.pgtest.ts	between two real installations of different owners: not tried
+D10-04-24	Complete P7 — Trust and Social Foundation / Preserve and complete	Secure export and import.	tested	MR-P7	server/lib/portableCommunity.ts server/lib/portableAtomicMappedApply.ts	server/tests/portable-community-export.test.ts server/tests/pg-integration/p7-atomic-mapped-apply.pgtest.ts	between two real installations of different owners: not tried
+D10-04-25	Complete P7 — Trust and Social Foundation / Preserve and complete	PostgreSQL scalability.	partial	MR-P7-11	server/db/repositories	server/tests/pg-integration/pagination-scale.pgtest.ts server/tests/pg-integration/keyset-pagination-plan.pgtest.ts	one machine
+D10-04-26	Complete P7 — Trust and Social Foundation / Preserve and complete	Data integrity.	tested	MR-P7	server/db/postgres	server/tests/pg-integration/concurrency.pgtest.ts server/tests/pg-integration/channel-write-barrier.pgtest.ts	
+D10-04-27	Complete P7 — Trust and Social Foundation / Preserve and complete	Full privacy and security acceptance.	owner	MR-P7	docs/P7_CLOSURE_REGISTER.md		owner decisions D1 to D13, M7 to M9 and an independent review
+D10-05-01	Complete P8 — Next-Generation Communication / Preserve and complete	QUIC and HTTP/3 evaluation.	none	MR-P8			no measurement yet that would justify it (P8-01)
+D10-05-02	Complete P8 — Next-Generation Communication / Preserve and complete	WebTransport.	none	MR-P8			P8-01
+D10-05-03	Complete P8 — Next-Generation Communication / Preserve and complete	Transport abstraction.	partial	MR-P8	client/staging/bridge-core/transport/transport-negotiation.ts		the decision only; used by nothing
+D10-05-04	Complete P8 — Next-Generation Communication / Preserve and complete	Secure transport fallback.	partial	MR-P8	client/js/core/SocketManager.svelte	e2e/tests/daily-driver-journey.spec.ts	WebSocket, and long polling behind it; TURN for media
+D10-05-05	Complete P8 — Next-Generation Communication / Preserve and complete	Connection migration.	partial	MR-P8	client/js/core/SocketManager.svelte		connects again and asks for a new way for media; no cellular network here (P8-02)
+D10-05-06	Complete P8 — Next-Generation Communication / Preserve and complete	Network switching.	partial	MR-P8	client/js/core/SocketManager.svelte		connects again and asks for a new way for media; no cellular network here (P8-02)
+D10-05-07	Complete P8 — Next-Generation Communication / Preserve and complete	WebRTC.	live	MR-P8	server/socket/handlers/mediasoup/index.ts prototypes/gpui-client/bridge-voice/src/session.rs	e2e/tests/voice-media.spec.ts prototypes/gpui-client/app/tests/live_calls.rs	
+D10-05-08	Complete P8 — Next-Generation Communication / Preserve and complete	ICE, STUN and TURN.	tested	MR-P8	server/lib/turnConfig.ts	server/tests/turn-config.test.ts e2e/tests/p2p-ice-capture.spec.ts	real networks open
+D10-05-09	Complete P8 — Next-Generation Communication / Preserve and complete	Secure SFU communication.	live	MR-P8	server/socket/handlers/mediasoup/authority.ts	e2e/tests/voice-media.spec.ts	DTLS-SRTP; the media server can hear what passes, which the client says
+D10-05-10	Complete P8 — Next-Generation Communication / Preserve and complete	Voice calls.	live	MR-P8	client/js/core/dm-call prototypes/gpui-client/bridge-voice/src/direct.rs	e2e/tests/dm-call.spec.ts prototypes/gpui-client/app/tests/live_calls.rs	people and real networks open
+D10-05-11	Complete P8 — Next-Generation Communication / Preserve and complete	Video calls.	live	MR-P8	client/js/core/dm-call prototypes/gpui-client/bridge-voice/src/direct.rs	e2e/tests/dm-call.spec.ts prototypes/gpui-client/app/tests/live_calls.rs	people and real networks open
+D10-05-12	Complete P8 — Next-Generation Communication / Preserve and complete	Group calls.	live	MR-P8	server/lib/groupCall.ts	prototypes/gpui-client/app/tests/live_calls.rs	people and real networks open
+D10-05-13	Complete P8 — Next-Generation Communication / Preserve and complete	Voice channels.	live	MR-P8	server/socket/handlers/voice.ts	e2e/tests/voice-media.spec.ts e2e/tests/voice.spec.ts	people and real networks open
+D10-05-14	Complete P8 — Next-Generation Communication / Preserve and complete	Stage channels.	tested	MR-P8	server/socket/handlers/stage.ts	e2e/tests/cross-browser-surfaces.spec.ts prototypes/gpui-client/app/tests/state_tests.rs	not with an audience of people
+D10-05-15	Complete P8 — Next-Generation Communication / Preserve and complete	Screen sharing.	live	MR-P8	client/js/core/VoiceScreenShareController.svelte prototypes/gpui-client/bridge-voice/src/video/macos.rs	client/tests/screen-share-lifecycle.test.ts prototypes/gpui-client/bridge-voice/examples/macos_capture_probe.rs	native capture seen on macOS only
+D10-05-16	Complete P8 — Next-Generation Communication / Preserve and complete	Window capture.	live	MR-P8	client/js/core/VoiceScreenShareController.svelte prototypes/gpui-client/bridge-voice/src/video/macos.rs	client/tests/screen-share-lifecycle.test.ts prototypes/gpui-client/bridge-voice/examples/macos_capture_probe.rs	native capture seen on macOS only
+D10-05-17	Complete P8 — Next-Generation Communication / Preserve and complete	Multi-monitor capture.	partial	MR-P8	prototypes/gpui-client/app/src/ui/share.rs		screens can be chosen; there was never more than one here
+D10-05-18	Complete P8 — Next-Generation Communication / Preserve and complete	Screen-sharing audio.	partial	MR-P8-10	client/js/core/VoiceScreenShareController.svelte	client/tests/screen-share-audio.test.ts	web, where the browser offers it; asked for each time
+D10-05-19	Complete P8 — Next-Generation Communication / Preserve and complete	Hardware encoding and decoding.	partial	MR-P8-07	prototypes/gpui-client/bridge-voice/src/video/mod.rs		VideoToolbox on macOS, measured on an M2; Windows and Linux use the processor
+D10-05-20	Complete P8 — Next-Generation Communication / Preserve and complete	AV1 and VP9.	partial	MR-P8	client/js/core/media/codec-plan.ts	server/tests/sfu-degradation.test.ts	VP8 and H.264 in use; VP9 and AV1 only behind a switch that is off
+D10-05-21	Complete P8 — Next-Generation Communication / Preserve and complete	SVC and simulcast.	partial	MR-P8	server/socket/handlers/mediasoup/encodings.ts	e2e/tests/voice-media.spec.ts	simulcast in use; SVC proven on the media server only
+D10-05-22	Complete P8 — Next-Generation Communication / Preserve and complete	Adaptive bitrate.	tested	MR-P8	server/socket/handlers/mediasoup/config.ts client/js/core/voice/receive-quality.ts	client/tests/receive-quality.test.ts server/tests/sfu-estimate-release.test.ts	lab networks; the sound at 150 kbit/s is open (MEDIA-11)
+D10-05-23	Complete P8 — Next-Generation Communication / Preserve and complete	Adaptive resolution.	tested	MR-P8	server/socket/handlers/mediasoup/config.ts client/js/core/voice/receive-quality.ts	client/tests/receive-quality.test.ts server/tests/sfu-estimate-release.test.ts	lab networks; the sound at 150 kbit/s is open (MEDIA-11)
+D10-05-24	Complete P8 — Next-Generation Communication / Preserve and complete	Adaptive frame rate.	tested	MR-P8	server/socket/handlers/mediasoup/config.ts client/js/core/voice/receive-quality.ts	client/tests/receive-quality.test.ts server/tests/sfu-estimate-release.test.ts	lab networks; the sound at 150 kbit/s is open (MEDIA-11)
+D10-05-25	Complete P8 — Next-Generation Communication / Preserve and complete	Congestion control.	tested	MR-P8	server/socket/handlers/mediasoup/config.ts client/js/core/voice/receive-quality.ts	client/tests/receive-quality.test.ts server/tests/sfu-estimate-release.test.ts	lab networks; the sound at 150 kbit/s is open (MEDIA-11)
+D10-05-26	Complete P8 — Next-Generation Communication / Preserve and complete	Jitter management.	live	MR-P8	prototypes/gpui-client/bridge-voice/src/session.rs	e2e/tests/voice-media.spec.ts	jitter buffer and error correction; measured in the lab
+D10-05-27	Complete P8 — Next-Generation Communication / Preserve and complete	Packet-loss recovery.	live	MR-P8	prototypes/gpui-client/bridge-voice/src/session.rs	e2e/tests/voice-media.spec.ts	jitter buffer and error correction; measured in the lab
+D10-05-28	Complete P8 — Next-Generation Communication / Preserve and complete	Noise suppression.	tested	MR-P8	client/js/core/voice-audio-settings.ts	client/tests/voice-audio-processing.test.ts client/tests/voice-echo-report.test.ts	not heard with real rooms and speakers
+D10-05-29	Complete P8 — Next-Generation Communication / Preserve and complete	Echo cancellation.	tested	MR-P8	client/js/core/voice-audio-settings.ts	client/tests/voice-audio-processing.test.ts client/tests/voice-echo-report.test.ts	not heard with real rooms and speakers
+D10-05-30	Complete P8 — Next-Generation Communication / Preserve and complete	Microphone and speaker selection.	tested	MR-P8	client/js/core/voice-audio-settings.ts prototypes/gpui-client/bridge-voice/src/devices.rs	e2e/tests/media-automation.spec.ts client/tests/voice-audio-settings.test.ts	made-up devices
+D10-05-31	Complete P8 — Next-Generation Communication / Preserve and complete	Push-to-talk.	tested	MR-P8	client/js/core/voice/ptt-settings.ts	e2e/tests/media-automation.spec.ts client/tests/voice-ptt-controller-deep-coverage.test.ts	
+D10-05-32	Complete P8 — Next-Generation Communication / Preserve and complete	Voice activity detection.	tested	MR-P8	client/js/core/voice-activity-detector.ts	client/tests/voice-activity-detector.test.ts	
+D10-05-33	Complete P8 — Next-Generation Communication / Preserve and complete	Voice messages.	live	MR-P8	client/js/core/voice/voice-recorder.ts prototypes/gpui-client/bridge-voice/src/note.rs	server/tests/voiceMessages.test.ts prototypes/gpui-client/app/tests/live_sealed.rs	
+D10-05-34	Complete P8 — Next-Generation Communication / Preserve and complete	Audio waveforms.	tested	MR-P8	server/lib/voiceWaveform.ts client/js/core/voice/voice-waveform.ts	server/tests/voice-waveform.test.ts	
+D10-05-35	Complete P8 — Next-Generation Communication / Preserve and complete	Optional transcription.	tested	MR-P8	client/js/core/voice/transcription	client/tests/local-transcription.test.ts client/tests/transcription-ui.test.ts	on the device, only when asked for, never for direct messages; web
+D10-05-36	Complete P8 — Next-Generation Communication / Preserve and complete	Live captions.	none	MR-P8			open row B6 of the roadmap
+D10-05-37	Complete P8 — Next-Generation Communication / Preserve and complete	Positional and proximity voice.	tested	MR-P8	client/js/core/voice/spatial-voice.ts server/socket/handlers/voice-position.ts	client/tests/proximity-audio.test.ts server/tests/voice-position.test.ts	
+D10-05-38	Complete P8 — Next-Generation Communication / Preserve and complete	Game SDK.	live	MR-5P-09 MR-15D-04	server/lib/gameSdk.ts	server/tests/pg-integration/game-sdk-grants.pgtest.ts server/tests/game-sdk.test.ts	off by default; no game of somebody else
+D10-05-39	Complete P8 — Next-Generation Communication / Preserve and complete	Safe game overlays.	partial	MR-P8	docs/p7-p10-offline/REQUIREMENTS-MATRIX-P8-P10.md		an experiment in Electron, outside the game; none in the native client; the scope waits for the owner
+D10-05-40	Complete P8 — Next-Generation Communication / Preserve and complete	Controller Pass.	live	MR-P8	rust/bridge-controller-pass/src/lib.rs server/socket/handlers/controller-pass.ts	rust/bridge-controller-pass/tests/e2e.rs server/tests/controller-pass-input.test.ts	off by default until people, devices and a reviewer have tried it
+D10-05-41	Complete P8 — Next-Generation Communication / Preserve and complete	WASM bot and plugin sandboxing.	tested	MR-P8-18	server/plugins	server/tests/wasm-plugin-host.test.ts server/tests/wasm-runtime.test.ts	behind BRIDGE_WASM_PLUGINS, off by default
+D10-05-42	Complete P8 — Next-Generation Communication / Preserve and complete	Secure resumable file transfers.	tested	MR-P8-19	server/lib/chunkUploadSession.ts	client/tests/chunk-uploader.test.ts server/tests/chunk-upload-integrity.test.ts server/tests/pg-integration/chunk-upload-quota-redis.pgtest.ts	
+D10-05-43	Complete P8 — Next-Generation Communication / Preserve and complete	Encrypted P2P file distribution.	blocked	MR-P8	docs/p7-p10-offline/REQUIREMENTS-MATRIX-P8-P10.md		needs a reviewed design (D6, N1)
+D10-05-44	Complete P8 — Next-Generation Communication / Preserve and complete	Community relay architecture.	blocked	MR-P8-21	docs/p7-p10-offline/REQUIREMENTS-MATRIX-P8-P10.md		needs a reviewed design (D6, N1)
+D10-05-45	Complete P8 — Next-Generation Communication / Preserve and complete	Matrix interoperability.	partial	MR-P8	server/lib/migrationGatewayExport.ts		an export for the move only; no live bridge (D8)
+D10-05-46	Complete P8 — Next-Generation Communication / Preserve and complete	IRC interoperability.	partial	MR-P8	server/lib/migrationGatewayExport.ts		an export for the move only; no live bridge (D8)
+D10-05-47	Complete P8 — Next-Generation Communication / Preserve and complete	Cross-platform communication parity.	partial	MR-P8	docs/p7-p10-offline/REQUIREMENTS-MATRIX-P8-P10.md		row A4 of the roadmap
+D10-05-48	Complete P8 — Next-Generation Communication	All transport optimizations must preserve security and privacy guarantees.	rule	MR-P8			
+D10-06-01	Complete P9 — Global Scale and Reliability / Preserve and complete	Multi-node architecture.	live	MR-P9	scripts/multinode/run.mjs scripts/multinode/scenarios	server/tests/voice-eviction-cross-node.test.ts	several processes on one machine
+D10-06-02	Complete P9 — Global Scale and Reliability / Preserve and complete	Multi-region deployment.	blocked	MR-P9	docs/p7-p10-offline/REQUIREMENTS-MATRIX-P8-P10.md		needs a second host: owner (N7)
+D10-06-03	Complete P9 — Global Scale and Reliability / Preserve and complete	Regional routing.	tested	MR-P9	server/lib/regionConfig.ts	server/tests/region-config.test.ts	the rules only
+D10-06-04	Complete P9 — Global Scale and Reliability / Preserve and complete	Regional failover.	blocked	MR-14I-08	docs/p7-p10-offline/REQUIREMENTS-MATRIX-P8-P10.md		needs a second host: owner (N7)
+D10-06-05	Complete P9 — Global Scale and Reliability / Preserve and complete	Distributed session management.	live	MR-P9-03	scripts/multinode/scenarios/auth.mjs	server/tests/pg-integration/account-sessions.pgtest.ts	one machine
+D10-06-06	Complete P9 — Global Scale and Reliability / Preserve and complete	Distributed presence.	live	MR-P9	scripts/multinode/scenarios/presence.mjs	server/tests/pg-integration/presence-reaper-redis.pgtest.ts	one machine
+D10-06-07	Complete P9 — Global Scale and Reliability / Preserve and complete	Distributed rate limiting.	live	MR-14I-05	scripts/multinode/scenarios/redis.mjs	server/tests/pg-integration/login-limits-redis.pgtest.ts	one machine
+D10-06-08	Complete P9 — Global Scale and Reliability / Preserve and complete	PostgreSQL optimization.	tested	MR-P9	server/db/migrations_pg	server/tests/pg-integration/keyset-pagination-plan.pgtest.ts server/tests/pg-integration/delete-cascade-fk-index.pgtest.ts	
+D10-06-09	Complete P9 — Global Scale and Reliability / Preserve and complete	Redis optimization.	tested	MR-P9	server/lib/redisAdapter.ts	server/tests/pg-integration/redis-cache-invalidation.pgtest.ts	
+D10-06-10	Complete P9 — Global Scale and Reliability / Preserve and complete	Replication.	none	MR-14I-09			nothing measured asks for it yet; replication needs a second host
+D10-06-11	Complete P9 — Global Scale and Reliability / Preserve and complete	Partitioning where justified.	none	MR-P9			nothing measured asks for it yet; replication needs a second host
+D10-06-12	Complete P9 — Global Scale and Reliability / Preserve and complete	Fenced leases.	live	MR-P9	server/lib/fencedLease.ts server/lib/pgFencing.ts	server/tests/pg-integration/job-fence.pgtest.ts server/tests/pg-integration/job-lease-redis.pgtest.ts	
+D10-06-13	Complete P9 — Global Scale and Reliability / Preserve and complete	Reliable distributed queues.	tested	MR-P9	server/lib/queueDelivery.ts	server/tests/pg-integration/durable-queues.pgtest.ts	
+D10-06-14	Complete P9 — Global Scale and Reliability / Preserve and complete	Backpressure.	tested	MR-P9	server/lib/pushSender.ts	server/tests/push-backpressure.test.ts	
+D10-06-15	Complete P9 — Global Scale and Reliability / Preserve and complete	Circuit breakers.	tested	MR-P9	server/lib/outboundBreaker.ts server/lib/resilience.ts	server/tests/outbound-breaker.test.ts server/tests/resilience.test.ts	
+D10-06-16	Complete P9 — Global Scale and Reliability / Preserve and complete	Retry budgets.	tested	MR-P9	server/lib/outboundBreaker.ts server/lib/resilience.ts	server/tests/outbound-breaker.test.ts server/tests/resilience.test.ts	
+D10-06-17	Complete P9 — Global Scale and Reliability / Preserve and complete	Idempotency.	tested	MR-P9	server/lib/deliveryAck.ts	server/tests/pg-integration/thread-reply-idempotency.pgtest.ts	
+D10-06-18	Complete P9 — Global Scale and Reliability / Preserve and complete	Zero-downtime migrations where achievable.	partial	MR-P9	docs/BACKUP-RESTORE.md		lock, one transaction each and a way back; not tried on data of a real size (P9-04)
+D10-06-19	Complete P9 — Global Scale and Reliability / Preserve and complete	Backup and recovery.	live	MR-9-18	scripts/selfhost/run.mjs docs/BACKUP-RESTORE.md	scripts/backup-tools.test.js	one machine
+D10-06-20	Complete P9 — Global Scale and Reliability / Preserve and complete	Point-in-time recovery.	live	MR-12-14	docs/BACKUP-RESTORE.md	scripts/backup-tools.test.js	off by default, one machine
+D10-06-21	Complete P9 — Global Scale and Reliability / Preserve and complete	Disaster recovery.	partial	MR-P9	docs/BACKUP-RESTORE.md		drills on one machine; another host: owner
+D10-06-22	Complete P9 — Global Scale and Reliability / Preserve and complete	Privacy-safe observability.	tested	MR-P9-11	server/lib/telemetry.ts	server/tests/telemetry-privacy.test.ts	
+D10-06-23	Complete P9 — Global Scale and Reliability / Preserve and complete	Capacity planning.	tested	MR-P9	scripts/cost-model/model.mjs	scripts/cost-model/model.test.mjs	mostly guesses, marked as such
+D10-06-24	Complete P9 — Global Scale and Reliability / Preserve and complete	Realistic load testing.	partial	MR-P9	docs/p7-p10-offline/LOAD-CEILINGS-20261224.md	scripts/multinode/lib/load-ceilings.test.mjs	one and two nodes on one machine
+D10-06-25	Complete P9 — Global Scale and Reliability / Preserve and complete	Sustained soak testing.	none	MR-P9			no long run was made
+D10-06-26	Complete P9 — Global Scale and Reliability / Preserve and complete	Cellular network verification.	blocked	MR-P9	docs/p7-p10-offline/REQUIREMENTS-MATRIX-P8-P10.md		needs devices, networks or places
+D10-06-27	Complete P9 — Global Scale and Reliability / Preserve and complete	Real Android and iOS testing.	partial	MR-P9	docs/P4_MOBILE_NATIVE.md		Android emulator and iOS simulator; no telephone
+D10-06-28	Complete P9 — Global Scale and Reliability / Preserve and complete	Regional voice and media performance.	blocked	MR-P9	docs/p7-p10-offline/REQUIREMENTS-MATRIX-P8-P10.md		needs devices, networks or places
+D10-06-29	Complete P9 — Global Scale and Reliability / Preserve and complete	Infrastructure cost modeling.	tested	MR-P9	scripts/cost-model/model.mjs	scripts/cost-model/model.test.mjs	mostly guesses, marked as such
+D10-06-30	Complete P9 — Global Scale and Reliability / Preserve and complete	Staged scalability from 100 to 1,000,000 users.	partial	MR-P9	scripts/cost-model/model.mjs		calculated; measured only on one machine
+D10-06-31	Complete P9 — Global Scale and Reliability	Do not claim production scalability based only on isolated benchmarks or simulated connections.	rule	MR-P9			
+D10-07-01	Complete P10 — Social Ecosystem / Preserve and complete	Community discovery.	tested	MR-P10	client/js/core/DiscoverPanel.svelte	client/tests/DiscoverPanel.test.ts server/tests/discover-search-filters.test.ts	
+D10-07-02	Complete P10 — Social Ecosystem / Preserve and complete	Event discovery.	partial	MR-P10	client/js/core/ServerEventsPanel.svelte	server/tests/server-events-recurrence.test.ts	inside a community; there is no search over all of them
+D10-07-03	Complete P10 — Social Ecosystem / Preserve and complete	Explainable recommendations.	tested	MR-P10	server/lib/discoveryRanking.ts	server/tests/discovery-ranking.test.ts	weights off by default (N9)
+D10-07-04	Complete P10 — Social Ecosystem / Preserve and complete	User-controlled social graph.	partial	MR-P10-02	client/js/core/FriendSuggestions.svelte	server/tests/pg-integration/friend-suggestions.pgtest.ts	friends and suggestions one asks for; following needs a decision on the scope
+D10-07-05	Complete P10 — Social Ecosystem / Preserve and complete	Community Memory.	none	MR-P10-03			P10-03: consent and keeping first (N6)
+D10-07-06	Complete P10 — Social Ecosystem / Preserve and complete	Personal and community knowledge.	partial	MR-P10	client/js/core/SavedPanel.svelte		saved messages; notes and links are row C7
+D10-07-07	Complete P10 — Social Ecosystem / Preserve and complete	Permission-aware indexing.	tested	MR-P10	server/lib/channelContentAvailability.ts	server/tests/pg-integration/semantic-confidentiality.pgtest.ts server/tests/semantic-channel-visibility.test.ts	
+D10-07-08	Complete P10 — Social Ecosystem / Preserve and complete	Optional AI-assisted features.	partial	MR-P10-05	server/lib/aiServerPolicy.ts	server/tests/pg-integration/server-ai-optout.pgtest.ts	off without a provider
+D10-07-09	Complete P10 — Social Ecosystem / Preserve and complete	Shared playlists.	none	MR-P10			rights of what is played (P10-04)
+D10-07-10	Complete P10 — Social Ecosystem / Preserve and complete	Social listening.	partial	MR-P10	server/lib/listeningProviders.ts	server/tests/listening-activity.test.ts	what one says one listens to; no player
+D10-07-11	Complete P10 — Social Ecosystem / Preserve and complete	Synchronized media experiences.	tested	MR-P10	server/socket/handlers/activities.ts	server/tests/watch-together-sync.test.ts	
+D10-07-12	Complete P10 — Social Ecosystem / Preserve and complete	Creator tools.	none	MR-P10-07			row D3; paying needs the owner
+D10-07-13	Complete P10 — Social Ecosystem / Preserve and complete	Community analytics.	tested	MR-P10-08	server/lib/privacySafeAnalytics.ts	server/tests/pg-integration/community-participation.pgtest.ts	off by default
+D10-07-14	Complete P10 — Social Ecosystem / Preserve and complete	Moderation transparency.	live	MR-P10	server/lib/moderationAppeal.ts	server/tests/pg-integration/moderation-appeals.pgtest.ts prototypes/gpui-client/app/tests/live_appeals.rs	
+D10-07-15	Complete P10 — Social Ecosystem / Preserve and complete	Appeals.	live	MR-P10	server/lib/moderationAppeal.ts	server/tests/pg-integration/moderation-appeals.pgtest.ts prototypes/gpui-client/app/tests/live_appeals.rs	
+D10-07-16	Complete P10 — Social Ecosystem / Preserve and complete	Developer APIs.	tested	MR-P10	server/lib/swagger.ts	server/tests/swagger-behavior-coverage.test.ts	
+D10-07-17	Complete P10 — Social Ecosystem / Preserve and complete	Plugin architecture.	tested	MR-P10	server/plugins	server/tests/wasm-plugin-host.test.ts	WASM off by default
+D10-07-18	Complete P10 — Social Ecosystem / Preserve and complete	Marketplace.	live	MR-P10	server/routes/marketplace.ts	e2e/tests/cross-browser-packages.spec.ts server/tests/pg-integration/marketplace.pgtest.ts	
+D10-07-19	Complete P10 — Social Ecosystem / Preserve and complete	Federation.	tested	MR-P10	server/routes/federation	server/tests/federation-durability.test.ts server/tests/federation-inbox-persistence.test.ts	not with a server of somebody else
+D10-07-20	Complete P10 — Social Ecosystem / Preserve and complete	Interoperability.	partial	MR-P10	server/lib/migrationGatewayExport.ts		as D10-05-45
+D10-07-21	Complete P10 — Social Ecosystem / Preserve and complete	Portability.	tested	MR-P10	server/lib/portableCommunity.ts	server/tests/portable-community-export.test.ts	
+D10-07-22	Complete P10 — Social Ecosystem / Preserve and complete	Privacy-preserving personalization.	partial	MR-P10	client/js/core/FriendSuggestions.svelte	server/tests/pg-integration/friend-suggestions.pgtest.ts	suggestions only, and only when turned on
 D10-08-01	Bridge Core / Complete every existing and approved core feature	Registration and login.	live	MR-5O	server/routes/auth.ts	server/tests/auth.test.ts prototypes/gpui-client/app/tests/live_sign_in.rs	checked: server and its tests; not each client by hand
 D10-08-02	Bridge Core / Complete every existing and approved core feature	Account management.	tested	MR-5O	server/routes/account.ts	server/tests/account-route-behavior.test.ts server/tests/pg-integration/account-erasure.pgtest.ts	checked: server and its tests; not each client by hand
 D10-08-03	Bridge Core / Complete every existing and approved core feature	Friends and contacts.	tested	MR-5O	server/routes/friends.ts	server/tests/friends.test.ts server/tests/pg-integration/friend-request-again.pgtest.ts	checked: server and its tests; not each client by hand

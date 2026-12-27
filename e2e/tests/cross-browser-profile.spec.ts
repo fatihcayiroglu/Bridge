@@ -5,7 +5,7 @@
 // theme, size and in the longest languages.
 
 import { test, expect, type APIRequestContext, type Browser, type Page } from '@playwright/test';
-import { registerFreshUser, loginViaUI, createTestServer } from '../helpers/bridge';
+import { registerFreshUser, loginViaUI, createTestServer, reloadPage } from '../helpers/bridge';
 const AxeBuilder = require('@axe-core/playwright').default;
 
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:3000';
@@ -90,7 +90,7 @@ test('two devices show one name and one presence, also after a reload', async ({
 
     await choice(page, 'offline').click();
     await expect(choice(other, 'offline')).toHaveAttribute('aria-checked', 'true');
-    await page.reload();
+    await reloadPage(page);
     await expect(page.locator('#app')).toBeVisible({ timeout: 25_000 });
     await openProfile(page);
     await expect(choice(page, 'offline')).toHaveAttribute('aria-checked', 'true');
@@ -98,6 +98,9 @@ test('two devices show one name and one presence, also after a reload', async ({
   } finally { await other.context().close(); }
 });
 
+test.describe('without a connection', () => {
+  // In Firefox "offline" ends the connection of the page and not of its service worker, which would save all the same.
+  test.use({ serviceWorkers: 'block' });
 test('saves only what the server takes, and asks before something typed is lost', async ({ page, request }) => {
   test.setTimeout(90_000);
   await signIn(page, await person(request, 'typed'));
@@ -133,6 +136,7 @@ test('saves only what the server takes, and asks before something typed is lost'
     await expect(page.getByTestId('profile-said')).toHaveClass(/ui-note--good/, { timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
   await expect(save(page)).toBeDisabled();
+});
 });
 
 test('the choices of presence work from the keyboard', async ({ page, request }) => {
@@ -191,7 +195,7 @@ test('the page lies well and reads well in every theme, size and in long languag
   for (const language of ['de', 'ru', 'fr', 'ja']) {
     await page.setViewportSize(SIZES[0]!);
     await page.evaluate((to) => localStorage.setItem('bridge_locale', to), language);
-    await page.reload();
+    await reloadPage(page);
     await expect(page.locator('#app')).toBeVisible({ timeout: 25_000 });
     await openProfile(page);
     await choice(page, 'offline').click();

@@ -31,9 +31,21 @@ Node 24.20 (22.19 at least), PostgreSQL 16 or 18, Redis; Rust stable for `rust/`
 `npm ci && npm run build` in `server/`. `npm run build` at the top rewrites three tracked files (`client/index.dist.html`,
 `client/marketplace.dist.html`, `client/sw.js`): do not commit them by accident.
 
-On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`. Known to fail there and not on Linux:
-two tests of `scripts/disk` (need GNU `tar`); five tests need `npm ci` in `electron/`.
+On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`. Five tests need `npm ci` in
+`electron/`; tests that use a second loopback address fail there and pass in CI.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
+
+## Batch of 2026-12-27, third (Apple M2): the browser failures of CI on `290e7bde`, and the register up to D10-07
+
+- **In the product**: the button that closes the search left the window at 320 px, the refresh button of the health tab was
+  squeezed, and a plain `.btn` had the grey of the browser under white text (contrast 1.81) and was cut off.
+- **In the tests**: `profile.spec.ts:80` still expected a long name to be cut, though the server has refused it on purpose since `5ad2ec98`;
+  Playwright's Firefox never finishes `page.reload()` while a socket is open (`reloadPage` in `e2e/helpers/bridge.ts`), its `setOffline` does
+  not reach the service worker, and a sound of 1.5 s was over before it could be muted.
+- **Not explained**: "several people pair at the same time" hung once in Firefox. Its waits now end after 15 s and name the place.
+- New: `administration-roles.spec.ts`, roles of the platform through the browser, the server and the database.
+- Firefox does not start on this Mac: what concerns it is proven only by CI.
+- Register: D9 and D10-02 to D10-07 assessed. Next: D10-08.
 
 ## Batch of 2026-12-27, second (Apple M2): why CI was red, telephones with a notch, questions before removing (directive 38)
 

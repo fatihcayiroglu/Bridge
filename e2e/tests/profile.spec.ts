@@ -85,12 +85,13 @@ test.describe('Profil Yönetimi', () => {
       },
       data: JSON.stringify({ displayName: 'A'.repeat(200) }),
     });
-    // ÜRÜN SÖZLEŞMESİ: aşırı uzun displayName REDDEDİLMEZ, 32 karaktere
-    // KIRPILIR (server/routes/auth.ts: displayName.trim().slice(0, 32)).
-    // Doğrulanan şey sınırın GERÇEKTEN uygulandığıdır.
-    expect(res.status()).toBe(200);
-    const saved = await res.json() as { displayName?: string };
-    expect((saved.displayName ?? '').length).toBeLessThanOrEqual(32);
+    // ÜRÜN SÖZLEŞMESİ: aşırı uzun ad sessizce KIRPILMAZ, nedeni söylenerek
+    // REDDEDİLİR (server/lib/displayName.ts: displayNameProblem) ve kayıtlı ad değişmez.
+    expect(res.status()).toBe(400);
+    expect(await res.json()).toMatchObject({ code: 'DISPLAY_NAME_TOO_LONG', max: 32 });
+    const me = await request.get(`${BASE}/api/me`, { headers: { Authorization: `Bearer ${tokens.alice}` } });
+    expect(me.status()).toBe(200);
+    expect((await me.json() as { displayName?: string }).displayName ?? '').not.toMatch(/^A{32}/);
   });
 
   // ── 3. bio güncelleme ─────────────────────────────────────

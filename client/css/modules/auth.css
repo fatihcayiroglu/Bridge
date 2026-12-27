@@ -58,6 +58,9 @@
 .form-group input:focus, .form-group select:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-glow); }
 .form-group select option { background: var(--bg-3); }
 
+/* A button without a kind of its own must not take the browser's grey (white words on it cannot be read), and one that
+   hides what leaves it would be made narrower than its longest word. No weight: every kind of button goes before it. */
+:where(.btn) { min-width: min-content; background: var(--bg-3); color: var(--text-1); }
 .btn { padding: 11px 20px; border: none; border-radius: var(--r-md); font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer; transition: all 0.2s; }
 .btn:disabled, .btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
 #auth-wait { margin: -8px 0 16px; font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }

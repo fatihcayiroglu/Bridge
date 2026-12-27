@@ -6,7 +6,7 @@
 // With PAIR_SHOTS=<folder> every page is kept as a picture; each code in them was given up before the test went on.
 
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { registerFreshUser, loginViaUI } from '../helpers/bridge';
+import { registerFreshUser, loginViaUI, reloadPage } from '../helpers/bridge';
 import tr from '../../client/js/core/i18n/tr';
 import en from '../../client/js/core/i18n/en';
 import de from '../../client/js/core/i18n/de';
@@ -51,12 +51,17 @@ async function painted(page: Page, x: number, y: number): Promise<number[]> {
 const numbers = (colour: string) => colour.match(/[\d.]+/g)!.slice(0, 3).map(Number);
 const cardColour = (page: Page) => page.locator('.auth-card').evaluate((n) => getComputedStyle(n).backgroundColor);
 /** The sign-in screen's own choice; signed in it is not shown, but it is the same one as in the settings. */
-const choose = (page: Page, id: 'auth-language' | 'auth-theme', value: string) => page.locator(`#${id}`).evaluate((n, v) => { (n as HTMLSelectElement).value = v; n.dispatchEvent(new Event('change', { bubbles: true })); }, value);
+const choose = (page: Page, id: 'auth-language' | 'auth-theme', value: string) => answered(`choosing ${value}`, page.locator(`#${id}`).evaluate((n, v) => { (n as HTMLSelectElement).value = v; n.dispatchEvent(new Event('change', { bubbles: true })); }, value));
+/** What is asked of a page has no end of its own: a page that never answers is said here, and not by the whole test running out of time. */
+function answered<T>(what: string, asked: Promise<T>, ms = 15_000): Promise<T> {
+  let clock: NodeJS.Timeout;
+  return Promise.race([asked, new Promise<never>((_, no) => { clock = setTimeout(() => no(new Error(`no answer in ${ms} ms: ${what}`)), ms); })]).finally(() => clearTimeout(clock));
+}
 /** Every line of the page with the code, in just this language and not a moment later. */
 async function speaks(page: Page, language: string): Promise<void> {
   const texts = TEXTS[language]!;
   await expect(page.locator('#pair-title')).toHaveText(texts.pair_title!);
-  const now = await page.evaluate(() => ['.auth-help', '#pair-left', '#pair-state', '[data-auth-action="recovery-back"]'].map((one) => document.querySelector(`#pair-form ${one}`)!.textContent!));
+  const now = await answered(`the words in ${language}`, page.evaluate(() => ['.auth-help', '#pair-left', '#pair-state', '[data-auth-action="recovery-back"]'].map((one) => document.querySelector(`#pair-form ${one}`)!.textContent!)));
   now[1] = now[1]!.replace(/\d:\d\d/, '{time}');
   expect.soft(now, language).toEqual([texts.pair_help, texts.auth_wait_left, texts.pair_waiting, texts.back]);
 }
@@ -119,7 +124,7 @@ test('a typed code: refused, then allowed; the new device has a session of its o
   expect(b.id).toBe(a.id);
   expect(b.sid).not.toBe(a.sid);
   // It lasts: the renewal cookie is its own as well.
-  await fresh.reload();
+  await reloadPage(fresh);
   await expect(fresh.locator('#app')).toBeVisible({ timeout: 25_000 });
   await old.context().close(); await fresh.context().close();
 });

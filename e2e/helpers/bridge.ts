@@ -412,6 +412,24 @@ async function loginViaUI(
 export { loginViaUI };
 
 /**
+ * Loads the page again, the way a person does. Playwright's Firefox never says that `page.reload()` is done while a
+ * Socket.IO connection is open (measured in cross-browser-journeys.spec.ts), so the page reloads itself and what is
+ * waited for is a new document that has finished loading, in every browser.
+ */
+export async function reloadPage(page: import('@playwright/test').Page, timeout = 30_000): Promise<void> {
+  const mark = `r${Date.now()}${Math.random()}`;
+  await page.evaluate((is) => { (window as unknown as { __before?: string }).__before = is; setTimeout(() => location.reload(), 20); }, mark);
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    await page.waitForTimeout(100);
+    // While the document changes there is nothing to ask; that is not a failure.
+    const ready = await page.evaluate(() => (window as unknown as { __before?: string }).__before === undefined && document.readyState === 'complete').catch(() => false);
+    if (ready) return;
+  }
+  throw new Error(`the page did not load again in ${timeout} ms`);
+}
+
+/**
  * TALEP UZERINE TAZE TEST KULLANICISI.
  *
  * ══════════════════════════════════════════════════════════════════════════

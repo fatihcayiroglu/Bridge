@@ -104,7 +104,7 @@ test('soundboard: add, find, star, play one at a time, and see what was played',
   const upload = page.getByRole('button', { name: T.snd_add_sound!, exact: true });
   await expect(upload).toBeEnabled();
   await upload.click();
-  await page.locator('#sound-file-input').setInputFiles({ name: 'fanfare.wav', mimeType: 'audio/wav', buffer: wav(1500) });
+  await page.locator('#sound-file-input').setInputFiles({ name: 'fanfare.wav', mimeType: 'audio/wav', buffer: wav(4800) });
   await page.locator('#sound-name-input').fill('Fanfare');
   await page.locator('[data-sound-upload-action="upload"]').click();
   await expect.poll(() => names(page)).toContain('Fanfare');

@@ -417,7 +417,8 @@
   padding: 12px 16px; border-bottom: 1px solid var(--bridge-border, #232636);
 }
 .search-input-wrap {
-  flex: 1; display: flex; align-items: center; gap: 8px;
+  /* A search field has a width of its own, which differs from system to system: without this it pushes the close button out. */
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;
   background: var(--bridge-surface2, #232636);
   border-radius: 8px; padding: 6px 12px;
 }
@@ -426,6 +427,7 @@
   color: var(--bridge-text, #fff); font-size: 1rem;
 }
 .search-clear, .search-close, .search-icon {
+  flex: none;
   min-width: 28px; min-height: 28px; background: none; border: none; cursor: pointer; color: var(--bridge-muted, #8a91ad);
   font-size: .9rem;
 }

@@ -8,7 +8,7 @@ import fs from 'fs';
 import path from 'path';
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { AxeBuilder } from '@axe-core/playwright';
-import { registerFreshUser, loginViaUI, createTestServer, createTestChannel, sendApiMessage } from '../helpers/bridge';
+import { registerFreshUser, loginViaUI, createTestServer, createTestChannel, sendApiMessage, reloadPage } from '../helpers/bridge';
 
 const SHOTS = process.env.SURFACES_SHOTS;
 const ONLY = process.env.SURFACES?.split(',');
@@ -167,7 +167,7 @@ LOCALES.forEach((locale, at) => test(`surfaces in ${locale}`, async ({ page, req
       }
       await page.setViewportSize({ width: 1366, height: 768 });
     });
-    await page.reload();
+    await reloadPage(page);
     await expect(page.locator('#app')).toBeVisible({ timeout: 25_000 });
     await page.waitForTimeout(600);
   }
@@ -205,7 +205,7 @@ for (const locale of ['de', 'tr'] as const) test(`zoom, dense screens and the sa
       for (const [width, height, safe] of PHONES) { await look(width, height, 3, safe); await measure(`${width}x${height} phone`, safe); }
       await look(1366, 768, 1);
     });
-    await page.reload();
+    await reloadPage(page);
     await expect(page.locator('#app')).toBeVisible({ timeout: 25_000 });
     await page.waitForTimeout(600);
   }

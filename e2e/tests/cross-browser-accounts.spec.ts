@@ -5,7 +5,7 @@
 // and sizes. With ACCOUNT_SHOTS=<folder> pictures are kept.
 
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { createTestChannel, createTestServer, registerFreshUser, loginViaUI } from '../helpers/bridge';
+import { createTestChannel, createTestServer, registerFreshUser, loginViaUI, reloadPage } from '../helpers/bridge';
 import { closeSockets, joinChannelConfirmed, openSocket } from '../helpers/socket';
 import tr from '../../client/js/core/i18n/tr';
 import en from '../../client/js/core/i18n/en';
@@ -73,7 +73,7 @@ test('a second account, changing there and back, and signing one out', async ({ 
   await shows(page, one.username);
   await signedIn(page);
   // It lasts: the renewal cookie is the one of this account.
-  await page.reload();
+  await reloadPage(page);
   await shows(page, one.username);
   // No script can read any of the sessions, and nothing of them is stored where one could.
   const seen = await page.evaluate(() => document.cookie + JSON.stringify({ ...localStorage }));
@@ -119,7 +119,7 @@ test('a second tab follows, and nothing of one account goes out as the other', a
   await shows(tab, one.username);
   expect((await whose(tab)).id).toBe((await whose(page)).id);
   // Both renew at the same time and stay signed in.
-  await Promise.all([page.reload(), tab.reload()]);
+  await Promise.all([reloadPage(page), reloadPage(tab)]);
   await shows(page, one.username); await shows(tab, one.username);
   expect(crossed).toEqual([]);
   // Signing out in one is signing out in both, of this account only.
@@ -154,7 +154,7 @@ test('nothing of one account is seen, kept readable or received by the other one
   const mark = `sir${Date.now()}`;
   const server = await createTestServer(request, other.token, `Ev ${mark}`);
   const channel = await createTestChannel(request, other.token, server!._id ?? server!.id, `oda-${mark}`);
-  await page.reload();
+  await reloadPage(page);
   await shows(page, other.username);
   await page.locator(`button.server-icon[aria-label="Ev ${mark}"]`).click();
   await page.getByText(`oda-${mark}`).first().click();

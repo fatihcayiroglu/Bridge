@@ -156,7 +156,7 @@
   button { border: 1px solid var(--border, #3f4147); border-radius: 7px; background: var(--bg-secondary, #262830); color: inherit; cursor: pointer; font: inherit; }
   button:focus-visible { outline: 2px solid var(--brand, #55a7e7); outline-offset: 2px; }
   button:disabled { cursor: wait; opacity: .65; }
-  .refresh { min-width: 84px; padding: 8px 11px; font-size: 12px; }
+  .refresh { flex: none; min-width: 84px; padding: 8px 11px; font-size: 12px; }
   .summary { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 12px; border: 1px solid var(--border, #3f4147); border-radius: 9px; background: color-mix(in srgb, var(--bg-secondary, #262830) 78%, transparent); font-size: 12px; }
   .summary > span:last-child { margin-left: auto; color: var(--text-muted, #9ba0aa); }
   .service-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }

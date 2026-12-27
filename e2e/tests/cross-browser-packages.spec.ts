@@ -8,7 +8,7 @@
 import crypto from 'node:crypto';
 import type { APIRequestContext, Browser, Page } from '@playwright/test';
 import { test, expect } from '../helpers/apiTest';
-import { apiRequest, loginViaUI, registerFreshUser } from '../helpers/bridge';
+import { apiRequest, loginViaUI, registerFreshUser, reloadPage } from '../helpers/bridge';
 import tr from '../../client/js/core/i18n/tr';
 import en from '../../client/js/core/i18n/en';
 import de from '../../client/js/core/i18n/de';
@@ -120,7 +120,7 @@ test('a theme: consent, wearing, a reload, and the earlier theme again', async (
   await yes(page, T.mkt_install!);
   await expect.poll(() => ground(page)).toBe('dark #0b1f33');
   await expect(page.locator('.detail .ui-badge')).toHaveText(T.mkt_worn!);
-  await page.reload();
+  await reloadPage(page);
   await expect(page.locator('#app')).toBeVisible({ timeout: 25_000 });
   await expect.poll(() => ground(page)).toBe('dark #0b1f33');
   await market(page);
@@ -293,7 +293,7 @@ test('what staff stopped is taken off, and cannot be had again', async ({ browse
   await yes(page, T.mkt_install!);
   await expect.poll(() => ground(page)).toBe('dark #0b1f33');
   await ok(await apiRequest(request, 'POST', `${BASE}/api/admin/marketplace/packages/${id(`sea-${run()}`)}/revoke`, { reason: 'Stopped by a test' }, shelf.staff), 'revoke');
-  await page.reload();
+  await reloadPage(page);
   await expect(page.locator('#app')).toBeVisible({ timeout: 25_000 });
   await expect.poll(() => ground(page), { timeout: 15_000 }).toBe('light ');
   await market(page);
