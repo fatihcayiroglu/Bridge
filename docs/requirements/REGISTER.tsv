@@ -2839,33 +2839,33 @@ D27-01-03	Login experience	Temporarily disable blocked login actions and automat
 D27-01-04	Login experience	Prevent duplicate login requests and repeated submissions.	tested	MR-13 MR-6U	client/js/core/auth-wait.ts	client/tests/auth-screen.test.ts e2e/tests/cross-browser-account.spec.ts	
 D27-01-05	Login experience	Display clear, localized and accessible error messages.	tested	MR-13 MR-6U	client/js/core/auth-wait.ts	client/tests/auth-screen.test.ts e2e/tests/cross-browser-account.spec.ts	
 D27-01-06	Login experience	Preserve username input without storing passwords insecurely.	tested	MR-13 MR-6U	client/js/core/auth-wait.ts	client/tests/auth-screen.test.ts e2e/tests/cross-browser-account.spec.ts	
-D27-02-01	Authentication security	Audit existing account-based and IP-based rate limiting.	unchecked	MR-13			
+D27-02-01	Authentication security	Audit existing account-based and IP-based rate limiting.	tested	MR-13	server/middleware/rateLimit.ts server/lib/captcha.ts	server/tests/login-limits-http.test.ts server/tests/ratelimit-shared-authority-branches.test.ts	
 D27-02-02	Authentication security	Strengthen protection against brute-force attacks, credential stuffing and distributed login attempts.	tested	MR-13	server/lib/loginGuard.ts	server/tests/login-limits-http.test.ts server/tests/pg-integration/login-limits-redis.pgtest.ts	
 D27-02-03	Authentication security	Prevent account enumeration and deliberate account-lockout abuse.	tested	MR-13	server/lib/loginGuard.ts	server/tests/login-limits-http.test.ts server/tests/pg-integration/login-limits-redis.pgtest.ts	
 D27-02-04	Authentication security	Reset failed-attempt counters after successful authentication only when consistent with the existing risk-adaptive security policy.	tested	MR-13	server/lib/loginGuard.ts	server/tests/login-limits-http.test.ts server/tests/pg-integration/login-limits-redis.pgtest.ts	
 D27-02-05	Authentication security	Verify that passkeys, password recovery and two-factor authentication cannot bypass applicable security controls.	partial	MR-13	server/lib/loginGuard.ts	server/tests/login-limits-http.test.ts server/tests/pg-integration/login-limits-redis.pgtest.ts	passkeys: their own limit only
 D27-02-06	Authentication security	Preserve existing login thresholds unless evidence justifies a stronger policy.	tested	MR-13	server/lib/loginGuard.ts	server/tests/login-limits-http.test.ts server/tests/pg-integration/login-limits-redis.pgtest.ts	
-D27-02-07	Authentication security	Never log passwords, authentication codes, tokens or sensitive credentials.	unchecked	MR-13			
+D27-02-07	Authentication security	Never log passwords, authentication codes, tokens or sensitive credentials.	tested	MR-13	server/lib/redact.ts	server/tests/redact.test.ts server/tests/runtime-secrets.test.ts	Same as D22-07-08.
 D27-03-01	Backend reliability	Ensure distributed rate limiting works consistently across multiple server instances.	tested	MR-13	server/lib/loginGuard.ts	server/tests/login-limits-http.test.ts server/tests/pg-integration/login-limits-redis.pgtest.ts	
 D27-03-02	Backend reliability	Handle Redis outages securely.	tested	MR-13	server/lib/loginGuard.ts	server/tests/login-limits-http.test.ts server/tests/pg-integration/login-limits-redis.pgtest.ts	
 D27-03-03	Backend reliability	Test concurrent requests, expiration boundaries, reconnects and server restarts.	partial	MR-13	server/lib/loginGuard.ts	server/tests/login-limits-http.test.ts server/tests/pg-integration/login-limits-redis.pgtest.ts	server restart not tried
 D27-03-04	Backend reliability	Prevent race conditions and manipulation of countdown timers.	tested	MR-13	server/lib/loginGuard.ts	server/tests/login-limits-http.test.ts server/tests/pg-integration/login-limits-redis.pgtest.ts	
 D27-03-05	Backend reliability	Keep all authentication restrictions authoritative on the server.	tested	MR-13	server/lib/loginGuard.ts	server/tests/login-limits-http.test.ts server/tests/pg-integration/login-limits-redis.pgtest.ts	
-D27-04-01	Testing	Isolate automated authentication tests from production accounts and rate-limit state.	unchecked	MR-13 MR-14R			
-D27-04-02	Testing	Use dedicated test accounts and isolated test infrastructure.	unchecked	MR-13 MR-14R			
+D27-04-01	Testing	Isolate automated authentication tests from production accounts and rate-limit state.	implemented	MR-13 MR-14R	server/tests/setup.js		Server tests run against mockDb or a test database, with their own limit store; no production account is used.
+D27-04-02	Testing	Use dedicated test accounts and isolated test infrastructure.	implemented	MR-13 MR-14R	server/tests/setup.js		Test accounts are made by the tests themselves.
 D27-04-03	Testing	Test legitimate users, blocked attempts, distributed attacks, passkey authentication and successful recovery.	tested	MR-13 MR-14R	server/lib/loginGuard.ts	server/tests/login-limits-http.test.ts server/tests/pg-integration/login-limits-redis.pgtest.ts	
-D27-04-04	Testing	Never disable production security mechanisms to make tests pass.	unchecked	MR-13 MR-14R			
-D27-05-01	Cross-platform consistency	Apply relevant improvements to Rust/GPUI, web, Android and iOS.	unchecked	MR-13 MR-6U			
-D27-05-02	Cross-platform consistency	Verify dark and light themes, translations, keyboard navigation and accessibility.	unchecked	MR-13 MR-6U			
-D27-05-03	Cross-platform consistency	Preserve the existing Bridge visual identity.	unchecked	MR-13 MR-6U			
-D27-05-04	Cross-platform consistency	Keep Electron strictly in maintenance mode.	unchecked	MR-13 MR-6U			
-D27-06-01	Continue development	Audit existing implementations before adding new code.	unchecked	MR-14R			
-D27-06-02	Continue development	Maintain zero compilation errors and Clippy warnings.	unchecked	MR-14R			
-D27-06-03	Continue development	Never weaken tests or security requirements.	unchecked	MR-14R			
-D27-06-04	Continue development	Commit and push verified changes to feat/p7-p10-continuation.	unchecked	MR-14R			
-D27-06-05	Continue development	Update the master requirements matrix and development handoff.	unchecked	MR-14R			
-D27-06-06	Continue development	Preserve all previous directives and architectural decisions.	unchecked	MR-14R			
-D27-06-07	Continue development	After completing these improvements, immediately resume the remaining P7–P10 roadmap autonomously. Do not stop at this milestone or request routine technical approval.	unchecked	MR-14R			
+D27-04-04	Testing	Never disable production security mechanisms to make tests pass.	rule	MR-13 MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D27-05-01	Cross-platform consistency	Apply relevant improvements to Rust/GPUI, web, Android and iOS.	partial	MR-13 MR-6U	docs/acceptance/platform-matrix.json	scripts/acceptance/platform-matrix.test.mjs	See docs/acceptance/PLATFORM-MATRIX.md.
+D27-05-02	Cross-platform consistency	Verify dark and light themes, translations, keyboard navigation and accessibility.	partial	MR-13 MR-6U	prototypes/gpui-client/app/src/ui/sign_in.rs		Not checked in every theme. Same as D23-07-02.
+D27-05-03	Cross-platform consistency	Preserve the existing Bridge visual identity.	rule	MR-13 MR-6U	docs/DEVELOPMENT-HANDOFF.md		
+D27-05-04	Cross-platform consistency	Keep Electron strictly in maintenance mode.	rule	MR-13 MR-6U	docs/DEVELOPMENT-HANDOFF.md		
+D27-06-01	Continue development	Audit existing implementations before adding new code.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D27-06-02	Continue development	Maintain zero compilation errors and Clippy warnings.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D27-06-03	Continue development	Never weaken tests or security requirements.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D27-06-04	Continue development	Commit and push verified changes to feat/p7-p10-continuation.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D27-06-05	Continue development	Update the master requirements matrix and development handoff.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D27-06-06	Continue development	Preserve all previous directives and architectural decisions.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D27-06-07	Continue development	After completing these improvements, immediately resume the remaining P7–P10 roadmap autonomously. Do not stop at this milestone or request routine technical approval.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
 D28-01-01	Advanced authentication and account security / Audit existing implementations and complete missing functionality	Risk-adaptive authentication and suspicious-login detection.	tested	MR-13	server/lib/captcha.ts	server/tests/captcha-security-surface-branches.test.ts server/tests/p7-b3-suspicious-login-log.test.ts	new device or network is told, repeated failures ask for a proof
 D28-01-02	Advanced authentication and account security / Audit existing implementations and complete missing functionality	Detection of compromised sessions and refresh-token reuse.	live	MR-13	server/db/repositories/AuthRepository.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	a renewal token used twice ends the session and warns
 D28-01-03	Advanced authentication and account security / Audit existing implementations and complete missing functionality	Step-up authentication for high-risk operations.	live	MR-13	server/lib/stepUp.ts	server/tests/p7-step-up-route-matrix.test.ts server/tests/p7-step-up-core.test.ts server/tests/p7-step-up-proofs.test.ts	
@@ -2881,90 +2881,90 @@ D28-01-12	Advanced authentication and account security / Audit existing implemen
 D28-01-13	Advanced authentication and account security / Audit existing implementations and complete missing functionality	Security notifications and privacy-preserving activity history.	live	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts	90 days, no addresses
 D28-01-14	Advanced authentication and account security	Do not create parallel authentication systems. Extend the existing architecture.	rule	MR-13	server/routes/auth.ts		
 D28-01-15	Advanced authentication and account security	Never implement custom cryptographic primitives or bypass operating system security protections.	rule	MR-13	server/lib/webauthn-crypto.ts		
-D28-02-01	Complete the Rust/GPUI transition	Close all remaining native desktop feature-parity gaps.	unchecked	MR-3D MR-6U MR-9			
-D28-02-02	Complete the Rust/GPUI transition	Complete native messaging, DMs, groups, threads, forums, attachments, notifications and moderation.	unchecked	MR-3D MR-6U MR-9			
-D28-02-03	Complete the Rust/GPUI transition	Complete accessibility, localization, settings and privacy controls.	unchecked	MR-3D MR-6U MR-9			
-D28-02-04	Complete the Rust/GPUI transition	Maintain consistent functionality across Windows, Linux and macOS.	unchecked	MR-3D MR-6U MR-9			
-D28-02-05	Complete the Rust/GPUI transition	Keep Rust + GPUI as the primary desktop architecture.	unchecked	MR-3D MR-6U MR-9			
-D28-02-06	Complete the Rust/GPUI transition	Keep Electron strictly in security and compatibility maintenance.	unchecked	MR-3D MR-6U MR-9			
-D28-02-07	Complete the Rust/GPUI transition	Remove Electron only after complete native acceptance.	unchecked	MR-3D MR-6U MR-9			
-D28-03-01	Advanced media engine	Keep mediasoup 3.34.0.	unchecked	MR-P8			
-D28-03-02	Advanced media engine	Resolve MEDIA-11 through genuine measurements without changing its acceptance thresholds.	unchecked	MR-P8			
-D28-03-03	Advanced media engine	Complete native voice, video, screen sharing and system audio capture.	unchecked	MR-P8			
-D28-03-04	Advanced media engine	Improve hardware-accelerated encoding and decoding.	unchecked	MR-P8			
-D28-03-05	Advanced media engine	Evaluate H.264, HEVC, VP8, VP9 and AV1 according to hardware support, compatibility and licensing.	unchecked	MR-P8			
-D28-03-06	Advanced media engine	Optimize bitrate adaptation, congestion control, latency and packet-loss recovery.	unchecked	MR-P8			
-D28-03-07	Advanced media engine	Support high-resolution and high-refresh-rate sharing where hardware and network conditions permit.	unchecked	MR-P8			
-D28-03-08	Advanced media engine	Complete device switching, noise suppression, echo cancellation and audio processing.	unchecked	MR-P8			
-D28-03-09	Advanced media engine	Verify real cross-platform media interoperability.	unchecked	MR-P8			
-D28-04-01	Bridge World and all ten games	Complete hardware-accelerated native 3D rendering.	unchecked	MR-P9 MR-10E MR-10S			
-D28-04-02	Bridge World and all ten games	Evaluate and integrate wgpu and Rapier where technically appropriate.	unchecked	MR-P9 MR-10E MR-10S			
-D28-04-03	Bridge World and all ten games	Preserve all ten original games and their complete rules.	unchecked	MR-P9 MR-10E MR-10S			
-D28-04-04	Bridge World and all ten games	Verify Rust and TypeScript gameplay parity.	unchecked	MR-P9 MR-10E MR-10S			
-D28-04-05	Bridge World and all ten games	Complete the four-district social world.	unchecked	MR-P9 MR-10E MR-10S			
-D28-04-06	Bridge World and all ten games	Complete avatars, customization, animations, interactions and proximity voice.	unchecked	MR-P9 MR-10E MR-10S			
+D28-02-01	Complete the Rust/GPUI transition	Close all remaining native desktop feature-parity gaps.	partial	MR-3D MR-6U MR-9	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-02-02	Complete the Rust/GPUI transition	Complete native messaging, DMs, groups, threads, forums, attachments, notifications and moderation.	partial	MR-3D MR-6U MR-9	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-02-03	Complete the Rust/GPUI transition	Complete accessibility, localization, settings and privacy controls.	partial	MR-3D MR-6U MR-9	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-02-04	Complete the Rust/GPUI transition	Maintain consistent functionality across Windows, Linux and macOS.	partial	MR-3D MR-6U MR-9	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-02-05	Complete the Rust/GPUI transition	Keep Rust + GPUI as the primary desktop architecture.	rule	MR-3D MR-6U MR-9	docs/DEVELOPMENT-HANDOFF.md		
+D28-02-06	Complete the Rust/GPUI transition	Keep Electron strictly in security and compatibility maintenance.	rule	MR-3D MR-6U MR-9	docs/DEVELOPMENT-HANDOFF.md		
+D28-02-07	Complete the Rust/GPUI transition	Remove Electron only after complete native acceptance.	rule	MR-3D MR-6U MR-9	docs/DEVELOPMENT-HANDOFF.md		
+D28-03-01	Advanced media engine	Keep mediasoup 3.34.0.	rule	MR-P8	docs/quality/floors.json		Same as D13-09-14.
+D28-03-02	Advanced media engine	Resolve MEDIA-11 through genuine measurements without changing its acceptance thresholds.	rule	MR-P8	docs/quality/floors.json		Same as D13-09-13.
+D28-03-03	Advanced media engine	Complete native voice, video, screen sharing and system audio capture.	partial	MR-P8	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-03-04	Advanced media engine	Improve hardware-accelerated encoding and decoding.	implemented	MR-P8	prototypes/gpui-client/bridge-voice/src/video/speeds.rs prototypes/gpui-client/bridge-voice/src/video/videotoolbox.rs		Encoding speed is measured once; software VP8 is the fallback. Same as D14-04-05.
+D28-03-05	Advanced media engine	Evaluate H.264, HEVC, VP8, VP9 and AV1 according to hardware support, compatibility and licensing.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/video/codec.rs	prototypes/gpui-client/bridge-voice/src/video/codec.rs	VP8 and H.264; VP9 and AV1 not evaluated. Same as D14-04-07.
+D28-03-06	Advanced media engine	Optimize bitrate adaptation, congestion control, latency and packet-loss recovery.	live	MR-P8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/congestion.mjs	Same as D13-08-01.
+D28-03-07	Advanced media engine	Support high-resolution and high-refresh-rate sharing where hardware and network conditions permit.	partial	MR-P8	prototypes/gpui-client/app/src/media/size.rs		Capture, encoding and sending take these sizes; real 4K and 8K sharing is not measured. Same as D17-01-21.
+D28-03-08	Advanced media engine	Complete device switching, noise suppression, echo cancellation and audio processing.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/audio.rs		Echo cancellation is not in the desktop audio path yet. Same as D14-03-03.
+D28-03-09	Advanced media engine	Verify real cross-platform media interoperability.	rule	MR-P8	docs/acceptance/PLATFORM-MATRIX.md		Same as D13-12-11.
+D28-04-01	Bridge World and all ten games	Complete hardware-accelerated native 3D rendering.	partial	MR-P9 MR-10E MR-10S	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-04-02	Bridge World and all ten games	Evaluate and integrate wgpu and Rapier where technically appropriate.	partial	MR-P9 MR-10E MR-10S	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-04-03	Bridge World and all ten games	Preserve all ten original games and their complete rules.	partial	MR-P9 MR-10E MR-10S	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-04-04	Bridge World and all ten games	Verify Rust and TypeScript gameplay parity.	partial	MR-P9 MR-10E MR-10S	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-04-05	Bridge World and all ten games	Complete the four-district social world.	partial	MR-P9 MR-10E MR-10S	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-04-06	Bridge World and all ten games	Complete avatars, customization, animations, interactions and proximity voice.	partial	MR-P9 MR-10E MR-10S	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
 D28-04-07	Bridge World and all ten games	Implement persistent world state, matchmaking, reconnection and server-authoritative multiplayer.	partial	MR-P9 MR-10E MR-10S	server/lib/social-world/matchmaking.ts prototypes/gpui-client/app/src/social/games.rs server/socket/handlers/social-world.ts	server/tests/social-world.test.ts prototypes/gpui-client/app/tests/live_games.rs	the world itself is not kept beyond an hour
-D28-04-08	Bridge World and all ten games	Strengthen anti-cheat and moderation.	unchecked	MR-P9 MR-10E MR-10S			
-D28-04-09	Bridge World and all ten games	Verify 16-player sessions under real network conditions.	unchecked	MR-P9 MR-10E MR-10S			
-D28-04-10	Bridge World and all ten games	Optimize rendering, physics and network synchronization.	unchecked	MR-P9 MR-10E MR-10S			
-D28-04-11	Bridge World and all ten games	Do not replace working gameplay with simplified demonstrations.	unchecked	MR-P9 MR-10E MR-10S			
-D28-05-01	Controller Pass	Complete native keyboard, mouse and supported controller input adapters.	unchecked	MR-P9			
-D28-05-02	Controller Pass	Complete host and viewer interfaces.	unchecked	MR-P9			
-D28-05-03	Controller Pass	Preserve application-layer E2EE through the SFU.	unchecked	MR-P9			
-D28-05-04	Controller Pass	Enforce authenticated grants, explicit consent, permission isolation, expiration and replay protection.	unchecked	MR-P9			
-D28-05-05	Controller Pass	Implement immediate revocation, emergency stop and safe input release.	unchecked	MR-P9			
-D28-05-06	Controller Pass	Never persist raw controller input.	unchecked	MR-P9			
-D28-05-07	Controller Pass	Test across Windows, Linux and macOS.	unchecked	MR-P9			
-D28-05-08	Controller Pass	Keep the feature disabled by default until security review and genuine device acceptance pass.	unchecked	MR-P9			
-D28-06-01	Local-first, privacy and distributed infrastructure	Complete encrypted local storage and offline synchronization.	unchecked	MR-P7 MR-P10			
-D28-06-02	Local-first, privacy and distributed infrastructure	Complete conflict resolution and CRDT requirements.	unchecked	MR-P7 MR-P10			
-D28-06-03	Local-first, privacy and distributed infrastructure	Complete E2EE and MLS integration where specified.	unchecked	MR-P7 MR-P10			
-D28-06-04	Local-first, privacy and distributed infrastructure	Preserve forward secrecy, device verification and secure key rotation.	unchecked	MR-P7 MR-P10			
-D28-06-05	Local-first, privacy and distributed infrastructure	Complete federation, distributed session management and infrastructure resilience.	unchecked	MR-P7 MR-P10			
-D28-06-06	Local-first, privacy and distributed infrastructure	Improve backup, restoration, migration and disaster recovery.	unchecked	MR-P7 MR-P10			
-D28-06-07	Local-first, privacy and distributed infrastructure	Complete marketplace, plugin isolation, administration and audit functionality.	unchecked	MR-P7 MR-P10			
-D28-06-08	Local-first, privacy and distributed infrastructure	Preserve metadata minimization and account portability.	unchecked	MR-P7 MR-P10			
-D28-07-01	Performance and resource efficiency / Continue working toward the previously approved targets	Idle RAM below 100 MB.	unchecked	MR-8			
-D28-07-02	Performance and resource efficiency / Continue working toward the previously approved targets	Idle CPU usage below 0.5%.	unchecked	MR-8			
-D28-07-03	Performance and resource efficiency / Continue working toward the previously approved targets	Cold startup below one second.	unchecked	MR-8-03			
-D28-07-04	Performance and resource efficiency / Continue working toward the previously approved targets	Local search below 50 ms.	unchecked	MR-8			
-D28-07-05	Performance and resource efficiency / Continue working toward the previously approved targets	Frame times below 16 ms for applicable workloads.	unchecked	MR-8			
-D28-07-06	Performance and resource efficiency / Continue working toward the previously approved targets	Adaptive high-refresh-rate support, including 480 Hz and above where supported.	unchecked	MR-8			
-D28-07-07	Performance and resource efficiency / Continue working toward the previously approved targets	Efficient operation on systems with 4 GB RAM.	unchecked	MR-8			
-D28-07-08	Performance and resource efficiency	Measure CPU, RAM, GPU, VRAM, latency, frame pacing, energy consumption and network usage.	unchecked	MR-8			
-D28-07-09	Performance and resource efficiency	Report genuine measurements rather than theoretical estimates. Do not sacrifice functionality or security to meet a benchmark.	unchecked	MR-8			
-D28-08-01	Packaging and release readiness	Complete native installers for Windows, Linux and macOS.	unchecked	MR-14I MR-15B			
-D28-08-02	Packaging and release readiness	Complete signed builds and secure automatic updates.	unchecked	MR-14I MR-15B			
-D28-08-03	Packaging and release readiness	Implement rollback, interrupted-update recovery and migration safety.	unchecked	MR-14I MR-15B			
-D28-08-04	Packaging and release readiness	Verify application installation, upgrade and removal.	unchecked	MR-14I MR-15B			
-D28-08-05	Packaging and release readiness	Preserve Android and iOS compatibility.	unchecked	MR-14I MR-15B			
-D28-08-06	Packaging and release readiness	Complete Chromium, Firefox and WebKit acceptance.	unchecked	MR-14I MR-15B			
-D28-08-07	Packaging and release readiness	Test physical devices and supported hardware configurations whenever available.	unchecked	MR-14I MR-15B			
-D28-09-01	Complete every historical requirement / Read and reconcile	MASTER-DIRECTIVES.md	unchecked	MR-14R			
-D28-09-02	Complete every historical requirement / Read and reconcile	MASTER-REQUIREMENTS-MATRIX.md	unchecked	MR-14R			
-D28-09-03	Complete every historical requirement / Read and reconcile	MASTER-ROADMAP.md	unchecked	MR-14R			
-D28-09-04	Complete every historical requirement / Read and reconcile	DEVELOPMENT-HANDOFF.md	unchecked	MR-14R			
-D28-09-05	Complete every historical requirement / Read and reconcile	All historical P7, P8, P9 and P10 requirement documents.	unchecked	MR-14R			
-D28-09-06	Complete every historical requirement / Read and reconcile	All architecture decisions, acceptance criteria, owner decisions and unresolved defect reports.	unchecked	MR-14R			
-D28-09-07	Complete every historical requirement	The requirements listed in this prompt are additional instructions, not replacements for older requirements.	unchecked	MR-14R			
-D28-09-08	Complete every historical requirement	Do not silently drop, defer indefinitely or redefine previous requirements.	unchecked	MR-14R			
-D28-10-01	Autonomous execution	Audit before implementing to avoid duplicate work.	unchecked	MR-14R			
-D28-10-02	Autonomous execution	Use feat/p7-p10-continuation as the single active development branch.	unchecked	MR-14R			
-D28-10-03	Autonomous execution	Preserve all existing work.	unchecked	MR-14R			
-D28-10-04	Autonomous execution	Implement, test, commit and push substantial verified batches.	unchecked	MR-14R			
-D28-10-05	Autonomous execution	Maintain zero compilation errors and Clippy warnings.	unchecked	MR-14R			
-D28-10-06	Autonomous execution	Resolve actionable dependency vulnerabilities.	unchecked	MR-14R			
-D28-10-07	Autonomous execution	Never weaken tests or security gates.	unchecked	MR-14R			
-D28-10-08	Autonomous execution	Verify required CI checks on the exact commit before proposing a merge.	unchecked	MR-14R			
-D28-10-09	Autonomous execution	Do not merge unfinished or unapproved changes into main.	unchecked	MR-14R			
-D28-10-10	Autonomous execution	Never use paid infrastructure without approval.	unchecked	MR-14R			
-D28-10-11	Autonomous execution	Keep all requirements and handoff documents updated.	unchecked	MR-14R			
-D28-10-12	Autonomous execution	Distinguish implemented, tested, independently verified and externally blocked functionality.	unchecked	MR-14R			
-D28-10-13	Autonomous execution	Do not repeatedly ask for routine technical decisions.	unchecked	MR-14R			
-D28-10-14	Autonomous execution	When an external blocker exists, document it and continue independent work.	unchecked	MR-14R			
-D28-10-15	Autonomous execution	Finish the remaining authentication improvements, then immediately continue the entire Bridge roadmap.	unchecked	MR-14R			
-D28-10-16	Autonomous execution	Do not stop after individual milestones, interface refinements, planning, documentation or status reports.	unchecked	MR-14R			
-D28-10-17	Autonomous execution	Continue until every actionable historical and current requirement is implemented and genuinely verified.	unchecked	MR-14R			
+D28-04-08	Bridge World and all ten games	Strengthen anti-cheat and moderation.	partial	MR-P9 MR-10E MR-10S	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-04-09	Bridge World and all ten games	Verify 16-player sessions under real network conditions.	partial	MR-P9 MR-10E MR-10S	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-04-10	Bridge World and all ten games	Optimize rendering, physics and network synchronization.	partial	MR-P9 MR-10E MR-10S	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-04-11	Bridge World and all ten games	Do not replace working gameplay with simplified demonstrations.	rule	MR-P9 MR-10E MR-10S	docs/DEVELOPMENT-HANDOFF.md		
+D28-05-01	Controller Pass	Complete native keyboard, mouse and supported controller input adapters.	partial	MR-P9	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-05-02	Controller Pass	Complete host and viewer interfaces.	partial	MR-P9	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-05-03	Controller Pass	Preserve application-layer E2EE through the SFU.	partial	MR-P9	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-05-04	Controller Pass	Enforce authenticated grants, explicit consent, permission isolation, expiration and replay protection.	partial	MR-P9	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-05-05	Controller Pass	Implement immediate revocation, emergency stop and safe input release.	partial	MR-P9	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-05-06	Controller Pass	Never persist raw controller input.	partial	MR-P9	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-05-07	Controller Pass	Test across Windows, Linux and macOS.	partial	MR-P9	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-05-08	Controller Pass	Keep the feature disabled by default until security review and genuine device acceptance pass.	tested	MR-P9	docs/quality/floors.json	scripts/quality/floors.test.mjs	Off by default; the floor check keeps it so.
+D28-06-01	Local-first, privacy and distributed infrastructure	Complete encrypted local storage and offline synchronization.	partial	MR-P7 MR-P10	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-06-02	Local-first, privacy and distributed infrastructure	Complete conflict resolution and CRDT requirements.	partial	MR-P7 MR-P10	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-06-03	Local-first, privacy and distributed infrastructure	Complete E2EE and MLS integration where specified.	partial	MR-P7 MR-P10	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-06-04	Local-first, privacy and distributed infrastructure	Preserve forward secrecy, device verification and secure key rotation.	partial	MR-P7 MR-P10	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-06-05	Local-first, privacy and distributed infrastructure	Complete federation, distributed session management and infrastructure resilience.	partial	MR-P7 MR-P10	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-06-06	Local-first, privacy and distributed infrastructure	Improve backup, restoration, migration and disaster recovery.	partial	MR-P7 MR-P10	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-06-07	Local-first, privacy and distributed infrastructure	Complete marketplace, plugin isolation, administration and audit functionality.	partial	MR-P7 MR-P10	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-06-08	Local-first, privacy and distributed infrastructure	Preserve metadata minimization and account portability.	partial	MR-P7 MR-P10	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-07-01	Performance and resource efficiency / Continue working toward the previously approved targets	Idle RAM below 100 MB.	live	MR-8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md	prototypes/gpui-client/scripts/measure-macos.mjs	45 to 65 MB at rest. Same as D13-11-24.
+D28-07-02	Performance and resource efficiency / Continue working toward the previously approved targets	Idle CPU usage below 0.5%.	live	MR-8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md	prototypes/gpui-client/scripts/measure-macos.mjs	Same as D13-11-25.
+D28-07-03	Performance and resource efficiency / Continue working toward the previously approved targets	Cold startup below one second.	partial	MR-8-03	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md		Coldest start measured 1.9 s. Same as D13-11-26.
+D28-07-04	Performance and resource efficiency / Continue working toward the previously approved targets	Local search below 50 ms.	partial	MR-8	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-07-05	Performance and resource efficiency / Continue working toward the previously approved targets	Frame times below 16 ms for applicable workloads.	partial	MR-8	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-07-06	Performance and resource efficiency / Continue working toward the previously approved targets	Adaptive high-refresh-rate support, including 480 Hz and above where supported.	partial	MR-8	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-07-07	Performance and resource efficiency / Continue working toward the previously approved targets	Efficient operation on systems with 4 GB RAM.	partial	MR-8	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-07-08	Performance and resource efficiency	Measure CPU, RAM, GPU, VRAM, latency, frame pacing, energy consumption and network usage.	physical	MR-8	docs/MEDIA_RELIABILITY.md		Needs real cameras and machines; the lab measures media on synthetic sources (docs/MEDIA_RELIABILITY.md). Same as D13-11-11.
+D28-07-09	Performance and resource efficiency	Report genuine measurements rather than theoretical estimates. Do not sacrifice functionality or security to meet a benchmark.	rule	MR-8	docs/DEVELOPMENT-HANDOFF.md		
+D28-08-01	Packaging and release readiness	Complete native installers for Windows, Linux and macOS.	partial	MR-14I MR-15B	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-08-02	Packaging and release readiness	Complete signed builds and secure automatic updates.	partial	MR-14I MR-15B	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-08-03	Packaging and release readiness	Implement rollback, interrupted-update recovery and migration safety.	partial	MR-14I MR-15B	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-08-04	Packaging and release readiness	Verify application installation, upgrade and removal.	partial	MR-14I MR-15B	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-08-05	Packaging and release readiness	Preserve Android and iOS compatibility.	partial	MR-14I MR-15B	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-08-06	Packaging and release readiness	Complete Chromium, Firefox and WebKit acceptance.	none	MR-14I MR-15B			Same as D21-01-18.
+D28-08-07	Packaging and release readiness	Test physical devices and supported hardware configurations whenever available.	partial	MR-14I MR-15B	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D28-09-01	Complete every historical requirement / Read and reconcile	MASTER-DIRECTIVES.md	implemented	MR-14R	docs/requirements/REGISTER.tsv		Reconciled into the register, one row per requirement.
+D28-09-02	Complete every historical requirement / Read and reconcile	MASTER-REQUIREMENTS-MATRIX.md	implemented	MR-14R	docs/requirements/REGISTER.tsv		Reconciled into the register, one row per requirement.
+D28-09-03	Complete every historical requirement / Read and reconcile	MASTER-ROADMAP.md	implemented	MR-14R	docs/requirements/REGISTER.tsv		Reconciled into the register, one row per requirement.
+D28-09-04	Complete every historical requirement / Read and reconcile	DEVELOPMENT-HANDOFF.md	implemented	MR-14R	docs/requirements/REGISTER.tsv		Reconciled into the register, one row per requirement.
+D28-09-05	Complete every historical requirement / Read and reconcile	All historical P7, P8, P9 and P10 requirement documents.	implemented	MR-14R	docs/requirements/REGISTER.tsv		Reconciled into the register, one row per requirement.
+D28-09-06	Complete every historical requirement / Read and reconcile	All architecture decisions, acceptance criteria, owner decisions and unresolved defect reports.	implemented	MR-14R	docs/requirements/REGISTER.tsv		Reconciled into the register, one row per requirement.
+D28-09-07	Complete every historical requirement	The requirements listed in this prompt are additional instructions, not replacements for older requirements.	rule	MR-14R	docs/requirements/REGISTER.tsv		
+D28-09-08	Complete every historical requirement	Do not silently drop, defer indefinitely or redefine previous requirements.	rule	MR-14R	docs/requirements/REGISTER.tsv		
+D28-10-01	Autonomous execution	Audit before implementing to avoid duplicate work.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D28-10-02	Autonomous execution	Use feat/p7-p10-continuation as the single active development branch.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D28-10-03	Autonomous execution	Preserve all existing work.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D28-10-04	Autonomous execution	Implement, test, commit and push substantial verified batches.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D28-10-05	Autonomous execution	Maintain zero compilation errors and Clippy warnings.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D28-10-06	Autonomous execution	Resolve actionable dependency vulnerabilities.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D28-10-07	Autonomous execution	Never weaken tests or security gates.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D28-10-08	Autonomous execution	Verify required CI checks on the exact commit before proposing a merge.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D28-10-09	Autonomous execution	Do not merge unfinished or unapproved changes into main.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D28-10-10	Autonomous execution	Never use paid infrastructure without approval.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D28-10-11	Autonomous execution	Keep all requirements and handoff documents updated.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D28-10-12	Autonomous execution	Distinguish implemented, tested, independently verified and externally blocked functionality.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D28-10-13	Autonomous execution	Do not repeatedly ask for routine technical decisions.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D28-10-14	Autonomous execution	When an external blocker exists, document it and continue independent work.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D28-10-15	Autonomous execution	Finish the remaining authentication improvements, then immediately continue the entire Bridge roadmap.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D28-10-16	Autonomous execution	Do not stop after individual milestones, interface refinements, planning, documentation or status reports.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D28-10-17	Autonomous execution	Continue until every actionable historical and current requirement is implemented and genuinely verified.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
 D29-01-01	Original Bridge design language	Establish a distinctive, professional and consistent Bridge visual identity.	unchecked	MR-5V MR-15B			
 D29-01-02	Original Bridge design language	Create a shared design system covering typography, icons, spacing, colors, components, states and interaction patterns.	unchecked	MR-5V MR-15B			
 D29-01-03	Original Bridge design language	Do not copy proprietary interfaces.	unchecked	MR-5V MR-15B			
