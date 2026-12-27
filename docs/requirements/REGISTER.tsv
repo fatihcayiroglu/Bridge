@@ -2305,65 +2305,65 @@ D17-10-14	Mimari ve geliştirme kuralları	Önceki ve sonraki gerçek ekran gör
 D17-10-15	Mimari ve geliştirme kuralları	Bu paket tamamlandığında durma. Önceden verilen bütün Bridge geliştirme yönergelerine ve P7–P10 yol haritasına devam et.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
 D17-10-16	Mimari ve geliştirme kuralları	Hedefimiz düşük donanımlı bilgisayarlarda verimli çalışan, güçlü donanımlarda ise 4K, 8K ve yüksek FPS yayın kapasitesinden yararlanabilen profesyonel bir iletişim platformudur.	context	MR-14R			
 D17-10-17	Mimari ve geliştirme kuralları	İlerleme raporlarını Türkçe sun.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
-D18-01-01	Dinamik panel yerleşimi	Tek ekran veya az sayıda kaynak bulunduğunda sol panelin gereksiz boş alan kaplamasını önle.	unchecked	MR-P8 MR-6U			
-D18-01-02	Dinamik panel yerleşimi	Kaynak sayısına ve pencere genişliğine göre panel boyutlarını otomatik ayarla.	unchecked	MR-P8 MR-6U			
-D18-01-03	Dinamik panel yerleşimi	Sol ve sağ panel arasındaki sınırı sürükleyerek değiştirme desteği ekle.	unchecked	MR-P8 MR-6U			
-D18-01-04	Dinamik panel yerleşimi	Boş alanı daha büyük önizleme ve yayın ayarları için kullan.	unchecked	MR-P8 MR-6U			
-D18-01-05	Dinamik panel yerleşimi	Dar pencerelerde kaynak kartlarının gereksiz büyümesini önle.	unchecked	MR-P8 MR-6U			
-D18-02-01	Bölge seçim arayüzü	Yarım ve çeyrek ekran seçeneklerini daha kompakt düzenle.	unchecked	MR-P8 MR-6U			
-D18-02-02	Bölge seçim arayüzü	Uzun düğme dizileri yerine görsel bir 3×3 bölge seçim kontrolü kullanmayı değerlendir.	unchecked	MR-P8 MR-6U			
-D18-02-03	Bölge seçim arayüzü	Mevcut sürükleme ve yeniden boyutlandırma özelliklerini koru.	unchecked	MR-P8 MR-6U			
-D18-02-04	Bölge seçim arayüzü	Piksel koordinatlarının klavyeyle doğrudan girilmesini sağla.	unchecked	MR-P8 MR-6U			
-D18-02-05	Bölge seçim arayüzü	Seçilen bölgenin çözünürlüğünü ve ekran oranını anlık göster.	unchecked	MR-P8 MR-6U			
-D18-02-06	Bölge seçim arayüzü	Büyütülmüş önizlemede Escape ile normal görünüme dönülebilsin.	unchecked	MR-P8 MR-6U			
-D18-02-07	Bölge seçim arayüzü	Bölge dışındaki görüntünün hiçbir koşulda karşı tarafa aktarılmadığını doğrula.	unchecked	MR-P8 MR-6U			
-D18-03-01	Kaydırma ve responsive tasarım	Yayın ayarlarına ulaşmak için gereken kaydırma miktarını azalt.	unchecked	MR-P8 MR-6U			
-D18-03-02	Kaydırma ve responsive tasarım	Temel ayarları ilk görünümde erişilebilir tut.	unchecked	MR-P8 MR-6U			
-D18-03-03	Kaydırma ve responsive tasarım	Gelişmiş ayarları açılır ve kapanır gruplara ayır.	unchecked	MR-P8 MR-6U			
-D18-03-04	Kaydırma ve responsive tasarım	Gelişmiş ayarlar açıldığında pencere yerleşiminin bozulmasını önle.	unchecked	MR-P8 MR-6U			
-D18-03-05	Kaydırma ve responsive tasarım	Dar ekranlarda kaynak seçimi, önizleme ve ayarları gerektiğinde aşamalı göster.	unchecked	MR-P8 MR-6U			
-D18-03-06	Kaydırma ve responsive tasarım	Alt düğme çubuğunun içerikleri örtmesini engelle.	unchecked	MR-P8 MR-6U			
-D18-03-07	Kaydırma ve responsive tasarım	Paylaşmaya başla ve Vazgeç düğmeleri her zaman erişilebilir olsun.	unchecked	MR-P8 MR-6U			
-D18-03-08	Kaydırma ve responsive tasarım	Farklı DPI ve ekran ölçeklendirme değerlerinde doğrula.	unchecked	MR-P8 MR-6U			
-D18-04-01	Çözünürlük ve kalite seçenekleri	Pasif durumdaki 4K, 8K ve yüksek FPS seçeneklerinin neden kullanılamadığını açıkça göster.	unchecked	MR-P8 MR-6U			
-D18-04-02	Çözünürlük ve kalite seçenekleri	Kaynak çözünürlüğü, codec, GPU, işletim sistemi ve bağlantı sınırlarını birbirinden ayır.	unchecked	MR-P8 MR-6U			
-D18-04-03	Çözünürlük ve kalite seçenekleri	Kullanıcıya desteklenen en yüksek kaliteyi öner.	unchecked	MR-P8 MR-6U			
-D18-04-04	Çözünürlük ve kalite seçenekleri	Doğal çözünürlük ve özel çözünürlük seçeneklerini koru.	unchecked	MR-P8 MR-6U			
-D18-04-05	Çözünürlük ve kalite seçenekleri	Yapay olarak büyütülen görüntüleri gerçek 4K veya 8K olarak gösterme.	unchecked	MR-P8 MR-6U			
-D18-04-06	Çözünürlük ve kalite seçenekleri	Kaynak veya donanım kapasitesi değiştiğinde kullanılabilir seçenekleri yeniden hesapla.	unchecked	MR-P8 MR-6U			
-D18-05-01	Yayın öncesi özet / Paylaşmaya başla düğmesinin yakınında kompakt bir yayın özeti göster	Seçilen ekran, uygulama veya pencere.	unchecked	MR-P8 MR-6U			
-D18-05-02	Yayın öncesi özet / Paylaşmaya başla düğmesinin yakınında kompakt bir yayın özeti göster	Kaynak çözünürlüğü.	unchecked	MR-P8 MR-6U			
-D18-05-03	Yayın öncesi özet / Paylaşmaya başla düğmesinin yakınında kompakt bir yayın özeti göster	Yayın çözünürlüğü.	unchecked	MR-P8 MR-6U			
-D18-05-04	Yayın öncesi özet / Paylaşmaya başla düğmesinin yakınında kompakt bir yayın özeti göster	Hedef FPS.	unchecked	MR-P8 MR-6U			
-D18-05-05	Yayın öncesi özet / Paylaşmaya başla düğmesinin yakınında kompakt bir yayın özeti göster	Kullanılacak codec veya otomatik codec seçimi.	unchecked	MR-P8 MR-6U			
-D18-05-06	Yayın öncesi özet / Paylaşmaya başla düğmesinin yakınında kompakt bir yayın özeti göster	Tahmini bitrate ve bant genişliği.	unchecked	MR-P8 MR-6U			
-D18-05-07	Yayın öncesi özet / Paylaşmaya başla düğmesinin yakınında kompakt bir yayın özeti göster	Donanımsal hızlandırma durumu.	unchecked	MR-P8 MR-6U			
-D18-05-08	Yayın öncesi özet / Paylaşmaya başla düğmesinin yakınında kompakt bir yayın özeti göster	Sistem sesi paylaşımı.	unchecked	MR-P8 MR-6U			
-D18-05-09	Yayın öncesi özet / Paylaşmaya başla düğmesinin yakınında kompakt bir yayın özeti göster	Bildirim ve gizlilik ayarları.	unchecked	MR-P8 MR-6U			
-D18-05-10	Yayın öncesi özet	Tahmini değerleri gerçek ölçüm gibi gösterme. Yayın başladıktan sonra ölçülen değerlerle güncelle.	unchecked	MR-P8 MR-6U			
-D18-06-01	Görsel kalite ve kullanıcı deneyimi	Düğme boyutlarını, boşlukları, kenar çizgilerini ve yazı boyutlarını tutarlı hale getir.	unchecked	MR-P8 MR-6U			
-D18-06-02	Görsel kalite ve kullanıcı deneyimi	Seçili, pasif, üzerine gelinen ve odaklanılan bileşenleri belirginleştir.	unchecked	MR-P8 MR-6U			
-D18-06-03	Görsel kalite ve kullanıcı deneyimi	Uzun uygulama ve pencere isimlerinin düzgün gösterilmesini sağla.	unchecked	MR-P8 MR-6U			
-D18-06-04	Görsel kalite ve kullanıcı deneyimi	Gereksiz animasyonlardan ve performans kaybından kaçın.	unchecked	MR-P8 MR-6U			
-D18-06-05	Görsel kalite ve kullanıcı deneyimi	Klavye, fare ve dokunmatik ekran kullanımını destekle.	unchecked	MR-P8 MR-6U			
-D18-06-06	Görsel kalite ve kullanıcı deneyimi	Mevcut on tema ve on dil desteğini koru.	unchecked	MR-P8 MR-6U			
-D18-06-07	Görsel kalite ve kullanıcı deneyimi	Bridge'in mevcut tasarım kimliğini değiştirme.	unchecked	MR-P8 MR-6U			
-D18-07-01	Performans ve gizlilik	Kaynak önizlemelerinin gereksiz CPU, GPU ve RAM tüketmesini engelle.	unchecked	MR-P8 MR-13 MR-9			
-D18-07-02	Performans ve gizlilik	Görünmeyen kaynakların önizleme işlemlerini sınırlandır.	unchecked	MR-P8 MR-13 MR-9			
-D18-07-03	Performans ve gizlilik	Önizleme kapatıldığında ilgili kaynakları serbest bırak.	unchecked	MR-P8 MR-13 MR-9			
-D18-07-04	Performans ve gizlilik	Kullanıcı paylaşımı başlatmadan hiçbir görüntüyü veya sesi karşı tarafa gönderme.	unchecked	MR-P8 MR-13 MR-9			
-D18-07-05	Performans ve gizlilik	Kaynak değiştirme, bölge değiştirme ve kalite değiştirme sırasında istenmeyen görüntü sızıntısını önle.	unchecked	MR-P8 MR-13 MR-9			
-D18-08-01	Doğrulama ve çalışma kuralları	Rust + GPUI mimarisini koru.	unchecked	MR-14R			
-D18-08-02	Doğrulama ve çalışma kuralları	Electron veya gereksiz WebView bağımlılığı ekleme.	unchecked	MR-14R			
-D18-08-03	Doğrulama ve çalışma kuralları	Mevcut medya, güvenlik ve gizlilik mekanizmalarını zayıflatma.	unchecked	MR-14R			
-D18-08-04	Doğrulama ve çalışma kuralları	4K, 8K ve yüksek FPS seçeneklerini yalnızca arayüz düzeyinde tamamlanmış sayma.	unchecked	MR-14R			
-D18-08-05	Doğrulama ve çalışma kuralları	Küçük, orta, büyük ve ultrawide pencere boyutlarında görsel regresyon testleri yap.	unchecked	MR-14R			
-D18-08-06	Doğrulama ve çalışma kuralları	Geliştirme sırasında hedefli testlerle ilerle.	unchecked	MR-14R			
-D18-08-07	Doğrulama ve çalışma kuralları	Her küçük değişiklik için kapsamlı CI başlatma.	unchecked	MR-14R			
-D18-08-08	Doğrulama ve çalışma kuralları	Mevcut büyük geliştirme paketinin sonunda kapsamlı CI ve regresyon testlerini gerçekleştir.	unchecked	MR-14R			
-D18-08-09	Doğrulama ve çalışma kuralları	Önceki ve sonraki ekran görüntülerini karşılaştırmalı olarak raporla.	unchecked	MR-14R			
-D18-08-10	Doğrulama ve çalışma kuralları	Sıfır hata, sıfır uyarı ve sıfır gerekçesiz test atlama hedefini koru.	unchecked	MR-14R			
-D18-08-11	Doğrulama ve çalışma kuralları	Sadece öneri sunma; kaynak kodunda gerekli değişiklikleri gerçekleştir. Bu iyileştirmeler tamamlandığında önceki P7–P10 yol haritasına kesintisiz devam et. Rutin kararlar için onay bekleme.	unchecked	MR-14R			
+D18-01-01	Dinamik panel yerleşimi	Tek ekran veya az sayıda kaynak bulunduğunda sol panelin gereksiz boş alan kaplamasını önle.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share.rs		The list takes only the room its sources need.
+D18-01-02	Dinamik panel yerleşimi	Kaynak sayısına ve pencere genişliğine göre panel boyutlarını otomatik ayarla.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share.rs		As many choices stand side by side as fit.
+D18-01-03	Dinamik panel yerleşimi	Sol ve sağ panel arasındaki sınırı sürükleyerek değiştirme desteği ekle.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share.rs		The border is dragged.
+D18-01-04	Dinamik panel yerleşimi	Boş alanı daha büyük önizleme ve yayın ayarları için kullan.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share.rs		The picture can take all the room.
+D18-01-05	Dinamik panel yerleşimi	Dar pencerelerde kaynak kartlarının gereksiz büyümesini önle.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share.rs		Choices are 172 to 340 points wide.
+D18-02-01	Bölge seçim arayüzü	Yarım ve çeyrek ekran seçeneklerini daha kompakt düzenle.	tested	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share/part.rs	prototypes/gpui-client/app/src/ui/share/part.rs	A 3 by 3 grid of halves, quarters and the whole.
+D18-02-02	Bölge seçim arayüzü	Uzun düğme dizileri yerine görsel bir 3×3 bölge seçim kontrolü kullanmayı değerlendir.	tested	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share/part.rs	prototypes/gpui-client/app/src/ui/share/part.rs	A 3 by 3 grid.
+D18-02-03	Bölge seçim arayüzü	Mevcut sürükleme ve yeniden boyutlandırma özelliklerini koru.	tested	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share/part.rs	prototypes/gpui-client/app/src/ui/share/part.rs	
+D18-02-04	Bölge seçim arayüzü	Piksel koordinatlarının klavyeyle doğrudan girilmesini sağla.	tested	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share/part.rs	prototypes/gpui-client/app/src/ui/share/part.rs	Set by the pixel.
+D18-02-05	Bölge seçim arayüzü	Seçilen bölgenin çözünürlüğünü ve ekran oranını anlık göster.	tested	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share/part.rs	prototypes/gpui-client/app/src/ui/share/part.rs	Pixels and shape shown as it changes.
+D18-02-06	Bölge seçim arayüzü	Büyütülmüş önizlemede Escape ile normal görünüme dönülebilsin.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share.rs		Escape goes one step back.
+D18-02-07	Bölge seçim arayüzü	Bölge dışındaki görüntünün hiçbir koşulda karşı tarafa aktarılmadığını doğrula.	partial	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share/part.rs		The part is cut before encoding; not checked frame by frame on real screens.
+D18-03-01	Kaydırma ve responsive tasarım	Yayın ayarlarına ulaşmak için gereken kaydırma miktarını azalt.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share/settings.rs		Simple settings first.
+D18-03-02	Kaydırma ve responsive tasarım	Temel ayarları ilk görünümde erişilebilir tut.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share/settings.rs		
+D18-03-03	Kaydırma ve responsive tasarım	Gelişmiş ayarları açılır ve kapanır gruplara ayır.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share/settings.rs		Groups fold.
+D18-03-04	Kaydırma ve responsive tasarım	Gelişmiş ayarlar açıldığında pencere yerleşiminin bozulmasını önle.	partial	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share/settings.rs		Not checked at every size.
+D18-03-05	Kaydırma ve responsive tasarım	Dar ekranlarda kaynak seçimi, önizleme ve ayarları gerektiğinde aşamalı göster.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share.rs		Where there is little room, the sources or what was chosen is shown.
+D18-03-06	Kaydırma ve responsive tasarım	Alt düğme çubuğunun içerikleri örtmesini engelle.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share.rs		The buttons stay at the bottom.
+D18-03-07	Kaydırma ve responsive tasarım	Paylaşmaya başla ve Vazgeç düğmeleri her zaman erişilebilir olsun.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share.rs		
+D18-03-08	Kaydırma ve responsive tasarım	Farklı DPI ve ekran ölçeklendirme değerlerinde doğrula.	physical	MR-P8 MR-6U	docs/acceptance/PLATFORM-MATRIX.md		Needs screens with other scaling.
+D18-04-01	Çözünürlük ve kalite seçenekleri	Pasif durumdaki 4K, 8K ve yüksek FPS seçeneklerinin neden kullanılamadığını açıkça göster.	tested	MR-P8 MR-6U	prototypes/gpui-client/app/src/media/size.rs	prototypes/gpui-client/app/src/media/size.rs	Each choice that is not possible says why.
+D18-04-02	Çözünürlük ve kalite seçenekleri	Kaynak çözünürlüğü, codec, GPU, işletim sistemi ve bağlantı sınırlarını birbirinden ayır.	tested	MR-P8 MR-6U	prototypes/gpui-client/app/src/media/size.rs	prototypes/gpui-client/app/src/media/size.rs	The source, its rate and this computer are told apart; the server limit is shown separately.
+D18-04-03	Çözünürlük ve kalite seçenekleri	Kullanıcıya desteklenen en yüksek kaliteyi öner.	tested	MR-P8 MR-6U	prototypes/gpui-client/app/src/media/size.rs	prototypes/gpui-client/app/src/media/size.rs	The best this source, computer and server carry.
+D18-04-04	Çözünürlük ve kalite seçenekleri	Doğal çözünürlük ve özel çözünürlük seçeneklerini koru.	tested	MR-P8 MR-6U	prototypes/gpui-client/app/src/media/size.rs	prototypes/gpui-client/app/src/media/size.rs	
+D18-04-05	Çözünürlük ve kalite seçenekleri	Yapay olarak büyütülen görüntüleri gerçek 4K veya 8K olarak gösterme.	tested	MR-P8 MR-6U	prototypes/gpui-client/app/src/media/size.rs	prototypes/gpui-client/app/src/media/size.rs	Nothing is made larger than the source.
+D18-04-06	Çözünürlük ve kalite seçenekleri	Kaynak veya donanım kapasitesi değiştiğinde kullanılabilir seçenekleri yeniden hesapla.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share.rs		Sources are looked at again every 3 seconds.
+D18-05-01	Yayın öncesi özet / Paylaşmaya başla düğmesinin yakınında kompakt bir yayın özeti göster	Seçilen ekran, uygulama veya pencere.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share/settings.rs		The summary beside the button: source, its size, planned size, rate and bit rate, codec and hardware, sound, and what is left out.
+D18-05-02	Yayın öncesi özet / Paylaşmaya başla düğmesinin yakınında kompakt bir yayın özeti göster	Kaynak çözünürlüğü.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share/settings.rs		The summary beside the button: source, its size, planned size, rate and bit rate, codec and hardware, sound, and what is left out.
+D18-05-03	Yayın öncesi özet / Paylaşmaya başla düğmesinin yakınında kompakt bir yayın özeti göster	Yayın çözünürlüğü.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share/settings.rs		The summary beside the button: source, its size, planned size, rate and bit rate, codec and hardware, sound, and what is left out.
+D18-05-04	Yayın öncesi özet / Paylaşmaya başla düğmesinin yakınında kompakt bir yayın özeti göster	Hedef FPS.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share/settings.rs		The summary beside the button: source, its size, planned size, rate and bit rate, codec and hardware, sound, and what is left out.
+D18-05-05	Yayın öncesi özet / Paylaşmaya başla düğmesinin yakınında kompakt bir yayın özeti göster	Kullanılacak codec veya otomatik codec seçimi.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share/settings.rs		The summary beside the button: source, its size, planned size, rate and bit rate, codec and hardware, sound, and what is left out.
+D18-05-06	Yayın öncesi özet / Paylaşmaya başla düğmesinin yakınında kompakt bir yayın özeti göster	Tahmini bitrate ve bant genişliği.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share/settings.rs		The summary beside the button: source, its size, planned size, rate and bit rate, codec and hardware, sound, and what is left out.
+D18-05-07	Yayın öncesi özet / Paylaşmaya başla düğmesinin yakınında kompakt bir yayın özeti göster	Donanımsal hızlandırma durumu.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share/settings.rs		The summary beside the button: source, its size, planned size, rate and bit rate, codec and hardware, sound, and what is left out.
+D18-05-08	Yayın öncesi özet / Paylaşmaya başla düğmesinin yakınında kompakt bir yayın özeti göster	Sistem sesi paylaşımı.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share/settings.rs		The summary beside the button: source, its size, planned size, rate and bit rate, codec and hardware, sound, and what is left out.
+D18-05-09	Yayın öncesi özet / Paylaşmaya başla düğmesinin yakınında kompakt bir yayın özeti göster	Bildirim ve gizlilik ayarları.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share/settings.rs		The summary beside the button: source, its size, planned size, rate and bit rate, codec and hardware, sound, and what is left out.
+D18-05-10	Yayın öncesi özet	Tahmini değerleri gerçek ölçüm gibi gösterme. Yayın başladıktan sonra ölçülen değerlerle güncelle.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share/settings.rs		Planned values are named as planned; once sharing, the measured ones replace them.
+D18-06-01	Görsel kalite ve kullanıcı deneyimi	Düğme boyutlarını, boşlukları, kenar çizgilerini ve yazı boyutlarını tutarlı hale getir.	partial	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share.rs		Uses the kit sizes; not compared screen by screen.
+D18-06-02	Görsel kalite ve kullanıcı deneyimi	Seçili, pasif, üzerine gelinen ve odaklanılan bileşenleri belirginleştir.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share.rs		
+D18-06-03	Görsel kalite ve kullanıcı deneyimi	Uzun uygulama ve pencere isimlerinin düzgün gösterilmesini sağla.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share.rs		Names are shortened to fit.
+D18-06-04	Görsel kalite ve kullanıcı deneyimi	Gereksiz animasyonlardan ve performans kaybından kaçın.	implemented	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share.rs		Motion follows the calm motion setting.
+D18-06-05	Görsel kalite ve kullanıcı deneyimi	Klavye, fare ve dokunmatik ekran kullanımını destekle.	partial	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share.rs		Keyboard and mouse; touch not checked.
+D18-06-06	Görsel kalite ve kullanıcı deneyimi	Mevcut on tema ve on dil desteğini koru.	tested	MR-P8 MR-6U	prototypes/gpui-client/app/src/i18n/catalog.rs	scripts/check-i18n-parity.js	
+D18-06-07	Görsel kalite ve kullanıcı deneyimi	Bridge'in mevcut tasarım kimliğini değiştirme.	rule	MR-P8 MR-6U	prototypes/gpui-client/app/src/ui/share.rs		
+D18-07-01	Performans ve gizlilik	Kaynak önizlemelerinin gereksiz CPU, GPU ve RAM tüketmesini engelle.	implemented	MR-P8 MR-13 MR-9	prototypes/gpui-client/app/src/media/previews.rs		Small pictures only while somebody chooses.
+D18-07-02	Performans ve gizlilik	Görünmeyen kaynakların önizleme işlemlerini sınırlandır.	implemented	MR-P8 MR-13 MR-9	prototypes/gpui-client/app/src/media/previews.rs		Only the first 24 choices have pictures.
+D18-07-03	Performans ve gizlilik	Önizleme kapatıldığında ilgili kaynakları serbest bırak.	implemented	MR-P8 MR-13 MR-9	prototypes/gpui-client/app/src/media/previews.rs		Everything ends when the picker closes.
+D18-07-04	Performans ve gizlilik	Kullanıcı paylaşımı başlatmadan hiçbir görüntüyü veya sesi karşı tarafa gönderme.	implemented	MR-P8 MR-13 MR-9	prototypes/gpui-client/app/src/media/previews.rs		Nothing of the previews leaves this computer.
+D18-07-05	Performans ve gizlilik	Kaynak değiştirme, bölge değiştirme ve kalite değiştirme sırasında istenmeyen görüntü sızıntısını önle.	partial	MR-P8 MR-13 MR-9	prototypes/gpui-client/bridge-voice/src/video/rtc.rs		A changed source is encoded afresh; not checked frame by frame.
+D18-08-01	Doğrulama ve çalışma kuralları	Rust + GPUI mimarisini koru.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D18-08-02	Doğrulama ve çalışma kuralları	Electron veya gereksiz WebView bağımlılığı ekleme.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D18-08-03	Doğrulama ve çalışma kuralları	Mevcut medya, güvenlik ve gizlilik mekanizmalarını zayıflatma.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D18-08-04	Doğrulama ve çalışma kuralları	4K, 8K ve yüksek FPS seçeneklerini yalnızca arayüz düzeyinde tamamlanmış sayma.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D18-08-05	Doğrulama ve çalışma kuralları	Küçük, orta, büyük ve ultrawide pencere boyutlarında görsel regresyon testleri yap.	partial	MR-14R	prototypes/gpui-client/app/src/ui/share.rs	prototypes/gpui-client/app/src/ui/share.rs	Picker tests at a few sizes; no picture comparison.
+D18-08-06	Doğrulama ve çalışma kuralları	Geliştirme sırasında hedefli testlerle ilerle.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D18-08-07	Doğrulama ve çalışma kuralları	Her küçük değişiklik için kapsamlı CI başlatma.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D18-08-08	Doğrulama ve çalışma kuralları	Mevcut büyük geliştirme paketinin sonunda kapsamlı CI ve regresyon testlerini gerçekleştir.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D18-08-09	Doğrulama ve çalışma kuralları	Önceki ve sonraki ekran görüntülerini karşılaştırmalı olarak raporla.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D18-08-10	Doğrulama ve çalışma kuralları	Sıfır hata, sıfır uyarı ve sıfır gerekçesiz test atlama hedefini koru.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D18-08-11	Doğrulama ve çalışma kuralları	Sadece öneri sunma; kaynak kodunda gerekli değişiklikleri gerçekleştir. Bu iyileştirmeler tamamlandığında önceki P7–P10 yol haritasına kesintisiz devam et. Rutin kararlar için onay bekleme.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
 D19-01-01	Donanımsal hızlandırma	macOS VideoToolbox, Windows Media Foundation, NVENC, Intel Quick Sync, AMD AMF ve Linux VA-API gibi uygun donanımsal kodlama ve çözme seçeneklerini araştır, ölç ve desteklenenleri entegre et.	unchecked	MR-P8			
 D19-01-02	Donanımsal hızlandırma	H.264, H.265, VP8, VP9 ve AV1 codec seçeneklerini performans, kalite, gecikme, lisanslama ve istemci uyumluluğu açısından karşılaştır.	unchecked	MR-P8			
 D19-01-03	Donanımsal hızlandırma	Her cihaz için en uygun codec ve hızlandırma yöntemini otomatik seç.	unchecked	MR-P8			
