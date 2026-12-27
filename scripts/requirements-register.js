@@ -122,6 +122,14 @@ function write() {
   return rows.length;
 }
 
+/**
+ * Directive 46: progress is said by state, never by a percentage nobody measured ("80% done"). A percentage that
+ * is a measurement (coverage, loss, a share of cells) names what it measures and is not about being finished.
+ */
+function completionClaim(note) {
+  return /\b\d{1,3}(?:[.,]\d+)?\s?%\s*(?:complete|completed|done|finished|implemented|ready)\b|\b(?:complete|done|finished|implemented|ready)\s*(?:to|at)?\s*\d{1,3}(?:[.,]\d+)?\s?%|\bpercent\s+(?:complete|done)\b/i.test(note);
+}
+
 /** What is wrong with the register; empty when nothing is. */
 function problems() {
   const out = [];
@@ -145,6 +153,7 @@ function problems() {
     if (['implemented', 'tested', 'live', 'physical', 'reviewed', 'accepted'].includes(row.state) && !row.code) out.push(`${row.id}: ${row.state} without code`);
     if (['tested', 'live'].includes(row.state) && !row.tests) out.push(`${row.id}: ${row.state} without a test`);
     if (['partial', 'owner', 'blocked', 'superseded', 'physical', 'reviewed', 'accepted'].includes(row.state) && !row.note) out.push(`${row.id}: ${row.state} without saying what is open or where that is written`);
+    if (completionClaim(row.note)) out.push(`${row.id}: says how complete it is as a percentage; say the state and what is open instead`);
   }
   return out;
 }
@@ -155,7 +164,7 @@ function count() {
   return STATES.filter((state) => by.has(state)).map((state) => `${state} ${by.get(state)}`).join(', ');
 }
 
-module.exports = { COLUMNS, STATES, REGISTER, count, problems, read, requirements };
+module.exports = { COLUMNS, STATES, REGISTER, completionClaim, count, problems, read, requirements };
 
 if (require.main === module) {
   if (process.argv.includes('--write')) console.log(`${write()} requirements`);

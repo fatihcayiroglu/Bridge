@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { problems, read, requirements } = require('./requirements-register');
+const { completionClaim, problems, read, requirements } = require('./requirements-register');
 
 test('every requirement of the directives 9 and 10 has its row', () => {
   assert.deepEqual(problems(), []);
@@ -14,4 +14,9 @@ test('a requirement keeps the name of its place, and lists are told apart', () =
     ['D9-01-01', 'First things', 'Do this.'], ['D9-01-02', 'First things / Themes', 'Dark.'], ['D9-01-03', 'First things / Themes', 'Light.'],
     ['D9-01-04', 'First things / Themes', 'A numbered one.'], ['D9-02-01', 'Second things', 'Dark.'],
   ]);
+});
+
+test('progress is said by state, not by an unmeasured percentage (directive 46)', () => {
+  for (const claim of ['about 80% complete', '90 % done', 'implemented to 70%', 'ready at 95%', 'ten percent complete']) assert.equal(completionClaim(claim), true, claim);
+  for (const fine of ['branch coverage 90% or more', 'packet loss up to 5%', '25 of 37 cells automated', '']) assert.equal(completionClaim(fine), false, fine);
 });

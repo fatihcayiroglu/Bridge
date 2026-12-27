@@ -1,0 +1,190 @@
+{
+ "about": "Quality floors (directive 46). scripts/quality/floors.mjs fails when any of these is lowered or removed. Raise a floor here only when the measured value has risen; never lower one.",
+ "serverCoverage": {
+  "global": {
+   "statements": 90,
+   "lines": 90,
+   "functions": 90,
+   "branches": 90
+  },
+  "./middleware/auth.ts": {
+   "lines": 86,
+   "functions": 92,
+   "branches": 79
+  },
+  "./middleware/rateLimit.ts": {
+   "lines": 96,
+   "functions": 95,
+   "branches": 96
+  },
+  "./lib/apKeyEncryption.ts": {
+   "lines": 79,
+   "functions": 99,
+   "branches": 56
+  },
+  "./lib/permissions.ts": {
+   "lines": 90,
+   "functions": 86,
+   "branches": 77
+  },
+  "./db/repositories/UserRepository.ts": {
+   "lines": 74,
+   "functions": 85,
+   "branches": 34
+  },
+  "./db/repositories/AuthRepository.ts": {
+   "lines": 76,
+   "functions": 79,
+   "branches": 56
+  },
+  "./routes/discover.ts": {
+   "lines": 90,
+   "functions": 79,
+   "branches": 76
+  },
+  "./routes/semantic.ts": {
+   "lines": 75,
+   "functions": 64,
+   "branches": 44
+  },
+  "./socket/handlers/discover.ts": {
+   "lines": 99,
+   "functions": 99,
+   "branches": 99
+  },
+  "./routes/servers/channels.ts": {
+   "lines": 99,
+   "functions": 79,
+   "branches": 72
+  },
+  "./routes/messages.ts": {
+   "lines": 90,
+   "functions": 74,
+   "branches": 73
+  },
+  "./routes/bots.ts": {
+   "lines": 95,
+   "functions": 99,
+   "branches": 77
+  },
+  "./routes/channelPerms/helpers.ts": {
+   "lines": 57,
+   "functions": 65,
+   "branches": 44
+  },
+  "./lib/pushSender.ts": {
+   "lines": 71,
+   "functions": 52,
+   "branches": 54
+  },
+  "./socket/handlers/mediasoup/workers.ts": {
+   "lines": 90,
+   "functions": 91,
+   "branches": 79
+  },
+  "./socket/handlers/mediasoup/rooms.ts": {
+   "lines": 72,
+   "functions": 54,
+   "branches": 60
+  },
+  "./socket/handlers/mediasoup/index.ts": {
+   "lines": 89,
+   "functions": 64,
+   "branches": 71
+  },
+  "./socket/handlers/activities/watch-together.ts": {
+   "statements": 99,
+   "lines": 100,
+   "functions": 100,
+   "branches": 95
+  },
+  "./socket/handlers/activities/watch-store.ts": {
+   "statements": 92,
+   "lines": 100,
+   "functions": 100,
+   "branches": 90
+  },
+  "./socket/socketRateLimit.ts": {
+   "lines": 84,
+   "functions": 82,
+   "branches": 70
+  },
+  "./lib/webauthn-crypto.ts": {
+   "lines": 81,
+   "functions": 99,
+   "branches": 66
+  },
+  "./lib/webauthn-pem.ts": {
+   "lines": 99,
+   "functions": 99,
+   "branches": 74
+  },
+  "./routes/admin/users.ts": {
+   "lines": 90,
+   "functions": 87,
+   "branches": 83
+  },
+  "./routes/admin/moderation.ts": {
+   "lines": 77,
+   "functions": 56,
+   "branches": 68
+  },
+  "./routes/admin/middleware.ts": {
+   "lines": 99,
+   "functions": 99,
+   "branches": 82
+  },
+  "./socket/handlers/messages-send.ts": {
+   "lines": 82,
+   "functions": 77,
+   "branches": 68
+  },
+  "./socket/handlers/messages-edit.ts": {
+   "lines": 87,
+   "functions": 76,
+   "branches": 71
+  },
+  "plugins/actions.ts": {
+   "lines": 93,
+   "functions": 99,
+   "branches": 72
+  },
+  "routes/admin/federation-keys.ts": {
+   "lines": 99,
+   "functions": 99,
+   "branches": 99
+  },
+  "./lib/vault.ts": {
+   "lines": 80,
+   "functions": 89,
+   "branches": 71
+  },
+  "./lib/pgvector.ts": {
+   "lines": 95,
+   "functions": 83,
+   "branches": 89
+  }
+ },
+ "clientCoverage": {
+  "statements": 94,
+  "branches": 90,
+  "functions": 93,
+  "lines": 95
+ },
+ "pinned": {
+  "server/package.json#optionalDependencies.mediasoup": "3.34.0"
+ },
+ "audio": [
+  {
+   "file": "prototypes/gpui-client/bridge-voice/tests/playback_timing.rs",
+   "pattern": "silence_ms >= 2\\.0",
+   "why": "no silence of 2 ms or more under injected stalls"
+  }
+ ],
+ "gates": [
+  "scripts/require-no-skipped-tests.js",
+  "server/scripts/mutation-campaign.cjs",
+  "scripts/acceptance/platform-matrix.mjs",
+  "scripts/requirements-register.js"
+ ]
+}

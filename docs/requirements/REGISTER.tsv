@@ -1167,39 +1167,39 @@ D10-45-34	Complete cross-platform acceptance / Complete actual verification of	T
 D10-45-35	Complete cross-platform acceptance	Compilation alone does not establish functional parity.	tested	MR-14R	scripts/acceptance/platform-matrix.mjs	scripts/acceptance/platform-matrix.test.mjs	A cell resting only on a build fails the check.
 D10-45-36	Complete cross-platform acceptance	Use physical devices where required.	rule	MR-14R	docs/acceptance/platform-matrix.json docs/acceptance/PLATFORM-MATRIX.md		
 D10-45-37	Complete cross-platform acceptance	Continue all unblocked work while recording hardware-dependent acceptance gaps.	rule	MR-14R	docs/acceptance/platform-matrix.json docs/acceptance/PLATFORM-MATRIX.md		
-D10-46-01	Test and quality requirements	Preserve every existing quality gate and acceptance threshold.	unchecked	MR-14R			
-D10-46-02	Test and quality requirements / Maintain	Server coverage requirements, including the existing 91% threshold where applicable.	unchecked	MR-14R			
-D10-46-03	Test and quality requirements / Maintain	Client coverage requirements, including the existing 90% threshold where applicable.	unchecked	MR-14R			
-D10-46-04	Test and quality requirements / Maintain	Existing audio timing thresholds, including the documented 2 ms and 5 ms requirements.	unchecked	MR-14R			
-D10-46-05	Test and quality requirements / Maintain	Existing MEDIA-11 acceptance thresholds.	unchecked	MR-14R			
-D10-46-06	Test and quality requirements / Maintain	Existing security tests.	unchecked	MR-14R			
-D10-46-07	Test and quality requirements / Maintain	Existing mutation tests.	unchecked	MR-14R			
-D10-46-08	Test and quality requirements / Maintain	Existing integration tests.	unchecked	MR-14R			
-D10-46-09	Test and quality requirements / Maintain	Existing platform acceptance requirements.	unchecked	MR-14R			
-D10-46-10	Test and quality requirements / Maintain	Zero new warnings.	unchecked	MR-14R			
-D10-46-11	Test and quality requirements / Maintain	Zero unjustified skipped tests.	unchecked	MR-14R			
-D10-46-12	Test and quality requirements / Maintain	Zero hidden product failures.	unchecked	MR-14R			
-D10-46-13	Test and quality requirements / Never	Delete tests to obtain green CI.	unchecked	MR-14R			
-D10-46-14	Test and quality requirements / Never	Lower coverage requirements.	unchecked	MR-14R			
-D10-46-15	Test and quality requirements / Never	Weaken assertions.	unchecked	MR-14R			
-D10-46-16	Test and quality requirements / Never	Fabricate measurements.	unchecked	MR-14R			
-D10-46-17	Test and quality requirements / Never	Hide failures.	unchecked	MR-14R			
-D10-46-18	Test and quality requirements / Never	Replace required live tests with mocks.	unchecked	MR-14R			
-D10-46-19	Test and quality requirements / Never	Treat infrastructure failures as successful product tests.	unchecked	MR-14R			
-D10-46-20	Test and quality requirements / Never	Claim completion without evidence.	unchecked	MR-14R			
-D10-46-21	Test and quality requirements	Preserve raw timing data and distinguish host scheduling pauses from product behavior.	unchecked	MR-14R			
-D10-46-22	Test and quality requirements	Use simulated-clock tests where appropriate without replacing required real-world measurements.	unchecked	MR-14R			
-D10-46-23	Test and quality requirements / Distinguish	Not implemented.	unchecked	MR-14R			
-D10-46-24	Test and quality requirements / Distinguish	Partially implemented.	unchecked	MR-14R			
-D10-46-25	Test and quality requirements / Distinguish	Implemented.	unchecked	MR-14R			
-D10-46-26	Test and quality requirements / Distinguish	Automated tests passed.	unchecked	MR-14R			
-D10-46-27	Test and quality requirements / Distinguish	Live integration verified.	unchecked	MR-14R			
-D10-46-28	Test and quality requirements / Distinguish	Physical hardware verified.	unchecked	MR-14R			
-D10-46-29	Test and quality requirements / Distinguish	Independently reviewed.	unchecked	MR-14R			
-D10-46-30	Test and quality requirements / Distinguish	Owner approval pending.	unchecked	MR-14R			
-D10-46-31	Test and quality requirements / Distinguish	External dependency blocked.	unchecked	MR-14R			
-D10-46-32	Test and quality requirements / Distinguish	Production accepted.	unchecked	MR-14R			
-D10-46-33	Test and quality requirements	Do not use unsupported completion percentages.	unchecked	MR-14R			
+D10-46-01	Test and quality requirements	Preserve every existing quality gate and acceptance threshold.	tested	MR-14R	docs/quality/floors.json scripts/quality/floors.mjs	scripts/quality/floors.test.mjs	
+D10-46-02	Test and quality requirements / Maintain	Server coverage requirements, including the existing 91% threshold where applicable.	tested	MR-14R	docs/quality/floors.json scripts/quality/floors.mjs server/package.json	scripts/quality/floors.test.mjs	Global server threshold is 90; per-file floors (91 where set) are pinned too.
+D10-46-03	Test and quality requirements / Maintain	Client coverage requirements, including the existing 90% threshold where applicable.	tested	MR-14R	docs/quality/floors.json scripts/quality/floors.mjs client/vitest.config.mts	scripts/quality/floors.test.mjs	
+D10-46-04	Test and quality requirements / Maintain	Existing audio timing thresholds, including the documented 2 ms and 5 ms requirements.	partial	MR-14R	docs/quality/floors.json scripts/quality/floors.mjs prototypes/gpui-client/bridge-voice/tests/playback_timing.rs	scripts/quality/floors.test.mjs	The 2 ms silence limit is pinned; a 5 ms acceptance limit was not found in the code and is recorded as open.
+D10-46-05	Test and quality requirements / Maintain	Existing MEDIA-11 acceptance thresholds.	partial	MR-14R	scripts/medialab docs/MEDIA_RELIABILITY.md	scripts/quality/floors.test.mjs	mediasoup 3.34.0 is pinned; the MEDIA-11 scenario limits live in scripts/medialab and are not yet pinned by the floors check; MEDIA-11 stays open for the owner.
+D10-46-06	Test and quality requirements / Maintain	Existing security tests.	rule	MR-14R	docs/quality/floors.json scripts/quality/floors.mjs		
+D10-46-07	Test and quality requirements / Maintain	Existing mutation tests.	tested	MR-14R	docs/quality/floors.json scripts/quality/floors.mjs server/scripts/mutation-campaign.cjs	scripts/quality/floors.test.mjs	
+D10-46-08	Test and quality requirements / Maintain	Existing integration tests.	rule	MR-14R	docs/quality/floors.json scripts/quality/floors.mjs		
+D10-46-09	Test and quality requirements / Maintain	Existing platform acceptance requirements.	tested	MR-14R	scripts/acceptance/platform-matrix.mjs	scripts/acceptance/platform-matrix.test.mjs	
+D10-46-10	Test and quality requirements / Maintain	Zero new warnings.	rule	MR-14R	.github/workflows/quality-gate.yml		
+D10-46-11	Test and quality requirements / Maintain	Zero unjustified skipped tests.	tested	MR-14R	scripts/require-no-skipped-tests.js	scripts/require-no-skipped-tests.test.js	
+D10-46-12	Test and quality requirements / Maintain	Zero hidden product failures.	rule	MR-14R	docs/acceptance/PLATFORM-MATRIX.md		
+D10-46-13	Test and quality requirements / Never	Delete tests to obtain green CI.	rule	MR-14R	docs/quality/floors.json scripts/quality/floors.mjs		
+D10-46-14	Test and quality requirements / Never	Lower coverage requirements.	rule	MR-14R	docs/quality/floors.json scripts/quality/floors.mjs		
+D10-46-15	Test and quality requirements / Never	Weaken assertions.	rule	MR-14R	docs/quality/floors.json scripts/quality/floors.mjs		
+D10-46-16	Test and quality requirements / Never	Fabricate measurements.	rule	MR-14R	docs/quality/floors.json scripts/quality/floors.mjs		
+D10-46-17	Test and quality requirements / Never	Hide failures.	rule	MR-14R	docs/quality/floors.json scripts/quality/floors.mjs		
+D10-46-18	Test and quality requirements / Never	Replace required live tests with mocks.	rule	MR-14R	docs/quality/floors.json scripts/quality/floors.mjs		
+D10-46-19	Test and quality requirements / Never	Treat infrastructure failures as successful product tests.	rule	MR-14R	docs/quality/floors.json scripts/quality/floors.mjs		
+D10-46-20	Test and quality requirements / Never	Claim completion without evidence.	rule	MR-14R	docs/quality/floors.json scripts/quality/floors.mjs		
+D10-46-21	Test and quality requirements	Preserve raw timing data and distinguish host scheduling pauses from product behavior.	rule	MR-14R	e2e/tests/perf-benchmark.spec.ts scripts/bench/compare.mjs		
+D10-46-22	Test and quality requirements	Use simulated-clock tests where appropriate without replacing required real-world measurements.	rule	MR-14R	scripts/bench/compare.mjs		
+D10-46-23	Test and quality requirements / Distinguish	Not implemented.	tested	MR-14R	scripts/requirements-register.js	scripts/requirements-register.test.js	
+D10-46-24	Test and quality requirements / Distinguish	Partially implemented.	tested	MR-14R	scripts/requirements-register.js	scripts/requirements-register.test.js	
+D10-46-25	Test and quality requirements / Distinguish	Implemented.	tested	MR-14R	scripts/requirements-register.js	scripts/requirements-register.test.js	
+D10-46-26	Test and quality requirements / Distinguish	Automated tests passed.	tested	MR-14R	scripts/requirements-register.js	scripts/requirements-register.test.js	
+D10-46-27	Test and quality requirements / Distinguish	Live integration verified.	tested	MR-14R	scripts/requirements-register.js	scripts/requirements-register.test.js	
+D10-46-28	Test and quality requirements / Distinguish	Physical hardware verified.	tested	MR-14R	scripts/requirements-register.js	scripts/requirements-register.test.js	
+D10-46-29	Test and quality requirements / Distinguish	Independently reviewed.	tested	MR-14R	scripts/requirements-register.js	scripts/requirements-register.test.js	
+D10-46-30	Test and quality requirements / Distinguish	Owner approval pending.	tested	MR-14R	scripts/requirements-register.js	scripts/requirements-register.test.js	
+D10-46-31	Test and quality requirements / Distinguish	External dependency blocked.	tested	MR-14R	scripts/requirements-register.js	scripts/requirements-register.test.js	
+D10-46-32	Test and quality requirements / Distinguish	Production accepted.	tested	MR-14R	scripts/requirements-register.js	scripts/requirements-register.test.js	
+D10-46-33	Test and quality requirements	Do not use unsupported completion percentages.	tested	MR-14R	scripts/requirements-register.js	scripts/requirements-register.test.js	
 D10-47-01	Preserve all previous implementation work	Do not restart, rewrite or remove existing functionality without a demonstrated technical reason.	rule				
 D10-47-02	Preserve all previous implementation work	Inspect current implementation and test evidence before making changes.	rule				
 D10-47-03	Preserve all previous implementation work / Preserve	Existing Rust and GPUI work.	rule				
