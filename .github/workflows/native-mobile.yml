@@ -162,6 +162,9 @@ jobs:
             unzip -l "$apk" | grep -q "lib/$abi/libbridge_mobile.so" || { echo "::error::$abi missing"; exit 1; }
             unzip -l "$apk" | grep -q "lib/$abi/libjnidispatch.so" || { echo "::error::JNA for $abi missing"; exit 1; }
           done
+      - name: The test server's log
+        if: always()
+        run: tail -n 150 e2e-server.log || true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -230,6 +233,8 @@ jobs:
       - name: Xcode project
         working-directory: native-mobile/ios
         run: xcodegen generate
+      - name: The server still answers
+        run: curl -fsS --max-time 5 "$BRIDGE_DEV_URL/api/health"
       - name: Build and test on a simulator (ad hoc signed, so the Keychain works)
         working-directory: native-mobile/ios
         env:
@@ -259,6 +264,9 @@ jobs:
           assert s["skippedTests"] == 0, "a Swift test was skipped"
           assert s["passedTests"] >= 7, s
           PY
+      - name: The test server's log
+        if: always()
+        run: tail -n 150 e2e-server.log || true
       - uses: actions/upload-artifact@v7
         if: always()
         with:

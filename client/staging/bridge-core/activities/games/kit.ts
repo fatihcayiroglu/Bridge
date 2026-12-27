@@ -36,6 +36,8 @@ export function at<T>(list: Readonly<Record<string | number, T>>, key: string | 
 export class Rng {
   private s: number;
   constructor(seed: number) { this.s = (seed >>> 0) || 0x9e3779b9; }
+  /** Where the sequence stands: a second engine started from it draws the same numbers (ADR-0019). */
+  state(): number { return this.s; }
   next(): number {
     this.s = (this.s + 0x6d2b79f5) >>> 0;
     let t = this.s;

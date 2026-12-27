@@ -310,6 +310,12 @@ jobs:
       # run 51043560634). With `workerIdleMemoryLimit` Jest restarts the worker
       # after any file that leaves it above the limit; coverage is collected per
       # file, so nothing is lost. `--logHeapUsage` records each file's heap.
+      # ADR-0019: server/tests/game-engine.test.ts plays the TypeScript and the Rust rules side by side; it needs the
+      # Rust rules as WebAssembly and fails (not skips) without them.
+      - name: The Rust game rules as WebAssembly
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --target wasm32-unknown-unknown
+          cd rust && cargo +1.100.1 build --locked -p bridge-game-rules --release --target wasm32-unknown-unknown
       - name: Run server tests (full suite, with coverage)
         run: cd server && npx jest --coverage --maxWorkers=1 --workerIdleMemoryLimit=1536MB --logHeapUsage --forceExit --json --outputFile=jest-results.json
       # Yesil olmak yetmez: kosunun ne kadarini OLCTUGU de dogrulanir.

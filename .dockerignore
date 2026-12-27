@@ -36,3 +36,6 @@ __MACOSX
 electron/release
 android
 ios
+
+# Rust build output (the game rules are built in their own stage)
+rust/target

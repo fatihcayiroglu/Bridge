@@ -46,6 +46,9 @@ android {
 
     lint {
         warningsAsErrors = true
+        // Every finding in the job's log, not only the first.
+        textReport = true
+        textOutput = file("stdout")
         abortOnError = true
         // Versions of the libraries are chosen on purpose and moved in one step with the version catalogue.
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")

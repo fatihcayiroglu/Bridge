@@ -23,6 +23,7 @@ import logger from '../logger';
 import { NODE_ID } from '../nodeLiveness';
 import { cache } from '../redisAdapter';
 import { GAME_MODULES } from './games/index';
+import { gameModule } from './game-engine';
 import { GameMatch } from './games/match';
 
 export const TICK_MS = 50;
@@ -222,7 +223,8 @@ export async function enterGame(channelId: string, room: string, game: string, u
   }
   // The world may have been left while this waited.
   if (!socket.rooms.has(room)) throw new GameRefusal('NOT_IN_WORLD');
-  const module = GAME_MODULES.find(m => m.id === game);
+  // The rules that decide here: TypeScript, or the Rust core beside them or in their place (game-engine.ts).
+  const module = gameModule(GAME_MODULES, game);
   if (!module) throw new GameRefusal('INVALID');
   const key = `${channelId}:${game}`;
   let table = tables.get(key);

@@ -1,0 +1,304 @@
+//! The Rust game core as the authority of a game server (ADR-0019).
+//!
+//! A game server keeps identity, seats, clocks and rate limits (`match.ts`); a game module
+//! only parses inputs, applies them, steps time and says what each player sees. This crate is
+//! that module for all ten games, in the wire shapes of `activities/games/*.ts`, so the
+//! server can run either and compare them (`SOCIAL_GAMES_ENGINE=shadow`) before the
+//! TypeScript rules are retired. [`door`] exports it to WebAssembly.
+
+pub mod door;
+
+use bridge_game_core::games::{Game, View, lookup};
+use bridge_game_core::kit::round4;
+use bridge_game_core::protocol::{Intent, Outcome};
+use bridge_game_core::{dodgeball, escape, football, golf, hideseek, kart, lastone, pool};
+use serde_json::{Map, Value, json};
+
+/// `exactKeys` in kit.ts: an object (not an array) with exactly these keys.
+fn exact<'a>(raw: &'a Value, keys: &[&str]) -> Option<&'a Map<String, Value>> {
+    let map = raw.as_object()?;
+    (map.len() == keys.len() && keys.iter().all(|k| map.contains_key(*k))).then_some(map)
+}
+
+/// `finiteIn` in kit.ts; JSON numbers are always finite.
+fn number_in(v: &Value, lo: f64, hi: f64) -> Option<f64> {
+    v.as_f64().filter(|x| x.is_finite() && *x >= lo && *x <= hi)
+}
+
+fn kind(map: &Map<String, Value>) -> Option<&str> {
+    map.get("kind").and_then(Value::as_str)
+}
+
+/// `parseStick` in kit.ts.
+fn stick(raw: &Value) -> Option<Intent> {
+    let m = exact(raw, &["kind", "x", "z", "jump", "action"])?;
+    if kind(m)? != "stick" {
+        return None;
+    }
+    let x = number_in(&m["x"], -1.0, 1.0)?;
+    let z = number_in(&m["z"], -1.0, 1.0)?;
+    let jump = m["jump"].as_bool()?;
+    let action = m["action"].as_bool()?;
+    Intent::stick(x, z, jump, action).ok()
+}
+
+/// The `shot` branch of golf and pool.
+fn shot(raw: &Value) -> Option<Intent> {
+    let m = exact(raw, &["kind", "angle", "power"])?;
+    if kind(m)? != "shot" {
+        return None;
+    }
+    let four_pi = std::f64::consts::PI * 4.0;
+    Intent::shot(
+        number_in(&m["angle"], -four_pi, four_pi)?,
+        number_in(&m["power"], 0.02, 1.0)?,
+    )
+    .ok()
+}
+
+/// `parseInput` of the game `id`: the strict reading of what a client sent, or nothing.
+pub fn parse_input(id: &str, raw: &Value) -> Option<Intent> {
+    match id {
+        "mini-golf" => shot(raw),
+        "eight-ball-pool" => shot(raw).or_else(|| {
+            let m = exact(raw, &["kind", "x", "z"])?;
+            if kind(m)? != "place" {
+                return None;
+            }
+            let x = number_in(&m["x"], 0.0, pool::TABLE_W)?;
+            let z = number_in(&m["z"], 0.0, pool::TABLE_D)?;
+            pool::place_intent(x, z).ok()
+        }),
+        "tower-chaos" => {
+            let m = exact(raw, &["kind"])?;
+            (kind(m)? == "drop").then_some(Intent::Drop)
+        }
+        "escape-room" => stick(raw).or_else(|| {
+            let m = exact(raw, &["kind", "target", "code"])?;
+            if kind(m)? != "interact" {
+                return None;
+            }
+            let target = m["target"].as_str()?;
+            let code = match &m["code"] {
+                Value::Null => None,
+                Value::String(c) => Some(c.as_str()),
+                _ => return None,
+            };
+            Intent::interact(target, code).ok()
+        }),
+        _ if lookup(id).is_some() => stick(raw),
+        _ => None,
+    }
+}
+
+fn record<T: Into<Value>>(entries: impl IntoIterator<Item = (String, T)>) -> Value {
+    Value::Object(entries.into_iter().map(|(k, v)| (k, v.into())).collect())
+}
+
+/// The view `game.view(viewer)` in the wire shape of the TypeScript `view()`.
+pub fn wire_view(game: &Game, viewer: &str) -> Value {
+    match game.view(viewer) {
+        View::Golf(v) => {
+            let hole = &golf::HOLES[v.hole.min(golf::HOLES.len() - 1)];
+            json!({
+                "hole": v.hole, "holeName": hole.name, "par": hole.par, "turn": v.turn, "moving": v.moving,
+                "event": v.event, "order": v.order, "totals": record(v.totals), "viewer": v.viewer,
+                "balls": v.balls.iter().map(|b| json!({"id": b.id, "x": b.x, "z": b.z, "holed": b.holed, "strokes": b.strokes})).collect::<Vec<_>>(),
+            })
+        }
+        View::Pool(v) => json!({
+            "players": v.players, "shooter": v.shooter,
+            "groups": record(v.groups.into_iter().map(|(p, g)| (p, g.map(|g| g.as_str())))),
+            "ballInHand": v.ball_in_hand, "moving": v.moving, "event": v.event, "viewer": v.viewer,
+            "balls": v.balls.iter().map(|b| json!({"n": b.n, "x": b.x, "z": b.z})).collect::<Vec<_>>(),
+        }),
+        View::Tower(v) => json!({
+            "order": v.order, "turn": v.turn,
+            "lives": record(v.order.iter().cloned().zip(v.lives.iter().copied())),
+            "placed": record(v.order.iter().cloned().zip(v.placed.iter().copied())),
+            "viewer": v.viewer, "event": v.event, "crane": v.crane, "nextWidth": v.next_width, "timeLeft": v.time_left,
+            "stack": v.stack.iter().map(|b| json!({"x": round4(b.x), "w": round4(b.w), "owner": b.owner})).collect::<Vec<_>>(),
+            "falling": v.falling.map(|f| json!({"x": f.x, "y": f.y, "w": f.w, "owner": f.owner})),
+        }),
+        View::Kart(v) => json!({
+            "viewer": v.viewer, "time": v.time, "laps": kart::LAPS, "ranking": v.ranking,
+            "karts": v.karts.iter().map(|k| json!({"id": k.id, "x": k.x, "z": k.z, "h": k.h, "lap": k.lap, "finished": k.finished, "speed": k.speed})).collect::<Vec<_>>(),
+        }),
+        View::Parkour(v) => json!({
+            "viewer": v.viewer, "time": v.time, "podium": v.podium,
+            "runners": v.runners.iter().map(|r| json!({"id": r.id, "x": r.x, "y": r.y, "z": r.z, "f": r.f, "cp": r.cp, "falls": r.falls, "finished": r.finished})).collect::<Vec<_>>(),
+        }),
+        View::Football(v) => json!({
+            "viewer": v.viewer, "score": v.score, "clock": v.clock, "limit": football::MATCH_SECONDS, "event": v.event,
+            "pause": v.pause, "ball": {"x": v.ball.x, "z": v.ball.z},
+            "players": v.players.iter().map(|p| json!({"id": p.id, "team": p.team, "x": p.x, "z": p.z, "f": p.f, "goals": p.goals})).collect::<Vec<_>>(),
+        }),
+        View::HideSeek(v) => json!({
+            "viewer": v.viewer, "time": v.time, "hideSeconds": hideseek::HIDE_SECONDS, "seekSeconds": hideseek::SEEK_SECONDS,
+            "event": v.event, "hidersLeft": v.hiders_left,
+            "players": v.players.iter().map(|p| json!({"id": p.id, "seeker": p.seeker, "x": p.x, "z": p.z, "f": p.f})).collect::<Vec<_>>(),
+        }),
+        View::Dodgeball(v) => json!({
+            "viewer": v.viewer, "time": v.time, "limit": dodgeball::TIME_LIMIT, "event": v.event, "alive": v.alive,
+            "players": v.players.iter().map(|p| json!({"id": p.id, "team": p.team, "out": p.out, "x": p.x, "z": p.z, "f": p.f, "holding": p.holding})).collect::<Vec<_>>(),
+            "balls": v.balls.iter().map(|b| json!({"x": b.x, "z": b.z, "live": b.live, "held": b.held})).collect::<Vec<_>>(),
+        }),
+        View::Escape(v) => json!({
+            "viewer": v.viewer, "time": v.time, "limit": escape::TIME_LIMIT, "innerOpen": v.inner_open, "exitOpen": v.exit_open,
+            "levers": v.levers, "cooldown": v.cooldown, "event": v.event, "clues": v.clues, "plates": v.plates,
+            "players": v.players.iter().map(|p| json!({"id": p.id, "x": p.x, "z": p.z, "f": p.f})).collect::<Vec<_>>(),
+        }),
+        View::LastOne(v) => json!({
+            "viewer": v.viewer, "time": v.time, "limit": lastone::TIME_LIMIT, "event": v.event, "tiles": v.tiles,
+            "players": v.players.iter().map(|p| json!({"id": p.id, "x": p.x, "y": p.y, "z": p.z, "f": p.f, "out": p.out})).collect::<Vec<_>>(),
+        }),
+    }
+}
+
+/// `GameResult` of match.ts; `reason` only when there is one.
+pub fn wire_result(o: &Outcome) -> Value {
+    let mut v = json!({
+        "finished": o.finished,
+        "winners": o.winners,
+        "scores": record(o.scores.iter().cloned()),
+    });
+    if let Some(reason) = o.reason {
+        v["reason"] = Value::from(reason);
+    }
+    v
+}
+
+/// One game on the server: what `GameModule` asks of it.
+#[derive(Debug)]
+pub struct Rules {
+    game: Game,
+}
+
+impl Rules {
+    pub fn new(id: &str, players: &[&str], seed: u32) -> Result<Rules, &'static str> {
+        Game::new(id, players, seed).map(|game| Rules { game })
+    }
+
+    pub fn id(&self) -> &'static str {
+        self.game.info().id
+    }
+
+    /// `Err(None)` when the input is not one this game reads, `Err(Some(code))` when the rules refuse it.
+    pub fn apply(&mut self, player: &str, raw: &Value) -> Result<(), Option<&'static str>> {
+        let intent = parse_input(self.id(), raw).ok_or(None)?;
+        self.game.apply(player, intent).map_err(Some)
+    }
+
+    pub fn tick(&mut self, dt: f64) {
+        self.game.tick(dt);
+    }
+
+    pub fn remove(&mut self, player: &str) {
+        self.game.remove(player);
+    }
+
+    pub fn result(&self) -> Value {
+        wire_result(&self.game.result())
+    }
+
+    pub fn view(&self, viewer: &str) -> Value {
+        wire_view(&self.game, viewer)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inputs_are_read_as_strictly_as_in_typescript() {
+        let stick = json!({"kind": "stick", "x": 0.5, "z": -1, "jump": false, "action": true});
+        assert!(parse_input("mini-football", &stick).is_some());
+        assert!(
+            parse_input(
+                "mini-football",
+                &json!({"kind": "stick", "x": 0.5, "z": -1, "jump": false})
+            )
+            .is_none()
+        );
+        assert!(
+            parse_input(
+                "mini-football",
+                &json!({"kind": "stick", "x": 1.5, "z": 0, "jump": false, "action": true})
+            )
+            .is_none()
+        );
+        assert!(
+            parse_input(
+                "mini-football",
+                &json!({"kind": "stick", "x": 0, "z": 0, "jump": 0, "action": true})
+            )
+            .is_none()
+        );
+        assert!(parse_input("mini-football", &json!([1, 2])).is_none());
+        assert!(parse_input("no-such-game", &stick).is_none());
+        assert!(
+            parse_input(
+                "mini-golf",
+                &json!({"kind": "shot", "angle": 1, "power": 0.5})
+            )
+            .is_some()
+        );
+        assert!(
+            parse_input(
+                "mini-golf",
+                &json!({"kind": "shot", "angle": 1, "power": 0.01})
+            )
+            .is_none()
+        );
+        assert!(
+            parse_input("eight-ball-pool", &json!({"kind": "place", "x": 1, "z": 1})).is_some()
+        );
+        assert!(parse_input("tower-chaos", &json!({"kind": "drop"})).is_some());
+        assert!(parse_input("tower-chaos", &json!({"kind": "drop", "extra": 1})).is_none());
+        assert!(
+            parse_input(
+                "escape-room",
+                &json!({"kind": "interact", "target": "keypad", "code": "123"})
+            )
+            .is_some()
+        );
+        assert!(
+            parse_input(
+                "escape-room",
+                &json!({"kind": "interact", "target": "keypad", "code": "12a"})
+            )
+            .is_none()
+        );
+        assert!(
+            parse_input(
+                "escape-room",
+                &json!({"kind": "interact", "target": "keypad"})
+            )
+            .is_none()
+        );
+        assert!(
+            parse_input(
+                "escape-room",
+                &json!({"kind": "interact", "target": "door", "code": null})
+            )
+            .is_none()
+        );
+        assert!(parse_input("escape-room", &stick).is_some());
+    }
+
+    #[test]
+    fn every_game_has_a_view_and_a_result() {
+        for info in bridge_game_core::games::CATALOG {
+            let players = ["aaaa", "bbbb", "cccc"];
+            let n = info.min_players.max(2).min(info.max_players);
+            let mut rules = Rules::new(info.id, &players[..n.max(info.min_players)], 7).unwrap();
+            rules.tick(0.05);
+            let view = rules.view("aaaa");
+            assert!(view.is_object(), "{}", info.id);
+            assert_eq!(view["viewer"], "aaaa", "{}", info.id);
+            let result = rules.result();
+            assert_eq!(result["finished"], false, "{}", info.id);
+        }
+    }
+}
