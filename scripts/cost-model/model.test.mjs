@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { cost, movers, needs, paying, read } from './model.mjs';
+import { basisOf, cost, LINES, measuredShare, movers, needs, paying, read } from './model.mjs';
 
 const raw = JSON.parse(readFileSync(new URL('./assumptions.json', import.meta.url), 'utf8'));
 const model = read(raw);
@@ -30,10 +30,42 @@ test('more people never cost less, and the parts are the total', () => {
   }
 });
 
-test('included traffic is not paid for', () => {
-  const need = { cores: 0, servers: 2, diskGB: 4, callGB: 50, fileGB: 10, fileTrafficGB: 30, mails: 0 };
-  const price = { corePerMonth: 1, diskPerGB: 0.5, trafficPerGB: 1, trafficIncludedGBPerServer: 20, filesPerGB: 0, fileTrafficPerGB: 1, fileTrafficFreeTimesStored: 3, mailPer1000: 1 };
-  assert.deepEqual(cost(need, price), { machines: 0, disk: 2, calls: 10, files: 0, fileTraffic: 0, mail: 0, total: 12 });
+test('included traffic is not paid for, the media first, then the relay', () => {
+  const need = { computeCores: 0, regionCores: 0, servers: 2, diskGB: 4, regionDiskGB: 0, sfuGB: 30, relayGB: 20, replicationGB: 0,
+    fileGB: 10, backupGB: 0, fileTrafficGB: 30, monitoringGB: 0, aiTokens: 0, supportHours: 0, mails: 0 };
+  const price = { corePerMonth: 1, diskPerGB: 0.5, trafficPerGB: 1, trafficIncludedGBPerServer: 20, filesPerGB: 0, fileTrafficPerGB: 1,
+    fileTrafficFreeTimesStored: 3, mailPer1000: 1, monitoringPerGB: 0, securityPerMonth: 0, aiPer1MTokens: 0, supportPerHour: 0 };
+  const c = cost(need, price);
+  assert.deepEqual([c.sfu, c.turn, c.databases, c.cdn, c.total], [0, 10, 2, 0, 12]);
+});
+
+test('every line of directive 41 is in the bill', () => {
+  assert.deepEqual(LINES, ['compute', 'databases', 'storage', 'cdn', 'sfu', 'turn', 'backups', 'monitoring', 'security', 'ai', 'support', 'regional', 'mail']);
+  const c = cost(needs(100_000, model.use, model.machine), model.prices['large cloud']);
+  for (const line of LINES) assert.ok(Number.isFinite(c[line]) && c[line] >= 0, line);
+});
+
+test('a line counts as measured only when every quantity behind it is', () => {
+  const basis = basisOf(model.bases);
+  // The defaults: people's behaviour is a guess, so nothing that depends on it is measured.
+  assert.equal(basis.sfu, 'estimate');
+  const all = Object.fromEntries(Object.keys(model.bases).map((k) => [k, 'measured']));
+  assert.equal(basisOf(all).sfu, 'measured');
+  assert.equal(basisOf({ ...all, relayShare: 'guess' }).turn, 'estimate');
+  assert.equal(basisOf({ ...all, relayShare: 'guess' }).sfu, 'measured');
+  const c = cost(needs(100_000, model.use, model.machine), model.prices['large cloud']);
+  assert.equal(basisOf(all).security, 'estimate');
+  assert.ok(measuredShare(c, basisOf(all)) > 0.9 && measuredShare(c, basisOf(all)) < 1);
+});
+
+test('one region adds nothing regional; a second keeps a standby and its replication', () => {
+  const one = cost(needs(100_000, model.use, model.machine), model.prices['large cloud']);
+  assert.equal(one.regional, 0);
+  const two = cost(needs(100_000, { ...model.use, regions: 2 }, model.machine), model.prices['large cloud']);
+  assert.ok(two.regional > 0 && two.total > one.total);
+  const broken = structuredClone(raw);
+  broken.use.regions.value = 1.5;
+  assert.throws(() => read(broken), /regions/);
 });
 
 test('the share of people who pay', () => near(paying(360, 1000, 4, 0.1), 0.1));
