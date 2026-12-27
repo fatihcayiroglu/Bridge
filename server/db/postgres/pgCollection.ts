@@ -10,6 +10,7 @@ const JSONB_COLS = new Set([
   'worldAppearance',
   'savedLook', // users (migration 122)
   'capabilities', // platform_roles (migration 112)
+  'diagnostics', // feedback (migration 125): what the person agreed to send with their feedback
   // `readAt` dm_conversations üzerinde JSONB'dir (userId → zaman damgası
   // eşlemesi). Listede olmadığı için nesne olarak serialize EDİLMİYORDU.
   'readAt',
