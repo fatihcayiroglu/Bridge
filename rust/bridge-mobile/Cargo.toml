@@ -18,6 +18,9 @@ uniffi = { version = "=0.33.0", features = ["tokio"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "test-util"] }
+# The live test computes the codes of an authenticator app (HMAC-SHA1); ring is in the graph already.
+ring = "0.17"
+
 
 [features]
 bindgen = ["uniffi/cli"]
@@ -34,3 +37,9 @@ missing_debug_implementations = "warn"
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }
+
+# Against a real server only, when named: see the head of the file.
+[[test]]
+name = "live_server"
+path = "tests/live_server.rs"
+test = false
