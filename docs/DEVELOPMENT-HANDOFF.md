@@ -35,6 +35,86 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `electron/`; tests that use a second loopback address fail there and pass in CI.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Handover of 2026-12-27 (Apple M2): this session stops, Duet goes on
+
+The owner gave everything that is left to Duet (directive 45). The session on the Mac has pushed all it had, holds no claim
+and starts nothing more. Nothing was merged into `main`.
+
+### What came with this push
+
+| Commit | What | State |
+|---|---|---|
+| `9fac5444` | One look on every device, when a person asks for it (migration 122); register rows D10-29 to D10-37 assessed | tested |
+| `9fca782c` | Federation lab: a new key of an installation asks for a fresh proof (F-PEER-06, F-PEER-08) | repairs what is red at `d47f8c3e`; to be seen in CI |
+| `83da01b9` | Language and Theme on the sign-in screen are shown at once (now directive 49) | tested, Chromium and WebKit |
+| `29081aef` | Enter sends again on Android keyboards; nothing lies under the status bar | repairs M01, N01, F01, N03 of the Android journeys; passed on a local API 34 emulator except N03, which was not seen |
+| `ee77e7d9`, `c901c93e` | Live captions on the web, measured and repaired (directive 48): [LIVE-CAPTIONS-VALIDATION.md](p7-p10-offline/LIVE-CAPTIONS-VALIDATION.md) | tested |
+| `84c5690c` | ADR-0018, [NATIVE-PARITY.md](mobile/NATIVE-PARITY.md), directives 46 to 48 | documents |
+| `aba3cf23` | `rust/bridge-net` for phones, one order of messages for native clients; **checkpoint** of `rust/bridge-mobile` | see below |
+| `ad99a282` | Merge with the three commits of the cloud session. Two directives had the number 45: the published one keeps it, the other is 49 | register checked |
+
+Checked on the Mac on this code: web 7212 of 7213 tests, the one failure (raw colours) repaired and its file run again; statements
+95.7 %, branches 90.17 %; bundle 92, 98 and 87 % of its budgets; the whole voice and media suite in the browser 37 of 37; `bridge-net`
+48 + 10 + 20 tests; `bridge-mobile` 10; desktop client 511 + 81; Clippy without a warning for the three. After the merge
+only the register was checked again, because the merge brought documents and one limit of the test server.
+
+### CI
+
+- `d47f8c3e`, the last head that was finished: Quality Gate, Rust/GPUI, iOS, desktop on three systems, abuse lab, self-hosting and
+  step-up **green**. **Red**: Mobile Android (M01, N01, F01, N03) and Federation + AI (F-PEER-06, 152 of 153 passed). Repairs are in this push, not yet proven.
+- `2a02570d`, the head of the cloud session, was still running; this push replaces its runs. **The head of this push has no result yet.** Read it first.
+- To look at in it: Firefox (`cross-browser-*`; Firefox does not start on this Mac), `live-captions.spec.ts` for the first time on Linux,
+  Android journeys P03, P04, V02, P07 (they failed on the Mac: FD01 for the Google fonts, the others probably for the address of the media server).
+- "Dependabot Auto Merge" ends with `startup_failure` at every push; not looked into.
+
+### Native phones (directive 46, [ADR-0018](ADR-0018-native-mobile-clients.md)): decided, hardly begun
+
+Kotlin with Compose and Swift with SwiftUI on `rust/bridge-mobile`, bindings made by UniFFI 0.33. The Capacitor apps stay until every row
+of NATIVE-PARITY.md is met and real devices have been accepted. Identifier until then: `com.bridge.app.next`.
+
+- **There**: `bridge-net` goes on with a kept refresh cookie and hands each new one to its keeper (`kept.rs`); `timeline.rs`, also used by the desktop.
+  In `bridge-mobile`: address, names of errors, a conversation (`talk.rs`), and `bridge.rs` (sign in, second step, resume, sign out, live
+  connection with renewal, servers, channels, direct messages, sending, waiting without a connection, editing, reactions).
+- **Not there**: `bridge.rs` compiles but **has never talked to a server** and has no test of its own; no test that a lost answer is not written twice; no bindings
+  were generated; no build for Android or iOS; no app, no CI job; no row of the parity table is met. Encrypted conversations answer `Sealed`, never plain text.
+- **Next**: a live test (sign in, second step, resume, offline and back), then `rustup target add` for four Android and two iOS targets, `cargo-ndk`,
+  `native-mobile/android` and `native-mobile/ios`, texts from `i18n/catalog.rs` and colours from `theme.rs` generated.
+- Android builds need JDK 21. For notices use the existing `POST /api/push/register`; the server knows a phone by `BridgeMobile` in the user agent.
+
+### Games and physics (directive 47): nothing of it is done
+
+- **As it is**: `rust/bridge-game-core` has the rules and movement of all ten games and the world, without dependencies; `bridge-game-wasm` is a thin door to it.
+  The **server decides with the TypeScript rules** (`client/staging/bridge-core/activities`, copied by `tools/sync-server.mjs`); the Rust ones are kept equal by golden vectors
+  (`gen-rust-vectors.mjs`, `tests/parity.rs`). Clients only draw and foresee.
+- **There is no Rapier anywhere.** Physics is written by hand in each game. Whether Rapier helps is open: it has to give the same result on
+  every processor (`enhanced-determinism`), in WebAssembly and on the server, and the vectors have to stay equal or be changed on purpose.
+- **To decide with an ADR (0019)**: the server running the Rust core as WebAssembly, so that there is one set of rules. Only after parity tests, and with TypeScript left in place until then.
+- Drawing with `wgpu` and by processor stays as it is (`bridge-gpu3d`, `examples/measure.rs`).
+
+### Media: open
+
+- **MEDIA-11 stays open**, only the owner closes it. 20 of 20 cycles passed twice with thresholds unchanged. From 300 kbit/s up no cost for the sound was found;
+  **at 150 kbit/s one remains** ([MEDIA_RELIABILITY.md](MEDIA_RELIABILITY.md)). Real networks are not measured. mediasoup stays at 3.34.0.
+- **Live captions**: Turkish 66 % wrong words (21 % of the characters), English 22 %, Japanese and Chinese not useful. That is the small model; the next larger one is a
+  decision of the owner. Accents, battery, slow phones, and the real model in Firefox and Safari are not measured. The desktop client has no captions.
+  **Every server has to run `node scripts/fetch-transcription-assets.mjs`** after this push, or captions and transcripts are not offered.
+
+### Known defects and gaps
+
+- "Several people pair at the same time" hung once in Firefox; not explained.
+- The desktop window waits while macOS asks for a key of the key store.
+- The desktop client lacks administration of the platform, forwarding and moderation of voice; several accounts with passkeys, and SSO with a real company, are open.
+- Nothing speaks text aloud (D10-34-11); no choice for dyslexia, colour vision or one hand (14 to 16); a full disk is not handled (D10-33-08); builds are not reproducible (D10-30-35).
+- World and games: rooms that people furnish, a match that outlives its node, environments made by communities, 16 real people at once.
+- Never tried by hand: a real gamepad, Touch ID, Windows Hello and security keys, screen readers with people, Windows and Linux, telephones, graphics cards other than the M2.
+
+### What is left
+
+The register counts it: `node scripts/requirements-register.js`. On this push: 2065 unchecked, 116 not there, 269 partial, 40 blocked, 3 waiting for the owner. "Unchecked" means that nobody
+compared it with the code, not that it is missing; rows up to D10-37 have been compared. Next in order: D10-38.
+Waiting for the owner: closing MEDIA-11, switching on the world and Controller Pass, the larger caption model, payments, `'wasm-unsafe-eval'`, encrypted private channels, read
+receipts (M9), a second host (N7), YouTube frames.
+
 ## Batch of 2026-12-27, seventh (Apple M2): results, matchmaking, invitations and tournaments of the ten games (directive 40 part 3)
 
 All of it needs `SOCIAL_WORLD_ENABLED=true`, which stays off until the owner accepts the world.
