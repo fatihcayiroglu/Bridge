@@ -1924,7 +1924,7 @@ D15-01-06	Profesyonel ekran paylaşımı seçim arayüzü	Arama ve filtreleme.	t
 D15-01-07	Profesyonel ekran paylaşımı seçim arayüzü	Çoklu monitör desteği.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/video/macos.m prototypes/gpui-client/app/src/ui/share.rs	prototypes/gpui-client/app/src/media/mod.rs	Every monitor is listed; no second monitor here to try
 D15-01-08	Profesyonel ekran paylaşımı seçim arayüzü	Belirli ekran, pencere veya desteklenen ekran bölgesini paylaşma.	live	MR-P8	prototypes/gpui-client/bridge-voice/src/video/macos.m prototypes/gpui-client/app/src/ui/share.rs	prototypes/gpui-client/app/src/ui/share.rs	macOS; parts of a screen only there. Drawing with the mouse not tried in the lab, half screens were
 D15-01-09	Profesyonel ekran paylaşımı seçim arayüzü	Çözünürlük ve FPS seçimi.	live	MR-P8	prototypes/gpui-client/app/src/media/mod.rs prototypes/gpui-client/app/src/ui/share.rs	prototypes/gpui-client/app/src/media/mod.rs	Resolution only on macOS, frames everywhere
-D15-01-10	Profesyonel ekran paylaşımı seçim arayüzü	Sistem ve uygulama sesi paylaşımı.	unchecked	MR-P8			
+D15-01-10	Profesyonel ekran paylaşımı seçim arayüzü	Sistem ve uygulama sesi paylaşımı.	partial	MR-P8	server/socket/handlers/mediasoup/index.ts		Screen audio is carried by the server; capture is not on every platform. Same as D14-03-07.
 D15-01-11	Profesyonel ekran paylaşımı seçim arayüzü	Otomatik, performans, dengeli ve yüksek kalite profilleri.	partial	MR-P8	prototypes/gpui-client/app/src/ui/share.rs	prototypes/gpui-client/app/src/ui/share.rs	Little data, balanced, text and games. No automatic one before the sender adapts to the network
 D15-01-12	Profesyonel ekran paylaşımı seçim arayüzü	Paylaşımı başlatmadan önce önizleme.	live	MR-P8	prototypes/gpui-client/app/src/media/previews.rs prototypes/gpui-client/app/src/ui/share.rs	prototypes/gpui-client/app/tests/ui_tests.rs	A camera only after it is asked for
 D15-01-13	Profesyonel ekran paylaşımı seçim arayüzü	Paylaşım sırasında kaynak değiştirme.	live	MR-P8	prototypes/gpui-client/app/src/voice.rs	prototypes/gpui-client/app/tests/state_tests.rs	Second client: screen 1660x1080 at 55.6/s, then a window 1570x1080 at 56.4/s
@@ -1932,170 +1932,170 @@ D15-01-14	Profesyonel ekran paylaşımı seçim arayüzü	İzin eksikliği ve de
 D15-01-15	Profesyonel ekran paylaşımı seçim arayüzü	Yanlışlıkla özel bilgilerin paylaşılmasını önleyen kullanıcı kontrolleri.	live	MR-P8	prototypes/gpui-client/bridge-voice/src/video/macos.m prototypes/gpui-client/app/src/ui/share.rs	prototypes/gpui-client/app/src/media/mod.rs	An own window took 10.36 % of the picture, 0.00 % when left out. Notifications not tried
 D15-01-16	Profesyonel ekran paylaşımı seçim arayüzü	Kaynak seçim penceresi kapatıldığında önizlemelerin kullandığı kaynakları serbest bırak.	implemented	MR-P8	prototypes/gpui-client/app/src/media/previews.rs prototypes/gpui-client/app/src/ui/share.rs		Written; the freed memory was not measured
 D15-02-01	Gerçek kamera ve ekran yakalama	macOS ScreenCaptureKit, AVFoundation ve uygun native API'leri kullanarak gerçek yakalamayı tamamla.	live	MR-P8	prototypes/gpui-client/bridge-voice/src/video/macos.m prototypes/gpui-client/bridge-voice/src/video/macos.rs prototypes/gpui-client/app/src/media/mod.rs	prototypes/gpui-client/bridge-voice/examples/macos_capture_probe.rs prototypes/gpui-client/app/src/media/mod.rs	real screen, window and FaceTime camera through the SFU to a second client, all on one Mac
-D15-02-02	Gerçek kamera ve ekran yakalama	Windows ve Linux yakalama altyapılarını aynı kullanıcı deneyimine ulaştır.	unchecked	MR-P8			
-D15-02-03	Gerçek kamera ve ekran yakalama	Kamera, mikrofon, monitör ve pencere değişikliklerini algıla.	unchecked	MR-P8			
+D15-02-02	Gerçek kamera ve ekran yakalama	Windows ve Linux yakalama altyapılarını aynı kullanıcı deneyimine ulaştır.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/video/windows.rs prototypes/gpui-client/bridge-voice/src/video/pipewire.rs		Both capture; not verified to behave the same on real machines.
+D15-02-03	Gerçek kamera ve ekran yakalama	Kamera, mikrofon, monitör ve pencere değişikliklerini algıla.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/devices.rs		Device lists are read again when the settings open; no change events.
 D15-02-04	Gerçek kamera ve ekran yakalama	Kamera ve ekran paylaşımını eşzamanlı destekle.	implemented	MR-P8	prototypes/gpui-client/bridge-voice/src/video/macos.m prototypes/gpui-client/bridge-voice/src/video/macos.rs prototypes/gpui-client/app/src/media/mod.rs		not tried together
 D15-02-05	Gerçek kamera ve ekran yakalama	Kamera önizleme, ayna modu ve uygun çözünürlük seçimi ekle.	implemented	MR-P8	prototypes/gpui-client/app/src/ui/share.rs prototypes/gpui-client/app/src/video/mod.rs	prototypes/gpui-client/app/src/media/mod.rs	The mirror and the preview of a camera were not seen running
-D15-02-06	Gerçek kamera ve ekran yakalama	Desteklenen cihazlarda kamera ve mikrofon arasında görüşmeyi kesmeden geçiş yap.	unchecked	MR-P8			
-D15-02-07	Gerçek kamera ve ekran yakalama	Paylaşım durdurulduğunda ilgili yakalama, kodlama ve ağ kaynaklarını serbest bırak.	unchecked	MR-P8			
+D15-02-06	Gerçek kamera ve ekran yakalama	Desteklenen cihazlarda kamera ve mikrofon arasında görüşmeyi kesmeden geçiş yap.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/devices.rs		Not verified on real devices.
+D15-02-07	Gerçek kamera ve ekran yakalama	Paylaşım durdurulduğunda ilgili yakalama, kodlama ve ağ kaynaklarını serbest bırak.	implemented	MR-P8	server/socket/handlers/mediasoup/index.ts prototypes/gpui-client/bridge-voice/src/video/pipewire.rs		The share ends when the source goes away or the person stops it. Same as D13-04-12.
 D15-02-08	Gerçek kamera ve ekran yakalama	Kamera ve ekran izinlerine ilişkin işletim sistemi güvenlik mekanizmalarını koru.	live	MR-P8	prototypes/gpui-client/bridge-voice/src/video/macos.m prototypes/gpui-client/bridge-voice/src/video/macos.rs prototypes/gpui-client/app/src/media/mod.rs	prototypes/gpui-client/bridge-voice/examples/macos_capture_probe.rs prototypes/gpui-client/app/src/media/mod.rs	the system asked and the owner answered; a refusal of the screen was not seen on a screen
 D15-02-09	Gerçek kamera ve ekran yakalama	Sentetik siyah-beyaz test desenlerini gerçek kamera veya ekran yakalama başarısı olarak kabul etme.	rule	MR-P8			
-D15-03-01	Gelişmiş yayın yerleşimi	Sürüklenebilir ve yeniden boyutlandırılabilir yayın pencereleri.	unchecked	MR-P8			
+D15-03-01	Gelişmiş yayın yerleşimi	Sürüklenebilir ve yeniden boyutlandırılabilir yayın pencereleri.	partial	MR-P8	prototypes/gpui-client/app/src/appearance.rs		Tiles have fixed places by watch mode; they cannot be dragged. Same as D14-01-01.
 D15-03-02	Gelişmiş yayın yerleşimi	Ayarlanabilir mesajlaşma ve yayın alanı sınırı.	tested	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs prototypes/gpui-client/app/src/layout.rs	prototypes/gpui-client/app/src/ui/watch.rs prototypes/gpui-client/app/src/layout.rs	handle, by mouse and keys
 D15-03-03	Gelişmiş yayın yerleşimi	Sürükle-bırak ile yayın sıralama.	tested	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs prototypes/gpui-client/app/src/layout.rs	prototypes/gpui-client/app/src/ui/watch.rs prototypes/gpui-client/app/src/layout.rs	not done by hand
 D15-03-04	Gelişmiş yayın yerleşimi	Birden fazla yayını sabitleme.	tested	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs prototypes/gpui-client/app/src/layout.rs	prototypes/gpui-client/app/src/ui/watch.rs prototypes/gpui-client/app/src/layout.rs	not done by hand
-D15-03-05	Gelişmiş yayın yerleşimi	1–16 yayın için uyarlanabilir otomatik ızgara.	unchecked	MR-P8			
-D15-03-06	Gelişmiş yayın yerleşimi	Izgara, odak, sinema, kompakt, yüzen pencere ve tam ekran modları.	unchecked	MR-P8			
-D15-03-07	Gelişmiş yayın yerleşimi	Her şeyin üzerinde kalabilen isteğe bağlı yayın penceresi.	unchecked	MR-P8			
-D15-03-08	Gelişmiş yayın yerleşimi	Çoklu monitör arasında yayın penceresi taşıma.	unchecked	MR-P8			
+D15-03-05	Gelişmiş yayın yerleşimi	1–16 yayın için uyarlanabilir otomatik ızgara.	partial	MR-P8	prototypes/gpui-client/app/src/video/mod.rs		Tiles are laid out by count automatically; not checked for each of these counts. Same as D14-01-05.
+D15-03-06	Gelişmiş yayın yerleşimi	Izgara, odak, sinema, kompakt, yüzen pencere ve tam ekran modları.	tested	MR-P8	prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/appearance.rs	Grid, focus, theater, floating and compact watch modes. Same as D14-01-06.
+D15-03-07	Gelişmiş yayın yerleşimi	Her şeyin üzerinde kalabilen isteğe bağlı yayın penceresi.	none	MR-P8			
+D15-03-08	Gelişmiş yayın yerleşimi	Çoklu monitör arasında yayın penceresi taşıma.	none	MR-P8			
 D15-03-09	Gelişmiş yayın yerleşimi	Aktif konuşmacıyı otomatik büyütme.	tested	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs prototypes/gpui-client/app/src/layout.rs	prototypes/gpui-client/app/src/ui/watch.rs prototypes/gpui-client/app/src/layout.rs	not seen with real voices
 D15-03-10	Gelişmiş yayın yerleşimi	Konuşmacı değişimlerinde gereksiz yerleşim sıçramalarını önleme.	tested	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs prototypes/gpui-client/app/src/layout.rs	prototypes/gpui-client/app/src/ui/watch.rs prototypes/gpui-client/app/src/layout.rs	not seen with real voices
 D15-03-11	Gelişmiş yayın yerleşimi	Kamera veya ekran paylaşımına öncelik verme.	tested	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs prototypes/gpui-client/app/src/layout.rs	prototypes/gpui-client/app/src/ui/watch.rs prototypes/gpui-client/app/src/layout.rs	
-D15-03-12	Gelişmiş yayın yerleşimi	En-boy oranını koruma ve isteğe bağlı sığdır/doldur seçenekleri.	unchecked	MR-P8			
+D15-03-12	Gelişmiş yayın yerleşimi	En-boy oranını koruma ve isteğe bağlı sığdır/doldur seçenekleri.	partial	MR-P8	prototypes/gpui-client/app/src/appearance.rs		Cover or whole fit for pictures; not measured on every count. Same as D14-01-08.
 D15-03-13	Gelişmiş yayın yerleşimi	Yayın yerleşimlerini kaydetme, önizleme, geri alma ve sıfırlama.	partial	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs prototypes/gpui-client/app/src/layout.rs	prototypes/gpui-client/app/src/ui/watch.rs prototypes/gpui-client/app/src/layout.rs	kept, undone, reset; no preview
-D15-03-14	Gelişmiş yayın yerleşimi	Yayın alanının mesajları, avatarları veya kanal listesini örtmesini önle. Dar pencerelerde bütün temel kontroller erişilebilir kalsın.	unchecked	MR-P8			
-D15-04-01	Profesyonel ses sistemi	Kişi başına hassas %0–200 ses kaydırıcısı.	unchecked	MR-P8			
-D15-04-02	Profesyonel ses sistemi	Kullanıcı bazlı sessize alma ve ses tercihlerinin kaydedilmesi.	unchecked	MR-P8			
-D15-04-03	Profesyonel ses sistemi	Mikrofon giriş ve ses çıkış seviyesi göstergeleri.	unchecked	MR-P8			
-D15-04-04	Profesyonel ses sistemi	Mikrofon ve hoparlör test ekranı.	unchecked	MR-P8			
-D15-04-05	Profesyonel ses sistemi	Yankı giderme, gürültü engelleme ve otomatik kazanç kontrolü.	unchecked	MR-P8			
-D15-04-06	Profesyonel ses sistemi	Bas-konuş ve ses etkinliği algılama.	unchecked	MR-P8			
-D15-04-07	Profesyonel ses sistemi	Mikrofon hassasiyeti ayarları.	unchecked	MR-P8			
-D15-04-08	Profesyonel ses sistemi	Ses cihazları arasında kesintisiz geçiş.	unchecked	MR-P8			
-D15-04-09	Profesyonel ses sistemi	Desteklenen platformlarda sistem ve uygulama sesi paylaşımı.	unchecked	MR-P8			
-D15-04-10	Profesyonel ses sistemi	Ses yükseltirken clipping ve bozulmayı önleme.	unchecked	MR-P8			
-D15-04-11	Profesyonel ses sistemi	Oyun, konuşma ve müzik için uygun ses profilleri.	unchecked	MR-P8			
-D15-04-12	Profesyonel ses sistemi	Ses işleme özelliklerinin gecikme ve kaynak tüketimi üzerindeki etkilerini ölç.	unchecked	MR-P8			
-D15-05-01	Donanımsal medya hızlandırması	Rust + GPUI masaüstü mimarisini koru. Electron'a yeni özellik ekleme.	unchecked	MR-P8			
-D15-05-02	Donanımsal medya hızlandırması	Windows: Media Foundation, D3D11/D3D12 Video, NVIDIA NVENC/NVDEC, Intel Quick Sync, AMD AMF.	unchecked	MR-P8			
-D15-05-03	Donanımsal medya hızlandırması	macOS: VideoToolbox, Metal ve uygun native medya API'leri.	unchecked	MR-P8			
-D15-05-04	Donanımsal medya hızlandırması	Linux: VA-API, Vulkan Video ve desteklenen diğer donanım hızlandırma yolları.	unchecked	MR-P8			
-D15-05-05	Donanımsal medya hızlandırması	Donanımsal kodlama ve çözmeyi ayrı ayrı algıla.	unchecked	MR-P8			
-D15-05-06	Donanımsal medya hızlandırması	Uygun olduğunda zero-copy GPU yüzeyleri kullan.	unchecked	MR-P8			
-D15-05-07	Donanımsal medya hızlandırması	Gereksiz bellek kopyalarını azalt.	unchecked	MR-P8			
-D15-05-08	Donanımsal medya hızlandırması	Desteklenmeyen donanımlarda güvenli yazılımsal fallback sağla.	unchecked	MR-P8			
-D15-05-09	Donanımsal medya hızlandırması	GPU sürücüsü veya donanımsal codec hatalarında uygulamanın çökmesini önle.	unchecked	MR-P8			
-D15-05-10	Donanımsal medya hızlandırması	Kullanıcıya otomatik, donanımsal ve yazılımsal işleme seçenekleri sun.	unchecked	MR-P8			
-D15-05-11	Donanımsal medya hızlandırması	Teknoloji seçimini popülerliğe göre değil; gerçek performans, gecikme, güvenlik, bakım maliyeti ve uyumluluk ölçümlerine göre yap.	unchecked	MR-P8			
-D15-06-01	Codec ve yayın kalitesi	VP8, VP9, H.264 ve AV1 seçeneklerini karşılaştır. Lisans, donanım desteği ve platform uyumluluğunu dikkate al.	unchecked	MR-P8			
-D15-06-02	Codec ve yayın kalitesi / Donanım ve ağ kapasitesine göre aşağıdaki profilleri hedefle	360p, 480p, 720p, 1080p, 1440p ve 4K.	unchecked	MR-P8			
-D15-06-03	Codec ve yayın kalitesi / Donanım ve ağ kapasitesine göre aşağıdaki profilleri hedefle	15, 24, 30 ve 60 FPS.	unchecked	MR-P8			
-D15-06-04	Codec ve yayın kalitesi / Donanım ve ağ kapasitesine göre aşağıdaki profilleri hedefle	Düşük gecikmeli oyun yayını.	unchecked	MR-P8			
-D15-06-05	Codec ve yayın kalitesi / Donanım ve ağ kapasitesine göre aşağıdaki profilleri hedefle	Yüksek okunabilirlikli metin ve kod paylaşımı.	unchecked	MR-P8			
-D15-06-06	Codec ve yayın kalitesi / Donanım ve ağ kapasitesine göre aşağıdaki profilleri hedefle	Film ve video paylaşımı.	unchecked	MR-P8			
-D15-06-07	Codec ve yayın kalitesi / Donanım ve ağ kapasitesine göre aşağıdaki profilleri hedefle	Düşük bant genişliği modu.	unchecked	MR-P8			
-D15-06-08	Codec ve yayın kalitesi / Donanım ve ağ kapasitesine göre aşağıdaki profilleri hedefle	Otomatik, performans, dengeli ve yüksek kalite modları.	unchecked	MR-P8			
-D15-06-09	Codec ve yayın kalitesi	Desteklenmeyen çözünürlük, FPS veya codec kombinasyonlarını çalışıyormuş gibi gösterme.	unchecked	MR-P8			
-D15-07-01	Akıllı kaynak ve ağ yönetimi	Görünmeyen yayınların gereksiz alınmasını ve çözülmesini engelle.	unchecked	MR-P8			
-D15-07-02	Akıllı kaynak ve ağ yönetimi	Küçük pencerelerde düşük, odaklanılan yayınlarda yüksek kaliteli akış kullan.	unchecked	MR-P8			
-D15-07-03	Akıllı kaynak ve ağ yönetimi	Simulcast ve uygun olduğunda SVC seçeneklerini değerlendir.	unchecked	MR-P8			
-D15-07-04	Akıllı kaynak ve ağ yönetimi	Ağ, CPU, GPU, RAM, sıcaklık ve pil durumuna göre dinamik kalite yönetimi.	unchecked	MR-P8			
-D15-07-05	Akıllı kaynak ve ağ yönetimi	Kullanıcı tarafından belirlenebilen bant genişliği sınırları.	unchecked	MR-P8			
-D15-07-06	Akıllı kaynak ve ağ yönetimi	Kalite değişimlerinde ses kesilmesini, siyah ekranı ve donmayı en aza indir.	unchecked	MR-P8			
-D15-07-07	Akıllı kaynak ve ağ yönetimi	Arka planda veya küçültülmüş uygulamada gereksiz çizim işlemlerini durdur.	unchecked	MR-P8			
-D15-07-08	Akıllı kaynak ve ağ yönetimi	Kullanılmayan medya modüllerini ve tamponlarını güvenli biçimde serbest bırak.	unchecked	MR-P8			
-D15-07-09	Akıllı kaynak ve ağ yönetimi	Mevcut düşük kaynak tüketimi hedeflerini koru. Medya özellikleri kapalıyken uygulamaya gereksiz sürekli yük bindirme.	unchecked	MR-P8			
-D15-08-01	Kontrol Merkezi / Gerçek ölçümlere dayanan aşağıdaki bilgileri göster	Gönderilen ve alınan çözünürlük.	unchecked	MR-P8 MR-9			
-D15-08-02	Kontrol Merkezi / Gerçek ölçümlere dayanan aşağıdaki bilgileri göster	Gerçek FPS ve bitrate.	unchecked	MR-P8 MR-9			
-D15-08-03	Kontrol Merkezi / Gerçek ölçümlere dayanan aşağıdaki bilgileri göster	RTT, jitter ve paket kaybı.	unchecked	MR-P8 MR-9			
-D15-08-04	Kontrol Merkezi / Gerçek ölçümlere dayanan aşağıdaki bilgileri göster	Kodlama ve çözme süreleri.	unchecked	MR-P8 MR-9			
-D15-08-05	Kontrol Merkezi / Gerçek ölçümlere dayanan aşağıdaki bilgileri göster	Düşen kareler.	unchecked	MR-P8 MR-9			
-D15-08-06	Kontrol Merkezi / Gerçek ölçümlere dayanan aşağıdaki bilgileri göster	Kullanılan ses ve görüntü codec'leri.	unchecked	MR-P8 MR-9			
-D15-08-07	Kontrol Merkezi / Gerçek ölçümlere dayanan aşağıdaki bilgileri göster	Donanımsal veya yazılımsal işleme durumu.	unchecked	MR-P8 MR-9			
-D15-08-08	Kontrol Merkezi / Gerçek ölçümlere dayanan aşağıdaki bilgileri göster	CPU, GPU, RAM ve desteklenen sistemlerde VRAM tüketimi.	unchecked	MR-P8 MR-9			
-D15-08-09	Kontrol Merkezi / Gerçek ölçümlere dayanan aşağıdaki bilgileri göster	Aktif, gizlenmiş ve askıya alınmış akışlar.	unchecked	MR-P8 MR-9			
-D15-08-10	Kontrol Merkezi / Gerçek ölçümlere dayanan aşağıdaki bilgileri göster	Kalite düşürme nedenleri.	unchecked	MR-P8 MR-9			
-D15-08-11	Kontrol Merkezi / Gerçek ölçümlere dayanan aşağıdaki bilgileri göster	Kamera, mikrofon ve ekran paylaşımı durumu.	unchecked	MR-P8 MR-9			
-D15-08-12	Kontrol Merkezi / Gerçek ölçümlere dayanan aşağıdaki bilgileri göster	Bağlantı sorunları ve yeniden bağlantı durumu.	unchecked	MR-P8 MR-9			
-D15-08-13	Kontrol Merkezi	Ölçülemeyen verileri uydurma. Kontrol Merkezi kapalıyken gereksiz örnekleme ve çizim yükü oluşturma.	unchecked	MR-P8 MR-9			
-D15-09-01	Bağlantı dayanıklılığı / Aşağıdaki durumları gerçek ve kontrollü hata enjeksiyonu testleriyle doğrula	İnternet bağlantısının kesilmesi.	unchecked	MR-P8			
-D15-09-02	Bağlantı dayanıklılığı / Aşağıdaki durumları gerçek ve kontrollü hata enjeksiyonu testleriyle doğrula	Wi-Fi ve Ethernet arasında geçiş.	unchecked	MR-P8			
-D15-09-03	Bağlantı dayanıklılığı / Aşağıdaki durumları gerçek ve kontrollü hata enjeksiyonu testleriyle doğrula	SFU bağlantısının kopması.	unchecked	MR-P8			
-D15-09-04	Bağlantı dayanıklılığı / Aşağıdaki durumları gerçek ve kontrollü hata enjeksiyonu testleriyle doğrula	Sunucunun yeniden başlatılması.	unchecked	MR-P8			
-D15-09-05	Bağlantı dayanıklılığı / Aşağıdaki durumları gerçek ve kontrollü hata enjeksiyonu testleriyle doğrula	Uyku moduna girme ve çıkma.	unchecked	MR-P8			
-D15-09-06	Bağlantı dayanıklılığı / Aşağıdaki durumları gerçek ve kontrollü hata enjeksiyonu testleriyle doğrula	Kamera veya mikrofonun çıkarılması.	unchecked	MR-P8			
-D15-09-07	Bağlantı dayanıklılığı / Aşağıdaki durumları gerçek ve kontrollü hata enjeksiyonu testleriyle doğrula	Monitörün bağlantısının kesilmesi.	unchecked	MR-P8			
+D15-03-14	Gelişmiş yayın yerleşimi	Yayın alanının mesajları, avatarları veya kanal listesini örtmesini önle. Dar pencerelerde bütün temel kontroller erişilebilir kalsın.	partial	MR-P8	prototypes/gpui-client/app/src/ui/room.rs		Not checked at every window size. Same as D14-01-09.
+D15-04-01	Profesyonel ses sistemi	Kişi başına hassas %0–200 ses kaydırıcısı.	implemented	MR-P8	prototypes/gpui-client/app/src/state.rs		Per-person volume from 0 to 200 % is kept. Same as D14-03-01.
+D15-04-02	Profesyonel ses sistemi	Kullanıcı bazlı sessize alma ve ses tercihlerinin kaydedilmesi.	tested	MR-P8	prototypes/gpui-client/app/src/state.rs	prototypes/gpui-client/app/src/sound_prefs.rs	Per-person volume and mute are kept.
+D15-04-03	Profesyonel ses sistemi	Mikrofon giriş ve ses çıkış seviyesi göstergeleri.	partial	MR-P8	prototypes/gpui-client/app/src/ui/room.rs		A microphone level bar; no output level. Same as D14-03-02.
+D15-04-04	Profesyonel ses sistemi	Mikrofon ve hoparlör test ekranı.	partial	MR-P8	prototypes/gpui-client/app/src/ui/room.rs		Level bar and device lists; no separate test screen. Same as D14-03-05.
+D15-04-05	Profesyonel ses sistemi	Yankı giderme, gürültü engelleme ve otomatik kazanç kontrolü.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/audio.rs		Echo cancellation is not in the desktop audio path yet. Same as D14-03-03.
+D15-04-06	Profesyonel ses sistemi	Bas-konuş ve ses etkinliği algılama.	tested	MR-P8	prototypes/gpui-client/app/src/sound_prefs.rs	prototypes/gpui-client/app/src/sound_prefs.rs	Push to talk and voice activity are kept settings. Same as D14-03-04.
+D15-04-07	Profesyonel ses sistemi	Mikrofon hassasiyeti ayarları.	partial	MR-P8	prototypes/gpui-client/app/src/ui/room.rs		Level bar and device lists; no separate test screen. Same as D14-03-05.
+D15-04-08	Profesyonel ses sistemi	Ses cihazları arasında kesintisiz geçiş.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/devices.rs		Not verified with real devices being unplugged. Same as D14-03-06.
+D15-04-09	Profesyonel ses sistemi	Desteklenen platformlarda sistem ve uygulama sesi paylaşımı.	partial	MR-P8	server/socket/handlers/mediasoup/index.ts		Screen audio is carried by the server; capture is not on every platform. Same as D14-03-07.
+D15-04-10	Profesyonel ses sistemi	Ses yükseltirken clipping ve bozulmayı önleme.	partial	MR-P8	prototypes/gpui-client/app/src/state.rs		Not measured above 100 %. Same as D14-03-08.
+D15-04-11	Profesyonel ses sistemi	Oyun, konuşma ve müzik için uygun ses profilleri.	none	MR-P8			
+D15-04-12	Profesyonel ses sistemi	Ses işleme özelliklerinin gecikme ve kaynak tüketimi üzerindeki etkilerini ölç.	none	MR-P8			
+D15-05-01	Donanımsal medya hızlandırması	Rust + GPUI masaüstü mimarisini koru. Electron'a yeni özellik ekleme.	rule	MR-P8	prototypes/gpui-client/app/src/main.rs		Same as D14-04-01.
+D15-05-02	Donanımsal medya hızlandırması	Windows: Media Foundation, D3D11/D3D12 Video, NVIDIA NVENC/NVDEC, Intel Quick Sync, AMD AMF.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/video/windows.rs		Media Foundation for cameras; no hardware encoder on Windows yet. Same as D14-04-02.
+D15-05-03	Donanımsal medya hızlandırması	macOS: VideoToolbox, Metal ve uygun native medya API'leri.	implemented	MR-P8	prototypes/gpui-client/bridge-voice/src/video/videotoolbox.rs		Same as D14-04-03.
+D15-05-04	Donanımsal medya hızlandırması	Linux: VA-API, Vulkan Video ve desteklenen diğer donanım hızlandırma yolları.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/video/pipewire.rs		No VA-API or Vulkan Video. Same as D14-04-04.
+D15-05-05	Donanımsal medya hızlandırması	Donanımsal kodlama ve çözmeyi ayrı ayrı algıla.	implemented	MR-P8	prototypes/gpui-client/bridge-voice/src/video/speeds.rs prototypes/gpui-client/bridge-voice/src/video/videotoolbox.rs		Encoding speed is measured once; software VP8 is the fallback. Same as D14-04-05.
+D15-05-06	Donanımsal medya hızlandırması	Uygun olduğunda zero-copy GPU yüzeyleri kullan.	partial	MR-P8	prototypes/gpui-client/app/src/video/mod.rs		One conversion per frame; not zero-copy. Same as D14-04-06.
+D15-05-07	Donanımsal medya hızlandırması	Gereksiz bellek kopyalarını azalt.	partial	MR-P8	prototypes/gpui-client/app/src/video/mod.rs		One conversion per frame; not zero-copy. Same as D14-04-06.
+D15-05-08	Donanımsal medya hızlandırması	Desteklenmeyen donanımlarda güvenli yazılımsal fallback sağla.	implemented	MR-P8	prototypes/gpui-client/bridge-voice/src/video/coder.rs prototypes/gpui-client/bridge-voice/src/video/speeds.rs		VP8 in software when there is no chip. Same as D13-05-19.
+D15-05-09	Donanımsal medya hızlandırması	GPU sürücüsü veya donanımsal codec hatalarında uygulamanın çökmesini önle.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/video/speeds.rs		A failing hardware encoder falls back to software; driver crashes are not tested.
+D15-05-10	Donanımsal medya hızlandırması	Kullanıcıya otomatik, donanımsal ve yazılımsal işleme seçenekleri sun.	none	MR-P8			
+D15-05-11	Donanımsal medya hızlandırması	Teknoloji seçimini popülerliğe göre değil; gerçek performans, gecikme, güvenlik, bakım maliyeti ve uyumluluk ölçümlerine göre yap.	rule	MR-P8	prototypes/gpui-client/bridge-voice/src/video/speeds.rs		
+D15-06-01	Codec ve yayın kalitesi	VP8, VP9, H.264 ve AV1 seçeneklerini karşılaştır. Lisans, donanım desteği ve platform uyumluluğunu dikkate al.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/video/codec.rs	prototypes/gpui-client/bridge-voice/src/video/codec.rs	VP8 and H.264; VP9 and AV1 not evaluated. Same as D14-04-07.
+D15-06-02	Codec ve yayın kalitesi / Donanım ve ağ kapasitesine göre aşağıdaki profilleri hedefle	360p, 480p, 720p, 1080p, 1440p ve 4K.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/video/speeds.rs		Follows source and encoder; 1440p and 4K not measured. Same as D14-05-01.
+D15-06-03	Codec ve yayın kalitesi / Donanım ve ağ kapasitesine göre aşağıdaki profilleri hedefle	15, 24, 30 ve 60 FPS.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/video/mod.rs		30 frames a second by default; no choice. Same as D14-05-02.
+D15-06-04	Codec ve yayın kalitesi / Donanım ve ağ kapasitesine göre aşağıdaki profilleri hedefle	Düşük gecikmeli oyun yayını.	none	MR-P8			Same as D14-05-03.
+D15-06-05	Codec ve yayın kalitesi / Donanım ve ağ kapasitesine göre aşağıdaki profilleri hedefle	Yüksek okunabilirlikli metin ve kod paylaşımı.	none	MR-P8			Same as D14-05-04.
+D15-06-06	Codec ve yayın kalitesi / Donanım ve ağ kapasitesine göre aşağıdaki profilleri hedefle	Film ve video paylaşımı.	none	MR-P8			Same as D14-05-05.
+D15-06-07	Codec ve yayın kalitesi / Donanım ve ağ kapasitesine göre aşağıdaki profilleri hedefle	Düşük bant genişliği modu.	partial	MR-P8	docs/MEDIA_RELIABILITY.md		Sound first on narrow links; no mode to choose. Same as D14-05-06.
+D15-06-08	Codec ve yayın kalitesi / Donanım ve ağ kapasitesine göre aşağıdaki profilleri hedefle	Otomatik, performans, dengeli ve yüksek kalite modları.	tested	MR-P8	prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/appearance.rs	Auto, performance, balanced, saver and custom pace for the window; not for streams. Same as D14-05-07.
+D15-06-09	Codec ve yayın kalitesi	Desteklenmeyen çözünürlük, FPS veya codec kombinasyonlarını çalışıyormuş gibi gösterme.	rule	MR-P8	prototypes/gpui-client/app/src/ui/vitals.rs		Same as D14-05-08.
+D15-07-01	Akıllı kaynak ve ağ yönetimi	Görünmeyen yayınların gereksiz alınmasını ve çözülmesini engelle.	implemented	MR-P8	prototypes/gpui-client/app/src/video/mod.rs		Only wanted tiles are asked for and decoded. Same as D14-02-04.
+D15-07-02	Akıllı kaynak ve ağ yönetimi	Küçük pencerelerde düşük, odaklanılan yayınlarda yüksek kaliteli akış kullan.	implemented	MR-P8	prototypes/gpui-client/app/src/video/mod.rs server/socket/handlers/mediasoup/index.ts		Small tiles ask for a lower layer (sfu:set-preferred-layer). Same as D14-02-05.
+D15-07-03	Akıllı kaynak ve ağ yönetimi	Simulcast ve uygun olduğunda SVC seçeneklerini değerlendir.	tested	MR-P8	server/socket/handlers/mediasoup/encodings.ts	server/tests/mediasoup-encodings.test.ts	Simulcast for cameras, a single SVC encoding where asked. Same as D13-06-05.
+D15-07-04	Akıllı kaynak ve ağ yönetimi	Ağ, CPU, GPU, RAM, sıcaklık ve pil durumuna göre dinamik kalite yönetimi.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/video/speeds.rs		Follows the network and the measured encoder; not CPU, GPU or RAM. Same as D14-02-06.
+D15-07-05	Akıllı kaynak ve ağ yönetimi	Kullanıcı tarafından belirlenebilen bant genişliği sınırları.	none	MR-P8			
+D15-07-06	Akıllı kaynak ve ağ yönetimi	Kalite değişimlerinde ses kesilmesini, siyah ekranı ve donmayı en aza indir.	partial	MR-P8	docs/MEDIA_RELIABILITY.md		Video recovery after a squeeze is MEDIA-11, still open. Same as D14-02-08.
+D15-07-07	Akıllı kaynak ve ağ yönetimi	Arka planda veya küçültülmüş uygulamada gereksiz çizim işlemlerini durdur.	live	MR-P8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md	prototypes/gpui-client/scripts/measure-macos.mjs	No drawing at rest or while hidden.
+D15-07-08	Akıllı kaynak ve ağ yönetimi	Kullanılmayan medya modüllerini ve tamponlarını güvenli biçimde serbest bırak.	partial	MR-P8	prototypes/gpui-client/app/src/video/mod.rs		Images already shown are released from the atlas. Same as D13-05-08.
+D15-07-09	Akıllı kaynak ve ağ yönetimi	Mevcut düşük kaynak tüketimi hedeflerini koru. Medya özellikleri kapalıyken uygulamaya gereksiz sürekli yük bindirme.	rule	MR-P8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md		
+D15-08-01	Kontrol Merkezi / Gerçek ölçümlere dayanan aşağıdaki bilgileri göster	Gönderilen ve alınan çözünürlük.	live	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	Received picture sizes per stream. Same as D14-06-01.
+D15-08-02	Kontrol Merkezi / Gerçek ölçümlere dayanan aşağıdaki bilgileri göster	Gerçek FPS ve bitrate.	live	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	Frames per second as received. Same as D14-06-02.
+D15-08-03	Kontrol Merkezi / Gerçek ölçümlere dayanan aşağıdaki bilgileri göster	RTT, jitter ve paket kaybı.	live	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	Connection lines. Same as D14-06-04.
+D15-08-04	Kontrol Merkezi / Gerçek ölçümlere dayanan aşağıdaki bilgileri göster	Kodlama ve çözme süreleri.	none	MR-P8 MR-9			Same as D14-06-05.
+D15-08-05	Kontrol Merkezi / Gerçek ölçümlere dayanan aşağıdaki bilgileri göster	Düşen kareler.	none	MR-P8 MR-9			Same as D14-06-06.
+D15-08-06	Kontrol Merkezi / Gerçek ölçümlere dayanan aşağıdaki bilgileri göster	Kullanılan ses ve görüntü codec'leri.	none	MR-P8 MR-9			Same as D14-06-07.
+D15-08-07	Kontrol Merkezi / Gerçek ölçümlere dayanan aşağıdaki bilgileri göster	Donanımsal veya yazılımsal işleme durumu.	none	MR-P8 MR-9			Same as D14-06-08.
+D15-08-08	Kontrol Merkezi / Gerçek ölçümlere dayanan aşağıdaki bilgileri göster	CPU, GPU, RAM ve desteklenen sistemlerde VRAM tüketimi.	partial	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs		Processor and memory; no GPU or VRAM. Same as D14-06-09.
+D15-08-09	Kontrol Merkezi / Gerçek ölçümlere dayanan aşağıdaki bilgileri göster	Aktif, gizlenmiş ve askıya alınmış akışlar.	live	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	Streams are listed. Same as D14-06-10.
+D15-08-10	Kontrol Merkezi / Gerçek ölçümlere dayanan aşağıdaki bilgileri göster	Kalite düşürme nedenleri.	partial	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs		Connection quality; reasons for lower quality are not given. Same as D14-06-11.
+D15-08-11	Kontrol Merkezi / Gerçek ölçümlere dayanan aşağıdaki bilgileri göster	Kamera, mikrofon ve ekran paylaşımı durumu.	partial	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/room.rs		Microphone, camera and screen buttons show their state.
+D15-08-12	Kontrol Merkezi / Gerçek ölçümlere dayanan aşağıdaki bilgileri göster	Bağlantı sorunları ve yeniden bağlantı durumu.	partial	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs		Connection state is shown; reconnect attempts are not.
+D15-08-13	Kontrol Merkezi	Ölçülemeyen verileri uydurma. Kontrol Merkezi kapalıyken gereksiz örnekleme ve çizim yükü oluşturma.	tested	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	Measurements run only while someone looks. Same as D14-06-12.
+D15-09-01	Bağlantı dayanıklılığı / Aşağıdaki durumları gerçek ve kontrollü hata enjeksiyonu testleriyle doğrula	İnternet bağlantısının kesilmesi.	live	MR-P8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/netchange.mjs	Same as D14-07-01.
+D15-09-02	Bağlantı dayanıklılığı / Aşağıdaki durumları gerçek ve kontrollü hata enjeksiyonu testleriyle doğrula	Wi-Fi ve Ethernet arasında geçiş.	live	MR-P8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/netchange.mjs	Same as D14-07-02.
+D15-09-03	Bağlantı dayanıklılığı / Aşağıdaki durumları gerçek ve kontrollü hata enjeksiyonu testleriyle doğrula	SFU bağlantısının kopması.	live	MR-P8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/failover.mjs	Same as D14-07-03.
+D15-09-04	Bağlantı dayanıklılığı / Aşağıdaki durumları gerçek ve kontrollü hata enjeksiyonu testleriyle doğrula	Sunucunun yeniden başlatılması.	live	MR-P8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/failover.mjs	Same as D14-07-04.
+D15-09-05	Bağlantı dayanıklılığı / Aşağıdaki durumları gerçek ve kontrollü hata enjeksiyonu testleriyle doğrula	Uyku moduna girme ve çıkma.	physical	MR-P8	docs/MEDIA_RELIABILITY.md		Needs a real computer going to sleep. Same as D14-07-06.
+D15-09-06	Bağlantı dayanıklılığı / Aşağıdaki durumları gerçek ve kontrollü hata enjeksiyonu testleriyle doğrula	Kamera veya mikrofonun çıkarılması.	live	MR-P8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/lifecycle.mjs	Device and track lifecycle in the lab. Same as D14-07-05.
+D15-09-07	Bağlantı dayanıklılığı / Aşağıdaki durumları gerçek ve kontrollü hata enjeksiyonu testleriyle doğrula	Monitörün bağlantısının kesilmesi.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/video/windows.rs		Not verified after monitor changes. Same as D14-07-08.
 D15-09-08	Bağlantı dayanıklılığı / Aşağıdaki durumları gerçek ve kontrollü hata enjeksiyonu testleriyle doğrula	Paylaşılan pencerenin kapatılması.	live	MR-P8	prototypes/gpui-client/bridge-voice/src/video/macos.m prototypes/gpui-client/bridge-voice/src/video/macos.rs prototypes/gpui-client/app/src/media/mod.rs	prototypes/gpui-client/bridge-voice/examples/macos_capture_probe.rs prototypes/gpui-client/app/src/media/mod.rs	the source ends within half a second
-D15-09-09	Bağlantı dayanıklılığı / Aşağıdaki durumları gerçek ve kontrollü hata enjeksiyonu testleriyle doğrula	Düşük bant genişliği, jitter ve paket kaybı.	unchecked	MR-P8			
-D15-09-10	Bağlantı dayanıklılığı	Mesajları, taslakları ve görüşme durumunu koru. Yeniden bağlantı sırasında topluluk ve kanal listesini gereksiz yere boşaltma.	unchecked	MR-P8			
-D15-09-11	Bağlantı dayanıklılığı	Kamera veya ekran paylaşımının yeniden başlatılmasında kullanıcının önceki açık tercihlerini, izinlerini ve gizlilik sınırlarını koru. Kullanıcı tarafından durdurulan paylaşımı kendiliğinden yeniden başlatma.	unchecked	MR-P8			
-D15-10-01	Görsel kalite ve erişilebilirlik	Tutarlı köşe yuvarlaklıkları, boşluklar, ikonlar ve tipografi.	unchecked	MR-P8 MR-13			
-D15-10-02	Görsel kalite ve erişilebilirlik	Açık, koyu, AMOLED ve mevcut diğer temalarda doğrulama.	unchecked	MR-P8 MR-13			
-D15-10-03	Görsel kalite ve erişilebilirlik	10 dilde metin taşmalarının giderilmesi.	unchecked	MR-P8 MR-13			
-D15-10-04	Görsel kalite ve erişilebilirlik	Yüksek kontrast ve hareket azaltma desteği.	unchecked	MR-P8 MR-13			
-D15-10-05	Görsel kalite ve erişilebilirlik	Klavye ile tam kullanım.	unchecked	MR-P8 MR-13			
-D15-10-06	Görsel kalite ve erişilebilirlik	Ekran okuyucu desteği.	unchecked	MR-P8 MR-13			
-D15-10-07	Görsel kalite ve erişilebilirlik	HiDPI ve farklı ekran ölçeklendirmeleri.	unchecked	MR-P8 MR-13			
-D15-10-08	Görsel kalite ve erişilebilirlik	Dokunmatik kullanım için uygun kontrol boyutları.	unchecked	MR-P8 MR-13			
-D15-10-09	Görsel kalite ve erişilebilirlik	Açılır menülerin ekran sınırları dışına taşmaması.	unchecked	MR-P8 MR-13			
-D15-10-10	Görsel kalite ve erişilebilirlik	Görünüm Stüdyosu ile tam entegrasyon.	unchecked	MR-P8 MR-13			
-D15-10-11	Görsel kalite ve erişilebilirlik	Bridge'in özgün tasarım kimliğini koru. Discord'un birebir kopyasını oluşturma.	unchecked	MR-P8 MR-13			
-D15-11-01	Güvenlik ve gizlilik	Kamera ve mikrofonun kullanıcı bilgisi dışında etkinleşmesini önle.	unchecked	MR-P8			
-D15-11-02	Güvenlik ve gizlilik	Ekran paylaşımında açık durum göstergesi ve kolay durdurma kontrolü sağla.	unchecked	MR-P8			
+D15-09-09	Bağlantı dayanıklılığı / Aşağıdaki durumları gerçek ve kontrollü hata enjeksiyonu testleriyle doğrula	Düşük bant genişliği, jitter ve paket kaybı.	live	MR-P8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/impair.mjs	Same as D14-07-07.
+D15-09-10	Bağlantı dayanıklılığı	Mesajları, taslakları ve görüşme durumunu koru. Yeniden bağlantı sırasında topluluk ve kanal listesini gereksiz yere boşaltma.	tested	MR-P8	client/js/core/outbox-store.ts prototypes/gpui-client/app/src/drafts.rs	e2e/tests/offline-queue.spec.ts	Messages and drafts survive; calls rejoin by themselves. Same as D14-07-09.
+D15-09-11	Bağlantı dayanıklılığı	Kamera veya ekran paylaşımının yeniden başlatılmasında kullanıcının önceki açık tercihlerini, izinlerini ve gizlilik sınırlarını koru. Kullanıcı tarafından durdurulan paylaşımı kendiliğinden yeniden başlatma.	partial	MR-P8	prototypes/gpui-client/app/src/state.rs		Mute and deafen are kept; camera and screen are not restarted by themselves.
+D15-10-01	Görsel kalite ve erişilebilirlik	Tutarlı köşe yuvarlaklıkları, boşluklar, ikonlar ve tipografi.	tested	MR-P8 MR-13	client/css/tokens.css	client/tests/design-system-tokens.test.ts	Web; the desktop app uses its own theme values.
+D15-10-02	Görsel kalite ve erişilebilirlik	Açık, koyu, AMOLED ve mevcut diğer temalarda doğrulama.	partial	MR-P8 MR-13	prototypes/gpui-client/app/src/ui/room.rs		See D11 and D12 for the shared work; the call window was not redesigned. Same as D14-08-05.
+D15-10-03	Görsel kalite ve erişilebilirlik	10 dilde metin taşmalarının giderilmesi.	tested	MR-P8 MR-13	prototypes/gpui-client/app/src/i18n/catalog.rs	scripts/check-i18n-parity.js	Same as D14-08-06.
+D15-10-04	Görsel kalite ve erişilebilirlik	Yüksek kontrast ve hareket azaltma desteği.	partial	MR-P8 MR-13	prototypes/gpui-client/app/src/ui/room.rs		See D11 and D12 for the shared work; the call window was not redesigned. Same as D14-08-07.
+D15-10-05	Görsel kalite ve erişilebilirlik	Klavye ile tam kullanım.	partial	MR-P8 MR-13	prototypes/gpui-client/app/src/a11y.rs	prototypes/gpui-client/app/src/a11y.rs	Keyboard paths exist for the main screens; not every call control.
+D15-10-06	Görsel kalite ve erişilebilirlik	Ekran okuyucu desteği.	partial	MR-P8 MR-13	prototypes/gpui-client/app/src/a11y.rs		GPUI exposes no accessibility tree to screen readers yet.
+D15-10-07	Görsel kalite ve erişilebilirlik	HiDPI ve farklı ekran ölçeklendirmeleri.	partial	MR-P8 MR-13	prototypes/gpui-client/app/src/ui/room.rs		See D11 and D12 for the shared work; the call window was not redesigned. Same as D14-08-04.
+D15-10-08	Görsel kalite ve erişilebilirlik	Dokunmatik kullanım için uygun kontrol boyutları.	partial	MR-P8 MR-13	client/css/modules/responsive-fixes.css		Web on phones; not checked in the desktop app.
+D15-10-09	Görsel kalite ve erişilebilirlik	Açılır menülerin ekran sınırları dışına taşmaması.	partial	MR-P8 MR-13	prototypes/gpui-client/app/src/ui.rs		Not checked near screen edges.
+D15-10-10	Görsel kalite ve erişilebilirlik	Görünüm Stüdyosu ile tam entegrasyon.	tested	MR-P8 MR-13	prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/appearance.rs	
+D15-10-11	Görsel kalite ve erişilebilirlik	Bridge'in özgün tasarım kimliğini koru. Discord'un birebir kopyasını oluşturma.	rule	MR-P8 MR-13	prototypes/gpui-client/app/src/appearance.rs		Same as D14-08-08.
+D15-11-01	Güvenlik ve gizlilik	Kamera ve mikrofonun kullanıcı bilgisi dışında etkinleşmesini önle.	implemented	MR-P8	prototypes/gpui-client/app/src/state.rs		Camera and microphone start only on the person's own action; the operating system also asks.
+D15-11-02	Güvenlik ve gizlilik	Ekran paylaşımında açık durum göstergesi ve kolay durdurma kontrolü sağla.	partial	MR-P8	prototypes/gpui-client/app/src/ui/share.rs		Stop is in the share button; no separate indicator.
 D15-11-03	Güvenlik ve gizlilik	Hassas pencere ve bildirimlerin paylaşılmasına karşı desteklenen gizlilik seçeneklerini sun.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/video/macos.m prototypes/gpui-client/app/src/ui/share.rs		macOS: Bridge itself measured, notifications written
-D15-11-04	Güvenlik ve gizlilik	Medya izinlerini, kanal yetkilerini ve sunucu tarafı erişim kontrollerini doğrula.	unchecked	MR-P8			
-D15-11-05	Güvenlik ve gizlilik	Yetkisiz kullanıcıların medya akışlarına abone olmasını engelle.	unchecked	MR-P8			
-D15-11-06	Güvenlik ve gizlilik	Mevcut E2EE, şifreleme ve gizlilik gereksinimlerini koru.	unchecked	MR-P8			
-D15-11-07	Güvenlik ve gizlilik	Medya verilerinin gereksiz biçimde diske veya loglara yazılmasını önle.	unchecked	MR-P8			
-D15-12-01	Gerçek performans ve kabul testleri / Aşağıdaki senaryoları doğrula	1, 2, 4, 8, 12 ve 16 eşzamanlı yayın.	unchecked	MR-P8 MR-8			
+D15-11-04	Güvenlik ve gizlilik	Medya izinlerini, kanal yetkilerini ve sunucu tarafı erişim kontrollerini doğrula.	tested	MR-P8	server/socket/handlers/mediasoup/authority.ts	server/tests/mediasoup-room-authority.test.ts server/tests/media-token-renewal.test.ts	Same as D13-09-04.
+D15-11-05	Güvenlik ve gizlilik	Yetkisiz kullanıcıların medya akışlarına abone olmasını engelle.	tested	MR-P8	server/socket/handlers/mediasoup/index.ts	server/tests/mediasoup-room-authority.test.ts	Same as D13-09-07.
+D15-11-06	Güvenlik ve gizlilik	Mevcut E2EE, şifreleme ve gizlilik gereksinimlerini koru.	partial	MR-P8	server/socket/handlers/voice.ts		DTLS-SRTP to the SFU; end-to-end media encryption is not on by default. Same as D13-09-05.
+D15-11-07	Güvenlik ve gizlilik	Medya verilerinin gereksiz biçimde diske veya loglara yazılmasını önle.	tested	MR-P8	server/lib/logger.ts	server/tests/routine-media-log-privacy.test.ts server/tests/sfu-room-log-privacy.test.ts	
+D15-12-01	Gerçek performans ve kabul testleri / Aşağıdaki senaryoları doğrula	1, 2, 4, 8, 12 ve 16 eşzamanlı yayın.	physical	MR-P8 MR-8	docs/MEDIA_RELIABILITY.md		Needs real machines, cameras and GPUs (docs/acceptance/PLATFORM-MATRIX.md). Same as D14-09-01.
 D15-12-02	Gerçek performans ve kabul testleri / Aşağıdaki senaryoları doğrula	Gerçek kamera ve ekran paylaşımı.	partial	MR-P8 MR-8	prototypes/gpui-client/bridge-voice/src/video/macos.m prototypes/gpui-client/bridge-voice/src/video/macos.rs prototypes/gpui-client/app/src/media/mod.rs	prototypes/gpui-client/bridge-voice/examples/macos_capture_probe.rs prototypes/gpui-client/app/src/media/mod.rs	on one Mac; Windows and Linux open
-D15-12-03	Gerçek performans ve kabul testleri / Aşağıdaki senaryoları doğrula	Gerçek cihazlar arası ses ve görüntü aktarımı.	unchecked	MR-P8 MR-8			
-D15-12-04	Gerçek performans ve kabul testleri / Aşağıdaki senaryoları doğrula	1080p/60 FPS ve desteklenen donanımlarda 4K.	unchecked	MR-P8 MR-8			
-D15-12-05	Gerçek performans ve kabul testleri / Aşağıdaki senaryoları doğrula	Yayın sırasında mesajlaşma ve oyun oynama.	unchecked	MR-P8 MR-8			
-D15-12-06	Gerçek performans ve kabul testleri / Aşağıdaki senaryoları doğrula	Uzun süreli görüşmeler.	unchecked	MR-P8 MR-8			
-D15-12-07	Gerçek performans ve kabul testleri / Aşağıdaki senaryoları doğrula	Düşük donanımlı bilgisayarlar.	unchecked	MR-P8 MR-8			
-D15-12-08	Gerçek performans ve kabul testleri / Aşağıdaki senaryoları doğrula	Entegre ve harici GPU'lar.	unchecked	MR-P8 MR-8			
-D15-12-09	Gerçek performans ve kabul testleri / Aşağıdaki senaryoları doğrula	Windows, Linux ve macOS.	unchecked	MR-P8 MR-8			
-D15-12-10	Gerçek performans ve kabul testleri / Aşağıdaki senaryoları doğrula	Bellek sızıntıları ve kaynakların serbest bırakılması.	unchecked	MR-P8 MR-8			
-D15-12-11	Gerçek performans ve kabul testleri / Aşağıdaki senaryoları doğrula	Donanımsal ve yazılımsal codec karşılaştırmaları.	unchecked	MR-P8 MR-8			
-D15-12-12	Gerçek performans ve kabul testleri / Aşağıdaki senaryoları doğrula	Pil tüketimi, sıcaklık, CPU, GPU, RAM ve ağ kullanımı.	unchecked	MR-P8 MR-8			
-D15-12-13	Gerçek performans ve kabul testleri	Önceki ve sonraki performans sonuçlarını kaydet. Gerçek donanım erişimi bulunmayan testleri doğrulanmamış olarak işaretle.	unchecked	MR-P8 MR-8			
-D15-12-14	Gerçek performans ve kabul testleri	MEDIA-11 kabul kriterlerini değiştirme. Mevcut bütün koşullar karşılanmadan MEDIA-11'i kapatma. Controller Pass için mevcut güvenlik ve yayın kısıtlamalarını koru.	unchecked	MR-P8 MR-8			
-D15-13-01	Önceki bütün geliştirmelerin korunması	Bu medya paketi diğer Bridge görevlerini unutturmasın.	unchecked	MR-14R			
-D15-13-02	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Bridge Core	unchecked	MR-14R			
-D15-13-03	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Bridge Play	unchecked	MR-14R			
-D15-13-04	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Bridge World	unchecked	MR-14R			
-D15-13-05	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Workspace	unchecked	MR-14R			
-D15-13-06	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Knowledge	unchecked	MR-14R			
-D15-13-07	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Intelligence	unchecked	MR-14R			
-D15-13-08	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Discover	unchecked	MR-14R			
-D15-13-09	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Automation	unchecked	MR-14R			
-D15-13-10	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Spaces	unchecked	MR-14R			
-D15-13-11	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Continuity	unchecked	MR-14R			
-D15-13-12	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Studio	unchecked	MR-14R			
-D15-13-13	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Connect	unchecked	MR-14R			
-D15-13-14	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Creator	unchecked	MR-14R			
-D15-13-15	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Media	unchecked	MR-14R			
-D15-13-16	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Identity	unchecked	MR-14R			
-D15-13-17	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Wellbeing	unchecked	MR-14R			
-D15-13-18	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Labs	unchecked	MR-14R			
-D15-13-19	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Marketplace	unchecked	MR-14R			
-D15-13-20	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Appearance Studio	unchecked	MR-14R			
-D15-13-21	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Control Center	unchecked	MR-14R			
-D15-13-22	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Reaction Roles	unchecked	MR-14R			
-D15-13-23	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Gelişmiş yönetim ve moderasyon	unchecked	MR-14R			
-D15-13-24	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Web ve mobil uygulamalar	unchecked	MR-14R			
-D15-13-25	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Güvenlik, E2EE ve veri taşınabilirliği	unchecked	MR-14R			
-D15-13-26	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Ölçeklenebilirlik, altyapı ve üretim hazırlığı	unchecked	MR-14R			
-D15-13-27	Önceki bütün geliştirmelerin korunması	Önceki yönergelerdeki hiçbir özellik sessizce kaldırılmasın veya kapsam dışı bırakılmasın.	unchecked	MR-14R			
-D15-14-01	Kesintisiz geliştirme kuralları	Bu yönergeyi ana gereksinim belgelerine ekle.	unchecked	MR-14R			
-D15-14-02	Kesintisiz geliştirme kuralları	Önceden verilen 14 yönergeyi koru.	unchecked	MR-14R			
-D15-14-03	Kesintisiz geliştirme kuralları	Gereksinimleri benzersiz kimliklerle takip et ve tekrar eden maddeleri ilişkilendir.	unchecked	MR-14R			
-D15-14-04	Kesintisiz geliştirme kuralları	Tamamlanmış özellikleri gerçek kanıtlarla doğrula.	unchecked	MR-14R			
-D15-14-05	Kesintisiz geliştirme kuralları	Eksik özellikleri yalnızca raporlama; uygula.	unchecked	MR-14R			
-D15-14-06	Kesintisiz geliştirme kuralları	Sahte buton, göstermelik özellik veya uydurma test sonucu oluşturma.	unchecked	MR-14R			
-D15-14-07	Kesintisiz geliştirme kuralları	Derleme hatalarını ve uyarılarını gizleme.	unchecked	MR-14R			
-D15-14-08	Kesintisiz geliştirme kuralları	Testleri kaldırarak veya kabul eşiklerini düşürerek başarı üretme.	unchecked	MR-14R			
-D15-14-09	Kesintisiz geliştirme kuralları	Mevcut aktif geliştirme dalında ilerle.	unchecked	MR-14R			
-D15-14-10	Kesintisiz geliştirme kuralları	Rust + GPUI mimarisini ve ölçümlere dayalı teknoloji seçimi ilkesini koru.	unchecked	MR-14R			
-D15-14-11	Kesintisiz geliştirme kuralları	Büyük, tutarlı geliştirme paketleri oluştur.	unchecked	MR-14R			
-D15-14-12	Kesintisiz geliştirme kuralları	Normal geliştirme, test, commit ve push işlemleri için tekrar tekrar onay isteme.	unchecked	MR-14R			
-D15-14-13	Kesintisiz geliştirme kuralları	Main birleştirmesi, ücretli işlemler, yıkıcı değişiklikler ve işletim sistemi izinleri konusunda mevcut yetkilendirme kurallarını koru.	unchecked	MR-14R			
-D15-14-14	Kesintisiz geliştirme kuralları	Kullanım limiti nedeniyle durmak zorunda kalırsan mevcut durumu, doğrulama sonuçlarını ve sonraki adımları DEVELOPMENT-HANDOFF.md dosyasına kaydet.	unchecked	MR-14R			
-D15-14-15	Kesintisiz geliştirme kuralları	Herhangi bir alt görev tamamlandığında durup bana A, B veya C seçenekleri sunma. Bunların tamamı yapılacak görevlerdir, birbirinin alternatifi değildir.	unchecked	MR-14R			
-D15-14-16	Kesintisiz geliştirme kuralları	Medya geliştirmeleri tamamlandığında önceki bütün P7–P10 görevlerine otomatik olarak devam et.	unchecked	MR-14R			
-D15-14-17	Kesintisiz geliştirme kuralları	Hedefimiz Discord'un bir kopyası değil; güvenli, yüksek performanslı, düşük kaynak tüketen, tamamen özelleştirilebilir ve kapsamlı bir sosyal işletim platformu oluşturmaktır.	unchecked	MR-14R			
-D15-14-18	Kesintisiz geliştirme kuralları	Geliştirmeye devam et. İlerleme raporlarını Türkçe sun.	unchecked	MR-14R			
+D15-12-03	Gerçek performans ve kabul testleri / Aşağıdaki senaryoları doğrula	Gerçek cihazlar arası ses ve görüntü aktarımı.	physical	MR-P8 MR-8	docs/MEDIA_RELIABILITY.md		Needs real machines, cameras and GPUs (docs/acceptance/PLATFORM-MATRIX.md). Same as D14-09-08.
+D15-12-04	Gerçek performans ve kabul testleri / Aşağıdaki senaryoları doğrula	1080p/60 FPS ve desteklenen donanımlarda 4K.	physical	MR-P8 MR-8	docs/MEDIA_RELIABILITY.md		Needs real hardware.
+D15-12-05	Gerçek performans ve kabul testleri / Aşağıdaki senaryoları doğrula	Yayın sırasında mesajlaşma ve oyun oynama.	physical	MR-P8 MR-8	docs/MEDIA_RELIABILITY.md		Needs real machines, cameras and GPUs (docs/acceptance/PLATFORM-MATRIX.md). Same as D14-09-03.
+D15-12-06	Gerçek performans ve kabul testleri / Aşağıdaki senaryoları doğrula	Uzun süreli görüşmeler.	live	MR-P8 MR-8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/soak.mjs	Soak in the media lab. Same as D14-09-02.
+D15-12-07	Gerçek performans ve kabul testleri / Aşağıdaki senaryoları doğrula	Düşük donanımlı bilgisayarlar.	physical	MR-P8 MR-8	docs/MEDIA_RELIABILITY.md		Needs real machines, cameras and GPUs (docs/acceptance/PLATFORM-MATRIX.md). Same as D14-09-04.
+D15-12-08	Gerçek performans ve kabul testleri / Aşağıdaki senaryoları doğrula	Entegre ve harici GPU'lar.	physical	MR-P8 MR-8	docs/MEDIA_RELIABILITY.md		Needs real machines, cameras and GPUs (docs/acceptance/PLATFORM-MATRIX.md). Same as D14-09-05.
+D15-12-09	Gerçek performans ve kabul testleri / Aşağıdaki senaryoları doğrula	Windows, Linux ve macOS.	physical	MR-P8 MR-8	docs/MEDIA_RELIABILITY.md		Needs real machines, cameras and GPUs (docs/acceptance/PLATFORM-MATRIX.md). Same as D14-09-06.
+D15-12-10	Gerçek performans ve kabul testleri / Aşağıdaki senaryoları doğrula	Bellek sızıntıları ve kaynakların serbest bırakılması.	live	MR-P8 MR-8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/soak.mjs	Same as D14-09-09.
+D15-12-11	Gerçek performans ve kabul testleri / Aşağıdaki senaryoları doğrula	Donanımsal ve yazılımsal codec karşılaştırmaları.	physical	MR-P8 MR-8	docs/MEDIA_RELIABILITY.md		Needs machines with and without encoders.
+D15-12-12	Gerçek performans ve kabul testleri / Aşağıdaki senaryoları doğrula	Pil tüketimi, sıcaklık, CPU, GPU, RAM ve ağ kullanımı.	physical	MR-P8 MR-8	docs/MEDIA_RELIABILITY.md		Needs real machines.
+D15-12-13	Gerçek performans ve kabul testleri	Önceki ve sonraki performans sonuçlarını kaydet. Gerçek donanım erişimi bulunmayan testleri doğrulanmamış olarak işaretle.	rule	MR-P8 MR-8	docs/quality/floors.json		Same as D14-09-11.
+D15-12-14	Gerçek performans ve kabul testleri	MEDIA-11 kabul kriterlerini değiştirme. Mevcut bütün koşullar karşılanmadan MEDIA-11'i kapatma. Controller Pass için mevcut güvenlik ve yayın kısıtlamalarını koru.	rule	MR-P8 MR-8	docs/quality/floors.json		Same as D13-09-13.
+D15-13-01	Önceki bütün geliştirmelerin korunması	Bu medya paketi diğer Bridge görevlerini unutturmasın.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-02	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Bridge Core	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-03	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Bridge Play	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-04	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Bridge World	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-05	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Workspace	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-06	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Knowledge	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-07	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Intelligence	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-08	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Discover	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-09	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Automation	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-10	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Spaces	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-11	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Continuity	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-12	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Studio	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-13	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Connect	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-14	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Creator	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-15	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Media	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-16	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Identity	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-17	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Wellbeing	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-18	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Labs	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-19	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Marketplace	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-20	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Appearance Studio	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-21	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Control Center	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-22	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Reaction Roles	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-23	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Gelişmiş yönetim ve moderasyon	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-24	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Web ve mobil uygulamalar	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-25	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Güvenlik, E2EE ve veri taşınabilirliği	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-26	Önceki bütün geliştirmelerin korunması / Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et	Ölçeklenebilirlik, altyapı ve üretim hazırlığı	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-13-27	Önceki bütün geliştirmelerin korunması	Önceki yönergelerdeki hiçbir özellik sessizce kaldırılmasın veya kapsam dışı bırakılmasın.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-14-01	Kesintisiz geliştirme kuralları	Bu yönergeyi ana gereksinim belgelerine ekle.	implemented	MR-14R	docs/MASTER-DIRECTIVES.md docs/requirements/REGISTER.tsv		
+D15-14-02	Kesintisiz geliştirme kuralları	Önceden verilen 14 yönergeyi koru.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-14-03	Kesintisiz geliştirme kuralları	Gereksinimleri benzersiz kimliklerle takip et ve tekrar eden maddeleri ilişkilendir.	implemented	MR-14R	docs/requirements/REGISTER.tsv	scripts/requirements-register.test.js	
+D15-14-04	Kesintisiz geliştirme kuralları	Tamamlanmış özellikleri gerçek kanıtlarla doğrula.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-14-05	Kesintisiz geliştirme kuralları	Eksik özellikleri yalnızca raporlama; uygula.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-14-06	Kesintisiz geliştirme kuralları	Sahte buton, göstermelik özellik veya uydurma test sonucu oluşturma.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-14-07	Kesintisiz geliştirme kuralları	Derleme hatalarını ve uyarılarını gizleme.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-14-08	Kesintisiz geliştirme kuralları	Testleri kaldırarak veya kabul eşiklerini düşürerek başarı üretme.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-14-09	Kesintisiz geliştirme kuralları	Mevcut aktif geliştirme dalında ilerle.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-14-10	Kesintisiz geliştirme kuralları	Rust + GPUI mimarisini ve ölçümlere dayalı teknoloji seçimi ilkesini koru.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-14-11	Kesintisiz geliştirme kuralları	Büyük, tutarlı geliştirme paketleri oluştur.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-14-12	Kesintisiz geliştirme kuralları	Normal geliştirme, test, commit ve push işlemleri için tekrar tekrar onay isteme.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-14-13	Kesintisiz geliştirme kuralları	Main birleştirmesi, ücretli işlemler, yıkıcı değişiklikler ve işletim sistemi izinleri konusunda mevcut yetkilendirme kurallarını koru.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-14-14	Kesintisiz geliştirme kuralları	Kullanım limiti nedeniyle durmak zorunda kalırsan mevcut durumu, doğrulama sonuçlarını ve sonraki adımları DEVELOPMENT-HANDOFF.md dosyasına kaydet.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-14-15	Kesintisiz geliştirme kuralları	Herhangi bir alt görev tamamlandığında durup bana A, B veya C seçenekleri sunma. Bunların tamamı yapılacak görevlerdir, birbirinin alternatifi değildir.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-14-16	Kesintisiz geliştirme kuralları	Medya geliştirmeleri tamamlandığında önceki bütün P7–P10 görevlerine otomatik olarak devam et.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D15-14-17	Kesintisiz geliştirme kuralları	Hedefimiz Discord'un bir kopyası değil; güvenli, yüksek performanslı, düşük kaynak tüketen, tamamen özelleştirilebilir ve kapsamlı bir sosyal işletim platformu oluşturmaktır.	context	MR-14R			
+D15-14-18	Kesintisiz geliştirme kuralları	Geliştirmeye devam et. İlerleme raporlarını Türkçe sun.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
 D16-01-01	Paylaşım seçim arayüzü	Dar pencerelerde aşağıda kalan kalite, çözünürlük ve FPS ayarlarının kesilmesini engelle.	live	MR-P8	prototypes/gpui-client/app/src/ui/share.rs	prototypes/gpui-client/app/src/ui/share.rs prototypes/gpui-client/app/tests/ui_tests.rs	seen at 520x700, 1000x700 and 1440x900 on one Mac
 D16-01-02	Paylaşım seçim arayüzü	Kaydırılabilir içerik ve sabit alt işlem çubuğu oluştur.	live	MR-P8	prototypes/gpui-client/app/src/ui/share.rs	prototypes/gpui-client/app/src/ui/share.rs prototypes/gpui-client/app/tests/ui_tests.rs	the button stays below once something is chosen
 D16-01-03	Paylaşım seçim arayüzü	Geniş pencerelerde gereksiz boşlukları azalt; kaynak kartlarını dinamik ızgara düzeninde göster.	live	MR-P8	prototypes/gpui-client/app/src/ui/share.rs	prototypes/gpui-client/app/src/ui/share.rs prototypes/gpui-client/app/tests/ui_tests.rs	
