@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
 
 use bridge_net::{
-    ActivitySession, Category, Channel, ChannelList, Message, MessagePage, Server, User,
+    ActivitySession, Category, Channel, ChannelList, Message, MessagePage, Server, User, timeline,
 };
 use bridge_shell::deeplink::{self, DeepLink};
 use bridge_shell::global_hotkeys::{Event as HotkeyEvent, HotkeyAction};
@@ -1021,11 +1021,8 @@ impl ChannelLog {
     /// ack id) replaces the pending row, whatever order the ack and the broadcast arrive in.
     pub fn upsert_message(&mut self, m: &Message) {
         if let Some(n) = m.client_nonce.as_deref()
-            && let Some(i) = self.rows.iter().position(|r| {
-                matches!(&r.delivery, Delivery::Sending { ack_id } | Delivery::Failed { ack_id, .. } if ack_id == n)
-            })
+            && let Some(echo) = timeline::take_echo(&mut self.rows, n)
         {
-            let echo = self.rows.remove(i);
             self.meta.remove(&echo.id);
         }
         if let Some(a) = m.attachment.as_ref().filter(|a| a.is_image()) {
@@ -1075,46 +1072,39 @@ impl ChannelLog {
 
     /// The oldest delivered row, as the composite history cursor of DM/group/thread pages.
     pub fn oldest_cursor(&self) -> Option<bridge_net::BeforeCursor> {
-        self.rows
-            .iter()
-            .find(|r| matches!(r.delivery, Delivery::Sent))
-            .map(|r| bridge_net::BeforeCursor {
-                created_at: r.created_at,
-                id: r.id.clone(),
-            })
+        timeline::oldest(&self.rows).map(|r| bridge_net::BeforeCursor {
+            created_at: r.created_at,
+            id: r.id.clone(),
+        })
     }
 
     pub(crate) fn index_of(&self, id: &str) -> Option<usize> {
         self.rows.iter().position(|r| r.id == id)
     }
 
-    /// Sent rows are kept in chronological order and always above local pending/failed rows,
-    /// which stay at the bottom in submit order until acknowledged. Same id → replace.
     fn upsert(&mut self, row: Row) {
-        if let Some(i) = self.index_of(&row.id) {
-            // Same message again (history refetch, own broadcast after the ack). Its authoritative
-            // server timestamp may differ from the local submit time the acked echo carried, so a
-            // replaced row is re-placed, not overwritten in position (RED: [m1, m3, m2]).
-            let old = self.rows.remove(i);
-            if old.created_at == row.created_at && old.delivery == row.delivery {
-                self.rows.insert(i, row);
-                return;
-            }
-        }
-        if !matches!(row.delivery, Delivery::Sent) {
-            self.rows.push(row);
-            return;
-        }
-        let pending = self.first_pending();
-        let at = self.rows[..pending].partition_point(|r| r.created_at <= row.created_at);
-        self.rows.insert(at, row);
+        timeline::put(&mut self.rows, row);
+    }
+}
+
+impl timeline::Entry for Row {
+    fn id(&self) -> &str {
+        &self.id
     }
 
-    fn first_pending(&self) -> usize {
-        self.rows
-            .iter()
-            .position(|r| !matches!(r.delivery, Delivery::Sent))
-            .unwrap_or(self.rows.len())
+    fn created_at(&self) -> f64 {
+        self.created_at
+    }
+
+    fn sent(&self) -> bool {
+        matches!(self.delivery, Delivery::Sent)
+    }
+
+    fn nonce(&self) -> Option<&str> {
+        match &self.delivery {
+            Delivery::Sent => None,
+            Delivery::Sending { ack_id } | Delivery::Failed { ack_id, .. } => Some(ack_id),
+        }
     }
 }
 

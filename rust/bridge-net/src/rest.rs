@@ -9,6 +9,7 @@ use reqwest::{Method, StatusCode, header};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use crate::kept::Cookies;
 use crate::session::Sessions;
 use crate::{
     ApiError, AutomodRule, BanEntry, Channel, ChannelList, DataAccessRequest, DataAccessRequests,
@@ -67,6 +68,7 @@ pub struct Api {
     /// bearer token and therefore a fresh, isolated grant map.
     step_up: Arc<Mutex<HashMap<String, HashMap<String, StepUpGrant>>>>,
     sessions: Arc<Sessions>,
+    cookies: Arc<Cookies>,
 }
 
 #[derive(Debug, Clone)]
@@ -133,11 +135,12 @@ impl Api {
             header::CONNECTION,
             header::HeaderValue::from_static("keep-alive"),
         );
+        let cookies = Arc::<Cookies>::default();
         let http = reqwest::Client::builder()
             .user_agent(USER_AGENT)
             .default_headers(h)
             .gzip(true) // also sends Accept-Encoding
-            .cookie_store(true)
+            .cookie_provider(cookies.clone())
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(30))
             // Node closes a connection that is idle for five seconds.
@@ -150,11 +153,16 @@ impl Api {
             csrf_tokens: Arc::new(Mutex::new(HashMap::new())),
             step_up: Arc::new(Mutex::new(HashMap::new())),
             sessions: Arc::default(),
+            cookies,
         })
     }
 
     pub(crate) fn sessions(&self) -> &Sessions {
         &self.sessions
+    }
+
+    pub(crate) fn cookies(&self) -> &Cookies {
+        &self.cookies
     }
 
     pub(crate) fn now_ms() -> u64 {

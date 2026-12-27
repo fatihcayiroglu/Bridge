@@ -96,6 +96,15 @@ fn route(request: &Request) -> Reply {
             "user": {"_id": "u9", "username": request.body["username"], "displayName": request.body["displayName"]},
         })),
         ("POST", "/api/refresh") => match request.header("cookie") {
+            Some(cookie) if cookie.contains("bridge_refresh=kept-1") => (
+                200,
+                vec![(
+                    "Set-Cookie",
+                    "bridge_refresh=kept-2; Path=/api/refresh; HttpOnly".to_string(),
+                )],
+                json!({"token": "acc-k"}).to_string(),
+            ),
+            Some(cookie) if cookie.contains("bridge_refresh=dead") => (401, vec![], "{}".into()),
             Some(cookie) if cookie.contains("bridge_refresh=r1") => ok(json!({"token": "acc-2"})),
             Some(_) => ok(json!({"ok": true})),
             None => (401, vec![], "no refresh cookie".to_string()),
@@ -1083,4 +1092,30 @@ async fn friends_pins_and_saved_messages_use_the_servers_contract() {
     );
     let removed = &requests_to(&log, "/api/v1/saved/v1")[0];
     assert_eq!(removed.header("x-csrf-token"), Some("csrf-1"));
+}
+
+#[tokio::test]
+async fn a_kept_sign_in_goes_on_and_whoever_keeps_it_is_told_the_next_cookie() {
+    let (base, log) = stub().await;
+    let api = Api::new(&base).unwrap();
+    let told: Arc<Mutex<Vec<Option<String>>>> = Arc::default();
+    let keep = told.clone();
+    api.keep_sign_in(Arc::new(move |cookie| {
+        keep.lock().unwrap().push(cookie.map(str::to_string));
+    }));
+    let session = api.resume("kept-1").await.unwrap();
+    assert_eq!(
+        (session.token.as_str(), session.user.id.as_str()),
+        ("acc-k", "u1")
+    );
+    assert_eq!(*told.lock().unwrap(), [Some("kept-2".to_string())]);
+
+    for refused in ["dead", "", "a; Path=/", "a\nb"] {
+        let answer = Api::new(&base).unwrap().resume(refused).await;
+        assert!(matches!(answer, Err(ApiError::SessionEnded)), "{refused:?}");
+    }
+    // What cannot be a cookie is not sent.
+    assert_eq!(requests_to(&log, "/api/refresh").len(), 2);
+    let nobody = Api::new("http://127.0.0.1:1").unwrap().resume("r").await;
+    assert!(matches!(nobody, Err(ApiError::Transport(_))));
 }

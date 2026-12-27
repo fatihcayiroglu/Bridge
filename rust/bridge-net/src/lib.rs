@@ -31,6 +31,7 @@ pub mod events;
 pub mod forum;
 pub mod g7;
 pub mod games;
+mod kept;
 pub mod messaging;
 pub mod models;
 mod packages;
@@ -46,6 +47,7 @@ mod session;
 mod settings;
 pub mod social;
 mod stage;
+pub mod timeline;
 mod voice_messages;
 
 pub use e2ee::{
@@ -64,6 +66,7 @@ pub use g7::{
     ChannelPref, InboxCounts, InboxDestination, InboxItem, InboxPlace, InboxResponse, InboxSender,
     NotificationPrefs, SearchChannel, SearchMessage, SearchQuery, SearchResults,
 };
+pub use kept::Keeper;
 pub use messaging::{
     BeforeCursor, ChunkResumeState, MessagingEvent, sha256_hex, stream_file_sha256_hex,
 };
@@ -171,8 +174,11 @@ pub type Result<T> = std::result::Result<T, ApiError>;
 
 macro_rules! user_agent {
     ($system:literal) => {
+        user_agent!("BridgeDesktop-GPUI/", $system)
+    };
+    ($name:literal, $system:literal) => {
         concat!(
-            "BridgeDesktop-GPUI/",
+            $name,
             env!("CARGO_PKG_VERSION"),
             " (native; ",
             $system,
@@ -189,6 +195,10 @@ pub const USER_AGENT: &str = if cfg!(target_os = "windows") {
     user_agent!("macos")
 } else if cfg!(target_os = "linux") {
     user_agent!("linux")
+} else if cfg!(target_os = "android") {
+    user_agent!("BridgeMobile/", "android")
+} else if cfg!(target_os = "ios") {
+    user_agent!("BridgeMobile/", "ios")
 } else {
     user_agent!("other")
 };

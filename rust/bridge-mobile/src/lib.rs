@@ -1,0 +1,23 @@
+//! What the native Android and iOS clients share (ADR-0018). The screens are theirs; what is true
+//! of a conversation, who is signed in and how the server is spoken to is decided here, once.
+//!
+//! * Nothing crosses as JSON and no token does: the screens cannot leak what they never get.
+//! * The refresh cookie rests in the vault of the system ([`Vault`]) and nowhere else. Without a
+//!   vault the person signs in again; there is no weaker place to fall back to.
+//! * A screen asks for a picture of the state and is told when it changed ([`Watcher`]).
+
+mod address;
+mod bridge;
+mod talk;
+mod trouble;
+mod views;
+
+pub use address::server_address;
+pub use bridge::{Bridge, Entered, Vault, VaultError, Watcher};
+pub use trouble::Trouble;
+pub use views::{
+    Attached, Changed, ChannelRow, ChannelSection, Delivery, DirectRow, Face, Link, MessageRow,
+    Person, Place, Quote, Reaction, ServerRow, TalkView,
+};
+
+uniffi::setup_scaffolding!();

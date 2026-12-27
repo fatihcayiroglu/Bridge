@@ -1,0 +1,36 @@
+[package]
+name = "bridge-mobile"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The native Android and iOS clients' door to the shared core: typed, no JSON, no secrets out (ADR-0018)"
+
+[lib]
+crate-type = ["lib", "cdylib", "staticlib"]
+
+[dependencies]
+bridge-net = { path = "../bridge-net" }
+tokio = { version = "1", features = ["rt", "macros", "time", "sync"] }
+thiserror = "2"
+serde_json = "1"
+uniffi = { version = "=0.33.0", features = ["tokio"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "test-util"] }
+
+[features]
+bindgen = ["uniffi/cli"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bindgen.rs"
+required-features = ["bindgen"]
+
+# What UniFFI writes at the border to Kotlin and Swift is unsafe code. Nothing written here is.
+[lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
