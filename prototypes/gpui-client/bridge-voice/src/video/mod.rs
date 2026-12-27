@@ -80,6 +80,12 @@ impl Codec {
         Codec::ALL.into_iter().find(same)
     }
 
+    /// Whether it is written and read by a chip here, and not by the processor: H.264 is only ever
+    /// done by VideoToolbox, VP8 only by libvpx.
+    pub fn on_chip(self) -> bool {
+        self == Codec::H264
+    }
+
     /// Whether this client can show it.
     pub fn read(self) -> bool {
         match self {

@@ -92,6 +92,8 @@ pub struct Flow {
     pub work: Duration,
     pub skipped: u64,
     pub size: (u32, u32),
+    /// What a picture is written in; `None`: sound, or nothing yet.
+    pub codec: Option<crate::video::Codec>,
 }
 
 /// Media-level counters (no audio content).

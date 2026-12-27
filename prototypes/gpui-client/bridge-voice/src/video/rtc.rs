@@ -188,6 +188,7 @@ pub(crate) fn spawn_video_sender(
                         let mut stats = stats2.lock().unwrap();
                         let flow = stats.flows.entry(id.clone()).or_default();
                         flow.size = (frame.width, frame.height);
+                        flow.codec = Some(codec);
                     }
                     Err(_) if codec != Codec::Vp8 => {
                         left.refused.store(true, Ordering::Release);
@@ -308,6 +309,7 @@ pub(crate) async fn receive_video(
                                     flow.frames += 1;
                                     flow.work += took;
                                     flow.size = (f.width, f.height);
+                                    flow.codec = Some(codec);
                                     if is_key {
                                         *s.video_keyframes_received
                                             .entry(producer.clone())

@@ -1658,6 +1658,8 @@ pub enum Msg {
     MediaDecode,
     MediaEncode,
     MediaSkipped,
+    MediaByChip,
+    MediaBySoftware,
     MediaCodec,
     ScreenNumber,
     ScreenNotAllowed,
@@ -2015,7 +2017,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 1985] = [
+pub static CATALOG: [Entry; 1987] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -28172,6 +28174,38 @@ pub static CATALOG: [Entry; 1985] = [
             "{n} imagens omitidas",
             "{n} Bilder ausgelassen",
             "{n} images sautées",
+        ],
+    ),
+    e(
+        Msg::MediaByChip,
+        None,
+        [
+            "(donanım)",
+            "(hardware)",
+            "(hardware)",
+            "(аппаратно)",
+            "(ハードウェア)",
+            "(하드웨어)",
+            "(硬件)",
+            "(hardware)",
+            "(Hardware)",
+            "(matériel)",
+        ],
+    ),
+    e(
+        Msg::MediaBySoftware,
+        None,
+        [
+            "(yazılım)",
+            "(software)",
+            "(software)",
+            "(программно)",
+            "(ソフトウェア)",
+            "(소프트웨어)",
+            "(软件)",
+            "(software)",
+            "(Software)",
+            "(logiciel)",
         ],
     ),
     e(

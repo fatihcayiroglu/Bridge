@@ -142,6 +142,13 @@ fn flow_words(now: &MediaFlow, before: Option<(&MediaFlow, Duration)>, own: bool
         let jitter = flow.jitter.as_secs_f64() * 1000.;
         words.push(put(Msg::MediaJitter, "ms", i18n::number(jitter, 1)));
     }
+    if let Some(codec) = flow.codec.filter(|_| picture) {
+        let by = match codec.on_chip() {
+            true => Msg::MediaByChip,
+            false => Msg::MediaBySoftware,
+        };
+        words.push(format!("{} {}", codec.name(), i18n::t(by)));
+    }
     if flow.skipped > 0 {
         words.push(put(Msg::MediaSkipped, "n", flow.skipped.to_string()));
     }
@@ -577,6 +584,7 @@ mod tests {
                 work: Duration::from_millis(300),
                 skipped: 0,
                 size: (1280, 720),
+                codec: Some(bridge_voice::video::Codec::H264),
             },
             packets: 1_000,
             lost: 50,
@@ -600,6 +608,16 @@ mod tests {
         ] {
             assert!(words.contains(&word), "{word} in {words}");
         }
+        assert!(
+            words.contains(&format!("H.264 {}", i18n::t(Msg::MediaByChip))),
+            "{words}"
+        );
+        now.flow.codec = Some(bridge_voice::video::Codec::Vp8);
+        let soft = flow_words(&now, Some((&before, two)), false);
+        assert!(
+            soft.contains(&format!("VP8 {}", i18n::t(Msg::MediaBySoftware))),
+            "{soft}"
+        );
         // Nothing is claimed before the second look.
         let first = flow_words(&now, None, false);
         assert!(!first.contains("fps") && !first.contains('%'), "{first}");
