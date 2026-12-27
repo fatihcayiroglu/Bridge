@@ -10,6 +10,7 @@ use crate::i18n::{self, Msg};
 use crate::messaging::AttachmentState;
 use crate::notes;
 use crate::state::{AppState, Command, ConnState, Panel, VoicePhase};
+use crate::ui::modules::Module;
 
 /// What the server keeps of a name.
 pub const STICKER_NAME_MAX: usize = 32;
@@ -414,6 +415,9 @@ impl AppState {
     ) -> Vec<Command> {
         let joined = self.voice.as_ref();
         if joined.is_none_or(|v| v.channel_id != channel_id || v.phase != VoicePhase::Connected) {
+            return vec![];
+        }
+        if !self.part_on(Module::Media) {
             return vec![];
         }
         let mut heard = true;

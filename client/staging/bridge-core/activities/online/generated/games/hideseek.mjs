@@ -40,6 +40,7 @@ function move(p, speed, dt) {
 }
 export const hideSeekGame = {
     id: 'hide-and-seek', title: 'Hide & Seek 3D', minPlayers: 3, maxPlayers: 12, realtime: true, maxInputsPerSecond: 30,
+    secret: true,
     create(players, rng) {
         const order = rng.shuffle([...players]);
         const ps = order.map((id, i) => ({ id, seeker: i === 0, pos: { x: 20 + cos(i) * 2, z: 23 + sin(i) * 2 },

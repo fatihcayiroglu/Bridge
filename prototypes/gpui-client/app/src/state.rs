@@ -1271,6 +1271,7 @@ pub struct AppState {
     pub voice_prefs: VoicePrefs,
     pub sound_loudness: social::Loudness,
     pub(crate) sound: crate::sound_prefs::SoundPrefs,
+    pub(crate) parts: crate::parts::Parts,
     /// Where the choice of colours is kept.
     pub looks: crate::appearance::Looks,
     pub studio: crate::appearance::Studio,
@@ -1381,6 +1382,7 @@ impl AppState {
         self.voice_prefs = old.voice_prefs;
         self.sound_loudness = old.sound_loudness;
         self.sound = old.sound;
+        self.parts = old.parts;
         self.audio_devices = old.audio_devices;
         self.world_look = old.world_look;
         self.world_near = old.world_near;
@@ -1588,7 +1590,9 @@ impl AppState {
 
     /// Entering the 3D world makes sense: the server has it, and this person is in a voice room.
     pub fn world_offered(&self) -> bool {
-        self.features.social_world && self.in_voice_room()
+        self.features.social_world
+            && self.part_on(crate::ui::modules::Module::World)
+            && self.in_voice_room()
     }
 
     pub fn world_shown(&self) -> bool {
@@ -4657,6 +4661,8 @@ impl AppState {
         self.shown = None;
         if self.active_panel == Some(panel) {
             self.active_panel = None;
+        } else if !self.panel_on(panel) {
+            self.part_is_off(panel);
         } else {
             self.active_panel = Some(panel);
         }

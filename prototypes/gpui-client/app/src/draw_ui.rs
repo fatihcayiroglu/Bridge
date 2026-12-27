@@ -600,6 +600,9 @@ impl ActivityButton {
 
     pub fn visible(self, state: &AppState) -> bool {
         let connected = state.in_voice_room();
+        if self.is_off(state) {
+            return false;
+        }
         match self {
             Self::DrawStart => {
                 connected && state.voice_activity.is_none() && state.draw_activity.is_none()

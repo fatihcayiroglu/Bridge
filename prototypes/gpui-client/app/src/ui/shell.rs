@@ -523,7 +523,9 @@ impl ClientView {
         // The look from before has no modules on the rail.
         let here = self.module_here();
         let liked = appearance::worn().modules.clone();
-        let liked = liked.into_iter().filter(|_| !original).map(|module| {
+        let liked = liked.into_iter();
+        let liked = liked.filter(|part| !original && self.state.part_on(*part));
+        let liked = liked.map(|module| {
             let on = here == Some(module);
             let name = i18n::t(module.title());
             let sign = if on { theme::STRONG } else { theme::SIGN };
@@ -1171,12 +1173,10 @@ impl ClientView {
                 Icon::Friends,
                 Msg::Friends,
             ))
-            .child(button(
-                "home-saved",
-                Panel::Saved,
-                Icon::Bookmark,
-                Msg::Saved,
-            ))
+            .children(
+                (self.state.panel_on(Panel::Saved))
+                    .then(|| button("home-saved", Panel::Saved, Icon::Bookmark, Msg::Saved)),
+            )
             .child(title)
             .children(conversations)
             .when(none, |d| {
@@ -1378,7 +1378,7 @@ impl ClientView {
         let toggle = self.icon_button(toggle, Icon::Sidebar, false, cx, |v, w, cx| {
             v.toggle_sidebar(w, cx)
         });
-        let chosen = header_buttons();
+        let chosen = header_buttons(&self.state);
         // What does not fit goes into the menu next to it; the last ones stay longest.
         let fits = ((self.conversation_width(window) - TITLE_ROOM) / BUTTON_ROOM).max(2.) as usize;
         self.shell.header_fits.set(fits);
@@ -1660,7 +1660,11 @@ impl ClientView {
             .children(group(Msg::SettingsAccount))
             .children(ACCOUNT.into_iter().map(entry))
             .children(group(Msg::SettingsServer))
-            .children(SERVER.into_iter().take(some).map(entry));
+            .children(
+                (SERVER.into_iter().take(some))
+                    .filter(|(panel, ..)| self.state.panel_on(*panel))
+                    .map(entry),
+            );
         let body = div()
             .flex_1()
             .min_w_0()
@@ -1732,10 +1736,11 @@ impl ClientView {
 }
 
 /// The panels with a button above the conversation, in the order the person wants.
-pub(super) fn header_buttons() -> Vec<Entry> {
+pub(super) fn header_buttons(state: &AppState) -> Vec<Entry> {
     let worn = appearance::worn();
     let entry = |panel: &Panel| BESIDE.into_iter().find(|(p, ..)| p == panel);
-    worn.header.iter().filter_map(entry).collect()
+    let on = worn.header.iter().filter(|panel| state.panel_on(**panel));
+    on.filter_map(entry).collect()
 }
 
 /// Two shores of one colour, met at an angle that belongs to the name: people who share a colour, or

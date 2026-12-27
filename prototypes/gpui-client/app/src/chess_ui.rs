@@ -1,5 +1,6 @@
 use crate::i18n::{self, Locale, Msg};
 use crate::state::{AppState, ChessPromotion, ChessUi, Command};
+use crate::ui::modules::Module;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Control {
@@ -49,6 +50,10 @@ impl Control {
             return false;
         }
         let chess = state.chess.as_ref();
+        // One that has begun is played to its end.
+        if matches!(self, Self::Start | Self::Join) && !state.part_on(Module::Play) {
+            return false;
+        }
         match self {
             Self::Start => state.voice_activity.is_none() && chess.is_none(),
             Self::Join => {

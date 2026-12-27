@@ -6,8 +6,10 @@ use gpui::AnyElement;
 use super::*;
 use crate::forms::{self, Line};
 use crate::icons::{Icon, icon};
+use crate::parts;
 use crate::social::view::{line, part, row};
 use crate::storage::{self, Pile};
+use crate::ui::modules::Module;
 
 /// The pages of the control center.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -19,16 +21,18 @@ pub(crate) enum CenterPage {
     Security,
     Privacy,
     Storage,
+    Parts,
 }
 
 impl CenterPage {
-    const ALL: [(CenterPage, Icon, Msg); 6] = [
+    const ALL: [(CenterPage, Icon, Msg); 7] = [
         (CenterPage::Overview, Icon::Grid, Msg::CenterOverview),
         (CenterPage::Speed, Icon::Screen, Msg::CenterSpeed),
         (CenterPage::Connection, Icon::Globe, Msg::CenterConnection),
         (CenterPage::Security, Icon::ShieldCheck, Msg::Security),
         (CenterPage::Privacy, Icon::User, Msg::CenterPrivacy),
         (CenterPage::Storage, Icon::Box, Msg::CenterStorage),
+        (CenterPage::Parts, Icon::Grid, Msg::Modules),
     ];
 }
 
@@ -113,6 +117,9 @@ impl ClientView {
             CenterPage::Security => body.child(self.safety_part(cx)),
             CenterPage::Privacy => body.child(self.privacy_part(cx)),
             CenterPage::Storage => body.children(self.storage_part(cx)),
+            CenterPage::Parts => body
+                .child(line(i18n::t(Msg::PartKeeps), theme::MUTED))
+                .children(Module::ALL.iter().map(|part| self.module_part(*part, cx))),
         };
         div()
             .size_full()
@@ -130,6 +137,52 @@ impl ClientView {
             )
             .child(div().flex_1().min_h_0().child(body))
             .into_any_element()
+    }
+
+    /// One part of Bridge: whether it runs, what it makes use of, and the switch.
+    fn module_part(&self, module: Module, cx: &Context<Self>) -> gpui::Div {
+        let t = i18n::t;
+        let name = t(module.title());
+        let on = self.state.part_on(module);
+        let state = match (on, self.state.part_runs(module)) {
+            (false, _) => Msg::PartOff,
+            (true, true) => Msg::VitalOn,
+            (true, false) => Msg::PartRests,
+        };
+        let all = |of: &[Msg]| of.iter().map(|msg| t(*msg)).collect::<Vec<_>>().join(", ");
+        let uses = i18n::tf(Msg::PartUses, &[("what", &all(parts::uses(module)))]);
+        let mut needs = vec![];
+        if module.needs_voice() {
+            needs.push(Msg::NeedsVoice);
+        }
+        if module.needs_community() {
+            needs.push(Msg::NeedsCommunity);
+        }
+        let needs = (!needs.is_empty())
+            .then(|| i18n::tf(Msg::PartNeeds, &[("what", &all(&needs))]))
+            .map(|words| line(words, theme::MUTED));
+        let switch = parts::may_go(module).then(|| {
+            let words = if on {
+                Msg::PartSwitchOff
+            } else {
+                Msg::PartSwitchOn
+            };
+            let words = i18n::tf(words, &[("name", name)]);
+            let press = Press::new(format!("part-{}", module.key()), words.clone());
+            let look = if on {
+                kit::Look::Soft
+            } else {
+                kit::Look::Primary
+            };
+            row().child(self.press(kit::button(words, look), press, cx, {
+                move |v, _, cx| v.act(|s| s.switch_part(module, !on), cx)
+            }))
+        });
+        part(module.sign(), theme::SIGN, module.title())
+            .child(line(t(state), if on { theme::TEXT } else { theme::MUTED }))
+            .child(line(uses, theme::MUTED))
+            .children(needs)
+            .children(switch)
     }
 
     /// What somebody should look at, and the way there. Nothing is invented to fill it.
@@ -372,6 +425,23 @@ mod tests {
         assert!(!copy.exists());
         assert!(!there(&view, cx, "center-clear"), "there is nothing left");
         assert!(there(&view, cx, "center-folder"));
+
+        // A part that is switched off is gone from the menu of all parts, and comes back.
+        let offered = |cx: &mut VisualTestContext| {
+            view.read_with(cx, |v, _| {
+                let items = v.module_items();
+                items.iter().any(|item| item.key == "module-knowledge")
+            })
+        };
+        press(&view, cx, "center-page-Parts");
+        assert!(offered(cx) && !there(&view, cx, "part-center"));
+        press(&view, cx, "part-knowledge");
+        assert!(!offered(cx));
+        view.update(cx, |v, cx| v.toggle_panel(Panel::Pages, cx));
+        cx.run_until_parked();
+        view.read_with(cx, |v, _| assert!(v.state.is_panel_open(Panel::Center)));
+        press(&view, cx, "part-knowledge");
+        assert!(offered(cx));
 
         // What is chosen here is the same as in the profile.
         while peer.commands.try_recv().is_ok() {}

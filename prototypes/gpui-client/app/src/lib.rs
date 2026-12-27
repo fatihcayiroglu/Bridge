@@ -24,6 +24,7 @@ pub mod moderation;
 pub mod notes;
 pub mod notifications;
 pub mod outbox;
+mod parts;
 mod pictures;
 pub mod press;
 pub mod sealed;

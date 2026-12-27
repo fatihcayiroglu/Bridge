@@ -230,14 +230,19 @@ impl ClientView {
     pub(super) fn overlay_items(&self, cx: &gpui::App) -> Vec<Item> {
         match &self.shell.overlay {
             None => vec![],
-            Some(Overlay::Server) => shell::SERVER.into_iter().map(Item::panel).collect(),
+            Some(Overlay::Server) => {
+                let on = shell::SERVER.into_iter();
+                let on = on.filter(|e| self.state.panel_on(e.0));
+                on.map(Item::panel).collect()
+            }
             Some(Overlay::More) => {
-                let above = shell::header_buttons();
+                let above = shell::header_buttons(&self.state);
                 let fits = self.shell.header_fits.get();
                 let above = &above[above.len().saturating_sub(fits)..];
                 let items = shell::BESIDE.into_iter();
                 let games = self.state.games_offered();
                 let items = items.filter(|e| e.0 != Panel::Games || games);
+                let items = items.filter(|e| self.state.panel_on(e.0));
                 let items = items.filter(|e| !above.iter().any(|a| a.0 == e.0));
                 let mut items: Vec<Item> = items.map(Item::panel).collect();
                 items.push(
@@ -303,7 +308,7 @@ impl ClientView {
         }
         let panels = [Panel::Stickers, Panel::Polls, Panel::Later];
         let add = shell::BESIDE.into_iter();
-        let add = add.filter(|(p, ..)| panels.contains(p));
+        let add = add.filter(|(p, ..)| panels.contains(p) && self.state.panel_on(*p));
         items.extend(add.map(|entry| Item::panel(entry).detail("")));
         items
     }
@@ -350,7 +355,8 @@ impl ClientView {
         }
         // A module of one panel is that panel.
         for module in modules::Module::ALL {
-            if module.panels().len() != 1 || *module == modules::Module::World {
+            let whole = module.panels().len() != 1 || *module == modules::Module::World;
+            if whole && self.state.part_on(*module) {
                 offer(self.module_item(*module));
             }
         }
@@ -358,6 +364,7 @@ impl ClientView {
         for entry in shell::panels() {
             let of_server = shell::SERVER.iter().any(|(p, ..)| *p == entry.0);
             let off = entry.0 == Panel::Games && !self.state.games_offered();
+            let off = off || !self.state.panel_on(entry.0);
             if !off && (server || !of_server || entry.0 == Panel::Servers) {
                 offer(Item::panel(entry));
             }

@@ -9,6 +9,7 @@ use serde_json::Value;
 use super::{Cmd, s};
 use crate::i18n::{self, Msg};
 use crate::state::{AppState, Command, Panel, SeekOf};
+use crate::ui::modules::Module;
 use crate::world::Results;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -141,7 +142,7 @@ pub(crate) fn title(game: &str) -> &'static str {
 
 impl AppState {
     pub fn games_offered(&self) -> bool {
-        self.features.social_world
+        self.features.social_world && self.part_on(Module::World)
     }
 
     pub fn open_games(&mut self) -> Vec<Command> {

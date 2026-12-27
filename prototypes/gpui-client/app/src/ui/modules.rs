@@ -28,11 +28,11 @@ macro_rules! modules {
                 match self { $(Module::$name => $key,)* }
             }
 
-            pub(super) fn sign(self) -> Icon {
+            pub(crate) fn sign(self) -> Icon {
                 match self { $(Module::$name => Icon::$sign,)* }
             }
 
-            pub(super) fn title(self) -> Msg {
+            pub(crate) fn title(self) -> Msg {
                 match self { $(Module::$name => Msg::$msg,)* }
             }
 
@@ -65,13 +65,20 @@ impl Module {
         Self::ALL.iter().copied().find(|m| m.key() == key)
     }
 
-    pub(super) fn of(panel: Panel) -> Option<Self> {
+    pub(crate) fn of(panel: Panel) -> Option<Self> {
         (Self::ALL.iter().copied()).find(|m| m.panels().contains(&panel))
     }
 
     /// It lives in a voice channel.
-    fn needs_voice(self) -> bool {
+    pub(super) fn needs_voice(self) -> bool {
         matches!(self, Module::Play | Module::World)
+    }
+
+    pub(super) fn needs_community(self) -> bool {
+        matches!(
+            self,
+            Module::Automation | Module::Safety | Module::Workspace
+        )
     }
 }
 
@@ -97,10 +104,11 @@ fn ordered(liked: &[Module], recent: &[Module]) -> Vec<(Group, Module)> {
 impl ClientView {
     /// What is offered here: without a community there is nothing to moderate or to plan.
     fn module_offered(&self, module: Module) -> bool {
+        if !self.state.part_on(module) {
+            return false;
+        }
         match module {
-            Module::Automation | Module::Safety | Module::Workspace => {
-                self.state.selected_server.is_some()
-            }
+            _ if module.needs_community() => self.state.selected_server.is_some(),
             // Switched off on a server, or not said yet.
             Module::World => self.state.world_shown() || !self.state.in_voice_room(),
             _ => true,
