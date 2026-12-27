@@ -141,7 +141,7 @@
 }
 
 .thread-count-badge {
-  font-size: calc(11px * var(--font-scale, 1));
+  font-size: var(--text-xs);
   background: var(--bg-hover);
   border-radius: 12px;
   padding: 1px 7px;
@@ -196,7 +196,7 @@
 }
 
 #desktop-voice-bar .voice-ch-name {
-  font-size: calc(12px * var(--font-scale, 1));
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--green);
   flex: 1;
@@ -306,9 +306,9 @@
   background: var(--bg-3);
 }
 
-.boost-tier-icon { font-size: calc(24px * var(--font-scale, 1)); }
-.boost-tier-label { font-size: calc(16px * var(--font-scale, 1)); font-weight: 700; }
-.boost-count { font-size: calc(12px * var(--font-scale, 1)); color: var(--text-muted); margin-top: 2px; }
+.boost-tier-icon { font-size: var(--text-2xl); }
+.boost-tier-label { font-size: var(--text-lg); font-weight: 700; }
+.boost-count { font-size: var(--text-sm); color: var(--text-muted); margin-top: 2px; }
 
 .boost-progress-wrap { display: flex; flex-direction: column; gap: 6px; }
 
@@ -339,11 +339,11 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: calc(13px * var(--font-scale, 1));
+  font-size: var(--text-sm-p);
   color: var(--text-2);
 }
 
-.boost-perk-icon { font-size: calc(16px * var(--font-scale, 1)); flex-shrink: 0; }
+.boost-perk-icon { font-size: var(--text-lg); flex-shrink: 0; }
 
 .vanity-url-row {
   display: flex;
@@ -356,7 +356,7 @@
 }
 
 .vanity-url-prefix {
-  font-size: calc(13px * var(--font-scale, 1));
+  font-size: var(--text-sm-p);
   color: var(--text-3);
   white-space: nowrap;
 }
@@ -366,7 +366,7 @@
   background: transparent;
   border: none;
   outline: none;
-  font-size: calc(13px * var(--font-scale, 1));
+  font-size: var(--text-sm-p);
   color: var(--text-1);
   font-weight: 600;
 }
@@ -400,7 +400,7 @@
   align-items: center;
   justify-content: center;
   color: var(--text-3);
-  font-size: calc(18px * var(--font-scale, 1));
+  font-size: var(--text-lg-p);
   flex-shrink: 0;
 }
 
@@ -410,7 +410,7 @@
 }
 
 .spotify-widget .sp-track {
-  font-size: calc(13px * var(--font-scale, 1));
+  font-size: var(--text-sm-p);
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -418,7 +418,7 @@
 }
 
 .spotify-widget .sp-artist {
-  font-size: calc(11px * var(--font-scale, 1));
+  font-size: var(--text-xs);
   color: var(--text-3);
   white-space: nowrap;
   overflow: hidden;
@@ -427,7 +427,7 @@
 
 .spotify-widget .sp-logo {
   color: #1db954;
-  font-size: calc(18px * var(--font-scale, 1));
+  font-size: var(--text-lg-p);
   flex-shrink: 0;
 }
 
@@ -437,7 +437,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: calc(11px * var(--font-scale, 1));
+  font-size: var(--text-xs);
   font-weight: 700;
   color: var(--green);
   background: rgba(46, 204, 154, 0.12);
@@ -460,7 +460,7 @@
 
 .e2ee-key-fingerprint {
   font-family: var(--font-mono, monospace);
-  font-size: calc(11px * var(--font-scale, 1));
+  font-size: var(--text-xs);
   color: var(--text-3);
   letter-spacing: 0.04em;
   word-break: break-all;
@@ -483,7 +483,7 @@
   gap: 8px;
 }
 
-.analytics-header h3 { margin: 0; font-size: calc(18px * var(--font-scale, 1)); }
+.analytics-header h3 { margin: 0; font-size: var(--text-lg-p); }
 
 .analytics-cards {
   display: grid;
@@ -502,7 +502,7 @@
 }
 
 .analytics-card .card-label {
-  font-size: calc(11px * var(--font-scale, 1));
+  font-size: var(--text-xs);
   color: var(--text-3);
   font-weight: 600;
   text-transform: uppercase;
@@ -510,14 +510,14 @@
 }
 
 .analytics-card .card-value {
-  font-size: calc(24px * var(--font-scale, 1));
+  font-size: var(--text-2xl);
   font-weight: 800;
   color: var(--text-1);
   line-height: 1.1;
 }
 
 .analytics-card .card-delta {
-  font-size: calc(12px * var(--font-scale, 1));
+  font-size: var(--text-sm);
   font-weight: 600;
 }
 
@@ -549,7 +549,7 @@
 }
 
 .announcement-icon {
-  font-size: calc(20px * var(--font-scale, 1));
+  font-size: var(--text-xl);
   flex-shrink: 0;
   margin-top: 1px;
 }
@@ -557,14 +557,14 @@
 .announcement-body { flex: 1; overflow: hidden; }
 
 .announcement-title {
-  font-size: calc(13px * var(--font-scale, 1));
+  font-size: var(--text-sm-p);
   font-weight: 700;
   color: var(--text-1);
   margin-bottom: 2px;
 }
 
 .announcement-text {
-  font-size: calc(13px * var(--font-scale, 1));
+  font-size: var(--text-sm-p);
   color: var(--text-2);
   line-height: 1.5;
 }
@@ -666,7 +666,7 @@
   display: inline-flex;
   align-items: center;
   margin-left: 6px;
-  font-size: calc(11px * var(--font-scale, 1));
+  font-size: var(--text-xs);
   vertical-align: middle;
   transition: opacity 0.3s;
 }
@@ -678,7 +678,7 @@
 .events-modal__body  { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
 
 .events-section__title {
-  font-size: calc(12px * var(--font-scale, 1));
+  font-size: var(--text-sm);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: .05em;
@@ -686,7 +686,7 @@
   margin-bottom: 8px;
 }
 .events-section--past { border-top: 1px solid var(--bg-3); padding-top: 12px; }
-.events-empty         { color: var(--text-muted); font-size: calc(14px * var(--font-scale, 1)); }
+.events-empty         { color: var(--text-muted); font-size: var(--text-base); }
 
 .event-card {
   border: 1px solid var(--bg-3);
@@ -709,20 +709,20 @@
   left: 6px;
   background: rgba(0,0,0,.65);
   border-radius: 4px;
-  font-size: calc(11px * var(--font-scale, 1));
+  font-size: var(--text-xs);
   padding: 2px 6px;
   color: #fff;
 }
 .event-badge--live { color: #ff4444; }
 
 .event-card__body    { padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
-.event-card__time    { font-size: calc(11px * var(--font-scale, 1)); color: var(--accent); font-weight: 600; }
-.event-card__title   { font-size: calc(15px * var(--font-scale, 1)); font-weight: 700; }
-.event-card__location { font-size: calc(12px * var(--font-scale, 1)); color: var(--text-3); }
+.event-card__time    { font-size: var(--text-xs); color: var(--accent); font-weight: 600; }
+.event-card__title   { font-size: var(--text-md); font-weight: 700; }
+.event-card__location { font-size: var(--text-sm); color: var(--text-3); }
 .event-card__meta    { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
-.event-card__rsvp-count { font-size: calc(12px * var(--font-scale, 1)); color: var(--text-3); }
+.event-card__rsvp-count { font-size: var(--text-sm); color: var(--text-3); }
 
-.event-rsvp-btn        { font-size: calc(12px * var(--font-scale, 1)); }
+.event-rsvp-btn        { font-size: var(--text-sm); }
 .event-rsvp-btn--active { background: var(--accent); color: #fff; }
 
 .events-create-btn   { align-self: flex-start; }
@@ -750,7 +750,7 @@
   border: none;
   text-align: left;
   cursor: pointer;
-  font-size: calc(13px * var(--font-scale, 1));
+  font-size: var(--text-sm-p);
   color: var(--text-1);
 }
 .rsvp-dropdown__item:hover { background: var(--bg-3); }
@@ -759,10 +759,10 @@
 .event-detail-modal      { width: min(560px, 95vw); }
 .event-detail__cover     { width: 100%; height: 160px; object-fit: cover; border-radius: 6px; margin-bottom: 12px; }
 .event-detail__time,
-.event-detail__location  { font-size: calc(13px * var(--font-scale, 1)); color: var(--text-2); margin-bottom: 6px; }
-.event-detail__desc      { font-size: calc(14px * var(--font-scale, 1)); line-height: 1.5; margin: 12px 0; }
+.event-detail__location  { font-size: var(--text-sm-p); color: var(--text-2); margin-bottom: 6px; }
+.event-detail__desc      { font-size: var(--text-base); line-height: 1.5; margin: 12px 0; }
 .event-detail__creator,
-.event-detail__rsvp      { font-size: calc(13px * var(--font-scale, 1)); color: var(--text-3); margin-top: 8px; }
+.event-detail__rsvp      { font-size: var(--text-sm-p); color: var(--text-3); margin-top: 8px; }
 
 /* Upcoming event banner */
 .upcoming-event-banner {
@@ -772,9 +772,9 @@
   padding: 6px 12px;
   background: color-mix(in srgb, var(--accent) 15%, var(--bg-2));
   border-bottom: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
-  font-size: calc(13px * var(--font-scale, 1));
+  font-size: var(--text-sm-p);
 }
-.upcoming-event-banner__icon  { font-size: calc(16px * var(--font-scale, 1)); }
+.upcoming-event-banner__icon  { font-size: var(--text-lg); }
 .upcoming-event-banner__text  { flex: 1; }
 .upcoming-event-banner__btn   { margin-left: auto; }
 
@@ -782,7 +782,7 @@
 .sidebar-events-btn {
   background: none;
   border: none;
-  font-size: calc(18px * var(--font-scale, 1));
+  font-size: var(--text-lg-p);
   cursor: pointer;
   padding: 4px;
   border-radius: 4px;

@@ -52,5 +52,5 @@
 </div>
 
 <style>
-  .field-note { margin: 2px 0 8px; font-size: calc(13px * var(--font-scale, 1)); opacity: .78; }
+  .field-note { margin: 2px 0 8px; font-size: var(--text-sm-p); opacity: .78; }
 </style>

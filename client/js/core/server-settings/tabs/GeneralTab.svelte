@@ -157,12 +157,12 @@
 </div>
 
 <style>
-  .srv-settings-error { color: var(--danger); font-size: calc(13px * var(--font-scale, 1)); margin: 8px 0 0; }
+  .srv-settings-error { color: var(--danger); font-size: var(--text-sm-p); margin: 8px 0 0; }
   .srv-general-footer { margin-top: 16px; }
   .srv-section { border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-top: 16px; }
   .srv-section legend { padding: 0 6px; font-weight: 650; color: var(--text-1); }
   .srv-inline-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
-  .srv-hint { margin: 6px 0 0; color: var(--text-3); font-size: calc(12px * var(--font-scale, 1)); }
+  .srv-hint { margin: 6px 0 0; color: var(--text-3); font-size: var(--text-sm); }
   .srv-toggle-row { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 12px; cursor: pointer; }
   .srv-toggle-row input { margin-top: 3px; }
   .srv-toggle-row span { display: grid; gap: 3px; }

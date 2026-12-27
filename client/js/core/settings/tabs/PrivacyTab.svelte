@@ -705,7 +705,7 @@
 
 <style>
   .section-title {
-    font-size: calc(20px * var(--font-scale, 1));
+    font-size: var(--text-xl);
     font-weight: 700;
     margin: 0 0 24px;
     color: var(--text-primary, #e4e6eb);
@@ -724,7 +724,7 @@
 
   .field-label {
     display: block;
-    font-size: calc(12px * var(--font-scale, 1));
+    font-size: var(--text-sm);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -740,7 +740,7 @@
     border-radius: 6px;
     background: var(--bg-input);
     color: var(--text-primary, #e4e6eb);
-    font-size: calc(14px * var(--font-scale, 1));
+    font-size: var(--text-base);
     outline: none;
     cursor: pointer;
     appearance: none;
@@ -763,8 +763,8 @@
   }
 
   .toggle-info  { display: flex; flex-direction: column; gap: 2px; }
-  .toggle-title { font-size: calc(14px * var(--font-scale, 1)); font-weight: 500; color: var(--text-primary, #e4e6eb); }
-  .toggle-desc  { font-size: calc(12px * var(--font-scale, 1)); color: var(--text-muted, #6d6f78); }
+  .toggle-title { font-size: var(--text-base); font-weight: 500; color: var(--text-primary, #e4e6eb); }
+  .toggle-desc  { font-size: var(--text-sm); color: var(--text-muted, #6d6f78); }
 
   .toggle-btn {
     position: relative;
@@ -796,12 +796,12 @@
   .field-actions { margin-top: 24px; display: flex; align-items: center; gap: 12px; }
 
   .field-error {
-    font-size: calc(13px * var(--font-scale, 1));
+    font-size: var(--text-sm-p);
     color: var(--danger);
   }
 
   .data-controls { display: grid; gap: 12px; margin: 28px 0 20px; }
-  .data-controls > h3 { margin: 0; font-size: calc(16px * var(--font-scale, 1)); color: var(--text-primary); }
+  .data-controls > h3 { margin: 0; font-size: var(--text-lg); color: var(--text-primary); }
   .holds { display: grid; gap: 4px; margin: 0; padding-inline-start: 18px; color: var(--text-2); font-size: calc(13.5px * var(--font-scale, 1)); line-height: 1.5; }
   .holds strong { color: var(--text-primary); }
   .more { display: grid; justify-items: start; gap: 8px; margin-top: 24px; }
@@ -809,10 +809,10 @@
 
   /* Hesabı sil — geri alınamaz eylem, diğer ayarlardan görsel olarak ayrılır. */
   .danger-card { margin-top: 32px; padding: 16px; border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent); border-radius: var(--radius-surface); background: color-mix(in srgb, var(--danger) 6%, var(--bg-3)); }
-  .danger-card h3 { margin: 0 0 4px; font-size: calc(14px * var(--font-scale, 1)); color: var(--text-primary); }
+  .danger-card h3 { margin: 0 0 4px; font-size: var(--text-base); color: var(--text-primary); }
   .danger-card .field-note { margin-bottom: 12px; }
-  .delete-blockers { margin: 0 0 12px; padding-left: 20px; font-size: calc(13px * var(--font-scale, 1)); color: var(--text-primary); }
+  .delete-blockers { margin: 0 0 12px; padding-left: 20px; font-size: var(--text-sm-p); color: var(--text-primary); }
   .delete-form { display: flex; flex-direction: column; gap: 10px; max-width: 360px; }
-  .delete-ack { display: flex; min-height: 24px; align-items: center; gap: 8px; font-size: calc(13px * var(--font-scale, 1)); color: var(--text-primary); cursor: pointer; }
+  .delete-ack { display: flex; min-height: 24px; align-items: center; gap: 8px; font-size: var(--text-sm-p); color: var(--text-primary); cursor: pointer; }
   .delete-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 </style>

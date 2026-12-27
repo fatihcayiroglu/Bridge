@@ -1665,7 +1665,7 @@
     transition: background var(--duration-fast), color var(--duration-fast), border-color var(--duration-fast), transform var(--duration-fast);
   }
   .vc-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .vc-label { font-size: calc(10px * var(--font-scale, 1)); font-weight: 650; line-height: 1; }
+  .vc-label { font-size: var(--text-2xs); font-weight: 650; line-height: 1; }
   .vc-btn:hover { background: var(--surface-hover, var(--bg-4)); color: var(--text-primary); }
   .vc-btn:active { transform: translateY(1px); }
   .vc-btn:disabled { cursor: not-allowed; opacity: .45; transform: none; }
@@ -1736,7 +1736,7 @@
     text-overflow: ellipsis;
     color: var(--text-2);
   }
-  .peer-volume { width: 100%; display: grid; grid-template-columns: auto minmax(48px, 1fr) 34px; align-items: center; gap: 6px; color: var(--text-muted); font-size: calc(10px * var(--font-scale, 1)); }
+  .peer-volume { width: 100%; display: grid; grid-template-columns: auto minmax(48px, 1fr) 34px; align-items: center; gap: 6px; color: var(--text-muted); font-size: var(--text-2xs); }
   .peer-volume input { width: 100%; min-width: 0; accent-color: var(--brand); cursor: pointer; }
   .peer-volume output { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-3); }
   .peer-volume:focus-within { color: var(--text-1); }

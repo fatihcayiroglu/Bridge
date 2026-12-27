@@ -1051,11 +1051,11 @@
   .msg-attachment-state {
     display: flex; align-items: center; min-height: 48px; padding: 10px 12px;
     color: var(--text-2); background: var(--bg-3); border: 1px solid var(--bg-5);
-    border-radius: var(--r-md, 8px); font-size: calc(13px * var(--font-scale, 1));
+    border-radius: var(--r-md, 8px); font-size: var(--text-sm-p);
   }
   .msg-attachment-error { color: var(--danger, #e05260); }
   .msg-attachment-error { display: flex; align-items: center; gap: 8px; }
-  .msg-attachment-error button { min-height: 30px; padding: 0 9px; border: 1px solid currentColor; border-radius: var(--r-sm); background: transparent; color: inherit; font: inherit; font-size: calc(11px * var(--font-scale, 1)); cursor: pointer; }
+  .msg-attachment-error button { min-height: 30px; padding: 0 9px; border: 1px solid currentColor; border-radius: var(--r-sm); background: transparent; color: inherit; font: inherit; font-size: var(--text-xs); cursor: pointer; }
   .msg-reaction:hover { background: var(--bg-5); }
   .msg-emoji-row {
     display: flex; gap: 4px; margin: 4px 0 2px;
@@ -1065,7 +1065,7 @@
   }
   .msg-emoji-row button {
     border: 0; background: none; cursor: pointer;
-    font-size: calc(15px * var(--font-scale, 1)); line-height: 1; padding: 4px 5px; border-radius: 6px;
+    font-size: var(--text-md); line-height: 1; padding: 4px 5px; border-radius: 6px;
   }
   .msg-emoji-row button:hover { background: var(--bg-5); }
   .msg {
@@ -1122,20 +1122,20 @@
   .edit-history-dialog { width: min(560px, 100%); max-height: min(680px, calc(var(--bridge-visual-viewport-height, 100dvh) - 40px)); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-modal); background: var(--bg-2); box-shadow: var(--shadow-xl); }
   .edit-history-dialog > header { display: flex; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--border-subtle); }
   .edit-history-dialog > header div { display: grid; gap: 3px; }
-  .edit-history-dialog > header span { font-size: calc(11px * var(--font-scale, 1)); color: var(--text-muted); }
+  .edit-history-dialog > header span { font-size: var(--text-xs); color: var(--text-muted); }
   .edit-history-close { width: 32px; height: 32px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-secondary); cursor: pointer; }
   .edit-history-body { overflow: auto; padding: 12px 16px 16px; }
   .edit-history-body ol { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
   .edit-history-body li { padding: 10px 12px; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-3); }
   .edit-history-body li p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .edit-history-meta { display: flex; justify-content: space-between; gap: 10px; font-size: calc(10px * var(--font-scale, 1)); color: var(--text-muted); }
+  .edit-history-meta { display: flex; justify-content: space-between; gap: 10px; font-size: var(--text-2xs); color: var(--text-muted); }
   .edit-history-meta strong { color: var(--text-secondary); }
   .edit-history-error { color: var(--danger-text, #ff8f8f); }
   .msg-edited-inline { font-size: var(--text-xs, 11px); color: var(--text-muted); margin-left: 6px; }
   .msg-avatar {
     width: 38px; height: 38px; border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
-    font-size: calc(13px * var(--font-scale, 1)); font-weight: 700; color: var(--text-on-solid);
+    font-size: var(--text-sm-p); font-weight: 700; color: var(--text-on-solid);
     background: var(--bg-4, #40444b); flex-shrink: 0; overflow: hidden; cursor: default;
   }
   .msg-avatar img { width: 100%; height: 100%; object-fit: cover; }
@@ -1143,19 +1143,19 @@
   .msg-head { display: flex; align-items: baseline; gap: 7px; min-width: 0; line-height: 1.25; }
   .msg-author { min-width: 0; overflow: hidden; color: var(--text-primary); cursor: default; font-size: var(--text-base, 14px); font-weight: 650; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
   .msg-author:hover { text-decoration: none; }
-  .msg-app-badge { flex: none; align-self: center; padding: 0 5px; border-radius: 4px; background: var(--brand-ink); color: var(--text-on-solid); font-size: calc(10px * var(--font-scale, 1)); font-weight: 700; line-height: 16px; letter-spacing: .02em; text-transform: uppercase; }
+  .msg-app-badge { flex: none; align-self: center; padding: 0 5px; border-radius: 4px; background: var(--brand-ink); color: var(--text-on-solid); font-size: var(--text-2xs); font-weight: 700; line-height: 16px; letter-spacing: .02em; text-transform: uppercase; }
   /* Sayısal hizalama: saatler alt alta kaydığında rakamlar aynı genişlikte olsun. */
   .msg-time { flex: none; font-size: var(--text-xs, 11px); color: var(--text-muted); font-variant-numeric: tabular-nums; }
   .msg-edited { font-size: var(--text-xs, 11px); color: var(--text-muted); }
-  .msg-content { max-width: 82ch; color: var(--text-2); font-size: calc(14px * var(--font-scale, 1)); line-height: 1.48; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .msg-content { max-width: 82ch; color: var(--text-2); font-size: var(--text-base); line-height: 1.48; overflow-wrap: anywhere; white-space: pre-wrap; }
   .msg-content .md-code { padding: 0 4px; border-radius: 4px; background: var(--bg-4); font-family: var(--font-mono); font-size: 0.9em; }
   .msg-content .md-pre { max-width: 100%; margin: 4px 0; padding: 8px 10px; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--bg-1); white-space: pre; }
-  .msg-content .md-pre code { font-family: var(--font-mono); font-size: calc(13px * var(--font-scale, 1)); }
+  .msg-content .md-pre code { font-family: var(--font-mono); font-size: var(--text-sm-p); }
   .msg-content .md-quote { margin: 2px 0; padding-left: 10px; border-left: 3px solid var(--border-strong); color: var(--text-secondary); }
   .msg-content .md-link { color: var(--brand-ink, var(--brand)); text-decoration: underline; text-underline-offset: 2px; }
   .msg-content .md-link-odd { text-decoration-style: wavy; text-decoration-color: var(--warning, currentColor); }
   .msg-reply-ref {
-    display: flex; gap: 6px; font-size: calc(12px * var(--font-scale, 1)); color: var(--text-3);
+    display: flex; gap: 6px; font-size: var(--text-sm); color: var(--text-3);
     position: relative; border-left: 0; padding-left: 22px; margin: -1px 0 4px;
     align-items: center;
   }
@@ -1163,7 +1163,7 @@
   /* Tıklanabilir önizleme — buton varsayılanları sıfırlanır, görsel dil aynı kalır. */
   button.msg-reply-ref {
     background: none; border: 0;
-    font: inherit; font-size: calc(12px * var(--font-scale, 1)); text-align: left; cursor: pointer; width: fit-content;
+    font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; width: fit-content;
     max-width: 100%; padding: 0 0 0 22px;
   }
   button.msg-reply-ref:hover .reply-author,
@@ -1175,10 +1175,10 @@
   .msg-link-previews { display: grid; gap: 6px; width: min(520px, 100%); margin-top: 7px; }
   .msg-link-preview { display: grid; gap: 3px; padding: 10px 12px; overflow: hidden; border: 1px solid var(--border-subtle); border-left: 3px solid var(--brand); border-radius: var(--radius-md); background: var(--bg-3); color: inherit; text-decoration: none; }
   .msg-link-preview:hover, .msg-link-preview:focus-visible { border-color: var(--brand-border, var(--brand)); background: var(--bg-4); outline: 0; }
-  .msg-link-preview small { color: var(--text-muted); font-size: calc(10px * var(--font-scale, 1)); font-weight: 650; text-transform: uppercase; letter-spacing: .04em; }
-  .msg-link-preview strong { overflow: hidden; color: var(--text-1); font-size: calc(13px * var(--font-scale, 1)); line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
-  .msg-link-preview span { display: -webkit-box; overflow: hidden; color: var(--text-2); font-size: calc(12px * var(--font-scale, 1)); line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
-  .msg-link-preview em { overflow: hidden; color: var(--text-muted); font-size: calc(10px * var(--font-scale, 1)); font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+  .msg-link-preview small { color: var(--text-muted); font-size: var(--text-2xs); font-weight: 650; text-transform: uppercase; letter-spacing: .04em; }
+  .msg-link-preview strong { overflow: hidden; color: var(--text-1); font-size: var(--text-sm-p); line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+  .msg-link-preview span { display: -webkit-box; overflow: hidden; color: var(--text-2); font-size: var(--text-sm); line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+  .msg-link-preview em { overflow: hidden; color: var(--text-muted); font-size: var(--text-2xs); font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
   .msg-attachment { display: grid; width: fit-content; max-width: min(520px, 100%); gap: 4px; margin-top: 7px; }
   .msg-image-button { display: block; max-width: 100%; padding: 0; border: 0; border-radius: var(--r-lg); background: transparent; cursor: zoom-in; }
   .msg-image-button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
@@ -1187,40 +1187,40 @@
   .image-viewer-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 12px; border-bottom: 1px solid var(--border-subtle); }
   .image-viewer-dialog > header strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .image-viewer-dialog > header div { display: flex; align-items: center; gap: 8px; flex: none; }
-  .image-viewer-dialog > header a { color: var(--text-link, var(--brand)); font-size: calc(12px * var(--font-scale, 1)); text-decoration: none; }
+  .image-viewer-dialog > header a { color: var(--text-link, var(--brand)); font-size: var(--text-sm); text-decoration: none; }
   .image-viewer-close { width: 36px; height: 36px; border: 0; border-radius: var(--r-sm); background: var(--bg-3); color: var(--text-2); cursor: pointer; }
   .image-viewer-stage { min-height: 0; display: grid; place-items: center; overflow: auto; overscroll-behavior: contain; padding: 12px; }
   .image-viewer-stage img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
   .msg-media { display: block; max-width: min(460px, 100%); max-height: 340px; border: 1px solid var(--bg-5); border-radius: var(--r-lg); background: var(--bg-2); object-fit: contain; }
   .msg-video { width: min(460px, 100%); }
   .msg-audio { display: block; width: min(360px, 100%); accent-color: var(--brand); }
-  .file-caption { color: var(--text-3); font-size: calc(11px * var(--font-scale, 1)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-caption { color: var(--text-3); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .msg-file { display: flex; align-items: center; gap: 10px; min-width: 220px; max-width: min(380px, 100%); padding: 10px 12px; border: 1px solid var(--bg-5); border-radius: var(--r-lg); background: var(--bg-3); color: var(--text-2); text-decoration: none; }
   .msg-file:hover { border-color: var(--brand); background: var(--bg-4); }
   .file-icon { display: grid; width: 34px; height: 34px; flex: none; place-items: center; border-radius: var(--r-md); background: var(--brand-subtle); color: var(--brand-ink); }
   .file-icon svg, .file-open { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6; }
   .file-copy { display: grid; min-width: 0; flex: 1; }
   .file-copy strong, .file-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .file-copy strong { color: var(--text-1); font-size: calc(13px * var(--font-scale, 1)); font-weight: 600; }
-  .file-copy small { color: var(--text-3); font-size: calc(11px * var(--font-scale, 1)); }
+  .file-copy strong { color: var(--text-1); font-size: var(--text-sm-p); font-weight: 600; }
+  .file-copy small { color: var(--text-3); font-size: var(--text-xs); }
   .file-open { flex: none; color: var(--text-3); }
   .msg-reactions { display: flex; gap: 5px; margin-top: 5px; flex-wrap: wrap; }
   .msg-reaction {
     display: inline-flex; align-items: center; gap: 5px; min-height: 24px; padding: 1px 7px;
-    border: 1px solid var(--bg-5); border-radius: 999px; background: var(--bg-3); color: var(--text-2); font-size: calc(12px * var(--font-scale, 1)); font-variant-numeric: tabular-nums;
+    border: 1px solid var(--bg-5); border-radius: 999px; background: var(--bg-3); color: var(--text-2); font-size: var(--text-sm); font-variant-numeric: tabular-nums;
   }
-  .msg-system { justify-content: center; margin: 7px 0; padding: 3px 18px; color: var(--text-3); font-size: calc(12px * var(--font-scale, 1)); font-style: normal; text-align: center; }
+  .msg-system { justify-content: center; margin: 7px 0; padding: 3px 18px; color: var(--text-3); font-size: var(--text-sm); font-style: normal; text-align: center; }
   /* Teslim durumu — mevcut tasarım korunur, yalnızca hafif ipucu verilir. */
   .msg-pending { opacity: .72; }
   .msg-failed { background: color-mix(in srgb, var(--red) 5%, transparent); }
-  .msg-delivery { min-height: 20px; font-size: calc(11px * var(--font-scale, 1)); color: var(--text-3); display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; }
+  .msg-delivery { min-height: 20px; font-size: var(--text-xs); color: var(--text-3); display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; }
   .msg-delivery svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6; }
   .delivery-dot { width: 6px; height: 6px; border: 1.5px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: delivery-spin .8s linear infinite; }
   @keyframes delivery-spin { to { transform: rotate(360deg); } }
   .msg-delivery-failed { color: var(--danger); }
   .msg-delivery button {
     background: none; border: 1px solid currentColor; border-radius: var(--r-sm, 4px);
-    color: inherit; font: inherit; font-size: calc(11px * var(--font-scale, 1)); padding: 1px 6px; cursor: pointer;
+    color: inherit; font: inherit; font-size: var(--text-xs); padding: 1px 6px; cursor: pointer;
   }
   /* İkincil çıkış: çerçevesiz; birincil yol "Yeniden dene" olarak kalır. */
   .msg-delivery button.msg-delivery-discard { border-color: transparent; color: var(--text-2); text-decoration: underline; text-underline-offset: 2px; }

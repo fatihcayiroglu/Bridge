@@ -117,5 +117,5 @@
   code { font-family: var(--font-mono); user-select: all; }
   label { display: grid; gap: 5px; color: var(--text-secondary); }
   form > button { align-self: start; }
-  .ui-item-text ul { padding-inline-start: 18px; font-size: calc(13px * var(--font-scale, 1)); line-height: 1.6; }
+  .ui-item-text ul { padding-inline-start: 18px; font-size: var(--text-sm-p); line-height: 1.6; }
 </style>

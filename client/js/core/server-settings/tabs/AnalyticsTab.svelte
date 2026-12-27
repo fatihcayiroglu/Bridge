@@ -309,9 +309,9 @@
   .trend-bar { flex:1; min-width:2px; max-width:14px; background:var(--brand); border-radius:3px 3px 0 0; opacity:.78; }
   .retention-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
   .retention-grid div { display:grid; gap:2px; padding:10px; background:var(--surface-2); border-radius:var(--radius-control); }
-  .retention-grid strong { font-size:var(--type-title-sm); }.retention-grid span{color:var(--text-muted);font-size: calc(11px * var(--font-scale, 1));}
+  .retention-grid strong { font-size:var(--type-title-sm); }.retention-grid span{color:var(--text-muted);font-size: var(--text-xs);}
   .bar-list { display:grid; gap:7px; }.bar-row{display:grid;grid-template-columns:minmax(76px,1fr) minmax(70px,2fr) auto;gap:8px;align-items:center;font-size:var(--type-caption);min-width:0}.bar-row>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bar-row i{height:6px;background:var(--surface-3);border-radius:99px;overflow:hidden}.bar-row b{display:block;height:100%;background:var(--brand);border-radius:inherit}.bar-row em{font-style:normal;color:var(--text-muted);font-variant-numeric:tabular-nums}
-  .hour-grid { display:grid; grid-template-columns:repeat(12,1fr); gap:4px; }.hour-grid span{display:grid;place-items:center;min-height:28px;border-radius:5px;background:color-mix(in srgb,var(--brand) var(--much,0%),var(--surface-3));color:var(--text-primary);font-size: calc(10px * var(--font-scale, 1));font-weight:700;}
+  .hour-grid { display:grid; grid-template-columns:repeat(12,1fr); gap:4px; }.hour-grid span{display:grid;place-items:center;min-height:28px;border-radius:5px;background:color-mix(in srgb,var(--brand) var(--much,0%),var(--surface-3));color:var(--text-primary);font-size: var(--text-2xs);font-weight:700;}
   .analytics-state { min-height:180px; display:grid; place-content:center; gap:10px; color:var(--text-muted); text-align:center; }.analytics-error,.inline-error{color:var(--danger)}
   .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
   @media (max-width: 760px) { .analytics-head{flex-direction:column}.analytics-actions{justify-content:flex-start}.metric-grid{grid-template-columns:repeat(2,1fr)}.analytics-grid{grid-template-columns:1fr}.hour-grid{grid-template-columns:repeat(8,1fr)} }

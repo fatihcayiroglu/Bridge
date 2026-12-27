@@ -361,7 +361,7 @@
 
 .ep-item {
   aspect-ratio: 1;
-  font-size: calc(20px * var(--font-scale, 1));
+  font-size: var(--text-xl);
   line-height: 1;
   cursor: pointer;
   background: none;

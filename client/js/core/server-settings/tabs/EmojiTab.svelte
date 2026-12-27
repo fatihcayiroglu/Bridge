@@ -161,16 +161,16 @@
 </div>
 
 <style>
-  .emoji-tab-hint  { font-size: calc(13px * var(--font-scale, 1)); color: var(--text-muted); margin: 0 0 12px; }
+  .emoji-tab-hint  { font-size: var(--text-sm-p); color: var(--text-muted); margin: 0 0 12px; }
   .emoji-upload-row {
     display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;
   }
   .emoji-upload-row .input-field { flex: 1; min-width: 140px; }
   .emoji-upload-label { cursor: pointer; white-space: nowrap; }
   .emoji-upload-label.disabled { opacity: .5; pointer-events: none; }
-  .emoji-upload-hint { font-size: calc(11px * var(--font-scale, 1)); color: var(--text-muted); margin: 0 0 16px; }
+  .emoji-upload-hint { font-size: var(--text-xs); color: var(--text-muted); margin: 0 0 16px; }
   .emoji-loading, .emoji-empty {
-    color: var(--text-muted); font-size: calc(13px * var(--font-scale, 1)); padding: 16px 0; text-align: center;
+    color: var(--text-muted); font-size: var(--text-sm-p); padding: 16px 0; text-align: center;
   }
   .emoji-grid {
     display: grid;
@@ -187,12 +187,12 @@
     position: relative;
   }
   .emoji-img  { width: 40px; height: 40px; object-fit: contain; display: block; margin: 0 auto 4px; }
-  .emoji-name { font-size: calc(10px * var(--font-scale, 1)); color: var(--text-muted); word-break: break-all; }
+  .emoji-name { font-size: var(--text-2xs); color: var(--text-muted); word-break: break-all; }
   .emoji-del-btn {
     position: absolute; top: 2px; right: 2px;
     background: var(--danger, #e05260); border: none; color: var(--text-on-solid);
     border-radius: 50%; width: 16px; height: 16px;
-    font-size: calc(10px * var(--font-scale, 1)); cursor: pointer;
+    font-size: var(--text-2xs); cursor: pointer;
     display: flex; align-items: center; justify-content: center;
     line-height: 1;
   }

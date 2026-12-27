@@ -18,5 +18,5 @@
   .file-pick { position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
   input:focus-visible + label { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
   .off { opacity: .55; cursor: not-allowed; }
-  .picked { min-width: 0; color: var(--text-2); font-size: calc(13px * var(--font-scale, 1)); overflow-wrap: anywhere; }
+  .picked { min-width: 0; color: var(--text-2); font-size: var(--text-sm-p); overflow-wrap: anywhere; }
 </style>

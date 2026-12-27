@@ -94,7 +94,7 @@
 </div>
 
 <style>
-  .ga-help { margin: 4px 0 8px; font-size: calc(14px * var(--font-scale, 1)); opacity: .8; }
-  .ga-row { display: grid; gap: 4px; margin: 6px 0; font-size: calc(14px * var(--font-scale, 1)); }
+  .ga-help { margin: 4px 0 8px; font-size: var(--text-base); opacity: .8; }
+  .ga-row { display: grid; gap: 4px; margin: 6px 0; font-size: var(--text-base); }
   .ga-actions { display: flex; gap: 8px; margin-top: 8px; }
 </style>

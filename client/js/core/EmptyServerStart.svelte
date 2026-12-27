@@ -541,7 +541,7 @@
     align-items: center;
     justify-content: center;
     color: var(--text-secondary, #9aa4b2);
-    font-size: calc(16px * var(--font-scale, 1));
+    font-size: var(--text-lg);
     cursor: pointer;
     background: transparent;
     border: 1px solid var(--border, #2a2f3a);
@@ -666,7 +666,7 @@
     display: block;
     margin: 14px 0 7px;
     color: var(--text-2);
-    font-size: calc(14px * var(--font-scale, 1));
+    font-size: var(--text-base);
     font-weight: 700;
   }
 

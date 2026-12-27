@@ -207,7 +207,7 @@
   .cc-head h2 { margin: 0; flex: 1; font-size: var(--type-title-sm); }
   .cc-x {
     border: 0; background: transparent; color: var(--text-muted);
-    font-size: calc(20px * var(--font-scale, 1)); line-height: 1; cursor: pointer;
+    font-size: var(--text-xl); line-height: 1; cursor: pointer;
     border-radius: var(--radius-control); padding: 2px 6px;
   }
   .cc-x:hover { background: var(--surface-hover); color: var(--text-primary); }

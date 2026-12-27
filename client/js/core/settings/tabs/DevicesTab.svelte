@@ -338,12 +338,12 @@
 
 <style>
   .section-title {
-    font-size: calc(20px * var(--font-scale, 1)); font-weight: 700;
+    font-size: var(--text-xl); font-weight: 700;
     margin: 0 0 24px;
     color: var(--text-primary, #e4e6eb);
   }
 
-  .status-text { color: var(--text-muted, #6d6f78); font-size: calc(14px * var(--font-scale, 1)); }
+  .status-text { color: var(--text-muted, #6d6f78); font-size: var(--text-base); }
 
   .perm-error {
     background: color-mix(in srgb, var(--danger) 10%, transparent);
@@ -356,14 +356,14 @@
     gap: 8px;
   }
 
-  .perm-icon { font-size: calc(24px * var(--font-scale, 1)); }
-  .perm-error p { margin: 0; font-size: calc(14px * var(--font-scale, 1)); color: var(--text-primary, #e4e6eb); }
+  .perm-icon { font-size: var(--text-2xl); }
+  .perm-error p { margin: 0; font-size: var(--text-base); color: var(--text-primary, #e4e6eb); }
 
   .field-group   { margin-bottom: 28px; }
 
   .field-label {
     display: block;
-    font-size: calc(12px * var(--font-scale, 1)); font-weight: 600;
+    font-size: var(--text-sm); font-weight: 600;
     text-transform: uppercase; letter-spacing: 0.06em;
     color: var(--text-muted, #6d6f78);
     margin-bottom: 8px;
@@ -376,7 +376,7 @@
     border-radius: 6px;
     background: var(--bg-input);
     color: var(--text-primary, #e4e6eb);
-    font-size: calc(14px * var(--font-scale, 1));
+    font-size: var(--text-base);
     outline: none;
     appearance: none;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236d6f78' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
@@ -403,7 +403,7 @@
   }
 
   .vol-label {
-    font-size: calc(12px * var(--font-scale, 1));
+    font-size: var(--text-sm);
     color: var(--text-muted, #6d6f78);
     font-weight: 500;
   }
@@ -426,8 +426,8 @@
   }
 
   .toggle-info  { display: flex; flex-direction: column; gap: 2px; }
-  .toggle-title { font-size: calc(14px * var(--font-scale, 1)); font-weight: 500; color: var(--text-primary, #e4e6eb); }
-  .toggle-desc  { font-size: calc(12px * var(--font-scale, 1)); color: var(--text-muted, #6d6f78); }
+  .toggle-title { font-size: var(--text-base); font-weight: 500; color: var(--text-primary, #e4e6eb); }
+  .toggle-desc  { font-size: var(--text-sm); color: var(--text-muted, #6d6f78); }
 
   .toggle-btn {
     position: relative; width: 44px; height: 24px;
@@ -451,7 +451,7 @@
 
   .btn {
     padding: 9px 16px; border: none; border-radius: 6px;
-    font-size: calc(14px * var(--font-scale, 1)); font-weight: 600; cursor: pointer;
+    font-size: var(--text-base); font-weight: 600; cursor: pointer;
     transition: opacity 0.1s, background 0.1s;
   }
 
@@ -481,7 +481,7 @@
   .btn--testing { background: color-mix(in srgb, var(--danger) 20%, transparent); color: var(--danger); }
 
   .field-error {
-    font-size: calc(13px * var(--font-scale, 1));
+    font-size: var(--text-sm-p);
     color: var(--danger);
     align-self: center;
   }

@@ -28,7 +28,7 @@ body {
   color: var(--text-primary);
   height: 100vh;
   overflow: hidden;
-  font-size: calc(14px * var(--font-scale, 1));
+  font-size: var(--text-base);
   -webkit-font-smoothing: antialiased;
 }
 

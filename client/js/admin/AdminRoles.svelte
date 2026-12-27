@@ -185,9 +185,9 @@
 </div>
 
 <style>
-  .roles { display: grid; gap: 24px; max-width: 860px; color: var(--bridge-text); font-size: calc(13px * var(--font-scale, 1)); }
+  .roles { display: grid; gap: 24px; max-width: 860px; color: var(--bridge-text); font-size: var(--text-sm-p); }
   section { background: var(--bridge-surface2); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 20px; }
-  h3 { margin: 0 0 14px; font-size: calc(15px * var(--font-scale, 1)); }
+  h3 { margin: 0 0 14px; font-size: var(--text-md); }
   .note, small { color: var(--bridge-muted); }
   .note { margin: 0; line-height: 1.5; }
   ul { list-style: none; margin: 0; padding: 0; }

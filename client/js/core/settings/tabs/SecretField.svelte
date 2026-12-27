@@ -36,6 +36,6 @@
   .secret input { padding-right: 48px; }
   .secret input::-ms-reveal { display: none; }
   .secret button { position: absolute; top: 1px; right: 2px; }
-  .caps { color: var(--text-primary); font-size: calc(12px * var(--font-scale, 1)); font-weight: 600; }
+  .caps { color: var(--text-primary); font-size: var(--text-sm); font-weight: 600; }
   .caps:empty { display: none; }
 </style>

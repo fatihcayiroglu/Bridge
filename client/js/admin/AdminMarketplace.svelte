@@ -228,7 +228,7 @@
 </div>
 
 <style>
-  .market { display: grid; gap: 16px; max-width: 980px; color: var(--bridge-text); font-size: calc(13px * var(--font-scale, 1)); }
+  .market { display: grid; gap: 16px; max-width: 980px; color: var(--bridge-text); font-size: var(--text-sm-p); }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .view[aria-pressed='true'] { border-color: var(--bridge-blue); font-weight: 600; }
   ul { list-style: none; margin: 0; padding: 0; }

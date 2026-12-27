@@ -224,7 +224,7 @@
 
 <style>
   .profile { display: grid; gap: 16px; max-width: 720px; }
-  .profile-title { margin: 0 0 4px; color: var(--text-primary); font-size: calc(20px * var(--font-scale, 1)); font-weight: 700; }
+  .profile-title { margin: 0 0 4px; color: var(--text-primary); font-size: var(--text-xl); font-weight: 700; }
 
   .presence-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 8px; }
   .presence-option {
@@ -238,12 +238,12 @@
   .presence-option[aria-disabled="true"] { cursor: wait; }
   .presence-option[aria-disabled="true"]:not(.is-selected) { opacity: .7; }
   .presence-copy { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
-  .presence-copy strong { font-size: calc(14px * var(--font-scale, 1)); line-height: 1.3; }
+  .presence-copy strong { font-size: var(--text-base); line-height: 1.3; }
   .presence-copy small { color: var(--text-2); font-size: calc(12.5px * var(--font-scale, 1)); line-height: 1.4; }
   .presence-check { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   .presence-saving { width: 14px; height: 14px; flex: none; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: turn .8s linear infinite; }
-  .presence-said { margin: 0; min-height: 1.4em; color: var(--text-2); font-size: calc(13px * var(--font-scale, 1)); line-height: 1.4; }
-  .field-error { margin: 0; color: var(--danger-text); font-size: calc(13px * var(--font-scale, 1)); line-height: 1.4; }
+  .presence-said { margin: 0; min-height: 1.4em; color: var(--text-2); font-size: var(--text-sm-p); line-height: 1.4; }
+  .field-error { margin: 0; color: var(--danger-text); font-size: var(--text-sm-p); line-height: 1.4; }
   .ui-note.field-error { color: var(--text-primary); }
 
   @keyframes turn { to { transform: rotate(360deg); } }

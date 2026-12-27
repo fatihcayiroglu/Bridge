@@ -487,7 +487,7 @@
   background: none;
   border: none;
   color: var(--muted);
-  font-size: calc(16px * var(--font-scale, 1));
+  font-size: var(--text-lg);
   cursor: pointer;
   padding: 6px 8px;
   border-radius: 6px;
@@ -581,7 +581,7 @@
 }
 
 .ow-text {
-  font-size: calc(14px * var(--font-scale, 1));
+  font-size: var(--text-base);
   color: var(--muted);
   text-align: center;
   line-height: 1.65;
@@ -606,7 +606,7 @@
 
 .ow-counter {
   text-align: center;
-  font-size: calc(11px * var(--font-scale, 1));
+  font-size: var(--text-xs);
   color: var(--muted);
   margin: 12px 0 20px;
   letter-spacing: 0.5px;
@@ -623,7 +623,7 @@
   padding: 11px 20px;
   border-radius: 10px;
   border: none;
-  font-size: calc(14px * var(--font-scale, 1));
+  font-size: var(--text-base);
   font-weight: 600;
   cursor: pointer;
   transition: opacity 0.15s, transform 0.15s, background 0.15s;

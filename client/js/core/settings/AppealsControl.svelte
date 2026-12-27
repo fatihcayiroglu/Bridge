@@ -183,20 +183,20 @@
 {/if}
 
 <style>
-  .appeal-note { margin: 6px 0; font-size: calc(13px * var(--font-scale, 1)); opacity: .8; }
+  .appeal-note { margin: 6px 0; font-size: var(--text-sm-p); opacity: .8; }
   .appeal-list { list-style: none; margin: 8px 0 16px; padding: 0; display: grid; gap: 10px; }
   .appeal-item { border: 1px solid var(--border-subtle, rgba(255,255,255,.12)); border-radius: 8px; padding: 10px 12px; overflow-wrap: anywhere; }
   .appeal-item small { display: block; opacity: .75; }
-  .appeal-item p { margin: 6px 0; font-size: calc(14px * var(--font-scale, 1)); }
+  .appeal-item p { margin: 6px 0; font-size: var(--text-base); }
   h3 { margin: 16px 0 6px; }
-  .btn { padding: 7px 14px; border-radius: 6px; font-size: calc(14px * var(--font-scale, 1)); font-weight: 600; cursor: pointer; }
+  .btn { padding: 7px 14px; border-radius: 6px; font-size: var(--text-base); font-weight: 600; cursor: pointer; }
   .btn:disabled { opacity: .45; cursor: not-allowed; }
   .btn--primary { border: 0; background: var(--brand-ink); color: var(--text-on-solid); }
   .btn--secondary { background: var(--bg-4); color: var(--text-primary); border: 1px solid var(--border-strong); }
   .btn--secondary:hover:not(:disabled) { background: var(--bg-hover); }
-  .field-error { font-size: calc(13px * var(--font-scale, 1)); color: var(--danger); }
+  .field-error { font-size: var(--text-sm-p); color: var(--danger); }
   textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border-strong);
     background: var(--bg-4); color: var(--text-primary); font: inherit; resize: vertical; }
-  .appeal-field { display: grid; gap: 4px; margin: 6px 0; font-size: calc(14px * var(--font-scale, 1)); }
+  .appeal-field { display: grid; gap: 4px; margin: 6px 0; font-size: var(--text-base); }
   .appeal-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 </style>

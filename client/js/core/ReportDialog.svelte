@@ -78,12 +78,12 @@
   .edit-history-dialog { width: min(560px, 100%); max-height: min(680px, calc(var(--bridge-visual-viewport-height, 100dvh) - 40px)); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-modal); background: var(--bg-2); box-shadow: var(--shadow-xl); }
   .edit-history-dialog > header { display: flex; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--border-subtle); }
   .edit-history-dialog > header div { display: grid; gap: 3px; }
-  .edit-history-dialog > header span { font-size: calc(11px * var(--font-scale, 1)); color: var(--text-muted); }
+  .edit-history-dialog > header span { font-size: var(--text-xs); color: var(--text-muted); }
   .edit-history-close { width: 32px; height: 32px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-secondary); cursor: pointer; }
   .edit-history-body { overflow: auto; padding: 12px 16px 16px; }
   .edit-history-error { color: var(--danger-text, #ff8f8f); }
   .report-form { display: grid; gap: 12px; }
-  .report-form label { display: grid; gap: 6px; color: var(--text-secondary); font-size: calc(12px * var(--font-scale, 1)); }
+  .report-form label { display: grid; gap: 6px; color: var(--text-secondary); font-size: var(--text-sm); }
   .report-form select, .report-form textarea { width: 100%; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-3); color: var(--text-1); padding: 9px 10px; font: inherit; }
   .report-form textarea { resize: vertical; min-height: 88px; }
   .report-actions { display: flex; justify-content: flex-end; gap: 8px; }

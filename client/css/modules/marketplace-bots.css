@@ -76,7 +76,7 @@
   .server-icon {
     width: 40px;
     height: 40px;
-    font-size: calc(18px * var(--font-scale, 1));
+    font-size: var(--text-lg-p);
   }
   .server-add {
     width: 40px;
@@ -202,10 +202,10 @@
   /* Messages: tighter padding */
   .msg-group { padding: 3px 10px; gap: 10px; }
   .msg-continue { padding: 1px 10px; }
-  .msg-avatar { width: 34px; height: 34px; font-size: calc(13px * var(--font-scale, 1)); }
+  .msg-avatar { width: 34px; height: 34px; font-size: var(--text-sm-p); }
   .msg-continue .msg-text { padding-left: 44px; }
-  .msg-author { font-size: calc(13px * var(--font-scale, 1)); }
-  .msg-text { font-size: calc(14px * var(--font-scale, 1)); }
+  .msg-author { font-size: var(--text-sm-p); }
+  .msg-text { font-size: var(--text-base); }
 
   /* Message actions: always visible on touch */
   .msg-actions {
@@ -217,13 +217,13 @@
     margin-top: 4px;
     flex-wrap: wrap;
   }
-  .msg-action-btn { width: 32px; height: 32px; font-size: calc(15px * var(--font-scale, 1)); }
+  .msg-action-btn { width: 32px; height: 32px; font-size: var(--text-md); }
 
   /* Input area: larger touch targets */
   .msg-input-wrap { padding: 0 8px 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
   .msg-input-box { padding: 0 4px 0 10px; gap: 2px; }
-  .msg-input-btn { width: 40px; height: 44px; font-size: calc(20px * var(--font-scale, 1)); }
-  textarea.msg-input { font-size: calc(16px * var(--font-scale, 1)); padding: 12px 0; } /* 16px prevents iOS zoom */
+  .msg-input-btn { width: 40px; height: 44px; font-size: var(--text-xl); }
+  textarea.msg-input { font-size: var(--text-lg); padding: 12px 0; } /* 16px prevents iOS zoom */
 
   /* User panel: compact */
   .user-panel { height: 48px; padding: 0 8px; gap: 6px; }
@@ -236,8 +236,8 @@
   /* Voice view */
   .voice-peer { width: 130px; }
   .voice-peer-video-wrap { width: 130px; height: 100px; }
-  .voice-peer-big-avatar { width: 52px; height: 52px; font-size: calc(20px * var(--font-scale, 1)); }
-  .vc-btn { width: 44px; height: 44px; font-size: calc(18px * var(--font-scale, 1)); }
+  .voice-peer-big-avatar { width: 52px; height: 52px; font-size: var(--text-xl); }
+  .vc-btn { width: 44px; height: 44px; font-size: var(--text-lg-p); }
 
   /* Thread panel: full screen on phone */
   .thread-panel {

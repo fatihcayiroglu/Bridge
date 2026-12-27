@@ -1674,24 +1674,24 @@
   .mention-option { display: flex; align-items: baseline; gap: 8px; min-height: 32px; padding: 6px 10px; border-radius: var(--radius-control); cursor: pointer; }
   .mention-option.active, .mention-option:hover { background: var(--surface-hover); }
   .mention-name { color: var(--text-primary); font-weight: 600; }
-  .mention-username { color: var(--text-muted); font-size: calc(12px * var(--font-scale, 1)); }
+  .mention-username { color: var(--text-muted); font-size: var(--text-sm); }
   .mention-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .composer-context {
     display: flex; align-items: center; gap: 9px; min-height: 42px;
     margin: 0 14px; padding: 6px 9px 6px 12px; border: 1px solid var(--bg-5); border-bottom: 0;
-    border-radius: var(--r-lg) var(--r-lg) 0 0; background: var(--bg-3); color: var(--text-3); font-size: calc(12px * var(--font-scale, 1));
+    border-radius: var(--r-lg) var(--r-lg) 0 0; background: var(--bg-3); color: var(--text-3); font-size: var(--text-sm);
   }
   .context-mark { width: 3px; height: 25px; flex: none; border-radius: 99px; background: var(--brand); }
   .composer-attach .context-mark { background: var(--green, #3ba55d); }
   .composer-attach .context-copy em { color: var(--text-3); font-style: normal; }
-  .attach-error { min-width: 0; overflow: hidden; color: var(--danger); font-size: calc(11px * var(--font-scale, 1)); text-overflow: ellipsis; white-space: nowrap; }
+  .attach-error { min-width: 0; overflow: hidden; color: var(--danger); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
   .attach-progress { width: 100%; height: 4px; accent-color: var(--brand); }
-  .attach-retry { min-height: 32px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: var(--bg-3); color: var(--text-1); font: inherit; font-size: calc(11px * var(--font-scale, 1)); font-weight: 650; cursor: pointer; white-space: nowrap; }
+  .attach-retry { min-height: 32px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: var(--bg-3); color: var(--text-1); font: inherit; font-size: var(--text-xs); font-weight: 650; cursor: pointer; white-space: nowrap; }
   .attach-retry:hover { background: var(--bg-4); }
   .composer-edit .context-mark { background: var(--yellow, #f0b132); }
   .context-copy { display: flex; min-width: 0; flex: 1; align-items: baseline; gap: 7px; }
-  .context-copy small { color: var(--text-3); font-size: calc(10px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-  .context-copy strong { color: var(--text-1); font-size: calc(12px * var(--font-scale, 1)); font-weight: 650; white-space: nowrap; }
+  .context-copy small { color: var(--text-3); font-size: var(--text-2xs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  .context-copy strong { color: var(--text-1); font-size: var(--text-sm); font-weight: 650; white-space: nowrap; }
   .context-copy em { min-width: 0; overflow: hidden; color: var(--text-3); font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
   .composer-context button {
     display: grid; width: 32px; height: 32px; flex: none; padding: 0; place-items: center;
@@ -1699,7 +1699,7 @@
   }
   .composer-context button:hover { background: var(--bg-4); color: var(--text-1); }
   .composer-context svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 1.8; }
-  .composer-status { display: flex; justify-content: space-between; min-height: 20px; margin: 0 18px; padding: 2px 7px; color: var(--text-3); font-size: calc(11px * var(--font-scale, 1)); }
+  .composer-status { display: flex; justify-content: space-between; min-height: 20px; margin: 0 18px; padding: 2px 7px; color: var(--text-3); font-size: var(--text-xs); }
   .composer-status > :only-child { margin-left: auto; }
   .composer-error { color: var(--danger); }
   .composer-counter { margin-left: auto; color: var(--text-3); font-variant-numeric: tabular-nums; }
@@ -1713,19 +1713,19 @@
   .schedule-input { min-width: 190px; padding: 6px 8px; color: var(--text-primary); background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-control); }
   .schedule-input:focus-visible, .schedule-confirm:focus-visible, .schedule-manage-toggle:focus-visible, .schedule-manager button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
   .schedule-confirm { color: var(--text-on-solid); background: var(--brand-ink); border-radius: var(--radius-control); }
-  .schedule-manage-toggle { width: auto !important; min-width: 82px; padding-inline: 9px !important; font-size: calc(11px * var(--font-scale, 1)); font-weight: 650; }
+  .schedule-manage-toggle { width: auto !important; min-width: 82px; padding-inline: 9px !important; font-size: var(--text-xs); font-weight: 650; }
   .schedule-manager { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--bg-2); }
   .schedule-manager-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; color: var(--text-1); }
-  .schedule-manager-head button { width: auto; height: 26px; padding-inline: 8px; font-size: calc(11px * var(--font-scale, 1)); }
-  .schedule-manager-state, .schedule-manager-error { margin: 4px 0; font-size: calc(11px * var(--font-scale, 1)); }
+  .schedule-manager-head button { width: auto; height: 26px; padding-inline: 8px; font-size: var(--text-xs); }
+  .schedule-manager-state, .schedule-manager-error { margin: 4px 0; font-size: var(--text-xs); }
   .schedule-manager-error { color: var(--danger); }
   .schedule-list { display: grid; gap: 5px; max-height: 190px; margin: 0; padding: 0; overflow: auto; list-style: none; }
   .schedule-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 8px; border-radius: var(--r-sm); background: var(--bg-3); }
   .schedule-list li > div { min-width: 0; }
-  .schedule-list time { color: var(--text-3); font-size: calc(10px * var(--font-scale, 1)); }
-  .schedule-list p { max-width: 560px; margin: 2px 0 0; overflow: hidden; color: var(--text-2); font-size: calc(11px * var(--font-scale, 1)); text-overflow: ellipsis; white-space: nowrap; }
+  .schedule-list time { color: var(--text-3); font-size: var(--text-2xs); }
+  .schedule-list p { max-width: 560px; margin: 2px 0 0; overflow: hidden; color: var(--text-2); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
   .schedule-list .schedule-failed { color: var(--danger); }
-  .schedule-cancel { width: auto !important; padding-inline: 8px !important; color: var(--danger) !important; font-size: calc(11px * var(--font-scale, 1)); }
+  .schedule-cancel { width: auto !important; padding-inline: 8px !important; color: var(--danger) !important; font-size: var(--text-xs); }
   @media (max-width: 560px) {
     .schedule-input { flex: 1 1 100%; width: 100%; }
     .schedule-list li { align-items: flex-start; }

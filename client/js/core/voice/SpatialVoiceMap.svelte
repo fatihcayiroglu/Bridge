@@ -408,7 +408,7 @@
   .sv-toggle:disabled { opacity: .55; cursor: not-allowed; }
   .sv-help { margin: 0; color: var(--text-muted); font-size: var(--text-xs); }
   .sv-map { position: relative; width: 100%; aspect-ratio: 1; max-width: 260px; border: 1px dashed var(--border-strong); border-radius: var(--radius-control); background: var(--bg-2); touch-action: none; }
-  .sv-dot { position: absolute; display: grid; place-items: center; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--bg-4, var(--bg-3)); color: var(--text-primary); font-size: calc(11px * var(--font-scale, 1)); font-weight: 700; }
+  .sv-dot { position: absolute; display: grid; place-items: center; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--bg-4, var(--bg-3)); color: var(--text-primary); font-size: var(--text-xs); font-weight: 700; }
   .sv-self { border: 2px solid var(--brand); background: var(--brand-muted); cursor: grab; padding: 0; }
   .sv-self:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 </style>

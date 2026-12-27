@@ -230,22 +230,22 @@
 {/if}
 
 <style>
-  .sdk-help { margin: 4px 0 8px; font-size: calc(14px * var(--font-scale, 1)); opacity: .8; }
-  .sdk-note { margin: 6px 0; font-size: calc(13px * var(--font-scale, 1)); opacity: .75; }
-  .sdk-subtitle { margin: 16px 0 6px; font-size: calc(14px * var(--font-scale, 1)); font-weight: 600; }
+  .sdk-help { margin: 4px 0 8px; font-size: var(--text-base); opacity: .8; }
+  .sdk-note { margin: 6px 0; font-size: var(--text-sm-p); opacity: .75; }
+  .sdk-subtitle { margin: 16px 0 6px; font-size: var(--text-base); font-weight: 600; }
   .sdk-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
   .sdk-item { border: 1px solid var(--border-subtle, rgba(255,255,255,.12)); border-radius: 8px; padding: 10px 12px; }
   .sdk-item-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .sdk-vis { font-size: calc(12px * var(--font-scale, 1)); opacity: .75; }
-  .sdk-item-meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 8px; font-size: calc(12px * var(--font-scale, 1)); opacity: .8; }
+  .sdk-vis { font-size: var(--text-sm); opacity: .75; }
+  .sdk-item-meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 8px; font-size: var(--text-sm); opacity: .8; }
   .sdk-chip { border: 1px solid var(--border-subtle, rgba(255,255,255,.16)); border-radius: 999px; padding: 1px 8px; }
-  .sdk-row { display: grid; gap: 4px; margin: 6px 0; font-size: calc(14px * var(--font-scale, 1)); }
-  .sdk-hint { margin: 0 0 8px; font-size: calc(12px * var(--font-scale, 1)); opacity: .7; }
-  .sdk-scopes { border: 0; margin: 8px 0; padding: 0; display: grid; gap: 4px; font-size: calc(14px * var(--font-scale, 1)); }
+  .sdk-row { display: grid; gap: 4px; margin: 6px 0; font-size: var(--text-base); }
+  .sdk-hint { margin: 0 0 8px; font-size: var(--text-sm); opacity: .7; }
+  .sdk-scopes { border: 0; margin: 8px 0; padding: 0; display: grid; gap: 4px; font-size: var(--text-base); }
   .sdk-scopes legend { padding: 0; margin-bottom: 4px; }
   .sdk-check { display: flex; gap: 8px; align-items: flex-start; }
   .sdk-token { margin-top: 12px; border: 1px solid var(--warning); border-radius: 8px; padding: 10px 12px; }
-  .sdk-token code { display: block; margin: 6px 0; padding: 6px 8px; font-size: calc(12px * var(--font-scale, 1)); word-break: break-all;
+  .sdk-token code { display: block; margin: 6px 0; padding: 6px 8px; font-size: var(--text-sm); word-break: break-all;
     background: var(--surface-raised, rgba(0,0,0,.25)); border-radius: 6px; }
   .sdk-token-actions { display: flex; gap: 8px; }
 </style>

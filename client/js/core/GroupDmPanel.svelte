@@ -1196,7 +1196,7 @@
     gap: 6px;
     padding: 10px 12px;
     border-bottom: 1px solid var(--border);
-    font-size: calc(13px * var(--font-scale, 1));
+    font-size: var(--text-sm-p);
     font-weight: 700;
   }
   .gdm-sidebar-title { flex: 1; }
@@ -1212,14 +1212,14 @@
     margin: 2px 4px;
   }
   .gdm-item:hover, .gdm-item.active { background: var(--bg-hover); }
-  .gdm-item-icon { font-size: calc(18px * var(--font-scale, 1)); flex-shrink: 0; }
+  .gdm-item-icon { font-size: var(--text-lg-p); flex-shrink: 0; }
   .gdm-item-body { flex: 1; min-width: 0; }
-  .gdm-item-name { font-size: calc(13px * var(--font-scale, 1)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .gdm-item-preview { font-size: calc(11px * var(--font-scale, 1)); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gdm-item-name { font-size: var(--text-sm-p); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gdm-item-preview { font-size: var(--text-xs); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .gdm-unread { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; color: var(--text-on-solid); font-size: var(--type-badge); font-weight: 700; background: var(--brand-ink); border-radius: var(--radius-pill); }
-  .gdm-item-count { font-size: calc(10px * var(--font-scale, 1)); flex-shrink: 0; }
-  .gdm-loading { padding: 16px; text-align: center; color: var(--text-muted); font-size: calc(13px * var(--font-scale, 1)); }
-  .gdm-empty { padding: 16px 12px; color: var(--text-muted); font-size: calc(13px * var(--font-scale, 1)); }
+  .gdm-item-count { font-size: var(--text-2xs); flex-shrink: 0; }
+  .gdm-loading { padding: 16px; text-align: center; color: var(--text-muted); font-size: var(--text-sm-p); }
+  .gdm-empty { padding: 16px 12px; color: var(--text-muted); font-size: var(--text-sm-p); }
 
   /* Chat */
   .gdm-chat {
@@ -1235,7 +1235,7 @@
     align-items: center;
     justify-content: center;
     color: var(--text-muted);
-    font-size: calc(14px * var(--font-scale, 1));
+    font-size: var(--text-base);
   }
   .gdm-header {
     display: flex;
@@ -1245,18 +1245,18 @@
     border-bottom: 1px solid var(--border);
     background: var(--bg-2);
   }
-  .gdm-header-icon { font-size: calc(18px * var(--font-scale, 1)); }
-  .gdm-header-name { font-weight: 700; font-size: calc(15px * var(--font-scale, 1)); }
-  .gdm-header-count { font-size: calc(12px * var(--font-scale, 1)); }
+  .gdm-header-icon { font-size: var(--text-lg-p); }
+  .gdm-header-name { font-weight: 700; font-size: var(--text-md); }
+  .gdm-header-count { font-size: var(--text-sm); }
   .gdm-header-actions { margin-left: auto; display: flex; gap: 6px; }
   .gdm-messages { flex: 1; overflow-y: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 4px; }
-  .gdm-load-older { align-self: center; margin-bottom: 8px; border: 1px solid var(--border-subtle); border-radius: var(--radius-control); background: var(--surface-2); color: var(--text-primary); padding: 6px 12px; cursor: pointer; font: inherit; font-size: calc(12px * var(--font-scale, 1)); }
+  .gdm-load-older { align-self: center; margin-bottom: 8px; border: 1px solid var(--border-subtle); border-radius: var(--radius-control); background: var(--surface-2); color: var(--text-primary); padding: 6px 12px; cursor: pointer; font: inherit; font-size: var(--text-sm); }
   .gdm-load-older:hover, .gdm-load-older:focus-visible { background: var(--surface-hover); }
   .gdm-load-older:disabled { opacity: .6; cursor: default; }
-  .gdm-system-msg { text-align: center; color: var(--text-muted); font-size: calc(12px * var(--font-scale, 1)); font-style: italic; padding: 4px 0; }
+  .gdm-system-msg { text-align: center; color: var(--text-muted); font-size: var(--text-sm); font-style: italic; padding: 4px 0; }
   .gdm-input-area { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); }
-  .gdm-encrypted { margin: 0; padding: 14px 16px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: calc(13px * var(--font-scale, 1)); }
-  .gdm-input { flex: 1; background: var(--bg-3); border: none; border-radius: 4px; padding: 8px 12px; color: var(--text); font-size: calc(14px * var(--font-scale, 1)); }
+  .gdm-encrypted { margin: 0; padding: 14px 16px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: var(--text-sm-p); }
+  .gdm-input { flex: 1; background: var(--bg-3); border: none; border-radius: 4px; padding: 8px 12px; color: var(--text); font-size: var(--text-base); }
   .gdm-input:focus { outline: 2px solid var(--brand); }
   /* auth.css'in genel `.btn-primary { width: 100% }` kuralı (giriş formu için)
      buraya sızıyordu: düğme 815px, yazma alanı 205px oluyordu. */
@@ -1269,44 +1269,44 @@
   .dm-msg-save:hover, .dm-msg-save:focus-visible { background: var(--surface-hover); color: var(--text-primary); }
   .dm-msg.pending { opacity: .65; }
   .dm-msg.failed { opacity: .9; }
-  .gdm-send-state { display: block; margin-top: 3px; font-size: calc(11px * var(--font-scale, 1)); color: var(--text-muted); }
+  .gdm-send-state { display: block; margin-top: 3px; font-size: var(--text-xs); color: var(--text-muted); }
   .gdm-send-state.failed { color: var(--danger); }
-  .gdm-retry { border: 0; background: transparent; color: var(--brand-ink); padding: 0; font: inherit; font-size: calc(11px * var(--font-scale, 1)); cursor: pointer; }
+  .gdm-retry { border: 0; background: transparent; color: var(--brand-ink); padding: 0; font: inherit; font-size: var(--text-xs); cursor: pointer; }
   .gdm-retry:hover, .gdm-retry:focus-visible { text-decoration: underline; }
   .dm-msg.dm-own { flex-direction: row-reverse; }
-  .dm-msg-avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: calc(12px * var(--font-scale, 1)); font-weight: 700; color: var(--text-on-solid); flex-shrink: 0; }
+  .dm-msg-avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: var(--text-sm); font-weight: 700; color: var(--text-on-solid); flex-shrink: 0; }
   .dm-msg-body { max-width: 70%; }
   .dm-msg-header { display: flex; gap: 6px; align-items: baseline; margin-bottom: 2px; }
-  .dm-msg-name { font-size: calc(12px * var(--font-scale, 1)); font-weight: 700; }
-  .dm-msg-time { font-size: calc(10px * var(--font-scale, 1)); color: var(--text-muted); }
-  .dm-msg-text { font-size: calc(14px * var(--font-scale, 1)); word-break: break-word; }
+  .dm-msg-name { font-size: var(--text-sm); font-weight: 700; }
+  .dm-msg-time { font-size: var(--text-2xs); color: var(--text-muted); }
+  .dm-msg-text { font-size: var(--text-base); word-break: break-word; }
 
   /* Member list in info modal */
   .gdm-member-list { max-height: 240px; overflow-y: auto; margin: 12px 0; }
   .gdm-member-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
-  .gdm-member-avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: calc(12px * var(--font-scale, 1)); font-weight: 700; color: var(--text-on-solid); flex-shrink: 0; }
-  .gdm-member-name { flex: 1; font-size: calc(14px * var(--font-scale, 1)); }
-  .gdm-owner-badge { font-size: calc(11px * var(--font-scale, 1)); background: var(--brand-ink); color: var(--text-on-solid); border-radius: 3px; padding: 1px 5px; margin-left: auto; }
+  .gdm-member-avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: var(--text-sm); font-weight: 700; color: var(--text-on-solid); flex-shrink: 0; }
+  .gdm-member-name { flex: 1; font-size: var(--text-base); }
+  .gdm-owner-badge { font-size: var(--text-xs); background: var(--brand-ink); color: var(--text-on-solid); border-radius: 3px; padding: 1px 5px; margin-left: auto; }
 
   /* Modals */
   .modal-overlay { position: fixed; inset: 0; z-index: 2000; background: color-mix(in srgb, var(--bg-0) 82%, transparent); display: flex; align-items: center; justify-content: center; }
   .modal-card { background: var(--bg-2); border-radius: 8px; padding: 20px; }
   .form-group { margin-bottom: 14px; }
-  .form-group label { display: block; font-size: calc(12px * var(--font-scale, 1)); font-weight: 600; margin-bottom: 4px; color: var(--text-muted); text-transform: uppercase; }
-  .input-field { width: 100%; background: var(--bg-3); border: 1px solid var(--border); border-radius: 4px; padding: 8px 10px; color: var(--text); font-size: calc(14px * var(--font-scale, 1)); box-sizing: border-box; }
+  .form-group label { display: block; font-size: var(--text-sm); font-weight: 600; margin-bottom: 4px; color: var(--text-muted); text-transform: uppercase; }
+  .input-field { width: 100%; background: var(--bg-3); border: 1px solid var(--border); border-radius: 4px; padding: 8px 10px; color: var(--text); font-size: var(--text-base); box-sizing: border-box; }
   .modal-footer { display: flex; gap: 8px; margin-top: 16px; justify-content: flex-end; }
 
   /* Misc */
   .muted { color: var(--text-muted); }
-  .btn-link { min-height: 24px; background: none; border: none; color: var(--brand-ink); cursor: pointer; font-size: calc(13px * var(--font-scale, 1)); padding: 0 4px; }
+  .btn-link { min-height: 24px; background: none; border: none; color: var(--brand-ink); cursor: pointer; font-size: var(--text-sm-p); padding: 0 4px; }
   .btn-link:hover { text-decoration: underline; }
-  .btn { background: var(--bg-3); border: none; border-radius: 4px; padding: 6px 12px; color: var(--text); cursor: pointer; font-size: calc(13px * var(--font-scale, 1)); }
+  .btn { background: var(--bg-3); border: none; border-radius: 4px; padding: 6px 12px; color: var(--text); cursor: pointer; font-size: var(--text-sm-p); }
   .btn:hover { background: var(--bg-hover); }
   .btn:disabled { opacity: .6; cursor: not-allowed; }
   .btn-primary { background: var(--brand-ink); color: var(--text-on-solid); }
   .btn-primary:hover { background: var(--brand-hover); }
   .btn-danger { background: var(--danger); color: var(--text-on-solid); }
-  .btn-sm { min-width: 32px; min-height: 32px; padding: 3px 8px; font-size: calc(14px * var(--font-scale, 1)); }
+  .btn-sm { min-width: 32px; min-height: 32px; padding: 3px 8px; font-size: var(--text-base); }
 
 
   .gdm-mobile-back { display: none; }

@@ -400,7 +400,7 @@
 </div>
 
 <style>
-  .packages { display: grid; gap: 16px; align-content: start; min-width: 0; color: var(--text-primary); font-size: calc(14px * var(--font-scale, 1)); line-height: 1.45; }
+  .packages { display: grid; gap: 16px; align-content: start; min-width: 0; color: var(--text-primary); font-size: var(--text-base); line-height: 1.45; }
   .kinds { display: flex; flex-wrap: wrap; gap: 6px; }
   .kinds button { min-height: 36px; padding: 6px 14px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--bg-3); color: var(--text-primary); font: inherit; cursor: pointer; }
   .kinds button:hover { background: var(--bg-4); }
@@ -416,14 +416,14 @@
   .card .summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; color: var(--text-secondary); }
   .top, .head { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .title { flex: 1 1 0; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
-  .title strong { font-size: calc(15px * var(--font-scale, 1)); }
+  .title strong { font-size: var(--text-md); }
   .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: auto; }
   .tag--bad::before { background: var(--danger); }
   .waiting { height: 140px; border: 1px solid var(--border); border-radius: var(--radius-surface); background: var(--bg-2); }
   .detail { display: grid; gap: 14px; max-width: 760px; min-width: 0; }
   .head { flex-wrap: wrap; }
-  h3 { font-size: calc(20px * var(--font-scale, 1)); line-height: 1.25; }
-  h4 { font-size: calc(14px * var(--font-scale, 1)); font-weight: 700; }
+  h3 { font-size: var(--text-xl); line-height: 1.25; }
+  h4 { font-size: var(--text-base); font-weight: 700; }
   h3, h4, p, ul, dl, dd { margin: 0; overflow-wrap: anywhere; }
   section { display: grid; gap: 6px; }
   .long { white-space: pre-line; color: var(--text-secondary); line-height: 1.55; }
@@ -433,7 +433,7 @@
   .trust dt { color: var(--text-primary); font-weight: 700; }
   .trust ul { padding-inline-start: 18px; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .symbol { font-size: calc(20px * var(--font-scale, 1)); }
+  .symbol { font-size: var(--text-xl); }
   .view { display: grid; grid-template-columns: 16px 30% 1fr; height: 84px; overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--bg-2); }
   .detail .view { max-width: 360px; height: 140px; }
   .view i { display: flex; flex-direction: column; gap: 6px; padding: 8px 4px; }

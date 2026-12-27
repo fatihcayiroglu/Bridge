@@ -150,27 +150,27 @@
 <style>
   .health { display: grid; gap: 16px; color: var(--text-primary, #e4e6eb); }
   .health-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
-  .eyebrow { color: var(--brand-ink); font-size: calc(10px * var(--font-scale, 1)); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
-  h3 { margin: 4px 0 5px; font-size: calc(18px * var(--font-scale, 1)); }
-  p { margin: 0; max-width: 520px; color: var(--text-muted, #9ba0aa); font-size: calc(12px * var(--font-scale, 1)); line-height: 1.5; }
+  .eyebrow { color: var(--brand-ink); font-size: var(--text-2xs); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+  h3 { margin: 4px 0 5px; font-size: var(--text-lg-p); }
+  p { margin: 0; max-width: 520px; color: var(--text-muted, #9ba0aa); font-size: var(--text-sm); line-height: 1.5; }
   button { border: 1px solid var(--border, #3f4147); border-radius: 7px; background: var(--bg-secondary, #262830); color: inherit; cursor: pointer; font: inherit; }
   button:focus-visible { outline: 2px solid var(--brand, #55a7e7); outline-offset: 2px; }
   button:disabled { cursor: wait; opacity: .65; }
-  .refresh { flex: none; min-width: 84px; padding: 8px 11px; font-size: calc(12px * var(--font-scale, 1)); }
-  .summary { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 12px; border: 1px solid var(--border, #3f4147); border-radius: 9px; background: color-mix(in srgb, var(--bg-secondary, #262830) 78%, transparent); font-size: calc(12px * var(--font-scale, 1)); }
+  .refresh { flex: none; min-width: 84px; padding: 8px 11px; font-size: var(--text-sm); }
+  .summary { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 12px; border: 1px solid var(--border, #3f4147); border-radius: 9px; background: color-mix(in srgb, var(--bg-secondary, #262830) 78%, transparent); font-size: var(--text-sm); }
   .summary > span:last-child { margin-left: auto; color: var(--text-muted, #9ba0aa); }
   .service-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
   .service { display: grid; grid-template-columns: 9px minmax(0, 1fr) auto; align-items: center; gap: 11px; padding: 12px; border: 1px solid var(--border, #3f4147); border-radius: 9px; background: var(--bg-secondary, #262830); }
   .service-copy { display: grid; gap: 3px; min-width: 0; }
-  .service-copy strong { font-size: calc(13px * var(--font-scale, 1)); }
-  .service-copy span { color: var(--text-muted, #9ba0aa); font-size: calc(11px * var(--font-scale, 1)); line-height: 1.45; overflow-wrap: anywhere; }
+  .service-copy strong { font-size: var(--text-sm-p); }
+  .service-copy span { color: var(--text-muted, #9ba0aa); font-size: var(--text-xs); line-height: 1.45; overflow-wrap: anywhere; }
   .signal { width: 8px; height: 8px; border-radius: 999px; background: var(--danger, #e05260); }
   .signal.operational { background: var(--success, #3ba55d); }
   .signal.degraded { background: var(--yellow); }
-  .badge { padding: 4px 7px; border-radius: 999px; background: color-mix(in srgb, var(--danger, #e05260) 14%, transparent); color: var(--danger, #e05260); font-size: calc(10px * var(--font-scale, 1)); font-weight: 800; }
+  .badge { padding: 4px 7px; border-radius: 999px; background: color-mix(in srgb, var(--danger, #e05260) 14%, transparent); color: var(--danger, #e05260); font-size: var(--text-2xs); font-weight: 800; }
   .badge.operational { background: color-mix(in srgb, var(--success, #3ba55d) 14%, transparent); color: var(--success, #3ba55d); }
   .badge.degraded { background: color-mix(in srgb, var(--yellow) 14%, transparent); color: var(--yellow); }
-  .state { display: grid; place-items: center; gap: 8px; min-height: 180px; padding: 18px; border: 1px dashed var(--border, #3f4147); border-radius: 9px; color: var(--text-muted, #9ba0aa); text-align: center; font-size: calc(12px * var(--font-scale, 1)); }
+  .state { display: grid; place-items: center; gap: 8px; min-height: 180px; padding: 18px; border: 1px dashed var(--border, #3f4147); border-radius: 9px; color: var(--text-muted, #9ba0aa); text-align: center; font-size: var(--text-sm); }
   .state.error strong { color: var(--danger, #e05260); }
   .state button { padding: 7px 10px; }
   @media (max-width: 620px) {
