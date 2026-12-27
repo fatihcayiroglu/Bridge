@@ -13,6 +13,7 @@
   import AppearanceTab    from './tabs/AppearanceTab.svelte';
   import NotificationsTab from './tabs/NotificationsTab.svelte';
   import PrivacyTab       from './tabs/PrivacyTab.svelte';
+  import HelpTab          from './tabs/HelpTab.svelte';
   import DevicesTab       from './tabs/DevicesTab.svelte';
   import SecurityTab      from './tabs/SecurityTab.svelte';
   import { logout }       from '../auth-compat.ts';
@@ -49,6 +50,7 @@
     // GUVENLIK: sunucu 2FA'yi tam destekliyordu ama uretim istemcisinde
     // hicbir yonetim yuzeyi yoktu (ulasilabilirlik olcumu ortaya cikardi).
     { id: 'security',      label: t("ui_guvenlik", "Güvenlik") },
+    { id: 'help',          label: t('help_title', 'Help') },
   ]);
 
   let dialog: HTMLElement;
@@ -130,6 +132,7 @@
     privacy:       PrivacyTab,
     devices:       DevicesTab,
     security:      SecurityTab,
+    help:          HelpTab,
   };
 
   let ActiveComponent = $derived(TAB_COMPONENTS[activeTab]);
@@ -178,6 +181,8 @@
                   <svg viewBox="0 0 20 20"><path d="M5 13.5h10l-1.5-2V8a3.5 3.5 0 0 0-7 0v3.5zM8.5 16h3"/></svg>
                 {:else if tab.id === 'privacy'}
                   <svg viewBox="0 0 20 20"><rect x="4.5" y="8" width="11" height="8" rx="2"/><path d="M7 8V6.5a3 3 0 0 1 6 0V8M10 11v2"/></svg>
+                {:else if tab.id === 'help'}
+                  <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><path d="M8 8a2 2 0 1 1 2.8 1.8c-.5.3-.8.7-.8 1.2v.5M10 14h.01"/></svg>
                 {:else if tab.id === 'security'}
                   <!-- Kalkan: guvenlik. Kendi ikonu OLMASAYDI `{:else}` dali
                        devreye girip CIHAZLAR ikonunu gosterirdi; iki tab ayni

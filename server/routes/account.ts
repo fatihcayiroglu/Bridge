@@ -173,6 +173,8 @@ const EXPORT_SOURCES: Array<{ key: string; table: string; column: string; column
   // Feedback the person sent and allowed to be answered about (without an answer allowed it has no account).
   { key: 'feedback', table: 'feedback', column: 'userId',
     columns: ['_id', 'kind', 'area', 'body', 'diagnostics', 'createdAt', 'closedAt'] },
+  { key: 'feedbackReplies', table: 'feedback_replies', column: 'authorId',
+    columns: ['_id', 'feedbackId', 'fromSupport', 'body', 'createdAt'] },
   // Parental controls: the links where the person is the teen, and where they are the guardian.
   { key: 'guardianLinksAsTeen', table: 'guardian_links', column: 'teenId',
     columns: ['_id', 'guardianId', 'linkState', 'lockDmFriends', 'lockSuggestionsOff', 'createdAt', 'activeAt', 'endedAt'] },

@@ -13,6 +13,36 @@
  *     responses:
  *       200: { description: The feedback }
  *       403: { $ref: '#/components/responses/Forbidden' }
+ * /feedback/mine:
+ *   get:
+ *     tags: [Account]
+ *     summary: The person's own feedback that may be answered, with the answers (support tickets)
+ *     responses:
+ *       200: { description: Their feedback }
+ * /feedback/{id}:
+ *   get:
+ *     tags: [Admin]
+ *     summary: One feedback with its answers (feedback.read)
+ *     parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+ *     responses:
+ *       200: { description: The feedback }
+ *       404: { description: No such feedback }
+ * /feedback/{id}/replies:
+ *   post:
+ *     tags: [Account]
+ *     summary: Answer feedback, as the person who sent it or as support; the text is redacted
+ *     parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+ *     responses:
+ *       201: { description: Kept }
+ *       400: { description: No text, or too long }
+ *       404: { description: No such feedback that may be answered }
+ * /feedback/{id}/seen:
+ *   post:
+ *     tags: [Account]
+ *     summary: The person saw the answers
+ *     parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+ *     responses:
+ *       200: { description: Marked }
  * /feedback/{id}/close:
  *   post:
  *     tags: [Admin]
@@ -35,7 +65,8 @@ import type { Request, Response } from 'express';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 import { authMiddleware } from '../middleware/auth';
 import { rateLimit } from '../middleware/rateLimit';
-import { capabilityOnly } from '../lib/adminAuthority';
+import { capabilityOnly, hasCapability } from '../lib/adminAuthority';
+import type { Server as IoServer } from 'socket.io';
 import { Feedback, type FeedbackKind } from '../db/repositories/FeedbackRepository';
 import { redact } from '../lib/redact';
 import logger from '../lib/logger';
@@ -94,6 +125,70 @@ router.post('/', authMiddleware, rateLimit(5, 60 * 60_000, 'feedback', { mode: '
     return res.status(201).json({ id: kept._id, removed });
   } catch (err) {
     logger.error({ err, event: 'feedback.failed' }, '[feedback] could not be kept');
+    return res.status(503).json({ error: 'FEEDBACK_UNAVAILABLE' });
+  }
+});
+
+// The person's own feedback that may be answered, with the answers: their support tickets.
+router.get('/mine', authMiddleware, async (req: Request, res: Response) => {
+  const { id } = castAuthed(req).user;
+  try {
+    const items = await Feedback.mine(id);
+    const withReplies = await Promise.all(items.map(async (f) => ({
+      id: f._id, kind: f.kind, area: f.area, body: f.body, createdAt: f.createdAt, closedAt: f.closedAt,
+      unread: f.answeredAt != null && (f.seenAt == null || f.seenAt < f.answeredAt),
+      // Who in support answered stays with support; the person sees that support answered.
+      replies: (await Feedback.replies(f._id)).map((r) => ({ id: r._id, fromSupport: r.fromSupport, body: r.body, createdAt: r.createdAt })),
+    })));
+    return res.json({ items: withReplies });
+  } catch (err) {
+    logger.error({ err, event: 'feedback.mine_failed' }, '[feedback] own feedback could not be read');
+    return res.status(503).json({ error: 'FEEDBACK_UNAVAILABLE' });
+  }
+});
+
+router.post('/:id/seen', authMiddleware, async (req: Request, res: Response) => {
+  try {
+    await Feedback.markSeen(String(req.params.id), castAuthed(req).user.id);
+    return res.json({ ok: true });
+  } catch (err) {
+    logger.error({ err, event: 'feedback.seen_failed' }, '[feedback] could not mark seen');
+    return res.status(503).json({ error: 'FEEDBACK_UNAVAILABLE' });
+  }
+});
+
+/**
+ * An answer, from the person who sent it or from support. Support can answer only feedback the person allowed to
+ * be answered about; anyone else gets the same 404 as for feedback that does not exist.
+ */
+router.post('/:id/replies', authMiddleware, rateLimit(30, 60 * 60_000, 'feedback-reply', { mode: 'user' }), async (req: Request, res: Response) => {
+  const { id: me } = castAuthed(req).user;
+  const raw = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+  if (!raw) return res.status(400).json({ error: 'TEXT_REQUIRED' });
+  if (raw.length > MAX_TEXT) return res.status(400).json({ error: 'TEXT_TOO_LONG' });
+  try {
+    const feedback = await Feedback.find(String(req.params.id));
+    if (!feedback || feedback.userId === null) return res.status(404).json({ error: 'FEEDBACK_NOT_FOUND' });
+    const own = feedback.userId === me;
+    if (!own && !(await hasCapability(me, 'feedback.read'))) return res.status(404).json({ error: 'FEEDBACK_NOT_FOUND' });
+    const { text, removed } = redact(raw, MAX_TEXT);
+    const kept = await Feedback.addReply({ feedbackId: feedback._id, fromSupport: !own, authorId: me, body: text });
+    if (!own) (req.app.get('io') as IoServer | undefined)?.to(`user:${feedback.userId}`).emit('feedback:answered', { feedbackId: feedback._id });
+    return res.status(201).json({ id: kept._id, removed });
+  } catch (err) {
+    logger.error({ err, event: 'feedback.reply_failed' }, '[feedback] answer could not be kept');
+    return res.status(503).json({ error: 'FEEDBACK_UNAVAILABLE' });
+  }
+});
+
+router.get('/:id', authMiddleware, capabilityOnly('feedback.read'), async (req: Request, res: Response) => {
+  try {
+    const feedback = await Feedback.find(String(req.params.id));
+    if (!feedback) return res.status(404).json({ error: 'FEEDBACK_NOT_FOUND' });
+    const { userId, ...rest } = feedback;
+    return res.json({ ...rest, mayAnswer: userId !== null, userId, replies: await Feedback.replies(feedback._id) });
+  } catch (err) {
+    logger.error({ err, event: 'feedback.read_failed' }, '[feedback] could not be read');
     return res.status(503).json({ error: 'FEEDBACK_UNAVAILABLE' });
   }
 });

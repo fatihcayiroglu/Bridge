@@ -120,7 +120,7 @@ Bildirimi yapan kişi, yama yayınlanana kadar gizliliği korumayı taahhüt ede
 
 - [ ] Yöneticiye ait PGP anahtarı oluştur (`gpg --full-generate-key`)
 - [ ] Public key'i `/.well-known/security.asc` olarak web sunucusuna ekle
-- [ ] `/.well-known/security.txt` dosyası oluştur:
+- [ ] `/.well-known/security.txt` Bridge tarafından sunulur (`server/lib/securityTxt.ts`); `SECURITY_CONTACT` ve isterseniz `SECURITY_ENCRYPTION` ayarlayın. Elle bir dosya yazmanız gerekmez; içerik şuna benzer:
   ```
   Contact: mailto:admin@YOUR_DOMAIN
   Encryption: https://YOUR_DOMAIN/.well-known/security.asc

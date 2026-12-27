@@ -10,6 +10,7 @@ import { validateWebAuthnOriginConfiguration } from './webauthn-origin';
 import { sharedUploadStorageProblem } from './uploadStorageTopology';
 import { parseRegionConfig } from './regionConfig';
 import { parseDatabaseUrls } from '../db/postgres/primaryFinder';
+import { parseContacts } from './securityTxt';
 import { redisName, sentinelsOf } from './redisSentinelSettings';
 
 const IS_TEST = process.env.NODE_ENV === 'test';
@@ -326,6 +327,17 @@ const rules = [
       };
     }
     return { name: 'METRICS_SECRET', ok: true };
+  })(),
+
+  // ── Who to tell about a security hole (lib/securityTxt.ts, /.well-known/security.txt) ──
+  // A contact that is not a URI would be published as it is; better to stop and say so.
+  ((): EnvResult => {
+    try {
+      const contacts = parseContacts(process.env.SECURITY_CONTACT);
+      return { name: 'SECURITY_CONTACT', ok: true, value: contacts.length ? contacts.join(',') : null };
+    } catch (err) {
+      return { name: 'SECURITY_CONTACT', ok: false, message: err instanceof Error ? err.message : 'invalid' };
+    }
   })(),
 
   // ── Several regions of one PostgreSQL cluster (db/postgres/primaryFinder.ts) ──────

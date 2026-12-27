@@ -16,6 +16,7 @@
   import AdminMarketplace from './AdminMarketplace.svelte';
   import AdminReactionRoles from './AdminReactionRoles.svelte';
   import AdminRoles from './AdminRoles.svelte';
+  import AdminFeedback from './AdminFeedback.svelte';
   import { refusalText } from './role-names.ts';
   import LogReportView from '../core/LogReportView.svelte';
   import type { LogReport } from '../core/log-report.ts';
@@ -26,7 +27,7 @@
   const API = getAPI();
 
   // ── State ──────────────────────────────────────────────────────
-  type Tab = 'stats' | 'users' | 'servers' | 'roles' | 'ip-bans' | 'logs' | 'broadcast' | 'reaction-roles' | 'marketplace';
+  type Tab = 'stats' | 'users' | 'servers' | 'roles' | 'ip-bans' | 'logs' | 'broadcast' | 'reaction-roles' | 'marketplace' | 'feedback';
 
   // What the person may do (GET /api/admin/me). The server refuses the rest; the panel only leaves it out.
   let me = $state<{ owner: boolean; capabilities: string[] }>({ owner: false, capabilities: [] });
@@ -117,6 +118,7 @@
     { id: 'broadcast' as const,      icon: '📢', label: t('admin_broadcast', 'Duyuru'),         needs: 'broadcast.send' },
     { id: 'reaction-roles' as const, icon: '⚡', label: t("ui_reaction_rol", "Reaction Rol"),   needs: 'servers.read' },
     { id: 'marketplace' as const,    icon: '🛒', label: t('mkt_title'),                         needs: 'marketplace.moderate' },
+    { id: 'feedback' as const,       icon: '💬', label: t('adm_feedback_tab', 'Feedback'),      needs: 'feedback.read' },
   ].filter((tab) => may(tab.needs)));
 
   // ── Utils ─────────────────────────────────────────────────────
@@ -819,6 +821,11 @@
       {:else if activeTab === 'reaction-roles'}
         <h2 class="section-title">{t('markup_reaction_roller_97bd747', "⚡ Reaction Roller")}</h2>
         <AdminReactionRoles request={rolesRequest} canManage={may('reaction_roles.manage')} notify={toast}
+          guard={(run) => handled(t('adm_op_failed', 'İşlem başarısız'), run, rolesEpoch)} />
+
+      {:else if activeTab === 'feedback'}
+        <h2 class="section-title">💬 {t('adm_feedback_tab', 'Feedback')}</h2>
+        <AdminFeedback request={(path, init) => adminFetch(rolesEpoch, `${API}/api${path}`, init)} notify={toast}
           guard={(run) => handled(t('adm_op_failed', 'İşlem başarısız'), run, rolesEpoch)} />
 
       {:else if activeTab === 'marketplace'}

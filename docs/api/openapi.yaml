@@ -4017,6 +4017,66 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
       operationId: get_feedback
+  /feedback/mine:
+    get:
+      tags:
+      - Account
+      summary: The person's own feedback that may be answered, with the answers (support tickets)
+      responses:
+        '200':
+          description: Their feedback
+      operationId: get_feedback_mine
+  /feedback/{id}:
+    get:
+      tags:
+      - Admin
+      summary: One feedback with its answers (feedback.read)
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The feedback
+        '404':
+          description: No such feedback
+      operationId: get_feedback_id
+  /feedback/{id}/replies:
+    post:
+      tags:
+      - Account
+      summary: Answer feedback, as the person who sent it or as support; the text is redacted
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '201':
+          description: Kept
+        '400':
+          description: No text, or too long
+        '404':
+          description: No such feedback that may be answered
+      operationId: post_feedback_replies
+  /feedback/{id}/seen:
+    post:
+      tags:
+      - Account
+      summary: The person saw the answers
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Marked
+      operationId: post_feedback_seen
   /feedback/{id}/close:
     post:
       tags:

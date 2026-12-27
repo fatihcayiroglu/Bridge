@@ -58,6 +58,7 @@ import webpushRouter                        from '../routes/webpush';
 import accountRouter                        from '../routes/account';
 import guardianRouter                       from '../routes/guardian';
 import feedbackRouter                       from '../routes/feedback';
+import { securityTxt }                      from '../lib/securityTxt';
 import { adminPersonalDataRequestsRouter }  from '../routes/personalDataRequests';
 import interactionsRouter                   from '../routes/interactions';
 import channelPermsRouter                   from '../routes/channelPerms';
@@ -256,6 +257,11 @@ export function setupRoutes(app: Application): void {
       federationRouter(req, res, next);
     }
   );
+
+  // RFC 9116: how to report a security hole (lib/securityTxt.ts; directive 44).
+  app.get('/.well-known/security.txt', (_req: Request, res: Response) => {
+    res.type('text/plain; charset=utf-8').set('Cache-Control', 'public, max-age=86400').send(securityTxt());
+  });
 
   app.get('/.well-known/nodeinfo', async (_req: Request, res: Response) => {
     const instanceUrl =

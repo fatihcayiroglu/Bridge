@@ -1,0 +1,307 @@
+{
+  "about": "Release stages with explicit entry and exit criteria (directive 44). Read by scripts/release/stage-gate.mjs; explained in docs/RELEASE-STAGES.md. A criterion of kind 'check' is decided by the gate from the evidence file; 'owner' and 'record' need an entry in it that names who decided or where the record is.",
+  "stages": [
+    {
+      "id": "internal",
+      "name": "Internal testing",
+      "audience": "The owner and people the owner works with, on their own machines.",
+      "entry": [
+        {
+          "id": "suites_green",
+          "kind": "check",
+          "check": "required_workflows_green",
+          "text": "Every required workflow is green on the exact commit, with zero retries."
+        },
+        {
+          "id": "register_valid",
+          "kind": "check",
+          "check": "register_valid",
+          "text": "The requirements register validates; nothing is marked done without its test."
+        },
+        {
+          "id": "restore_proven",
+          "kind": "record",
+          "text": "A backup was restored into a fresh server and the restored server passed /api/health/ready."
+        }
+      ],
+      "exit": [
+        {
+          "id": "no_open_p0",
+          "kind": "check",
+          "check": "no_open_blockers",
+          "text": "No open blocker (data loss, security, sign-in impossible)."
+        },
+        {
+          "id": "core_journeys",
+          "kind": "record",
+          "text": "Sign up, join from an invite, message, reply, voice call, settings and account deletion were done by hand on each desktop platform."
+        }
+      ]
+    },
+    {
+      "id": "alpha",
+      "name": "Closed alpha",
+      "audience": "5 to 10 invited people who know it is an alpha.",
+      "entry": [
+        {
+          "id": "internal_exited",
+          "kind": "check",
+          "check": "previous_stage_exited",
+          "text": "Internal testing exited."
+        },
+        {
+          "id": "owner_approval",
+          "kind": "owner",
+          "text": "The owner approved inviting these people (directive 44, rule 28)."
+        },
+        {
+          "id": "known_limits",
+          "kind": "record",
+          "text": "The known limits (docs/HELP.md) are given to every participant before they start."
+        },
+        {
+          "id": "on_call",
+          "kind": "record",
+          "text": "A named person answers feedback and incidents during the stage."
+        }
+      ],
+      "exit": [
+        {
+          "id": "two_weeks",
+          "kind": "check",
+          "check": "min_days_in_stage",
+          "days": 14,
+          "text": "At least 14 days of use; a quiet week does not count as stable."
+        },
+        {
+          "id": "zero_data_loss",
+          "kind": "record",
+          "text": "No message, upload or account lost."
+        },
+        {
+          "id": "zero_critical_security",
+          "kind": "record",
+          "text": "No authentication bypass and no leak across communities or accounts."
+        },
+        {
+          "id": "postmortems",
+          "kind": "record",
+          "text": "Every incident has a postmortem with its actions closed."
+        },
+        {
+          "id": "no_open_p0",
+          "kind": "check",
+          "check": "no_open_blockers",
+          "text": "No open blocker."
+        }
+      ]
+    },
+    {
+      "id": "beta",
+      "name": "Closed beta",
+      "audience": "20 to 50 invited people, including people outside the owner's circle.",
+      "entry": [
+        {
+          "id": "alpha_exited",
+          "kind": "check",
+          "check": "previous_stage_exited",
+          "text": "Closed alpha exited."
+        },
+        {
+          "id": "owner_approval",
+          "kind": "owner",
+          "text": "The owner approved recruiting for the beta (rule 28)."
+        },
+        {
+          "id": "alerting",
+          "kind": "record",
+          "text": "Alerts on error rate and health reach the person on call."
+        },
+        {
+          "id": "load_test",
+          "kind": "record",
+          "text": "A load test at the expected concurrency passed (k6/full-load.js), with the hardware recorded."
+        },
+        {
+          "id": "shared_ip",
+          "kind": "record",
+          "text": "The per-IP connection limit was set on purpose for schools and offices (docs/SHARED-IP-POLICY.md)."
+        }
+      ],
+      "exit": [
+        {
+          "id": "four_weeks",
+          "kind": "check",
+          "check": "min_days_in_stage",
+          "days": 28,
+          "text": "At least 28 days."
+        },
+        {
+          "id": "latency_stable",
+          "kind": "record",
+          "text": "p95 latency stable under real load and no unexplained restarts."
+        },
+        {
+          "id": "accessibility",
+          "kind": "record",
+          "text": "Automated accessibility suites green and at least one session with a screen-reader user, if the owner approved one."
+        },
+        {
+          "id": "no_open_p0",
+          "kind": "check",
+          "check": "no_open_blockers",
+          "text": "No open blocker."
+        }
+      ]
+    },
+    {
+      "id": "public_beta",
+      "name": "Public beta",
+      "audience": "Anyone who finds it; sign-up open.",
+      "entry": [
+        {
+          "id": "beta_exited",
+          "kind": "check",
+          "check": "previous_stage_exited",
+          "text": "Closed beta exited."
+        },
+        {
+          "id": "owner_approval",
+          "kind": "owner",
+          "text": "The owner approved opening sign-up and publishing the beta (rule 28)."
+        },
+        {
+          "id": "legal",
+          "kind": "owner",
+          "text": "Terms, privacy notice and age policy were reviewed and published by the owner."
+        },
+        {
+          "id": "multi_instance",
+          "kind": "record",
+          "text": "Multi-instance deployment and a rolling deploy were proven, or a maintenance window was announced."
+        },
+        {
+          "id": "support",
+          "kind": "record",
+          "text": "Help center, FAQ, account recovery guidance and support answers are in place (Settings, docs/HELP.md)."
+        },
+        {
+          "id": "disclosure",
+          "kind": "check",
+          "check": "security_txt",
+          "text": "/.well-known/security.txt answers with a contact and an expiry date in the future."
+        }
+      ],
+      "exit": [
+        {
+          "id": "eight_weeks",
+          "kind": "check",
+          "check": "min_days_in_stage",
+          "days": 56,
+          "text": "At least 56 days."
+        },
+        {
+          "id": "cross_browser",
+          "kind": "record",
+          "text": "Chromium, Firefox and WebKit suites green on the candidate commit, and real Safari journeys done by hand."
+        },
+        {
+          "id": "no_open_p0",
+          "kind": "check",
+          "check": "no_open_blockers",
+          "text": "No open blocker."
+        }
+      ]
+    },
+    {
+      "id": "rc",
+      "name": "Release candidate",
+      "audience": "Public beta users receive the candidate; nothing new is added.",
+      "entry": [
+        {
+          "id": "public_beta_exited",
+          "kind": "check",
+          "check": "previous_stage_exited",
+          "text": "Public beta exited."
+        },
+        {
+          "id": "owner_approval",
+          "kind": "owner",
+          "text": "The owner approved giving the candidate to public beta users (rule 28)."
+        },
+        {
+          "id": "feature_freeze",
+          "kind": "record",
+          "text": "Only fixes are merged from here; each names the problem it fixes."
+        },
+        {
+          "id": "suites_green",
+          "kind": "check",
+          "check": "required_workflows_green",
+          "text": "Every required workflow is green on the candidate commit."
+        },
+        {
+          "id": "signed",
+          "kind": "owner",
+          "text": "Installers are signed (Windows, macOS notarized) with certificates the owner holds."
+        }
+      ],
+      "exit": [
+        {
+          "id": "one_week_no_fix",
+          "kind": "check",
+          "check": "min_days_in_stage",
+          "days": 7,
+          "text": "Seven days on the same candidate with no fix needed."
+        },
+        {
+          "id": "upgrade_rollback",
+          "kind": "record",
+          "text": "Upgrade from the previous stable and rollback to it were done on each platform, with data kept."
+        },
+        {
+          "id": "no_open_p0",
+          "kind": "check",
+          "check": "no_open_blockers",
+          "text": "No open blocker."
+        }
+      ]
+    },
+    {
+      "id": "stable",
+      "name": "Stable release",
+      "audience": "Everyone; announced.",
+      "entry": [
+        {
+          "id": "rc_exited",
+          "kind": "check",
+          "check": "previous_stage_exited",
+          "text": "The release candidate exited."
+        },
+        {
+          "id": "owner_approval",
+          "kind": "owner",
+          "text": "The owner approved publishing the release (rule 28)."
+        },
+        {
+          "id": "changelog",
+          "kind": "check",
+          "check": "changelog_has_version",
+          "text": "CHANGELOG.md has an entry for this version."
+        },
+        {
+          "id": "manifest",
+          "kind": "record",
+          "text": "RELEASE_MANIFEST.sha256 lists every published file and matches what was published."
+        }
+      ],
+      "exit": [
+        {
+          "id": "next_cycle",
+          "kind": "record",
+          "text": "A stable release stays until the next one replaces it; problems found after it go to a patch release through the same stages from rc."
+        }
+      ]
+    }
+  ]
+}

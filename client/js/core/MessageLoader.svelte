@@ -425,6 +425,10 @@
       BridgeRegistry.call('toast', t('appeal_decided_notice'), 'info');
     });
 
+    bindOne(socket, 'feedback:answered', () => {
+      BridgeRegistry.call('toast', t('feedback_answered_notice'), 'info');
+    });
+
     bindOne(socket, 'scheduled:failed', () => {
       BridgeRegistry.call('toast', t('schedule_failed_notice'), 'error');
     });

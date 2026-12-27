@@ -1254,6 +1254,19 @@ const EXTRA_TABLES: string[] = [
   )`,
   `CREATE INDEX IF NOT EXISTS idx_feedback_open ON feedback("createdAt") WHERE "closedAt" IS NULL`,
   `CREATE INDEX IF NOT EXISTS idx_feedback_user ON feedback("userId")`,
+  // Migration 126 — answers to feedback (support tickets).
+  `CREATE TABLE IF NOT EXISTS feedback_replies (
+    _id TEXT PRIMARY KEY,
+    "feedbackId" TEXT NOT NULL REFERENCES feedback(_id) ON DELETE CASCADE,
+    "fromSupport" BOOLEAN NOT NULL,
+    "authorId" TEXT REFERENCES users(_id) ON DELETE SET NULL,
+    body TEXT NOT NULL,
+    "createdAt" BIGINT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_feedback_replies_feedback ON feedback_replies("feedbackId", "createdAt")`,
+  `CREATE INDEX IF NOT EXISTS idx_feedback_replies_author ON feedback_replies("authorId")`,
+  `ALTER TABLE feedback ADD COLUMN IF NOT EXISTS "seenAt" BIGINT`,
+  `ALTER TABLE feedback ADD COLUMN IF NOT EXISTS "answeredAt" BIGINT`,
   // Migration 074 — storage format of channel message text (0 legacy sanitized, 1 raw).
   // Mirrored here so a booting instance never writes `contentFormat` into a table without it.
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS "contentFormat" SMALLINT NOT NULL DEFAULT 0`,
