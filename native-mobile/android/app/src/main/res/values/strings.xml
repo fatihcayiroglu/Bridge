@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native-mobile/tools/strings.mjs from the catalogue of ten languages. Do not edit. -->
+<resources>
+    <string name="sign_in" formatted="false">Sign In</string>
+    <string name="username" formatted="false">Username</string>
+    <string name="password" formatted="false">Password</string>
+    <string name="show_password" formatted="false">Show password</string>
+    <string name="hide_password" formatted="false">Hide password</string>
+    <string name="server_address" formatted="false">Server address</string>
+    <string name="address_plain" formatted="false">This address is not encrypted. Use one that begins with https://.</string>
+    <string name="address_bad" formatted="false">This is not the address of a server.</string>
+    <string name="two_factor_code" formatted="false">Two-factor code</string>
+    <string name="verify" formatted="false">Verify</string>
+    <string name="back" formatted="false">Back</string>
+    <string name="sign_out" formatted="false">Sign out</string>
+    <string name="sign_in_missing" formatted="false">User name and password are needed.</string>
+    <string name="wrong_credentials" formatted="false">The username or password is incorrect.</string>
+    <string name="wrong_code" formatted="false">That code is not right.</string>
+    <string name="code_expired" formatted="false">Too late for this code. Sign in again.</string>
+    <string name="session_ended" formatted="false">Your session has ended. Sign in again.</string>
+    <string name="server_unreachable" formatted="false">The server cannot be reached. Check its address and your connection.</string>
+    <string name="too_many">Too many attempts. Try again in %1$s s.</string>
+    <string name="vault_closed" formatted="false">The phone did not keep the sign-in safely. You will sign in again next time.</string>
+    <string name="unverified" formatted="false">Confirm your e-mail address first, with the link that was sent to it.</string>
+    <string name="not_allowed" formatted="false">You are not allowed to do that here.</string>
+    <string name="gone" formatted="false">This is no longer there.</string>
+    <string name="too_long" formatted="false">The message is longer than 2000 characters.</string>
+    <string name="refused">Refused by the server: %1$s</string>
+    <string name="unexpected" formatted="false">The server gave an answer this app does not understand.</string>
+    <string name="keys_elsewhere" formatted="false">This conversation is end-to-end encrypted, and its keys are not on this phone.</string>
+    <string name="servers" formatted="false">Servers</string>
+    <string name="direct_messages" formatted="false">Direct messages</string>
+    <string name="composer" formatted="false">Message</string>
+    <string name="send" formatted="false">Send</string>
+    <string name="sending" formatted="false">Sending…</string>
+    <string name="failed" formatted="false">Could not be sent</string>
+    <string name="waiting_for_line" formatted="false">Waiting for a connection; it is sent then.</string>
+    <string name="retry" formatted="false">Try again</string>
+    <string name="discard" formatted="false">Discard</string>
+    <string name="edit" formatted="false">Edit</string>
+    <string name="edited" formatted="false">(edited)</string>
+    <string name="delete" formatted="false">Delete</string>
+    <string name="reply" formatted="false">Reply</string>
+    <string name="replying" formatted="false">Replying</string>
+    <string name="cancel_reply" formatted="false">Cancel reply</string>
+    <string name="cancel" formatted="false">Cancel</string>
+    <string name="save" formatted="false">Save</string>
+    <string name="copy_text" formatted="false">Copy text</string>
+    <string name="loading" formatted="false">Loading…</string>
+    <string name="no_messages" formatted="false">No messages here yet</string>
+    <string name="older" formatted="false">Older messages</string>
+    <string name="connecting" formatted="false">Connecting…</string>
+    <string name="offline_waiting" formatted="false">No internet connection. We’ll continue when the connection returns.</string>
+    <string name="settings" formatted="false">Settings</string>
+    <string name="theme" formatted="false">Theme</string>
+    <string name="theme_system" formatted="false">Same as system</string>
+    <string name="theme_light" formatted="false">Light</string>
+    <string name="theme_dark" formatted="false">Dark</string>
+    <string name="theme_midnight" formatted="false">Midnight</string>
+    <string name="theme_aurora" formatted="false">Aurora</string>
+    <string name="theme_amoled" formatted="false">AMOLED</string>
+</resources>

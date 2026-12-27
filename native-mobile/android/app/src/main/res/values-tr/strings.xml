@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native-mobile/tools/strings.mjs from the catalogue of ten languages. Do not edit. -->
+<resources>
+    <string name="sign_in" formatted="false">Giriş Yap</string>
+    <string name="username" formatted="false">Kullanıcı Adı</string>
+    <string name="password" formatted="false">Şifre</string>
+    <string name="show_password" formatted="false">Şifreyi göster</string>
+    <string name="hide_password" formatted="false">Şifreyi gizle</string>
+    <string name="server_address" formatted="false">Sunucu adresi</string>
+    <string name="address_plain" formatted="false">Bu adres şifreli değil. https:// ile başlayan bir adres kullanın.</string>
+    <string name="address_bad" formatted="false">Bu bir sunucu adresi değil.</string>
+    <string name="two_factor_code" formatted="false">İki adımlı doğrulama kodu</string>
+    <string name="verify" formatted="false">Doğrula</string>
+    <string name="back" formatted="false">Geri</string>
+    <string name="sign_out" formatted="false">Çıkış yap</string>
+    <string name="sign_in_missing" formatted="false">Kullanıcı adı ve şifre gerekli.</string>
+    <string name="wrong_credentials" formatted="false">Kullanıcı adı veya şifre hatalı.</string>
+    <string name="wrong_code" formatted="false">Bu kod doğru değil.</string>
+    <string name="code_expired" formatted="false">Bu kod için çok geç. Yeniden giriş yapın.</string>
+    <string name="session_ended" formatted="false">Oturumun sona erdi. Yeniden giriş yap.</string>
+    <string name="server_unreachable" formatted="false">Sunucuya ulaşılamıyor. Adresi ve bağlantınızı denetleyin.</string>
+    <string name="too_many">Çok fazla deneme yapıldı. %1$s saniye sonra yeniden deneyin.</string>
+    <string name="vault_closed" formatted="false">Telefon oturumu güvenle saklayamadı. Bir dahaki sefere yeniden giriş yapacaksınız.</string>
+    <string name="unverified" formatted="false">Önce e-posta adresinizi, gönderilen bağlantıyla onaylayın.</string>
+    <string name="not_allowed" formatted="false">Bunu burada yapma izniniz yok.</string>
+    <string name="gone" formatted="false">Bu artık yok.</string>
+    <string name="too_long" formatted="false">Mesaj 2000 karakterden uzun.</string>
+    <string name="refused">Sunucu reddetti: %1$s</string>
+    <string name="unexpected" formatted="false">Sunucu, bu uygulamanın anlamadığı bir yanıt verdi.</string>
+    <string name="keys_elsewhere" formatted="false">Bu sohbet uçtan uca şifreli ve anahtarları bu telefonda değil.</string>
+    <string name="servers" formatted="false">Sunucular</string>
+    <string name="direct_messages" formatted="false">Direkt mesajlar</string>
+    <string name="composer" formatted="false">Mesaj gönder</string>
+    <string name="send" formatted="false">Gönder</string>
+    <string name="sending" formatted="false">Gönderiliyor…</string>
+    <string name="failed" formatted="false">Gönderilemedi</string>
+    <string name="waiting_for_line" formatted="false">Bağlantı bekleniyor; gelince gönderilecek.</string>
+    <string name="retry" formatted="false">Yeniden dene</string>
+    <string name="discard" formatted="false">Vazgeç</string>
+    <string name="edit" formatted="false">Düzenle</string>
+    <string name="edited" formatted="false">(düzenlendi)</string>
+    <string name="delete" formatted="false">Sil</string>
+    <string name="reply" formatted="false">Yanıtla</string>
+    <string name="replying" formatted="false">Yanıtlanıyor</string>
+    <string name="cancel_reply" formatted="false">Yanıtı iptal et</string>
+    <string name="cancel" formatted="false">Vazgeç</string>
+    <string name="save" formatted="false">Kaydet</string>
+    <string name="copy_text" formatted="false">Metni kopyala</string>
+    <string name="loading" formatted="false">Yükleniyor…</string>
+    <string name="no_messages" formatted="false">Burada henüz mesaj yok</string>
+    <string name="older" formatted="false">Daha eski mesajlar</string>
+    <string name="connecting" formatted="false">Bağlanıyor…</string>
+    <string name="offline_waiting" formatted="false">İnternet bağlantısı yok. Bağlantı geri geldiğinde devam edeceğiz.</string>
+    <string name="settings" formatted="false">Ayarlar</string>
+    <string name="theme" formatted="false">Tema</string>
+    <string name="theme_system" formatted="false">Sistemle aynı</string>
+    <string name="theme_light" formatted="false">Açık</string>
+    <string name="theme_dark" formatted="false">Koyu</string>
+    <string name="theme_midnight" formatted="false">Gece Yarısı</string>
+    <string name="theme_aurora" formatted="false">Aurora</string>
+    <string name="theme_amoled" formatted="false">AMOLED</string>
+</resources>

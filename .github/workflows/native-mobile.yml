@@ -1,0 +1,269 @@
+name: Native Mobile
+
+# ADR-0018: the Kotlin/Compose and Swift/SwiftUI clients on rust/bridge-mobile. Every job here runs against a real
+# Bridge server (PostgreSQL, Redis, the built server) and a fresh account; nothing is mocked at the border. An emulator
+# or simulator result is "run" in docs/mobile/NATIVE-PARITY.md at most, never "accepted".
+
+on:
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'native-mobile/**'
+      - 'rust/bridge-mobile/**'
+      - 'rust/bridge-net/**'
+      - 'rust/Cargo.lock'
+      - 'prototypes/gpui-client/app/src/i18n/catalog.rs'
+      - 'prototypes/gpui-client/app/src/theme.rs'
+      - '.github/workflows/native-mobile.yml'
+  push:
+    branches: [main, feat/p7-p10-continuation]
+    paths:
+      - 'native-mobile/**'
+      - 'rust/bridge-mobile/**'
+      - 'rust/bridge-net/**'
+      - 'rust/Cargo.lock'
+      - 'prototypes/gpui-client/app/src/i18n/catalog.rs'
+      - 'prototypes/gpui-client/app/src/theme.rs'
+      - '.github/workflows/native-mobile.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: native-mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  NODE_VERSION: '24.20.0'
+  RUST_TOOLCHAIN: 1.100.1
+  CARGO_TERM_COLOR: always
+  DATABASE_URL: postgresql://bridge:test_password@localhost:5432/bridge_test
+  JWT_SECRET: ci_jwt_secret_minimum_32_chars_value
+  REFRESH_SECRET: ci_refresh_secret_minimum_32_chars
+  BRIDGE_DEV_URL: http://127.0.0.1:3000
+
+permissions:
+  contents: read
+
+jobs:
+  generated:
+    name: Texts and colours come from the catalogue
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Generator tests
+        run: node --test native-mobile/tools/strings.test.mjs
+      - name: Nothing hand-edited, nothing stale
+        run: |
+          node native-mobile/tools/strings.mjs --check
+          node native-mobile/tools/colours.mjs --check
+
+  android:
+    name: Android (core live tests, debug APK, lint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: bridge_test
+          POSTGRES_USER: bridge
+          POSTGRES_PASSWORD: test_password
+        options: >-
+          --health-cmd "pg_isready -U bridge -d bridge_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+      redis:
+        image: redis:7-alpine
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Rust toolchain and the four Android targets
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy \
+            --target aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
+          rustup default "$RUST_TOOLCHAIN"
+          cargo install cargo-ndk --locked --version 3.5.4
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            rust/target
+          key: native-android-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: native-android-${{ env.RUST_TOOLCHAIN }}-
+      - name: Server
+        run: |
+          npm ci --no-audit --no-fund
+          cd server && npm ci --no-audit --no-fund && npm run build
+          npx ts-node --project tsconfig.json db/postgres/index.ts
+          npx ts-node --project tsconfig.json db/migrate-postgres.ts up
+      - name: Start the test server
+        run: |
+          nohup node scripts/e2e-server.js > e2e-server.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS --max-time 2 "$BRIDGE_DEV_URL/api/health" >/dev/null && exit 0; sleep 2; done
+          cat e2e-server.log; exit 1
+      - name: Shared core against the server (sign-in, second step, offline sending, stolen cookie)
+        working-directory: rust
+        run: |
+          cargo clippy --locked -p bridge-mobile --tests --examples -- -D warnings
+          cargo test --locked -p bridge-mobile
+          cargo test --locked -p bridge-mobile --test live_server -- --test-threads=1
+      - name: A fresh account with a server and a channel
+        working-directory: rust
+        run: cargo run -q --locked -p bridge-mobile --example dev_account | tee -a "$GITHUB_ENV" | sed 's/PASSWORD=.*/PASSWORD=***/'
+      - name: Kotlin bindings and session against the server
+        working-directory: native-mobile/android
+        run: gradle -Pbridge.coreOnly=true :core:test --no-daemon --stacktrace
+      - name: Kotlin tests ran, the live one included
+        run: |
+          set -euo pipefail
+          xml=native-mobile/android/core/build/test-results/test/TEST-com.bridge.mobile.SessionTest.xml
+          test -f "$xml"
+          grep -q 'skipped="0"' "$xml" || { echo "::error::a Kotlin test was skipped"; cat "$xml"; exit 1; }
+          grep -q 'failures="0"' "$xml"
+          grep -q 'against a real server' "$xml"
+      - name: Core for the four Android ABIs
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          native-mobile/scripts/android-core.sh debug
+      - name: Debug APK, unit tests and lint
+        working-directory: native-mobile/android
+        run: gradle :app:assembleDebug :app:lintDebug --no-daemon --stacktrace
+      - name: The APK carries the core for every ABI
+        run: |
+          set -euo pipefail
+          apk=native-mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          for abi in arm64-v8a armeabi-v7a x86_64 x86; do
+            unzip -l "$apk" | grep -q "lib/$abi/libbridge_mobile.so" || { echo "::error::$abi missing"; exit 1; }
+            unzip -l "$apk" | grep -q "lib/$abi/libjnidispatch.so" || { echo "::error::JNA for $abi missing"; exit 1; }
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: native-android
+          path: |
+            native-mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            native-mobile/android/app/build/reports/lint-results-debug.html
+            native-mobile/android/core/build/reports/tests/
+            e2e-server.log
+          retention-days: 14
+
+  ios:
+    name: iOS (simulator build and tests against a server)
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: PostgreSQL, Redis and XcodeGen
+        run: |
+          brew install postgresql@16 redis xcodegen
+          brew services start postgresql@16
+          brew services start redis
+          pg=/opt/homebrew/opt/postgresql@16/bin
+          for i in $(seq 1 30); do "$pg/pg_isready" -q && break; sleep 2; done
+          "$pg/createuser" -s bridge
+          "$pg/psql" -d postgres -c "ALTER USER bridge PASSWORD 'test_password'"
+          "$pg/createdb" -O bridge bridge_test
+      - name: Rust toolchain and the iPhone targets
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal \
+            --target aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
+          rustup default "$RUST_TOOLCHAIN"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            rust/target
+          key: native-ios-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: native-ios-${{ env.RUST_TOOLCHAIN }}-
+      - name: Server
+        run: |
+          npm ci --no-audit --no-fund
+          cd server && npm ci --no-audit --no-fund && npm run build
+          npx ts-node --project tsconfig.json db/postgres/index.ts
+          npx ts-node --project tsconfig.json db/migrate-postgres.ts up
+      - name: Start the test server
+        run: |
+          nohup node scripts/e2e-server.js > e2e-server.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS --max-time 2 "$BRIDGE_DEV_URL/api/health" >/dev/null && exit 0; sleep 2; done
+          cat e2e-server.log; exit 1
+      - name: Core for iPhone and the simulator, and its Swift bindings
+        run: native-mobile/scripts/ios-core.sh debug
+      - name: A fresh account with a server and a channel
+        working-directory: rust
+        run: |
+          set -o pipefail
+          cargo run -q --locked -p bridge-mobile --example dev_account > ../account.env
+          sed 's/^/TEST_RUNNER_/' ../account.env >> "$GITHUB_ENV"
+          rm ../account.env
+      - name: Xcode project
+        working-directory: native-mobile/ios
+        run: xcodegen generate
+      - name: Build and test on a simulator (ad hoc signed, so the Keychain works)
+        working-directory: native-mobile/ios
+        env:
+          TEST_RUNNER_BRIDGE_DEV_URL: ${{ env.BRIDGE_DEV_URL }}
+        run: |
+          set -o pipefail
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json,sys
+          d=json.load(sys.stdin)["devices"]
+          c=[x["udid"] for rt,xs in sorted(d.items(), reverse=True) if "iOS" in rt for x in xs if x["name"].startswith("iPhone")]
+          print(c[0] if c else "")')
+          test -n "$udid"
+          xcodebuild test -project Bridge.xcodeproj -scheme Bridge -destination "id=$udid" \
+            -derivedDataPath build -resultBundlePath build/Tests.xcresult \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= \
+            | tail -n 120
+      - name: Swift tests ran, the live one included
+        working-directory: native-mobile/ios
+        run: |
+          set -euo pipefail
+          xcrun xcresulttool get test-results summary --path build/Tests.xcresult --compact > summary.json
+          cat summary.json
+          python3 - <<'PY'
+          import json
+          s = json.load(open("summary.json"))
+          assert s["failedTests"] == 0, s
+          assert s["skippedTests"] == 0, "a Swift test was skipped"
+          assert s["passedTests"] >= 7, s
+          PY
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: native-ios
+          path: |
+            native-mobile/ios/build/Tests.xcresult
+            e2e-server.log
+          retention-days: 14

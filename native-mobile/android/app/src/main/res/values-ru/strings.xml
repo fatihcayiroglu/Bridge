@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native-mobile/tools/strings.mjs from the catalogue of ten languages. Do not edit. -->
+<resources>
+    <string name="sign_in" formatted="false">Войти</string>
+    <string name="username" formatted="false">Имя пользователя</string>
+    <string name="password" formatted="false">Пароль</string>
+    <string name="show_password" formatted="false">Показать пароль</string>
+    <string name="hide_password" formatted="false">Скрыть пароль</string>
+    <string name="server_address" formatted="false">Адрес сервера</string>
+    <string name="address_plain" formatted="false">Этот адрес не зашифрован. Используйте адрес, начинающийся с https://.</string>
+    <string name="address_bad" formatted="false">Это не адрес сервера.</string>
+    <string name="two_factor_code" formatted="false">Код двухфакторной аутентификации</string>
+    <string name="verify" formatted="false">Проверить</string>
+    <string name="back" formatted="false">Назад</string>
+    <string name="sign_out" formatted="false">Выйти</string>
+    <string name="sign_in_missing" formatted="false">Нужны имя пользователя и пароль.</string>
+    <string name="wrong_credentials" formatted="false">Неверное имя пользователя или пароль.</string>
+    <string name="wrong_code" formatted="false">Этот код неверный.</string>
+    <string name="code_expired" formatted="false">Время для этого кода истекло. Войдите снова.</string>
+    <string name="session_ended" formatted="false">Ваш сеанс завершён. Войдите снова.</string>
+    <string name="server_unreachable" formatted="false">Сервер недоступен. Проверьте адрес и подключение.</string>
+    <string name="too_many">Слишком много попыток. Повторите через %1$s с.</string>
+    <string name="vault_closed" formatted="false">Телефон не смог надёжно сохранить вход. В следующий раз нужно будет войти снова.</string>
+    <string name="unverified" formatted="false">Сначала подтвердите адрес электронной почты по отправленной ссылке.</string>
+    <string name="not_allowed" formatted="false">У вас нет прав делать это здесь.</string>
+    <string name="gone" formatted="false">Этого больше нет.</string>
+    <string name="too_long" formatted="false">Сообщение длиннее 2000 символов.</string>
+    <string name="refused">Сервер отказал: %1$s</string>
+    <string name="unexpected" formatted="false">Сервер дал ответ, который это приложение не понимает.</string>
+    <string name="keys_elsewhere" formatted="false">Этот разговор зашифрован сквозным шифрованием, а его ключей нет на этом телефоне.</string>
+    <string name="servers" formatted="false">Серверы</string>
+    <string name="direct_messages" formatted="false">Личные сообщения</string>
+    <string name="composer" formatted="false">Сообщение</string>
+    <string name="send" formatted="false">Отправить</string>
+    <string name="sending" formatted="false">Отправка…</string>
+    <string name="failed" formatted="false">Не удалось отправить</string>
+    <string name="waiting_for_line" formatted="false">Ожидание соединения; сообщение отправится, когда оно появится.</string>
+    <string name="retry" formatted="false">Повторить</string>
+    <string name="discard" formatted="false">Отменить</string>
+    <string name="edit" formatted="false">Изменить</string>
+    <string name="edited" formatted="false">(изменено)</string>
+    <string name="delete" formatted="false">Удалить</string>
+    <string name="reply" formatted="false">Ответить</string>
+    <string name="replying" formatted="false">Ответ</string>
+    <string name="cancel_reply" formatted="false">Отменить ответ</string>
+    <string name="cancel" formatted="false">Отмена</string>
+    <string name="save" formatted="false">Сохранить</string>
+    <string name="copy_text" formatted="false">Копировать текст</string>
+    <string name="loading" formatted="false">Загрузка…</string>
+    <string name="no_messages" formatted="false">Здесь пока нет сообщений</string>
+    <string name="older" formatted="false">Более ранние сообщения</string>
+    <string name="connecting" formatted="false">Подключение…</string>
+    <string name="offline_waiting" formatted="false">Нет подключения к интернету. Работа продолжится после восстановления соединения.</string>
+    <string name="settings" formatted="false">Настройки</string>
+    <string name="theme" formatted="false">Тема</string>
+    <string name="theme_system" formatted="false">Как в системе</string>
+    <string name="theme_light" formatted="false">Светлая</string>
+    <string name="theme_dark" formatted="false">Тёмная</string>
+    <string name="theme_midnight" formatted="false">Полночь</string>
+    <string name="theme_aurora" formatted="false">Аврора</string>
+    <string name="theme_amoled" formatted="false">AMOLED</string>
+</resources>

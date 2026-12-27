@@ -79,3 +79,12 @@ electron/release/
 
 # Rust build output
 target/
+
+# Native phones (ADR-0018): what the build writes, never by hand
+native-mobile/android/.gradle/
+native-mobile/android/**/build/
+native-mobile/android/local.properties
+native-mobile/android/app/src/main/jniLibs/
+native-mobile/ios/Bridge.xcodeproj/
+native-mobile/ios/build/
+native-mobile/ios/Core/

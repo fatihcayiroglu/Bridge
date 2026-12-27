@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native-mobile/tools/strings.mjs from the catalogue of ten languages. Do not edit. -->
+<resources>
+    <string name="sign_in" formatted="false">ログイン</string>
+    <string name="username" formatted="false">ユーザー名</string>
+    <string name="password" formatted="false">パスワード</string>
+    <string name="show_password" formatted="false">パスワードを表示</string>
+    <string name="hide_password" formatted="false">パスワードを隠す</string>
+    <string name="server_address" formatted="false">サーバーのアドレス</string>
+    <string name="address_plain" formatted="false">このアドレスは暗号化されていません。https:// で始まるアドレスを使ってください。</string>
+    <string name="address_bad" formatted="false">これはサーバーのアドレスではありません。</string>
+    <string name="two_factor_code" formatted="false">2段階認証コード</string>
+    <string name="verify" formatted="false">確認</string>
+    <string name="back" formatted="false">戻る</string>
+    <string name="sign_out" formatted="false">サインアウト</string>
+    <string name="sign_in_missing" formatted="false">ユーザー名とパスワードが必要です。</string>
+    <string name="wrong_credentials" formatted="false">ユーザー名またはパスワードが正しくありません。</string>
+    <string name="wrong_code" formatted="false">そのコードは正しくありません。</string>
+    <string name="code_expired" formatted="false">このコードは期限切れです。もう一度サインインしてください。</string>
+    <string name="session_ended" formatted="false">セッションが終了しました。もう一度サインインしてください。</string>
+    <string name="server_unreachable" formatted="false">サーバーに接続できません。アドレスと接続を確認してください。</string>
+    <string name="too_many">試行回数が多すぎます。%1$s秒後にもう一度お試しください。</string>
+    <string name="vault_closed" formatted="false">スマートフォンがサインイン情報を安全に保存できませんでした。次回は再度サインインが必要です。</string>
+    <string name="unverified" formatted="false">まず、送信されたリンクでメールアドレスを確認してください。</string>
+    <string name="not_allowed" formatted="false">ここではその操作は許可されていません。</string>
+    <string name="gone" formatted="false">これはもう存在しません。</string>
+    <string name="too_long" formatted="false">メッセージが2000文字を超えています。</string>
+    <string name="refused">サーバーに拒否されました: %1$s</string>
+    <string name="unexpected" formatted="false">サーバーがこのアプリでは理解できない応答を返しました。</string>
+    <string name="keys_elsewhere" formatted="false">この会話はエンドツーエンドで暗号化されており、鍵はこのスマートフォンにありません。</string>
+    <string name="servers" formatted="false">サーバー</string>
+    <string name="direct_messages" formatted="false">ダイレクトメッセージ</string>
+    <string name="composer" formatted="false">メッセージ</string>
+    <string name="send" formatted="false">送信</string>
+    <string name="sending" formatted="false">送信中…</string>
+    <string name="failed" formatted="false">送信できませんでした</string>
+    <string name="waiting_for_line" formatted="false">接続を待っています。接続したら送信されます。</string>
+    <string name="retry" formatted="false">再試行</string>
+    <string name="discard" formatted="false">破棄</string>
+    <string name="edit" formatted="false">編集</string>
+    <string name="edited" formatted="false">（編集済み）</string>
+    <string name="delete" formatted="false">削除</string>
+    <string name="reply" formatted="false">返信</string>
+    <string name="replying" formatted="false">返信中</string>
+    <string name="cancel_reply" formatted="false">返信をキャンセル</string>
+    <string name="cancel" formatted="false">キャンセル</string>
+    <string name="save" formatted="false">保存</string>
+    <string name="copy_text" formatted="false">テキストをコピー</string>
+    <string name="loading" formatted="false">読み込み中…</string>
+    <string name="no_messages" formatted="false">まだメッセージはありません</string>
+    <string name="older" formatted="false">以前のメッセージ</string>
+    <string name="connecting" formatted="false">接続中…</string>
+    <string name="offline_waiting" formatted="false">インターネット接続がありません。接続が戻ると続行します。</string>
+    <string name="settings" formatted="false">設定</string>
+    <string name="theme" formatted="false">テーマ</string>
+    <string name="theme_system" formatted="false">システムに合わせる</string>
+    <string name="theme_light" formatted="false">ライト</string>
+    <string name="theme_dark" formatted="false">ダーク</string>
+    <string name="theme_midnight" formatted="false">ミッドナイト</string>
+    <string name="theme_aurora" formatted="false">オーロラ</string>
+    <string name="theme_amoled" formatted="false">AMOLED</string>
+</resources>

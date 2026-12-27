@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native-mobile/tools/strings.mjs from the catalogue of ten languages. Do not edit. -->
+<resources>
+    <string name="sign_in" formatted="false">Entrar</string>
+    <string name="username" formatted="false">Nome de usuário</string>
+    <string name="password" formatted="false">Senha</string>
+    <string name="show_password" formatted="false">Mostrar senha</string>
+    <string name="hide_password" formatted="false">Ocultar senha</string>
+    <string name="server_address" formatted="false">Endereço do servidor</string>
+    <string name="address_plain" formatted="false">Este endereço não é criptografado. Use um que comece com https://.</string>
+    <string name="address_bad" formatted="false">Este não é o endereço de um servidor.</string>
+    <string name="two_factor_code" formatted="false">Código de dois fatores</string>
+    <string name="verify" formatted="false">Verificar</string>
+    <string name="back" formatted="false">Voltar</string>
+    <string name="sign_out" formatted="false">Sair</string>
+    <string name="sign_in_missing" formatted="false">Nome de usuário e senha são necessários.</string>
+    <string name="wrong_credentials" formatted="false">O nome de usuário ou a senha está incorreto.</string>
+    <string name="wrong_code" formatted="false">Esse código não está correto.</string>
+    <string name="code_expired" formatted="false">Tarde demais para este código. Entre novamente.</string>
+    <string name="session_ended" formatted="false">Sua sessão terminou. Entre novamente.</string>
+    <string name="server_unreachable" formatted="false">Não foi possível acessar o servidor. Verifique o endereço e sua conexão.</string>
+    <string name="too_many">Tentativas demais. Tente novamente em %1$s s.</string>
+    <string name="vault_closed" formatted="false">O telefone não guardou o login com segurança. Você entrará de novo na próxima vez.</string>
+    <string name="unverified" formatted="false">Primeiro confirme seu endereço de e-mail pelo link enviado.</string>
+    <string name="not_allowed" formatted="false">Você não tem permissão para fazer isso aqui.</string>
+    <string name="gone" formatted="false">Isto não existe mais.</string>
+    <string name="too_long" formatted="false">A mensagem tem mais de 2000 caracteres.</string>
+    <string name="refused">Recusado pelo servidor: %1$s</string>
+    <string name="unexpected" formatted="false">O servidor deu uma resposta que este app não entende.</string>
+    <string name="keys_elsewhere" formatted="false">Esta conversa é criptografada de ponta a ponta e as chaves não estão neste telefone.</string>
+    <string name="servers" formatted="false">Servidores</string>
+    <string name="direct_messages" formatted="false">Mensagens diretas</string>
+    <string name="composer" formatted="false">Mensagem</string>
+    <string name="send" formatted="false">Enviar</string>
+    <string name="sending" formatted="false">Enviando…</string>
+    <string name="failed" formatted="false">Não foi possível enviar</string>
+    <string name="waiting_for_line" formatted="false">Aguardando conexão; será enviado então.</string>
+    <string name="retry" formatted="false">Tentar novamente</string>
+    <string name="discard" formatted="false">Descartar</string>
+    <string name="edit" formatted="false">Editar</string>
+    <string name="edited" formatted="false">(editado)</string>
+    <string name="delete" formatted="false">Excluir</string>
+    <string name="reply" formatted="false">Responder</string>
+    <string name="replying" formatted="false">Respondendo</string>
+    <string name="cancel_reply" formatted="false">Cancelar resposta</string>
+    <string name="cancel" formatted="false">Cancelar</string>
+    <string name="save" formatted="false">Salvar</string>
+    <string name="copy_text" formatted="false">Copiar texto</string>
+    <string name="loading" formatted="false">Carregando…</string>
+    <string name="no_messages" formatted="false">Ainda não há mensagens aqui</string>
+    <string name="older" formatted="false">Mensagens anteriores</string>
+    <string name="connecting" formatted="false">Conectando…</string>
+    <string name="offline_waiting" formatted="false">Sem conexão à Internet. Continuaremos quando a conexão voltar.</string>
+    <string name="settings" formatted="false">Configurações</string>
+    <string name="theme" formatted="false">Tema</string>
+    <string name="theme_system" formatted="false">Igual ao sistema</string>
+    <string name="theme_light" formatted="false">Claro</string>
+    <string name="theme_dark" formatted="false">Escuro</string>
+    <string name="theme_midnight" formatted="false">Meia-noite</string>
+    <string name="theme_aurora" formatted="false">Aurora</string>
+    <string name="theme_amoled" formatted="false">AMOLED</string>
+</resources>

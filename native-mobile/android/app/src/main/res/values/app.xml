@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The name of the product, the same in every language. -->
+    <string name="app_name" translatable="false">Bridge</string>
+    <style name="Theme.Bridge" parent="android:Theme.Material.NoActionBar" />
+    <color name="launcher_background">#5865F2</color>
+</resources>

@@ -35,6 +35,34 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `electron/`; tests that use a second loopback address fail there and pass in CI.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-27, evening (cloud): the native phones on the shared core (directive 45, ADR-0018)
+
+Built on the Mac session's `rust/bridge-mobile`; nothing of the Capacitor clients is touched or removed.
+
+- **`rust/bridge-mobile`**: `uniffi.toml` (Kotlin `com.bridge.core`, Swift module `BridgeCore`, C module
+  `BridgeCoreFFI`); `tests/live_server.rs` against a real server (`BRIDGE_DEV_URL`; sign-in kept and rotated, stolen
+  cookie refused, offline message sent once, second step with an app's code); `examples/dev_account.rs` makes a fresh
+  account with a server and a channel for the phones' own live tests.
+- **Texts and colours generated**: `native-mobile/strings.map` names the catalogue entries a phone uses;
+  `tools/strings.mjs` writes Android `values-*/strings.xml` and iOS `*.lproj/Localizable.strings` for the ten languages
+  from `i18n/catalog.rs` (new `Phone*` entries there); `tools/colours.mjs` writes `Palette.kt` and `Palette.swift` from
+  `theme.rs` (light, dark, midnight, aurora, amoled). Both have `--check`; never edit their output.
+- **Android** (`native-mobile/android`, Kotlin 2.1, Compose, AGP 8.7, minSdk 26, `com.bridge.app.next`): `:core` is the
+  generated Kotlin bindings plus `Session` (one state for every screen) with JVM tests, the live one against the server;
+  `:app` has sign-in, second step, servers, channels, direct messages, a conversation (older pages, write, reply, edit,
+  delete, react, copy, sending again or discarding what failed), appearance and sign-out. The sign-in is kept in an
+  AES-256-GCM key of the Android Keystore; no backup, no cleartext except to the emulator's host in debug.
+  `scripts/android-core.sh` builds the core for four ABIs with cargo-ndk into `jniLibs` (ignored by git).
+- **iOS** (`native-mobile/ios`, Swift 6, SwiftUI, iOS 17, XcodeGen `project.yml`): the same screens and `Session`; the
+  sign-in in the Keychain with `AfterFirstUnlockThisDeviceOnly`, not synchronised. `scripts/ios-core.sh` builds
+  `Core/BridgeCoreFFI.xcframework` and `Core/BridgeCore.swift` (ignored by git); XCTest with the live test.
+- **CI**: `.github/workflows/native-mobile.yml`, every job against a real server with a fresh account; a skipped live
+  test fails the job.
+- **Not done yet** (docs/mobile/NATIVE-PARITY.md): push, links, camera, attachments upload, voice and video, passkeys,
+  QR pairing, sign-up, forgotten password, threads and the rest of A7-A16. Nothing is `run` or `accepted`: an emulator
+  journey and a real phone are still to come. Google's Maven is closed to the cloud computer, so the Android app is
+  compiled only by CI.
+
 ## Handover of 2026-12-27 (Apple M2): this session stops, Duet goes on
 
 The owner gave everything that is left to Duet (directive 45). The session on the Mac has pushed all it had, holds no claim

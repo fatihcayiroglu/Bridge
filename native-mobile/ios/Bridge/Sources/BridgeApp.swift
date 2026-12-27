@@ -1,0 +1,88 @@
+import SwiftUI
+
+enum Look: String, CaseIterable, Identifiable {
+    case system, light, dark, midnight, aurora, amoled
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .system: return String(localized: "theme_system")
+        case .light: return String(localized: "theme_light")
+        case .dark: return String(localized: "theme_dark")
+        case .midnight: return String(localized: "theme_midnight")
+        case .aurora: return String(localized: "theme_aurora")
+        case .amoled: return String(localized: "theme_amoled")
+        }
+    }
+
+    func palette(_ scheme: ColorScheme) -> Palette {
+        switch self {
+        case .system: return scheme == .dark ? .dark : .light
+        case .light: return .light
+        case .dark: return .dark
+        case .midnight: return .midnight
+        case .aurora: return .aurora
+        case .amoled: return .amoled
+        }
+    }
+
+    var scheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        default: return .dark
+        }
+    }
+}
+
+private struct PaletteKey: EnvironmentKey {
+    static let defaultValue = Palette.light
+}
+
+extension EnvironmentValues {
+    var palette: Palette {
+        get { self[PaletteKey.self] }
+        set { self[PaletteKey.self] = newValue }
+    }
+}
+
+@main
+struct BridgeApp: App {
+    @StateObject private var session = Session(vault: KeychainVault())
+    @AppStorage("bridge.look") private var look: Look = .system
+    @Environment(\.scenePhase) private var phase
+
+    var body: some Scene {
+        WindowGroup {
+            Root(look: $look)
+                .environmentObject(session)
+                .task { await session.start() }
+        }
+        .onChange(of: phase) { _, now in session.awake(now == .active) }
+    }
+}
+
+private struct Root: View {
+    @Binding var look: Look
+    @EnvironmentObject private var session: Session
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let palette = look.palette(scheme)
+        Group {
+            switch session.screen {
+            case .starting:
+                ProgressView().accessibilityLabel(Text("loading"))
+            case .signIn(let address, let problem, let busy):
+                SignInView(address: address, problem: problem, busy: busy)
+            case .code(let problem, let busy):
+                CodeView(problem: problem, busy: busy)
+            case .inside(let me):
+                HomeView(me: me, look: $look)
+            }
+        }
+        .environment(\.palette, palette)
+        .tint(palette.chosenEdge)
+        .preferredColorScheme(look.scheme)
+    }
+}
