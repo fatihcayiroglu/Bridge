@@ -741,7 +741,7 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
     }
     if s.world.is_some() {
         root_children.push(WORLD_WALK);
-        if !world_ui::results(l, s).is_empty() {
+        if !world_ui::results(l, s.world.as_ref().and_then(|w| w.results.as_ref())).is_empty() {
             root_children.push(WORLD_RESULTS);
         }
     }
@@ -1046,7 +1046,7 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
             walk.set_bounds(r)
         }
         nodes.push((WORLD_WALK, walk));
-        let results = world_ui::results(l, s);
+        let results = world_ui::results(l, s.world.as_ref().and_then(|w| w.results.as_ref()));
         if !results.is_empty() {
             let mut node = Node::new(Role::Status);
             node.set_live(Live::Polite);

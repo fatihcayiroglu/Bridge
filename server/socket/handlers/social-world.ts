@@ -11,6 +11,7 @@
 //     The account keeps its look, so every device of a person shows the same avatar;
 //   · a silent client (crash, lost node) is dropped after LEASE_MS;
 //   · a portal opens one of the ten games, run by the server (lib/social-world/game-host.ts);
+//   · whoever looks for somebody to play with is brought together with other members (lib/social-world/matchmaking.ts);
 //   · moderators can remove a member from the world for REMOVED_MS; members can report one another, which lands in
 //     the server's audit log.
 //
@@ -20,12 +21,13 @@
 
 import type { HandlerServer, HandlerSocket } from '../handler-contracts';
 import { isolateSocketHandler } from '../handlerIsolation';
-import { Auth, Channels, Users } from '../../db/repositories';
+import { Auth, Channels, Members, Users } from '../../db/repositories';
 import { cache } from '../../lib/redisAdapter';
 import logger from '../../lib/logger';
 import { PERMS, canActOn, hasAnyPermission, hasPermission, resolvePermissions } from '../../lib/permissions';
 import { isWalkableWorldSegment, isWorldPosition, nearbyWorldPortal, type WorldPoint } from '../../lib/social-world/world-map';
 import { GameRefusal, disconnectGame, enterGame, holdsSeat, isGame, leaveGame, playGame, startGame } from '../../lib/social-world/game-host';
+import { broughtHere, seek, stopSeeking } from '../../lib/social-world/matchmaking';
 import { parseAppearance, parseEmote, type Appearance, type Emote } from '../../lib/social-world/avatar';
 
 export const MAX_OCCUPANTS = 16;
@@ -56,6 +58,13 @@ const id = (value: unknown): value is string => typeof value === 'string' && ID.
 const room = (channelId: string): string => `world:${channelId}`;
 /** What the others may see: no socket ids and no server clocks. */
 const publicAvatar = (a: Avatar) => ({ userId: a.userId, name: a.name, appearance: a.appearance, emote: a.emote, x: a.x, z: a.z, sequence: a.sequence });
+
+/** Whether the world of a channel has room for `people` more, and nobody plays `game` there. */
+async function hasRoom(channelId: string, game: string, people: number): Promise<boolean> {
+  const world = await cache.getAuthoritative<World>(`socialworld:room:${channelId}`);
+  if ((world?.avatars.length ?? 0) + people > MAX_OCCUPANTS) return false;
+  return await cache.getAuthoritative(`socialworld:game:${channelId}:${game}`) === null;
+}
 
 /** How long coming and going wait for their turn: unlike a step, they are not repeated by themselves. */
 const DOOR_WAIT_MS = 10_000;
@@ -238,8 +247,9 @@ export function registerSocialWorldHandlers(
   onWorld('world:portal', async (channelId, { game }) => {
     if (!isGame(game)) return refuse(channelId, 'portal', 'INVALID');
     let near = false;
+    const brought = await broughtHere(channelId, game, me);
     await withMine(channelId, 'portal', (_world, mine) => {
-      near = nearbyWorldPortal(mine, game) !== null || holdsSeat(channelId, game, me);
+      near = nearbyWorldPortal(mine, game) !== null || holdsSeat(channelId, game, me) || brought;
       if (!near) refuse(channelId, 'portal', 'TOO_FAR');
     });
     if (near) await enterGame(channelId, room(channelId), game, { id: me, name }, socket);
@@ -247,6 +257,34 @@ export function registerSocialWorldHandlers(
   onWorld('world:game-start', async channelId => startGame(channelId, me, socket));
   onWorld('world:game-input', async (channelId, { sequence, input }) => playGame(channelId, me, socket, sequence, input));
   onWorld('world:game-leave', async channelId => leaveGame(channelId, me, socket));
+
+  /** The community in which this connection looks for somebody to play with. */
+  let seekingIn: string | null = null;
+  const stopLooking = async (): Promise<void> => {
+    const serverId = seekingIn;
+    seekingIn = null;
+    if (serverId) await stopSeeking(serverId, me, socket.id);
+  };
+  socket.on('games:seek', isolateSocketHandler(socket, 'games:seek', async (raw: unknown) => {
+    const { serverId, game } = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+    if (!id(serverId) || !isGame(game)) return;
+    const no = (code: string): void => { socket.emit('games:refused', { serverId, game, code }); };
+    try {
+      if (!await Members.findOne(me, serverId)) return no('FORBIDDEN');
+      if (seekingIn && seekingIn !== serverId) await stopLooking();
+      seekingIn = serverId;
+      const sought = await seek(serverId, { userId: me, socketId: socket.id, name, game }, hasRoom);
+      if ('refused' in sought) { seekingIn = null; return no(sought.refused); }
+      if ('waiting' in sought) return void socket.emit('games:seeking', { serverId, game, waiting: sought.waiting });
+      const { channelId, players } = sought.found;
+      const found = { serverId, game, channelId, players: players.map(p => ({ userId: p.userId, name: p.name })) };
+      for (const player of players) io.to(player.socketId).emit('games:found', found);
+    } catch (err) {
+      logger.warn({ event: 'socialworld.seek_failed', serverId, err }, '[socialworld] looking for players failed');
+      no('UNAVAILABLE');
+    }
+  }));
+  socket.on('games:seek-stop', isolateSocketHandler(socket, 'games:seek-stop', stopLooking));
 
   async function leave(channelId: string): Promise<void> {
     if (!joined.delete(channelId)) return;
@@ -265,6 +303,7 @@ export function registerSocialWorldHandlers(
   socket.leaveSocialWorldForChannel = leave;
   socket.on('disconnect', isolateSocketHandler(socket, 'disconnect', async () => {
     disconnectGame(me, socket); // Before the first await: the seat must not look abandoned.
+    await stopLooking().catch((err: unknown) => logger.warn({ event: 'socialworld.seek_failed', err }, '[socialworld] a search ends by itself'));
     for (const channelId of [...joined]) await leave(channelId);
   }));
 

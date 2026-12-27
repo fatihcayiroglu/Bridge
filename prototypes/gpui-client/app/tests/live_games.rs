@@ -762,6 +762,46 @@ fn a_lost_connection_comes_back_to_the_running_match() {
     close(lab);
 }
 
+/// Nobody is in a voice room: the server brings the two together, and each of them agrees.
+#[test]
+fn two_who_look_for_the_same_game_meet_at_it() {
+    let mut lab = voice_room::<2>(direct);
+    for client in &mut lab.clients {
+        let leave = client.state.leave_voice();
+        client.send(leave);
+    }
+    let golf = bridge_game_core::games::lookup("mini-golf").unwrap();
+    let ask = lab.clients[0].state.seek_players(golf);
+    lab.clients[0].send(ask);
+    lab.wait("the first one is told that they wait", |c| {
+        let seeking = c[0].state.social.games.seeking.as_ref();
+        seeking.is_some_and(|(_, waiting)| *waiting == Some(0))
+    });
+    let ask = lab.clients[1].state.seek_players(golf);
+    lab.clients[1].send(ask);
+    lab.wait("both are told of the match", |c| {
+        c.iter().all(|c| {
+            let games = &c.state.social.games;
+            games.found.as_ref().is_some_and(|f| f.players.len() == 2) && games.seeking.is_none()
+        })
+    });
+    assert!(
+        lab.clients.iter().all(|c| c.state.voice.is_none()),
+        "nobody was moved"
+    );
+    for client in &mut lab.clients {
+        let go = client.state.accept_match();
+        client.send(go);
+    }
+    lab.wait_for("both sit at the game without having walked", 40, |c| {
+        c.iter()
+            .all(|c| game(c).is_some_and(|g| g.state.players.len() == 2))
+    });
+    println!("GAME_PASS matchmaking");
+    leave(&mut lab);
+    close(lab);
+}
+
 /// As many as a match takes. Run alone: `sixteen_in_one_match --test-threads=1`.
 #[test]
 fn sixteen_in_one_match() {

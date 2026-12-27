@@ -260,8 +260,8 @@ pub fn lines(l: Locale, state: &AppState) -> Vec<String> {
 }
 
 /// How the games ended, as far as it is looked at.
-pub fn results(l: Locale, state: &AppState) -> Vec<String> {
-    let Some(open) = state.world.as_ref().and_then(|w| w.results.as_ref()) else {
+pub fn results(l: Locale, open: Option<&crate::world::Results>) -> Vec<String> {
+    let Some(open) = open else {
         return vec![];
     };
     let tx = |msg| i18n::text(l, msg).to_owned();
@@ -730,7 +730,8 @@ impl ClientView {
                 )
                 .child(row(GAME..RESULTS))
                 .child(row(RESULTS..SLOTS));
-            let results = results(l, &self.state);
+            let open = self.state.world.as_ref();
+            let results = results(l, open.and_then(|w| w.results.as_ref()));
             if !results.is_empty() {
                 let lines = results.into_iter().map(|line| div().child(line));
                 panel = panel.child(

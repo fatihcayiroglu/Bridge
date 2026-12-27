@@ -86,6 +86,8 @@ export const SOCKET_RL: Record<string, { max: number; windowMs: number }> = {
   // A game takes at most 30 inputs per second and checks that itself; this bucket only bounds the flood in front of it.
   'world:game-input': { max: _n('RL_SOCK_WORLD_GAME_MAX', 1_800), windowMs: _n('RL_SOCK_WORLD_GAME_WIN', 60_000) },
   'world:report':  { max: _n('RL_SOCK_WORLD_REPORT_MAX', 5), windowMs: _n('RL_SOCK_WORLD_REPORT_WIN', 10 * 60_000) },
+  // Looking for players: a client says every fifteen seconds that it still does.
+  'games:seek':    { max: _n('RL_SOCK_GAMES_SEEK_MAX', 20), windowMs: _n('RL_SOCK_GAMES_SEEK_WIN', 60_000) },
   // Draw Together: the page sends at most 10 cursor and 10 stroke updates per second. In the shared bucket a few
   // seconds of drawing dropped the user's chat, `draw:stroke-end` and leave events.
   'draw:cursor':   { max: _n('RL_SOCK_DRAW_CURSOR_MAX', 900), windowMs: _n('RL_SOCK_DRAW_CURSOR_WIN', 60_000) },

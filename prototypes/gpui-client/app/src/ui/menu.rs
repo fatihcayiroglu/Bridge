@@ -236,6 +236,8 @@ impl ClientView {
                 let fits = self.shell.header_fits.get();
                 let above = &above[above.len().saturating_sub(fits)..];
                 let items = shell::BESIDE.into_iter();
+                let games = self.state.games_offered();
+                let items = items.filter(|e| e.0 != Panel::Games || games);
                 let items = items.filter(|e| !above.iter().any(|a| a.0 == e.0));
                 let mut items: Vec<Item> = items.map(Item::panel).collect();
                 items.push(
@@ -348,14 +350,15 @@ impl ClientView {
         }
         // A module of one panel is that panel.
         for module in modules::Module::ALL {
-            if module.panels().len() != 1 {
+            if module.panels().len() != 1 || *module == modules::Module::World {
                 offer(self.module_item(*module));
             }
         }
         let server = self.state.selected_server.is_some();
         for entry in shell::panels() {
             let of_server = shell::SERVER.iter().any(|(p, ..)| *p == entry.0);
-            if server || !of_server || entry.0 == Panel::Servers {
+            let off = entry.0 == Panel::Games && !self.state.games_offered();
+            if !off && (server || !of_server || entry.0 == Panel::Servers) {
                 offer(Item::panel(entry));
             }
         }

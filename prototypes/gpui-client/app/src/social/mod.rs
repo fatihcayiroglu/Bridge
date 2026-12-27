@@ -13,6 +13,8 @@ mod bots;
 mod channels;
 mod events;
 mod forum;
+mod game_view;
+mod games;
 mod groups;
 mod later;
 mod member_view;
@@ -39,6 +41,7 @@ pub use bots::{BotChange, BotPage, BotScope, BotWriting, Bots};
 pub use channels::{BITRATES, CategoryChange, Rules, heading_above};
 pub use events::{EventChange, EventPage, EventRef, EventWriting, Events, event_ref};
 pub use forum::{Forum, ForumChange};
+pub use games::{Found, Games, SeekEvent};
 pub use groups::{GROUP_MOST, GroupAsk, GroupChange, GroupWriting, Groups};
 pub use later::{Later, LaterChange};
 pub use members::{Member, MemberChange, Members};
@@ -521,6 +524,7 @@ pub struct Social {
     permissions: Option<(String, u64)>,
     permissions_asked: Option<String>,
     pub forum: Forum,
+    pub games: Games,
     pub pages: Pages,
     pub polls: Polls,
     pub later: Later,
@@ -632,8 +636,10 @@ impl AppState {
     }
 
     fn apply_games(&mut self, generation: u64, result: Result<bridge_net::GameResults, String>) {
-        let open = self.world.as_mut().and_then(|w| w.results.as_mut());
-        let Some(open) = open.filter(|open| open.generation == generation) else {
+        let world = self.world.as_mut().and_then(|w| w.results.as_mut());
+        let panel = self.social.games.results.as_mut().map(|(_, open)| open);
+        let mut open = world.into_iter().chain(panel);
+        let Some(open) = open.find(|open| open.generation == generation) else {
             return;
         };
         match result {
@@ -874,6 +880,7 @@ impl AppState {
             due.extend(self.lists_due(now));
             self.pages_of_no_channel();
             due.extend(self.appeals_due(now));
+            due.extend(self.games_due());
             due
         } else {
             vec![]

@@ -145,6 +145,8 @@ pub enum Command {
         channel_id: String,
         command: WorldCommand,
     },
+    /// Look for others to play with until told otherwise.
+    Seek(Option<SeekOf>),
     /// Sign in with credentials typed into the app.
     SignIn {
         username: String,
@@ -790,7 +792,14 @@ pub enum ConnState {
     Offline,
 }
 
-/// The world, and the match in it, that a lost connection ended.
+/// A game that others are looked for, in one community.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SeekOf {
+    pub server_id: String,
+    pub game: &'static str,
+}
+
+/// The world, and the match in it, that a lost connection ended or that this person was asked to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct WorldReturn {
     channel_id: String,
@@ -828,6 +837,8 @@ pub enum NetEvent {
         channel_id: String,
         event: WorldEvent,
     },
+    /// News for somebody who looks for others to play with.
+    Seek(crate::social::SeekEvent),
     /// Controller Pass as it is now in this voice attempt; `None` after the room was left.
     Control {
         attempt: Option<u64>,
@@ -1143,6 +1154,8 @@ pub enum Panel {
     Friends,
     Pins,
     Saved,
+    /// Who plays along, and how the games ended.
+    Games,
     /// Pages and tasks of the open channel.
     Pages,
     Polls,
@@ -1600,6 +1613,22 @@ impl AppState {
         } else {
             vec![]
         }
+    }
+
+    /// Into the world of the voice room `channel_id`, once this person is in it, and to `game`.
+    pub(crate) fn go_to_game(&mut self, channel_id: String, game: &'static str) -> Vec<Command> {
+        if self
+            .world
+            .as_ref()
+            .is_some_and(|w| w.channel_id == channel_id)
+        {
+            return self.world_command(WorldCommand::Portal(game));
+        }
+        self.world_return = Some(WorldReturn {
+            channel_id,
+            game: Some(game),
+        });
+        self.return_to_world()
     }
 
     pub fn leave_world(&mut self) -> Vec<Command> {
@@ -3894,9 +3923,14 @@ impl AppState {
             }
             NetEvent::Features(features) => {
                 self.features = features;
-                self.return_to_world()
+                let mut commands = self.return_to_world();
+                if !features.social_world {
+                    commands.extend(self.stop_seeking());
+                }
+                commands
             }
             NetEvent::World { channel_id, event } => self.apply_world(channel_id, event),
+            NetEvent::Seek(event) => self.apply_seek(event),
             NetEvent::Control { attempt, mut ui } => {
                 if !self.features.controller_pass {
                     ui.can_ask.clear();

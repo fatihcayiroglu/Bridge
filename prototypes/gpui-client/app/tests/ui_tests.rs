@@ -2118,6 +2118,133 @@ mod world {
     }
 
     #[gpui::test]
+    fn somebody_to_play_with_is_looked_for_and_a_match_is_accepted(cx: &mut TestAppContext) {
+        use bridge_gpui_client::social::{Cmd, Found, SeekEvent};
+        use bridge_gpui_client::state::{Panel, SeekOf};
+        let mut h = setup(cx);
+        let room: Channel = serde_json::from_value(
+            json!({"_id": "v1", "serverId": "s1", "name": "ses", "type": "voice"}),
+        )
+        .unwrap();
+        h.view.update(h.cx, |v, _| {
+            v.state.channels.get_mut("s1").unwrap().push(room);
+        });
+        h.feed(NetEvent::Features(Features::default()));
+        h.view
+            .update(h.cx, |v, cx| v.toggle_panel(Panel::Games, cx));
+        h.cx.run_until_parked();
+        assert!(!h.has("Oyuncu bul: Mini Golf 3D"), "the server has none");
+        h.drain();
+        h.feed(NetEvent::Features(WORLD));
+        let asks = |c: &Command| matches!(c, Command::Social(Cmd::Games { .. }));
+        assert_eq!(h.drain().iter().filter(|c| asks(c)).count(), 1);
+
+        let sought = |h: &mut Harness| {
+            let of = |c| match c {
+                Command::Seek(of) => Some(of.map(|of| (of.server_id, of.game))),
+                _ => None,
+            };
+            h.drain().into_iter().filter_map(of).collect::<Vec<_>>()
+        };
+        let golf = || Some(("s1".to_string(), "mini-golf"));
+        h.click("Oyuncu bul: Mini Golf 3D");
+        assert_eq!(sought(&mut h), [golf()]);
+        assert!(!h.has("Oyuncu bul: Mini Golf 3D"));
+        h.feed(NetEvent::Seek(SeekEvent::Seeking {
+            server_id: "s1".into(),
+            game: "mini-golf",
+            waiting: 0,
+        }));
+        h.click("Aramayı bırak: Mini Golf 3D");
+        assert_eq!(sought(&mut h), [None]);
+
+        let found = |game| {
+            let player = |id: &str, name: &str| (id.to_string(), name.to_string());
+            NetEvent::Seek(SeekEvent::Found(Found {
+                server_id: "s1".into(),
+                game,
+                channel_id: "v1".into(),
+                players: vec![player("u1", "Ben"), player("user-u2ab", "Ayşe")],
+            }))
+        };
+        let join = "Katıl ve oyna: Mini Golf 3D, Ayşe, 🔊 ses";
+        h.feed(found("mini-golf"));
+        assert!(!h.has(join), "nobody is asked who stopped looking");
+
+        // Refused with a reason; the search is over then.
+        h.click("Oyuncu bul: Mini Golf 3D");
+        h.feed(NetEvent::Seek(SeekEvent::Refused {
+            server_id: "s1".into(),
+            game: "mini-golf",
+            code: "NO_CHANNEL".into(),
+        }));
+        assert_eq!(sought(&mut h), [golf(), None]);
+        let notice = |h: &mut Harness| {
+            h.view
+                .read_with(h.cx, |v, _| v.state.inbox.notice.clone().unwrap())
+        };
+        assert!(notice(&mut h).contains("ses kanalı yok"));
+
+        h.click("Oyuncu bul: Mini Golf 3D");
+        h.feed(found("tower-chaos"));
+        assert!(!h.has(join), "another game than the one looked for");
+        h.feed(found("mini-golf"));
+        assert!(notice(&mut h).contains("Mini Golf 3D"));
+        assert_eq!(sought(&mut h), [golf(), None]);
+        h.click("Şimdi değil: Mini Golf 3D");
+        assert!(!h.has(join));
+
+        // Accepted: into the voice channel, from there into the world, and to the game.
+        h.click("Oyuncu bul: Mini Golf 3D");
+        h.feed(found("mini-golf"));
+        h.drain();
+        h.click(join);
+        assert!(!h.has(join));
+        let attempt = h.drain().into_iter().find_map(|c| match c {
+            Command::JoinVoice {
+                attempt,
+                channel_id,
+                ..
+            } => {
+                assert_eq!(channel_id, "v1");
+                Some(attempt)
+            }
+            _ => None,
+        });
+        h.feed(NetEvent::Voice {
+            attempt: attempt.expect("joins the voice channel"),
+            status: VoiceUi {
+                channel_id: "v1".into(),
+                phase: VoicePhase::Connected,
+                sent_frames: 0,
+                peers: 1,
+                received_rtp: 0,
+                lost_rtp: 0,
+            },
+        });
+        assert!(matches!(h.world_sent()[..], [WorldCommand::Join(_)]));
+        h.world(WorldEvent::State {
+            you: "me".into(),
+            revision: 1,
+            can_remove: false,
+            avatars: vec![avatar("me", 0.0)],
+        });
+        assert_eq!(h.world_sent(), [WorldCommand::Portal("mini-golf")]);
+
+        // Whoever is in that world already goes straight to the game.
+        let wanted = SeekOf {
+            server_id: "s1".into(),
+            game: "mini-golf",
+        };
+        h.view.update(h.cx, |v, _| {
+            v.state.social.games.seeking = Some((wanted, None));
+        });
+        h.feed(found("mini-golf"));
+        h.click(join);
+        assert_eq!(h.world_sent(), [WorldCommand::Portal("mini-golf")]);
+    }
+
+    #[gpui::test]
     fn walking_uses_the_keys_only_while_the_picture_has_them(cx: &mut TestAppContext) {
         let mut h = setup(cx);
         h.enter(false);

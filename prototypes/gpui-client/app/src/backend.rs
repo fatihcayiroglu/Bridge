@@ -1401,6 +1401,10 @@ async fn session(
                         let _ = fwd.send(NetEvent::Features(Features::from_json(&payload)));
                     } else if event.starts_with("dm:call:") || event.starts_with("gdm:call:") {
                         let _ = pump_calls.send(calls::Input::Socket { event, payload });
+                    } else if event.starts_with("games:") {
+                        if let Some(event) = social::SeekEvent::from_json(&event, &payload) {
+                            let _ = fwd.send(NetEvent::Seek(event));
+                        }
                     } else if event.starts_with("world:") {
                         if let Some((channel_id, event)) = WorldEvent::from_json(&event, &payload) {
                             let _ = fwd.send(NetEvent::World { channel_id, event });
@@ -1443,6 +1447,8 @@ async fn session(
     ));
     let mut over = Over::Shutdown;
     let mut sends = JoinSet::new();
+    let (wanted, looks_for) = watch::channel(None);
+    let seeker = tokio::spawn(keep_seeking(rt.clone(), looks_for));
     loop {
         // Commands the UI sent before sign-in finished run first, in order.
         let cmd = match replay.pop_front() {
@@ -2024,6 +2030,9 @@ async fn session(
             Command::Social(cmd) => {
                 sends.spawn(async move { social_exec(&api, &rt, &token, cmd, &ev).await });
             }
+            Command::Seek(of) => {
+                wanted.send_replace(of);
+            }
             // In order: a step sent before another must arrive before it.
             Command::World {
                 channel_id,
@@ -2147,6 +2156,7 @@ async fn session(
         sealed_worker.abort();
         let _ = sealed_worker.await;
     }
+    seeker.abort();
     keeper.abort();
     let _ = keeper.await;
     if matches!(over, Over::SignedOut(_)) {
@@ -2306,6 +2316,7 @@ async fn exec(api: &Api, rt: &Realtime, token: &str, cmd: Command) -> Option<Net
             | Command::Capture { .. }
             | Command::Control(_)
             | Command::World { .. }
+            | Command::Seek(_)
             | Command::ChessStart { .. }
             | Command::ChessJoin { .. }
             | Command::ChessMove { .. }
@@ -3398,6 +3409,35 @@ async fn change_security(
             Done::Over
         }
     })
+}
+
+/// Says again and again what is looked for: the server forgets whoever falls silent.
+async fn keep_seeking(
+    rt: Arc<Realtime>,
+    mut wanted: watch::Receiver<Option<crate::state::SeekOf>>,
+) {
+    const AGAIN: Duration = Duration::from_secs(15);
+    let mut looking = false;
+    loop {
+        let now = wanted.borrow_and_update().clone();
+        let changed = wanted.changed();
+        if let Some(of) = &now {
+            let what = serde_json::json!({ "serverId": of.server_id, "game": of.game });
+            // Without a connection it is said after the next one.
+            let _ = rt.emit("games:seek", what).await;
+        } else if looking {
+            let _ = rt.emit("games:seek-stop", serde_json::json!({})).await;
+        }
+        looking = now.is_some();
+        let gone = if looking {
+            matches!(tokio::time::timeout(AGAIN, changed).await, Ok(Err(_)))
+        } else {
+            changed.await.is_err()
+        };
+        if gone {
+            return;
+        }
+    }
 }
 
 async fn social_exec(

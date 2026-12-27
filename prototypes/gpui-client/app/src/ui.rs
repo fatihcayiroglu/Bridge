@@ -2282,7 +2282,11 @@ impl ClientView {
 
     /// Channel/server switches go through here: save the composer draft for the channel being
     /// left (encrypted, bridge-core), restore the draft of the channel being entered.
-    fn navigate(&mut self, f: impl FnOnce(&mut AppState) -> Vec<Command>, cx: &mut Context<Self>) {
+    pub(crate) fn navigate(
+        &mut self,
+        f: impl FnOnce(&mut AppState) -> Vec<Command>,
+        cx: &mut Context<Self>,
+    ) {
         let before = self.current_ids();
         self.save_draft_for(&before, cx);
         let cmds = f(&mut self.state);
@@ -2486,6 +2490,7 @@ impl ClientView {
                 Panel::Saved => self.state.load_saved(),
                 Panel::Pages => self.state.open_pages(now_ms() as i64),
                 Panel::Polls => self.state.open_polls(now_ms() as i64),
+                Panel::Games => self.state.open_games(),
                 Panel::Servers => {
                     self.write_server(None, cx);
                     vec![]

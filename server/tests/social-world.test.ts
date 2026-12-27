@@ -16,15 +16,23 @@ jest.mock('../db/repositories', () => ({
   },
   GameResults: { keep: (round: Record<string, unknown>) => mockKeep(round) },
   Auth: { insertAuditLog: (row: Record<string, unknown>) => mockAudit(row) },
-  Channels: { findById: async (id: string) => (id.startsWith('ch-') ? { _id: id, serverId: 'srv' } : null) },
+  Channels: {
+    findById: async (id: string) => (id.startsWith('ch-') ? { _id: id, serverId: 'srv' } : null),
+    findByServer: async () => [{ _id: 'ch-text', type: 'text' }, ...mockVoice.map(_id => ({ _id, type: 'voice' }))],
+  },
+  Members: { findOne: async (userId: string) => (userId === 'stranger' ? null : { userId }) },
+  Social: { findBlock: async (a: string, b: string) => (mockBlocks.has(`${a}>${b}`) ? {} : null) },
 }));
+/** The voice channels of the community, and who blocked whom. */
+let mockVoice: string[] = [];
+const mockBlocks = new Set<string>();
 const mockPerms = new Map<string, number>();
 jest.mock('../lib/permissions', () => {
   const { PERMS } = jest.requireActual('../lib/permissionMaskInvariant');
   const has = (perms: number, flag: number) => (perms & PERMS.ADMINISTRATOR) !== 0 || (perms & flag) !== 0;
   return {
     PERMS, hasPermission: has, hasAnyPermission: (perms: number, ...flags: number[]) => flags.some(f => has(perms, f)),
-    resolvePermissions: async (userId: string) => mockPerms.get(userId) ?? PERMS.VIEW_CHANNELS | PERMS.CONNECT,
+    resolvePermissions: async (userId: string, _server: string, channelId: string) => mockPerms.get(`${userId}@${channelId}`) ?? mockPerms.get(userId) ?? PERMS.VIEW_CHANNELS | PERMS.CONNECT,
     canActOn: async (_actor: string, target: string) => target !== 'owner',
   };
 });
@@ -67,6 +75,8 @@ function world() {
       leaveSocialWorldForChannel: undefined as ((channelId: string) => Promise<void>) | undefined,
       send: async (op: string, body: Payload = {}) => { await handlers.get(op === 'disconnect' ? op : `world:${op}`)?.({ channelId, ...body }); },
       registered: () => handlers.size,
+      raw: async (event: string, body: Payload = {}) => { await handlers.get(event)?.(body); },
+      told: (event: string) => received.filter(([e]) => e === event).map(([, payload]) => payload),
       last: (event: string) => received.filter(([e]) => e === `world:${event}`).at(-1)?.[1],
       code: () => received.filter(([e]) => e === 'world:refused').at(-1)?.[1].code,
     };
@@ -592,5 +602,115 @@ describe('games behind the portals', () => {
     await players[0]!.send('game-start');
     run(60_000);
     for (const p of players) expect(p.last('game')).toMatchObject({ game, you: p.userId, view: { viewer: p.userId } });
+  });
+});
+
+describe('looking for somebody to play with', () => {
+  const GOLF = 'mini-golf';
+  let serverId = '';
+  let servers = 0;
+  beforeEach(() => { serverId = `community-${++servers}`; mockBlocks.clear(); });
+  const lobby = () => {
+    const w = world();
+    mockVoice = [w.channelId];
+    /** Connected, and in no voice room. */
+    const outside = (userId: string, socketId?: string) => { const s = w.connect(userId, socketId); s.rooms.delete(`voice:${w.channelId}`); return s; };
+    const look = (s: ReturnType<typeof outside>, game = GOLF) => s.raw('games:seek', { serverId, game });
+    return { ...w, outside, look };
+  };
+  const place = (s: { told: (event: string) => Payload[] }) => s.told('games:found').at(-1)?.channelId;
+
+  it('brings two members together in a voice channel, once, and lets them sit down without walking', async () => {
+    const { channelId, outside, look } = lobby();
+    const [alice, bob, carol] = [outside('alice'), outside('bob'), outside('carol')];
+    await look(alice);
+    await look(alice); // Still looking: not twice in the list, and not brought together with herself.
+    expect(alice.told('games:seeking').at(-1)).toEqual({ serverId, game: GOLF, waiting: 0 });
+    await look(carol, 'tower-chaos');
+    expect(place(alice)).toBeUndefined();
+    await look(bob);
+    const found = { serverId, game: GOLF, channelId, players: [{ userId: 'bob', name: 'BOB' }, { userId: 'alice', name: 'ALICE' }] };
+    expect([alice, bob].map(s => s.told('games:found'))).toEqual([[found], [found]]);
+    expect(place(carol)).toBeUndefined();
+    for (const s of [alice, bob, carol]) {
+      expect(s.rooms.has(`voice:${channelId}`)).toBe(false); // Nobody was moved.
+      s.rooms.add(`voice:${channelId}`);
+      await s.send('join', { appearance: LOOK });
+      await s.send('portal', { game: GOLF });
+    }
+    expect(alice.last('game')).toMatchObject({ game: GOLF, players: [{ id: 'alice' }, { id: 'bob' }] });
+    expect(carol.code()).toBe('TOO_FAR');
+    await alice.send('game-leave');
+    await bob.send('game-leave');
+    expect(openTables()).toBe(0);
+  });
+
+  it('asks for as many as the game needs', async () => {
+    const { outside, look } = lobby();
+    const people = ['alice', 'bob', 'carol'].map(id => outside(id));
+    for (const s of people) { expect(place(people[0]!)).toBeUndefined(); await look(s, 'hide-and-seek'); }
+    expect(people.map(s => s.told('games:found').length)).toEqual([1, 1, 1]);
+  });
+
+  it('never brings people together of whom one blocked the other, and does not say so', async () => {
+    const { outside, look } = lobby();
+    const [alice, bob, carol] = [outside('alice'), outside('bob'), outside('carol')];
+    mockBlocks.add('alice>bob');
+    await look(alice);
+    await look(bob);
+    expect([place(alice), place(bob), bob.told('games:refused')]).toEqual([undefined, undefined, []]);
+    await look(carol);
+    expect(carol.told('games:found')).toMatchObject([{ players: [{ userId: 'carol' }, { userId: 'alice' }] }]);
+    expect(place(bob)).toBeUndefined();
+  });
+
+  it('chooses a channel all of them may join, that has room and where the game is not being played', async () => {
+    const { outside, look } = lobby();
+    mockVoice = ['ch-hidden', 'ch-full', 'ch-played', 'ch-good'];
+    mockPerms.set('bob@ch-hidden', PERMS.VIEW_CHANNELS);
+    await cache.setAuthoritative('socialworld:room:ch-full', { revision: 1, avatars: Array(MAX_OCCUPANTS - 1).fill({}), removed: [] }, 60);
+    await cache.setAuthoritative(`socialworld:game:ch-played:${GOLF}`, 'some-node', 60);
+    const [alice, bob, carol, dave] = ['alice', 'bob', 'carol', 'dave'].map(id => outside(id));
+    await look(alice!); await look(bob!);
+    expect(place(bob!)).toBe('ch-good');
+    // That one is kept for them: the next two get another, and wait while there is none.
+    mockPerms.set('carol@ch-hidden', 0);
+    await look(carol!); await look(dave!);
+    expect(place(dave!)).toBeUndefined();
+    mockPerms.delete('carol@ch-hidden');
+    await look(dave!);
+    expect([place(carol!), place(dave!)]).toEqual(['ch-hidden', 'ch-hidden']);
+  });
+
+  it('is for members who may join some voice channel, and for games that exist', async () => {
+    const { outside, look } = lobby();
+    const [stranger, silent, alice] = [outside('stranger'), outside('silent'), outside('alice')];
+    mockPerms.set('silent', PERMS.VIEW_CHANNELS);
+    await look(stranger); await look(silent); await look(alice, 'chess');
+    await alice.raw('games:seek'); await alice.raw('games:seek', { serverId: 'a b', game: GOLF });
+    expect(stranger.told('games:refused')).toEqual([{ serverId, game: GOLF, code: 'FORBIDDEN' }]);
+    expect(silent.told('games:refused')).toEqual([{ serverId, game: GOLF, code: 'NO_CHANNEL' }]);
+    expect(alice.received).toEqual([]);
+  });
+
+  it('forgets who stopped, who is gone, who fell silent, and who may no longer join', async () => {
+    const { outside, look } = lobby();
+    const [stopped, gone, silent, lost, bob] = ['stopped', 'gone', 'silent', 'lost', 'bob'].map(id => outside(id));
+    await look(stopped!); await stopped!.raw('games:seek-stop');
+    await look(gone!); await gone!.send('disconnect');
+    await look(silent!); now += 46_000;
+    await look(lost!); mockPerms.set('lost', PERMS.VIEW_CHANNELS);
+    await look(bob!);
+    expect(bob!.told('games:found')).toEqual([]);
+    expect(bob!.told('games:seeking').at(-1)).toMatchObject({ waiting: 1 });
+  });
+
+  it('a second device takes over; what the first one does then ends nothing', async () => {
+    const { outside, look } = lobby();
+    const [first, second, bob] = [outside('alice'), outside('alice', 's-alice-2'), outside('bob')];
+    await look(first); await look(second);
+    await first.send('disconnect');
+    await look(bob);
+    expect([first, second, bob].map(s => s.told('games:found').length)).toEqual([0, 1, 1]);
   });
 });

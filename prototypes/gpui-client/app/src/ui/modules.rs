@@ -48,7 +48,7 @@ modules! {
     Messages "messages" Message DirectMessages [Friends, Groups];
     Discover "discover" Globe ModuleDiscover [Servers, Community, Marketplace];
     Play "play" Gamepad ModulePlay [];
-    World "world" Cube WorldTitle [];
+    World "world" Cube WorldTitle [Games];
     Workspace "workspace" Calendar ModuleWorkspace [Events, Polls, Later];
     Knowledge "knowledge" Bookmark ModuleKnowledge [Pages, Saved, Pins, Search];
     Media "media" Sound ModuleMedia [Sounds, Stickers];
@@ -137,6 +137,12 @@ impl ClientView {
         self.used(module);
         match module {
             Module::Messages => self.shell.home = true,
+            // Whoever is in no room looks for others to play with first.
+            Module::World if !self.state.in_voice_room() && self.state.games_offered() => {
+                if !self.state.is_panel_open(Panel::Games) {
+                    self.toggle_panel(Panel::Games, cx);
+                }
+            }
             _ if module.needs_voice() => {
                 if !self.state.in_voice_room() {
                     self.state.inbox.notice = Some(i18n::t(Msg::JoinVoiceFirst).into());
