@@ -56,7 +56,7 @@ export class GuardianRepository {
   }
 
   /**
-   * The teen asks an adult. Refused (null) when the pair exists already, in any state, or when the teen has
+   * The teen asks an adult. Refused (null) when the pair exists already, whatever its state, or when the teen has
    * MAX_GUARDIANS asked or working. The teen's own row is locked first, so asks made at the same moment are
    * counted one after the other (READ COMMITTED alone would let each of them see the others as absent).
    */
@@ -136,7 +136,7 @@ export class GuardianRepository {
     return (rowCount ?? 0) === 1;
   }
 
-  /** The locks that hold for a teen: any working link that sets one. */
+  /** The locks that hold for a teen: every working link that sets one counts. */
   async locksFor(teenId: string): Promise<GuardianLocks> {
     const { rows } = await pool.query(
       `SELECT coalesce(bool_or("lockDmFriends"), FALSE) AS "dmFriends",
