@@ -167,7 +167,9 @@
       }
     }
     const prefersDark = window.matchMedia("(prefers-color-scheme: dark)");
-    applyStatusBar(prefersDark.matches);
+    const ownRow = Capacitor.getPlatform() === "android" ? StatusBar?.setOverlaysWebView({ overlay: false }).catch(() => {
+    }) : void 0;
+    void Promise.resolve(ownRow).then(() => applyStatusBar(prefersDark.matches));
     prefersDark.addEventListener("change", (e) => applyStatusBar(e.matches));
     if (Keyboard) {
       Keyboard.addListener("keyboardWillShow", (info) => {

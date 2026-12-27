@@ -358,7 +358,7 @@
 
   function keydown(event: KeyboardEvent): void {
     if (event.key === 'Escape') { event.preventDefault(); close(); return; }
-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       void send();
     }

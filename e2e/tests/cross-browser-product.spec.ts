@@ -150,7 +150,7 @@ test.describe('çapraz tarayıcı — ürün yüzeyi', () => {
       // The other engines cannot be given a composition from outside: the same event, as they report it.
       await composer.evaluate((field) => {
         const enter = (init: KeyboardEventInit) => field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init }));
-        enter({ isComposing: true });
+        enter({ isComposing: true, keyCode: 229 });
         enter({ keyCode: 229 });
       });
       await expect(composer).toHaveValue(stamp);

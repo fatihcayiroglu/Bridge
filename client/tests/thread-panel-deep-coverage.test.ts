@@ -21,6 +21,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
+import '../js/core/composition-guard.ts'; // as in the app: before every other listener
 import ThreadPanel from '../js/core/ThreadPanel.svelte';
 import { BridgeRegistry } from '../js/core/bridge-registry.ts';
 import { t } from '../js/core/i18n/index.ts';
@@ -661,7 +662,7 @@ describe('ThreadPanel — yanıt gönderme', () => {
     await type('klavyeyle');
 
     await fireEvent.keyDown(panel()!, { key: 'Enter', shiftKey: true });
-    await fireEvent.keyDown(panel()!, { key: 'Enter', isComposing: true });
+    await fireEvent.keyDown(panel()!, { key: 'Enter', isComposing: true, keyCode: 229 });
     await flush();
     expect(apiFetch).not.toHaveBeenCalled();
 

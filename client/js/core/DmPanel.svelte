@@ -331,7 +331,7 @@
 
   /** Enter gönderir, Shift+Enter satır ekler — kanal ve grup DM yazma alanlarıyla aynı. */
   function onComposerKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+    if (event.key !== 'Enter' || event.shiftKey) return;
     event.preventDefault();
     sendMessage();
   }

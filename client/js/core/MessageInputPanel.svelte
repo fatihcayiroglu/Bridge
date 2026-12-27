@@ -1191,7 +1191,10 @@
     input.style.height = 'auto';
     // `scrollHeight` can be zero while the shell is mounting or the composer
     // is temporarily hidden. Never collapse the one-line input in that state.
-    input.style.height = `${Math.min(Math.max(input.scrollHeight, 38), 180)}px`;
+    const wanted = input.scrollHeight;
+    input.style.height = `${Math.min(Math.max(wanted, 38), 180)}px`;
+    // A scroll bar only once it grows no further: half a pixel of a line was enough for one on phones.
+    input.style.overflowY = wanted > 180 ? 'auto' : 'hidden';
   }
 
   function syncMentionAria(): void {

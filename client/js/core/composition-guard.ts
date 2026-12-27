@@ -5,7 +5,11 @@
 // name or left the suggestion list, in every field that acts on it. One listener that is there first covers all of
 // them; what the input method itself does with the key is not touched.
 
-/** Safari ends the composition before it reports the key that did it, and says so only with the code 229. */
-export const composing = (event: KeyboardEvent): boolean => event.isComposing || event.keyCode === 229;
+/**
+ * A key that the input method keeps for itself has the code 229 in every browser, whatever its name is. `isComposing` says less:
+ * the keyboards of Android compose every word, English and Turkish ones too, and hand Enter on with its own code 13. Taking
+ * that away as well meant that no message could be sent with it. (Safari has the 229, but no `isComposing`, on the last key.)
+ */
+export const composing = (event: KeyboardEvent): boolean => event.keyCode === 229;
 
 window.addEventListener('keydown', (event) => { if (composing(event)) event.stopImmediatePropagation(); }, { capture: true });

@@ -777,7 +777,7 @@ async function tapWebElement(selector) {
   const x = Math.round(Number(wv[1]) + box.x * box.dpr);
   const y = Math.round(Number(wv[2]) + box.y * box.dpr);
   await sh(`input tap ${x} ${y}`);
-  return { x, y, dpr: box.dpr };
+  return { x, y, dpr: box.dpr, webViewTop: Number(wv[2]) };
 }
 async function appVisible(p = page) {
   return p.evaluate(() => { const a = document.getElementById('app'); return !!a && getComputedStyle(a).display !== 'none' && a.getBoundingClientRect().height > 0; }).catch(() => false);
@@ -2347,7 +2347,8 @@ async function main() {
     return m;
   });
 
-  await check('UI02', 'software keyboard: the composer stays above the keyboard', async () => {
+  // Measured on the screen, not in the page: a page that nobody made smaller says itself that all of it can be seen.
+  await check('UI02', 'software keyboard: the composer stays above the keyboard, the header below the status bar', async () => {
     if (MODE === 'dryrun') throw new Skip('the software keyboard needs a device');
     await openChannel(channelId);
     const tap = await tapWebElement('#msg-input');
@@ -2355,13 +2356,24 @@ async function main() {
     await sleep(1_500);
     const m = await page.evaluate(() => {
       const r = document.getElementById('msg-input').getBoundingClientRect();
-      return { composerBottom: Math.round(r.bottom), visibleHeight: Math.round(window.visualViewport?.height ?? window.innerHeight),
+      const header = document.querySelector('.channel-header')?.getBoundingClientRect();
+      return { composerBottom: Math.round(r.bottom), headerTop: header ? Math.round(header.top) : null, headerHeight: header ? Math.round(header.height) : null, visibleHeight: Math.round(window.visualViewport?.height ?? window.innerHeight),
         innerHeight: window.innerHeight, keyboardOpenClass: document.body.classList.contains('keyboard-open'), focused: document.activeElement?.id ?? null };
     });
+    const windows = await sh('dumpsys window');
+    const edge = (type, side) => {
+      const frame = new RegExp(`InsetsSource id=\\w+ type=${type} frame=\\[\\d+,(\\d+)\\]\\[\\d+,(\\d+)\\][^\\n]*visible=true`).exec(windows);
+      return frame ? Number(frame[side === 'top' ? 1 : 2]) : null;
+    };
+    const onScreen = { keyboardTop: edge('ime', 'top'), statusBarBottom: edge('statusBars', 'bottom'),
+      composerBottom: Math.round(tap.webViewTop + m.composerBottom * tap.dpr), headerTop: Math.round(tap.webViewTop + m.headerTop * tap.dpr) };
     if (imeShown) await platform.back();
     assert(imeShown, `the software keyboard never appeared for the composer (${JSON.stringify({ ...m, tap })})`);
     assert(m.composerBottom <= m.visibleHeight + 2, `composer hidden behind the keyboard: bottom ${m.composerBottom} > visible ${m.visibleHeight}`);
-    return { ...m, tap };
+    assert(onScreen.keyboardTop > 0 && onScreen.statusBarBottom > 0, `the system bars could not be read: ${JSON.stringify(onScreen)}`);
+    assert(onScreen.composerBottom <= onScreen.keyboardTop + 2, `composer behind the keyboard on the screen: ${JSON.stringify(onScreen)}`);
+    assert(m.headerHeight > 0 && onScreen.headerTop >= onScreen.statusBarBottom - 2, `channel header behind the status bar: ${JSON.stringify(onScreen)}`);
+    return { ...m, tap, onScreen };
   });
 
   await check('F01', 'attach a photo through the Android system picker → uploaded and sent as a file message', async () => {

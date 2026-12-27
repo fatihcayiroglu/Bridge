@@ -265,12 +265,15 @@ describe('grup DM — gönderilemeyen mesaj', () => {
   it('sözcük seçen Enter (Japonca, Korece, Çince) yarım mesaj göndermez', async () => {
     await openGroup();
     write('にほ');
-    enter({ isComposing: true });
+    enter({ isComposing: true, keyCode: 229 });
     enter({ keyCode: 229 }); // Safari
     expect(emitted()).toEqual([]);
     write('日本');
     enter();
-    expect(emitted().map(m => m.content)).toEqual(['日本']);
+    // Android klavyesi: sözcük hâlâ birleşiyor, Enter ise uygulamanın.
+    write('selam');
+    enter({ isComposing: true, keyCode: 13 });
+    expect(emitted().map(m => m.content)).toEqual(['日本', 'selam']);
   });
 
   it('sunucunun reddi yalnız o mesajda görünür; yeniden deneme AYNI kimlikle gider ve tek mesaj kalır', async () => {

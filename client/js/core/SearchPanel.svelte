@@ -265,7 +265,7 @@
   }
 
   function onInputKeydown(e: KeyboardEvent): void {
-    if (e.key !== 'ArrowDown' || e.isComposing) return;
+    if (e.key !== 'ArrowDown') return;
     const first = resultButtons()[0];
     if (!first) return;
     e.preventDefault();

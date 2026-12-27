@@ -46,6 +46,7 @@ interface ILocalNotifications extends CapacitorPlugin {
 interface IStatusBar extends CapacitorPlugin {
   setStyle(opts: { style: string }): Promise<void>;
   setBackgroundColor(opts: { color: string }): Promise<void>;
+  setOverlaysWebView(opts: { overlay: boolean }): Promise<void>;
 }
 interface ISplashScreen extends CapacitorPlugin { hide(opts: { fadeOutDuration: number }): Promise<void> }
 interface IKeyboard extends CapacitorPlugin {
@@ -251,7 +252,11 @@ if (typeof Capacitor === 'undefined') {
     } catch (_) {}
   }
   const prefersDark = window.matchMedia('(prefers-color-scheme: dark)');
-  applyStatusBar(prefersDark.matches);
+  // The plugin lays the page under the status bar unless it is told otherwise. Up to Android 14 that hid the header of a
+  // channel for good (WebView reports no safe area there), and Android does not make such a window smaller for the keyboard:
+  // the composer was behind it. From Android 15 on the system bars are Capacitor's own (SystemBars) and this does nothing.
+  const ownRow = Capacitor!.getPlatform() === 'android' ? StatusBar?.setOverlaysWebView({ overlay: false }).catch(() => {}) : undefined;
+  void Promise.resolve(ownRow).then(() => applyStatusBar(prefersDark.matches));
   prefersDark.addEventListener('change', (e: MediaQueryListEvent) => applyStatusBar(e.matches));
 
   // ── KLAVYE ────────────────────────────────────────────────────────────────
