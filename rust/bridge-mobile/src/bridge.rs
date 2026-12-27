@@ -61,7 +61,7 @@ pub enum Entered {
 }
 
 #[derive(Default)]
-struct State {
+pub(crate) struct State {
     me: Option<User>,
     /// How this sign-in is called towards `bridge-net`.
     session: Option<String>,
@@ -76,10 +76,14 @@ struct State {
     /// Which conversation is looked at.
     open: Option<Place>,
     line: Option<JoinHandle<()>>,
+    /// The code this device shows to be let in by another (`pairing.rs`).
+    pub(crate) pairing: Option<bridge_net::PairingOffer>,
+    /// The code this device looked up to let another in, and the request it was bound to.
+    pub(crate) looked: Option<(String, String)>,
 }
 
-struct Inner {
-    api: Api,
+pub(crate) struct Inner {
+    pub(crate) api: Api,
     vault: Arc<dyn Vault>,
     watcher: Arc<dyn Watcher>,
     /// The name of the sign-in in the vault.
@@ -112,7 +116,7 @@ fn pause(attempt: u32) -> Duration {
 }
 
 impl Inner {
-    fn state(&self) -> MutexGuard<'_, State> {
+    pub(crate) fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -120,7 +124,7 @@ impl Inner {
         self.watcher.changed(what);
     }
 
-    fn session(&self) -> Result<String, Trouble> {
+    pub(crate) fn session(&self) -> Result<String, Trouble> {
         self.state().session.clone().ok_or(Trouble::SignedOut)
     }
 
@@ -205,7 +209,7 @@ impl Inner {
         old.session.is_some()
     }
 
-    fn enter(self: &Arc<Self>, session: Session) -> Person {
+    pub(crate) fn enter(self: &Arc<Self>, session: Session) -> Person {
         let person = Person::from(&session.user);
         self.forget();
         let mut state = self.state();
@@ -993,6 +997,14 @@ impl Bridge {
 }
 
 impl Bridge {
+    pub(crate) fn inner(&self) -> &Inner {
+        &self.0
+    }
+
+    pub(crate) fn inner_arc(&self) -> &Arc<Inner> {
+        &self.0
+    }
+
     /// Tells the server how far a channel was read.
     async fn seen(&self, place: &Place) {
         let newest = {

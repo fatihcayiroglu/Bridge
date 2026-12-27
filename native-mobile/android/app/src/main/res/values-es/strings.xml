@@ -59,4 +59,31 @@
     <string name="theme_midnight" formatted="false">Medianoche</string>
     <string name="theme_aurora" formatted="false">Aurora</string>
     <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="second_factor" formatted="false">Para esto se necesita un código de tu app de autenticación o un código de respaldo.</string>
+    <string name="pair_code" formatted="false">Código del otro dispositivo</string>
+    <string name="pair_open" formatted="false">Iniciar sesión con otro dispositivo</string>
+    <string name="pair_help" formatted="false">En un dispositivo con la sesión iniciada, escanea esto con la cámara o escribe el código en Ajustes › Seguridad. Luego permítelo allí.</string>
+    <string name="pair_getting" formatted="false">Obteniendo un código…</string>
+    <string name="pair_waiting" formatted="false">Esperando al otro dispositivo.</string>
+    <string name="pair_over" formatted="false">El código ha caducado. Obtén uno nuevo.</string>
+    <string name="pair_refused" formatted="false">Se rechazó en el otro dispositivo.</string>
+    <string name="pair_again" formatted="false">Código nuevo</string>
+    <string name="pair_enter" formatted="false">Conectar un dispositivo nuevo</string>
+    <string name="pair_enter_help" formatted="false">En la pantalla de inicio de sesión del dispositivo nuevo, elige «Iniciar sesión con otro dispositivo» y escribe aquí el código que muestra.</string>
+    <string name="pair_ask_title" formatted="false">¿Permitir que este dispositivo entre en tu cuenta?</string>
+    <string name="pair_ask">%1$s quiere iniciar sesión en tu cuenta.</string>
+    <string name="pair_allow" formatted="false">Permitir</string>
+    <string name="pair_refuse" formatted="false">Rechazar</string>
+    <string name="pair_allowed">Permitido: %1$s. Iniciará sesión en un momento.</string>
+    <string name="pair_refused_here" formatted="false">Rechazado; ese código ya no sirve.</string>
+    <string name="pair_unknown" formatted="false">Ese código no existe o ha caducado. Obtén uno nuevo en el otro dispositivo.</string>
+    <string name="pair_lost" formatted="false">Sin conexión con el servidor. Reintentando…</string>
+    <string name="pair_other_network" formatted="false">Atención: ese dispositivo está en una red distinta a la de este.</string>
+    <string name="pair_ask_only">Permítelo solo si ves el código %1$s en tu propio dispositivo, delante de ti. Si alguien te envió el código, recházalo: puede estar intentando apoderarse de tu cuenta.</string>
+    <string name="pair_seen" formatted="false">Tu otro dispositivo ha leído el código. Confírmalo allí.</string>
+    <string name="pair_taken" formatted="false">Este código ya está abierto en otro dispositivo. Solo ese dispositivo puede aprobarlo.</string>
+    <string name="pair_sign_in_again" formatted="false">Vuelve a iniciar sesión en este dispositivo para aprobar dispositivos nuevos.</string>
+    <string name="session_desktop" formatted="false">Bridge de escritorio</string>
+    <string name="session_mobile" formatted="false">Bridge móvil</string>
+    <string name="session_unknown" formatted="false">Aplicación desconocida</string>
 </resources>

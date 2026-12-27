@@ -38,6 +38,7 @@ enum Route: Hashable {
     case server(ServerRow)
     case talk(Place, String)
     case settings
+    case letIn
 }
 
 struct HomeView: View {
@@ -100,6 +101,7 @@ struct HomeView: View {
         case .server(let server): ServerView(server: server)
         case .talk(let place, let title): TalkScreen(place: place, title: title)
         case .settings: SettingsView(look: $look)
+        case .letIn: LetInView()
         }
     }
 }
@@ -152,6 +154,7 @@ struct SettingsView: View {
                 ForEach(Look.allCases) { Text($0.label).tag($0) }
             }
             .pickerStyle(.inline)
+            NavigationLink(String(localized: "pair_enter"), value: Route.letIn)
             Button(String(localized: "sign_out"), role: .destructive) { Task { await session.signOut() } }
         }
         .navigationTitle(String(localized: "settings"))

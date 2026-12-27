@@ -59,6 +59,20 @@ class SessionTest {
         assertEquals(Problem.Refused, Trouble.Refused("X".repeat(500)).shown().problem)
         assertEquals(64, Trouble.Refused("X".repeat(500)).shown().code!!.length)
         assertEquals(Shown(Problem.Unexpected), IllegalStateException("stack and secrets").shown())
+        assertEquals(Shown(Problem.SecondFactor), Trouble.SecondFactor().shown())
+    }
+
+    @Test
+    fun `a code for another device needs a server first`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val session = Session(scope, MemoryVault(), MemoryAddress())
+        session.pairWithAnother("http://bridge.example")
+        assertEquals(Problem.AddressPlain, (session.screen.value as Screen.SignIn).problem!!.problem)
+        // Signed in nowhere: nothing to let in with.
+        session.pairLook("BCDF-GHJK")
+        assertEquals(LetIn(), session.letIn.value)
+        session.close()
+        scope.cancel()
     }
 
     @Test

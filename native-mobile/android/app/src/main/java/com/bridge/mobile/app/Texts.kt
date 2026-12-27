@@ -23,6 +23,7 @@ fun Shown.text(): String = when (problem) {
     Problem.Gone -> stringResource(R.string.gone)
     Problem.TooLong -> stringResource(R.string.too_long)
     Problem.Sealed -> stringResource(R.string.keys_elsewhere)
+    Problem.SecondFactor -> stringResource(R.string.second_factor)
     Problem.Refused -> stringResource(R.string.refused, code.orEmpty())
     Problem.Unexpected -> stringResource(R.string.unexpected)
     Problem.Missing -> stringResource(R.string.sign_in_missing)
@@ -34,4 +35,26 @@ fun Link.text(): String? = when (this) {
     Link.CONNECTING -> stringResource(R.string.connecting)
     Link.OFFLINE -> stringResource(R.string.offline_waiting)
     Link.RESTING -> null
+}
+
+/** Which program asks to be let in, as the desktop calls it: Bridge's own apps in words, a browser by its name. */
+@Composable
+fun com.bridge.core.PairAsk.client(): String {
+    val name = when (app) {
+        "desktop" -> stringResource(R.string.session_desktop)
+        "mobile" -> stringResource(R.string.session_mobile)
+        "unknown" -> stringResource(R.string.session_unknown)
+        else -> app
+    }
+    return if (system.isEmpty()) name else "$name · $system"
+}
+
+/** A problem of letting a device in, where the server's refusals have words of their own. */
+@Composable
+fun Shown.pairText(): String = when {
+    problem == Problem.Gone -> stringResource(R.string.pair_unknown)
+    problem == Problem.Offline -> stringResource(R.string.pair_lost)
+    code == "PAIRING_TAKEN" -> stringResource(R.string.pair_taken)
+    code == "PAIRING_SIGN_IN_AGAIN" -> stringResource(R.string.pair_sign_in_again)
+    else -> text()
 }

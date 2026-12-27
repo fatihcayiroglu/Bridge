@@ -21,6 +21,7 @@ enum class Problem {
     Gone,
     TooLong,
     Sealed,
+    SecondFactor,
     Refused,
     Unexpected,
     Missing,
@@ -44,6 +45,7 @@ fun Throwable.shown(): Shown = when (this) {
     is Trouble.Gone -> Shown(Problem.Gone)
     is Trouble.TooLong -> Shown(Problem.TooLong)
     is Trouble.Sealed -> Shown(Problem.Sealed)
+    is Trouble.SecondFactor -> Shown(Problem.SecondFactor)
     is Trouble.Refused -> Shown(Problem.Refused, code = code.take(64))
     is Trouble.Unexpected -> Shown(Problem.Unexpected)
     else -> Shown(Problem.Unexpected)

@@ -59,4 +59,31 @@
     <string name="theme_midnight" formatted="false">Midnight</string>
     <string name="theme_aurora" formatted="false">Aurora</string>
     <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="second_factor" formatted="false">This needs a code from your authenticator app, or a backup code.</string>
+    <string name="pair_code" formatted="false">Code on the other device</string>
+    <string name="pair_open" formatted="false">Sign in with another device</string>
+    <string name="pair_help" formatted="false">On a device where you are signed in, scan this with the camera, or type the code under Settings › Security. Then allow it there.</string>
+    <string name="pair_getting" formatted="false">Getting a code…</string>
+    <string name="pair_waiting" formatted="false">Waiting for the other device.</string>
+    <string name="pair_over" formatted="false">The code has expired. Get a new one.</string>
+    <string name="pair_refused" formatted="false">It was refused on the other device.</string>
+    <string name="pair_again" formatted="false">New code</string>
+    <string name="pair_enter" formatted="false">Connect a new device</string>
+    <string name="pair_enter_help" formatted="false">On the sign-in screen of the new device choose “Sign in with another device” and type the code it shows here.</string>
+    <string name="pair_ask_title" formatted="false">Let this device into your account?</string>
+    <string name="pair_ask">%1$s wants to sign in to your account.</string>
+    <string name="pair_allow" formatted="false">Allow</string>
+    <string name="pair_refuse" formatted="false">Refuse</string>
+    <string name="pair_allowed">Allowed: %1$s. It will be signed in in a moment.</string>
+    <string name="pair_refused_here" formatted="false">Refused; that code is worth nothing now.</string>
+    <string name="pair_unknown" formatted="false">There is no such code, or it has expired. Get a new one on the other device.</string>
+    <string name="pair_lost" formatted="false">No connection to the server. Trying again…</string>
+    <string name="pair_other_network" formatted="false">Careful: that device is on a different network than this one.</string>
+    <string name="pair_ask_only">Allow it only if you see the code %1$s on your own device in front of you. If somebody sent you the code, refuse: they may be trying to take over your account.</string>
+    <string name="pair_seen" formatted="false">Your other device has read the code. Confirm there.</string>
+    <string name="pair_taken" formatted="false">This code is already open on another device. Only that device can approve it.</string>
+    <string name="pair_sign_in_again" formatted="false">Sign in again on this device to approve new devices.</string>
+    <string name="session_desktop" formatted="false">Bridge desktop</string>
+    <string name="session_mobile" formatted="false">Bridge mobile</string>
+    <string name="session_unknown" formatted="false">Unknown app</string>
 </resources>

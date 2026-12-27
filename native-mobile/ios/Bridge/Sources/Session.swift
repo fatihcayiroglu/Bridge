@@ -5,7 +5,7 @@ import SwiftUI
 enum Problem: Equatable {
     case badAddress, addressPlain, offline, wrongPassword, wrongCode, codeExpired, unverified
     case wait(seconds: UInt64)
-    case signedOut, vaultClosed, notAllowed, gone, tooLong, sealed
+    case signedOut, vaultClosed, notAllowed, gone, tooLong, sealed, secondFactor
     case refused(code: String)
     case unexpected, missing
 
@@ -28,8 +28,20 @@ enum Problem: Equatable {
         case .Gone: self = .gone
         case .TooLong: self = .tooLong
         case .Sealed: self = .sealed
+        case .SecondFactor: self = .secondFactor
         case .Refused(let code): self = .refused(code: String(code.prefix(64)))
         case .Unexpected: self = .unexpected
+        }
+    }
+
+    /// A problem of letting a device in, where the server's refusals have words of their own.
+    var pairText: String {
+        switch self {
+        case .gone: return String(localized: "pair_unknown")
+        case .offline: return String(localized: "pair_lost")
+        case .refused(code: "PAIRING_TAKEN"): return String(localized: "pair_taken")
+        case .refused(code: "PAIRING_SIGN_IN_AGAIN"): return String(localized: "pair_sign_in_again")
+        default: return text
         }
     }
 
@@ -56,6 +68,7 @@ enum Problem: Equatable {
         case .gone: return String(localized: "gone")
         case .tooLong: return String(localized: "too_long")
         case .sealed: return String(localized: "keys_elsewhere")
+        case .secondFactor: return String(localized: "second_factor")
         case .refused(let code): return String(format: String(localized: "refused"), code)
         case .unexpected: return String(localized: "unexpected")
         case .missing: return String(localized: "sign_in_missing")
@@ -68,6 +81,32 @@ enum Screen: Equatable {
     case signIn(address: String, problem: Problem?, busy: Bool)
     case code(problem: Problem?, busy: Bool)
     case inside(me: Person)
+    /// This device asks to be let in by another one: the code, and where it stands.
+    case pair(address: String, offer: PairOffer?, read: Bool, ended: Paired?, problem: Problem?)
+}
+
+/// Letting another device in from this one.
+struct LetIn: Equatable {
+    enum Done: Equatable { case allowed, refused }
+    var ask: PairAsk?
+    var secondFactor = false
+    var busy = false
+    var problem: Problem?
+    var done: Done?
+}
+
+extension PairAsk {
+    /// Which program asks, as the desktop calls it: Bridge's own apps in words, a browser by its name.
+    var client: String {
+        let name: String
+        switch app {
+        case "desktop": name = String(localized: "session_desktop")
+        case "mobile": name = String(localized: "session_mobile")
+        case "unknown": name = String(localized: "session_unknown")
+        default: name = app
+        }
+        return system.isEmpty ? name : "\(name) · \(system)"
+    }
 }
 
 extension Place {
@@ -196,6 +235,97 @@ final class Session: ObservableObject {
             screen = problem == .codeExpired
                 ? .signIn(address: bridge.address(), problem: problem, busy: false)
                 : .code(problem: problem, busy: false)
+        }
+    }
+
+    private var pairing: Task<Void, Never>?
+    @Published private(set) var letIn = LetIn()
+
+    /// Shows a code for this device on the server typed in the sign-in form, and waits for another device to allow it.
+    func pairWithAnother(typed: String) {
+        let address: String
+        do {
+            address = try serverAddress(typed: typed)
+        } catch {
+            screen = .signIn(address: typed, problem: Problem.address(typed, error), busy: false)
+            return
+        }
+        pairing?.cancel()
+        screen = .pair(address: typed, offer: nil, read: false, ended: nil, problem: nil)
+        pairing = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let bridge = try self.open(address)
+                let offer = try await bridge.pairBegin()
+                self.screen = .pair(address: typed, offer: offer, read: false, ended: nil, problem: nil)
+                while !Task.isCancelled {
+                    try await Task.sleep(nanoseconds: 2_000_000_000)
+                    let now = try await bridge.pairWait()
+                    switch now {
+                    case .waiting(_, let read):
+                        self.screen = .pair(address: typed, offer: offer, read: read, ended: nil, problem: nil)
+                    case .in(let me):
+                        self.keptAddress = address
+                        await self.entered(me)
+                        return
+                    default:
+                        self.screen = .pair(address: typed, offer: offer, read: false, ended: now, problem: nil)
+                        return
+                    }
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                self.screen = .pair(address: typed, offer: nil, read: false, ended: nil, problem: Problem(error))
+            }
+        }
+    }
+
+    /// Gives the code up and goes back to the sign-in form.
+    func stopPairing() {
+        pairing?.cancel()
+        pairing = nil
+        if let bridge { Task { try? await bridge.pairCancel() } }
+        backToSignIn()
+    }
+
+    func letInAgain() { letIn = LetIn() }
+
+    /// Looks up the code of another device (typed, or the link its squares hold).
+    func pairLook(_ code: String) async {
+        guard let bridge else { return }
+        letIn = LetIn(busy: true)
+        do {
+            letIn = LetIn(ask: try await bridge.pairLook(code: code))
+        } catch {
+            letIn = LetIn(problem: Problem(error))
+        }
+    }
+
+    /// Lets the device that was looked at in; the password again, or with two-factor sign-in a code of the app.
+    func pairAllow(password: String, second: String?) async {
+        guard let bridge, let ask = letIn.ask else { return }
+        let before = letIn
+        letIn.busy = true
+        letIn.problem = nil
+        do {
+            try await bridge.pairAllow(code: ask.code, password: password, second: second)
+            letIn = LetIn(ask: ask, done: .allowed)
+        } catch {
+            let problem = Problem(error)
+            letIn = before
+            letIn.problem = problem
+            letIn.secondFactor = before.secondFactor || problem == .secondFactor
+        }
+    }
+
+    func pairRefuse() async {
+        guard let bridge, let ask = letIn.ask else { return }
+        do {
+            try await bridge.pairRefuse(code: ask.code)
+            letIn = LetIn(ask: ask, done: .refused)
+        } catch {
+            letIn.problem = Problem(error)
         }
     }
 

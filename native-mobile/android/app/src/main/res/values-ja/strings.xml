@@ -59,4 +59,31 @@
     <string name="theme_midnight" formatted="false">ミッドナイト</string>
     <string name="theme_aurora" formatted="false">オーロラ</string>
     <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="second_factor" formatted="false">これには認証アプリのコードかバックアップコードが必要です。</string>
+    <string name="pair_code" formatted="false">もう一方のデバイスのコード</string>
+    <string name="pair_open" formatted="false">別のデバイスでログイン</string>
+    <string name="pair_help" formatted="false">ログイン済みのデバイスのカメラで読み取るか、「設定 › セキュリティ」でコードを入力し、そこで許可してください。</string>
+    <string name="pair_getting" formatted="false">コードを取得しています…</string>
+    <string name="pair_waiting" formatted="false">別のデバイスでの許可を待っています。</string>
+    <string name="pair_over" formatted="false">コードの有効期限が切れました。新しいコードを取得してください。</string>
+    <string name="pair_refused" formatted="false">別のデバイスで拒否されました。</string>
+    <string name="pair_again" formatted="false">新しいコード</string>
+    <string name="pair_enter" formatted="false">新しいデバイスを接続</string>
+    <string name="pair_enter_help" formatted="false">新しいデバイスのログイン画面で「別のデバイスでログイン」を選び、表示されたコードをここに入力してください。</string>
+    <string name="pair_ask_title" formatted="false">このデバイスのログインを許可しますか？</string>
+    <string name="pair_ask">%1$s があなたのアカウントにログインしようとしています。</string>
+    <string name="pair_allow" formatted="false">許可</string>
+    <string name="pair_refuse" formatted="false">拒否</string>
+    <string name="pair_allowed">許可しました: %1$s。まもなくログインします。</string>
+    <string name="pair_refused_here" formatted="false">拒否しました。そのコードはもう使えません。</string>
+    <string name="pair_unknown" formatted="false">そのコードは存在しないか、期限が切れています。別のデバイスで新しいコードを取得してください。</string>
+    <string name="pair_lost" formatted="false">サーバーに接続できません。再試行しています…</string>
+    <string name="pair_other_network" formatted="false">注意: そのデバイスはこのデバイスとは別のネットワークにあります。</string>
+    <string name="pair_ask_only">目の前にある自分のデバイスにコード %1$s が表示されている場合だけ許可してください。誰かから送られてきたコードなら拒否してください。アカウントの乗っ取りの可能性があります。</string>
+    <string name="pair_seen" formatted="false">もう一方のデバイスがコードを読み取りました。そちらで確認してください。</string>
+    <string name="pair_taken" formatted="false">このコードは別のデバイスで開かれています。承認できるのはそのデバイスだけです。</string>
+    <string name="pair_sign_in_again" formatted="false">新しいデバイスを承認するには、このデバイスで再度ログインしてください。</string>
+    <string name="session_desktop" formatted="false">Bridge デスクトップ</string>
+    <string name="session_mobile" formatted="false">Bridge モバイル</string>
+    <string name="session_unknown" formatted="false">不明なアプリ</string>
 </resources>

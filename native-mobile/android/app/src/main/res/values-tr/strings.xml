@@ -59,4 +59,31 @@
     <string name="theme_midnight" formatted="false">Gece Yarısı</string>
     <string name="theme_aurora" formatted="false">Aurora</string>
     <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="second_factor" formatted="false">Bunun için doğrulama uygulamasındaki kod ya da bir yedek kod gerekiyor.</string>
+    <string name="pair_code" formatted="false">Diğer cihazdaki kod</string>
+    <string name="pair_open" formatted="false">Başka bir cihazla giriş yap</string>
+    <string name="pair_help" formatted="false">Oturumunun açık olduğu bir cihazda bunu kamerayla tara ya da kodu Ayarlar › Güvenlik altına yaz. Sonra orada izin ver.</string>
+    <string name="pair_getting" formatted="false">Kod alınıyor…</string>
+    <string name="pair_waiting" formatted="false">Diğer cihazdaki onay bekleniyor.</string>
+    <string name="pair_over" formatted="false">Kodun süresi doldu. Yeni bir kod al.</string>
+    <string name="pair_refused" formatted="false">Diğer cihazda reddedildi.</string>
+    <string name="pair_again" formatted="false">Yeni kod</string>
+    <string name="pair_enter" formatted="false">Yeni bir cihazı bağla</string>
+    <string name="pair_enter_help" formatted="false">Yeni cihazın giriş ekranında “Başka bir cihazla giriş yap”ı seç ve orada görünen kodu buraya yaz.</string>
+    <string name="pair_ask_title" formatted="false">Bu cihaz hesabına girsin mi?</string>
+    <string name="pair_ask">%1$s hesabına giriş yapmak istiyor.</string>
+    <string name="pair_allow" formatted="false">İzin ver</string>
+    <string name="pair_refuse" formatted="false">Reddet</string>
+    <string name="pair_allowed">İzin verildi: %1$s. Birazdan oturumu açılır.</string>
+    <string name="pair_refused_here" formatted="false">Reddedildi; o kod artık geçersiz.</string>
+    <string name="pair_unknown" formatted="false">Böyle bir kod yok ya da süresi dolmuş. Diğer cihazda yeni bir kod al.</string>
+    <string name="pair_lost" formatted="false">Sunucuya ulaşılamıyor. Yeniden deneniyor…</string>
+    <string name="pair_other_network" formatted="false">Dikkat: bu cihaz seninkinden farklı bir ağdan bağlanıyor.</string>
+    <string name="pair_ask_only">Yalnızca %1$s kodunu şu anda önündeki kendi cihazında görüyorsan izin ver. Kodu sana biri gönderdiyse reddet: hesabını ele geçirmeye çalışıyor olabilir.</string>
+    <string name="pair_seen" formatted="false">Diğer cihazın kodu okudu. Onayı orada ver.</string>
+    <string name="pair_taken" formatted="false">Bu kod başka bir cihazda açılmış. Onu yalnızca o cihaz onaylayabilir.</string>
+    <string name="pair_sign_in_again" formatted="false">Yeni cihazları onaylamak için bu cihazda yeniden giriş yap.</string>
+    <string name="session_desktop" formatted="false">Bridge masaüstü</string>
+    <string name="session_mobile" formatted="false">Bridge mobil</string>
+    <string name="session_unknown" formatted="false">Bilinmeyen uygulama</string>
 </resources>

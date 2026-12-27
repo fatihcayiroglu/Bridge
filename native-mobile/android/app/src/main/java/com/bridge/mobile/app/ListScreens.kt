@@ -28,6 +28,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -188,7 +189,7 @@ fun ServerScreen(session: Session, server: ServerRow, open: (Route) -> Unit, bac
 }
 
 @Composable
-fun SettingsScreen(app: BridgeApplication, session: Session, back: () -> Unit) {
+fun SettingsScreen(app: BridgeApplication, session: Session, open: (Route) -> Unit, back: () -> Unit) {
     val look by app.look.collectAsStateWithLifecycle()
     Scaffold(topBar = { Bar(stringResource(R.string.settings), back, session) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -206,7 +207,10 @@ fun SettingsScreen(app: BridgeApplication, session: Session, back: () -> Unit) {
                     Text(stringResource(one.label()), modifier = Modifier.padding(start = 12.dp))
                 }
             }
-            Button(onClick = { app.scope.launch { session.signOut() } }, modifier = Modifier.padding(top = 24.dp)) {
+            OutlinedButton(onClick = { open(Route.LetIn) }, modifier = Modifier.padding(top = 24.dp)) {
+                Text(stringResource(R.string.pair_enter))
+            }
+            Button(onClick = { app.scope.launch { session.signOut() } }, modifier = Modifier.padding(top = 12.dp)) {
                 Text(stringResource(R.string.sign_out))
             }
         }

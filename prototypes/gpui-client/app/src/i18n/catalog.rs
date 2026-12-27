@@ -1980,6 +1980,8 @@ pub enum Msg {
     PhoneWrongCode,
     PhoneCodeExpired,
     PhoneTooLong,
+    PhoneSecondFactor,
+    PhonePairCode,
 }
 
 pub struct Entry {
@@ -1995,7 +1997,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 1965] = [
+pub static CATALOG: [Entry; 1967] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -33298,6 +33300,38 @@ pub static CATALOG: [Entry; 1965] = [
             "Le message dépasse 2000 caractères.",
         ],
     ),
+    e(
+        Msg::PhoneSecondFactor,
+        None,
+        [
+            "Bunun için doğrulama uygulamasındaki kod ya da bir yedek kod gerekiyor.",
+            "This needs a code from your authenticator app, or a backup code.",
+            "Para esto se necesita un código de tu app de autenticación o un código de respaldo.",
+            "Для этого нужен код из приложения-аутентификатора или резервный код.",
+            "これには認証アプリのコードかバックアップコードが必要です。",
+            "인증 앱의 코드나 백업 코드가 필요합니다.",
+            "这需要身份验证器应用中的代码或备用代码。",
+            "Para isso é preciso um código do seu app autenticador ou um código de backup.",
+            "Dafür brauchst du einen Code aus deiner Authenticator-App oder einen Backup-Code.",
+            "Il faut pour cela un code de ton application d’authentification ou un code de secours.",
+        ],
+    ),
+    e(
+        Msg::PhonePairCode,
+        None,
+        [
+            "Diğer cihazdaki kod",
+            "Code on the other device",
+            "Código del otro dispositivo",
+            "Код на другом устройстве",
+            "もう一方のデバイスのコード",
+            "다른 기기의 코드",
+            "另一台设备上的代码",
+            "Código no outro dispositivo",
+            "Code auf dem anderen Gerät",
+            "Code sur l’autre appareil",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -33324,7 +33358,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::PhoneTooLong as usize + 1,
+            Msg::PhonePairCode as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

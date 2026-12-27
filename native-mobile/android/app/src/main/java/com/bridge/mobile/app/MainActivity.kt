@@ -26,6 +26,7 @@ sealed interface Route {
     data class Server(val server: ServerRow) : Route
     data class Talk(val place: Place, val title: String) : Route
     data object Settings : Route
+    data object LetIn : Route
 }
 
 class MainActivity : ComponentActivity() {
@@ -51,6 +52,10 @@ fun BridgeApp(app: BridgeApplication, session: Session) {
         Screen.Starting -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         is Screen.SignIn -> SignInScreen(app.scope, session, s)
         is Screen.Code -> CodeScreen(app.scope, session, s)
+        is Screen.Pair -> {
+            BackHandler { session.stopPairing() }
+            PairScreen(session, s)
+        }
         is Screen.In -> {
             val stack = remember(s.me.id) { mutableStateListOf<Route>() }
             // Back closes what is on top; at the list itself the system leaves the app (S4).
@@ -59,7 +64,8 @@ fun BridgeApp(app: BridgeApplication, session: Session) {
                 null -> HomeScreen(app, session, s.me, open = { stack.add(it) })
                 is Route.Server -> ServerScreen(session, top.server, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
                 is Route.Talk -> TalkScreen(app.scope, session, top.place, top.title, back = { stack.removeAt(stack.lastIndex) })
-                Route.Settings -> SettingsScreen(app, session, back = { stack.removeAt(stack.lastIndex) })
+                Route.Settings -> SettingsScreen(app, session, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
+                Route.LetIn -> LetInScreen(app.scope, session, back = { stack.removeAt(stack.lastIndex) })
             }
         }
     }

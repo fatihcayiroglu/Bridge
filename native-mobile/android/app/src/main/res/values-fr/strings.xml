@@ -59,4 +59,31 @@
     <string name="theme_midnight" formatted="false">Minuit</string>
     <string name="theme_aurora" formatted="false">Aurore</string>
     <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="second_factor" formatted="false">Il faut pour cela un code de ton application d’authentification ou un code de secours.</string>
+    <string name="pair_code" formatted="false">Code sur l’autre appareil</string>
+    <string name="pair_open" formatted="false">Se connecter avec un autre appareil</string>
+    <string name="pair_help" formatted="false">Sur un appareil où vous êtes connecté, scannez ceci avec l’appareil photo ou saisissez le code dans Paramètres › Sécurité. Autorisez ensuite la connexion.</string>
+    <string name="pair_getting" formatted="false">Obtention d’un code…</string>
+    <string name="pair_waiting" formatted="false">En attente de l’autre appareil.</string>
+    <string name="pair_over" formatted="false">Le code a expiré. Demandez-en un nouveau.</string>
+    <string name="pair_refused" formatted="false">Refusé sur l’autre appareil.</string>
+    <string name="pair_again" formatted="false">Nouveau code</string>
+    <string name="pair_enter" formatted="false">Connecter un nouvel appareil</string>
+    <string name="pair_enter_help" formatted="false">Sur l’écran de connexion du nouvel appareil, choisissez « Se connecter avec un autre appareil » et saisissez ici le code affiché.</string>
+    <string name="pair_ask_title" formatted="false">Autoriser cet appareil à accéder à votre compte ?</string>
+    <string name="pair_ask">%1$s souhaite se connecter à votre compte.</string>
+    <string name="pair_allow" formatted="false">Autoriser</string>
+    <string name="pair_refuse" formatted="false">Refuser</string>
+    <string name="pair_allowed">Autorisé : %1$s. La connexion se fera dans un instant.</string>
+    <string name="pair_refused_here" formatted="false">Refusé ; ce code n’est plus valable.</string>
+    <string name="pair_unknown" formatted="false">Ce code n’existe pas ou a expiré. Demandez-en un nouveau sur l’autre appareil.</string>
+    <string name="pair_lost" formatted="false">Pas de connexion au serveur. Nouvel essai…</string>
+    <string name="pair_other_network" formatted="false">Attention : cet appareil est sur un autre réseau que celui-ci.</string>
+    <string name="pair_ask_only">N’autorisez que si vous voyez le code %1$s sur votre propre appareil, devant vous. Si quelqu’un vous a envoyé ce code, refusez : on tente peut-être de prendre le contrôle de votre compte.</string>
+    <string name="pair_seen" formatted="false">Votre autre appareil a lu le code. Confirmez sur celui-ci.</string>
+    <string name="pair_taken" formatted="false">Ce code est déjà ouvert sur un autre appareil. Seul cet appareil peut le valider.</string>
+    <string name="pair_sign_in_again" formatted="false">Reconnectez-vous sur cet appareil pour valider de nouveaux appareils.</string>
+    <string name="session_desktop" formatted="false">Bridge pour ordinateur</string>
+    <string name="session_mobile" formatted="false">Bridge mobile</string>
+    <string name="session_unknown" formatted="false">Application inconnue</string>
 </resources>

@@ -35,6 +35,9 @@ pub enum Trouble {
     /// sent unencrypted instead.
     #[error("encrypted; the keys are not here")]
     Sealed,
+    /// This needs a code of the authenticator app (or a backup code), not the password.
+    #[error("a code of the authenticator app is needed")]
+    SecondFactor,
     #[error("refused: {code}")]
     Refused { code: String },
     #[error("the server answered something else")]
@@ -59,6 +62,28 @@ impl Trouble {
             ApiError::Http { status: 403, body } if body.contains("EMAIL_NOT_VERIFIED") => {
                 Trouble::Unverified
             }
+            other => other.into(),
+        }
+    }
+
+    /// Of proving that this is still the person (`/step-up`), where a refusal means what was typed.
+    pub(crate) fn proving(e: &ApiError) -> Self {
+        match e {
+            ApiError::Http { status: 400, body } if body.contains("STEP_UP_PROOF_INVALID") => {
+                Trouble::WrongPassword
+            }
+            ApiError::Http { status: 400, body }
+                if body.contains("STEP_UP_SECOND_FACTOR_REQUIRED") =>
+            {
+                Trouble::SecondFactor
+            }
+            ApiError::Http { status: 400, body } if body.contains("STEP_UP_NO_PASSWORD") => {
+                Trouble::Refused {
+                    code: "STEP_UP_NO_PASSWORD".into(),
+                }
+            }
+            // Refused before it was sent: empty, or longer than any password can be.
+            ApiError::ExportInvalid(_) => Trouble::WrongPassword,
             other => other.into(),
         }
     }

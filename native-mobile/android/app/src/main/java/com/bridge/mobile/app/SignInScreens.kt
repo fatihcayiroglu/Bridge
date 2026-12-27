@@ -115,6 +115,9 @@ fun SignInScreen(scope: CoroutineScope, session: Session, screen: Screen.SignIn)
         Button(onClick = { go() }, enabled = !screen.busy, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(if (screen.busy) R.string.loading else R.string.sign_in))
         }
+        TextButton(onClick = { session.pairWithAnother(address) }, enabled = !screen.busy, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.pair_open))
+        }
     }
 }
 

@@ -6,6 +6,9 @@ import com.bridge.core.ChannelSection
 import com.bridge.core.DirectRow
 import com.bridge.core.Entered
 import com.bridge.core.Link
+import com.bridge.core.PairAsk
+import com.bridge.core.PairOffer
+import com.bridge.core.Paired
 import com.bridge.core.Person
 import com.bridge.core.Place
 import com.bridge.core.ServerRow
@@ -14,7 +17,9 @@ import com.bridge.core.Vault
 import com.bridge.core.Watcher
 import com.bridge.core.serverAddress
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,6 +37,26 @@ sealed interface Screen {
     data class SignIn(val address: String, val problem: Shown? = null, val busy: Boolean = false) : Screen
     data class Code(val problem: Shown? = null, val busy: Boolean = false) : Screen
     data class In(val me: Person) : Screen
+    /** This device asks to be let in by another one: the code, and where it stands. */
+    data class Pair(
+        val address: String,
+        val offer: PairOffer? = null,
+        val read: Boolean = false,
+        val ended: Paired? = null,
+        val problem: Shown? = null,
+    ) : Screen
+}
+
+/** Letting another device in from this one: the code typed, what the server says asks, and what came of it. */
+data class LetIn(
+    val ask: PairAsk? = null,
+    val secondFactor: Boolean = false,
+    val busy: Boolean = false,
+    val problem: Shown? = null,
+    /** The device that was let in or refused, by the words the screens have for it. */
+    val done: Done? = null,
+) {
+    enum class Done { Allowed, Refused }
 }
 
 /** A stable name of a conversation, for maps and lists. */
@@ -165,6 +190,99 @@ class Session(
             } else {
                 Screen.Code(shown)
             }
+        }
+    }
+
+    private var pairing: Job? = null
+
+    /** Shows a code for this device on the server typed in the sign-in form, and waits for another device to allow it. */
+    fun pairWithAnother(typed: String) {
+        val address = try {
+            serverAddress(typed)
+        } catch (e: Throwable) {
+            _screen.value = Screen.SignIn(typed, addressProblem(typed, e))
+            return
+        }
+        pairing?.cancel()
+        _screen.value = Screen.Pair(typed)
+        pairing = scope.launch {
+            try {
+                val bridge = open(address)
+                var offer = bridge.pairBegin()
+                _screen.value = Screen.Pair(typed, offer)
+                while (true) {
+                    delay(2_000)
+                    when (val now = bridge.pairWait()) {
+                        is Paired.Waiting -> _screen.value = Screen.Pair(typed, offer, read = now.read)
+                        is Paired.In -> {
+                            kept.write(address)
+                            entered(now.me)
+                            return@launch
+                        }
+                        else -> {
+                            _screen.value = Screen.Pair(typed, offer, ended = now)
+                            return@launch
+                        }
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                _screen.value = Screen.Pair(typed, problem = e.shown())
+            }
+        }
+    }
+
+    /** Gives the code up and goes back to the sign-in form. */
+    fun stopPairing() {
+        pairing?.cancel()
+        pairing = null
+        val bridge = bridge
+        if (bridge != null) scope.launch { runCatching { bridge.pairCancel() } }
+        backToSignIn()
+    }
+
+    private val _letIn = MutableStateFlow(LetIn())
+    val letIn: StateFlow<LetIn> = _letIn.asStateFlow()
+
+    fun letInAgain() {
+        _letIn.value = LetIn()
+    }
+
+    /** Looks up the code of another device (typed, or the link its squares hold). */
+    suspend fun pairLook(code: String) {
+        val bridge = bridge ?: return
+        _letIn.value = LetIn(busy = true)
+        _letIn.value = try {
+            LetIn(ask = bridge.pairLook(code))
+        } catch (e: Throwable) {
+            LetIn(problem = e.shown())
+        }
+    }
+
+    /** Lets the device that was looked at in; the password again, or with two-factor sign-in a code of the app. */
+    suspend fun pairAllow(password: String, second: String?) {
+        val bridge = bridge ?: return
+        val now = _letIn.value
+        val ask = now.ask ?: return
+        _letIn.value = now.copy(busy = true, problem = null)
+        _letIn.value = try {
+            bridge.pairAllow(ask.code, password, second)
+            LetIn(ask = ask, done = LetIn.Done.Allowed)
+        } catch (e: Throwable) {
+            val shown = e.shown()
+            now.copy(busy = false, problem = shown, secondFactor = now.secondFactor || shown.problem == Problem.SecondFactor)
+        }
+    }
+
+    suspend fun pairRefuse() {
+        val bridge = bridge ?: return
+        val ask = _letIn.value.ask ?: return
+        _letIn.value = try {
+            bridge.pairRefuse(ask.code)
+            LetIn(ask = ask, done = LetIn.Done.Refused)
+        } catch (e: Throwable) {
+            _letIn.value.copy(problem = e.shown())
         }
     }
 

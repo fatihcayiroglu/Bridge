@@ -59,4 +59,31 @@
     <string name="theme_midnight" formatted="false">Полночь</string>
     <string name="theme_aurora" formatted="false">Аврора</string>
     <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="second_factor" formatted="false">Для этого нужен код из приложения-аутентификатора или резервный код.</string>
+    <string name="pair_code" formatted="false">Код на другом устройстве</string>
+    <string name="pair_open" formatted="false">Войти с помощью другого устройства</string>
+    <string name="pair_help" formatted="false">На устройстве, где вы уже вошли, отсканируйте это камерой или введите код в разделе «Настройки › Безопасность». Затем подтвердите вход там.</string>
+    <string name="pair_getting" formatted="false">Получаем код…</string>
+    <string name="pair_waiting" formatted="false">Ждём подтверждения на другом устройстве.</string>
+    <string name="pair_over" formatted="false">Срок действия кода истёк. Получите новый.</string>
+    <string name="pair_refused" formatted="false">На другом устройстве вход отклонён.</string>
+    <string name="pair_again" formatted="false">Новый код</string>
+    <string name="pair_enter" formatted="false">Подключить новое устройство</string>
+    <string name="pair_enter_help" formatted="false">На экране входа нового устройства выберите «Войти с помощью другого устройства» и введите здесь показанный код.</string>
+    <string name="pair_ask_title" formatted="false">Впустить это устройство в ваш аккаунт?</string>
+    <string name="pair_ask">%1$s запрашивает вход в ваш аккаунт.</string>
+    <string name="pair_allow" formatted="false">Разрешить</string>
+    <string name="pair_refuse" formatted="false">Отклонить</string>
+    <string name="pair_allowed">Разрешено: %1$s. Вход будет выполнен через мгновение.</string>
+    <string name="pair_refused_here" formatted="false">Отклонено; этот код больше не действует.</string>
+    <string name="pair_unknown" formatted="false">Такого кода нет, или срок его действия истёк. Получите новый на другом устройстве.</string>
+    <string name="pair_lost" formatted="false">Нет связи с сервером. Повторяем попытку…</string>
+    <string name="pair_other_network" formatted="false">Внимание: то устройство находится в другой сети, чем это.</string>
+    <string name="pair_ask_only">Разрешайте, только если видите код %1$s на своём устройстве перед собой. Если код вам кто-то прислал, откажите: возможно, у вас пытаются украсть аккаунт.</string>
+    <string name="pair_seen" formatted="false">Другое устройство прочитало код. Подтвердите вход там.</string>
+    <string name="pair_taken" formatted="false">Этот код уже открыт на другом устройстве. Подтвердить его может только оно.</string>
+    <string name="pair_sign_in_again" formatted="false">Войдите на этом устройстве ещё раз, чтобы подтверждать новые устройства.</string>
+    <string name="session_desktop" formatted="false">Bridge для компьютера</string>
+    <string name="session_mobile" formatted="false">Bridge для телефона</string>
+    <string name="session_unknown" formatted="false">Неизвестное приложение</string>
 </resources>

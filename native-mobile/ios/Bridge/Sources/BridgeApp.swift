@@ -79,6 +79,8 @@ private struct Root: View {
                 CodeView(problem: problem, busy: busy)
             case .inside(let me):
                 HomeView(me: me, look: $look)
+            case .pair(let address, let offer, let read, let ended, let problem):
+                PairView(address: address, offer: offer, read: read, ended: ended, problem: problem)
             }
         }
         .environment(\.palette, palette)

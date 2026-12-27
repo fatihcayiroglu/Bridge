@@ -67,6 +67,9 @@ struct SignInView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(busy)
+                Button(String(localized: "pair_open")) { session.pairWithAnother(typed: address) }
+                    .frame(maxWidth: .infinity)
+                    .disabled(busy)
             }
             .textFieldStyle(.roundedBorder)
             .disabled(busy)

@@ -30,11 +30,27 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(Problem(Trouble.Refused(code: String(repeating: "X", count: 500))), .refused(code: String(repeating: "X", count: 64)))
         XCTAssertEqual(Problem(NSError(domain: "stack and secrets", code: 1)), .unexpected)
         XCTAssertEqual(Problem.address("http://bridge.example", Trouble.BadAddress), .addressPlain)
+        XCTAssertEqual(Problem(Trouble.SecondFactor), .secondFactor)
+        XCTAssertEqual(Problem.refused(code: "PAIRING_TAKEN").pairText, String(localized: "pair_taken"))
+    }
+
+    func testACodeForAnotherDeviceNeedsAServerFirst() async {
+        let session = Session(vault: MemoryVault(), defaults: defaults())
+        session.pairWithAnother(typed: "http://bridge.example")
+        XCTAssertEqual(session.screen, .signIn(address: "http://bridge.example", problem: .addressPlain, busy: false))
+        // Signed in nowhere: nothing to let in with.
+        await session.pairLook("BCDF-GHJK")
+        XCTAssertEqual(session.letIn, LetIn())
+    }
+
+    func testAClientIsCalledAsOnTheDesktop() {
+        XCTAssertEqual(PairAsk(code: "X", app: "Chrome", system: "Android", otherNetwork: false).client, "Chrome · Android")
+        XCTAssertEqual(PairAsk(code: "X", app: "unknown", system: "", otherNetwork: false).client, String(localized: "session_unknown"))
     }
 
     func testEveryProblemHasWords() {
         let all: [Problem] = [.badAddress, .addressPlain, .offline, .wrongPassword, .wrongCode, .codeExpired, .unverified,
-                              .wait(seconds: 5), .signedOut, .vaultClosed, .notAllowed, .gone, .tooLong, .sealed,
+                              .wait(seconds: 5), .signedOut, .vaultClosed, .notAllowed, .gone, .tooLong, .sealed, .secondFactor,
                               .refused(code: "X"), .unexpected, .missing]
         for p in all {
             XCTAssertFalse(p.text.isEmpty)

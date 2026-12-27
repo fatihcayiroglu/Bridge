@@ -132,7 +132,9 @@ jobs:
         run: |
           cargo clippy --locked -p bridge-mobile --tests --examples -- -D warnings
           cargo test --locked -p bridge-mobile
-          cargo test --locked -p bridge-mobile --test live_server -- --test-threads=1
+          # Proving the password again and the second step share the server's limit of five tries in five minutes
+          # per address (kept as in production): letting a device in by its code runs against the iOS job's server.
+          cargo test --locked -p bridge-mobile --test live_server -- --test-threads=1 --skip a_phone_lets_another_in
       - name: A fresh account with a server and a channel
         working-directory: rust
         run: cargo run -q --locked -p bridge-mobile --example dev_account | tee -a "$GITHUB_ENV" | sed 's/PASSWORD=.*/PASSWORD=***/'
@@ -186,16 +188,17 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
+      # PostgreSQL is started here and not by launchd: under `brew services` it went away in the middle of a run twice
+      # (runs 52148205504, 52151415076: "Connection terminated due to connection timeout"), with nothing in this log.
       - name: PostgreSQL, Redis and XcodeGen
         run: |
           brew install postgresql@16 redis xcodegen
-          brew services start postgresql@16
-          brew services start redis
+          redis-server --daemonize yes
           pg=/opt/homebrew/opt/postgresql@16/bin
-          for i in $(seq 1 30); do "$pg/pg_isready" -q && break; sleep 2; done
-          "$pg/createuser" -s bridge
-          "$pg/psql" -d postgres -c "ALTER USER bridge PASSWORD 'test_password'"
-          "$pg/createdb" -O bridge bridge_test
+          "$pg/initdb" -D "$RUNNER_TEMP/pg" -U postgres --auth=trust -E UTF8 >/dev/null
+          "$pg/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -o "-p 5432 -k $RUNNER_TEMP" -w start
+          "$pg/psql" -h 127.0.0.1 -U postgres -d postgres -c "CREATE ROLE bridge LOGIN SUPERUSER PASSWORD 'test_password'"
+          "$pg/createdb" -h 127.0.0.1 -U postgres -O bridge bridge_test
       - name: Rust toolchain and the iPhone targets
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal \
@@ -223,6 +226,9 @@ jobs:
           cat e2e-server.log; exit 1
       - name: Core for iPhone and the simulator, and its Swift bindings
         run: native-mobile/scripts/ios-core.sh debug
+      - name: Shared core against this server (letting a phone in by its code)
+        working-directory: rust
+        run: cargo test --locked -p bridge-mobile --test live_server -- --test-threads=1 a_phone_lets_another_in_by_its_code --exact
       - name: A fresh account with a server and a channel
         working-directory: rust
         run: |
@@ -233,8 +239,10 @@ jobs:
       - name: Xcode project
         working-directory: native-mobile/ios
         run: xcodegen generate
-      - name: The server still answers
-        run: curl -fsS --max-time 5 "$BRIDGE_DEV_URL/api/health"
+      - name: The server and its database still answer
+        run: |
+          /opt/homebrew/opt/postgresql@16/bin/pg_isready -h 127.0.0.1 -p 5432
+          curl -fsS --max-time 5 "$BRIDGE_DEV_URL/api/health"
       - name: Build and test on a simulator (ad hoc signed, so the Keychain works)
         working-directory: native-mobile/ios
         env:
@@ -262,11 +270,13 @@ jobs:
           s = json.load(open("summary.json"))
           assert s["failedTests"] == 0, s
           assert s["skippedTests"] == 0, "a Swift test was skipped"
-          assert s["passedTests"] >= 7, s
+          assert s["passedTests"] >= 10, s
           PY
-      - name: The test server's log
+      - name: The test server's and the database's logs
         if: always()
-        run: tail -n 150 e2e-server.log || true
+        run: |
+          tail -n 150 e2e-server.log || true
+          tail -n 80 "$RUNNER_TEMP/pg.log" || true
       - uses: actions/upload-artifact@v7
         if: always()
         with:

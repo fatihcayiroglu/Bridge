@@ -30,7 +30,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 |---|---|---|---|
 | A1 | Sign in, second step (code, recovery code), sign up, forgotten password | built³ | built³ |
 | A2 | Passkeys: sign in, add, remove | none | none |
-| A3 | Stay signed in, several accounts, sign out here and everywhere, devices and pairing by QR | none | none |
+| A3 | Stay signed in, several accounts, sign out here and everywhere, devices and pairing by QR | built⁷ | built⁷ |
 | A4 | Servers, categories, channels, unread | built⁴ | built⁴ |
 | A5 | Messages: read, older ones, write, edit, delete, reply, react, attachments, voice messages, stickers | built⁵ | built⁵ |
 | A6 | Direct messages with end-to-end encryption, group messages, requests, blocked people | none | none |
@@ -52,6 +52,9 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 3. Sign-in and the second step with an app's or a recovery code; sign-up and a forgotten password are not there.
 4. Servers, categories as headings, channels; unread only for direct messages.
 5. Read, older pages, write, reply, edit, delete, react, copy, send again or discard what failed; attachments are named, not opened or sent; no voice messages or stickers.
+7. Staying signed in, signing out here; signing in with another device both ways (this phone shows a code as squares and
+   letters, or lets another in by its typed code after the password or an app's code). Reading the squares with the camera,
+   several accounts, signing out everywhere and the list of devices are not there.
 6. Five themes from `theme.rs`, ten languages from `i18n/catalog.rs`, the system's text size, screen-reader labels and live problems; no density or reduced-motion setting.
 
 CI (`.github/workflows/native-mobile.yml`) builds both apps and runs their session tests against a real server, on an emulator image's

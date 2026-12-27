@@ -59,4 +59,31 @@
     <string name="theme_midnight" formatted="false">Mitternacht</string>
     <string name="theme_aurora" formatted="false">Aurora</string>
     <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="second_factor" formatted="false">Dafür brauchst du einen Code aus deiner Authenticator-App oder einen Backup-Code.</string>
+    <string name="pair_code" formatted="false">Code auf dem anderen Gerät</string>
+    <string name="pair_open" formatted="false">Mit einem anderen Gerät anmelden</string>
+    <string name="pair_help" formatted="false">Scanne dies auf einem Gerät, auf dem du angemeldet bist, mit der Kamera oder gib den Code unter Einstellungen › Sicherheit ein. Erlaube es dann dort.</string>
+    <string name="pair_getting" formatted="false">Code wird geholt …</string>
+    <string name="pair_waiting" formatted="false">Warten auf das andere Gerät.</string>
+    <string name="pair_over" formatted="false">Der Code ist abgelaufen. Hol dir einen neuen.</string>
+    <string name="pair_refused" formatted="false">Auf dem anderen Gerät abgelehnt.</string>
+    <string name="pair_again" formatted="false">Neuer Code</string>
+    <string name="pair_enter" formatted="false">Neues Gerät verbinden</string>
+    <string name="pair_enter_help" formatted="false">Wähle auf der Anmeldeseite des neuen Geräts „Mit einem anderen Gerät anmelden“ und gib den angezeigten Code hier ein.</string>
+    <string name="pair_ask_title" formatted="false">Dieses Gerät in dein Konto lassen?</string>
+    <string name="pair_ask">%1$s möchte sich in deinem Konto anmelden.</string>
+    <string name="pair_allow" formatted="false">Erlauben</string>
+    <string name="pair_refuse" formatted="false">Ablehnen</string>
+    <string name="pair_allowed">Erlaubt: %1$s. Es wird gleich angemeldet.</string>
+    <string name="pair_refused_here" formatted="false">Abgelehnt; der Code gilt nicht mehr.</string>
+    <string name="pair_unknown" formatted="false">Diesen Code gibt es nicht oder er ist abgelaufen. Hol dir auf dem anderen Gerät einen neuen.</string>
+    <string name="pair_lost" formatted="false">Keine Verbindung zum Server. Neuer Versuch…</string>
+    <string name="pair_other_network" formatted="false">Achtung: Das Gerät ist in einem anderen Netzwerk als dieses hier.</string>
+    <string name="pair_ask_only">Erlaube es nur, wenn du den Code %1$s auf deinem eigenen Gerät vor dir siehst. Hat dir jemand den Code geschickt, lehne ab: Vielleicht will jemand dein Konto übernehmen.</string>
+    <string name="pair_seen" formatted="false">Dein anderes Gerät hat den Code gelesen. Bestätige dort.</string>
+    <string name="pair_taken" formatted="false">Dieser Code ist bereits auf einem anderen Gerät geöffnet. Nur dieses Gerät kann ihn bestätigen.</string>
+    <string name="pair_sign_in_again" formatted="false">Melde dich auf diesem Gerät erneut an, um neue Geräte zu bestätigen.</string>
+    <string name="session_desktop" formatted="false">Bridge Desktop</string>
+    <string name="session_mobile" formatted="false">Bridge Mobil</string>
+    <string name="session_unknown" formatted="false">Unbekannte App</string>
 </resources>

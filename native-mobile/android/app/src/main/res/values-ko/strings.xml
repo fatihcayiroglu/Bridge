@@ -59,4 +59,31 @@
     <string name="theme_midnight" formatted="false">미드나이트</string>
     <string name="theme_aurora" formatted="false">오로라</string>
     <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="second_factor" formatted="false">인증 앱의 코드나 백업 코드가 필요합니다.</string>
+    <string name="pair_code" formatted="false">다른 기기의 코드</string>
+    <string name="pair_open" formatted="false">다른 기기로 로그인</string>
+    <string name="pair_help" formatted="false">로그인되어 있는 기기의 카메라로 스캔하거나 설정 › 보안에 코드를 입력하세요. 그런 다음 그곳에서 허용하세요.</string>
+    <string name="pair_getting" formatted="false">코드를 받는 중…</string>
+    <string name="pair_waiting" formatted="false">다른 기기의 허용을 기다리는 중입니다.</string>
+    <string name="pair_over" formatted="false">코드가 만료되었습니다. 새 코드를 받으세요.</string>
+    <string name="pair_refused" formatted="false">다른 기기에서 거부했습니다.</string>
+    <string name="pair_again" formatted="false">새 코드</string>
+    <string name="pair_enter" formatted="false">새 기기 연결</string>
+    <string name="pair_enter_help" formatted="false">새 기기의 로그인 화면에서 ‘다른 기기로 로그인’을 선택하고 표시된 코드를 여기에 입력하세요.</string>
+    <string name="pair_ask_title" formatted="false">이 기기의 로그인을 허용할까요?</string>
+    <string name="pair_ask">%1$s에서 내 계정에 로그인하려고 합니다.</string>
+    <string name="pair_allow" formatted="false">허용</string>
+    <string name="pair_refuse" formatted="false">거부</string>
+    <string name="pair_allowed">허용했습니다: %1$s. 곧 로그인됩니다.</string>
+    <string name="pair_refused_here" formatted="false">거부했습니다. 그 코드는 더 이상 쓸 수 없습니다.</string>
+    <string name="pair_unknown" formatted="false">코드가 없거나 만료되었습니다. 다른 기기에서 새 코드를 받으세요.</string>
+    <string name="pair_lost" formatted="false">서버에 연결할 수 없습니다. 다시 시도하는 중…</string>
+    <string name="pair_other_network" formatted="false">주의: 그 기기는 이 기기와 다른 네트워크에 있습니다.</string>
+    <string name="pair_ask_only">바로 앞에 있는 내 기기에 코드 %1$s가 보일 때만 허용하세요. 누군가 코드를 보내왔다면 거부하세요. 계정을 빼앗으려는 시도일 수 있습니다.</string>
+    <string name="pair_seen" formatted="false">다른 기기에서 코드를 읽었습니다. 그 기기에서 확인하세요.</string>
+    <string name="pair_taken" formatted="false">이 코드는 이미 다른 기기에서 열려 있습니다. 그 기기에서만 승인할 수 있습니다.</string>
+    <string name="pair_sign_in_again" formatted="false">새 기기를 승인하려면 이 기기에서 다시 로그인하세요.</string>
+    <string name="session_desktop" formatted="false">Bridge 데스크톱</string>
+    <string name="session_mobile" formatted="false">Bridge 모바일</string>
+    <string name="session_unknown" formatted="false">알 수 없는 앱</string>
 </resources>

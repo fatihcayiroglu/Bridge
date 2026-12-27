@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use bridge_mobile::{
-    Bridge, Changed, Delivery, Entered, Link, Place, Trouble, Vault, VaultError, Watcher,
+    Bridge, Changed, Delivery, Entered, Link, Paired, Place, Trouble, Vault, VaultError, Watcher,
 };
 use bridge_net::{Api, Proof, Realtime, random_id};
 use tokio::sync::mpsc;
@@ -422,4 +422,90 @@ async fn a_second_step_with_the_code_of_an_app() {
     assert!(keys.only().is_some(), "kept only now");
     bridge.sign_out().await.unwrap();
     assert_eq!(keys.only(), None);
+}
+
+/// One phone lets another into the account by its code (`/api/pair`): wrong password refused,
+/// the session handed to the new phone is its own, codes refused, cancelled and run out.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phone_lets_another_in_by_its_code() {
+    let base = base();
+    let owner = person(&base, "pair").await;
+
+    // The phone where the person is signed in.
+    let old_keys = Arc::new(Keys::default());
+    let (old, _told) = phone(&base, &old_keys);
+    let Entered::In { .. } = old
+        .sign_in(owner.name.clone(), owner.password.clone())
+        .await
+        .unwrap()
+    else {
+        panic!("no second step on this account")
+    };
+
+    // The new phone shows a code.
+    let new_keys = Arc::new(Keys::default());
+    let (new, _told_new) = phone(&base, &new_keys);
+    let offer = new.pair_begin().await.unwrap();
+    assert_eq!(offer.code.len(), 9, "{}", offer.code);
+    assert!(offer.rows.len() >= 21 && offer.rows.iter().all(|r| r.len() == offer.rows.len()));
+    assert!(
+        offer
+            .rows
+            .iter()
+            .all(|r| r.chars().all(|c| c == '0' || c == '1'))
+    );
+    assert!(matches!(
+        new.pair_wait().await.unwrap(),
+        Paired::Waiting { read: false, .. }
+    ));
+
+    // Not a code at all, and a code nobody shows.
+    assert_eq!(old.pair_look("12".into()).await, Err(Trouble::WrongCode));
+    assert_eq!(old.pair_look("BCDF-GHJK".into()).await, Err(Trouble::Gone));
+
+    let typed = offer.code.to_lowercase().replace('-', " ");
+    let ask = old.pair_look(typed.clone()).await.unwrap();
+    assert_eq!(ask.code, offer.code);
+    assert!(!ask.other_network, "the same machine");
+    assert!(matches!(
+        new.pair_wait().await.unwrap(),
+        Paired::Waiting { read: true, .. }
+    ));
+    assert_eq!(
+        old.pair_allow(typed.clone(), "not-the-password".into(), None)
+            .await,
+        Err(Trouble::WrongPassword)
+    );
+    assert_eq!(new_keys.only(), None, "nothing handed over yet");
+    old.pair_allow(typed, owner.password.clone(), None)
+        .await
+        .unwrap();
+    let Paired::In { me } = new.pair_wait().await.unwrap() else {
+        panic!("let in")
+    };
+    assert_eq!(me.id, owner.id);
+    let theirs = new_keys
+        .only()
+        .expect("the new phone keeps its own sign-in");
+    assert_ne!(
+        Some(theirs.clone()),
+        old_keys.only(),
+        "no token went from one to the other"
+    );
+    assert_eq!(new.me().map(|p| p.id), Some(owner.id.clone()));
+    // Used once.
+    assert_eq!(new.pair_wait().await, Err(Trouble::Gone));
+
+    // A code that is refused, and one that is cancelled.
+    let third = phone(&base, &Arc::new(Keys::default())).0;
+    let offer = third.pair_begin().await.unwrap();
+    old.pair_look(offer.code.clone()).await.unwrap();
+    old.pair_refuse(offer.code.clone()).await.unwrap();
+    assert_eq!(third.pair_wait().await, Ok(Paired::Refused));
+    let offer = third.pair_begin().await.unwrap();
+    third.pair_cancel().await.unwrap();
+    assert_eq!(old.pair_look(offer.code).await, Err(Trouble::Gone));
+
+    new.sign_out().await.unwrap();
+    old.sign_out().await.unwrap();
 }
