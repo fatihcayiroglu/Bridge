@@ -72,7 +72,7 @@
 "pair_ask" = "%1$@ wants to sign in to your account.";
 "pair_allow" = "Allow";
 "pair_refuse" = "Refuse";
-"pair_allowed" = "Allowed: %1$@. It will be signed in in a moment.";
+"pair_allowed" = "Allowed: %1$@. It will be signed in shortly.";
 "pair_refused_here" = "Refused; that code is worth nothing now.";
 "pair_unknown" = "There is no such code, or it has expired. Get a new one on the other device.";
 "pair_lost" = "No connection to the server. Trying again…";

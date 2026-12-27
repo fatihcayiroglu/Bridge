@@ -3143,7 +3143,7 @@ const translations: Record<string, string> = {
   "pair_ask_only": "Allow it only if you see the code {code} on your own device in front of you. If somebody sent you the code, refuse: they may be trying to take over your account.",
   "pair_allow": "Allow",
   "pair_refuse": "Refuse",
-  "pair_allowed": "Allowed: {client}. It will be signed in in a moment.",
+  "pair_allowed": "Allowed: {client}. It will be signed in shortly.",
   "pair_refused_here": "Refused; that code is worth nothing now.",
   "pair_unknown": "There is no such code, or it has expired. Get a new one on the other device.",
   "pair_failed": "The device could not be connected. Try again.",

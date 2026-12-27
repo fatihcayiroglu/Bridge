@@ -30793,7 +30793,7 @@ pub static CATALOG: [Entry; 1967] = [
         Some("pair_allowed"),
         [
             "İzin verildi: {client}. Birazdan oturumu açılır.",
-            "Allowed: {client}. It will be signed in in a moment.",
+            "Allowed: {client}. It will be signed in shortly.",
             "Permitido: {client}. Iniciará sesión en un momento.",
             "Разрешено: {client}. Вход будет выполнен через мгновение.",
             "許可しました: {client}。まもなくログインします。",

@@ -74,7 +74,7 @@
     <string name="pair_ask">%1$s wants to sign in to your account.</string>
     <string name="pair_allow" formatted="false">Allow</string>
     <string name="pair_refuse" formatted="false">Refuse</string>
-    <string name="pair_allowed">Allowed: %1$s. It will be signed in in a moment.</string>
+    <string name="pair_allowed">Allowed: %1$s. It will be signed in shortly.</string>
     <string name="pair_refused_here" formatted="false">Refused; that code is worth nothing now.</string>
     <string name="pair_unknown" formatted="false">There is no such code, or it has expired. Get a new one on the other device.</string>
     <string name="pair_lost" formatted="false">No connection to the server. Trying again…</string>

@@ -43,6 +43,27 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(session.letIn, LetIn())
     }
 
+    func testRefusalsOfLettingInHaveWordsOfTheirOwn() async {
+        let own: [Problem] = [.gone, .offline, .refused(code: "PAIRING_TAKEN"), .refused(code: "PAIRING_SIGN_IN_AGAIN")]
+        let texts = own.map(\.pairText)
+        XCTAssertEqual(Set(texts).count, own.count, "each refusal says something different")
+        for (p, t) in zip(own, texts) {
+            XCTAssertFalse(t.isEmpty)
+            XCTAssertFalse(t.hasPrefix("pair_"), "a key, not words: \(t)")
+            XCTAssertNotEqual(t, p.text, "\(p) has the words of letting in, not the general ones")
+        }
+        // Anything else the server refuses with is said as everywhere else in the app.
+        XCTAssertEqual(Problem.refused(code: "SOMETHING_ELSE").pairText, Problem.refused(code: "SOMETHING_ELSE").text)
+        XCTAssertEqual(Problem.wrongPassword.pairText, Problem.wrongPassword.text)
+        // Without a device that was looked at, neither allowing nor refusing does anything.
+        let session = Session(vault: MemoryVault(), defaults: defaults())
+        await session.pairAllow(password: "pw", second: nil)
+        await session.pairRefuse()
+        XCTAssertEqual(session.letIn, LetIn())
+        session.stopPairing()
+        XCTAssertEqual(session.screen, .signIn(address: "", problem: nil, busy: false))
+    }
+
     func testAClientIsCalledAsOnTheDesktop() {
         XCTAssertEqual(PairAsk(code: "X", app: "Chrome", system: "Android", otherNetwork: false).client, "Chrome · Android")
         XCTAssertEqual(PairAsk(code: "X", app: "unknown", system: "", otherNetwork: false).client, String(localized: "session_unknown"))
