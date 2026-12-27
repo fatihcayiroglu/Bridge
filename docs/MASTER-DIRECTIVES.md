@@ -5576,3 +5576,64 @@ In Turkish, as it was given.
 > * Verify consistency across themes, layout options, content density options and supported screen sizes.
 >
 > Preserve the existing design and keyboard accessibility. Fix only confirmed issues, run targeted regression tests and continue with the remaining approved P7–P10 requirements without waiting for approval.
+
+## 45. Language and Theme on the sign-in screen (2026-12-27)
+
+> Fix the login screen’s Language and Theme dropdowns. Currently, only the dropdown arrows are visible, while the selected values are missing. Ensure both controls display their current selections correctly across supported languages, themes and screen sizes, including mobile. Preserve the existing design and accessibility. Run targeted regression tests, commit the fix and continue with the remaining P7–P10 requirements.
+
+## 46. Native mobile clients: Kotlin/Compose and Swift/SwiftUI (2026-12-27)
+
+> The owner explicitly approves starting Bridge's native mobile migration now. Do not defer it until after P7–P10.
+> Mandatory target architecture
+>
+> * Android: Kotlin + Jetpack Compose.
+> * iOS: Swift + SwiftUI.
+> * Shared Rust core with secure native bindings.
+> * Desktop: preserve Rust + GPUI.
+> * Web: preserve TypeScript + Svelte.
+> * Server: preserve the existing architecture.
+>
+> Implementation
+>
+> * Inspect existing Capacitor clients and inventory every implemented mobile capability.
+> * Create fully functional native Android and iOS clients.
+> * Reuse existing Rust components for encryption, networking, offline storage, synchronization and game logic where appropriate.
+> * Implement full feature parity, including messaging, voice, video, screen sharing, notifications, authentication, passkeys, Marketplace, games and Bridge World where supported.
+> * Preserve the existing Bridge visual identity, all ten languages, themes and accessibility.
+> * Verify account security, data migration, permissions, battery consumption, memory usage and performance.
+>
+> Do not delete the existing Capacitor clients until native replacements pass functional parity and real-device acceptance. Do not introduce placeholders or claim untested functionality is complete.
+> Update ADR-0014/0015 as applicable, the master roadmap and the requirements register to reflect the owner's new architectural decision.
+> Continue both the native mobile migration and all remaining approved P7–P10 work immediately. Commit and push frequent verified checkpoints to GitHub. Preserve the single final PR integration strategy and require successful CI before any authorized main merge.
+> Do not stop after planning. Start implementation now.
+
+## 47. Shared game logic and physics (2026-12-27)
+
+> Review and complete Bridge's shared game logic and physics architecture.
+>
+> * Consolidate duplicated Rust and TypeScript game rules into a shared Rust core where technically justified.
+> * Use native Rust bindings and WebAssembly for cross-platform reuse where supported.
+> * Preserve server-authoritative multiplayer, deterministic simulation and anti-cheat protections.
+> * Complete and validate Rapier physics integration where appropriate.
+> * Verify collisions, movement, gravity, synchronization and game-specific physics across all ten games.
+> * Preserve wgpu hardware acceleration and existing CPU rendering fallback.
+> * Benchmark performance, memory consumption and network synchronization.
+> * Integrate the shared game core with the newly approved native Android and iOS clients.
+>
+> Do not rewrite working games unnecessarily. Preserve existing functionality, compatibility and security. Require parity tests before replacing existing implementations.
+> Include this work in the current development scope, update ADRs and requirements, and continue without waiting for routine approval.
+
+## 48. Live captions: validation (2026-12-27)
+
+> Complete the final validation and improvements of Live Captions.
+>
+> * Investigate transcription errors in Turkish and other supported caption languages. Measure word error rate and transcription latency using reference speech samples.
+> * Test different speakers, accents, background noise and simultaneous participants.
+> * Verify accurate speaker attribution.
+> * Fix caption panel overlap with participant avatars and voice controls. Ensure responsive behavior on desktop and mobile.
+> * Prevent duplicated captions and unbounded caption history.
+> * Verify that captions are processed locally, are not stored or transmitted without explicit consent, and stop correctly when disabled or disconnected.
+> * Measure CPU, memory and battery consumption.
+>
+> Preserve normal voice quality, spatial audio behavior and the existing Bridge design. Fix confirmed defects without weakening privacy or acceptance criteria.
+> Commit and push the verified changes, then continue with all remaining approved development requirements.

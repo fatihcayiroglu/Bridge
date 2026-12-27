@@ -12,7 +12,7 @@
    - storage, crypto and sync (`bridge-core`);
    - networking (`bridge-net`);
    - media (`prototypes/gpui-client/bridge-voice`, to be promoted).
-4. **Web, mobile and server architectures are unchanged** unless separately authorised.
+4. **Web, mobile and server architectures are unchanged** unless separately authorised. (Mobile was, on 2026-12-27: [ADR-0018](ADR-0018-native-mobile-clients.md).)
 5. **Candidate `bridge-codex-native-takeover-20261209b` and its acceptance evidence are preserved.** It remains the production reference and rollback.
 
 ## Context

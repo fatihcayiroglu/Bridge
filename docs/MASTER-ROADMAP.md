@@ -19,8 +19,11 @@ Related: `p7-p10-offline/CLOSURE-REGISTER.md` (native client, games, media),
 
 - Rust and GPUI for the desktop. Electron gets security and compatibility fixes
   only, and goes only after GPUI is accepted on Windows, Linux and macOS.
-- Node.js/TypeScript server, Svelte web client and Capacitor mobile apps stay
+- Node.js/TypeScript server and Svelte web client stay
   unless a measurement argues for a change, written down in an ADR.
+- Phones: native apps in Kotlin/Compose and Swift/SwiftUI on the shared Rust core
+  ([ADR-0018](ADR-0018-native-mobile-clients.md), owner, 2026-12-27). The Capacitor
+  apps stay until those pass parity and real devices.
 - mediasoup 3.34.0. MEDIA-11 keeps its thresholds.
 - Controller Pass is off by default until people have tried it on real devices
   and somebody independent has reviewed it. Its input travels encrypted through
@@ -67,6 +70,8 @@ Priorities guide; work that can go on does not wait for work that is blocked.
 | A5 P8–P10 rows that can go on | partial | requirements matrix | owner for some |
 | A6 MEDIA-11 | live: 20 of 20 cycles on the hosted lab, both ways, twice, thresholds unchanged; cost for the sound measured: none found from 300 kbit/s up, one remains at 150 kbit/s | the cost at 150 kbit/s; real networks | kept open by the owner (2026-12-24) |
 | A7 Modules: what is not used is not started | partial (games and media start when opened) | one list of modules with switch, state and measured cost | A1 |
+| A8 Native Android and iOS apps | started | what is there and what is missing, row by row: [`mobile/NATIVE-PARITY.md`](mobile/NATIVE-PARITY.md) | real devices, push credentials |
+| A9 One core for game rules and physics | partial (rules in Rust with golden vectors; the server runs TypeScript) | [directive 47](MASTER-DIRECTIVES.md): review, Rapier where it helps, phones | A8 |
 
 ### B. Reliability and performance
 

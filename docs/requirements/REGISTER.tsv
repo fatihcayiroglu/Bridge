@@ -3631,3 +3631,44 @@ D44-01-03	Selected, focused and hovered cards of the Appearance settings	Keyboar
 D44-01-04	Selected, focused and hovered cards of the Appearance settings	Hover states must not resemble selected states.	tested	MR-6A	client/js/core/settings/tabs/AppearanceTab.svelte	e2e/tests/cross-browser-appearance.spec.ts	five themes x three groups x three widths, Chromium and WebKit
 D44-01-05	Selected, focused and hovered cards of the Appearance settings	Verify consistency across themes, layout options, content density options and supported screen sizes.	tested	MR-6A	client/js/core/settings/tabs/AppearanceTab.svelte	e2e/tests/cross-browser-appearance.spec.ts	five themes x three groups x three widths, Chromium and WebKit
 D44-01-06	Selected, focused and hovered cards of the Appearance settings	Preserve the existing design and keyboard accessibility. Fix only confirmed issues, run targeted regression tests and continue with the remaining approved P7–P10 requirements without waiting for approval.	rule	MR-6A			
+D45-01-01	Language and Theme on the sign-in screen	Fix the login screen’s Language and Theme dropdowns. Currently, only the dropdown arrows are visible, while the selected values are missing. Ensure both controls display their current selections correctly across supported languages, themes and screen sizes, including mobile. Preserve the existing design and accessibility. Run targeted regression tests, commit the fix and continue with the remaining P7–P10 requirements.	unchecked	MR-13 MR-6U			
+D46-01-01	Native mobile clients: Kotlin/Compose and Swift/SwiftUI	The owner explicitly approves starting Bridge's native mobile migration now. Do not defer it until after P7–P10.	unchecked	MR-14R			
+D46-01-02	Native mobile clients: Kotlin/Compose and Swift/SwiftUI	Mandatory target architecture	unchecked	MR-14R			
+D46-01-03	Native mobile clients: Kotlin/Compose and Swift/SwiftUI	Android: Kotlin + Jetpack Compose.	unchecked	MR-14R			
+D46-01-04	Native mobile clients: Kotlin/Compose and Swift/SwiftUI	iOS: Swift + SwiftUI.	unchecked	MR-14R			
+D46-01-05	Native mobile clients: Kotlin/Compose and Swift/SwiftUI	Shared Rust core with secure native bindings.	unchecked	MR-14R			
+D46-01-06	Native mobile clients: Kotlin/Compose and Swift/SwiftUI	Desktop: preserve Rust + GPUI.	unchecked	MR-14R			
+D46-01-07	Native mobile clients: Kotlin/Compose and Swift/SwiftUI	Web: preserve TypeScript + Svelte.	unchecked	MR-14R			
+D46-01-08	Native mobile clients: Kotlin/Compose and Swift/SwiftUI	Server: preserve the existing architecture.	unchecked	MR-14R			
+D46-01-09	Native mobile clients: Kotlin/Compose and Swift/SwiftUI	Implementation	unchecked	MR-14R			
+D46-01-10	Native mobile clients: Kotlin/Compose and Swift/SwiftUI	Inspect existing Capacitor clients and inventory every implemented mobile capability.	unchecked	MR-14R			
+D46-01-11	Native mobile clients: Kotlin/Compose and Swift/SwiftUI	Create fully functional native Android and iOS clients.	unchecked	MR-14R			
+D46-01-12	Native mobile clients: Kotlin/Compose and Swift/SwiftUI	Reuse existing Rust components for encryption, networking, offline storage, synchronization and game logic where appropriate.	unchecked	MR-14R			
+D46-01-13	Native mobile clients: Kotlin/Compose and Swift/SwiftUI	Implement full feature parity, including messaging, voice, video, screen sharing, notifications, authentication, passkeys, Marketplace, games and Bridge World where supported.	unchecked	MR-14R			
+D46-01-14	Native mobile clients: Kotlin/Compose and Swift/SwiftUI	Preserve the existing Bridge visual identity, all ten languages, themes and accessibility.	unchecked	MR-14R			
+D46-01-15	Native mobile clients: Kotlin/Compose and Swift/SwiftUI	Verify account security, data migration, permissions, battery consumption, memory usage and performance.	unchecked	MR-14R			
+D46-01-16	Native mobile clients: Kotlin/Compose and Swift/SwiftUI	Do not delete the existing Capacitor clients until native replacements pass functional parity and real-device acceptance. Do not introduce placeholders or claim untested functionality is complete.	unchecked	MR-14R			
+D46-01-17	Native mobile clients: Kotlin/Compose and Swift/SwiftUI	Update ADR-0014/0015 as applicable, the master roadmap and the requirements register to reflect the owner's new architectural decision.	unchecked	MR-14R			
+D46-01-18	Native mobile clients: Kotlin/Compose and Swift/SwiftUI	Continue both the native mobile migration and all remaining approved P7–P10 work immediately. Commit and push frequent verified checkpoints to GitHub. Preserve the single final PR integration strategy and require successful CI before any authorized main merge.	unchecked	MR-14R			
+D46-01-19	Native mobile clients: Kotlin/Compose and Swift/SwiftUI	Do not stop after planning. Start implementation now.	unchecked	MR-14R			
+D47-01-01	Shared game logic and physics	Review and complete Bridge's shared game logic and physics architecture.	unchecked	MR-5S			
+D47-01-02	Shared game logic and physics	Consolidate duplicated Rust and TypeScript game rules into a shared Rust core where technically justified.	unchecked	MR-5S			
+D47-01-03	Shared game logic and physics	Use native Rust bindings and WebAssembly for cross-platform reuse where supported.	unchecked	MR-5S			
+D47-01-04	Shared game logic and physics	Preserve server-authoritative multiplayer, deterministic simulation and anti-cheat protections.	unchecked	MR-5S			
+D47-01-05	Shared game logic and physics	Complete and validate Rapier physics integration where appropriate.	unchecked	MR-5S			
+D47-01-06	Shared game logic and physics	Verify collisions, movement, gravity, synchronization and game-specific physics across all ten games.	unchecked	MR-5S			
+D47-01-07	Shared game logic and physics	Preserve wgpu hardware acceleration and existing CPU rendering fallback.	unchecked	MR-5S			
+D47-01-08	Shared game logic and physics	Benchmark performance, memory consumption and network synchronization.	unchecked	MR-5S			
+D47-01-09	Shared game logic and physics	Integrate the shared game core with the newly approved native Android and iOS clients.	unchecked	MR-5S			
+D47-01-10	Shared game logic and physics	Do not rewrite working games unnecessarily. Preserve existing functionality, compatibility and security. Require parity tests before replacing existing implementations.	unchecked	MR-5S			
+D47-01-11	Shared game logic and physics	Include this work in the current development scope, update ADRs and requirements, and continue without waiting for routine approval.	unchecked	MR-5S			
+D48-01-01	Live captions: validation	Complete the final validation and improvements of Live Captions.	unchecked	MR-9 MR-P8			
+D48-01-02	Live captions: validation	Investigate transcription errors in Turkish and other supported caption languages. Measure word error rate and transcription latency using reference speech samples.	unchecked	MR-9 MR-P8			
+D48-01-03	Live captions: validation	Test different speakers, accents, background noise and simultaneous participants.	unchecked	MR-9 MR-P8			
+D48-01-04	Live captions: validation	Verify accurate speaker attribution.	unchecked	MR-9 MR-P8			
+D48-01-05	Live captions: validation	Fix caption panel overlap with participant avatars and voice controls. Ensure responsive behavior on desktop and mobile.	unchecked	MR-9 MR-P8			
+D48-01-06	Live captions: validation	Prevent duplicated captions and unbounded caption history.	unchecked	MR-9 MR-P8			
+D48-01-07	Live captions: validation	Verify that captions are processed locally, are not stored or transmitted without explicit consent, and stop correctly when disabled or disconnected.	unchecked	MR-9 MR-P8			
+D48-01-08	Live captions: validation	Measure CPU, memory and battery consumption.	unchecked	MR-9 MR-P8			
+D48-01-09	Live captions: validation	Preserve normal voice quality, spatial audio behavior and the existing Bridge design. Fix confirmed defects without weakening privacy or acceptance criteria.	unchecked	MR-9 MR-P8			
+D48-01-10	Live captions: validation	Commit and push the verified changes, then continue with all remaining approved development requirements.	unchecked	MR-9 MR-P8			
