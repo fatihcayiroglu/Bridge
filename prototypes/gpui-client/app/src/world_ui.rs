@@ -30,7 +30,8 @@ use crate::{
     ui::ClientView,
     world::{
         AvatarState, Reason, WorldCommand, WorldNotice,
-        game::{GameUi, Held, Phase, Press},
+        controls::{Ask, Controls, Does, words},
+        game::{GameUi, Phase, Press},
         look_from_json, look_json,
         pad::{Pads, Tap},
         render::{Frame, HEIGHT, Renderer, WIDTH},
@@ -40,7 +41,6 @@ use crate::{
 /// Key context of the picture: letters walk instead of triggering shortcuts.
 pub const CTX_WORLD: &str = "World";
 const LEAVE_KEY: &str = "Tab";
-const PLACE_KEY: &str = "P";
 const FRAME_EVERY: Duration = Duration::from_millis(33);
 /// To spare the battery or a busy processor.
 const FRAME_SPARING: Duration = Duration::from_millis(66);
@@ -64,6 +64,12 @@ pub enum Act {
     Press(Press),
     /// The picture of a game that is watched goes with the next player.
     Follow,
+    /// Opens or closes the list of keys and buttons.
+    Controls,
+    /// The next key or button that is pressed is this one from now on.
+    Ask(Ask),
+    /// All keys and buttons as they were at first.
+    Usual,
 }
 
 /// One button. `slot` names its focus handle and accessibility node.
@@ -88,7 +94,9 @@ const GAME: usize = ABOUT + 2 + Reason::ALL.len();
 const RESULTS: usize = GAME + 5;
 const MAP: usize = RESULTS + 1;
 const PLACES: usize = MAP + 1;
-pub const SLOTS: usize = PLACES + District::ALL.len() + PORTALS.len();
+const CONTROLS: usize = PLACES + District::ALL.len() + PORTALS.len();
+const CHOICE: usize = CONTROLS + 1;
+pub const SLOTS: usize = CHOICE + Ask::COUNT + 1;
 /// The map in pixels, both ways.
 const MAP_SIDE: f32 = 256.;
 /// How many of the ranking are shown.
@@ -130,7 +138,8 @@ pub fn items(l: Locale, state: &AppState) -> Vec<Item> {
             add(GAME + 1, tx(Msg::WorldDrop), drop, Tone::Plain);
         }
         if game.can_place() {
-            let label = i18n::textf(l, Msg::WorldPlace, &[("key", PLACE_KEY)]);
+            let key = state.world_controls.key_name(Does::Place, space(l));
+            let label = i18n::textf(l, Msg::WorldPlace, &[("key", &key)]);
             add(GAME + 2, label, Act::Press(Press::Place), Tone::Plain);
         }
         if game.can_start() {
@@ -231,6 +240,35 @@ pub fn items(l: Locale, state: &AppState) -> Vec<Item> {
         }
     }
 
+    let tone = if world.controls {
+        Tone::Chosen
+    } else {
+        Tone::Plain
+    };
+    add(CONTROLS, tx(Msg::WorldControls), Act::Controls, tone);
+    if world.controls {
+        // A button can only be chosen by pressing it.
+        let offered = |ask: &Ask| world.padded || matches!(ask, Ask::Key(_));
+        for (i, ask) in Ask::all().enumerate().filter(|(_, ask)| offered(ask)) {
+            let what = i18n::text(l, words(ask.does()));
+            let now = state.world_controls.name(ask, space(l));
+            let asked = world.asks == Some(ask);
+            let msg = match ask {
+                Ask::Key(_) if asked => Msg::WorldPressKey,
+                Ask::Pad(_) if asked => Msg::WorldPressButton,
+                Ask::Key(_) => Msg::WorldKeyFor,
+                Ask::Pad(_) => Msg::WorldButtonFor,
+            };
+            let label = i18n::textf(l, msg, &[("what", what), ("key", &now)]);
+            let tone = if asked { Tone::Chosen } else { Tone::Plain };
+            add(CHOICE + i, label, Act::Ask(ask), tone);
+        }
+        if state.world_controls != Controls::default() {
+            let label = tx(Msg::WorldControlsUsual);
+            add(CHOICE + Ask::COUNT, label, Act::Usual, Tone::Plain);
+        }
+    }
+
     for (i, avatar) in world.others().take(MAX_OTHERS).enumerate() {
         let id = &avatar.user_id;
         let chosen = world.selected.as_ref() == Some(id);
@@ -266,6 +304,10 @@ pub fn items(l: Locale, state: &AppState) -> Vec<Item> {
     }
     items.sort_by_key(|i| i.slot);
     items
+}
+
+fn space(l: Locale) -> &'static str {
+    i18n::text(l, Msg::KeySpace)
 }
 
 fn district(of: District) -> Msg {
@@ -427,6 +469,8 @@ pub fn hud(l: Locale, state: &AppState) -> Vec<String> {
         return vec![];
     };
     let mut lines = game.hud(l);
+    // The usual keys, as the rules write them. The line below the picture has the chosen ones.
+    lines.retain(|line| line != i18n::text(l, Msg::HudLastKeys));
     if !game.digits.is_empty() {
         let code: String = game.digits.iter().map(u8::to_string).collect();
         lines.push(i18n::textf(l, Msg::WorldCode, &[("code", &code)]));
@@ -451,40 +495,37 @@ pub fn walk_label(l: Locale, state: &AppState, focused: bool) -> String {
         Some(Control::Aim) => Msg::WorldKeysAim,
         Some(Control::Drop) => Msg::WorldKeysDrop,
     };
-    i18n::textf(l, keys, &[("key", LEAVE_KEY)])
+    let c = &state.world_controls;
+    let [up, down, left, right, main, action] = [
+        Does::Up,
+        Does::Down,
+        Does::Left,
+        Does::Right,
+        Does::Main,
+        Does::Action,
+    ]
+    .map(|does| c.key_name(does, space(l)));
+    let parts = [
+        ("key", LEAVE_KEY.to_owned()),
+        ("ways", c.ways(space(l))),
+        ("turn", format!("{left}/{right}")),
+        ("power", format!("{up}/{down}")),
+        ("main", main),
+        ("action", action),
+    ];
+    i18n::textf(l, keys, &parts.each_ref().map(|(k, v)| (*k, v.as_str())))
 }
 
-/// Keys that do something for as long as they are held.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Way {
-    Up,
-    Down,
-    Left,
-    Right,
-    Jump,
-    Action,
-}
-
-fn way(key: &str) -> Option<Way> {
-    Some(match key.to_lowercase().as_str() {
-        "w" | "up" => Way::Up,
-        "s" | "down" => Way::Down,
-        "a" | "left" => Way::Left,
-        "d" | "right" => Way::Right,
-        "space" => Way::Jump,
-        "e" => Way::Action,
-        _ => return None,
-    })
-}
-
-/// What one press of a key does in a game.
-fn press(key: &str) -> Option<Press> {
-    Some(match key.to_lowercase().as_str() {
-        "space" => Press::Main,
-        "e" => Press::Action,
-        "p" => Press::Place,
-        digit => Press::Digit(digit.parse().ok().filter(|d| *d < 10)?),
-    })
+/// What the gamepad does, if there is one.
+pub fn pad_line(l: Locale, state: &AppState) -> Option<String> {
+    state.world.as_ref().filter(|w| w.padded)?;
+    let pads = Ask::all().filter(|ask| matches!(ask, Ask::Pad(_)));
+    let each = pads.map(|ask| {
+        let what = i18n::text(l, words(ask.does()));
+        format!("{what}: {}", state.world_controls.name(ask, space(l)))
+    });
+    let all = std::iter::once(i18n::text(l, Msg::WorldPad).to_owned()).chain(each);
+    Some(all.collect::<Vec<_>>().join(" · "))
 }
 
 /// What drawing the world needs while this person is in it.
@@ -494,8 +535,6 @@ pub struct WorldView {
     keys: Vec<String>,
     /// Read while the world is open.
     pads: Option<Pads>,
-    /// What the gamepad did while a picture was made.
-    pub(crate) padded: bool,
     /// Another window is in front: the gamepad is not meant for this one.
     behind: bool,
     /// Runs while the world is open.
@@ -507,19 +546,7 @@ pub struct WorldView {
     old: Vec<Arc<RenderImage>>,
     /// Where the avatar is kept between runs.
     look_file: Option<PathBuf>,
-}
-
-impl WorldView {
-    fn held(&self) -> Held {
-        let held = |w| self.keys.iter().any(|k| way(k) == Some(w));
-        let axis = |plus, minus| f64::from(u8::from(held(plus))) - f64::from(u8::from(held(minus)));
-        Held {
-            // The camera looks towards -z.
-            dir: Vec2::new(axis(Way::Right, Way::Left), axis(Way::Down, Way::Up)),
-            jump: held(Way::Jump),
-            action: held(Way::Action),
-        }
-    }
+    controls_file: Option<PathBuf>,
 }
 
 impl ClientView {
@@ -538,6 +565,50 @@ impl ClientView {
                 bridge_shell::fsutil::write_atomic(path, look_json(look).to_string().as_bytes())
         {
             eprintln!("the avatar could not be saved: {e}");
+        }
+    }
+
+    /// Reads the chosen keys and buttons and saves later changes there.
+    pub fn set_controls_file(&mut self, path: PathBuf) {
+        let kept = crate::kept::settings(&path);
+        if let Some(controls) = kept.as_ref().and_then(Controls::from_json) {
+            self.state.world_controls = controls;
+        }
+        self.world_view.controls_file = Some(path);
+    }
+
+    fn save_controls(&self) {
+        let what = self.state.world_controls.to_json().to_string();
+        if let Some(path) = &self.world_view.controls_file
+            && let Err(e) = bridge_shell::fsutil::write_atomic(path, what.as_bytes())
+        {
+            eprintln!("the keys could not be saved: {e}");
+        }
+    }
+
+    /// The key that was asked for; `true` if one was. One that cannot be chosen ends the question.
+    fn answer_key(&mut self, key: &str) -> bool {
+        let world = self.state.world.as_mut();
+        let Some(Ask::Key(at)) = world.and_then(|w| w.asks.take()) else {
+            return false;
+        };
+        if self.state.world_controls.choose_key(at, key) {
+            self.save_controls();
+        }
+        true
+    }
+
+    /// A button of the gamepad: the one that was asked for, or what it does.
+    pub fn gamepad_button(&mut self, button: gilrs::Button, cx: &mut Context<Self>) {
+        let world = self.state.world.as_mut();
+        if let Some(Ask::Pad(at)) = world.and_then(|w| w.asks.take_if(|a| matches!(a, Ask::Pad(_))))
+        {
+            if self.state.world_controls.choose_button(at, button) {
+                self.save_controls();
+            }
+            cx.notify();
+        } else if let Some(tap) = self.state.world_controls.tap(button) {
+            self.tap(tap, cx);
         }
     }
 
@@ -576,6 +647,24 @@ impl ClientView {
                 vec![]
             }
             Act::Results => self.state.toggle_game_results(),
+            Act::Controls => {
+                if let Some(world) = &mut self.state.world {
+                    world.controls = !world.controls;
+                    world.asks = None;
+                }
+                vec![]
+            }
+            Act::Ask(ask) => {
+                if let Some(world) = &mut self.state.world {
+                    world.asks = (world.asks != Some(ask)).then_some(ask);
+                }
+                vec![]
+            }
+            Act::Usual => {
+                self.state.world_controls = Controls::default();
+                self.save_controls();
+                vec![]
+            }
             Act::Map => {
                 if let Some(world) = &mut self.state.world {
                     world.map = !world.map;
@@ -622,7 +711,6 @@ impl ClientView {
             let view = &mut self.world_view;
             view.keys.clear();
             view.pads = None;
-            view.padded = false;
             view.running = None;
             view.renderer = None;
             view.drawn = None;
@@ -649,17 +737,20 @@ impl ClientView {
     }
 
     fn world_frame(&mut self, now: f64, cx: &mut Context<Self>) {
-        let mut held = self.world_view.held();
+        let controls = &self.state.world_controls;
+        let mut held = controls.held(&self.world_view.keys);
         if let Some(pads) = &self.world_view.pads {
             let connected = pads.connected();
-            let (pad, taps) = pads.read();
-            if std::mem::replace(&mut self.world_view.padded, connected) != connected {
+            let (pad, buttons) = pads.read(controls);
+            if let Some(world) = &mut self.state.world
+                && std::mem::replace(&mut world.padded, connected) != connected
+            {
                 cx.notify();
             }
             if !self.world_view.behind {
                 held = held.or(pad);
-                for tap in taps {
-                    self.tap(tap, cx);
+                for button in buttons {
+                    self.gamepad_button(button, cx);
                 }
             }
         }
@@ -807,12 +898,13 @@ impl ClientView {
                 let (key, m) = (&e.keystroke.key, &e.keystroke.modifiers);
                 let shortcut = m.control || m.alt || m.platform;
                 let keys = &mut v.world_view.keys;
-                if !shortcut && way(key).is_some() && !keys.contains(key) {
+                let controls = &v.state.world_controls;
+                if !shortcut && controls.key(key).is_some() && !keys.contains(key) {
                     keys.push(key.clone());
                 }
                 let game = v.state.world.as_mut().and_then(|w| w.game.as_mut());
                 if let Some(game) = game.filter(|_| !shortcut && !e.is_held)
-                    && let Some(press) = press(key)
+                    && let Some(press) = controls.press(key)
                 {
                     game.press(press);
                     cx.notify();
@@ -928,6 +1020,15 @@ impl ClientView {
         if self.state.world.is_none() && lines(l, &self.state).is_empty() {
             return None;
         }
+        // Whoever went on to something else does not want their next key taken.
+        if let Some(world) = &mut self.state.world
+            && let Some(ask) = world.asks
+        {
+            let at = CHOICE + Ask::all().position(|a| a == ask).unwrap_or_default();
+            if !self.world_focus[at].is_focused(window) {
+                world.asks = None;
+            }
+        }
         let items = items(l, &self.state);
         let row = |range: std::ops::Range<usize>| {
             let mut row = div().flex().flex_wrap().gap_1();
@@ -952,15 +1053,17 @@ impl ClientView {
                         .text_size(crate::kit::text(crate::kit::LABEL))
                         .child(walk_label(l, &self.state, focused)),
                 )
-                .children(self.world_view.padded.then(|| {
+                .children(pad_line(l, &self.state).map(|line| {
                     div()
                         .text_size(crate::kit::text(crate::kit::LABEL))
-                        .child(i18n::text(l, Msg::WorldPad))
+                        .child(line)
                 }))
                 .child(row(GAME..RESULTS))
                 .child(row(RESULTS..PLACES))
                 .children(self.world_map(l, cx))
-                .child(row(PLACES..SLOTS));
+                .child(row(PLACES..CONTROLS))
+                .child(row(CONTROLS..CHOICE))
+                .child(row(CHOICE..SLOTS));
             let open = self.state.world.as_ref();
             let results = results(l, open.and_then(|w| w.results.as_ref()));
             if !results.is_empty() {
@@ -978,6 +1081,13 @@ impl ClientView {
         if self.state.world.is_none() {
             return Some(panel.into_any_element());
         }
+        // When it comes up, for the one that asked for it is still down before.
+        let panel = panel.capture_key_up(cx.listener(|v, e: &KeyUpEvent, _, cx| {
+            if v.answer_key(&e.keystroke.key) {
+                cx.stop_propagation();
+                cx.notify();
+            }
+        }));
         Some(
             panel
                 .child(row(DOOR..PART))

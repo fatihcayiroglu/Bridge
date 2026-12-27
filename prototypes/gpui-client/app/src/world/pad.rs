@@ -18,7 +18,10 @@ use std::{
 use bridge_game_core::kit::Vec2;
 use gilrs::{Axis, Button, EventType, Gilrs};
 
-use super::game::{Held, Press};
+use super::{
+    controls::{Controls, Does},
+    game::{Held, Press},
+};
 
 /// A stick at rest is never quite in the middle.
 const REST: f64 = 0.2;
@@ -44,7 +47,7 @@ enum Turn {
     Axis(Axis, f32),
 }
 
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 struct One {
     /// Right and down are positive, as in [`Held`].
     stick: Vec2,
@@ -52,8 +55,8 @@ struct One {
     down: bool,
     left: bool,
     right: bool,
-    jump: bool,
-    action: bool,
+    /// The other buttons that are down.
+    down_now: Vec<Button>,
 }
 
 impl One {
@@ -77,7 +80,7 @@ impl One {
 #[derive(Debug, Default)]
 struct Seen {
     pads: BTreeMap<usize, One>,
-    taps: Vec<Tap>,
+    presses: Vec<Button>,
 }
 
 impl Seen {
@@ -88,40 +91,33 @@ impl Seen {
             // Up is positive there.
             Turn::Axis(Axis::LeftStickY, v) => one.stick.z = -f64::from(v),
             Turn::Axis(..) => {}
-            Turn::Button(button, down) => {
-                match button {
-                    Button::DPadUp => one.up = down,
-                    Button::DPadDown => one.down = down,
-                    Button::DPadLeft => one.left = down,
-                    Button::DPadRight => one.right = down,
-                    Button::South => one.jump = down,
-                    Button::West => one.action = down,
-                    _ => {}
+            Turn::Button(button, down) => match button {
+                Button::DPadUp => one.up = down,
+                Button::DPadDown => one.down = down,
+                Button::DPadLeft => one.left = down,
+                Button::DPadRight => one.right = down,
+                other => {
+                    one.down_now.retain(|b| *b != other);
+                    if down {
+                        one.down_now.push(other);
+                        if self.presses.len() < WAITING {
+                            self.presses.push(other);
+                        }
+                    }
                 }
-                let tap = match button {
-                    Button::South => Tap::Game(Press::Main),
-                    Button::West => Tap::Game(Press::Action),
-                    Button::North => Tap::Game(Press::Place),
-                    Button::LeftTrigger => Tap::Game(Press::NextDigit),
-                    Button::RightTrigger => Tap::Game(Press::RaiseDigit),
-                    Button::Start => Tap::Go,
-                    Button::Select => Tap::Out,
-                    _ => return,
-                };
-                if down && self.taps.len() < WAITING {
-                    self.taps.push(tap);
-                }
-            }
+            },
         }
     }
 
-    fn held(&self) -> Held {
+    fn held(&self, controls: &Controls) -> Held {
         let strongest = self.pads.values().map(One::dir);
         let strongest = strongest.max_by(|a, b| a.len().total_cmp(&b.len()));
+        let down = self.pads.values().flat_map(|p| &p.down_now);
+        let holds = |does| down.clone().any(|b| controls.button(*b) == Some(does));
         Held {
             dir: strongest.unwrap_or(Vec2::new(0.0, 0.0)),
-            jump: self.pads.values().any(|p| p.jump),
-            action: self.pads.values().any(|p| p.action),
+            jump: holds(Does::Main),
+            action: holds(Does::Action),
         }
     }
 }
@@ -180,11 +176,11 @@ impl Pads {
         !lock(&self.seen).pads.is_empty()
     }
 
-    /// What is held now, and what was pressed since the last time.
-    pub fn read(&self) -> (Held, Vec<Tap>) {
+    /// What is held now, and the buttons pressed since the last time.
+    pub fn read(&self, controls: &Controls) -> (Held, Vec<Button>) {
         let mut seen = lock(&self.seen);
-        let taps = std::mem::take(&mut seen.taps);
-        (seen.held(), taps)
+        let presses = std::mem::take(&mut seen.presses);
+        (seen.held(controls), presses)
     }
 }
 
@@ -213,15 +209,24 @@ mod tests {
 
     #[test]
     fn the_stick_walks_from_the_edge_of_its_rest() {
-        let x = |v| after(&[(0, Turn::Axis(Axis::LeftStickX, v))]).held().dir.x;
+        let x = |v| {
+            after(&[(0, Turn::Axis(Axis::LeftStickX, v))])
+                .held(&Controls::default())
+                .dir
+                .x
+        };
         assert_eq!(x(0.15), 0.0, "at rest");
         assert!(x(0.25) > 0.0 && x(0.25) < 0.1);
         assert_eq!(x(1.0), 1.0);
         assert_eq!(x(-1.0), -1.0);
         let up = after(&[(0, Turn::Axis(Axis::LeftStickY, 1.0))]);
-        assert_eq!(up.held().dir.z, -1.0, "up is away from the camera");
+        assert_eq!(
+            up.held(&Controls::default()).dir.z,
+            -1.0,
+            "up is away from the camera"
+        );
         let other = after(&[(0, Turn::Axis(Axis::RightStickX, 1.0))]);
-        assert_eq!(other.held().dir.len(), 0.0);
+        assert_eq!(other.held(&Controls::default()).dir.len(), 0.0);
     }
 
     #[test]
@@ -231,10 +236,10 @@ mod tests {
             (0, Turn::Button(Button::DPadRight, true)),
         ];
         let mut seen = after(&both);
-        assert!((seen.held().dir.len() - 1.0).abs() < 1e-9);
+        assert!((seen.held(&Controls::default()).dir.len() - 1.0).abs() < 1e-9);
         seen.turn(0, Turn::Button(Button::DPadUp, false));
-        assert_eq!(seen.held().dir, Vec2::new(1.0, 0.0));
-        assert!(seen.taps.is_empty());
+        assert_eq!(seen.held(&Controls::default()).dir, Vec2::new(1.0, 0.0));
+        assert!(seen.presses.is_empty());
     }
 
     #[test]
@@ -243,14 +248,17 @@ mod tests {
             (0, Turn::Button(Button::South, true)),
             (1, Turn::Button(Button::Start, true)),
         ]);
-        assert!(seen.held().jump);
-        assert_eq!(seen.taps, [Tap::Game(Press::Main), Tap::Go]);
+        assert!(seen.held(&Controls::default()).jump);
+        assert_eq!(seen.presses, [Button::South, Button::Start]);
+        let mut other = Controls::default();
+        assert!(other.choose_button(0, Button::East));
+        assert!(!seen.held(&other).jump, "another button jumps now");
         seen.turn(0, Turn::Button(Button::South, false));
-        assert!(!seen.held().jump);
-        assert_eq!(seen.taps.len(), 2, "letting go is no press");
+        assert!(!seen.held(&Controls::default()).jump);
+        assert_eq!(seen.presses.len(), 2, "letting go is no press");
         for _ in 0..100 {
             seen.turn(0, Turn::Button(Button::West, true));
         }
-        assert_eq!(seen.taps.len(), WAITING);
+        assert_eq!(seen.presses.len(), WAITING);
     }
 }

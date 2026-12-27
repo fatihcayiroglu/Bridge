@@ -2437,7 +2437,11 @@ impl ClientView {
             a11y::Intent::ActivateControl(slot) => self.activate_control(slot, cx),
             a11y::Intent::FocusWorld(slot) => window.focus(&self.world_focus[slot]),
             a11y::Intent::FocusWorldWalk => window.focus(&self.world_walk_focus),
-            a11y::Intent::ActivateWorld(slot) => self.activate_world(slot, cx),
+            a11y::Intent::ActivateWorld(slot) => {
+                // As with the mouse: a key that is asked for goes to this button.
+                window.focus(&self.world_focus[slot]);
+                self.activate_world(slot, cx)
+            }
             a11y::Intent::FocusDrawActivity => window.focus(&self.draw_activity_focus),
             a11y::Intent::FocusModerationConfirm(confirm) => {
                 if confirm {

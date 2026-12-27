@@ -4,6 +4,7 @@
 //! of the answers so that walking feels immediate, and walks the others smoothly between updates.
 //! Nothing here knows GPUI or a clock: [`WorldUi::tick`] gets the time and the keys.
 
+pub mod controls;
 pub mod game;
 pub mod hud;
 pub mod pad;
@@ -357,6 +358,12 @@ pub struct WorldUi {
     pub results: Option<Results>,
     /// The map is open.
     pub map: bool,
+    /// The list of keys and buttons is open.
+    pub controls: bool,
+    /// The next key or button that is pressed becomes this one.
+    pub asks: Option<controls::Ask>,
+    /// A gamepad is connected.
+    pub padded: bool,
     /// Where this person walks by themselves, the next corner first.
     way: VecDeque<Vec2>,
     now: f64,
@@ -408,6 +415,9 @@ impl WorldUi {
             game: None,
             results: None,
             map: false,
+            controls: false,
+            asks: None,
+            padded: false,
             way: VecDeque::new(),
             now: 0.0,
             trail: VecDeque::new(),

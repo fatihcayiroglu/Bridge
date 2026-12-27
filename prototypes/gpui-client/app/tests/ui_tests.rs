@@ -2656,6 +2656,111 @@ mod world {
     }
 
     #[gpui::test]
+    fn everybody_chooses_their_own_keys_and_buttons(cx: &mut TestAppContext) {
+        use bridge_gpui_client::world::controls::{Controls, Does};
+        use gilrs::Button;
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("controls.json");
+        let mut h = setup(cx);
+        h.cx.simulate_resize(gpui::size(gpui::px(1400.), gpui::px(3000.)));
+        h.view
+            .update(h.cx, |v, _| v.set_controls_file(file.clone()));
+        h.enter(false);
+        assert!(!h.has("İleri: W"));
+        h.click("Tuşlar");
+        assert!(!h.has("Oyun kolu, Kullan: X / □"), "there is no gamepad");
+        let press = |h: &mut Harness, key: &str| {
+            let keystroke = gpui::Keystroke::parse(key).unwrap();
+            h.cx.simulate_event(gpui::KeyDownEvent {
+                keystroke: keystroke.clone(),
+                is_held: false,
+            });
+            h.cx.simulate_event(gpui::KeyUpEvent { keystroke });
+            h.cx.run_until_parked();
+        };
+        h.click("İleri: W");
+        assert!(h.has("İleri: yeni tuşa bas"));
+        press(&mut h, "z");
+        assert!(h.has("İleri: Z"));
+        // The keyboard alone: Space opens the question, and Space is an answer.
+        press(&mut h, "space");
+        assert!(h.has("İleri: yeni tuşa bas"));
+        press(&mut h, "space");
+        assert!(
+            h.has("İleri: Boşluk") && h.has("Oyna ya da zıpla: Z"),
+            "traded"
+        );
+        // Tab and Escape stay what they are, and nothing typed elsewhere is taken.
+        for away in ["tab", "escape"] {
+            h.click("Sola: A");
+            press(&mut h, away);
+            h.wait(100);
+            press(&mut h, "k");
+            assert!(h.has("Sola: A"), "{away}");
+        }
+        h.click("Sola: A");
+        h.click("Sola: yeni tuşa bas");
+        assert!(h.has("Sola: A"), "pressed again, it asks no more");
+
+        // The chosen key walks, the old one does not.
+        h.click("Yürümek için buraya tıkla");
+        let label = "Boşluk A S D veya yön tuşlarıyla yürü. Çıkmak için Tab.";
+        assert!(h.has(label), "{:?}", h.labels());
+        let walks = |h: &mut Harness, key: &str| {
+            h.world_sent();
+            let keystroke = gpui::Keystroke::parse(key).unwrap();
+            h.cx.simulate_event(gpui::KeyDownEvent {
+                keystroke: keystroke.clone(),
+                is_held: false,
+            });
+            h.wait(400);
+            h.cx.simulate_event(gpui::KeyUpEvent { keystroke });
+            let sent = h.world_sent();
+            sent.iter().any(|c| matches!(c, WorldCommand::Move { .. }))
+        };
+        assert!(!walks(&mut h, "w"));
+        assert!(walks(&mut h, "space"));
+
+        // A gamepad: the button that is asked for does not do what it did.
+        let pad = |h: &mut Harness, button| {
+            h.view.update(h.cx, |v, cx| {
+                v.state.world.as_mut().unwrap().padded = true;
+                v.gamepad_button(button, cx);
+                cx.notify();
+            });
+            h.cx.run_until_parked();
+        };
+        pad(&mut h, Button::Mode);
+        h.world_sent();
+        h.click("Oyun kolu, Oyundan çık: Select");
+        pad(&mut h, Button::East);
+        assert!(h.has("Oyun kolu, Oyundan çık: B / ○"));
+        h.click("Oyun kolu, Kullan: X / □");
+        pad(&mut h, Button::DPadUp);
+        assert!(h.has("Oyun kolu, Kullan: X / □"), "the cross walks");
+        assert_eq!(h.world_sent(), []);
+
+        // Kept for the next run; and back to how it was.
+        let controls = |h: &mut Harness| {
+            h.view
+                .read_with(h.cx, |v, _| v.state.world_controls.clone())
+        };
+        let mine = controls(&mut h);
+        h.view.update(h.cx, |v, _| {
+            v.state.world_controls = Controls::default();
+            v.set_controls_file(file.clone());
+        });
+        assert_eq!(controls(&mut h), mine);
+        assert_eq!(mine.key("z"), Some(Does::Main));
+        h.click("Tuşları ilk hâline döndür");
+        assert_eq!(controls(&mut h), Controls::default());
+        assert!(!h.has("Tuşları ilk hâline döndür"));
+        let kept = std::fs::read(&file).unwrap();
+        let kept = serde_json::from_slice(&kept).unwrap();
+        assert_eq!(Controls::from_json(&kept), Some(Controls::default()));
+    }
+
+    #[gpui::test]
     fn a_match_can_be_watched_from_its_portal(cx: &mut TestAppContext) {
         use bridge_game_core::games::Game;
         use bridge_gpui_client::world::game::{GameState, Phase, Player, Press};

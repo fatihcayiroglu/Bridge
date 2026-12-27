@@ -1039,9 +1039,7 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
         let focused = v.world_walk_focus.is_focused(window);
         walk.set_label(world_ui::walk_label(l, s, focused));
         let mut hud = world_ui::hud(l, s);
-        if v.world_view.padded {
-            hud.push(i18n::text(l, Msg::WorldPad).into());
-        }
+        hud.extend(world_ui::pad_line(l, s));
         if !hud.is_empty() {
             walk.set_description(hud.join(" · "));
         }
@@ -1068,7 +1066,10 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
         button.set_label(item.label.clone());
         if matches!(
             item.act,
-            world_ui::Act::Select(_) | world_ui::Act::Edit | world_ui::Act::Results
+            world_ui::Act::Select(_)
+                | world_ui::Act::Edit
+                | world_ui::Act::Results
+                | world_ui::Act::Controls
         ) {
             button.set_selected(item.tone == control_ui::Tone::Chosen);
         }

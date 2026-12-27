@@ -125,6 +125,7 @@ fn main() -> ExitCode {
                             match data_dir {
                                 Some(dir) => {
                                     view.set_avatar_file(dir.join("avatar.json"));
+                                    view.set_controls_file(dir.join("controls.json"));
                                     view.state.keep_alerts_in(dir.join("notices.json"));
                                     let sound = view.state.keep_sound_in(dir.join("sound.json"));
                                     view.dispatch(sound, cx);

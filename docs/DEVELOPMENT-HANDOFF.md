@@ -47,7 +47,8 @@ All of it needs `SOCIAL_WORLD_ENABLED=true`, which stays off until the owner acc
 - Gamepads (`world/pad.rs`, `gilrs`): read only while the world is open, used only while the window is in front, never kept or sent. Building on Linux needs `libudev-dev`. Nobody has tried it with a real gamepad.
 - Watching a match (`world:game-watch`): from the portal, without a seat; the players see how many look on. The picture goes with one player after the other. A game that is `secret` (hide-and-seek) cannot be watched.
 - `aa600e1d`, **defect in the browser**: the Enter that chooses a word in Japanese, Korean or Chinese sent the half message. `composition-guard.ts` stops every key that belongs to the choice, for the whole page.
-- Open in the world and the games: choosing what each button does, voice by distance in the world, rooms people furnish, a match that outlives its node. The register has them.
+- Keys and gamepad buttons are chosen in the world panel (`world/controls.rs`, kept in `controls.json`). A key that is taken trades places; arrows, digits, stick and cross always work, so nobody locks themselves out.
+- Open in the world and the games: voice by distance in the world, rooms people furnish, a match that outlives its node. The register has them.
 
 ## Batch of 2026-12-27, sixth (Apple M2): the Appearance settings (directives 43, 44)
 
