@@ -50,6 +50,7 @@ pub enum Act {
     Leave,
     Send(WorldCommand),
     Edit,
+    Results,
     Change(Part),
     Select(String),
     /// Hides or shows this person, on this computer only.
@@ -77,7 +78,10 @@ const MAX_OTHERS: usize = 15;
 const ABOUT: usize = PERSON + MAX_OTHERS;
 const GAME: usize = ABOUT + 2 + Reason::ALL.len();
 /// Focus handles needed.
-pub const SLOTS: usize = GAME + 5;
+const RESULTS: usize = GAME + 5;
+pub const SLOTS: usize = RESULTS + 1;
+/// How many of the ranking are shown.
+const RANKED: usize = 10;
 
 fn whose(avatar: &AvatarState) -> String {
     who(&Person {
@@ -175,6 +179,13 @@ pub fn items(l: Locale, state: &AppState) -> Vec<Item> {
         add(EDIT, tx(Msg::WorldLook), Act::Edit, Tone::Plain);
     }
 
+    let tone = if world.results.is_some() {
+        Tone::Chosen
+    } else {
+        Tone::Plain
+    };
+    add(RESULTS, tx(Msg::GamesResults), Act::Results, tone);
+
     for (i, avatar) in world.others().take(MAX_OTHERS).enumerate() {
         let id = &avatar.user_id;
         let chosen = world.selected.as_ref() == Some(id);
@@ -244,6 +255,71 @@ pub fn lines(l: Locale, state: &AppState) -> Vec<String> {
             WorldNotice::GameFull => Msg::WorldErrGameFull,
             WorldNotice::GameFailed => Msg::WorldErrGame,
         }));
+    }
+    lines
+}
+
+/// How the games ended, as far as it is looked at.
+pub fn results(l: Locale, state: &AppState) -> Vec<String> {
+    let Some(open) = state.world.as_ref().and_then(|w| w.results.as_ref()) else {
+        return vec![];
+    };
+    let tx = |msg| i18n::text(l, msg).to_owned();
+    let mut lines = Vec::new();
+    if open.failed {
+        lines.push(tx(Msg::GamesResultsFailed));
+    }
+    let Some(shown) = &open.shown else {
+        if !open.failed {
+            lines.push(tx(Msg::Loading));
+        }
+        return lines;
+    };
+    lines.push(tx(Msg::GamesRanking));
+    if shown.standings.is_empty() {
+        lines.push(tx(Msg::GamesNobodyPlayed));
+    }
+    for (i, one) in shown.standings.iter().take(RANKED).enumerate() {
+        let [n, won, played] = [i as u32 + 1, one.won, one.played].map(|v| v.to_string());
+        let parts = [
+            ("n", n.as_str()),
+            ("name", &one.name),
+            ("won", &won),
+            ("played", &played),
+        ];
+        lines.push(i18n::textf(l, Msg::GamesRank, &parts));
+    }
+    lines.push(tx(Msg::GamesOwn));
+    for one in &shown.games {
+        // A game this version does not know is not named by its key.
+        let Some(info) = bridge_game_core::games::lookup(&one.game) else {
+            continue;
+        };
+        let [won, played] = [one.won, one.played].map(|v| v.to_string());
+        let parts = [
+            ("game", info.title),
+            ("won", won.as_str()),
+            ("played", &played),
+        ];
+        lines.push(i18n::textf(l, Msg::GamesRecord, &parts));
+    }
+    for one in &shown.achievements {
+        let name = match one.id.as_str() {
+            "first_round" => Msg::GamesFirstRound,
+            "first_win" => Msg::GamesFirstWin,
+            "wins_10" => Msg::GamesWins10,
+            "wins_50" => Msg::GamesWins50,
+            "rounds_100" => Msg::GamesRounds100,
+            "all_games" => Msg::GamesAll,
+            "five_games_won" => Msg::GamesFiveWon,
+            _ => continue,
+        };
+        let name = i18n::text(l, name);
+        lines.push(if one.reached {
+            format!("✓ {name}")
+        } else {
+            format!("{name} ({}/{})", one.have, one.need)
+        });
     }
     lines
 }
@@ -409,6 +485,7 @@ impl ClientView {
                 }
                 vec![]
             }
+            Act::Results => self.state.toggle_game_results(),
             Act::Edit => {
                 if let Some(world) = &mut self.state.world {
                     world.editing = !world.editing;
@@ -651,7 +728,20 @@ impl ClientView {
                         .text_size(crate::kit::text(crate::kit::LABEL))
                         .child(walk_label(l, &self.state, focused)),
                 )
-                .child(row(GAME..SLOTS));
+                .child(row(GAME..RESULTS))
+                .child(row(RESULTS..SLOTS));
+            let results = results(l, &self.state);
+            if !results.is_empty() {
+                let lines = results.into_iter().map(|line| div().child(line));
+                panel = panel.child(
+                    div()
+                        .relative()
+                        .flex()
+                        .flex_col()
+                        .children(lines)
+                        .child(a11y::track(a11y::WORLD_RESULTS.0, &self.bounds)),
+                );
+            }
         }
         if self.state.world.is_none() {
             return Some(panel.into_any_element());

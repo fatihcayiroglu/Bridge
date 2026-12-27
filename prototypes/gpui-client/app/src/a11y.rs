@@ -75,6 +75,7 @@ const CONTROL_PASS_BASE: u64 = 9_000_010;
 /// The 3D world: where this person is, and the picture that takes the walking keys.
 pub const WORLD_STATUS: NodeId = NodeId(9_000_100);
 pub const WORLD_WALK: NodeId = NodeId(9_000_101);
+pub const WORLD_RESULTS: NodeId = NodeId(9_000_102);
 const WORLD_BASE: u64 = 9_000_110;
 pub const WATCH_PANEL_STATUS: NodeId = NodeId(20);
 pub const THREAD_LIST: NodeId = NodeId(21);
@@ -740,6 +741,9 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
     }
     if s.world.is_some() {
         root_children.push(WORLD_WALK);
+        if !world_ui::results(l, s).is_empty() {
+            root_children.push(WORLD_RESULTS);
+        }
     }
     root_children.extend(world_items.iter().map(|i| world_id(i.slot)));
     if s.draw_activity.is_some() {
@@ -1042,12 +1046,25 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
             walk.set_bounds(r)
         }
         nodes.push((WORLD_WALK, walk));
+        let results = world_ui::results(l, s);
+        if !results.is_empty() {
+            let mut node = Node::new(Role::Status);
+            node.set_live(Live::Polite);
+            node.set_label(results.join(" · "));
+            if let Some(r) = b(WORLD_RESULTS.0) {
+                node.set_bounds(r)
+            }
+            nodes.push((WORLD_RESULTS, node));
+        }
     }
     for item in &world_items {
         let id = world_id(item.slot);
         let mut button = Node::new(Role::Button);
         button.set_label(item.label.clone());
-        if matches!(item.act, world_ui::Act::Select(_) | world_ui::Act::Edit) {
+        if matches!(
+            item.act,
+            world_ui::Act::Select(_) | world_ui::Act::Edit | world_ui::Act::Results
+        ) {
             button.set_selected(item.tone == control_ui::Tone::Chosen);
         }
         button.add_action(Action::Click);

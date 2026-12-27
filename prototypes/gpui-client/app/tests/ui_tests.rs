@@ -2039,6 +2039,85 @@ mod world {
     }
 
     #[gpui::test]
+    fn results_and_achievements_are_what_the_server_counted(cx: &mut TestAppContext) {
+        use bridge_gpui_client::social::{Cmd, Event};
+        use bridge_net::{Achievement, GameRecord, GameResults, Standing};
+        let mut h = setup(cx);
+        h.enter(false);
+        let asked = |h: &mut Harness| {
+            let ask = |c| match c {
+                Command::Social(Cmd::Games {
+                    generation,
+                    server_id,
+                }) => {
+                    assert_eq!(server_id, "s1");
+                    Some(generation)
+                }
+                _ => None,
+            };
+            h.drain().into_iter().filter_map(ask).collect::<Vec<_>>()
+        };
+        let answer = |h: &mut Harness, generation, result| {
+            h.feed(NetEvent::Social(Event::Games { generation, result }));
+        };
+        h.click("Sonuçlar ve başarımlar");
+        let first = asked(&mut h);
+        assert_eq!(first.len(), 1);
+        assert!(h.has("Yükleniyor…"), "{:?}", h.labels());
+        answer(&mut h, first[0], Err("503".into()));
+        assert!(h.has("Sonuçlar şu anda okunamadı."), "{:?}", h.labels());
+
+        // Put away: an answer that comes now opens nothing.
+        h.click("Sonuçlar ve başarımlar");
+        assert!(asked(&mut h).is_empty());
+        h.click("Sonuçlar ve başarımlar");
+        let second = asked(&mut h);
+        let achievement = |id: &str, have, need| Achievement {
+            id: id.into(),
+            have,
+            need,
+            reached: have == need,
+        };
+        let results = GameResults {
+            standings: vec![Standing {
+                user_id: "user-u2ab".into(),
+                name: "Ayşe".into(),
+                played: 4,
+                won: 3,
+            }],
+            games: vec![
+                GameRecord {
+                    game: "mini-golf".into(),
+                    played: 4,
+                    won: 1,
+                },
+                GameRecord {
+                    game: "of-a-later-version".into(),
+                    played: 1,
+                    won: 1,
+                },
+            ],
+            achievements: vec![
+                achievement("first_win", 1, 1),
+                achievement("wins_10", 1, 10),
+            ],
+        };
+        answer(&mut h, first[0], Ok(GameResults::default()));
+        assert!(h.has("Yükleniyor…"), "an old answer: {:?}", h.labels());
+        answer(&mut h, second[0], Ok(results));
+        assert!(
+            h.has(
+                "Bu topluluğun sıralaması · 1. Ayşe: 4 turda 3 galibiyet · Senin oyunların · \
+                 Mini Golf 3D: 4 turda 1 galibiyet · ✓ İlk galibiyet · 10 galibiyet (1/10)"
+            ),
+            "{:?}",
+            h.labels()
+        );
+        h.click("Sonuçlar ve başarımlar");
+        assert!(!h.has("10 galibiyet (1/10)"));
+    }
+
+    #[gpui::test]
     fn walking_uses_the_keys_only_while_the_picture_has_them(cx: &mut TestAppContext) {
         let mut h = setup(cx);
         h.enter(false);
@@ -2957,7 +3036,7 @@ mod presses {
                 .iter()
                 .any(|a| a.contains("Zamanı şöyle yaz"))
         );
-        h.keys("cmd-a");
+        h.keys("secondary-a");
         h.cx.simulate_input("2027-02-03");
         h.keys("enter");
         let (generation, ask) = asked(&mut h);

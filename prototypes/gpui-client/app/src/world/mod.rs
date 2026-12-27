@@ -320,6 +320,14 @@ impl Person {
     }
 }
 
+/// How the games ended, while it is looked at.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Results {
+    pub generation: u64,
+    pub failed: bool,
+    pub shown: Option<bridge_net::GameResults>,
+}
+
 /// The world as this client shows it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WorldUi {
@@ -335,6 +343,7 @@ pub struct WorldUi {
     pub notice: Option<WorldNotice>,
     /// The game this person sits at; their avatar waits at the portal meanwhile.
     pub game: Option<GameUi>,
+    pub results: Option<Results>,
     now: f64,
     /// Where the server last said, or will say, this person is.
     base: Vec2,
@@ -382,6 +391,7 @@ impl WorldUi {
             editing: false,
             notice: None,
             game: None,
+            results: None,
             now: 0.0,
             trail: VecDeque::new(),
             pending: None,

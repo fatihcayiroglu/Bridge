@@ -3543,6 +3543,16 @@ async fn social_exec(
                 result: posts.map_err(|e| err_text(&e)),
             }
         }
+        Cmd::Games {
+            generation,
+            server_id,
+        } => {
+            let results = api.game_results(token, &server_id).await;
+            Event::Games {
+                generation,
+                result: results.map_err(|e| err_text(&e)),
+            }
+        }
         Cmd::Pages {
             generation,
             channel_id,

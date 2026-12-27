@@ -30,6 +30,7 @@ mod e2ee;
 pub mod events;
 pub mod forum;
 pub mod g7;
+pub mod games;
 pub mod messaging;
 pub mod models;
 mod packages;
@@ -88,6 +89,7 @@ pub use bots::{
     Webhook,
 };
 pub use calls::{IceConfig, IceServer};
+pub use games::{Achievement, GameRecord, GameResults, Standing};
 pub use packages::{
     InstalledPackage, PACKAGE_REPORT_MAX, Package, PackageConsent, PackageDetail, PackageKind,
     PackagePage, PackageQuery, Publisher,

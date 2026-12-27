@@ -45,6 +45,11 @@ fn game(c: &Client) -> Option<&GameUi> {
     c.state.world.as_ref()?.game.as_ref()
 }
 
+fn results(c: &Client) -> Option<&bridge_net::GameResults> {
+    let open = c.state.world.as_ref()?.results.as_ref()?;
+    open.shown.as_ref()
+}
+
 fn view(c: &Client) -> Option<&View> {
     game(c)?.state.view.as_ref()
 }
@@ -410,7 +415,34 @@ fn hiding_escaping_and_standing() {
         finished,
     );
     let me = game(&lab.clients[0]).unwrap().state.you.clone();
-    assert_eq!(winners(&lab, 3), [me], "the one who kept moving");
+    assert_eq!(winners(&lab, 3), [me.clone()], "the one who kept moving");
+
+    // The server kept all three rounds, and everybody reads the same of them.
+    for client in &mut lab.clients {
+        let ask = client.state.toggle_game_results();
+        client.send(ask);
+    }
+    lab.wait("the results are read", |c| {
+        c.iter().all(|c| results(c).is_some())
+    });
+    for client in &lab.clients {
+        let read = results(client).unwrap();
+        let first = read.standings.iter().find(|s| s.user_id == me).unwrap();
+        assert!(first.won >= 1, "{:?}", read.standings);
+        assert!(
+            read.standings.iter().all(|s| s.played == 3),
+            "{:?}",
+            read.standings
+        );
+        let played: Vec<_> = read.games.iter().map(|g| g.game.as_str()).collect();
+        assert_eq!(
+            played,
+            ["escape-room", "hide-and-seek", "last-one-standing"]
+        );
+        let reached = |id| read.achievements.iter().any(|a| a.id == id && a.reached);
+        assert!(reached("first_round") && !reached("all_games"));
+    }
+    println!("GAME_PASS results");
     leave(&mut lab);
     close(lab);
 }

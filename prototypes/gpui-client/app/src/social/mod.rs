@@ -126,6 +126,11 @@ pub enum Cmd {
         query: ForumQuery,
         change: Option<ForumChange>,
     },
+    /// Rankings and achievements of the games.
+    Games {
+        generation: u64,
+        server_id: String,
+    },
     /// Do this, if anything, then read the pages and tasks of the channel.
     Pages {
         generation: u64,
@@ -299,6 +304,10 @@ pub enum Event {
         /// Why the change was refused.
         refused: Option<String>,
         result: Result<ForumPosts, String>,
+    },
+    Games {
+        generation: u64,
+        result: Result<bridge_net::GameResults, String>,
     },
     Pages {
         generation: u64,
@@ -584,6 +593,53 @@ impl Social {
         self.packages.interrupted();
         self.permissions = None;
         self.permissions_asked = None;
+    }
+}
+
+impl AppState {
+    /// Shows or puts away how the games ended, in the community whose world this person is in.
+    pub fn toggle_game_results(&mut self) -> Vec<Command> {
+        match &mut self.world {
+            Some(world) if world.results.is_some() => {
+                world.results = None;
+                vec![]
+            }
+            _ => self.ask_game_results(),
+        }
+    }
+
+    pub(crate) fn ask_game_results(&mut self) -> Vec<Command> {
+        let Some(world) = &mut self.world else {
+            return vec![];
+        };
+        let mut all = self.channels.iter();
+        let home = all.find(|(_, list)| list.iter().any(|c| c.id == world.channel_id));
+        let Some((server_id, _)) = home else {
+            return vec![];
+        };
+        let generation = self.social.next();
+        // What is there stays until the answer comes.
+        let shown = world.results.take().and_then(|old| old.shown);
+        world.results = Some(crate::world::Results {
+            generation,
+            failed: false,
+            shown,
+        });
+        s(Cmd::Games {
+            generation,
+            server_id: server_id.clone(),
+        })
+    }
+
+    fn apply_games(&mut self, generation: u64, result: Result<bridge_net::GameResults, String>) {
+        let open = self.world.as_mut().and_then(|w| w.results.as_mut());
+        let Some(open) = open.filter(|open| open.generation == generation) else {
+            return;
+        };
+        match result {
+            Ok(results) => open.shown = Some(results),
+            Err(_) => open.failed = true,
+        }
     }
 }
 
@@ -890,6 +946,7 @@ impl AppState {
                 refused,
                 result,
             } => return self.apply_forum(generation, created, refused, result),
+            Event::Games { generation, result } => self.apply_games(generation, result),
             Event::Pages {
                 generation,
                 ask,

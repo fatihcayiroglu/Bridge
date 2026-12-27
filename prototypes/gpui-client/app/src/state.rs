@@ -27,6 +27,7 @@ use crate::sealed;
 use crate::search;
 use crate::social;
 use crate::stage;
+use crate::world::game::Phase;
 use crate::world::{Outcome, WorldCommand, WorldEvent, WorldNotice, WorldUi};
 use bridge_game_core::avatar::Appearance;
 
@@ -1656,10 +1657,19 @@ impl AppState {
                 if matches!(event, WorldEvent::Game(_)) {
                     self.world_return = None;
                 }
-                if let Some(world) = &mut self.world
-                    && let Outcome::Out(notice) = world.apply(event)
-                {
+                let over = |world: &WorldUi| {
+                    let game = world.game.as_ref();
+                    game.is_some_and(|g| g.state.phase == Phase::Finished)
+                };
+                let Some(world) = &mut self.world else {
+                    return vec![];
+                };
+                let before = over(world);
+                if let Outcome::Out(notice) = world.apply(event) {
                     self.close_world(notice);
+                } else if world.results.is_some() && !before && over(world) {
+                    // What is being looked at has just changed.
+                    return self.ask_game_results();
                 }
             }
         }
