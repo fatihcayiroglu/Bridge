@@ -178,7 +178,7 @@ of NATIVE-PARITY.md is met and real devices have been accepted. Identifier until
 ### What is left
 
 The register counts it: `node scripts/requirements-register.js`. On this push: 2065 unchecked, 116 not there, 269 partial, 40 blocked, 3 waiting for the owner. "Unchecked" means that nobody
-compared it with the code, not that it is missing; rows up to D15 have been compared. Next in order: D16.
+compared it with the code, not that it is missing; rows up to D16 have been compared. Next in order: D17.
 
 - **D10-43 (feedback and measurements):** one redactor (`server/lib/redact.ts`) now covers client error reports and
   in-app feedback (`/api/feedback`, migration 125, `feedback.read` for support, card in Settings → Privacy with the
