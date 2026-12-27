@@ -2572,7 +2572,7 @@ D22-08-01	Tema ve kişiselleştirme	Açık, koyu ve sistem temasını destekle.	
 D22-08-02	Tema ve kişiselleştirme	İşletim sistemi tema değişikliklerine doğru tepki ver.	implemented	MR-6U MR-13	prototypes/gpui-client/app/src/ui/sign_in.rs		
 D22-08-03	Tema ve kişiselleştirme	Giriş öncesindeki tema ve dil tercihlerini yerel olarak sakla.	tested	MR-6U MR-13	prototypes/gpui-client/app/src/ui/sign_in.rs	prototypes/gpui-client/app/src/ui/sign_in.rs	
 D22-08-04	Tema ve kişiselleştirme	Giriş ekranını mevcut Appearance Studio mimarisiyle uyumlu hale getir.	partial	MR-6U MR-13	prototypes/gpui-client/app/src/appearance.rs		Sign-in uses the theme, not the full appearance studio.
-D22-08-05	Tema ve kişiselleştirme	Yüksek kontrast ve azaltılmış hareket tercihlerini destekle.	partial	MR-6U MR-13	prototypes/gpui-client/app/src/appearance.rs		
+D22-08-05	Tema ve kişiselleştirme	Yüksek kontrast ve azaltılmış hareket tercihlerini destekle.	partial	MR-6U MR-13	prototypes/gpui-client/app/src/appearance.rs		High contrast and reduced motion are kept for the app, not checked on the sign-in screen.
 D22-08-06	Tema ve kişiselleştirme	Desteklenen bütün dillerde metin taşmalarını ve çeviri eksikliklerini kontrol et.	tested	MR-6U MR-13	prototypes/gpui-client/app/src/i18n/catalog.rs	scripts/check-i18n-parity.js	Text overflow not checked in all languages.
 D22-09-01	Erişilebilirlik	Ekran okuyucu desteği.	partial	MR-6U MR-13	prototypes/gpui-client/app/src/a11y.rs prototypes/gpui-client/app/src/ui/sign_in.rs		The desktop form publishes its tree; GPUI does not pass it to screen readers yet.
 D22-09-02	Erişilebilirlik	Anlamlı erişilebilirlik etiketleri.	implemented	MR-6U MR-13	prototypes/gpui-client/app/src/forms.rs		
@@ -2636,13 +2636,13 @@ D23-02-09	Passkey arayüzü	Birden fazla Passkey kullanımını destekle.	tested
 D23-02-10	Passkey arayüzü	Başarılı ve başarısız işlemleri anlaşılır bildirimlerle göster.	tested	MR-13	client/js/core/settings/tabs/PasskeysPart.svelte	client/tests/passkeys-part.test.ts	
 D23-02-11	Passkey arayüzü	WebAuthn ve Passkey güvenlik kontrollerini uçtan uca doğrula.	tested	MR-13	server/routes/webauthn.ts	server/tests/webauthn.test.ts server/tests/webauthn-crypto-hardening.test.ts	
 D23-03-01	Güvenlik ayarları tasarımı	Ayarlar penceresindeki aşırı yoğun gölgeyi azalt.	partial	MR-6U MR-13	client/js/core/settings/tabs/SecurityTab.svelte		Not compared with a before picture.
-D23-03-02	Güvenlik ayarları tasarımı	Sağ taraftaki gereksiz boş alanı gider.	partial	MR-6U MR-13	client/js/core/settings/tabs/SecurityTab.svelte		
-D23-03-03	Güvenlik ayarları tasarımı	İçerik genişliğini pencere boyutuna göre dinamik ayarla.	partial	MR-6U MR-13	client/js/core/settings/tabs/SecurityTab.svelte		
+D23-03-02	Güvenlik ayarları tasarımı	Sağ taraftaki gereksiz boş alanı gider.	partial	MR-6U MR-13	client/js/core/settings/tabs/SecurityTab.svelte		Not checked at every window size.
+D23-03-03	Güvenlik ayarları tasarımı	İçerik genişliğini pencere boyutuna göre dinamik ayarla.	partial	MR-6U MR-13	client/js/core/settings/tabs/SecurityTab.svelte		Not checked at every window size.
 D23-03-04	Güvenlik ayarları tasarımı	Güvenlik bölümlerini tutarlı kartlar ve başlıklarla düzenle.	implemented	MR-6U MR-13	client/js/core/settings/tabs/SecurityTab.svelte		One card per part.
 D23-03-05	Güvenlik ayarları tasarımı	Güvenlik geçmişini simgeler, işlem türleri ve okunabilir zaman bilgileriyle göster.	implemented	MR-6U MR-13	client/js/core/settings/tabs/HistoryPart.svelte		
 D23-03-06	Güvenlik ayarları tasarımı	Uzun güvenlik geçmişlerinde sayfalama veya verimli listeleme kullan.	partial	MR-6U MR-13	client/js/core/settings/tabs/HistoryPart.svelte		The newest entries only.
-D23-03-07	Güvenlik ayarları tasarımı	Kaydırma alanlarının içerikleri kesmesini önle.	partial	MR-6U MR-13	client/js/core/settings/tabs/SecurityTab.svelte		
-D23-03-08	Güvenlik ayarları tasarımı	Ayarlar menüsünün küçük ve büyük pencerelerde düzgün çalışmasını sağla.	partial	MR-6U MR-13	client/js/core/settings/tabs/SecurityTab.svelte		
+D23-03-07	Güvenlik ayarları tasarımı	Kaydırma alanlarının içerikleri kesmesini önle.	partial	MR-6U MR-13	client/js/core/settings/tabs/SecurityTab.svelte		Not checked at every window size.
+D23-03-08	Güvenlik ayarları tasarımı	Ayarlar menüsünün küçük ve büyük pencerelerde düzgün çalışmasını sağla.	partial	MR-6U MR-13	client/js/core/settings/tabs/SecurityTab.svelte		Not checked at every window size.
 D23-04-01	İki faktörlü kimlik doğrulama	Mevcut 2FA altyapısını denetle ve eksiklerini tamamla.	tested	MR-13	server/routes/twoFactor.ts	server/tests/twofactor-challenge-authority.test.ts server/tests/twofactor-disable-authz.test.ts	Same as D22-06-01.
 D23-04-02	İki faktörlü kimlik doğrulama	TOTP tabanlı doğrulama.	tested	MR-13	server/routes/twoFactor.ts	server/tests/twofactor-backup-codes.test.ts	Same as D22-06-02.
 D23-04-03	İki faktörlü kimlik doğrulama	QR kod ve manuel kurulum anahtarı.	tested	MR-13	client/js/core/settings/tabs/SecurityTab.svelte	client/tests/security-tab-2fa.test.ts	
@@ -2704,135 +2704,135 @@ D23-09-14	Geliştirme kuralları	Bu iyileştirmeler nedeniyle medya motoru geli�
 D23-09-15	Geliştirme kuralları	Rutin kararlar için tekrar onay bekleme. Büyük ve tutarlı geliştirme paketleriyle ilerle. Sonuçları Türkçe raporla.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
 D24-01-01	Oturum ve cihaz yönetimi	Mevcut oturumu her zaman listenin en üstünde göster.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
 D24-01-02	Oturum ve cihaz yönetimi	Diğer oturumları son etkinlik zamanına göre sırala.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
-D24-01-03	Oturum ve cihaz yönetimi	Bilgisayar, telefon, tablet, tarayıcı ve yerel istemciler için uygun simgeler kullan.	unchecked	MR-13			
-D24-01-04	Oturum ve cihaz yönetimi	Unknown app durumlarını mümkün olduğunca doğru tanımla; bilinmeyen bilgileri uydurma.	unchecked	MR-13			
+D24-01-03	Oturum ve cihaz yönetimi	Bilgisayar, telefon, tablet, tarayıcı ve yerel istemciler için uygun simgeler kullan.	tested	MR-13	client/js/core/settings/tabs/SessionsPart.svelte client/js/core/settings/session-names.ts	server/tests/account-sessions.test.ts	Icons by kind of device.
+D24-01-04	Oturum ve cihaz yönetimi	Unknown app durumlarını mümkün olduğunca doğru tanımla; bilinmeyen bilgileri uydurma.	tested	MR-13	client/js/core/settings/session-names.ts	server/tests/account-sessions.test.ts	What is not known is said to be unknown.
 D24-01-05	Oturum ve cihaz yönetimi	İşletim sistemi, istemci türü, giriş tarihi ve son etkinlik zamanını göster.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
-D24-01-06	Oturum ve cihaz yönetimi	Göreceli zaman gösterimini ve tam tarih bilgisini destekle.	unchecked	MR-13			
-D24-01-07	Oturum ve cihaz yönetimi	Yaklaşık konum bilgisi sunulacaksa isteğe bağlı, gizlilik odaklı ve doğruluk sınırları belirtilmiş olsun.	unchecked	MR-13			
+D24-01-06	Oturum ve cihaz yönetimi	Göreceli zaman gösterimini ve tam tarih bilgisini destekle.	implemented	MR-13	client/js/core/settings/session-names.ts		Relative time with the full date on hover.
+D24-01-07	Oturum ve cihaz yönetimi	Yaklaşık konum bilgisi sunulacaksa isteğe bağlı, gizlilik odaklı ve doğruluk sınırları belirtilmiş olsun.	rule	MR-13	server/routes/auth.ts		
 D24-01-08	Oturum ve cihaz yönetimi	Oturum sonlandırıldığında listeyi anında güncelle.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
-D24-01-09	Oturum ve cihaz yönetimi	Cihazlar ve güvenlik bölümleri arasındaki gereksiz tekrarları gider.	unchecked	MR-13			
+D24-01-09	Oturum ve cihaz yönetimi	Cihazlar ve güvenlik bölümleri arasındaki gereksiz tekrarları gider.	partial	MR-13	client/js/core/settings/tabs/SecurityTab.svelte		Not reviewed for repeats.
 D24-02-01	Güvenlik geçmişi ve bildirimleri	Başarılı girişleri, yeni cihazları, parola değişikliklerini, Passkey değişikliklerini, 2FA değişikliklerini ve oturum iptallerini gösteren güvenlik geçmişi oluştur veya mevcut sistemi tamamla.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
-D24-02-02	Güvenlik geçmişi ve bildirimleri	Yeni cihazdan giriş ve şüpheli hesap etkinlikleri için güvenlik bildirimleri sağla.	unchecked	MR-13			
-D24-02-03	Güvenlik geçmişi ve bildirimleri	Kullanıcının tanımadığı oturumları kolayca sonlandırmasını sağla.	unchecked	MR-13			
-D24-02-04	Güvenlik geçmişi ve bildirimleri	Güvenlik kayıtlarında parola, token, kurtarma kodu veya gereksiz kişisel veri saklama.	unchecked	MR-13			
-D24-02-05	Güvenlik geçmişi ve bildirimleri	Bildirim ve güvenlik kayıtlarının saklama politikalarını mevcut gizlilik mimarisiyle uyumlu hale getir.	unchecked	MR-13			
+D24-02-02	Güvenlik geçmişi ve bildirimleri	Yeni cihazdan giriş ve şüpheli hesap etkinlikleri için güvenlik bildirimleri sağla.	tested	MR-13	server/routes/auth.ts	server/tests/p7-b3-suspicious-login-log.test.ts	Logged; a notice to the person is not sent.
+D24-02-03	Güvenlik geçmişi ve bildirimleri	Kullanıcının tanımadığı oturumları kolayca sonlandırmasını sağla.	tested	MR-13	server/routes/auth.ts	server/tests/account-sessions.test.ts server/tests/session-revocation.test.ts	Same as D22-06-06.
+D24-02-04	Güvenlik geçmişi ve bildirimleri	Güvenlik kayıtlarında parola, token, kurtarma kodu veya gereksiz kişisel veri saklama.	tested	MR-13	server/lib/redact.ts	server/tests/redact.test.ts server/tests/runtime-secrets.test.ts	Same as D22-07-08.
+D24-02-05	Güvenlik geçmişi ve bildirimleri	Bildirim ve güvenlik kayıtlarının saklama politikalarını mevcut gizlilik mimarisiyle uyumlu hale getir.	rule	MR-13	server/routes/auth.ts		
 D24-03-01	Kritik güvenlik işlemleri	Tüm cihazlardan çıkış, diğer oturumları sonlandırma ve kimlik doğrulama yöntemlerini kaldırma işlemlerinde uygun onay mekanizmaları kullan.	tested	MR-13	client/js/core/settings/tabs/SessionsPart.svelte	e2e/tests/cross-browser-account.spec.ts	
-D24-03-02	Kritik güvenlik işlemleri	Hassas işlemlerde gerektiğinde yeniden kimlik doğrulama iste.	unchecked	MR-13			
+D24-03-02	Kritik güvenlik işlemleri	Hassas işlemlerde gerektiğinde yeniden kimlik doğrulama iste.	tested	MR-13	server/lib/stepUp.ts	server/tests/p7-step-up-core.test.ts server/tests/p7-step-up-route-matrix.test.ts	Same as D22-06-05.
 D24-03-03	Kritik güvenlik işlemleri	Oturum iptalinin erişim tokenlarına, yenileme tokenlarına, WebSocket bağlantılarına ve bildirim aboneliklerine doğru şekilde yansımasını doğrula.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
 D24-03-04	Kritik güvenlik işlemleri	Eş zamanlı oturum yenileme ve iptal işlemlerindeki yarış koşullarını test et.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
-D24-03-05	Kritik güvenlik işlemleri	Kullanıcının yanlışlıkla hesabına erişimini tamamen kaybetmesini önle.	unchecked	MR-13			
-D24-03-06	Kritik güvenlik işlemleri	Mevcut E2EE ve anahtar yönetimi güvenliğini koru.	unchecked	MR-13			
-D24-04-01	Passkey, 2FA ve hesap kurtarma	Passkey ekleme, adlandırma, listeleme ve kaldırma işlemlerini tamamla.	unchecked	MR-13			
-D24-04-02	Passkey, 2FA ve hesap kurtarma	TOTP ve desteklenen güvenlik anahtarlarının yönetimini doğrula.	unchecked	MR-13			
-D24-04-03	Passkey, 2FA ve hesap kurtarma	Kurtarma kodlarının güvenli oluşturulması, yenilenmesi ve tek kullanımlık olmasını sağla.	unchecked	MR-13			
-D24-04-04	Passkey, 2FA ve hesap kurtarma	Parola değiştirme ve hesap kurtarma işlemlerini gerçek sunucu üzerinden doğrula.	unchecked	MR-13			
-D24-04-05	Passkey, 2FA ve hesap kurtarma	Desteklenen platformlarda işletim sisteminin güvenli kimlik doğrulama mekanizmalarını kullan.	unchecked	MR-13			
-D24-04-06	Passkey, 2FA ve hesap kurtarma	Çalışmayan veya desteklenmeyen özellikleri çalışıyormuş gibi gösterme.	unchecked	MR-13			
-D24-05-01	Son arayüz iyileştirmeleri	Güvenlik panelindeki görsel hiyerarşiyi, boşlukları ve hizalamaları iyileştir.	unchecked	MR-6U MR-13			
-D24-05-02	Son arayüz iyileştirmeleri	Uzun oturum listelerinde performanslı kaydırma sağla.	unchecked	MR-6U MR-13			
-D24-05-03	Son arayüz iyileştirmeleri	Küçük pencerelerde ve yüksek DPI değerlerinde taşmaları engelle.	unchecked	MR-6U MR-13			
-D24-05-04	Son arayüz iyileştirmeleri	Açık, koyu, sistem ve yüksek kontrast temalarını doğrula.	unchecked	MR-6U MR-13			
-D24-05-05	Son arayüz iyileştirmeleri	Butonların hover, focus, pressed, loading ve disabled durumlarını tamamla.	unchecked	MR-6U MR-13			
-D24-05-06	Son arayüz iyileştirmeleri	Başarı ve hata bildirimlerini tutarlı hale getir.	unchecked	MR-6U MR-13			
-D24-05-07	Son arayüz iyileştirmeleri	Klavye navigasyonu ve ekran okuyucu desteğini doğrula.	unchecked	MR-6U MR-13			
-D24-05-08	Son arayüz iyileştirmeleri	Desteklenen bütün dillerde eksik çevirileri ve metin taşmalarını gider.	unchecked	MR-6U MR-13			
-D24-05-09	Son arayüz iyileştirmeleri	Mevcut giriş ekranını gereksiz yere yeniden tasarlama.	unchecked	MR-6U MR-13			
-D24-06-01	Mimari, performans ve doğrulama	Masaüstünde Rust + GPUI ana mimarisini koru.	unchecked	MR-14R			
-D24-06-02	Mimari, performans ve doğrulama	Electron'a yeni özellik veya bağımlılık ekleme.	unchecked	MR-14R			
-D24-06-03	Mimari, performans ve doğrulama	Web ve mobil istemcilerde işlevsel eşdeğerliği koru.	unchecked	MR-14R			
-D24-06-04	Mimari, performans ve doğrulama	Gereksiz CPU, GPU, RAM ve ağ kullanımını engelle.	unchecked	MR-14R			
-D24-06-05	Mimari, performans ve doğrulama	Mevcut güvenlik, performans ve test eşiklerini düşürme.	unchecked	MR-14R			
-D24-06-06	Mimari, performans ve doğrulama	Gerçek istemci, gerçek sunucu ve gerçek veritabanı üzerinden uçtan uca doğrulamalar gerçekleştir.	unchecked	MR-14R			
-D24-06-07	Mimari, performans ve doğrulama	Görsel regresyon ve erişilebilirlik testlerini tamamla.	unchecked	MR-14R			
-D24-06-08	Mimari, performans ve doğrulama	Gerçek platform doğrulaması ile simülasyon sonuçlarını birbirinden ayır.	unchecked	MR-14R			
-D24-06-09	Mimari, performans ve doğrulama	Mevcut testleri silerek, atlayarak veya güvenlik kontrollerini gevşeterek başarılı sonuç üretme.	unchecked	MR-14R			
-D24-07-01	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Önceki bütün geliştirme yönergelerini ve ana yol haritasını koru.	unchecked	MR-P8 MR-14R			
-D24-07-02	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Tamamlanan maddeleri kanıtlarıyla birlikte güncelle.	unchecked	MR-P8 MR-14R			
-D24-07-03	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	P7–P10 kapsamındaki kalan bütün geliştirmelere devam et.	unchecked	MR-P8 MR-14R			
-D24-07-04	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	MEDIA-11, yerel istemci eşdeğerliği, Marketplace, medya sistemi, performans, güvenlik ve diğer açık maddeleri unutma.	unchecked	MR-P8 MR-14R			
-D24-07-05	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Büyük ve tutarlı geliştirme paketleriyle ilerle.	unchecked	MR-P8 MR-14R			
-D24-07-06	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Tek aktif geliştirme dalını koru.	unchecked	MR-P8 MR-14R			
-D24-07-07	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Normal geliştirme, test, commit ve push işlemleri için tekrar tekrar izin isteme.	unchecked	MR-P8 MR-14R			
-D24-07-08	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Her küçük geliştirmeden sonra durup seçenek sunma.	unchecked	MR-P8 MR-14R			
-D24-07-09	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Bir alanda dış bağımlılık nedeniyle engellenirsen diğer bağımsız geliştirmelere geç.	unchecked	MR-P8 MR-14R			
-D24-07-10	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Yalnızca gerçek kullanıcı izni, ücretli işlem, yıkıcı değişiklik veya kritik mimari karar gerektiğinde bana danış.	unchecked	MR-P8 MR-14R			
-D24-07-11	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Kullanım sınırına ulaşırsan ilerlemeyi ve devam noktasını belgelerde sakla.	unchecked	MR-P8 MR-14R			
-D24-07-12	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Sonuçları Türkçe raporla.	unchecked	MR-P8 MR-14R			
-D24-07-13	Kesintisiz geliştirmeye devam et	Giriş ve güvenlik ekranlarını yeterli kaliteye ulaştıktan sonra sürekli yeniden düzenlemek yerine Bridge'in kalan ana özelliklerine odaklan. Amaç yalnızca güzel görünen bir uygulama değil; güvenli, hızlı, kararlı ve eksiksiz çalışan bir ürün geliştirmektir.	unchecked	MR-P8 MR-14R			
-D25-01-01	Complete all remaining improvements	Finish every unresolved improvement identified in the previous reviews and development sessions.	unchecked	MR-13 MR-6U			
-D25-01-02	Complete all remaining improvements	Complete security settings, passkeys, 2FA, recovery codes, session management, trusted devices and security activity.	unchecked	MR-13 MR-6U			
-D25-01-03	Complete all remaining improvements	Improve validation, notification behavior, error handling, accessibility and interface consistency.	unchecked	MR-13 MR-6U			
-D25-01-04	Complete all remaining improvements	Verify actual backend integration rather than only visual functionality.	unchecked	MR-13 MR-6U			
-D25-02-01	Continue the entire Bridge roadmap	Read MASTER-DIRECTIVES.md, MASTER-REQUIREMENTS-MATRIX.md, MASTER-ROADMAP.md, DEVELOPMENT-HANDOFF.md and all authoritative historical requirement documents.	unchecked	MR-P7 MR-P8 MR-P9 MR-P10			
-D25-02-02	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Rust/GPUI desktop feature parity.	unchecked	MR-P7 MR-P8 MR-P9 MR-P10			
-D25-02-03	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Native voice, video, screen sharing and hardware acceleration.	unchecked	MR-P7 MR-P8 MR-P9 MR-P10			
-D25-02-04	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Controller Pass security, native input and cross-platform integration.	unchecked	MR-P7 MR-P8 MR-P9 MR-P10			
-D25-02-05	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	All ten games, native GPU-accelerated 3D rendering and the four-district social world.	unchecked	MR-P7 MR-P8 MR-P9 MR-P10			
-D25-02-06	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Multiplayer, matchmaking, avatars and reconnection.	live	MR-P7 MR-P8 MR-P9 MR-P10	server/lib/social-world/matchmaking.ts prototypes/gpui-client/app/src/social/games.rs server/lib/social-world/avatar.ts	server/tests/social-world.test.ts prototypes/gpui-client/app/tests/live_games.rs prototypes/gpui-client/app/tests/live_world.rs	two native clients on a real server; off by default until the owner accepts it
-D25-02-07	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Local-first architecture, encrypted storage, offline synchronization and E2EE.	unchecked	MR-P7 MR-P8 MR-P9 MR-P10			
-D25-02-08	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Moderation, federation, marketplace and administrative functionality.	unchecked	MR-P7 MR-P8 MR-P9 MR-P10			
-D25-02-09	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Native packaging, installation and secure automatic updates.	unchecked	MR-P7 MR-P8 MR-P9 MR-P10			
-D25-02-10	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Mobile and browser compatibility.	unchecked	MR-P7 MR-P8 MR-P9 MR-P10			
-D25-02-11	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Performance, memory consumption, stability and accessibility.	unchecked	MR-P7 MR-P8 MR-P9 MR-P10			
-D25-03-01	Preserve architectural decisions	Rust + GPUI remains the primary desktop architecture.	unchecked	MR-14R			
-D25-03-02	Preserve architectural decisions	Electron remains strictly in maintenance mode until native replacement acceptance passes.	unchecked	MR-14R			
-D25-03-03	Preserve architectural decisions	Preserve mediasoup 3.34.0.	unchecked	MR-14R			
-D25-03-04	Preserve architectural decisions	Keep MEDIA-11 explicitly open until genuinely resolved.	unchecked	MR-14R			
-D25-03-05	Preserve architectural decisions	Preserve compatible TypeScript and Svelte implementations where appropriate.	unchecked	MR-14R			
-D25-03-06	Preserve architectural decisions	Do not remove existing functionality or simplify completed implementations.	unchecked	MR-14R			
-D25-04-01	Quality requirements	Zero compilation errors and Clippy warnings.	unchecked	MR-14R			
-D25-04-02	Quality requirements	Resolve actionable security vulnerabilities.	unchecked	MR-14R			
-D25-04-03	Quality requirements	Never weaken tests, suppress genuine warnings or bypass acceptance gates.	unchecked	MR-14R			
-D25-04-04	Quality requirements	Measure performance and verify improvements with reproducible evidence.	unchecked	MR-14R			
-D25-04-05	Quality requirements	Distinguish implemented, tested, verified and hardware-blocked requirements.	unchecked	MR-14R			
-D25-05-01	Autonomous execution	Work in substantial, logically connected batches.	unchecked	MR-14R			
-D25-05-02	Autonomous execution	Implement, test, commit and push verified improvements.	unchecked	MR-14R			
-D25-05-03	Autonomous execution	Keep the active development branch synchronized with main.	unchecked	MR-14R			
-D25-05-04	Autonomous execution	Preserve existing work and avoid unnecessary branches.	unchecked	MR-14R			
-D25-05-05	Autonomous execution	Do not use paid infrastructure without approval.	unchecked	MR-14R			
-D25-05-06	Autonomous execution	Do not repeatedly ask for routine technical decisions.	unchecked	MR-14R			
-D25-05-07	Autonomous execution	If a genuine external blocker appears, document it and continue independent work.	unchecked	MR-14R			
-D25-05-08	Autonomous execution	Do not stop after completing individual features or visual improvements.	unchecked	MR-14R			
-D25-05-09	Autonomous execution	The objective is to complete the entire existing Bridge roadmap, not merely the latest batch.	unchecked	MR-14R			
-D25-05-10	Autonomous execution	Continue until every actionable requirement is implemented and genuinely verified.	unchecked	MR-14R			
+D24-03-05	Kritik güvenlik işlemleri	Kullanıcının yanlışlıkla hesabına erişimini tamamen kaybetmesini önle.	tested	MR-13	server/routes/webauthn.ts	client/tests/passkeys-part.test.ts	The last way in cannot be removed. Same as D23-02-08.
+D24-03-06	Kritik güvenlik işlemleri	Mevcut E2EE ve anahtar yönetimi güvenliğini koru.	partial	MR-13	SECURITY.md		Recovery keeps the E2EE keys on devices; not reviewed end to end. Same as D22-06-07.
+D24-04-01	Passkey, 2FA ve hesap kurtarma	Passkey ekleme, adlandırma, listeleme ve kaldırma işlemlerini tamamla.	tested	MR-13	client/js/core/settings/tabs/PasskeysPart.svelte	client/tests/passkeys-part.test.ts	Same as D23-02-06.
+D24-04-02	Passkey, 2FA ve hesap kurtarma	TOTP ve desteklenen güvenlik anahtarlarının yönetimini doğrula.	tested	MR-13	server/routes/twoFactor.ts	server/tests/twofactor-backup-codes.test.ts	Same as D22-06-02.
+D24-04-03	Passkey, 2FA ve hesap kurtarma	Kurtarma kodlarının güvenli oluşturulması, yenilenmesi ve tek kullanımlık olmasını sağla.	tested	MR-13	server/routes/twoFactor.ts	server/tests/twofactor-backup-codes.test.ts	Codes are kept hashed and can be made anew. Same as D23-04-05.
+D24-04-04	Passkey, 2FA ve hesap kurtarma	Parola değiştirme ve hesap kurtarma işlemlerini gerçek sunucu üzerinden doğrula.	tested	MR-13	server/routes/email.ts	server/tests/email.test.ts	Same as D22-11-04.
+D24-04-05	Passkey, 2FA ve hesap kurtarma	Desteklenen platformlarda işletim sisteminin güvenli kimlik doğrulama mekanizmalarını kullan.	partial	MR-13	server/routes/webauthn.ts	server/tests/webauthn.test.ts	Through the browser; not through the desktop app. Same as D22-05-03.
+D24-04-06	Passkey, 2FA ve hesap kurtarma	Çalışmayan veya desteklenmeyen özellikleri çalışıyormuş gibi gösterme.	rule	MR-13	docs/DEVELOPMENT-HANDOFF.md		
+D24-05-01	Son arayüz iyileştirmeleri	Güvenlik panelindeki görsel hiyerarşiyi, boşlukları ve hizalamaları iyileştir.	implemented	MR-6U MR-13	client/js/core/settings/tabs/SecurityTab.svelte		One card per part. Same as D23-03-04.
+D24-05-02	Son arayüz iyileştirmeleri	Uzun oturum listelerinde performanslı kaydırma sağla.	partial	MR-6U MR-13	client/js/core/settings/tabs/HistoryPart.svelte		The newest entries only. Same as D23-03-06.
+D24-05-03	Son arayüz iyileştirmeleri	Küçük pencerelerde ve yüksek DPI değerlerinde taşmaları engelle.	partial	MR-6U MR-13	prototypes/gpui-client/app/src/ui/sign_in.rs		Not checked at every size. Same as D22-02-04.
+D24-05-04	Son arayüz iyileştirmeleri	Açık, koyu, sistem ve yüksek kontrast temalarını doğrula.	partial	MR-6U MR-13	prototypes/gpui-client/app/src/ui/sign_in.rs		Not checked in every theme. Same as D23-07-02.
+D24-05-05	Son arayüz iyileştirmeleri	Butonların hover, focus, pressed, loading ve disabled durumlarını tamamla.	tested	MR-6U MR-13	client/css/tokens.css	client/tests/design-system-tokens.test.ts	Same as D22-01-03.
+D24-05-06	Son arayüz iyileştirmeleri	Başarı ve hata bildirimlerini tutarlı hale getir.	tested	MR-6U MR-13	client/js/core/settings/tabs/PasskeysPart.svelte	client/tests/passkeys-part.test.ts	Same as D23-02-10.
+D24-05-07	Son arayüz iyileştirmeleri	Klavye navigasyonu ve ekran okuyucu desteğini doğrula.	physical	MR-6U MR-13	docs/acceptance/PLATFORM-MATRIX.md		Needs Narrator, VoiceOver and Orca. Same as D22-09-07.
+D24-05-08	Son arayüz iyileştirmeleri	Desteklenen bütün dillerde eksik çevirileri ve metin taşmalarını gider.	tested	MR-6U MR-13	prototypes/gpui-client/app/src/i18n/catalog.rs	scripts/check-i18n-parity.js	Text overflow not checked in all languages. Same as D22-08-06.
+D24-05-09	Son arayüz iyileştirmeleri	Mevcut giriş ekranını gereksiz yere yeniden tasarlama.	rule	MR-6U MR-13	docs/DEVELOPMENT-HANDOFF.md		
+D24-06-01	Mimari, performans ve doğrulama	Masaüstünde Rust + GPUI ana mimarisini koru.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D24-06-02	Mimari, performans ve doğrulama	Electron'a yeni özellik veya bağımlılık ekleme.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D24-06-03	Mimari, performans ve doğrulama	Web ve mobil istemcilerde işlevsel eşdeğerliği koru.	partial	MR-14R	client/js/core/auth-screen.ts		Web and desktop; mobile not compared. Same as D22-10-03.
+D24-06-04	Mimari, performans ve doğrulama	Gereksiz CPU, GPU, RAM ve ağ kullanımını engelle.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D24-06-05	Mimari, performans ve doğrulama	Mevcut güvenlik, performans ve test eşiklerini düşürme.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D24-06-06	Mimari, performans ve doğrulama	Gerçek istemci, gerçek sunucu ve gerçek veritabanı üzerinden uçtan uca doğrulamalar gerçekleştir.	tested	MR-14R	server/routes/auth.ts	server/tests/auth.test.ts prototypes/gpui-client/app/src/ui/sign_in.rs	Same as D22-11-01.
+D24-06-07	Mimari, performans ve doğrulama	Görsel regresyon ve erişilebilirlik testlerini tamamla.	partial	MR-14R	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md		macOS screenshots only. Same as D22-11-12.
+D24-06-08	Mimari, performans ve doğrulama	Gerçek platform doğrulaması ile simülasyon sonuçlarını birbirinden ayır.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D24-06-09	Mimari, performans ve doğrulama	Mevcut testleri silerek, atlayarak veya güvenlik kontrollerini gevşeterek başarılı sonuç üretme.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D24-07-01	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Önceki bütün geliştirme yönergelerini ve ana yol haritasını koru.	rule	MR-P8 MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D24-07-02	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Tamamlanan maddeleri kanıtlarıyla birlikte güncelle.	rule	MR-P8 MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D24-07-03	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	P7–P10 kapsamındaki kalan bütün geliştirmelere devam et.	rule	MR-P8 MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D24-07-04	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	MEDIA-11, yerel istemci eşdeğerliği, Marketplace, medya sistemi, performans, güvenlik ve diğer açık maddeleri unutma.	rule	MR-P8 MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D24-07-05	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Büyük ve tutarlı geliştirme paketleriyle ilerle.	rule	MR-P8 MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D24-07-06	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Tek aktif geliştirme dalını koru.	rule	MR-P8 MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D24-07-07	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Normal geliştirme, test, commit ve push işlemleri için tekrar tekrar izin isteme.	rule	MR-P8 MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D24-07-08	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Her küçük geliştirmeden sonra durup seçenek sunma.	rule	MR-P8 MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D24-07-09	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Bir alanda dış bağımlılık nedeniyle engellenirsen diğer bağımsız geliştirmelere geç.	rule	MR-P8 MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D24-07-10	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Yalnızca gerçek kullanıcı izni, ücretli işlem, yıkıcı değişiklik veya kritik mimari karar gerektiğinde bana danış.	rule	MR-P8 MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D24-07-11	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Kullanım sınırına ulaşırsan ilerlemeyi ve devam noktasını belgelerde sakla.	rule	MR-P8 MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D24-07-12	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Sonuçları Türkçe raporla.	rule	MR-P8 MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D24-07-13	Kesintisiz geliştirmeye devam et	Giriş ve güvenlik ekranlarını yeterli kaliteye ulaştıktan sonra sürekli yeniden düzenlemek yerine Bridge'in kalan ana özelliklerine odaklan. Amaç yalnızca güzel görünen bir uygulama değil; güvenli, hızlı, kararlı ve eksiksiz çalışan bir ürün geliştirmektir.	rule	MR-P8 MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D25-01-01	Complete all remaining improvements	Finish every unresolved improvement identified in the previous reviews and development sessions.	rule	MR-13 MR-6U	docs/DEVELOPMENT-HANDOFF.md		
+D25-01-02	Complete all remaining improvements	Complete security settings, passkeys, 2FA, recovery codes, session management, trusted devices and security activity.	tested	MR-13 MR-6U	client/js/core/settings/tabs/PasskeysPart.svelte	client/tests/passkeys-part.test.ts	Same as D23-02-06.
+D25-01-03	Complete all remaining improvements	Improve validation, notification behavior, error handling, accessibility and interface consistency.	rule	MR-13 MR-6U	docs/DEVELOPMENT-HANDOFF.md		
+D25-01-04	Complete all remaining improvements	Verify actual backend integration rather than only visual functionality.	tested	MR-13 MR-6U	server/routes/auth.ts	server/tests/auth.test.ts prototypes/gpui-client/app/src/ui/sign_in.rs	Same as D22-11-01.
+D25-02-01	Continue the entire Bridge roadmap	Read MASTER-DIRECTIVES.md, MASTER-REQUIREMENTS-MATRIX.md, MASTER-ROADMAP.md, DEVELOPMENT-HANDOFF.md and all authoritative historical requirement documents.	rule	MR-P7 MR-P8 MR-P9 MR-P10	docs/DEVELOPMENT-HANDOFF.md		
+D25-02-02	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Rust/GPUI desktop feature parity.	partial	MR-P7 MR-P8 MR-P9 MR-P10	docs/requirements/REGISTER.tsv		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D25-02-03	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Native voice, video, screen sharing and hardware acceleration.	partial	MR-P7 MR-P8 MR-P9 MR-P10	docs/requirements/REGISTER.tsv		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D25-02-04	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Controller Pass security, native input and cross-platform integration.	partial	MR-P7 MR-P8 MR-P9 MR-P10	docs/requirements/REGISTER.tsv		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D25-02-05	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	All ten games, native GPU-accelerated 3D rendering and the four-district social world.	partial	MR-P7 MR-P8 MR-P9 MR-P10	docs/requirements/REGISTER.tsv		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D25-02-06	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Multiplayer, matchmaking, avatars and reconnection.	partial	MR-P7 MR-P8 MR-P9 MR-P10	docs/requirements/REGISTER.tsv		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D25-02-07	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Local-first architecture, encrypted storage, offline synchronization and E2EE.	partial	MR-P7 MR-P8 MR-P9 MR-P10	docs/requirements/REGISTER.tsv		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D25-02-08	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Moderation, federation, marketplace and administrative functionality.	partial	MR-P7 MR-P8 MR-P9 MR-P10	docs/requirements/REGISTER.tsv		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D25-02-09	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Native packaging, installation and secure automatic updates.	partial	MR-P7 MR-P8 MR-P9 MR-P10	docs/requirements/REGISTER.tsv		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D25-02-10	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Mobile and browser compatibility.	partial	MR-P7 MR-P8 MR-P9 MR-P10	docs/requirements/REGISTER.tsv		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D25-02-11	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Performance, memory consumption, stability and accessibility.	partial	MR-P7 MR-P8 MR-P9 MR-P10	docs/requirements/REGISTER.tsv		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D25-03-01	Preserve architectural decisions	Rust + GPUI remains the primary desktop architecture.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D25-03-02	Preserve architectural decisions	Electron remains strictly in maintenance mode until native replacement acceptance passes.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D25-03-03	Preserve architectural decisions	Preserve mediasoup 3.34.0.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D25-03-04	Preserve architectural decisions	Keep MEDIA-11 explicitly open until genuinely resolved.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D25-03-05	Preserve architectural decisions	Preserve compatible TypeScript and Svelte implementations where appropriate.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D25-03-06	Preserve architectural decisions	Do not remove existing functionality or simplify completed implementations.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D25-04-01	Quality requirements	Zero compilation errors and Clippy warnings.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D25-04-02	Quality requirements	Resolve actionable security vulnerabilities.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D25-04-03	Quality requirements	Never weaken tests, suppress genuine warnings or bypass acceptance gates.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D25-04-04	Quality requirements	Measure performance and verify improvements with reproducible evidence.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D25-04-05	Quality requirements	Distinguish implemented, tested, verified and hardware-blocked requirements.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D25-05-01	Autonomous execution	Work in substantial, logically connected batches.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D25-05-02	Autonomous execution	Implement, test, commit and push verified improvements.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D25-05-03	Autonomous execution	Keep the active development branch synchronized with main.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D25-05-04	Autonomous execution	Preserve existing work and avoid unnecessary branches.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D25-05-05	Autonomous execution	Do not use paid infrastructure without approval.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D25-05-06	Autonomous execution	Do not repeatedly ask for routine technical decisions.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D25-05-07	Autonomous execution	If a genuine external blocker appears, document it and continue independent work.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D25-05-08	Autonomous execution	Do not stop after completing individual features or visual improvements.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D25-05-09	Autonomous execution	The objective is to complete the entire existing Bridge roadmap, not merely the latest batch.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D25-05-10	Autonomous execution	Continue until every actionable requirement is implemented and genuinely verified.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
 D26-01-01	Active session and device management	Display all authenticated devices and active sessions.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
 D26-01-02	Active session and device management	Show device name, operating system, browser, login time and last activity.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
 D26-01-03	Active session and device management	Clearly identify the current session.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
 D26-01-04	Active session and device management	Allow individual session revocation and global logout.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
 D26-01-05	Active session and device management	Immediately invalidate revoked tokens, socket connections and associated push notification registrations.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
-D26-01-06	Active session and device management	Minimize sensitive device metadata collection.	unchecked	MR-13			
-D26-02-01	Authentication hardening	Require recent authentication for sensitive account changes.	unchecked	MR-13			
-D26-02-02	Authentication hardening	Complete passkey registration, authentication, renaming and removal.	unchecked	MR-13			
-D26-02-03	Authentication hardening	Verify WebAuthn user verification and challenge handling.	unchecked	MR-13			
-D26-02-04	Authentication hardening	Complete TOTP-based two-factor authentication and recovery codes.	unchecked	MR-13			
-D26-02-05	Authentication hardening	Ensure recovery codes are securely generated, stored and single-use.	unchecked	MR-13			
-D26-02-06	Authentication hardening	Verify recovery email ownership before activation.	unchecked	MR-13			
-D26-02-07	Authentication hardening	Prevent authentication bypass, replay attacks and unauthorized account recovery.	unchecked	MR-13			
-D26-02-08	Authentication hardening	Notify users of significant security changes and suspicious logins.	unchecked	MR-13			
+D26-01-06	Active session and device management	Minimize sensitive device metadata collection.	rule	MR-13	server/routes/auth.ts		
+D26-02-01	Authentication hardening	Require recent authentication for sensitive account changes.	tested	MR-13	server/lib/stepUp.ts	server/tests/p7-step-up-core.test.ts server/tests/p7-step-up-route-matrix.test.ts	Same as D22-06-05.
+D26-02-02	Authentication hardening	Complete passkey registration, authentication, renaming and removal.	tested	MR-13	client/js/core/settings/tabs/PasskeysPart.svelte	client/tests/passkeys-part.test.ts	Same as D23-02-06.
+D26-02-03	Authentication hardening	Verify WebAuthn user verification and challenge handling.	tested	MR-13	server/routes/webauthn.ts	server/tests/webauthn-crypto-hardening.test.ts server/tests/webauthn-origin-security.test.ts	Same as D22-05-06.
+D26-02-04	Authentication hardening	Complete TOTP-based two-factor authentication and recovery codes.	tested	MR-13	server/routes/twoFactor.ts	server/tests/twofactor-backup-codes.test.ts	Same as D22-06-02.
+D26-02-05	Authentication hardening	Ensure recovery codes are securely generated, stored and single-use.	tested	MR-13	server/routes/twoFactor.ts	server/tests/twofactor-backup-codes.test.ts	Codes are kept hashed and can be made anew. Same as D23-04-05.
+D26-02-06	Authentication hardening	Verify recovery email ownership before activation.	tested	MR-13	server/routes/email.ts	server/tests/email.test.ts	Same as D23-06-02.
+D26-02-07	Authentication hardening	Prevent authentication bypass, replay attacks and unauthorized account recovery.	tested	MR-13	server/routes/auth.ts	server/tests/security-session-rotation-behavior.test.ts	Same as D22-07-04.
+D26-02-08	Authentication hardening	Notify users of significant security changes and suspicious logins.	tested	MR-13	server/lib/captcha.ts	server/tests/p7-b3-suspicious-login-log.test.ts	Same as D22-07-02.
 D26-03-01	Security activity	Display accurate timestamps, device information and event details.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
 D26-03-02	Security activity	Provide pagination and understandable event descriptions.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
-D26-03-03	Security activity	Never expose authentication tokens, passwords, recovery codes or other secrets in logs.	unchecked	MR-13			
-D26-03-04	Security activity	Verify that every displayed event corresponds to a genuine backend operation.	unchecked	MR-13			
-D26-04-01	Interface improvements	Remove redundant logout controls without removing functionality.	unchecked	MR-13 MR-6U MR-9			
-D26-04-02	Interface improvements	Improve field-level validation and password strength feedback.	unchecked	MR-13 MR-6U MR-9			
+D26-03-03	Security activity	Never expose authentication tokens, passwords, recovery codes or other secrets in logs.	tested	MR-13	server/lib/redact.ts	server/tests/redact.test.ts server/tests/runtime-secrets.test.ts	Same as D22-07-08.
+D26-03-04	Security activity	Verify that every displayed event corresponds to a genuine backend operation.	implemented	MR-13	client/js/core/settings/tabs/HistoryPart.svelte		Entries come from the server's own security log.
+D26-04-01	Interface improvements	Remove redundant logout controls without removing functionality.	partial	MR-13 MR-6U MR-9	client/js/core/settings/tabs/SecurityTab.svelte		Not reviewed for repeats.
+D26-04-02	Interface improvements	Improve field-level validation and password strength feedback.	tested	MR-13 MR-6U MR-9	client/js/core/registration-rules.ts	client/tests/auth-strength-words.test.ts	Web; the desktop app sends sign-up to the web page. Same as D22-04-02.
 D26-04-03	Interface improvements	Prevent notifications from covering buttons or important content.	tested	MR-13 MR-6U MR-9	client/js/core/toast-place.ts	e2e/tests/cross-browser-account.spec.ts	
 D26-04-04	Interface improvements	Add confirmation dialogs for destructive security actions.	tested	MR-13 MR-6U MR-9	client/js/core/settings/tabs/SessionsPart.svelte	e2e/tests/cross-browser-account.spec.ts	
-D26-04-05	Interface improvements	Ensure consistent dark and light themes.	unchecked	MR-13 MR-6U MR-9			
-D26-04-06	Interface improvements	Verify accessibility, keyboard navigation, responsive layouts and all supported translations.	unchecked	MR-13 MR-6U MR-9			
-D26-05-01	Cross-platform verification	Maintain feature parity across native Rust/GPUI, web, Android and iOS wherever applicable.	unchecked	MR-13 MR-14R			
+D26-04-05	Interface improvements	Ensure consistent dark and light themes.	partial	MR-13 MR-6U MR-9	prototypes/gpui-client/app/src/ui/sign_in.rs		Not checked in every theme. Same as D23-07-02.
+D26-04-06	Interface improvements	Verify accessibility, keyboard navigation, responsive layouts and all supported translations.	physical	MR-13 MR-6U MR-9	docs/acceptance/PLATFORM-MATRIX.md		Needs Narrator, VoiceOver and Orca. Same as D22-09-07.
+D26-05-01	Cross-platform verification	Maintain feature parity across native Rust/GPUI, web, Android and iOS wherever applicable.	partial	MR-13 MR-14R	client/js/core/auth-screen.ts		Web and desktop; mobile not compared. Same as D22-10-03.
 D26-05-02	Cross-platform verification	Test session revocation using multiple authenticated clients.	tested	MR-13 MR-14R	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
-D26-05-03	Cross-platform verification	Test passkeys and two-factor authentication on supported real devices when available.	unchecked	MR-13 MR-14R			
-D26-05-04	Cross-platform verification	Test expired sessions, invalid credentials, replay attempts and concurrent revocation.	unchecked	MR-13 MR-14R			
-D26-05-05	Cross-platform verification	Explicitly document any physical-device verification blockers.	unchecked	MR-13 MR-14R			
-D26-06-01	Continue autonomous development	Audit existing implementations before adding anything to avoid duplication.	unchecked	MR-14R			
-D26-06-02	Continue autonomous development	Never weaken security controls or acceptance tests.	unchecked	MR-14R			
-D26-06-03	Continue autonomous development	Maintain zero compilation errors and Clippy warnings.	unchecked	MR-14R			
-D26-06-04	Continue autonomous development	Commit and push verified improvements to the active development branch.	unchecked	MR-14R			
-D26-06-05	Continue autonomous development	Update the master requirements matrix with genuine implementation and test evidence.	unchecked	MR-14R			
-D26-06-06	Continue autonomous development	Preserve Rust/GPUI as the primary desktop architecture and mediasoup 3.34.0.	unchecked	MR-14R			
-D26-06-07	Continue autonomous development	Keep Electron strictly in maintenance mode.	unchecked	MR-14R			
-D26-06-08	Continue autonomous development	Once these improvements are complete, automatically resume all remaining P7–P10 requirements and previous master directives.	unchecked	MR-14R			
-D26-06-09	Continue autonomous development	Do not stop at this milestone, repeat completed work, or request routine approval. Continue implementing and verifying the remaining Bridge roadmap.	unchecked	MR-14R			
+D26-05-03	Cross-platform verification	Test passkeys and two-factor authentication on supported real devices when available.	physical	MR-13 MR-14R	docs/acceptance/PLATFORM-MATRIX.md		Needs Narrator, VoiceOver and Orca. Same as D22-09-07.
+D26-05-04	Cross-platform verification	Test expired sessions, invalid credentials, replay attempts and concurrent revocation.	tested	MR-13 MR-14R	server/routes/auth.ts	server/tests/auth-session-lifecycle.test.ts server/tests/auth-core-revocation-behavior.test.ts	Same as D22-07-05.
+D26-05-05	Cross-platform verification	Explicitly document any physical-device verification blockers.	rule	MR-13 MR-14R	docs/acceptance/PLATFORM-MATRIX.md		
+D26-06-01	Continue autonomous development	Audit existing implementations before adding anything to avoid duplication.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D26-06-02	Continue autonomous development	Never weaken security controls or acceptance tests.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D26-06-03	Continue autonomous development	Maintain zero compilation errors and Clippy warnings.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D26-06-04	Continue autonomous development	Commit and push verified improvements to the active development branch.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D26-06-05	Continue autonomous development	Update the master requirements matrix with genuine implementation and test evidence.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D26-06-06	Continue autonomous development	Preserve Rust/GPUI as the primary desktop architecture and mediasoup 3.34.0.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D26-06-07	Continue autonomous development	Keep Electron strictly in maintenance mode.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D26-06-08	Continue autonomous development	Once these improvements are complete, automatically resume all remaining P7–P10 requirements and previous master directives.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D26-06-09	Continue autonomous development	Do not stop at this milestone, repeat completed work, or request routine approval. Continue implementing and verifying the remaining Bridge roadmap.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
 D27-01-01	Login experience	Display a live countdown showing the remaining rate-limit waiting time.	tested	MR-13 MR-6U	client/js/core/auth-wait.ts	client/tests/auth-screen.test.ts e2e/tests/cross-browser-account.spec.ts	
 D27-01-02	Login experience	Use the server-provided Retry-After value instead of a hardcoded duration.	tested	MR-13 MR-6U	client/js/core/auth-wait.ts	client/tests/auth-screen.test.ts e2e/tests/cross-browser-account.spec.ts	
 D27-01-03	Login experience	Temporarily disable blocked login actions and automatically restore them when permitted.	tested	MR-13 MR-6U	client/js/core/auth-wait.ts	client/tests/auth-screen.test.ts e2e/tests/cross-browser-account.spec.ts	
