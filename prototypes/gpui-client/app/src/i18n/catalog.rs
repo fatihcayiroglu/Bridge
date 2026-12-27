@@ -1347,6 +1347,9 @@ pub enum Msg {
     PaceBalanced,
     PaceSaver,
     PaceCustom,
+    WorldDetail,
+    DetailFine,
+    DetailPlain,
     PaceRate,
     PaceAutoHint,
     PacePerformanceHint,
@@ -1953,7 +1956,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 1923] = [
+pub static CATALOG: [Entry; 1926] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -23151,6 +23154,54 @@ pub static CATALOG: [Entry; 1923] = [
             "Personalizada",
             "Eigenes",
             "Personnalisée",
+        ],
+    ),
+    e(
+        Msg::WorldDetail,
+        None,
+        [
+            "3B dünyanın ayrıntısı",
+            "Detail of the 3D world",
+            "Detalle del mundo 3D",
+            "Детализация 3D-мира",
+            "3Dワールドの精細さ",
+            "3D 월드 세밀도",
+            "3D 世界精细度",
+            "Detalhe do mundo 3D",
+            "Detailgrad der 3D-Welt",
+            "Niveau de détail du monde 3D",
+        ],
+    ),
+    e(
+        Msg::DetailFine,
+        None,
+        [
+            "Keskin",
+            "Sharp",
+            "Nítido",
+            "Чёткая",
+            "高精細",
+            "선명하게",
+            "清晰",
+            "Nítido",
+            "Scharf",
+            "Net",
+        ],
+    ),
+    e(
+        Msg::DetailPlain,
+        None,
+        [
+            "Az ayrıntı, az güç",
+            "Less detail, less power",
+            "Menos detalle, menos consumo",
+            "Меньше деталей, меньше нагрузка",
+            "簡素、省電力",
+            "간단하게, 전력 절약",
+            "较少细节，更省电",
+            "Menos detalhe, menos consumo",
+            "Weniger Details, weniger Strom",
+            "Moins de détails, moins d'énergie",
         ],
     ),
     e(

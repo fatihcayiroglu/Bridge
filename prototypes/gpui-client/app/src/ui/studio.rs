@@ -1554,6 +1554,10 @@ impl ClientView {
             .child(self.pick_view(Pick::MOTION, cx))
             .when(!look.calm(), |d| d.child(self.dial_view(Dial::SPEED, cx)))
             .child(self.pace_view(cx))
+            // Nobody is asked about a world their server does not have.
+            .when(self.state.features.social_world, |d| {
+                d.child(self.pick_view(Pick::DETAIL, cx))
+            })
     }
 
     /// How often the window is drawn, and what that means.
@@ -1950,6 +1954,7 @@ mod tests {
         other.name = "Deniz".into();
         other.arrange_like("gaming");
         other.choose(Pick::PACE, "saver");
+        other.choose(Pick::DETAIL, "plain");
         view.update(cx, |v, cx| v.offer_look(other.export().as_bytes(), cx));
         cx.run_until_parked();
         let count =
@@ -1957,6 +1962,7 @@ mod tests {
         assert_eq!(count(cx), 1);
         assert_eq!(look(&view, cx).name, "Deniz");
         assert_eq!(look(&view, cx).pick(Pick::PACE), "auto");
+        assert_eq!(look(&view, cx).pick(Pick::DETAIL), "auto");
         press(&view, cx, "look-add");
         assert_eq!(count(cx), 2);
         view.update(cx, |v, cx| {

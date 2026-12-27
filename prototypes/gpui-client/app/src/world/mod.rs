@@ -714,7 +714,8 @@ impl WorldUi {
         })
     }
 
-    pub fn scene(&self, hidden: &BTreeSet<String>) -> Scene {
+    /// With `calm` nobody hops, sways or swings their arms: they stand, or glide from place to place.
+    pub fn scene(&self, hidden: &BTreeSet<String>, calm: bool) -> Scene {
         if let Some(game) = &self.game {
             return game.scene();
         }
@@ -722,7 +723,13 @@ impl WorldUi {
             .people
             .iter()
             .filter(|(id, _)| !hidden.contains(*id))
-            .map(|(id, p)| (p.pose, p.state.look, *id == self.me))
+            .map(|(id, p)| {
+                let mut pose = p.pose;
+                if calm {
+                    (pose.phase, pose.time) = (0.0, 0.0);
+                }
+                (pose, p.state.look, *id == self.me)
+            })
             .collect();
         world::scene(self.position(), &people)
     }

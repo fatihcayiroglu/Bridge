@@ -319,7 +319,7 @@ fn others_walk_smoothly_and_hidden_people_are_not_drawn() {
     assert!(seen.windows(2).all(|w| w[1] >= w[0] && w[1] - w[0] < 0.1));
     assert_eq!(*seen.last().unwrap(), 0.45);
     let hidden = BTreeSet::from(["bob".to_owned()]);
-    let drawn = |hidden| ui.scene(hidden).prims.len();
+    let drawn = |hidden| ui.scene(hidden, false).prims.len();
     assert!(drawn(&hidden) < drawn(&BTreeSet::new()));
     assert!(ui.labels(&hidden).is_empty());
 }
@@ -329,7 +329,7 @@ fn a_wave_ends_by_itself_and_sitting_does_not() {
     for (emote, lasts) in [(Emote::Wave, false), (Emote::Sit, true)] {
         let mut ui = world_with(&["bob"], at(4.0, 0.0));
         ui.tick(1.0, at(0.0, 0.0));
-        let standing = ui.scene(&BTreeSet::new());
+        let standing = ui.scene(&BTreeSet::new(), false);
         let mut bob = person("bob", at(0.0, 0.0), 0);
         bob.emote = emote;
         ui.apply(WorldEvent::Avatar {
@@ -337,9 +337,18 @@ fn a_wave_ends_by_itself_and_sitting_does_not() {
             avatar: bob,
         });
         ui.tick(1.1, at(0.0, 0.0));
-        assert_ne!(ui.scene(&BTreeSet::new()), standing);
+        assert_ne!(ui.scene(&BTreeSet::new(), false), standing);
+        // Without motion the wave is one raised hand, the same at any time.
+        let calm = ui.scene(&BTreeSet::new(), true);
+        assert_ne!(calm, standing);
+        ui.tick(1.7, at(0.0, 0.0));
+        assert_eq!(ui.scene(&BTreeSet::new(), true), calm);
         ui.tick(1.1 + EMOTE_SECONDS + 0.1, at(0.0, 0.0));
-        assert_eq!(ui.scene(&BTreeSet::new()) != standing, lasts, "{emote:?}");
+        assert_eq!(
+            ui.scene(&BTreeSet::new(), false) != standing,
+            lasts,
+            "{emote:?}"
+        );
     }
 }
 
@@ -394,7 +403,7 @@ fn a_person_who_stands_still_stays_and_costs_no_drawing() {
         .map(|i| {
             let command = ui.tick(1.0 + f64::from(i) / 30.0, at(0.0, 0.0));
             beats += usize::from(command == Some(WorldCommand::Heartbeat));
-            ui.scene(&BTreeSet::new())
+            ui.scene(&BTreeSet::new(), false)
         })
         .collect();
     assert_eq!(beats, 2, "well within the server's 30 seconds");

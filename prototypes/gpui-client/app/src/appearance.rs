@@ -121,6 +121,7 @@ picks! {
     FIT "pictureFit" PictureFit ["cover" FitCover, "whole" FitWhole];
     MOTION "motion" MotionLabel ["usual" MotionUsual, "calm" ReduceMotion];
     PACE "pace" PaceLabel ["auto" PaceAuto, "performance" PacePerformance, "balanced" PaceBalanced, "saver" PaceSaver, "custom" PaceCustom];
+    DETAIL "worldDetail" WorldDetail ["auto" PaceAuto, "fine" DetailFine, "plain" DetailPlain];
 }
 
 impl Dial {
@@ -297,6 +298,7 @@ impl Look {
     pub fn pace_like(&mut self, other: &Look) {
         self.choose(Pick::PACE, other.pick(Pick::PACE));
         self.turn(Dial::RATE, other.dial(Dial::RATE));
+        self.choose(Pick::DETAIL, other.pick(Pick::DETAIL));
     }
 
     /// The most pictures in a second, and whether the screen is kept fast after input.
@@ -607,6 +609,7 @@ impl Look {
         let kept = [
             Pick::MOTION,
             Pick::PACE,
+            Pick::DETAIL,
             Pick::GROUND,
             Pick::FIT,
             Pick::WATCH,
@@ -918,6 +921,17 @@ pub fn worn() -> Rc<Look> {
 /// person left it to the program how fast to draw.
 pub fn strained() -> bool {
     STRAINED.get() && picked(Pick::PACE) == "auto"
+}
+
+/// How many points the picture of the 3D world has.
+pub fn world_size() -> (u32, u32) {
+    match picked(Pick::DETAIL) {
+        // As many as a sharp screen shows there.
+        "fine" => (1152, 648),
+        "plain" => (480, 270),
+        _ if strained() || picked(Pick::PACE) == "saver" => (480, 270),
+        _ => (720, 405),
+    }
 }
 
 pub(crate) fn set_strained(strained: bool) {
@@ -1369,6 +1383,26 @@ mod tests {
         // An arrangement of the window says nothing about it.
         look.arrange_like("gaming");
         assert_eq!(look.pick(Pick::PACE), "saver");
+    }
+
+    #[test]
+    fn the_picture_of_the_world_is_as_fine_as_asked_for() {
+        let size = |detail, pace| {
+            let mut look = Look::default();
+            look.choose(Pick::DETAIL, detail);
+            look.choose(Pick::PACE, pace);
+            WORN.set(Rc::new(look));
+            world_size()
+        };
+        assert_eq!(size("auto", "auto"), (720, 405));
+        assert_eq!(size("auto", "saver"), (480, 270));
+        assert_eq!(size("fine", "saver"), (1152, 648), "what was chosen counts");
+        assert_eq!(size("plain", "performance"), (480, 270));
+        set_strained(true);
+        assert_eq!(size("auto", "auto"), (480, 270));
+        assert_eq!(size("auto", "performance"), (720, 405));
+        set_strained(false);
+        WORN.take();
     }
 
     #[test]

@@ -540,7 +540,7 @@ pub struct WorldView {
     /// Runs while the world is open.
     running: Option<Task<()>>,
     renderer: Option<Renderer>,
-    drawn: Option<bridge_game_core::scene::Scene>,
+    drawn: Option<((u32, u32), bridge_game_core::scene::Scene)>,
     picture: Option<Frame>,
     /// Pictures that were on screen; their textures are freed on the next draw.
     old: Vec<Arc<RenderImage>>,
@@ -773,10 +773,12 @@ impl ClientView {
             }
         }
         if let Some(renderer) = &mut view.renderer {
-            let scene = world.scene(&self.state.world_hidden);
+            let hidden = &self.state.world_hidden;
+            let size = appearance::world_size();
+            let scene = (size, world.scene(hidden, appearance::calm()));
             // Nobody moved: the picture on screen is still right.
             if view.drawn.as_ref() != Some(&scene)
-                && renderer.draw(&scene, world.labels(&self.state.world_hidden))
+                && renderer.draw(&scene.1, world.labels(hidden), size)
             {
                 view.drawn = Some(scene);
             }
@@ -860,9 +862,9 @@ impl ClientView {
             .track_focus(&self.world_walk_focus)
             .relative()
             .flex_none()
-            .w(px(WIDTH as f32 * 0.8))
+            .w(px(WIDTH))
             .max_w_full()
-            .h(px(HEIGHT as f32 * 0.8))
+            .h(px(HEIGHT))
             .overflow_hidden()
             .rounded(px(4.))
             .bg(theme::rgb(theme::FIELD))
