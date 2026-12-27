@@ -10518,6 +10518,8 @@ paths:
           description: Desteklenmeyen dosya türü
         429:
           description: Rate limit aşıldı
+        507:
+          description: The upload disk is below its free-space floor (`DISK_MIN_FREE_MB`); `code` is `STORAGE_FULL` and `Retry-After` says when to try again. Nothing was written.
       operationId: post_upload
   /upload/chunk:
     post:
@@ -10577,6 +10579,8 @@ paths:
               type: string
               format: binary
       responses:
+        507:
+          description: The upload disk is below its free-space floor; `code` is `STORAGE_FULL`. Nothing was written.
         200:
           description: Chunk alındı — done:true son chunk'ta gelir
         409:

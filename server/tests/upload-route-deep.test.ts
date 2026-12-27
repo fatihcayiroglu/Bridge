@@ -153,6 +153,23 @@ afterAll(() => {
 describe('single upload deep error/safety paths', () => {
   const bytes = Buffer.from('plain payload');
 
+  it('D10-33-08: a disk below its floor refuses the upload with 507 before anything is written', async () => {
+    const disk = require('../lib/diskSpace') as typeof import('../lib/diskSpace');
+    disk.useStatFs(async () => ({ bavail: 1, bsize: 1024 * 1024, blocks: 10_000 }));
+    try {
+      const res = await request(app).post('/api/upload').set('Authorization', auth()).attach('file', bytes, { filename: 'a.txt', contentType: 'text/plain' });
+      expect(res.status).toBe(507);
+      expect(res.body.code).toBe('STORAGE_FULL');
+      expect(res.headers['retry-after']).toBe('300');
+      const chunk = await chunkReq('full-disk', 0, 1, bytes);
+      expect(chunk.status).toBe(507);
+      expect(mockUploadFile).not.toHaveBeenCalled();
+      expect(mockUploadsInsert).not.toHaveBeenCalled();
+    } finally {
+      disk.useStatFs(null);
+    }
+  });
+
   it('fails closed on magic mismatch and removes the uploaded temp file', async () => {
     mockCheckMagic.mockReturnValueOnce(false);
     const res = await request(app).post('/api/upload').set('Authorization', auth()).attach('file', bytes, { filename: 'fake.txt', contentType: 'text/plain' });

@@ -4,6 +4,7 @@
 import { Request, Response, NextFunction } from 'express';
 import logger from '../lib/logger';
 import { isChannelWriteDenied } from '../lib/channelWriteBarrier';
+import { isStorageFull, STORAGE_FULL } from '../lib/diskSpace';
 
 export interface HttpError extends Error {
   status?: number;
@@ -66,6 +67,14 @@ export function errorHandler(
   // missing channel; nothing about the reason is disclosed.
   if (isChannelWriteDenied(err)) {
     res.status(404).json({ error: 'Channel not found' });
+    return;
+  }
+
+  // A full disk is said as such, with a time to try again: not an opaque 500.
+  if (isStorageFull(err)) {
+    logger.error({ code: err.code, path: req.path }, 'storage full');
+    res.setHeader('Retry-After', '300');
+    res.status(507).json(STORAGE_FULL);
     return;
   }
 

@@ -340,6 +340,17 @@ const rules = [
     }
   })(),
 
+  // ── How much free disk uploads leave (lib/diskSpace.ts) ──────────────────────────
+  // A value that is not a number would quietly fall back to 512 MB; better to say so at the start.
+  ((): EnvResult => {
+    const raw = process.env.DISK_MIN_FREE_MB;
+    if (raw === undefined || raw === '') return { name: 'DISK_MIN_FREE_MB', ok: true, value: null };
+    const n = Number(raw);
+    return Number.isFinite(n) && n >= 0
+      ? { name: 'DISK_MIN_FREE_MB', ok: true, value: String(n) }
+      : { name: 'DISK_MIN_FREE_MB', ok: false, message: 'DISK_MIN_FREE_MB must be a number of megabytes, 0 or more' };
+  })(),
+
   // ── Several regions of one PostgreSQL cluster (db/postgres/primaryFinder.ts) ──────
   // Unlike BRIDGE_REGION below, this one is used: a malformed list could send writes to a guessed server,
   // so it stops the start.

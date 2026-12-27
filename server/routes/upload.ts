@@ -71,6 +71,8 @@ import {
   recordFinalizedChunkUpload,
 } from '../lib/chunkUploadSession';
 import { uploadRoot, uploadDir } from '../lib/runtimePaths';
+import { diskState, STORAGE_FULL } from '../lib/diskSpace';
+import { respondDiscardingBody } from '../lib/httpRequestDrain';
 import { afterDiscardingBody } from '../lib/httpRequestDrain';
 import { envSafeInt } from '../lib/envNumbers';
 import { hasCapability } from '../lib/adminAuthority';
@@ -209,6 +211,18 @@ const CHUNK_DIR  = uploadDir('_chunks');
 // `uploadDir()` creates `_chunks` recursively, which also guarantees that the
 // upload root exists.  A second existence/mkdir pass here was unreachable and
 // could only diverge from the canonical runtime-path helper.
+
+/** Refuses an upload before it is written when the disk is below its floor. */
+/** The body is read away first, so that the client sees the answer and not a reset connection. */
+export async function roomOnDisk(req: express.Request, res: express.Response, next: express.NextFunction): Promise<void> {
+  const disk = await diskState(UPLOAD_DIR);
+  if (disk?.low) {
+    res.setHeader('Retry-After', '300');
+    respondDiscardingBody(req, res, 507, STORAGE_FULL);
+    return;
+  }
+  next();
+}
 
 const diskStorage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, UPLOAD_DIR),
@@ -393,7 +407,7 @@ function handleUploadErrors(
   };
 }
 
-router.post('/', authMiddleware, limits.upload(), handleUploadErrors(smallUpload.single('file')), async (req, res) => {
+router.post('/', authMiddleware, limits.upload(), roomOnDisk, handleUploadErrors(smallUpload.single('file')), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
   const filePath = req.file.path;
 
@@ -598,7 +612,7 @@ router.get('/chunk/:uploadId', authMiddleware, async (req, res) => {
   });
 });
 
-router.post('/chunk', authMiddleware, limits.uploadChunk(), async (req, res) => {
+router.post('/chunk', authMiddleware, limits.uploadChunk(), roomOnDisk, async (req, res) => {
   const chunkAuthUser = castAuthed(req).user as { id: string };
   const metadata = validateChunkMetadata(
     req.headers as Record<string, string | string[] | undefined>,

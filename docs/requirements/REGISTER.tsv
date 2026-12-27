@@ -828,7 +828,7 @@ D10-30-31	End-to-end encryption and security / Also preserve	Supply-chain securi
 D10-30-32	End-to-end encryption and security / Also preserve	Dependency scanning.	tested	MR-10E MR-10S	.github/workflows/quality-gate.yml .github/dependabot.yml	.github/workflows/quality-gate.yml	
 D10-30-33	End-to-end encryption and security / Also preserve	Signed installers.	blocked	MR-10E MR-10S	.github/workflows/rust-gpui.yml		needs certificates of Apple and Microsoft
 D10-30-34	End-to-end encryption and security / Also preserve	Signed updates.	tested	MR-10E MR-10S	prototypes/gpui-client/shell/src/update/manifest.rs	prototypes/gpui-client/shell/src/update/manifest.rs prototypes/gpui-client/shell/src/update/check.rs	the key for releases is made by the owner; without it nothing is accepted
-D10-30-35	End-to-end encryption and security / Also preserve	Reproducible builds where practical.	unchecked	MR-10S-04			
+D10-30-35	End-to-end encryption and security / Also preserve	Reproducible builds where practical.	partial	MR-10S-04	scripts/build.js docs/RELEASE-STAGES.md		The web build honours SOURCE_DATE_EPOCH and the server archive is reproducible; desktop and mobile installers are not yet.
 D10-30-36	End-to-end encryption and security / Also preserve	Fuzz testing.	tested	MR-10E MR-10S	rust/bridge-core/tests/robustness.rs	rust/bridge-core/tests/robustness.rs rust/bridge-core/tests/local_search.rs	random input by proptest for the store; no fuzzing with coverage
 D10-30-37	End-to-end encryption and security / Also preserve	Mutation testing.	partial	MR-10E MR-10S	server/scripts/mutation-campaign.cjs		a campaign for chosen parts of the server; not part of CI
 D10-30-38	End-to-end encryption and security / Also preserve	Secure secret handling.	tested	MR-10S-09	rust/bridge-core/src/keystore.rs docs/ADR-0012-secrets-management.md	rust/bridge-core/src/keystore.rs	
@@ -874,7 +874,7 @@ D10-33-04	Resilience and recovery / Complete	Draft recovery.	tested	MR-12-02	pro
 D10-33-05	Resilience and recovery / Complete	Atomic storage.	tested	MR-12-03	rust/bridge-core/src prototypes/gpui-client/app/src/kept.rs	rust/bridge-core/tests/robustness.rs prototypes/gpui-client/app/src/kept.rs prototypes/gpui-client/app/tests/outbox_tests.rs	
 D10-33-06	Resilience and recovery / Complete	Corruption detection.	tested	MR-12-04	rust/bridge-core/src prototypes/gpui-client/app/src/kept.rs	rust/bridge-core/tests/robustness.rs prototypes/gpui-client/app/src/kept.rs prototypes/gpui-client/app/tests/outbox_tests.rs	
 D10-33-07	Resilience and recovery / Complete	Safe configuration rollback.	tested	MR-12-05	prototypes/gpui-client/app/src/kept.rs prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/kept.rs prototypes/gpui-client/app/src/appearance.rs	
-D10-33-08	Resilience and recovery / Complete	Full-disk handling.	unchecked	MR-12-06			
+D10-33-08	Resilience and recovery / Complete	Full-disk handling.	tested	MR-12-06	server/lib/diskSpace.ts server/middleware/errorHandler.ts server/routes/upload.ts	server/tests/disk-space.test.ts server/tests/upload-route-deep.test.ts	Uploads stop with 507 below the floor before writing; a disk that fills anyway is answered 507, not 500; free space in /api/health/stats.
 D10-33-09	Resilience and recovery / Complete	Key-store failure handling.	tested	MR-12-07	rust/bridge-core/src/keystore.rs	rust/bridge-core/src/keystore.rs prototypes/gpui-client/app/tests/outbox_tests.rs	
 D10-33-10	Resilience and recovery / Complete	Offline operation.	live	MR-12-08	prototypes/gpui-client/app/src/outbox.rs	prototypes/gpui-client/app/tests/live_outbox.rs prototypes/gpui-client/app/tests/outbox_tests.rs	
 D10-33-11	Resilience and recovery / Complete	Idempotent message delivery.	live	MR-12-09	prototypes/gpui-client/app/src/outbox.rs	prototypes/gpui-client/app/tests/live_outbox.rs prototypes/gpui-client/app/tests/outbox_tests.rs	
@@ -3155,18 +3155,18 @@ D31-03-05	Mobile interaction	Ensure adequate touch-target sizes.	implemented	MR-
 D31-03-06	Mobile interaction	Preserve drafts, scroll position and navigation state.	tested	MR-6U MR-13	client/js/core/toast-place.ts	e2e/tests/cross-browser-narrow.spec.ts	
 D31-04-01	Accessibility and consistency	Verify all existing themes.	partial	MR-6U MR-13	client/css/modules/modals.css		five themes measured in two engines
 D31-04-02	Accessibility and consistency	Test long translations and enlarged text.	partial	MR-6U MR-13	client/css/modules/modals.css	e2e/tests/cross-browser-narrow.spec.ts	languages yes, enlarged text not measured
-D31-04-03	Accessibility and consistency	Maintain correct focus order and screen-reader labels.	unchecked	MR-6U MR-13			
-D31-04-04	Accessibility and consistency	Respect reduced-motion preferences.	unchecked	MR-6U MR-13			
+D31-04-03	Accessibility and consistency	Maintain correct focus order and screen-reader labels.	partial	MR-6U MR-13	prototypes/gpui-client/app/src/a11y.rs		Focus order is kept; screen readers get no tree from GPUI yet.
+D31-04-04	Accessibility and consistency	Respect reduced-motion preferences.	tested	MR-6U MR-13	prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/appearance.rs	Calm motion setting.
 D31-04-05	Accessibility and consistency	Keep colors, corner radii, shadows and spacing consistent with the Bridge design system.	tested	MR-6U MR-13	client/css/modules/modals.css	e2e/tests/cross-browser-narrow.spec.ts	
 D31-05-01	Verification	Test multiple viewport sizes, orientations and display scales.	partial	MR-6U MR-13		e2e/tests/cross-browser-narrow.spec.ts	Chromium and WebKit; Firefox in CI, native and iOS open
 D31-05-02	Verification	Test Chromium, Firefox, WebKit and relevant native clients.	partial	MR-6U MR-13		e2e/tests/cross-browser-narrow.spec.ts	Chromium and WebKit; Firefox in CI, native and iOS open
 D31-05-03	Verification	Verify security notifications during message composition, keyboard opening and navigation.	tested	MR-6U MR-13	client/js/core/toast-place.ts	e2e/tests/cross-browser-narrow.spec.ts	
 D31-05-04	Verification	Add regression tests for overlap, clipping and responsive-layout failures.	tested	MR-6U MR-13	client/css/modules/modals.css	e2e/tests/cross-browser-narrow.spec.ts	
 D31-05-05	Verification	Capture genuine before-and-after screenshots.	implemented	MR-6U MR-13	docs/visual/2026-12-26/narrow-before-after.png		
-D31-05-06	Verification	Preserve every existing function and security control. Do not hide warnings to solve layout problems.	unchecked	MR-6U MR-13			
-D31-05-07	Verification	Maintain performance targets, zero compilation errors and zero Clippy warnings.	unchecked	MR-6U MR-13			
-D31-05-08	Verification	Commit and push verified improvements to feat/p7-p10-continuation.	unchecked	MR-6U MR-13			
-D31-05-09	Verification	After completing these refinements, continue the approved P7–P10 roadmap autonomously. Do not expand the current feature scope or stop after this milestone.	unchecked	MR-6U MR-13			
+D31-05-06	Verification	Preserve every existing function and security control. Do not hide warnings to solve layout problems.	rule	MR-6U MR-13	docs/DEVELOPMENT-HANDOFF.md		
+D31-05-07	Verification	Maintain performance targets, zero compilation errors and zero Clippy warnings.	rule	MR-6U MR-13	docs/DEVELOPMENT-HANDOFF.md		
+D31-05-08	Verification	Commit and push verified improvements to feat/p7-p10-continuation.	rule	MR-6U MR-13	docs/DEVELOPMENT-HANDOFF.md		
+D31-05-09	Verification	After completing these refinements, continue the approved P7–P10 roadmap autonomously. Do not expand the current feature scope or stop after this milestone.	rule	MR-6U MR-13	docs/DEVELOPMENT-HANDOFF.md		
 D32-01-01	Responsive interface	Fix vertical overflow observed at 320 px width in the Russian AMOLED layout.	tested	MR-13 MR-6U	client/css/modules/auth.css	e2e/tests/cross-browser-pairing.spec.ts	Chromium and WebKit; Firefox in CI
 D32-01-02	Responsive interface	Keep navigation, cancellation and confirmation controls accessible on small screens.	tested	MR-13 MR-6U	client/css/modules/auth.css	e2e/tests/cross-browser-pairing.spec.ts	Chromium and WebKit; Firefox in CI
 D32-01-03	Responsive interface	Support viewport widths of 320, 360, 390, 480, 720, 1080 and 1280 pixels, as well as larger desktop layouts.	tested	MR-13 MR-6U	client/css/modules/auth.css	e2e/tests/cross-browser-pairing.spec.ts	18 sizes from 320 to 7680; Chromium and WebKit; Firefox in CI
@@ -3200,13 +3200,13 @@ D32-05-04	Functional verification	Test slow networks, disconnected devices and s
 D32-05-05	Functional verification	Verify that unauthorized clients cannot claim another device's pending session.	live	MR-13 MR-6U	server/lib/devicePairing.ts	server/tests/device-pairing.test.ts scripts/multinode/scenarios/pairing.mjs	
 D32-05-06	Functional verification	Capture reproducible evidence across supported languages, themes and viewport sizes.	tested	MR-13 MR-6U	e2e/tests/cross-browser-pairing.spec.ts	e2e/tests/cross-browser-pairing.spec.ts	PAIR_SHOTS=folder
 D32-05-07	Functional verification	Never weaken authentication or rate-limiting protections to make tests pass.	tested	MR-13 MR-6U	scripts/multinode/run.mjs	scripts/multinode/scenarios/pairing.mjs	limits of production; only the E2E lab has a higher one for codes
-D32-06-01	Continue development	Audit existing implementations before adding anything.	unchecked	MR-13 MR-6U			
-D32-06-02	Continue development	Preserve the current feature-scope freeze.	unchecked	MR-13 MR-6U			
-D32-06-03	Continue development	Maintain zero compilation errors and Clippy warnings.	unchecked	MR-13 MR-6U			
-D32-06-04	Continue development	Manage disk space by cleaning only unused, regenerable build artifacts.	unchecked	MR-13 MR-6U			
-D32-06-05	Continue development	Commit and push verified changes to feat/p7-p10-continuation.	unchecked	MR-13 MR-6U			
-D32-06-06	Continue development	Update the requirements matrix and handoff documents.	unchecked	MR-13 MR-6U			
-D32-06-07	Continue development	After completing these refinements, immediately resume all outstanding approved P7–P10 requirements autonomously. Do not introduce unrelated features or stop after this milestone.	unchecked	MR-13 MR-6U			
+D32-06-01	Continue development	Audit existing implementations before adding anything.	rule	MR-13 MR-6U	docs/DEVELOPMENT-HANDOFF.md		
+D32-06-02	Continue development	Preserve the current feature-scope freeze.	rule	MR-13 MR-6U	docs/DEVELOPMENT-HANDOFF.md		
+D32-06-03	Continue development	Maintain zero compilation errors and Clippy warnings.	rule	MR-13 MR-6U	docs/DEVELOPMENT-HANDOFF.md		
+D32-06-04	Continue development	Manage disk space by cleaning only unused, regenerable build artifacts.	rule	MR-13 MR-6U	docs/DEVELOPMENT-HANDOFF.md		
+D32-06-05	Continue development	Commit and push verified changes to feat/p7-p10-continuation.	rule	MR-13 MR-6U	docs/DEVELOPMENT-HANDOFF.md		
+D32-06-06	Continue development	Update the requirements matrix and handoff documents.	rule	MR-13 MR-6U	docs/DEVELOPMENT-HANDOFF.md		
+D32-06-07	Continue development	After completing these refinements, immediately resume all outstanding approved P7–P10 requirements autonomously. Do not introduce unrelated features or stop after this milestone.	rule	MR-13 MR-6U	docs/DEVELOPMENT-HANDOFF.md		
 D33-01-01	Fix localization contamination — high priority / The screenshots show incorrect languages in the live countdown	German screens displaying English countdown text.	tested	MR-13 MR-6U	client/js/core/i18n/index.ts	client/tests/i18n-choice-order.test.ts e2e/tests/cross-browser-pairing.spec.ts	
 D33-01-02	Fix localization contamination — high priority / The screenshots show incorrect languages in the live countdown	Russian screens displaying Portuguese countdown text.	tested	MR-13 MR-6U	client/js/core/i18n/index.ts	client/tests/i18n-choice-order.test.ts e2e/tests/cross-browser-pairing.spec.ts	
 D33-01-03	Fix localization contamination — high priority / The screenshots show incorrect languages in the live countdown	Japanese screens displaying Russian countdown text.	tested	MR-13 MR-6U	client/js/core/i18n/index.ts	client/tests/i18n-choice-order.test.ts e2e/tests/cross-browser-pairing.spec.ts	
@@ -3237,14 +3237,14 @@ D33-04-03	Verify actual functionality	Test simultaneous pairing requests with di
 D33-04-04	Verify actual functionality	Verify expiration, cancellation, approval, rejection and replay protection.	live	MR-13 MR-6U	server/lib/devicePairing.ts	server/tests/device-pairing.test.ts scripts/multinode/scenarios/pairing.mjs	
 D33-04-05	Verify actual functionality	Test genuine cross-device authentication.	live	MR-13 MR-6U	server/routes/pairing.ts	e2e/tests/cross-browser-pairing.spec.ts scripts/multinode/scenarios/pairing.mjs	lab server
 D33-04-06	Verify actual functionality	Capture updated screenshots without exposing live authentication credentials.	implemented	MR-13 MR-6U	docs/visual/2026-12-26/pairing.png		codes of the lab, given up
-D33-05-01	Final acceptance and continuation	Fix root causes rather than suppressing symptoms.	unchecked	MR-13 MR-6U			
-D33-05-02	Final acceptance and continuation	Never weaken security controls or tests.	unchecked	MR-13 MR-6U			
-D33-05-03	Final acceptance and continuation	Preserve zero compilation errors and Clippy warnings.	unchecked	MR-13 MR-6U			
-D33-05-04	Final acceptance and continuation	Maintain existing performance targets.	unchecked	MR-13 MR-6U			
-D33-05-05	Final acceptance and continuation	Commit and push verified improvements.	unchecked	MR-13 MR-6U			
-D33-05-06	Final acceptance and continuation	Update the master requirements matrix and development handoff.	unchecked	MR-13 MR-6U			
-D33-05-07	Final acceptance and continuation	Keep the current feature scope frozen. Do not add unrelated features or repeatedly redesign completed screens.	unchecked	MR-13 MR-6U			
-D33-05-08	Final acceptance and continuation	After resolving these remaining defects, immediately resume the outstanding P7–P10 roadmap autonomously.	unchecked	MR-13 MR-6U			
+D33-05-01	Final acceptance and continuation	Fix root causes rather than suppressing symptoms.	rule	MR-13 MR-6U	docs/DEVELOPMENT-HANDOFF.md		
+D33-05-02	Final acceptance and continuation	Never weaken security controls or tests.	rule	MR-13 MR-6U	docs/DEVELOPMENT-HANDOFF.md		
+D33-05-03	Final acceptance and continuation	Preserve zero compilation errors and Clippy warnings.	rule	MR-13 MR-6U	docs/DEVELOPMENT-HANDOFF.md		
+D33-05-04	Final acceptance and continuation	Maintain existing performance targets.	rule	MR-13 MR-6U	docs/DEVELOPMENT-HANDOFF.md		
+D33-05-05	Final acceptance and continuation	Commit and push verified improvements.	rule	MR-13 MR-6U	docs/DEVELOPMENT-HANDOFF.md		
+D33-05-06	Final acceptance and continuation	Update the master requirements matrix and development handoff.	rule	MR-13 MR-6U	docs/DEVELOPMENT-HANDOFF.md		
+D33-05-07	Final acceptance and continuation	Keep the current feature scope frozen. Do not add unrelated features or repeatedly redesign completed screens.	rule	MR-13 MR-6U	docs/DEVELOPMENT-HANDOFF.md		
+D33-05-08	Final acceptance and continuation	After resolving these remaining defects, immediately resume the outstanding P7–P10 roadmap autonomously.	rule	MR-13 MR-6U	docs/DEVELOPMENT-HANDOFF.md		
 D34-01-01	Dil ve yerelleştirme	Kodun süresinin dolması, bağlantı hatası, reddedilme, iptal ve bekleme dahil bütün durum mesajlarını desteklenen dillere çevir.	tested	MR-13 MR-6U	client/js/core/pairing.ts	client/tests/pairing.test.ts	web and native
 D34-01-02	Dil ve yerelleştirme	İngilizceye düşen çevrilmemiş metinleri tespit et.	tested	MR-13 MR-6U	client/js/core/i18n	client/tests/i18n-not-left-in-english.test.ts	one was found and translated
 D34-01-03	Dil ve yerelleştirme	Uzun Almanca ve Rusça metinlerin, Japonca ve Çince karakterlerin arayüzde taşmasını engelle.	tested	MR-13 MR-6U	client/css/modules/auth.css	e2e/tests/cross-browser-pairing.spec.ts	
@@ -3270,11 +3270,11 @@ D34-05-04	Güvenlik ve işlevsellik	Eş zamanlı giriş isteklerini, ağ kesinti
 D34-05-05	Güvenlik ve işlevsellik	Mevcut güvenlik mekanizmalarını gevşetme.	tested	MR-13 MR-6U	server/lib/devicePairing.ts	scripts/multinode/scenarios/pairing.mjs	limits of production
 D34-06-01	Doğrulama	Bütün desteklenen diller, temalar, ekran boyutları ve tarayıcılar için otomatik görsel regresyon matrisi oluştur.	partial	MR-13 MR-6U	e2e/tests/cross-browser-pairing.spec.ts	e2e/tests/cross-browser-pairing.spec.ts	Chromium and WebKit; Firefox in CI
 D34-06-02	Doğrulama	Ekran görüntülerini yalnızca üretmekle kalma; taşma, kırpılma, yanlış tema, eksik çeviri ve kontrast sorunlarını da otomatik denetle.	tested	MR-13 MR-6U	e2e/tests/cross-browser-pairing.spec.ts	e2e/tests/cross-browser-pairing.spec.ts	
-D34-06-03	Doğrulama	Mevcut işlevleri bozma ve testleri devre dışı bırakma.	unchecked	MR-13 MR-6U			
-D34-06-04	Doğrulama	Bütün uygulanabilir eksikleri tek geliştirme paketi içinde tamamla.	unchecked	MR-13 MR-6U			
-D34-06-05	Doğrulama	Paket sonunda kapsamlı testleri ve CI doğrulamasını gerçekleştir.	unchecked	MR-13 MR-6U			
-D34-06-06	Doğrulama	Sıfır açıklanamayan hata ve uyarı hedefini koru.	unchecked	MR-13 MR-6U			
-D34-06-07	Doğrulama	Yalnızca yukarıdaki sorunlarla sınırlı kalma. İnceleme sırasında tespit ettiğin diğer tasarım, erişilebilirlik, performans ve güvenlik eksikliklerini de düzelt. Rutin kararlar için yeniden onay bekleme.	unchecked	MR-13 MR-6U			
+D34-06-03	Doğrulama	Mevcut işlevleri bozma ve testleri devre dışı bırakma.	rule	MR-13 MR-6U	docs/DEVELOPMENT-HANDOFF.md		
+D34-06-04	Doğrulama	Bütün uygulanabilir eksikleri tek geliştirme paketi içinde tamamla.	rule	MR-13 MR-6U	docs/DEVELOPMENT-HANDOFF.md		
+D34-06-05	Doğrulama	Paket sonunda kapsamlı testleri ve CI doğrulamasını gerçekleştir.	rule	MR-13 MR-6U	docs/DEVELOPMENT-HANDOFF.md		
+D34-06-06	Doğrulama	Sıfır açıklanamayan hata ve uyarı hedefini koru.	rule	MR-13 MR-6U	docs/DEVELOPMENT-HANDOFF.md		
+D34-06-07	Doğrulama	Yalnızca yukarıdaki sorunlarla sınırlı kalma. İnceleme sırasında tespit ettiğin diğer tasarım, erişilebilirlik, performans ve güvenlik eksikliklerini de düzelt. Rutin kararlar için yeniden onay bekleme.	rule	MR-13 MR-6U	docs/DEVELOPMENT-HANDOFF.md		
 D35-01-01	Final refinements of passwordless sign-in and security settings	Complete the final Bridge passwordless authentication and security-settings refinements without expanding the approved feature scope.	live	MR-13 MR-6U	server/routes/auth.ts	server/tests/passwordless.test.ts e2e/tests/passwordless-virtual.spec.ts	
 D35-01-02	Final refinements of passwordless sign-in and security settings	Fix the password strength indicator: its color, label and progress must consistently represent the actual strength assessment across all themes.	tested	MR-13 MR-6U	client/js/core/registration-rules.ts	e2e/tests/cross-browser-password-strength.spec.ts client/tests/account-care-parts.svelte.test.ts	the colour faded in after the width; now at once. Chromium and WebKit; Firefox in CI
 D35-01-03	Final refinements of passwordless sign-in and security settings	Ensure password strength indicators are accessible without relying on color alone.	tested	MR-13 MR-6U	client/css/modules/auth.css	e2e/tests/cross-browser-password-strength.spec.ts	four parts and words; screen readers with people open
@@ -3304,89 +3304,89 @@ D36-01-08	Marketplace completion and refinement	Verify package integrity, signat
 D36-01-09	Marketplace completion and refinement	Enforce explicit permission consent, sandbox isolation and least privilege.	tested	MR-14R	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte prototypes/gpui-client/app/src/social/packages.rs	e2e/tests/cross-browser-packages.spec.ts client/tests/marketplace-panels.test.ts server/tests/marketplace-routes.test.ts server/tests/pg-integration/marketplace.pgtest.ts	consent and permissions live; the sandbox by tests
 D36-01-10	Marketplace completion and refinement	Reject tampered, unauthorized, incompatible or revoked packages.	live	MR-14R	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte prototypes/gpui-client/app/src/social/packages.rs	e2e/tests/cross-browser-packages.spec.ts client/tests/marketplace-panels.test.ts server/tests/marketplace-routes.test.ts server/tests/pg-integration/marketplace.pgtest.ts	
 D36-01-11	Marketplace completion and refinement	Never remove security warnings for aesthetic reasons.	live	MR-14R	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte prototypes/gpui-client/app/src/social/packages.rs	e2e/tests/cross-browser-packages.spec.ts client/tests/marketplace-panels.test.ts server/tests/marketplace-routes.test.ts server/tests/pg-integration/marketplace.pgtest.ts	
-D36-02-01	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Authentication and registration.	unchecked	MR-14R			
-D36-02-02	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	QR device pairing.	unchecked	MR-14R			
-D36-02-03	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Passkeys and passwordless authentication.	unchecked	MR-14R			
-D36-02-04	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Multiple-account switching.	unchecked	MR-14R			
-D36-02-05	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Session and device management.	unchecked	MR-14R			
-D36-02-06	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Security and privacy settings.	unchecked	MR-14R			
-D36-02-07	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Messaging, DMs, threads and attachments.	unchecked	MR-14R			
-D36-02-08	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Voice, video and screen sharing.	unchecked	MR-14R			
-D36-02-09	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Notifications and moderation.	unchecked	MR-14R			
-D36-02-10	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Games and social world.	unchecked	MR-14R			
-D36-02-11	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Controller Pass.	unchecked	MR-14R			
-D36-02-12	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Server and community management.	unchecked	MR-14R			
-D36-02-13	Complete application-wide UI/UX polishing	Fix inconsistent layouts, typography, spacing, overflowing content, inaccessible controls, unnecessary empty space, excessive shadows, overlapping notifications and inconsistent component styling.	unchecked	MR-14R			
-D36-02-14	Complete application-wide UI/UX polishing	Preserve Bridge's existing visual identity.	unchecked	MR-14R			
-D36-03-01	Responsive design and accessibility / Validate all existing interfaces across	Small mobile screens starting at 320px.	unchecked	MR-14R			
-D36-03-02	Responsive design and accessibility / Validate all existing interfaces across	Portrait and landscape orientations.	unchecked	MR-14R			
-D36-03-03	Responsive design and accessibility / Validate all existing interfaces across	Tablets, laptops and desktop monitors.	unchecked	MR-14R			
-D36-03-04	Responsive design and accessibility / Validate all existing interfaces across	Ultrawide, 4K and 8K displays.	unchecked	MR-14R			
-D36-03-05	Responsive design and accessibility / Validate all existing interfaces across	Retina and other HiDPI configurations.	unchecked	MR-14R			
-D36-03-06	Responsive design and accessibility / Validate all existing interfaces across	Different system scaling and text zoom levels.	unchecked	MR-14R			
-D36-03-07	Responsive design and accessibility	Test keyboard navigation, focus management, screen readers, reduced motion, contrast, touch targets and accessible dialogs.	unchecked	MR-14R			
-D36-03-08	Responsive design and accessibility	Test every supported theme, including Light, Dark, AMOLED, Midnight, Aurora and System.	unchecked	MR-14R			
-D36-04-01	Localization	Turkish, English, German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese.	unchecked	MR-14R			
-D36-04-02	Localization	Fix missing, incorrect or unnatural translations.	unchecked	MR-14R			
-D36-04-03	Localization	Eliminate accidental English fallback.	unchecked	MR-14R			
-D36-04-04	Localization	Validate placeholders, pluralization, dates and time formatting.	unchecked	MR-14R			
-D36-04-05	Localization	Test long translations and CJK typography.	unchecked	MR-14R			
-D36-04-06	Localization	Ensure complete localization of errors, security warnings, tooltips and accessibility labels.	unchecked	MR-14R			
-D36-04-07	Localization	Verify actual rendered interfaces rather than relying only on translation-key counts.	unchecked	MR-14R			
-D36-05-01	Existing feature reliability / Investigate and fix remaining issues involving	Authentication and account recovery.	unchecked	MR-14R			
-D36-05-02	Existing feature reliability / Investigate and fix remaining issues involving	Account isolation and switching.	unchecked	MR-14R			
-D36-05-03	Existing feature reliability / Investigate and fix remaining issues involving	Session revocation and reconnection.	unchecked	MR-14R			
-D36-05-04	Existing feature reliability / Investigate and fix remaining issues involving	Offline synchronization and conflict handling.	unchecked	MR-14R			
-D36-05-05	Existing feature reliability / Investigate and fix remaining issues involving	Duplicate messages and event ordering.	unchecked	MR-14R			
-D36-05-06	Existing feature reliability / Investigate and fix remaining issues involving	Memory leaks and resource cleanup.	unchecked	MR-14R			
-D36-05-07	Existing feature reliability / Investigate and fix remaining issues involving	Network interruptions and timeout handling.	unchecked	MR-14R			
-D36-05-08	Existing feature reliability / Investigate and fix remaining issues involving	Race conditions and concurrent operations.	unchecked	MR-14R			
-D36-05-09	Existing feature reliability / Investigate and fix remaining issues involving	Native platform compatibility.	unchecked	MR-14R			
-D36-05-10	Existing feature reliability / Investigate and fix remaining issues involving	Performance and excessive resource consumption.	unchecked	MR-14R			
-D36-05-11	Existing feature reliability	Add meaningful regression tests for every confirmed defect.	unchecked	MR-14R			
-D36-06-01	Rust/GPUI and P7–P10 completion	Read all authoritative roadmap documents, requirement matrices, owner decisions and development handoff notes.	unchecked	MR-14R			
-D36-06-02	Rust/GPUI and P7–P10 completion	Recover any unfinished requirements from previous sessions.	unchecked	MR-14R			
-D36-06-03	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	Rust/GPUI desktop feature parity.	unchecked	MR-14R			
-D36-06-04	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	Local-first encrypted storage and synchronization.	unchecked	MR-14R			
-D36-06-05	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	Native hardware-accelerated 3D rendering.	unchecked	MR-14R			
-D36-06-06	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	All ten original games and TypeScript/Rust gameplay parity.	unchecked	MR-14R			
-D36-06-07	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	Four-district social world and authenticated multiplayer.	unchecked	MR-14R			
-D36-06-08	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	Controller Pass security and consent enforcement.	unchecked	MR-14R			
-D36-06-09	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	Voice, video and screen sharing.	unchecked	MR-14R			
-D36-06-10	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	Cross-platform packaging and secure updates.	unchecked	MR-14R			
-D36-06-11	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	Security, moderation, privacy and portability.	unchecked	MR-14R			
-D36-06-12	Rust/GPUI and P7–P10 completion	Do not mark a requirement complete without genuine implementation and verification.	unchecked	MR-14R			
-D36-07-01	Preserve architectural decisions	Rust + GPUI remains the primary desktop architecture.	unchecked	MR-14R			
-D36-07-02	Preserve architectural decisions	Preserve TypeScript/Svelte web compatibility and existing server infrastructure.	unchecked	MR-14R			
-D36-07-03	Preserve architectural decisions	Keep mediasoup at 3.34.0.	unchecked	MR-14R			
-D36-07-04	Preserve architectural decisions	Do not weaken MEDIA-11 thresholds or conceal its unresolved defect.	unchecked	MR-14R			
-D36-07-05	Preserve architectural decisions	Keep Electron in maintenance mode until native acceptance passes on Windows, Linux and macOS.	unchecked	MR-14R			
-D36-07-06	Preserve architectural decisions	Keep unfinished or unverified security-sensitive features disabled.	unchecked	MR-14R			
-D36-07-07	Preserve architectural decisions	Preserve all previous development work.	unchecked	MR-14R			
-D36-07-08	Preserve architectural decisions	Do not duplicate existing implementations.	unchecked	MR-14R			
-D36-08-01	Testing and repository integrity	Zero compilation errors.	unchecked	MR-14R			
-D36-08-02	Testing and repository integrity	Zero Clippy warnings.	unchecked	MR-14R			
-D36-08-03	Testing and repository integrity	No weakened tests or acceptance gates.	unchecked	MR-14R			
-D36-08-04	Testing and repository integrity	No new unexplained skipped tests.	unchecked	MR-14R			
-D36-08-05	Testing and repository integrity	Run appropriate unit, integration, E2E, security and visual regression tests.	unchecked	MR-14R			
-D36-08-06	Testing and repository integrity	Verify Chromium, Firefox and WebKit compatibility.	unchecked	MR-14R			
-D36-08-07	Testing and repository integrity	Distinguish simulated tests from physical-device acceptance.	unchecked	MR-14R			
-D36-08-08	Testing and repository integrity	Verify CI against the exact commit being evaluated.	unchecked	MR-14R			
-D36-08-09	Testing and repository integrity	Check existing branches and concurrent changes before editing. Preserve unique improvements from other sessions and avoid destructive conflict resolution.	unchecked	MR-14R			
-D36-08-10	Testing and repository integrity	Commit and push verified improvements to `feat/p7-p10-continuation`. Respect existing main-branch merge approval requirements.	unchecked	MR-14R			
-D36-09-01	Resource management	Disk space on the development Mac is limited.	unchecked	MR-14R			
-D36-09-02	Resource management	Monitor available storage.	unchecked	MR-14R			
-D36-09-03	Resource management	Avoid unnecessarily duplicated Rust build artifacts.	unchecked	MR-14R			
-D36-09-04	Resource management	Clean only verified regenerable caches.	unchecked	MR-14R			
-D36-09-05	Resource management	Preserve source files, uncommitted changes, Git history and acceptance evidence.	unchecked	MR-14R			
-D36-09-06	Resource management	Do not use paid cloud infrastructure without approval.	unchecked	MR-14R			
-D36-10-01	Autonomous execution	Do not repeatedly stop and ask for routine decisions.	unchecked	MR-14R			
-D36-10-02	Autonomous execution	Audit, implement, test, fix, commit and push in substantial logical batches.	unchecked	MR-14R			
-D36-10-03	Autonomous execution	If you discover additional defects or unfinished requirements within the existing product scope, fix them rather than merely reporting them.	unchecked	MR-14R			
-D36-10-04	Autonomous execution	If a genuine hardware, permission or owner-dependent blocker exists, document it and continue with independent work.	unchecked	MR-14R			
-D36-10-05	Autonomous execution	Do not stop after Marketplace, UI polishing or any individual milestone. Continue until every actionable existing requirement is implemented and verified.	unchecked	MR-14R			
-D36-10-06	Autonomous execution	At the end, provide an evidence-based completion report covering implemented requirements, verified functionality, unresolved defects, physical-device blockers, CI results and exact Git commit hashes.	unchecked	MR-14R			
-D36-10-07	Autonomous execution	Do not inflate completion percentages or claim production readiness without evidence.	unchecked	MR-14R			
+D36-02-01	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Authentication and registration.	tested	MR-14R	client/js/core/auth-screen.ts prototypes/gpui-client/app/src/ui/sign_in.rs	client/tests/auth-screen.test.ts	
+D36-02-02	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	QR device pairing.	tested	MR-14R	prototypes/gpui-client/app/src/ui/sign_in.rs	prototypes/gpui-client/app/src/ui/sign_in.rs	
+D36-02-03	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Passkeys and passwordless authentication.	tested	MR-14R	client/js/core/settings/tabs/PasskeysPart.svelte	client/tests/passkeys-part.test.ts server/tests/passwordless.test.ts	
+D36-02-04	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Multiple-account switching.	partial	MR-14R	client/js/core/auth-compat.ts		Not reviewed in this pass.
+D36-02-05	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Session and device management.	tested	MR-14R	client/js/core/settings/tabs/SessionsPart.svelte	server/tests/account-sessions.test.ts	
+D36-02-06	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Security and privacy settings.	tested	MR-14R	client/js/core/settings/tabs/SecurityTab.svelte	client/tests/security-tab-2fa.test.ts	
+D36-02-07	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Messaging, DMs, threads and attachments.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-02-08	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Voice, video and screen sharing.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-02-09	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Notifications and moderation.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-02-10	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Games and social world.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-02-11	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Controller Pass.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-02-12	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Server and community management.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-02-13	Complete application-wide UI/UX polishing	Fix inconsistent layouts, typography, spacing, overflowing content, inaccessible controls, unnecessary empty space, excessive shadows, overlapping notifications and inconsistent component styling.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-02-14	Complete application-wide UI/UX polishing	Preserve Bridge's existing visual identity.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-03-01	Responsive design and accessibility / Validate all existing interfaces across	Small mobile screens starting at 320px.	partial	MR-14R	client/css/modules/responsive-fixes.css	client/tests/ux-final21-shell.test.ts	Phone rules exist; 320px not checked on every screen.
+D36-03-02	Responsive design and accessibility / Validate all existing interfaces across	Portrait and landscape orientations.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-03-03	Responsive design and accessibility / Validate all existing interfaces across	Tablets, laptops and desktop monitors.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-03-04	Responsive design and accessibility / Validate all existing interfaces across	Ultrawide, 4K and 8K displays.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-03-05	Responsive design and accessibility / Validate all existing interfaces across	Retina and other HiDPI configurations.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-03-06	Responsive design and accessibility / Validate all existing interfaces across	Different system scaling and text zoom levels.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-03-07	Responsive design and accessibility	Test keyboard navigation, focus management, screen readers, reduced motion, contrast, touch targets and accessible dialogs.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-03-08	Responsive design and accessibility	Test every supported theme, including Light, Dark, AMOLED, Midnight, Aurora and System.	partial	MR-14R	prototypes/gpui-client/app/src/theme.rs		Not checked screen by screen.
+D36-04-01	Localization	Turkish, English, German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese.	tested	MR-14R	client/js/core/i18n/index.ts prototypes/gpui-client/app/src/i18n/catalog.rs	scripts/check-i18n-parity.js	
+D36-04-02	Localization	Fix missing, incorrect or unnatural translations.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-04-03	Localization	Eliminate accidental English fallback.	tested	MR-14R	client/js/core/i18n/index.ts	client/tests/i18n-consistency.test.ts	
+D36-04-04	Localization	Validate placeholders, pluralization, dates and time formatting.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-04-05	Localization	Test long translations and CJK typography.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-04-06	Localization	Ensure complete localization of errors, security warnings, tooltips and accessibility labels.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-04-07	Localization	Verify actual rendered interfaces rather than relying only on translation-key counts.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-05-01	Existing feature reliability / Investigate and fix remaining issues involving	Authentication and account recovery.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-05-02	Existing feature reliability / Investigate and fix remaining issues involving	Account isolation and switching.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-05-03	Existing feature reliability / Investigate and fix remaining issues involving	Session revocation and reconnection.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-05-04	Existing feature reliability / Investigate and fix remaining issues involving	Offline synchronization and conflict handling.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-05-05	Existing feature reliability / Investigate and fix remaining issues involving	Duplicate messages and event ordering.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-05-06	Existing feature reliability / Investigate and fix remaining issues involving	Memory leaks and resource cleanup.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-05-07	Existing feature reliability / Investigate and fix remaining issues involving	Network interruptions and timeout handling.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-05-08	Existing feature reliability / Investigate and fix remaining issues involving	Race conditions and concurrent operations.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-05-09	Existing feature reliability / Investigate and fix remaining issues involving	Native platform compatibility.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-05-10	Existing feature reliability / Investigate and fix remaining issues involving	Performance and excessive resource consumption.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-05-11	Existing feature reliability	Add meaningful regression tests for every confirmed defect.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-06-01	Rust/GPUI and P7–P10 completion	Read all authoritative roadmap documents, requirement matrices, owner decisions and development handoff notes.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-06-02	Rust/GPUI and P7–P10 completion	Recover any unfinished requirements from previous sessions.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-06-03	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	Rust/GPUI desktop feature parity.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-06-04	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	Local-first encrypted storage and synchronization.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-06-05	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	Native hardware-accelerated 3D rendering.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-06-06	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	All ten original games and TypeScript/Rust gameplay parity.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-06-07	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	Four-district social world and authenticated multiplayer.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-06-08	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	Controller Pass security and consent enforcement.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-06-09	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	Voice, video and screen sharing.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-06-10	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	Cross-platform packaging and secure updates.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-06-11	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	Security, moderation, privacy and portability.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D36-06-12	Rust/GPUI and P7–P10 completion	Do not mark a requirement complete without genuine implementation and verification.	rule	MR-14R	docs/requirements/REGISTER.tsv		
+D36-07-01	Preserve architectural decisions	Rust + GPUI remains the primary desktop architecture.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-07-02	Preserve architectural decisions	Preserve TypeScript/Svelte web compatibility and existing server infrastructure.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-07-03	Preserve architectural decisions	Keep mediasoup at 3.34.0.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-07-04	Preserve architectural decisions	Do not weaken MEDIA-11 thresholds or conceal its unresolved defect.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-07-05	Preserve architectural decisions	Keep Electron in maintenance mode until native acceptance passes on Windows, Linux and macOS.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-07-06	Preserve architectural decisions	Keep unfinished or unverified security-sensitive features disabled.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-07-07	Preserve architectural decisions	Preserve all previous development work.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-07-08	Preserve architectural decisions	Do not duplicate existing implementations.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-08-01	Testing and repository integrity	Zero compilation errors.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-08-02	Testing and repository integrity	Zero Clippy warnings.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-08-03	Testing and repository integrity	No weakened tests or acceptance gates.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-08-04	Testing and repository integrity	No new unexplained skipped tests.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-08-05	Testing and repository integrity	Run appropriate unit, integration, E2E, security and visual regression tests.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-08-06	Testing and repository integrity	Verify Chromium, Firefox and WebKit compatibility.	partial	MR-14R	e2e		Chromium runs in CI; Firefox and WebKit are not in the required set.
+D36-08-07	Testing and repository integrity	Distinguish simulated tests from physical-device acceptance.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-08-08	Testing and repository integrity	Verify CI against the exact commit being evaluated.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-08-09	Testing and repository integrity	Check existing branches and concurrent changes before editing. Preserve unique improvements from other sessions and avoid destructive conflict resolution.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-08-10	Testing and repository integrity	Commit and push verified improvements to `feat/p7-p10-continuation`. Respect existing main-branch merge approval requirements.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-09-01	Resource management	Disk space on the development Mac is limited.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-09-02	Resource management	Monitor available storage.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-09-03	Resource management	Avoid unnecessarily duplicated Rust build artifacts.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-09-04	Resource management	Clean only verified regenerable caches.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-09-05	Resource management	Preserve source files, uncommitted changes, Git history and acceptance evidence.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-09-06	Resource management	Do not use paid cloud infrastructure without approval.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-10-01	Autonomous execution	Do not repeatedly stop and ask for routine decisions.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-10-02	Autonomous execution	Audit, implement, test, fix, commit and push in substantial logical batches.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-10-03	Autonomous execution	If you discover additional defects or unfinished requirements within the existing product scope, fix them rather than merely reporting them.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-10-04	Autonomous execution	If a genuine hardware, permission or owner-dependent blocker exists, document it and continue with independent work.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-10-05	Autonomous execution	Do not stop after Marketplace, UI polishing or any individual milestone. Continue until every actionable existing requirement is implemented and verified.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-10-06	Autonomous execution	At the end, provide an evidence-based completion report covering implemented requirements, verified functionality, unresolved defects, physical-device blockers, CI results and exact Git commit hashes.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D36-10-07	Autonomous execution	Do not inflate completion percentages or claim production readiness without evidence.	rule	MR-14R	scripts/requirements-register.js		
 D37-01-01	Final Marketplace improvements	Fix clipped navigation tabs on 320px screens.	live	MR-14R	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte prototypes/gpui-client/app/src/social/packages.rs	e2e/tests/cross-browser-packages.spec.ts client/tests/marketplace-panels.test.ts server/tests/marketplace-routes.test.ts server/tests/pg-integration/marketplace.pgtest.ts	
 D37-01-02	Final Marketplace improvements	Ensure all content and actions remain accessible in short landscape viewports.	live	MR-14R	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte prototypes/gpui-client/app/src/social/packages.rs	e2e/tests/cross-browser-packages.spec.ts client/tests/marketplace-panels.test.ts server/tests/marketplace-routes.test.ts server/tests/pg-integration/marketplace.pgtest.ts	
 D37-01-03	Final Marketplace improvements	Improve secondary text contrast across all supported themes.	live	MR-14R	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte prototypes/gpui-client/app/src/social/packages.rs	e2e/tests/cross-browser-packages.spec.ts client/tests/marketplace-panels.test.ts server/tests/marketplace-routes.test.ts server/tests/pg-integration/marketplace.pgtest.ts client/tests/theme-contrast-aa.test.ts	client/css/tokens.css; five themes on six surfaces
@@ -3397,39 +3397,39 @@ D37-01-07	Final Marketplace improvements	Disable installation for incompatible, 
 D37-01-08	Final Marketplace improvements	Verify installation, removal, theme restoration, reporting and community template creation.	live	MR-14R	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte prototypes/gpui-client/app/src/social/packages.rs	e2e/tests/cross-browser-packages.spec.ts client/tests/marketplace-panels.test.ts server/tests/marketplace-routes.test.ts server/tests/pg-integration/marketplace.pgtest.ts	
 D37-01-09	Final Marketplace improvements	Validate loading, empty, error and disconnected states.	live	MR-14R	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte prototypes/gpui-client/app/src/social/packages.rs	e2e/tests/cross-browser-packages.spec.ts client/tests/marketplace-panels.test.ts server/tests/marketplace-routes.test.ts server/tests/pg-integration/marketplace.pgtest.ts	
 D37-01-10	Final Marketplace improvements	Fix untranslated application-owned strings across all ten languages. Preserve original publisher-authored content.	live	MR-14R	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte prototypes/gpui-client/app/src/social/packages.rs	e2e/tests/cross-browser-packages.spec.ts client/tests/marketplace-panels.test.ts server/tests/marketplace-routes.test.ts server/tests/pg-integration/marketplace.pgtest.ts	
-D37-02-01	Verification	Test all supported languages and themes.	unchecked	MR-14R			
-D37-02-02	Verification	Validate mobile, tablet, desktop, ultrawide, 4K and 8K layouts.	unchecked	MR-14R			
-D37-02-03	Verification	Test Chromium, Firefox, WebKit and native GPUI where applicable.	unchecked	MR-14R			
-D37-02-04	Verification	Verify keyboard navigation, focus management, accessibility and scrolling.	unchecked	MR-14R			
-D37-02-05	Verification	Test actual authorization, permission enforcement, package integrity and revocation behavior.	unchecked	MR-14R			
-D37-02-06	Verification	Add regression tests for confirmed defects.	unchecked	MR-14R			
-D37-02-07	Verification	Preserve all existing security controls and acceptance thresholds.	unchecked	MR-14R			
-D37-02-08	Verification	Do not consider screenshots alone sufficient proof of functionality.	unchecked	MR-14R			
-D37-03-01	Continue the full Bridge roadmap / Once Marketplace passes its applicable acceptance gates, stop repeatedly redesigning it and proceed with the remaining approved P7–P10 requirements	Rust/GPUI feature parity.	unchecked	MR-14R			
-D37-03-02	Continue the full Bridge roadmap / Once Marketplace passes its applicable acceptance gates, stop repeatedly redesigning it and proceed with the remaining approved P7–P10 requirements	Encrypted local-first storage and offline synchronization.	unchecked	MR-14R			
-D37-03-03	Continue the full Bridge roadmap / Once Marketplace passes its applicable acceptance gates, stop repeatedly redesigning it and proceed with the remaining approved P7–P10 requirements	Native GPU rendering and all ten games.	unchecked	MR-14R			
-D37-03-04	Continue the full Bridge roadmap / Once Marketplace passes its applicable acceptance gates, stop repeatedly redesigning it and proceed with the remaining approved P7–P10 requirements	Social world and authenticated multiplayer.	unchecked	MR-14R			
-D37-03-05	Continue the full Bridge roadmap / Once Marketplace passes its applicable acceptance gates, stop repeatedly redesigning it and proceed with the remaining approved P7–P10 requirements	Controller Pass.	unchecked	MR-14R			
-D37-03-06	Continue the full Bridge roadmap / Once Marketplace passes its applicable acceptance gates, stop repeatedly redesigning it and proceed with the remaining approved P7–P10 requirements	Voice, video and screen sharing.	unchecked	MR-14R			
-D37-03-07	Continue the full Bridge roadmap / Once Marketplace passes its applicable acceptance gates, stop repeatedly redesigning it and proceed with the remaining approved P7–P10 requirements	Security, privacy, moderation and accessibility.	unchecked	MR-14R			
-D37-03-08	Continue the full Bridge roadmap / Once Marketplace passes its applicable acceptance gates, stop repeatedly redesigning it and proceed with the remaining approved P7–P10 requirements	Windows, Linux and macOS compatibility.	unchecked	MR-14R			
-D37-03-09	Continue the full Bridge roadmap / Once Marketplace passes its applicable acceptance gates, stop repeatedly redesigning it and proceed with the remaining approved P7–P10 requirements	Native packaging, installation and secure updates.	unchecked	MR-14R			
-D37-03-10	Continue the full Bridge roadmap / Once Marketplace passes its applicable acceptance gates, stop repeatedly redesigning it and proceed with the remaining approved P7–P10 requirements	All unfinished requirements recorded in authoritative repository documents.	unchecked	MR-14R			
-D37-03-11	Continue the full Bridge roadmap	Audit existing implementations before writing new code. Preserve completed functionality and avoid unnecessary duplication.	unchecked	MR-14R			
-D37-04-01	Permanent constraints	Do not introduce unrelated new product features.	unchecked	MR-14R			
-D37-04-02	Permanent constraints	Preserve Rust/GPUI as the primary desktop architecture.	unchecked	MR-14R			
-D37-04-03	Permanent constraints	Keep mediasoup 3.34.0.	unchecked	MR-14R			
-D37-04-04	Permanent constraints	Preserve MEDIA-11 thresholds and its unresolved status until genuinely fixed.	unchecked	MR-14R			
-D37-04-05	Permanent constraints	Keep Electron in maintenance mode.	unchecked	MR-14R			
-D37-04-06	Permanent constraints	Maintain zero compilation errors and zero Clippy warnings.	unchecked	MR-14R			
-D37-04-07	Permanent constraints	Never weaken tests, security controls or acceptance gates.	unchecked	MR-14R			
-D37-04-08	Permanent constraints	Monitor disk usage and clean only regenerable build caches.	unchecked	MR-14R			
-D37-04-09	Permanent constraints	Preserve existing work, Git history and test evidence.	unchecked	MR-14R			
-D37-04-10	Permanent constraints	Commit and push verified batches to `feat/p7-p10-continuation`.	unchecked	MR-14R			
-D37-04-11	Permanent constraints	Respect existing main-branch merge approval requirements.	unchecked	MR-14R			
-D37-04-12	Permanent constraints	Continue autonomously without asking for routine decisions or stopping after individual milestones.	unchecked	MR-14R			
-D37-04-13	Permanent constraints	Resolve discovered defects within the existing scope. Document genuine external blockers and continue independent work.	unchecked	MR-14R			
-D37-04-14	Permanent constraints	The objective is a complete, reliable, secure and production-quality Bridge implementation—not endless visual refinement or feature expansion.	unchecked	MR-14R			
+D37-02-01	Verification	Test all supported languages and themes.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D37-02-02	Verification	Validate mobile, tablet, desktop, ultrawide, 4K and 8K layouts.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D37-02-03	Verification	Test Chromium, Firefox, WebKit and native GPUI where applicable.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D37-02-04	Verification	Verify keyboard navigation, focus management, accessibility and scrolling.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D37-02-05	Verification	Test actual authorization, permission enforcement, package integrity and revocation behavior.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D37-02-06	Verification	Add regression tests for confirmed defects.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D37-02-07	Verification	Preserve all existing security controls and acceptance thresholds.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D37-02-08	Verification	Do not consider screenshots alone sufficient proof of functionality.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D37-03-01	Continue the full Bridge roadmap / Once Marketplace passes its applicable acceptance gates, stop repeatedly redesigning it and proceed with the remaining approved P7–P10 requirements	Rust/GPUI feature parity.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D37-03-02	Continue the full Bridge roadmap / Once Marketplace passes its applicable acceptance gates, stop repeatedly redesigning it and proceed with the remaining approved P7–P10 requirements	Encrypted local-first storage and offline synchronization.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D37-03-03	Continue the full Bridge roadmap / Once Marketplace passes its applicable acceptance gates, stop repeatedly redesigning it and proceed with the remaining approved P7–P10 requirements	Native GPU rendering and all ten games.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D37-03-04	Continue the full Bridge roadmap / Once Marketplace passes its applicable acceptance gates, stop repeatedly redesigning it and proceed with the remaining approved P7–P10 requirements	Social world and authenticated multiplayer.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D37-03-05	Continue the full Bridge roadmap / Once Marketplace passes its applicable acceptance gates, stop repeatedly redesigning it and proceed with the remaining approved P7–P10 requirements	Controller Pass.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D37-03-06	Continue the full Bridge roadmap / Once Marketplace passes its applicable acceptance gates, stop repeatedly redesigning it and proceed with the remaining approved P7–P10 requirements	Voice, video and screen sharing.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D37-03-07	Continue the full Bridge roadmap / Once Marketplace passes its applicable acceptance gates, stop repeatedly redesigning it and proceed with the remaining approved P7–P10 requirements	Security, privacy, moderation and accessibility.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D37-03-08	Continue the full Bridge roadmap / Once Marketplace passes its applicable acceptance gates, stop repeatedly redesigning it and proceed with the remaining approved P7–P10 requirements	Windows, Linux and macOS compatibility.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D37-03-09	Continue the full Bridge roadmap / Once Marketplace passes its applicable acceptance gates, stop repeatedly redesigning it and proceed with the remaining approved P7–P10 requirements	Native packaging, installation and secure updates.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D37-03-10	Continue the full Bridge roadmap / Once Marketplace passes its applicable acceptance gates, stop repeatedly redesigning it and proceed with the remaining approved P7–P10 requirements	All unfinished requirements recorded in authoritative repository documents.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D37-03-11	Continue the full Bridge roadmap	Audit existing implementations before writing new code. Preserve completed functionality and avoid unnecessary duplication.	partial	MR-14R	docs/MASTER-REQUIREMENTS-MATRIX.md		An umbrella; its parts are the rows of the earlier directives, and their states say what is open.
+D37-04-01	Permanent constraints	Do not introduce unrelated new product features.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D37-04-02	Permanent constraints	Preserve Rust/GPUI as the primary desktop architecture.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D37-04-03	Permanent constraints	Keep mediasoup 3.34.0.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D37-04-04	Permanent constraints	Preserve MEDIA-11 thresholds and its unresolved status until genuinely fixed.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D37-04-05	Permanent constraints	Keep Electron in maintenance mode.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D37-04-06	Permanent constraints	Maintain zero compilation errors and zero Clippy warnings.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D37-04-07	Permanent constraints	Never weaken tests, security controls or acceptance gates.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D37-04-08	Permanent constraints	Monitor disk usage and clean only regenerable build caches.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D37-04-09	Permanent constraints	Preserve existing work, Git history and test evidence.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D37-04-10	Permanent constraints	Commit and push verified batches to `feat/p7-p10-continuation`.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D37-04-11	Permanent constraints	Respect existing main-branch merge approval requirements.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D37-04-12	Permanent constraints	Continue autonomously without asking for routine decisions or stopping after individual milestones.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D37-04-13	Permanent constraints	Resolve discovered defects within the existing scope. Document genuine external blockers and continue independent work.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D37-04-14	Permanent constraints	The objective is a complete, reliable, secure and production-quality Bridge implementation—not endless visual refinement or feature expansion.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
 D38-01-01	Privacy and data portability	Fix the severely compressed and overlapping Data Controls layout.	live	MR-14R	client/js/core/settings/tabs/PrivacyTab.svelte client/js/core/ui/FilePick.svelte	e2e/tests/cross-browser-surfaces.spec.ts client/tests/privacy-export-and-refusals.test.ts client/tests/privacy-portable-import-preview.test.ts	
 D38-01-02	Privacy and data portability	Arrange personal data export, portable profile download and profile import into readable, responsive sections.	live	MR-14R	client/js/core/settings/tabs/PrivacyTab.svelte client/js/core/ui/FilePick.svelte	e2e/tests/cross-browser-surfaces.spec.ts client/tests/privacy-export-and-refusals.test.ts client/tests/privacy-portable-import-preview.test.ts	
 D38-01-03	Privacy and data portability	Ensure file selectors and action buttons fit small screens.	live	MR-14R	client/js/core/settings/tabs/PrivacyTab.svelte client/js/core/ui/FilePick.svelte	e2e/tests/cross-browser-surfaces.spec.ts client/tests/privacy-export-and-refusals.test.ts client/tests/privacy-portable-import-preview.test.ts	

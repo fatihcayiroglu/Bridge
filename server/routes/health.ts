@@ -18,6 +18,8 @@ import { primaryFinder } from '../db/postgres/pool';
 
 
 import pkg from '../../package.json';
+import { diskState } from '../lib/diskSpace';
+import { uploadRoot } from '../lib/runtimePaths';
 const VERSION: string = (pkg as { version: string }).version;
 const DB_KIND = 'postgresql' as const;
 
@@ -193,6 +195,14 @@ router.get('/ready', async (_req: Request, res: Response) => {
   }
 });
 
+/** Free space where uploads go; `null` where the system does not tell. */
+async function storageOf(): Promise<{ freeMB: number; totalMB: number; low: boolean } | null> {
+  const disk = await diskState(uploadRoot());
+  if (!disk) return null;
+  const mb = (bytes: number) => Math.round(bytes / 1024 / 1024);
+  return { freeMB: mb(disk.freeBytes), totalMB: mb(disk.totalBytes), low: disk.low };
+}
+
 router.get('/stats', authMiddleware, capabilityOnly('infrastructure.read'), async (_req: Request, res: Response) => {
   const mem = process.memoryUsage();
   let socketStats: Record<string, unknown> = {};
@@ -209,6 +219,7 @@ router.get('/stats', authMiddleware, capabilityOnly('infrastructure.read'), asyn
       heapTotal: Math.round(mem.heapTotal / 1024 / 1024) + ' MB',
     },
     socket: socketStats, counts: { users: userCount, servers: serverCount, messages: messageCount },
+    storage: await storageOf(),
   });
 });
 

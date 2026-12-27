@@ -17029,6 +17029,9 @@
           },
           "429": {
             "description": "Rate limit aşıldı"
+          },
+          "507": {
+            "description": "The upload disk is below its free-space floor (`DISK_MIN_FREE_MB`); `code` is `STORAGE_FULL` and `Retry-After` says when to try again. Nothing was written."
           }
         },
         "operationId": "post_upload"
@@ -17116,6 +17119,9 @@
           },
           "503": {
             "description": "Configured Redis rate-limit or quota authority unavailable; the chunk was not stored (fail closed)"
+          },
+          "507": {
+            "description": "The upload disk is below its free-space floor; `code` is `STORAGE_FULL`. Nothing was written."
           }
         },
         "operationId": "post_upload_chunk"
