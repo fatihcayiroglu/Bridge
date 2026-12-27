@@ -6602,6 +6602,108 @@
         "operationId": "post_feedback_close"
       }
     },
+    "/servers/{serverId}/voice/{channelId}/members/{userId}/mute": {
+      "post": {
+        "tags": [
+          "Moderation"
+        ],
+        "summary": "Mute or unmute someone in a call (MUTE_MEMBERS in that channel, and outranking them)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "serverId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "channelId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done"
+          },
+          "403": {
+            "description": "Not allowed"
+          },
+          "404": {
+            "description": "No such member or voice channel"
+          }
+        },
+        "operationId": "post_servers_voice_member_mute"
+      }
+    },
+    "/servers/{serverId}/voice/{channelId}/members/{userId}/remove": {
+      "post": {
+        "tags": [
+          "Moderation"
+        ],
+        "summary": "Remove someone from a call (MOVE_MEMBERS in that channel, and outranking them)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "serverId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "channelId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done"
+          },
+          "403": {
+            "description": "Not allowed"
+          },
+          "404": {
+            "description": "No such member or voice channel"
+          }
+        },
+        "operationId": "post_servers_voice_member_remove"
+      }
+    },
     "/guardian": {
       "get": {
         "tags": [

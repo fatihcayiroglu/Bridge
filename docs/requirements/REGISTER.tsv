@@ -1611,8 +1611,8 @@ D13-01-05	Audit the current implementation / Investigate and resolve	Excessive v
 D13-01-06	Audit the current implementation / Investigate and resolve	Inconsistent stream dimensions.	live	MR-P8	prototypes/gpui-client/app/src/video/mod.rs	prototypes/gpui-client/app/src/video/mod.rs	
 D13-01-07	Audit the current implementation / Investigate and resolve	Layout behavior when multiple users broadcast simultaneously.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	two pictures at once; more than two only by calculation in tests
 D13-01-08	Audit the current implementation / Investigate and resolve	Resizing behavior.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	1280x820, 560x760 and full screen
-D13-01-09	Audit the current implementation / Investigate and resolve	Rendering quality.	unchecked	MR-P8			
-D13-01-10	Audit the current implementation / Investigate and resolve	Frame synchronization.	unchecked	MR-P8			
+D13-01-09	Audit the current implementation / Investigate and resolve	Rendering quality.	partial	MR-P8	prototypes/gpui-client/app/src/video/mod.rs		Frames are converted once and old images released; quality on real hardware not measured.
+D13-01-10	Audit the current implementation / Investigate and resolve	Frame synchronization.	partial	MR-P8	prototypes/gpui-client/app/src/video/mod.rs		The newest frame is painted; synchronization to the display not measured.
 D13-01-11	Audit the current implementation / Investigate and resolve	Interaction between video streams and text conversations.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	lab on one Mac, test pattern through the SFU, no real camera
 D13-01-12	Audit the current implementation	Determine whether the current synthetic video frames are generated locally or transported through the actual media pipeline.	implemented	MR-P8	prototypes/gpui-client/bridge-voice/examples/voice_company.rs		made in another process, sent as VP8 through the SFU of a lab on the same computer, decoded in the client; no real camera, no network
 D13-01-13	Audit the current implementation	Do not claim real media acceptance based solely on synthetic screenshots.	rule	MR-P8			
@@ -1645,48 +1645,48 @@ D13-03-08	Advanced participant controls / Implement or complete	Individual video
 D13-03-09	Advanced participant controls / Implement or complete	Participant pinning.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	
 D13-03-10	Advanced participant controls / Implement or complete	Stream selection.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	
 D13-03-11	Advanced participant controls / Implement or complete	Stream enlargement.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	
-D13-03-12	Advanced participant controls / Implement or complete	Participant search.	unchecked	MR-P8			
-D13-03-13	Advanced participant controls / Implement or complete	Host and moderator controls.	unchecked	MR-P8			
+D13-03-12	Advanced participant controls / Implement or complete	Participant search.	none	MR-P8			
+D13-03-13	Advanced participant controls / Implement or complete	Host and moderator controls.	partial	MR-P8	server/lib/voiceModeration.ts server/routes/moderation.ts server/socket/handlers/mediasoup/index.ts	server/tests/voice-moderation.test.ts server/tests/mediasoup-handlers.test.ts	Server mute (held for the call) and removal from a call, both audited; the buttons in the call window are not built yet.
 D13-03-14	Advanced participant controls / Implement or complete	Accessible participant context menus.	partial	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	open: opens by mouse and keyboard and is in the tree for assistive technology; not tried with VoiceOver
-D13-03-15	Advanced participant controls	Ensure all moderation actions remain permission-restricted.	unchecked	MR-P8			
-D13-04-01	Advanced screen sharing / Complete and verify	Entire display sharing.	unchecked	MR-P8			
-D13-04-02	Advanced screen sharing / Complete and verify	Individual window sharing.	unchecked	MR-P8			
-D13-04-03	Advanced screen sharing / Complete and verify	Application sharing.	unchecked	MR-P8			
-D13-04-04	Advanced screen sharing / Complete and verify	Multi-monitor selection.	unchecked	MR-P8			
-D13-04-05	Advanced screen sharing / Complete and verify	Screen-sharing previews.	unchecked	MR-P8			
-D13-04-06	Advanced screen sharing / Complete and verify	Optional system audio sharing.	unchecked	MR-P8			
-D13-04-07	Advanced screen sharing / Complete and verify	Configurable resolution.	unchecked	MR-P8			
-D13-04-08	Advanced screen sharing / Complete and verify	Configurable frame rate.	unchecked	MR-P8			
-D13-04-09	Advanced screen sharing / Complete and verify	Automatic quality selection.	unchecked	MR-P8			
-D13-04-10	Advanced screen sharing / Complete and verify	Manual quality selection.	unchecked	MR-P8			
-D13-04-11	Advanced screen sharing / Complete and verify	Pause and resume.	unchecked	MR-P8			
-D13-04-12	Advanced screen sharing / Complete and verify	Reliable stream termination.	unchecked	MR-P8			
-D13-04-13	Advanced screen sharing / Complete and verify	Recovery after display changes.	unchecked	MR-P8			
-D13-04-14	Advanced screen sharing / Complete and verify	Recovery after window closure.	unchecked	MR-P8			
-D13-04-15	Advanced screen sharing / Complete and verify	Multiple simultaneous screen shares.	unchecked	MR-P8			
-D13-04-16	Advanced screen sharing / Complete and verify	Clear recording and sharing indicators.	unchecked	MR-P8			
-D13-04-17	Advanced screen sharing	Support appropriate resolution and frame-rate combinations, including 720p, 1080p, 1440p and 4K, and 15, 30, 60 and higher FPS where hardware, codecs and network conditions permit.	unchecked	MR-P8			
-D13-04-18	Advanced screen sharing	Do not advertise unsupported combinations.	unchecked	MR-P8			
-D13-04-19	Advanced screen sharing	Respect operating-system permissions and prevent unauthorized capture.	unchecked	MR-P8			
-D13-05-01	Native GPU acceleration	Preserve Rust + GPUI as the primary native desktop architecture.	unchecked	MR-P8			
-D13-05-02	Native GPU acceleration	Evaluate and implement the best available media technologies using measured evidence.	unchecked	MR-P8			
-D13-05-03	Native GPU acceleration / Investigate	GPU-accelerated video rendering.	unchecked	MR-P8			
-D13-05-04	Native GPU acceleration / Investigate	Hardware video encoding.	unchecked	MR-P8			
-D13-05-05	Native GPU acceleration / Investigate	Hardware video decoding.	unchecked	MR-P8			
-D13-05-06	Native GPU acceleration / Investigate	Zero-copy or reduced-copy frame pipelines.	unchecked	MR-P8			
-D13-05-07	Native GPU acceleration / Investigate	Efficient GPU texture sharing.	unchecked	MR-P8			
-D13-05-08	Native GPU acceleration / Investigate	Frame-buffer reuse.	unchecked	MR-P8			
-D13-05-09	Native GPU acceleration / Investigate	Bounded frame queues.	unchecked	MR-P8			
-D13-05-10	Native GPU acceleration / Investigate	GPU color-space conversion.	unchecked	MR-P8			
-D13-05-11	Native GPU acceleration / Investigate	Efficient video scaling.	unchecked	MR-P8			
-D13-05-12	Native GPU acceleration / Investigate	Adaptive frame scheduling.	unchecked	MR-P8			
-D13-05-13	Native GPU acceleration / Evaluate platform-specific acceleration	Windows: Media Foundation, D3D11/D3D12 and supported hardware codec interfaces.	unchecked	MR-P8			
-D13-05-14	Native GPU acceleration / Evaluate platform-specific acceleration	macOS: VideoToolbox, Metal and ScreenCaptureKit.	unchecked	MR-P8			
-D13-05-15	Native GPU acceleration / Evaluate platform-specific acceleration	Linux: VA-API, PipeWire, Vulkan and supported hardware codec interfaces.	unchecked	MR-P8			
-D13-05-16	Native GPU acceleration / Evaluate platform-specific acceleration	NVIDIA, AMD, Intel and Apple Silicon capabilities.	unchecked	MR-P8			
-D13-05-17	Native GPU acceleration	Select technologies based on actual compatibility, performance, reliability and maintainability.	unchecked	MR-P8			
-D13-05-18	Native GPU acceleration	Do not introduce Electron or unnecessary WebViews.	unchecked	MR-P8			
-D13-05-19	Native GPU acceleration	Maintain a safe software fallback.	unchecked	MR-P8			
+D13-03-15	Advanced participant controls	Ensure all moderation actions remain permission-restricted.	tested	MR-P8	server/lib/voiceModeration.ts server/routes/moderation.ts server/socket/handlers/mediasoup/index.ts	server/tests/voice-moderation.test.ts server/tests/mediasoup-handlers.test.ts	Checked in the channel: MUTE_MEMBERS or MOVE_MEMBERS, rank, never the owner or oneself.
+D13-04-01	Advanced screen sharing / Complete and verify	Entire display sharing.	implemented	MR-P8	prototypes/gpui-client/bridge-voice/src/video/windows.rs prototypes/gpui-client/bridge-voice/src/video/macos.rs prototypes/gpui-client/bridge-voice/src/video/pipewire.rs		Monitors on Windows, macOS and Linux; verified on real displays only partly (docs/acceptance/PLATFORM-MATRIX.md).
+D13-04-02	Advanced screen sharing / Complete and verify	Individual window sharing.	implemented	MR-P8	prototypes/gpui-client/bridge-voice/src/video/windows.rs prototypes/gpui-client/bridge-voice/src/video/macos.rs		Windows on Windows and macOS; Linux goes through the portal.
+D13-04-03	Advanced screen sharing / Complete and verify	Application sharing.	partial	MR-P8	prototypes/gpui-client/app/src/ui/share.rs		Programs are listed in the picker; capture of a whole program is not separate from its windows.
+D13-04-04	Advanced screen sharing / Complete and verify	Multi-monitor selection.	implemented	MR-P8	prototypes/gpui-client/bridge-voice/src/video/windows.rs prototypes/gpui-client/app/src/ui/share.rs		Each display is a source in the picker.
+D13-04-05	Advanced screen sharing / Complete and verify	Screen-sharing previews.	implemented	MR-P8	prototypes/gpui-client/app/src/ui/share.rs	prototypes/gpui-client/app/src/ui/share.rs	
+D13-04-06	Advanced screen sharing / Complete and verify	Optional system audio sharing.	partial	MR-P8	server/socket/handlers/mediasoup/index.ts prototypes/gpui-client/app/src/ui/share.rs		The server carries screen audio as its own producer; the picker can share without sound; system audio capture is not on every platform.
+D13-04-07	Advanced screen sharing / Complete and verify	Configurable resolution.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/video/mod.rs		Resolution follows the source and the encoder; no manual choice.
+D13-04-08	Advanced screen sharing / Complete and verify	Configurable frame rate.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/video/mod.rs		30 frames a second by default; no manual choice.
+D13-04-09	Advanced screen sharing / Complete and verify	Automatic quality selection.	implemented	MR-P8	prototypes/gpui-client/bridge-voice/src/video/speeds.rs prototypes/gpui-client/bridge-voice/src/video/coder.rs		The encoder and its rate follow what this computer measured and the network.
+D13-04-10	Advanced screen sharing / Complete and verify	Manual quality selection.	none	MR-P8			
+D13-04-11	Advanced screen sharing / Complete and verify	Pause and resume.	none	MR-P8			
+D13-04-12	Advanced screen sharing / Complete and verify	Reliable stream termination.	implemented	MR-P8	server/socket/handlers/mediasoup/index.ts prototypes/gpui-client/bridge-voice/src/video/pipewire.rs		The share ends when the source goes away or the person stops it.
+D13-04-13	Advanced screen sharing / Complete and verify	Recovery after display changes.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/video/windows.rs		Not verified after display changes.
+D13-04-14	Advanced screen sharing / Complete and verify	Recovery after window closure.	implemented	MR-P8	prototypes/gpui-client/bridge-voice/src/video/pipewire.rs		The share ends when the source goes away.
+D13-04-15	Advanced screen sharing / Complete and verify	Multiple simultaneous screen shares.	implemented	MR-P8	prototypes/gpui-client/app/src/video/mod.rs		One tile per remote screen producer.
+D13-04-16	Advanced screen sharing / Complete and verify	Clear recording and sharing indicators.	partial	MR-P8	prototypes/gpui-client/app/src/ui/share.rs		The picker and the operating system show sharing; no separate indicator in the call window.
+D13-04-17	Advanced screen sharing	Support appropriate resolution and frame-rate combinations, including 720p, 1080p, 1440p and 4K, and 15, 30, 60 and higher FPS where hardware, codecs and network conditions permit.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/video/speeds.rs		Resolution and rate follow the hardware; 1440p and 4K at high rates were not measured.
+D13-04-18	Advanced screen sharing	Do not advertise unsupported combinations.	rule	MR-P8	prototypes/gpui-client/bridge-voice/src/video/speeds.rs		
+D13-04-19	Advanced screen sharing	Respect operating-system permissions and prevent unauthorized capture.	rule	MR-P8	prototypes/gpui-client/bridge-voice/src/video/portal.rs		
+D13-05-01	Native GPU acceleration	Preserve Rust + GPUI as the primary native desktop architecture.	rule	MR-P8	prototypes/gpui-client/app/src/main.rs		
+D13-05-02	Native GPU acceleration	Evaluate and implement the best available media technologies using measured evidence.	rule	MR-P8	prototypes/gpui-client/bridge-voice/src/video/speeds.rs		
+D13-05-03	Native GPU acceleration / Investigate	GPU-accelerated video rendering.	partial	MR-P8	prototypes/gpui-client/app/src/video/mod.rs		Frames are drawn by GPUI as images; conversion is on the processor.
+D13-05-04	Native GPU acceleration / Investigate	Hardware video encoding.	implemented	MR-P8	prototypes/gpui-client/bridge-voice/src/video/videotoolbox.rs prototypes/gpui-client/bridge-voice/src/video/speeds.rs		H.264 on the chip where there is one (VideoToolbox on macOS); VP8 in software otherwise.
+D13-05-05	Native GPU acceleration / Investigate	Hardware video decoding.	implemented	MR-P8	prototypes/gpui-client/bridge-voice/src/video/videotoolbox.rs		Hardware decoding on macOS.
+D13-05-06	Native GPU acceleration / Investigate	Zero-copy or reduced-copy frame pipelines.	partial	MR-P8	prototypes/gpui-client/app/src/video/mod.rs		One conversion per frame on the decode thread; not zero-copy.
+D13-05-07	Native GPU acceleration / Investigate	Efficient GPU texture sharing.	none	MR-P8			
+D13-05-08	Native GPU acceleration / Investigate	Frame-buffer reuse.	partial	MR-P8	prototypes/gpui-client/app/src/video/mod.rs		Images already shown are released from the atlas.
+D13-05-09	Native GPU acceleration / Investigate	Bounded frame queues.	implemented	MR-P8	prototypes/gpui-client/app/src/video/mod.rs		Unpresented frames are dropped at once.
+D13-05-10	Native GPU acceleration / Investigate	GPU color-space conversion.	none	MR-P8			
+D13-05-11	Native GPU acceleration / Investigate	Efficient video scaling.	implemented	MR-P8	prototypes/gpui-client/app/src/video/mod.rs		Small tiles get a smaller picture.
+D13-05-12	Native GPU acceleration / Investigate	Adaptive frame scheduling.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/video/coder.rs		The encoder rate is retuned; rendering is event driven.
+D13-05-13	Native GPU acceleration / Evaluate platform-specific acceleration	Windows: Media Foundation, D3D11/D3D12 and supported hardware codec interfaces.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/video/windows.rs		Windows Graphics Capture and Media Foundation for cameras; no hardware encoder on Windows yet.
+D13-05-14	Native GPU acceleration / Evaluate platform-specific acceleration	macOS: VideoToolbox, Metal and ScreenCaptureKit.	implemented	MR-P8	prototypes/gpui-client/bridge-voice/src/video/macos.rs prototypes/gpui-client/bridge-voice/src/video/videotoolbox.rs		ScreenCaptureKit and VideoToolbox.
+D13-05-15	Native GPU acceleration / Evaluate platform-specific acceleration	Linux: VA-API, PipeWire, Vulkan and supported hardware codec interfaces.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/video/pipewire.rs prototypes/gpui-client/bridge-voice/src/video/portal.rs		PipeWire and the portal; no VA-API.
+D13-05-16	Native GPU acceleration / Evaluate platform-specific acceleration	NVIDIA, AMD, Intel and Apple Silicon capabilities.	physical	MR-P8	prototypes/gpui-client/bridge-voice/src/video/speeds.rs		Needs NVIDIA, AMD, Intel and Apple hardware.
+D13-05-17	Native GPU acceleration	Select technologies based on actual compatibility, performance, reliability and maintainability.	rule	MR-P8	prototypes/gpui-client/bridge-voice/src/video/speeds.rs		
+D13-05-18	Native GPU acceleration	Do not introduce Electron or unnecessary WebViews.	rule	MR-P8	prototypes/gpui-client/app/src/main.rs		
+D13-05-19	Native GPU acceleration	Maintain a safe software fallback.	implemented	MR-P8	prototypes/gpui-client/bridge-voice/src/video/coder.rs prototypes/gpui-client/bridge-voice/src/video/speeds.rs		VP8 in software when there is no chip.
 D13-06-01	Multi-stream resource optimization	Optimize Bridge for simultaneous media streams.	unchecked	MR-P8			
 D13-06-02	Multi-stream resource optimization / Implement	Visibility-aware video subscriptions.	live	MR-P8	prototypes/gpui-client/app/src/video/mod.rs prototypes/gpui-client/bridge-voice/src/session.rs server/socket/handlers/mediasoup/index.ts	prototypes/gpui-client/app/src/ui/watch.rs server/tests/mediasoup-handlers.test.ts	sfu:pause-consumer is new; an older server goes on sending
 D13-06-03	Multi-stream resource optimization / Implement	Adaptive per-stream resolution.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/session.rs		open: the small layer is asked for where a sender sends several sizes; the native client sends one, not seen with a web sender

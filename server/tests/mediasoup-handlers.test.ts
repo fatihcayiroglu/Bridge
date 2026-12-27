@@ -788,6 +788,18 @@ describe('sfu:produce', () => {
     expect((ev!.data as ProducerPayload).producerId).toBeDefined();
   });
 
+  it('directive 13: a moderator mute keeps the microphone off until it is lifted', async () => {
+    const { setServerMuted } = await import('../lib/voiceModeration');
+    await setServerMuted('ch-muted', 'user-1', true);
+    const { socket } = await setupWithTransport('sock-muted', 'ch-muted');
+    await socket._fire('sfu:produce', { channelId: 'ch-muted', kind: 'audio', rtpParameters: AUDIO_RTP });
+    expect(socket._getEmit('sfu:produced')).toBeUndefined();
+    expect(JSON.stringify(socket._getEmit('sfu:error')?.data)).toContain('SERVER_MUTED');
+    await setServerMuted('ch-muted', 'user-1', false);
+    await socket._fire('sfu:produce', { channelId: 'ch-muted', kind: 'audio', rtpParameters: AUDIO_RTP });
+    expect(socket._getEmit('sfu:produced')).toBeDefined();
+  });
+
   it('sfu:new-producer broadcast edilir', async () => {
     const { socket } = await setupWithTransport('sock-broadcast', 'ch-broadcast');
 

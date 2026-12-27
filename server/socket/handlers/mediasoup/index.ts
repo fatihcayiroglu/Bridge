@@ -26,6 +26,7 @@ import logger from '../../../lib/logger';
 import { isolateSocketHandler } from '../../handlerIsolation';
 import { isStageParticipant, isStageSpeaker } from '../stage';
 import { authorizeChannelMediaRoom } from './authority';
+import { isServerMuted } from '../../../lib/voiceModeration';
 import { armMediaExpiryEviction } from '../../mediaExpiryEviction';
 
 export { initMediasoup, isSFUReady } from './workers';
@@ -846,6 +847,10 @@ export function registerSFUHandlers(
         return emitSfuError(socket, 'produce', requestId, 'INVALID_PRODUCER', 'Medya yayını başlatılamadı.');
       }
       const trackKind = isScreenAudio ? 'screen-audio' : (isScreen ? 'screen' : kind);
+      // A moderator's mute holds for the call: the microphone cannot be published again until it is lifted.
+      if (trackKind === 'audio' && peer.serverId && await isServerMuted(peer.channelId, user._id)) {
+        return emitSfuError(socket, 'produce', requestId, 'SERVER_MUTED', 'Bir moderatör sizi bu görüşmede susturdu.');
+      }
       if (peer.producers.has(trackKind)) {
         return emitSfuError(socket, 'produce', requestId, 'ALREADY_EXISTS', 'Bu medya yayını zaten açık.');
       }
