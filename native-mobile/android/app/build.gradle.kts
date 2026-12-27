@@ -60,7 +60,9 @@ dependencies {
         // JNA as a plain jar has no library for Android; its Android archive below has.
         exclude(group = "net.java.dev.jna")
     }
-    implementation("net.java.dev.jna:jna:${libs.versions.jna.get()}@aar")
+    implementation(libs.jna) {
+        artifact { type = "aar" }
+    }
     implementation(libs.coroutines.android)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
