@@ -856,7 +856,6 @@ const translations: Record<string, string> = {
   "whk_name": "Название вебхука",
   "app_appearance": "Оформление",
   "app_layout": "Макет",
-  "app_layout_note": "У Bridge собственный интерфейс — это не клон Discord.",
   "prf_display_name": "Отображаемое имя",
   "prf_display_ph": "Ваше отображаемое имя",
   "bmp_no_results": "Результаты не найдены",

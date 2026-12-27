@@ -856,7 +856,6 @@ const translations: Record<string, string> = {
   "whk_name": "Webhook 名称",
   "app_appearance": "外观",
   "app_layout": "布局",
-  "app_layout_note": "Bridge 拥有自己的布局，并非 Discord 的复制品。",
   "prf_display_name": "显示名称",
   "prf_display_ph": "你的显示名称",
   "bmp_no_results": "未找到结果",

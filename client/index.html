@@ -33,6 +33,12 @@
   var root = document.documentElement;
   root.setAttribute('data-theme', theme);
   root.style.colorScheme = theme === 'light' ? 'light' : 'dark';
+  // The arrangement and the density too (layout-prefs.ts, product-preferences.ts): nothing jumps once the app has loaded.
+  try {
+    var layout = localStorage.getItem('bridge_ui_layout');
+    root.setAttribute('data-layout', layout === 'focus' || layout === 'compact' ? layout : 'classic');
+    root.setAttribute('data-ui-density', localStorage.getItem('bridge_ui_density') === 'compact' ? 'compact' : 'comfortable');
+  } catch (e) { /* depolama kapalı */ }
   // <body> henüz yok; hazır olur olmaz aynı sözleşme oraya da yazılır.
   document.addEventListener('DOMContentLoaded', function () {
     document.body.setAttribute('data-theme', theme);

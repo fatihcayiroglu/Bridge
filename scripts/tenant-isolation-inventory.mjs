@@ -15,6 +15,7 @@ const routesDir = path.join(root, 'server', 'routes');
 const CHECKS = [
   ['Members.findOne', /Members\.findOne\s*\(/],
   ['mayManageCommunity', /mayManageCommunity\s*\(/], // routes/marketplace.ts: member, and MANAGE_SERVER or ADMIN
+  ['placeOf', /\bplaceOf\s*\(/], // routes/channelPages.ts: Members.findOne, resolvePermissions of the channel, VIEW_CHANNELS and READ_HISTORY (SEND_MESSAGES to write)
   ['resolvePermissions', /resolvePermissions\s*\(/],
   ['requireMember*', /require(Server)?Member\w*/],
   ['canView*', /canView\w*\s*\(/],

@@ -817,7 +817,6 @@ const translations: Record<string, string> = {
   'whk_name': 'Webhook adı',
   'app_appearance': 'Görünüm',
   'app_layout': 'Düzen',
-  'app_layout_note': 'Bridge kendi arayüz düzenini kullanır — Discord kopyası değildir.',
   'prf_display_name': 'Görünen Ad',
   'prf_display_ph': 'Görünen adınız',
   'bmp_no_results': 'Sonuç bulunamadı',

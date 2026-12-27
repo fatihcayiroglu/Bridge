@@ -25,6 +25,10 @@
   ],
   "tags": [
     {
+      "name": "Pages",
+      "description": "Notes, wiki pages and tasks of a channel"
+    },
+    {
       "name": "Marketplace",
       "description": "İmzalı paketler — temalar, eklentiler, oyunlar ve topluluk şablonları"
     },
@@ -13567,6 +13571,769 @@
         "operationId": "get_search_servers_serverId_members_search"
       }
     },
+    "/channels/{cid}/pages": {
+      "get": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "Pages of a channel, without their texts",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The pages and what the caller may do",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pages": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ChannelPage"
+                      }
+                    },
+                    "may": {
+                      "type": "object",
+                      "properties": {
+                        "write": {
+                          "type": "boolean"
+                        },
+                        "moderate": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not a member, timed out, or without the permission for it here"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "operationId": "get_channels_cid_pages"
+      },
+      "post": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "Write a new page",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "title",
+                  "body"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "body": {
+                    "type": "string",
+                    "maxLength": 50000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The title, the text or the version is missing or too long"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not a member, timed out, or without the permission for it here"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "The page was changed meanwhile, the title is taken, the channel is full, or its messages are encrypted"
+          },
+          "422": {
+            "description": "Refused by the rules of the server"
+          }
+        },
+        "operationId": "post_channels_cid_pages"
+      }
+    },
+    "/channels/{cid}/pages/{id}": {
+      "get": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "One page",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not a member, timed out, or without the permission for it here"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "operationId": "get_channels_cid_pages_id"
+      },
+      "put": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "Change a page made from a known version",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "title",
+                  "body",
+                  "version"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "body": {
+                    "type": "string",
+                    "maxLength": 50000
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The page with its new version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The title, the text or the version is missing or too long"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not a member, timed out, or without the permission for it here"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "The page was changed meanwhile, the title is taken, the channel is full, or its messages are encrypted"
+          },
+          "422": {
+            "description": "Refused by the rules of the server"
+          }
+        },
+        "operationId": "put_channels_cid_pages_id"
+      },
+      "delete": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "Remove a page (somebody else's only with MANAGE_MESSAGES)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not a member, timed out, or without the permission for it here"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "operationId": "delete_channels_cid_pages_id"
+      }
+    },
+    "/channels/{cid}/pages/{id}/versions": {
+      "get": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "Versions of a page, without their texts",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The versions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "versions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not a member, timed out, or without the permission for it here"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "operationId": "get_channels_cid_pages_id_versions"
+      }
+    },
+    "/channels/{cid}/pages/{id}/versions/{version}": {
+      "get": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "One earlier version of a page",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The version with its text",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not a member, timed out, or without the permission for it here"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "operationId": "get_channels_cid_pages_id_versions_version"
+      }
+    },
+    "/channels/{cid}/tasks": {
+      "get": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "Tasks of a channel",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The tasks and what the caller may do",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tasks": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ChannelTask"
+                      }
+                    },
+                    "may": {
+                      "type": "object",
+                      "properties": {
+                        "write": {
+                          "type": "boolean"
+                        },
+                        "moderate": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not a member, timed out, or without the permission for it here"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "operationId": "get_channels_cid_tasks"
+      },
+      "post": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "Write a new task",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "title"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "assigneeId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "dueAt": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelTask"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The title, the person or the time cannot be used"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not a member, timed out, or without the permission for it here"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "The task was changed meanwhile, the channel is full, or its messages are encrypted"
+          },
+          "422": {
+            "description": "Refused by the rules of the server"
+          }
+        },
+        "operationId": "post_channels_cid_tasks"
+      }
+    },
+    "/channels/{cid}/tasks/{id}": {
+      "patch": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "Change a task made from a known version",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "version"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "assigneeId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "dueAt": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "done": {
+                    "type": "boolean"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The task with its new version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelTask"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The title, the person or the time cannot be used"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not a member, timed out, or without the permission for it here"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "The task was changed meanwhile, the channel is full, or its messages are encrypted"
+          },
+          "422": {
+            "description": "Refused by the rules of the server"
+          }
+        },
+        "operationId": "patch_channels_cid_tasks_id"
+      },
+      "delete": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "Remove a task (somebody else's only with MANAGE_MESSAGES)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not a member, timed out, or without the permission for it here"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "operationId": "delete_channels_cid_tasks_id"
+      }
+    },
     "/channels/{cid}/polls": {
       "post": {
         "tags": [
@@ -22578,6 +23345,99 @@
           },
           "closed": {
             "type": "boolean"
+          }
+        }
+      },
+      "ChannelPage": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "channelId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "integer"
+          },
+          "updatedAt": {
+            "type": "integer"
+          }
+        }
+      },
+      "ChannelTask": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "done",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "channelId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "assigneeId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dueAt": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "version": {
+            "type": "integer"
+          },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "integer"
+          },
+          "updatedAt": {
+            "type": "integer"
           }
         }
       },

@@ -125,7 +125,6 @@ describe('settingsStore.save — gerçek kalıcılık', () => {
 
     store.setTab('appearance');
     store.setError('uyarı');
-    store.setLayoutMode('focus');
     store.setDevicePreference('mic', 'a');
     store.setDevicePreference('speaker', 'b');
     store.setPrivacyOption('dm', 'friends');
@@ -134,11 +133,10 @@ describe('settingsStore.save — gerçek kalıcılık', () => {
 
     expect(store.activeTab).toBe('appearance');
     expect(store.error).toBe('uyarı');
-    expect(store.layoutMode).toBe('focus');
     expect(store.devices).toEqual({ mic: 'a', speaker: 'b' });
     expect(store.privacy).toEqual({ dm: 'friends', presence: 'hidden' });
     expect(snapshots.at(-1)).toMatchObject({
-      activeTab: 'appearance', error: 'uyarı', layoutMode: 'focus',
+      activeTab: 'appearance', error: 'uyarı',
       devices: { mic: 'a', speaker: 'b' },
       privacy: { dm: 'friends', presence: 'hidden' },
     });

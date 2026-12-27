@@ -5547,3 +5547,32 @@ In Turkish, as it was given.
 >
 > Preserve the existing Bridge design and working functionality. Do not unnecessarily redesign this module or repeat completed work.
 > Once validated, update the requirements register with actual evidence and continue automatically with Bridge World, 3D games and all remaining approved P7–P10 requirements. Do not wait for routine approval.
+
+## 43. Appearance settings (2026-12-27)
+
+> Bridge'in Appearance (Görünüm) ayarlarını mevcut tasarım dilini koruyarak iyileştir.
+>
+> * Altı tema kartını ekran genişliğine göre dengeli biçimde yerleştir. Midnight temasının tek başına alt satırda kalmasını önle.
+> * Classic, Focus ve Compact seçeneklerine görsel önizleme ekle.
+> * Seçili tema, yerleşim ve içerik yoğunluğu seçeneklerini belirginleştir.
+> * “Bridge has its own layout — it is not a Discord clone.” ifadesini kaldır. Bridge'in özgün kimliği tasarımından anlaşılmalı.
+> * Masaüstündeki gereksiz boş alanları azalt.
+> * Ayarlar penceresinin kaydırma davranışını ve kapatma düğmesini iyileştir.
+> * Küçük ekranlarda taşma, kesilme ve yatay kaydırma oluşmasını önle.
+> * Tüm temalarda kontrast, okunabilirlik, hover ve focus durumlarını denetle.
+> * Dil değişikliklerinde uzun metinlerin yerleşimi bozmadığını doğrula.
+> * Tema, yerleşim ve yoğunluk tercihlerinin yeniden başlatma sonrasında korunduğunu test et.
+> * Chromium, Firefox ve WebKit üzerinde görsel ve işlevsel testler gerçekleştir.
+>
+> Mevcut çalışan özellikleri bozma. Yalnızca görsel düzeltme yapmakla kalma; seçeneklerin gerçekten çalıştığını doğrula. Tespit ettiğin diğer iyileştirilebilir noktaları da gider. Sonuçları ekran görüntüleri ve test raporuyla sun.
+
+## 44. Selected, focused and hovered cards of the Appearance settings (2026-12-27)
+
+> Review the Appearance settings and ensure selected, keyboard-focused and hovered cards are visually distinct.
+>
+> * Selected cards must retain their accent border and checkmark.
+> * Keyboard focus must use a clearly distinguishable, accessible focus indicator.
+> * Hover states must not resemble selected states.
+> * Verify consistency across themes, layout options, content density options and supported screen sizes.
+>
+> Preserve the existing design and keyboard accessibility. Fix only confirmed issues, run targeted regression tests and continue with the remaining approved P7–P10 requirements without waiting for approval.

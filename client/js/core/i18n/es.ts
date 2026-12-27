@@ -856,7 +856,6 @@ const translations: Record<string, string> = {
   "whk_name": "Nombre del webhook",
   "app_appearance": "Apariencia",
   "app_layout": "Diseño",
-  "app_layout_note": "Bridge tiene su propio diseño; no es un clon de Discord.",
   "prf_display_name": "Nombre visible",
   "prf_display_ph": "Tu nombre visible",
   "bmp_no_results": "No se encontraron resultados",

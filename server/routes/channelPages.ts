@@ -105,6 +105,115 @@ const textsOf = (body: Record<string, unknown>): { title: string; text: string }
   return title && typeof body.body === 'string' && body.body.length <= BODY_MAX && !body.body.includes('\u0000') ? { title, text: body.body } : null;
 };
 
+/**
+ * @openapi
+ * /channels/{cid}/pages:
+ *   get:
+ *     tags: [Pages]
+ *     summary: Pages of a channel, without their texts
+ *     responses:
+ *       200: { description: 'The pages and what the caller may do' }
+ *       401: { description: 'Not signed in' }
+ *       403: { description: 'Not a member, timed out, or without the permission for it here' }
+ *       404: { description: 'Not found' }
+ *   post:
+ *     tags: [Pages]
+ *     summary: Write a new page
+ *     responses:
+ *       201: { description: 'The page' }
+ *       400: { description: 'The title, the text or the version is missing or too long' }
+ *       401: { description: 'Not signed in' }
+ *       403: { description: 'Not a member, timed out, or without the permission for it here' }
+ *       404: { description: 'Not found' }
+ *       409: { description: 'The page was changed meanwhile, the title is taken, the channel is full, or its messages are encrypted' }
+ *       422: { description: 'Refused by the rules of the server' }
+ * /channels/{cid}/pages/{id}:
+ *   get:
+ *     tags: [Pages]
+ *     summary: One page
+ *     responses:
+ *       200: { description: 'The page' }
+ *       401: { description: 'Not signed in' }
+ *       403: { description: 'Not a member, timed out, or without the permission for it here' }
+ *       404: { description: 'Not found' }
+ *   put:
+ *     tags: [Pages]
+ *     summary: Change a page made from a known version
+ *     responses:
+ *       200: { description: 'The page with its new version' }
+ *       400: { description: 'The title, the text or the version is missing or too long' }
+ *       401: { description: 'Not signed in' }
+ *       403: { description: 'Not a member, timed out, or without the permission for it here' }
+ *       404: { description: 'Not found' }
+ *       409: { description: 'The page was changed meanwhile, the title is taken, the channel is full, or its messages are encrypted' }
+ *       422: { description: 'Refused by the rules of the server' }
+ *   delete:
+ *     tags: [Pages]
+ *     summary: Remove a page (somebody else's only with MANAGE_MESSAGES)
+ *     responses:
+ *       200: { description: 'Removed' }
+ *       401: { description: 'Not signed in' }
+ *       403: { description: 'Not a member, timed out, or without the permission for it here' }
+ *       404: { description: 'Not found' }
+ * /channels/{cid}/pages/{id}/versions:
+ *   get:
+ *     tags: [Pages]
+ *     summary: Versions of a page, without their texts
+ *     responses:
+ *       200: { description: 'The versions' }
+ *       401: { description: 'Not signed in' }
+ *       403: { description: 'Not a member, timed out, or without the permission for it here' }
+ *       404: { description: 'Not found' }
+ * /channels/{cid}/pages/{id}/versions/{version}:
+ *   get:
+ *     tags: [Pages]
+ *     summary: One earlier version of a page
+ *     responses:
+ *       200: { description: 'The version with its text' }
+ *       401: { description: 'Not signed in' }
+ *       403: { description: 'Not a member, timed out, or without the permission for it here' }
+ *       404: { description: 'Not found' }
+ * /channels/{cid}/tasks:
+ *   get:
+ *     tags: [Pages]
+ *     summary: Tasks of a channel
+ *     responses:
+ *       200: { description: 'The tasks and what the caller may do' }
+ *       401: { description: 'Not signed in' }
+ *       403: { description: 'Not a member, timed out, or without the permission for it here' }
+ *       404: { description: 'Not found' }
+ *   post:
+ *     tags: [Pages]
+ *     summary: Write a new task
+ *     responses:
+ *       201: { description: 'The task' }
+ *       400: { description: 'The title, the person or the time cannot be used' }
+ *       401: { description: 'Not signed in' }
+ *       403: { description: 'Not a member, timed out, or without the permission for it here' }
+ *       404: { description: 'Not found' }
+ *       409: { description: 'The task was changed meanwhile, the channel is full, or its messages are encrypted' }
+ *       422: { description: 'Refused by the rules of the server' }
+ * /channels/{cid}/tasks/{id}:
+ *   patch:
+ *     tags: [Pages]
+ *     summary: Change a task made from a known version
+ *     responses:
+ *       200: { description: 'The task with its new version' }
+ *       400: { description: 'The title, the person or the time cannot be used' }
+ *       401: { description: 'Not signed in' }
+ *       403: { description: 'Not a member, timed out, or without the permission for it here' }
+ *       404: { description: 'Not found' }
+ *       409: { description: 'The task was changed meanwhile, the channel is full, or its messages are encrypted' }
+ *       422: { description: 'Refused by the rules of the server' }
+ *   delete:
+ *     tags: [Pages]
+ *     summary: Remove a task (somebody else's only with MANAGE_MESSAGES)
+ *     responses:
+ *       200: { description: 'Removed' }
+ *       401: { description: 'Not signed in' }
+ *       403: { description: 'Not a member, timed out, or without the permission for it here' }
+ *       404: { description: 'Not found' }
+ */
 router.get('/:cid/pages', authMiddleware, async (req, res) => {
   const at = await placeOf(req, res, 'read');
   if (at) res.json({ pages: await ChannelPages.listPages(at.channelId), may: await mayOf(at) });

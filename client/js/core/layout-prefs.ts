@@ -1,20 +1,28 @@
 import { createLogger } from './logger.ts';
 
-export type BridgeLayoutMode = 'comfortable' | 'compact' | 'cozy' | 'classic' | 'focus';
+// Which arrangement of the shell somebody chose. Like the theme it belongs to the device, not to the account. The script in
+// index.html reads the same key before the first paint; `css/modules/layout-modes.css` says what each of them looks like.
+export const LAYOUT_MODES = ['classic', 'focus', 'compact'] as const;
+export type BridgeLayoutMode = typeof LAYOUT_MODES[number];
+export const LAYOUT_STORAGE_KEY = 'bridge_ui_layout';
 
 const log = createLogger('LayoutPrefs');
 
-const VALID_LAYOUT_MODES = new Set<BridgeLayoutMode>([
-  'comfortable', 'compact', 'cozy', 'classic', 'focus',
-]);
+function stored(): BridgeLayoutMode {
+  try {
+    const kept = globalThis.localStorage?.getItem(LAYOUT_STORAGE_KEY);
+    return isBridgeLayoutMode(kept) ? kept : 'classic';
+  } catch { return 'classic'; }
+}
 
 type LayoutSubscriber = (mode: BridgeLayoutMode) => void;
 
-let currentMode: BridgeLayoutMode = 'comfortable';
+let currentMode: BridgeLayoutMode = stored();
+document.documentElement.dataset.layout = currentMode;
 const subscribers = new Set<LayoutSubscriber>();
 
 export function isBridgeLayoutMode(value: unknown): value is BridgeLayoutMode {
-  return typeof value === 'string' && VALID_LAYOUT_MODES.has(value as BridgeLayoutMode);
+  return typeof value === 'string' && (LAYOUT_MODES as readonly string[]).includes(value);
 }
 
 export function getLayoutMode(): BridgeLayoutMode {
@@ -25,6 +33,8 @@ export function setLayoutMode(mode: BridgeLayoutMode): void {
   if (!isBridgeLayoutMode(mode)) throw new TypeError('Invalid Bridge layout mode');
   if (mode === currentMode) return;
   currentMode = mode;
+  document.documentElement.dataset.layout = mode;
+  try { globalThis.localStorage?.setItem(LAYOUT_STORAGE_KEY, mode); } catch { /* storage disabled: it holds until the page is closed */ }
   // Snapshot iteration makes unsubscribe-during-notification deterministic.
   // Isolate subscribers: one broken UI consumer must not prevent every other
   // mounted surface from observing the already-committed layout change.
@@ -55,8 +65,9 @@ export function subscribeLayoutMode(cb: LayoutSubscriber): () => void {
   };
 }
 
-/** Test-only reset; production callers should not depend on this. */
+/** Test-only: what a new start of the page finds. */
 export function __resetLayoutPrefsForTests(): void {
-  currentMode = 'comfortable';
+  currentMode = stored();
+  document.documentElement.dataset.layout = currentMode;
   subscribers.clear();
 }

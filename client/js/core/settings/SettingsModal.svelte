@@ -52,6 +52,9 @@
   ]);
 
   let dialog: HTMLElement;
+  let content: HTMLElement;
+  // Another page begins at its top, not where the one before was left.
+  $effect(() => { void activeTab; content.scrollTop = 0; });
   let previousBodyOverflow = '';
   let closing = false;
 
@@ -162,6 +165,7 @@
               class="settings-tab-btn"
               class:active={activeTab === tab.id}
               tabindex={activeTab === tab.id ? 0 : -1}
+              title={tab.label}
               onclick={() => selectTab(tab.id)}
               onkeydown={(event) => handleTabKeydown(event, index)}
             >
@@ -183,7 +187,7 @@
                   <svg viewBox="0 0 20 20"><rect x="4" y="3.5" width="12" height="8" rx="1.5"/><path d="M8 15.5h4M10 11.5v4M6.5 7.5h.01M9 7.5h4.5"/></svg>
                 {/if}
               </span>
-              <span>{tab.label}</span>
+              <span class="tab-name">{tab.label}</span>
             </button>
           </li>
         {/each}
@@ -203,6 +207,7 @@
 
     <!-- ── İçerik paneli ────────────────────────────────────────────────── -->
     <div
+      bind:this={content}
       id="tabpanel-{activeTab}"
       role="tabpanel"
       aria-labelledby="tab-{activeTab}"
@@ -328,11 +333,25 @@
   .settings-content {
     flex: 1;
     min-width: 0;
-    /* The close button has a corner of its own, whatever is scrolled below it. */
-    padding: var(--space-8) calc(var(--space-8) + 28px) var(--space-8) var(--space-8);
+    padding: 0 var(--space-8) var(--space-4);
     overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 76px 16px;
     color: var(--text-primary);
     scrollbar-gutter: stable;
+  }
+
+  /* The title stays while the page scrolls below it, and the close button stands beside it on ground of its own. */
+  .settings-content > :global(* > h2:first-child) {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-base);
+    margin: 0 calc(var(--space-8) * -1) var(--space-2);
+    padding: 18px 64px 12px var(--space-8);
+    color: var(--text-primary);
+    font: 750 var(--text-xl)/1.25 var(--font-display);
+    background: var(--bg-2);
+    overflow-wrap: anywhere;
   }
 
   .settings-error {
@@ -348,14 +367,15 @@
 
   .settings-close {
     position: absolute;
-    top: var(--space-4);
-    right: var(--space-4);
-    width: 36px;
-    height: 36px;
-    border: none;
-    border-radius: var(--radius-pill);
+    top: 12px;
+    right: 20px;
+    z-index: calc(var(--z-base) + 1);
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-control);
     background: var(--bg-3);
-    color: var(--text-muted);
+    color: var(--text-2);
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -364,8 +384,8 @@
   }
 
   .settings-close:hover {
-    background: var(--red-bg);
-    color: var(--red);
+    background: var(--bg-5);
+    color: var(--text-primary);
   }
   .settings-close:active { transform: scale(.94); }
   .settings-close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 1.7; }
@@ -382,18 +402,25 @@
   @media (max-width: 720px) {
     .settings-overlay { padding: var(--space-3); align-items: stretch; }
     .settings-modal { flex-direction: column; width: 100%; height: calc(var(--bridge-visual-viewport-height, 100dvh) - (var(--space-3) * 2)); min-height: 0; }
-    .settings-sidebar { width: 100%; flex: none; padding: max(var(--space-3), env(safe-area-inset-top)) 52px var(--space-2) var(--space-3); border-right: 0; border-bottom: 1px solid var(--border); overflow: hidden; }
+    .settings-sidebar { width: 100%; flex: none; padding: max(var(--space-3), env(safe-area-inset-top)) 64px var(--space-2) var(--space-3); border-right: 0; border-bottom: 1px solid var(--border); overflow: hidden; }
     .settings-brand, .settings-sidebar-title { display: none; }
-    .settings-sidebar ul { display: flex; gap: var(--space-1); overflow-x: auto; }
-    .settings-sidebar li { flex: none; }
+    /* Every page is within reach without pushing the row sideways: the open one says its name, the others show their sign. */
+    .settings-sidebar ul { display: flex; gap: 2px; }
+    .settings-sidebar li { flex: 0 1 auto; min-width: 0; }
+    .settings-tab-btn:not(.active) .tab-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .settings-tab-btn.active .tab-name { overflow: hidden; text-overflow: ellipsis; }
     .settings-sidebar-footer { display: none; }
-    .settings-tab-btn { width: auto; min-height: 38px; white-space: nowrap; }
-    .settings-content { padding: var(--space-4); }
+    .settings-tab-btn { position: relative; width: auto; min-width: 40px; max-width: 100%; min-height: 40px; justify-content: center; white-space: nowrap; }
+    .settings-content { padding: var(--space-4); scroll-padding-block: 12px; }
+    .settings-content > :global(* > h2:first-child) { position: static; margin: 0 0 var(--space-4); padding: 0; }
     .settings-close { top: max(var(--space-3), env(safe-area-inset-top)); right: max(var(--space-3), env(safe-area-inset-right)); }
   }
 
   @media (max-width: 480px) {
     .settings-overlay { padding: 0; }
+    .settings-sidebar li { flex: 1 1 0; }
+    .settings-tab-btn { width: 100%; min-width: 36px; min-height: 44px; padding-inline: 0; }
+    .settings-tab-btn.active .tab-name { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
     .settings-modal { height: var(--bridge-visual-viewport-height, 100dvh); border: 0; border-radius: 0; }
     .settings-content { padding: var(--space-4) var(--space-4) max(var(--space-4), env(safe-area-inset-bottom)); }
   }

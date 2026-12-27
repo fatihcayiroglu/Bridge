@@ -856,7 +856,6 @@ const translations: Record<string, string> = {
   "whk_name": "웹후크 이름",
   "app_appearance": "모양",
   "app_layout": "레이아웃",
-  "app_layout_note": "Bridge는 자체 레이아웃을 사용하며 Discord 복제본이 아닙니다.",
   "prf_display_name": "표시 이름",
   "prf_display_ph": "내 표시 이름",
   "bmp_no_results": "결과를 찾을 수 없습니다",

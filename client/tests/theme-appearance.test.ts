@@ -150,6 +150,8 @@ describe('appearance theme contract', () => {
     expect(buttons.map(button => button.querySelector('.layout-label')?.textContent)).toEqual([
       'Klasik', 'Odak', 'Kompakt',
     ]);
+    // One of them is always the chosen one, also before anybody chose.
+    expect(buttons.map(button => button.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
 
     buttons[0].click();
     flushSync();
@@ -159,6 +161,7 @@ describe('appearance theme contract', () => {
     buttons[1].click();
     flushSync();
     expect(getLayoutMode()).toBe('focus');
+    expect(document.documentElement.dataset.layout).toBe('focus');
     expect(buttons[1]).toHaveAttribute('aria-pressed', 'true');
 
     buttons[2].click();

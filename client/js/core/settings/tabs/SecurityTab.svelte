@@ -348,6 +348,7 @@
 </script>
 
 <div class="sec-tab" data-testid="security-tab">
+  <h2 class="section-title">{t('ui_guvenlik')}</h2>
   <AccountsPart />
   <SessionsPart {sessions} failed={unread} {notice} change={changed} reload={loadSessions} />
   {#if parolasi || (epostaYuklendi && !sirket)}<PasswordPart username={kullaniciAdi} has={parolasi} change={changed} ondone={() => happened('password')} />{/if}

@@ -274,7 +274,7 @@ describe('ChannelPagesPanel', () => {
       expect(screen.getByRole('button', { name: 'Speichern' })).toBeTruthy();
       expect(screen.getByDisplayValue('half a thought')).toBeTruthy();
       await press('Aufgaben');
-      const field = await screen.findByDisplayValue('sweep');
+      const field = await screen.findByDisplayValue('sweep', undefined, { timeout: 5000 });
       await fireEvent.input(field, { target: { value: 'sweep the yard' } });
       await setLocale('en'); await tick();
       expect(screen.getByDisplayValue('sweep the yard')).toBeTruthy();

@@ -24,18 +24,9 @@
 
   let { store: _store }: { store: SettingsStore } = $props();
 
-  const THEME_PREVIEWS: Record<ThemeId, string> = {
-    dark:     'linear-gradient(135deg, #0f1117 0 50%, #2d9cdb 50%)',
-    light:    'linear-gradient(135deg, #ffffff 0 50%, #d6daf0 50%)',
-    amoled:   'linear-gradient(135deg, #000000 0 50%, #181c2a 50%)',
-    aurora:   'linear-gradient(135deg, #07110f 0 50%, #1bc8a8 50%)',
-    midnight: 'linear-gradient(135deg, #060814 0 50%, #6674f4 50%)',
-  };
-
   const THEME_OPTIONS = $derived(THEMES.map(id => ({
     id,
     label: t(THEME_LABEL_KEYS[id]),
-    preview: THEME_PREVIEWS[id],
   })));
 
   // Yalnızca gerçekten desteklenen diller listelenir (i18n/index.ts:13).
@@ -67,6 +58,11 @@
     { id: 'classic', label: t('ui_classic', 'Klasik'), desc: t('ui_classic_desc', 'Hub + Space listesi + sohbet') },
     { id: 'focus',   label: t('ui_focus', 'Odak'),   desc: t("ui_sohbet_oncelikli_dar_hub_rail", "Sohbet öncelikli — dar hub rail") },
     { id: 'compact', label: t('ui_compact', 'Kompakt'), desc: t("ui_dar_paneller_daha_fazla_icerik_alani", "Dar paneller, daha fazla içerik alanı") },
+  ]);
+
+  const DENSITIES = $derived([
+    { id: 'comfortable' as const, rows: 3, label: t('markup_rahat_f39784b', "Rahat"), desc: t("appearance_comfortable_hint") },
+    { id: 'compact' as const, rows: 5, label: t('ui_compact'), desc: t("appearance_compact_hint") },
   ]);
 
   // ThemeManager/theme-store is the single owner of persistence and DOM state.
@@ -108,56 +104,63 @@
   });
 </script>
 
-<section aria-labelledby="appearance-heading">
+<!-- Bridge in small: the servers, the channels, the conversation, the people. With a theme it wears the real colours of it. -->
+{#snippet shell(mode: BridgeLayoutMode, theme?: ThemeId)}
+  <span class="mini {mode}" data-theme={theme}><i class="rail"><b></b><b></b><b></b></i><i class="side"><b></b><b></b><b></b></i><i class="chat"><b></b><b></b><b></b><b class="box"></b></i><i class="people"><b></b><b></b></i></span>
+{/snippet}
+{#snippet mark()}
+  <svg class="look-mark" aria-hidden="true" viewBox="0 0 16 16"><path d="m4.4 8.3 2.4 2.4 4.8-5.2"/></svg>
+{/snippet}
+
+<section class="appearance" aria-labelledby="appearance-heading">
   <h2 id="appearance-heading" class="section-title">{t('app_appearance', 'Görünüm')}</h2>
 
-  <fieldset class="theme-group">
+  <fieldset class="look-group">
     <legend class="field-label">{t('markup_tema_6ae1bca', "Tema")}</legend>
-    <div class="theme-options">
+    <div class="look-options theme-options">
       <button
         type="button"
-        class="theme-btn"
+        class="look-btn theme-btn"
         class:selected={selectedTheme === 'system'}
         aria-pressed={selectedTheme === 'system'}
         data-testid="theme-system"
         onclick={() => requestTheme('system')}
       >
-        <span class="theme-preview theme-preview-system"></span>
-        {t('theme_system')}
+        <span class="look-preview" aria-hidden="true">{@render shell('classic', 'light')}<span class="look-half">{@render shell('classic', 'dark')}</span></span>
+        <span class="look-label">{t('theme_system')}</span>
+        {@render mark()}
       </button>
       {#each THEME_OPTIONS as theme (theme.id)}
         <button
           type="button"
-          class="theme-btn"
+          class="look-btn theme-btn"
           class:selected={selectedTheme === theme.id}
           aria-pressed={selectedTheme === theme.id}
           aria-label={t('theme_aria', undefined, { theme: theme.label })}
           onclick={() => requestTheme(theme.id)}
         >
-          <span
-            class="theme-preview"
-            style="background:{theme.preview}"
-          ></span>
-          {theme.label}
+          <span class="look-preview" aria-hidden="true">{@render shell('classic', theme.id)}</span>
+          <span class="look-label">{theme.label}</span>
+          {@render mark()}
         </button>
       {/each}
     </div>
   </fieldset>
 
-  <fieldset class="theme-group layout-group">
+  <fieldset class="look-group layout-group">
     <legend class="field-label">{t('app_layout', 'Düzen')}</legend>
-    <p class="field-hint">{t('app_layout_note', 'Bridge kendi arayüz düzenini kullanır — Discord kopyası değildir.')}</p>
-    <div class="layout-options">
+    <div class="look-options layout-options">
       {#each LAYOUTS as layout (layout.id)}
         <button
           type="button"
-          class="layout-btn"
+          class="look-btn layout-btn"
           class:selected={selectedLayout === layout.id}
           aria-pressed={selectedLayout === layout.id}
           onclick={() => applyLayout(layout.id)}
         >
-          <span class="layout-label">{layout.label}</span>
-          <span class="layout-desc">{layout.desc}</span>
+          <span class="look-preview" aria-hidden="true">{@render shell(layout.id)}</span>
+          <span class="look-words"><span class="look-label layout-label">{layout.label}</span><span class="layout-desc">{layout.desc}</span></span>
+          {@render mark()}
         </button>
       {/each}
     </div>
@@ -166,20 +169,18 @@
   <!-- Yogunluk grubu, Duzen grubuyla AYNI siniflari tasiyordu; iki grup
        birbirinden ayirt edilemiyordu (ne bicemde ne de erisilebilirlik
        agacinda ne de testlerde). Kendi kancasini alir. -->
-  <fieldset class="theme-group layout-group density-group">
+  <fieldset class="look-group layout-group density-group">
     <legend class="field-label">{t("appearance_content_density")}</legend>
     <p class="field-hint">{t('markup_kompakt_mod_masaustunde_daha_fazla_sohbet_ve_kan_149babf', "Kompakt mod masaüstünde daha fazla sohbet ve kanal gösterir; dokunmatik hedefler küçültülmez.")}</p>
-    <div class="layout-options">
-      <button type="button" class="layout-btn" class:selected={selectedDensity === 'comfortable'}
-              aria-pressed={selectedDensity === 'comfortable'} onclick={() => applyDensity('comfortable')}>
-        <span class="layout-label">{t('markup_rahat_f39784b', "Rahat")}</span>
-        <span class="layout-desc">{t("appearance_comfortable_hint")}</span>
-      </button>
-      <button type="button" class="layout-btn" class:selected={selectedDensity === 'compact'}
-              aria-pressed={selectedDensity === 'compact'} onclick={() => applyDensity('compact')}>
-        <span class="layout-label">{t('ui_compact')}</span>
-        <span class="layout-desc">{t("appearance_compact_hint")}</span>
-      </button>
+    <div class="look-options density-options">
+      {#each DENSITIES as density (density.id)}
+        <button type="button" class="look-btn layout-btn" class:selected={selectedDensity === density.id}
+                aria-pressed={selectedDensity === density.id} onclick={() => applyDensity(density.id)}>
+          <span class="look-preview" aria-hidden="true"><span class="rows {density.id}">{#each { length: density.rows } as _, at (at)}<i></i>{/each}</span></span>
+          <span class="look-words"><span class="look-label layout-label">{density.label}</span><span class="layout-desc">{density.desc}</span></span>
+          {@render mark()}
+        </button>
+      {/each}
     </div>
   </fieldset>
 
@@ -203,35 +204,80 @@
 </section>
 
 <style>
+  .appearance { max-width: 860px; }
   .section-title { margin: 0 0 24px; color: var(--text-primary); font: 750 var(--text-xl)/1.2 var(--font-display); }
   .field-label { display: block; margin-bottom: 12px; color: var(--text-muted); font: 700 var(--text-xs)/1.3 var(--font-sans); letter-spacing: .06em; text-transform: uppercase; }
   .field-hint { margin: -6px 0 14px; color: var(--text-muted); font-size: var(--text-sm); line-height: 1.45; }
-  .theme-group { border: none; padding: 0; margin: 0 0 28px; }
-  .theme-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 10px; max-width: 560px; }
-  .theme-btn { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; padding: 10px 12px; color: var(--text-secondary); font-size: var(--text-sm); cursor: pointer; background: var(--bg-3); border: 1px solid var(--border); border-radius: var(--radius-surface); transition: border-color var(--duration-fast), background var(--duration-fast), color var(--duration-fast), transform var(--duration-fast); }
-  .theme-btn:hover { border-color: var(--border-strong); background: var(--bg-4); color: var(--text-primary); transform: translateY(-1px); }
-  .theme-btn.selected { border-color: var(--brand); background: var(--brand-bg); color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--brand-border); }
-  .theme-preview-system { background: linear-gradient(105deg, #f4f6f9 50%, #14171d 50%); }
-  .theme-preview { width: 100%; max-width: 64px; aspect-ratio: 1.35; border-radius: var(--radius-chip); border: 1px solid var(--border-strong); box-shadow: var(--shadow-xs); }
-  .layout-options { display: flex; flex-direction: column; gap: 8px; }
-  .layout-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; max-width: 420px; padding: 12px 14px; color: var(--text-secondary); text-align: left; cursor: pointer; background: var(--bg-3); border: 1px solid var(--border); border-radius: var(--radius-surface); }
-  .layout-btn:hover { color: var(--text-primary); background: var(--bg-hover); border-color: var(--border-strong); }
-  .layout-btn.selected { color: var(--text-primary); background: var(--brand-bg-low); border-color: var(--brand-border); box-shadow: inset 3px 0 0 var(--brand); }
-  .layout-label { font-size: var(--text-sm); font-weight: 700; }
-  .layout-desc { font-size: var(--text-xs); opacity: .85; }
+  .look-group { min-width: 0; border: none; padding: 0; margin: 0 0 22px; }
+  .look-options { display: grid; gap: 12px; }
+  .theme-options { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .layout-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .density-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .look-btn { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 8px 8px 10px; color: var(--text-secondary); font-size: var(--text-sm); text-align: start; cursor: pointer; background: var(--bg-3); border: 1px solid var(--border-strong); border-radius: var(--radius-surface); transition: border-color var(--duration-fast), background var(--duration-fast), color var(--duration-fast); }
+  .theme-btn { text-align: center; }
+  /* Three looks that are not taken for one another: the mouse changes the ground only, what is chosen wears the accent and its
+     mark, and the keyboard draws a ring in the colour of the text, with a gap, around either of them. */
+  @media (hover: hover) { .look-btn:hover { color: var(--text-primary); background: var(--bg-4); } }
+  .look-btn.selected { color: var(--text-primary); background: var(--brand-bg); border-color: var(--brand-ink); box-shadow: 0 0 0 1px var(--brand-ink); }
+  .look-label { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+  .look-btn.selected .look-label { font-weight: 750; }
+  .look-words { display: grid; gap: 3px; min-width: 0; padding-inline: 4px; }
+  .layout-desc { color: var(--text-secondary); font-size: var(--text-xs); line-height: 1.4; }
+  /* Chosen is said by more than a colour. */
+  .look-mark { position: absolute; inset-block-start: 4px; inset-inline-end: 4px; width: 20px; height: 20px; padding: 2px; visibility: hidden; fill: none; stroke: var(--bg-2); stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; background: var(--brand-ink); border: 2px solid var(--bg-2); border-radius: 50%; box-sizing: border-box; }
+  .look-btn.selected .look-mark { visibility: visible; }
+
+  .look-preview { position: relative; display: block; width: 100%; height: 64px; overflow: hidden; background: var(--bg-2); border: 1px solid var(--border-strong); border-radius: var(--radius-control); }
+  .layout-options .look-preview { height: 84px; }
+  .density-options .look-preview { height: 48px; }
+  .look-half { position: absolute; inset: 0; clip-path: polygon(58% 0, 100% 0, 100% 100%, 42% 100%); }
+  /* The colour of a theme is worked out where the theme is set: here once more, for the theme of the picture. */
+  .mini { --mini: var(--brand); }
+  .mini[data-theme] { --mini: hsl(var(--brand-h), var(--brand-s), 58%); }
+  .mini:is([data-theme="dark"], [data-theme="light"], [data-theme="amoled"]) { --brand-h: 210; --brand-s: 88%; }
+  .mini[data-theme="light"] { --mini: hsl(var(--brand-h), var(--brand-s), 46%); }
+  .mini[data-theme="midnight"] { --mini: hsl(var(--brand-h), var(--brand-s), 65%); }
+  .mini { position: absolute; inset: 0; display: grid; grid-template-columns: 11% 25% minmax(0, 1fr) 19%; background: var(--surface-content); }
+  .mini.focus { grid-template-columns: 8% 19% minmax(0, 1fr) 16%; }
+  .mini.compact { grid-template-columns: 8% 15% minmax(0, 1fr) 13%; }
+  .mini i, .rows i { display: flex; min-width: 0; }
+  .mini i { flex-direction: column; gap: 5px; padding: 6px 4px; }
+  .mini b { display: block; height: 4px; background: var(--text-muted); border-radius: 2px; opacity: .55; }
+  .mini .rail { align-items: center; gap: 4px; padding-inline: 1px; background: var(--surface-rail); }
+  .mini .rail b { width: min(6px, 80%); height: 6px; opacity: .8; }
+  .mini .rail b:first-child, .mini .side b:first-child { background: var(--mini); opacity: 1; }
+  .mini .side { background: var(--surface-sidebar); }
+  .mini .people { background: var(--surface-members); }
+  .mini .chat { gap: 6px; padding-inline: 7px; }
+  .mini.focus .chat { padding-inline: 18%; }
+  .mini .chat b { width: 82%; }
+  .mini .chat b:nth-child(2) { width: 56%; }
+  .mini .chat b:nth-child(3) { width: 70%; }
+  .mini .chat .box { width: 100%; height: 9px; margin-top: auto; background: var(--bg-4); border: 1px solid var(--border-strong); opacity: 1; }
+  .rows { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 0 12px; }
+  .rows.compact { gap: 3px; }
+  .rows i { height: 6px; background: linear-gradient(90deg, var(--brand) 0 7px, transparent 7px 12px, var(--text-muted) 12px); border-radius: 3px; opacity: .8; }
+  .rows i:nth-child(even) { width: 72%; }
+  .rows i:nth-child(3n) { width: 86%; }
+
   .locale-select { width: 100%; max-width: 420px; padding: 10px 12px; color: var(--text-primary); font-size: var(--text-sm); background: var(--bg-3); border: 1px solid var(--border); border-radius: var(--radius-surface); cursor: pointer; }
   .locale-select:hover:not(:disabled) { border-color: var(--border-strong); background: var(--bg-4); }
   .locale-select:disabled { opacity: .6; cursor: progress; }
-  .theme-btn:focus-visible,
-  .layout-btn:focus-visible,
-  .locale-select:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  .look-btn:focus-visible { outline: 3px solid var(--text-primary); outline-offset: 2px; }
+  .locale-select:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 
-  @media (max-width: 520px) {
+  /* Six themes are two rows of three or three rows of two: none is left over. */
+  @media (max-width: 1040px) { .theme-options { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 820px) {
+    .layout-options, .density-options { grid-template-columns: minmax(0, 1fr); }
+    .layout-btn { flex-direction: row; align-items: center; gap: 12px; padding: 8px; }
+    .layout-btn .look-preview, .layout-options .look-preview { flex: none; width: 112px; height: 64px; }
+  }
+  @media (max-width: 380px) {
     .theme-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .layout-btn .look-preview, .layout-options .look-preview { width: 88px; }
   }
-
-  @media (prefers-reduced-motion: reduce) {
-    .theme-btn { transition: none; }
-    .theme-btn:hover { transform: none; }
-  }
+  @media (forced-colors: active) { .look-btn.selected { outline: 2px solid Highlight; } }
+  @media (prefers-reduced-motion: reduce) { .look-btn { transition: none; } }
+  .form-group { margin-bottom: 0; }
 </style>

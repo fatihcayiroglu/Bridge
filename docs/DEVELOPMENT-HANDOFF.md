@@ -35,6 +35,18 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `electron/`; tests that use a second loopback address fail there and pass in CI.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-27, sixth (Apple M2): the Appearance settings (directives 43, 44)
+
+- **Defect**: Classic, Focus and Compact did nothing. Nobody applied the layout and nobody kept it. `core/layout-prefs.ts` does both, the
+  first script of `index.html` sets it before anything is drawn, `css/modules/layout-modes.css` says what it means (from 769 px on).
+- The pictures on the cards are the interface in small, in the real colours of their theme (`data-theme` on the picture).
+- **Three looks**: chosen = accent border, ring and mark; mouse = ground only; keyboard = 3 px in the colour of the text with a gap. Before, the
+  ring of the keyboard had the accent of the choice, and the mouse changed the border as well.
+- Settings window: a title and a close button that stay, another page starts at its top, no strip of tabs that is scrolled sideways.
+- `cross-browser-appearance.spec.ts`: works and outlives a new start; the three looks; sizes, themes and languages. Firefox runs in CI only.
+- **Left over from directive 41, found by the gates now**: the pages and tasks were missing in the OpenAPI document and in the inventory
+  of the checks of membership; both are filled. Run `test:release-integrity` after every new route.
+
 ## Batch of 2026-12-27, fifth (Apple M2): last checks of pages and tasks (directive 42)
 
 - Below a page stands what is to be done with it (Save, Cancel, Edit, Delete), however long it is: `.pg-foot` in the browser,
