@@ -290,6 +290,7 @@ class ServerRepository {
         // serverId after migration 032, so both legacy and channel scopes are cleaned.
         const directServerTables = [
           'marketplace_installs',
+          'bot_command_rules',
           'outgoing_webhook_deliveries', 'outgoing_webhooks', 'automod_rules',
           'onboarding_completions', 'server_onboarding', 'reaction_roles',
           'channel_permissions', 'notification_keywords', 'message_reports', 'notifications', 'messages', 'invites', 'roles',
@@ -369,6 +370,7 @@ class ServerRepository {
       await remove('botRatings', { botId: { $in: botIds } });
       await remove('serverBots', { $or: [{ serverId: id }, { botId: { $in: botIds } }] });
     } else await remove('serverBots', { serverId: id });
+    await remove('botCommandRules', { serverId: id });
     if (channelIds.length) {
       for (const key of ['channelOverrides', 'channelPermissions', 'unreadCounts', 'channelReadPositions', 'messageReports', 'canvasStrokes', 'apMessages'])
         await remove(key, { channelId: { $in: channelIds } });

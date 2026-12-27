@@ -244,6 +244,8 @@ const ALLOWED_COLUMNS = new Set([
   // Migration 110: appeals against moderation (AppealRepository uses its own SQL).
   // Migration 112: platform roles (PlatformRoleRepository uses its own SQL).
   'capabilities', 'grantedBy', 'grantedAt',
+  // Migration 118: what a community asks for before a command of a bot.
+  'permission',
   // Migration 113: reaction roles.
   'exclusive', 'byPlatform',
   'decisionId', 'appellantId', 'originalActorId', 'statement', 'appealState', 'decidedAt', 'submittedAt', 'reasonCode', 'answer',

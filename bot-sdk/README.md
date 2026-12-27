@@ -68,6 +68,9 @@ Bot, komutu çağıranın yetkisini bilmez. Yetki isteyen komutta `permission` v
 `MANAGE_MESSAGES`): izni olmayanın çağrısını sunucu bota hiç iletmez ve komutu listesinde göstermez. Bilinmeyen bir
 izin adı kayıtta reddedilir.
 
+`permission` olmadan kaydedilmiş eski botlar çalışmaya devam eder. Adı yönetici komutuna benzeyenler (`ban`, `kick`, `sustur` …)
+için SDK uyarı yazar; sunucuyu yönetenler de her komuta kendi iznini koyabilir (Sunucu ayarları → Otomasyon).
+
 ```js
 bot.command('sustur', {
   description: 'Üyeyi sustur',

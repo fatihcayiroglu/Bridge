@@ -1,6 +1,11 @@
 [workspace]
 resolver = "3"
 members = ["bridge-controller-pass", "bridge-core", "bridge-core-sidecar", "bridge-e2ee", "bridge-game-core", "bridge-game-input", "bridge-game-wasm", "bridge-net", "win-cred-local"]
+exclude = ["vendor"]
+
+[patch.crates-io]
+# vendor/PATCHES.md
+rust_socketio = { path = "vendor/rust_socketio" }
 
 [workspace.package]
 edition = "2024"

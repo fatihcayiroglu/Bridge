@@ -99,6 +99,7 @@ DATABASE_URL=postgresql://... node -r ts-node/register db/migrate-postgres.ts do
 | 115 | marketplace | `marketplace_*`: publishers, packages, signed versions, installations and reports |
 | 116 | account_email_pending | `users.emailPending`: a new recovery address waits beside the verified one until its link is opened |
 | 117 | sealed_totp_secret | `bridge_valid_totp_secret` also accepts the sealed form of an authenticator secret |
+| 118 | bot_command_rules | The permission a community asks for before a command of a bot may be used, on top of what the bot asks for |
 
 > 085 is taken by B5 #345 (`085_message_report_evidence`); D2 was renumbered to
 > 086/087 so the two branches merge in either order. Every number must be unique

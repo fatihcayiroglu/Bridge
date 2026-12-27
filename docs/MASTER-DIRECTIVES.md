@@ -5383,3 +5383,112 @@ In Turkish, as it was given.
 > Do not introduce unrelated features or redesign completed components.
 > After completing these fixes, immediately resume the remaining approved P7–P10 requirements. Preserve all previous architectural decisions, security controls and acceptance criteria.
 > Continue autonomously, test, commit and push verified changes without stopping for routine approvals. Respect main-branch merge authorization requirements.
+
+## 40. Finishing the approved requirements (2026-12-27)
+
+> Continue Bridge development autonomously until all actionable, previously approved requirements are implemented and verified.
+> Resume from commit `2758a84b` or the latest verified development branch HEAD. Recover the existing development context before making changes.
+> 1. Resolve CI and stabilize the development branch
+>
+> * Review both CI workflows running on `64c4e2d7`.
+> * Resolve all remaining failures at their root cause.
+> * Validate the latest development HEAD against all applicable quality gates.
+> * Resolve remaining Firefox, Chromium and WebKit failures.
+> * Investigate intermittent device-pairing failures.
+> * Never weaken tests, coverage thresholds or acceptance criteria.
+>
+> 2. Complete the entire requirements register
+> The latest register contains 3,501 entries:
+>
+> * 2,446 unreviewed.
+> * 42 unimplemented.
+> * 159 partially implemented.
+> * 55 implemented.
+> * 343 tested.
+> * 272 validated through real processes.
+> * 13 blocked.
+> * 2 owner decisions.
+> * 169 rules and contextual entries.
+>
+> Resume from D10-14 and systematically complete the remaining register.
+> Read every authoritative roadmap, directive, requirement matrix and handoff document. Include all previously approved requirements, not merely the features mentioned in this prompt.
+> For every requirement:
+>
+> * Inspect existing code before implementing anything.
+> * Verify whether it already exists.
+> * Complete missing or partial functionality.
+> * Add relevant functional, integration and negative tests.
+> * Record exact implementation and verification evidence.
+> * Never mark a requirement complete solely because documentation, scaffolding or screenshots exist.
+>
+> 3. Complete remaining approved functionality
+> Include, wherever already authorized by the roadmap:
+>
+> * Trusted devices and account security.
+> * Live captions.
+> * Notes, tasks and wiki.
+> * Game matchmaking, achievements and tournaments.
+> * All ten games and TypeScript/Rust parity.
+> * Native GPU-accelerated rendering.
+> * Bridge World and authenticated multiplayer.
+> * Controller Pass with encrypted SFU transport, explicit consent and immediate revocation.
+> * Messaging, group DMs, threads, attachments and offline synchronization.
+> * Encrypted local-first storage.
+> * Voice, video, screen sharing and Soundboard.
+> * Moderation, AutoMod, bots and Marketplace.
+> * Data portability and recovery.
+> * Native Rust/GPUI feature parity.
+> * Cross-platform packaging and secure automatic updates.
+> * Accessibility and all ten supported languages.
+> * Every remaining approved P7–P10 requirement.
+>
+> Do not expand the product scope.
+> 4. Security completion
+>
+> * Complete the bot-command authorization migration without silently breaking existing integrations.
+> * Require explicit permissions for privileged commands and verify server-side enforcement.
+> * Audit account isolation, authentication, passkeys, recovery and device pairing.
+> * Verify session revocation, encrypted storage and permission isolation.
+> * Audit Marketplace package integrity, signatures, compatibility and revocation.
+> * Test unauthorized requests, concurrency, replay protection and failure recovery.
+> * Keep Controller Pass and Bridge World disabled until their respective acceptance and activation requirements are satisfied.
+>
+> 5. Resolve MEDIA-11
+> Investigate and resolve the existing audio-loss defect at 150 kbit/s.
+>
+> * Keep mediasoup at 3.34.0.
+> * Preserve original latency, packet-loss and media-quality thresholds.
+> * Collect reproducible evidence before claiming resolution.
+> * Do not hide the defect or reclassify a failed measurement as successful.
+>
+> 6. Final quality requirements
+>
+> * Zero compilation errors.
+> * Zero Clippy warnings.
+> * No unjustified skipped tests.
+> * No weakened security controls.
+> * All required CI checks passing on the exact commit.
+> * Genuine functional verification across supported platforms.
+> * Complete localization and responsive design.
+> * No regression in performance, memory usage or stability.
+>
+> Rust/GPUI remains the primary desktop architecture. Preserve TypeScript web compatibility and existing server infrastructure. Electron remains in maintenance mode until native acceptance passes on Windows, Linux and macOS.
+> 7. Autonomous execution
+> Work in substantial, logically connected batches.
+> Implement, test, fix, commit and push verified changes continuously to `feat/p7-p10-continuation`.
+> Preserve concurrent development work and Git history. Monitor disk usage and clean only regenerable caches. Do not use paid cloud infrastructure without approval.
+> Do not stop after individual milestones, CI runs or requirement audits. Do not request routine approvals.
+> If physical hardware, external credentials or an explicit owner decision is genuinely required, record the exact blocker and continue all independent work.
+> Respect existing main-branch merge approval requirements.
+> 8. Final completion report
+> Continue until:
+>
+> * Unreviewed requirements: 0.
+> * Actionable unimplemented requirements: 0.
+> * Actionable partially implemented requirements: 0.
+> * All applicable automated acceptance gates pass.
+> * Every remaining external blocker is explicitly documented with evidence.
+>
+> Provide a final requirement-by-requirement report, test results, CI results, commit hashes, language-specific code statistics and remaining physical-device acceptance requirements.
+> Do not claim 100% completion or production readiness without evidence.
+> The objective is to finish Bridge, not to produce another plan. Begin immediately and continue until no independently actionable work remains.

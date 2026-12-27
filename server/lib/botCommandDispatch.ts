@@ -1,6 +1,6 @@
 import type { HandlerServer } from '../socket/handler-contracts';
 import { Bots } from '../db/repositories';
-import { mayUseCommand, readPersistedCommandArray } from './botCommands';
+import { askedFor, mayUseCommand, readPersistedCommandArray } from './botCommands';
 import { resolvePermissions } from './permissions';
 import logger from './logger';
 import { liveChannelSet } from './channelLiveReadSet';
@@ -40,9 +40,9 @@ export async function dispatchRegisteredBotCommand(io: HandlerServer, message: S
       const commands = readPersistedCommandArray(bot.slashCommands);
       const command = commands.find((entry) => String(entry.name ?? '').toLowerCase() === name);
       if (!command || !bot._id) continue;
-      if (command.permission != null) {
+      if (askedFor(command, bot.commandRules, 'slash').length) {
         permissions ??= await resolvePermissions(message.userId, message.serverId, message.channelId);
-        if (!mayUseCommand(permissions, command)) continue;
+        if (!mayUseCommand(permissions, command, bot.commandRules, 'slash')) continue;
       }
       io.to(`bot:${String(bot._id)}`).emit('message:new', message);
       delivered += 1;

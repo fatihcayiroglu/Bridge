@@ -41,6 +41,7 @@ export interface DbInstance {
   // Bots
   bots:                   PgCollection<Bot>;
   serverBots:             PgCollection<DbRecord>;
+  botCommandRules:        PgCollection<DbRecord>;
   botRatings:             PgCollection<DbRecord>;
   // Auth / security
   refreshTokens:          PgCollection<RefreshToken>;

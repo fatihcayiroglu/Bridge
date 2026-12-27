@@ -48,6 +48,11 @@ The whole server suite in one process runs out of memory with 8 GB: `npx jest --
 - **Commands of bots**: everybody who might use bots could call every command, also `/ban`, and the bot is not told who may. A command can now name the permission it asks for
   (`permission: 'BAN_MEMBERS'`, also in the bot SDK); the server neither delivers nor lists it to anybody else. A command without one works as before,
   so bots that are out there have to add it. `e2e/tests/bot-command-permission.spec.ts`.
+- **Bots from before that** (migration 118, `bot_command_rules`): they go on working. Registering a command such as `ban` without a permission answers with `warnings`, which the SDK prints.
+  Whoever manages a community asks for a permission of its own, per command, under Settings > Automation (web) or in the panel of bots (desktop); such a command is marked there until
+  somebody does. Both count, the bot's and the community's, and it is asked where a command is delivered, listed, pressed and answered. A rule can only be taken away by somebody who has its permission. It is in the audit log.
+- **The desktop client could fall silent**: `rust_socketio` 0.6.0 ended its reading task with a panic when a question drew the number of an older one nobody had answered. The crate is kept in
+  `rust/vendor/` with that repaired (`rust/vendor/PATCHES.md`); `a_question_nobody_answered_does_not_end_the_connection` failed before.
 - `npm ci` in a workspace folder such as `bot-sdk/` empties the `node_modules` of the top: run it at the top only.
 - Register: D9 and D10-02 to D10-13 assessed. Next: D10-14.
 

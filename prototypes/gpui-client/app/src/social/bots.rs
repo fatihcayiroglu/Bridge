@@ -1,7 +1,7 @@
 //! The bots of the open server and their commands, the catalog of published bots, and the webhooks
 //! of the open channel, and the programs told what happens on the server.
 
-use bridge_net::{BotCommand, Feed, FeedDraft, ListedBot, ServerBot, Webhook};
+use bridge_net::{BotCommand, CommandGate, Feed, FeedDraft, ListedBot, ServerBot, Webhook};
 
 use super::{Cmd, Listing, MANAGE_SERVER, s};
 use crate::i18n::{self, Msg};
@@ -31,6 +31,8 @@ pub struct BotPage {
     pub installed: Vec<String>,
     pub hooks: Vec<Webhook>,
     pub feeds: Vec<Feed>,
+    /// What the commands of the bots here need.
+    pub gates: Vec<CommandGate>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,6 +61,11 @@ pub enum BotChange {
     },
     TryFeed(String),
     DeleteFeed(String),
+    /// What this server asks for before a command may be used.
+    Gate {
+        gate: CommandGate,
+        permission: Option<String>,
+    },
 }
 
 impl BotChange {
@@ -94,6 +101,8 @@ pub struct Bots {
     pub feed_events: Vec<String>,
     pub refused: Option<String>,
     pub asking: Option<BotChange>,
+    /// The command a permission is being chosen for.
+    pub gating: Option<CommandGate>,
     /// A token or an address the server says only once, until it is put away.
     pub secret: Option<Secret>,
     pub(crate) clear_fields: bool,
@@ -177,6 +186,7 @@ impl AppState {
                 page.hooks.clear();
             }
             (bots.writing, bots.asking) = (None, None);
+            bots.gating = None;
         }
         bots.asked_at = now;
         bots.asked = Some(scope);
@@ -194,6 +204,7 @@ impl AppState {
             return vec![];
         }
         (bots.refused, bots.asking) = (None, None);
+        bots.gating = None;
         s(Cmd::Bots {
             generation,
             scope,
@@ -404,6 +415,26 @@ mod tests {
         assert_eq!(s.social.bots.feed_events, ["*"]);
         s.write_bot(Some(BotWriting::Feed(Some("gone".into()))));
         assert!(s.social.bots.writing.is_none());
+    }
+
+    #[test]
+    fn a_server_asks_for_a_permission_of_its_own() {
+        let (mut s, _) = open(MANAGE_SERVER);
+        answer(&mut s, Ok(None));
+        let gate = CommandGate {
+            bot_id: "b".into(),
+            kind: "slash".into(),
+            name: "ban".into(),
+            suggested: Some("BAN_MEMBERS".into()),
+            ..CommandGate::default()
+        };
+        s.social.bots.gating = Some(gate.clone());
+        let change = BotChange::Gate {
+            gate,
+            permission: Some("BAN_MEMBERS".into()),
+        };
+        assert_eq!(s.change_bots(change).len(), 1);
+        assert!(s.social.bots.gating.is_none(), "it was chosen");
     }
 
     #[test]

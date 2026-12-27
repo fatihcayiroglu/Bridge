@@ -64,6 +64,19 @@ describe('registered bot slash dispatch', () => {
       expect(await send('EVERYTHING', PERMS.USE_BOT_COMMANDS | PERMS.BAN_MEMBERS)).toEqual([0, 0]);
       expect(await send('toString', PERMS.ADMIN)).toEqual([0, 0]);
     });
+    test('what the community asks for counts as well', async () => {
+      const commandRules = [{ botId: 'b1', kind: 'slash', name: 'ban', permission: 'BAN_MEMBERS' }];
+      const { io, emitted } = ioHarness();
+      findInstalled.mockResolvedValue([{ _id: 'b1', slashCommands: [{ name: 'ban' }], commandRules }]);
+      mockResolve.mockResolvedValue(PERMS.USE_BOT_COMMANDS);
+      expect(await dispatchRegisteredBotCommand(io as never, message)).toBe(0);
+      mockResolve.mockResolvedValue(PERMS.USE_BOT_COMMANDS | PERMS.BAN_MEMBERS);
+      expect(await dispatchRegisteredBotCommand(io as never, message)).toBe(1);
+      expect(emitted).toHaveLength(1);
+      // Both count: the bot asks for one, the community for another.
+      findInstalled.mockResolvedValue([{ _id: 'b1', slashCommands: [{ name: 'ban', permission: 'MANAGE_ROLES' }], commandRules }]);
+      expect(await dispatchRegisteredBotCommand(io as never, message)).toBe(0);
+    });
     test('permissions that cannot be read refuse', async () => {
       findInstalled.mockResolvedValue([{ _id: 'b1', slashCommands: [{ name: 'ban', permission: 'BAN_MEMBERS' }] }]);
       mockResolve.mockRejectedValue(new Error('db down'));

@@ -27,3 +27,5 @@ strip = true
 xattr = { path = "../gpui-spikes/vendor/xattr" }
 gpui = { path = "../gpui-spikes/vendor/gpui" }
 proc-macro-error2 = { path = "../gpui-spikes/vendor/proc-macro-error2" }
+# ../../rust/vendor/PATCHES.md
+rust_socketio = { path = "../../rust/vendor/rust_socketio" }

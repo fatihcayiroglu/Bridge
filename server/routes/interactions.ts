@@ -59,7 +59,7 @@ import { limits } from '../middleware/rateLimit';
 import { Messages, Bots, Channels, Members } from '../db/repositories';
 import logger from '../lib/logger';
 import { resolvePermissions, hasPermission, PERMS } from '../lib/permissions';
-import { mayUseCommand, readPersistedCommandArray } from '../lib/botCommands';
+import { askedFor, mayUseCommand, readPersistedCommandArray } from '../lib/botCommands';
 
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 interface BotRow { _id: string; username?: string; contextCommands?: string | unknown[]; webhookUrl?: string }
@@ -166,9 +166,9 @@ router.post('/', authMiddleware, limits.write(), async (req: Request, res: Respo
     for (const candidate of candidates) {
       const command = readPersistedCommandArray(candidate.contextCommands).find(c => c.name === customId);
       if (!command) continue;
-      if (command.permission != null) {
+      if (askedFor(command, candidate.commandRules, 'context').length) {
         const perms = await resolvePermissions(_u.id, authoritativeServerId, authoritativeChannelId || null).catch(() => 0);
-        if (!mayUseCommand(perms, command))
+        if (!mayUseCommand(perms, command, candidate.commandRules, 'context'))
           return void res.status(403).json({ error: 'No permission for this command', code: 'COMMAND_PERMISSION' });
       }
       bot = candidate;
@@ -227,7 +227,7 @@ router.get('/context-commands', authMiddleware, async (req: Request, res: Respon
   for (const b of bots) {
     // Malformed persisted plugin/bot metadata must not take down the whole command list.
     for (const c of readPersistedCommandArray(b.contextCommands)) {
-      if (mayUseCommand(perms, c)) commands.push({ ...c, botId: b._id, botName: b.username });
+      if (mayUseCommand(perms, c, b.commandRules, 'context')) commands.push({ ...c, botId: b._id, botName: b.username });
     }
   }
   res.json(commands);

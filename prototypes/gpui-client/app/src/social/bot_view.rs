@@ -1,6 +1,8 @@
 //! The panel of bots, their commands, the catalog, and webhooks.
 
-use bridge_net::{BotCommand, FEED_EVENTS, Feed, FeedDraft, ListedBot, ServerBot, Webhook};
+use bridge_net::{
+    BotCommand, CommandGate, FEED_EVENTS, Feed, FeedDraft, ListedBot, ServerBot, Webhook,
+};
 use gpui::{AnyElement, Context, Focusable, IntoElement, div, prelude::*, px};
 
 use super::view::{GREY, RED, heading, line, panel, row, state_of};
@@ -8,6 +10,7 @@ use super::{BotChange, BotWriting};
 use crate::i18n::{self, Msg, t};
 use crate::icons::{Icon, icon};
 use crate::kit;
+use crate::moderation::{COMMAND_PERMISSIONS, permission_called};
 use crate::press::Press;
 use crate::theme;
 use crate::ui::ClientView;
@@ -157,6 +160,8 @@ impl ClientView {
                 .child(heading(t(Msg::BotsOwn)))
                 .children(none(page.own.is_empty(), Msg::BotsOwnNone))
                 .children(page.own.iter().map(|bot| self.own_bot(bot, cx)))
+                .children((!page.gates.is_empty()).then(|| heading(t(Msg::CommandGates))))
+                .children(page.gates.iter().map(|gate| self.command_gate(gate, cx)))
                 .child(heading(t(Msg::BotsListed)));
             if page.listed.is_empty() {
                 view = view.child(line(t(Msg::BotsNone), GREY));
@@ -262,6 +267,64 @@ impl ClientView {
                         cx,
                     )),
             )
+    }
+
+    /// What a command needs, and what else this server may ask for.
+    fn command_gate(&self, gate: &CommandGate, cx: &Context<Self>) -> gpui::Div {
+        let slash = if gate.kind == "slash" { "/" } else { "" };
+        let name = format!("{slash}{}", gate.name);
+        let needs: Vec<_> = gate.asks.iter().chain(&gate.rule).collect();
+        let needs: Vec<_> = needs.iter().map(|one| permission_called(one)).collect();
+        let about = if needs.is_empty() {
+            t(Msg::CommandGateOpen).to_string()
+        } else {
+            i18n::tf(Msg::CommandGateNeeds, &[("what", &needs.join(", "))])
+        };
+        let key = format!("gate-{}-{}-{}", gate.bot_id, gate.kind, gate.name);
+        let open = self.state.social.bots.gating.as_ref() == Some(gate);
+        let choose = {
+            let gate = gate.clone();
+            let label = if open {
+                Msg::Close
+            } else {
+                Msg::CommandGateChoose
+            };
+            self.small(key.clone(), label, &name, cx, move |v, cx| {
+                v.state.social.bots.gating = (!open).then(|| gate.clone());
+                cx.notify();
+            })
+        };
+        let choices = COMMAND_PERMISSIONS
+            .iter()
+            .map(|(permission, words)| (Some(permission.to_string()), *words));
+        let choices = std::iter::once((None, Msg::CommandGateNothing)).chain(choices);
+        let choices = open.then(|| {
+            row().children(choices.map(|(permission, words)| {
+                let on = gate.rule == permission;
+                let label = format!("{name}: {}", t(words));
+                let id = permission.as_deref().unwrap_or("none");
+                let press = Press::new(format!("{key}-{id}"), label).on(on);
+                let gate = gate.clone();
+                self.press(kit::tick(t(words), on), press, cx, move |v, _, cx| {
+                    let (gate, permission) = (gate.clone(), permission.clone());
+                    v.act(|s| s.change_bots(BotChange::Gate { gate, permission }), cx);
+                    cx.notify();
+                })
+            }))
+        });
+        let warn = gate.suggested.as_ref().map(|suggested| {
+            let what = permission_called(suggested);
+            line(i18n::tf(Msg::CommandGateWarn, &[("what", what)]), RED)
+        });
+        kit::card()
+            .child(program(
+                drawn(Icon::Bot),
+                &format!("{name} · {}", gate.bot_name),
+                about,
+            ))
+            .children(warn)
+            .child(row().child(choose))
+            .children(choices)
     }
 
     fn listed_bot(&self, bot: &ListedBot, here: bool, cx: &Context<Self>) -> gpui::Div {

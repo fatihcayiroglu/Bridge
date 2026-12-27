@@ -7,7 +7,9 @@
 
 pub mod automod;
 mod role_view;
-pub(crate) use role_view::{NEW_ROLE_PERMISSIONS, permission_names};
+pub(crate) use role_view::{
+    COMMAND_PERMISSIONS, NEW_ROLE_PERMISSIONS, permission_called, permission_names,
+};
 
 use bridge_net::{
     AutomodRule, BanEntry, DataAccessRequest, DiscoverServer, LogReport, ModerationAuditEntry,

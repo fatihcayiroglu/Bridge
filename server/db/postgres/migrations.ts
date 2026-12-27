@@ -1022,6 +1022,18 @@ const EXTRA_TABLES: string[] = [
   `ALTER TABLE reaction_roles ADD COLUMN IF NOT EXISTS exclusive BOOLEAN NOT NULL DEFAULT FALSE`,
   `ALTER TABLE reaction_roles ADD COLUMN IF NOT EXISTS "byPlatform" BOOLEAN NOT NULL DEFAULT FALSE`,
   `CREATE INDEX IF NOT EXISTS idx_rr_server ON reaction_roles("serverId")`,
+  // Migration 118 — what a community asks for before a command of a bot may be used.
+  `CREATE TABLE IF NOT EXISTS bot_command_rules (
+    _id TEXT PRIMARY KEY,
+    "serverId" TEXT NOT NULL REFERENCES servers(_id) ON DELETE CASCADE,
+    "botId" TEXT NOT NULL REFERENCES bots(_id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('slash', 'context')),
+    name TEXT NOT NULL,
+    permission TEXT NOT NULL,
+    "updatedAt" BIGINT NOT NULL,
+    UNIQUE ("serverId", "botId", kind, name)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_bot_command_rules_bot ON bot_command_rules("botId")`,
   // Migration 114 — the logs of the communities are sealed.
   `ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS seq BIGINT`,
   `ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS seal TEXT`,

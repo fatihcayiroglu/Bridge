@@ -18,9 +18,10 @@ jest.mock('../middleware/auth', () => ({
 }));
 const USE_BOT_COMMANDS = 1 << 21;
 jest.mock('../lib/permissions', () => ({
-  PERMS: { USE_BOT_COMMANDS, MANAGE_SERVER: 1 << 3, ADMIN: 1 << 30 },
+  PERMS: jest.requireActual('../lib/permissionMaskInvariant').PERMS,
   hasPermission: (mask: number, bit: number) => (mask & bit) === bit,
   resolvePermissions: jest.fn(async () => USE_BOT_COMMANDS),
+  logAudit: jest.fn(),
 }));
 
 import crypto from 'crypto';
@@ -29,7 +30,7 @@ import request from 'supertest';
 import db from '../db/loader';
 import botsRouter from '../routes/bots';
 import { Bots } from '../db/repositories';
-import { resolvePermissions } from '../lib/permissions';
+import { logAudit, resolvePermissions } from '../lib/permissions';
 import { PERMS } from '../lib/permissionMaskInvariant';
 import { normalizeContextCommands, normalizeSlashCommands } from '../lib/botCommands';
 
@@ -97,6 +98,54 @@ describe('bot token self-service and slash discovery', () => {
     expect(await list()).toEqual(['ping']);
     (resolvePermissions as jest.Mock).mockResolvedValueOnce(USE_BOT_COMMANDS | PERMS.BAN_MEMBERS);
     expect(await list()).toEqual(['ping', 'ban']);
+  });
+
+  describe('a bot from before commands could ask for a permission', () => {
+    const rights = (mask: number) => (resolvePermissions as jest.Mock).mockResolvedValue(mask);
+    const MANAGER = USE_BOT_COMMANDS | (1 << 3);
+    const change = (body: Record<string, unknown>) => request(app()).put(`/api/bots/${SERVER}/bot-commands`).set('x-test-user', USER)
+      .send({ botId: 'bot-owned', kind: 'slash', name: 'ban', ...body });
+    const listed = async () => (await request(app()).get(`/api/bots/commands?serverId=${SERVER}`).set('x-test-user', USER)).body.commands.map((c: { name: string }) => c.name);
+    beforeEach(() => db.bots.update({ _id: 'bot-owned' }, { $set: { slashCommands: [{ name: 'ping' }, { name: 'ban' }] } }));
+    afterEach(() => { rights(USE_BOT_COMMANDS); });
+
+    test('goes on registering such a command, and its author is told', async () => {
+      const res = await request(app()).patch('/api/bots/me/slash-commands').set('Authorization', `Bot ${TOKEN}`)
+        .send({ commands: [{ name: 'ping' }, { name: 'ban' }, { name: 'kick', permission: 'KICK_MEMBERS' }] });
+      expect(res.status).toBe(200);
+      expect(res.body.warnings).toEqual([{ name: 'ban', code: 'COMMAND_WITHOUT_PERMISSION', suggested: 'BAN_MEMBERS' }]);
+    });
+
+    test('is closed by whoever manages the server, for that command alone', async () => {
+      rights(MANAGER);
+      const seen = async () => (await request(app()).get(`/api/bots/${SERVER}/bot-commands`).set('x-test-user', USER)).body.commands;
+      expect(await seen()).toEqual([
+        expect.objectContaining({ name: 'ping', asks: null, rule: null, suggested: null }),
+        expect.objectContaining({ name: 'ban', asks: null, rule: null, suggested: 'BAN_MEMBERS' }),
+      ]);
+      expect((await change({ permission: 'BAN_MEMBERS' })).status).toBe(200);
+      expect((await seen())[1]).toMatchObject({ rule: 'BAN_MEMBERS', suggested: null });
+      expect(logAudit).toHaveBeenCalledWith(SERVER, USER, 'BOT_COMMAND_RULE', 'bot-owned', { kind: 'slash', name: 'ban', permission: 'BAN_MEMBERS', before: null });
+      expect(await listed()).toEqual(['ping']);
+      // Whom the rule keeps out cannot take it away, also not as a manager.
+      expect((await change({ permission: null })).status).toBe(403);
+      rights(MANAGER | PERMS.BAN_MEMBERS);
+      expect(await listed()).toEqual(['ping', 'ban']);
+      expect((await change({ permission: null })).status).toBe(200);
+      expect(await db.botCommandRules.count({})).toBe(0);
+    });
+
+    test('refuses everybody else and everything unknown', async () => {
+      expect((await change({ permission: 'BAN_MEMBERS' })).status).toBe(403);
+      expect((await request(app()).get(`/api/bots/${SERVER}/bot-commands`).set('x-test-user', USER)).status).toBe(403);
+      rights(MANAGER);
+      expect((await change({ permission: 'EVERYTHING' })).status).toBe(400);
+      expect((await change({})).status).toBe(400);
+      expect((await change({ kind: 'button', permission: 'BAN_MEMBERS' })).status).toBe(400);
+      expect((await change({ name: 'unknown', permission: 'BAN_MEMBERS' })).status).toBe(404);
+      expect((await change({ botId: 'of-another-server', permission: 'BAN_MEMBERS' })).status).toBe(404);
+      expect(await db.botCommandRules.count({})).toBe(0);
+    });
   });
 
   test('command discovery includes direct server bots and linked installed bots, not inactive bots', async () => {

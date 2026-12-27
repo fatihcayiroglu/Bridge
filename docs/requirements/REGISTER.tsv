@@ -3500,3 +3500,79 @@ D39-01-12	The Soundboard, before the roadmap goes on	Add regression tests for co
 D39-01-13	The Soundboard, before the roadmap goes on	Do not introduce unrelated features or redesign completed components.	rule	MR-14R			
 D39-01-14	The Soundboard, before the roadmap goes on	After completing these fixes, immediately resume the remaining approved P7–P10 requirements. Preserve all previous architectural decisions, security controls and acceptance criteria.	rule	MR-14R			
 D39-01-15	The Soundboard, before the roadmap goes on	Continue autonomously, test, commit and push verified changes without stopping for routine approvals. Respect main-branch merge authorization requirements.	rule	MR-14R			
+D40-01-01	Resolve CI and stabilize the development branch	Review both CI workflows running on `64c4e2d7`.	unchecked	MR-14R			
+D40-01-02	Resolve CI and stabilize the development branch	Resolve all remaining failures at their root cause.	unchecked	MR-14R			
+D40-01-03	Resolve CI and stabilize the development branch	Validate the latest development HEAD against all applicable quality gates.	unchecked	MR-14R			
+D40-01-04	Resolve CI and stabilize the development branch	Resolve remaining Firefox, Chromium and WebKit failures.	unchecked	MR-14R			
+D40-01-05	Resolve CI and stabilize the development branch	Investigate intermittent device-pairing failures.	unchecked	MR-14R			
+D40-01-06	Resolve CI and stabilize the development branch	Never weaken tests, coverage thresholds or acceptance criteria.	unchecked	MR-14R			
+D40-02-01	Complete the entire requirements register / The latest register contains 3,501 entries	2,446 unreviewed.	unchecked	MR-14R			
+D40-02-02	Complete the entire requirements register / The latest register contains 3,501 entries	42 unimplemented.	unchecked	MR-14R			
+D40-02-03	Complete the entire requirements register / The latest register contains 3,501 entries	159 partially implemented.	unchecked	MR-14R			
+D40-02-04	Complete the entire requirements register / The latest register contains 3,501 entries	55 implemented.	unchecked	MR-14R			
+D40-02-05	Complete the entire requirements register / The latest register contains 3,501 entries	343 tested.	unchecked	MR-14R			
+D40-02-06	Complete the entire requirements register / The latest register contains 3,501 entries	272 validated through real processes.	unchecked	MR-14R			
+D40-02-07	Complete the entire requirements register / The latest register contains 3,501 entries	13 blocked.	unchecked	MR-14R			
+D40-02-08	Complete the entire requirements register / The latest register contains 3,501 entries	2 owner decisions.	unchecked	MR-14R			
+D40-02-09	Complete the entire requirements register / The latest register contains 3,501 entries	169 rules and contextual entries.	unchecked	MR-14R			
+D40-02-10	Complete the entire requirements register	Resume from D10-14 and systematically complete the remaining register.	unchecked	MR-14R			
+D40-02-11	Complete the entire requirements register	Read every authoritative roadmap, directive, requirement matrix and handoff document. Include all previously approved requirements, not merely the features mentioned in this prompt.	unchecked	MR-14R			
+D40-02-12	Complete the entire requirements register / For every requirement	Inspect existing code before implementing anything.	unchecked	MR-14R			
+D40-02-13	Complete the entire requirements register / For every requirement	Verify whether it already exists.	unchecked	MR-14R			
+D40-02-14	Complete the entire requirements register / For every requirement	Complete missing or partial functionality.	unchecked	MR-14R			
+D40-02-15	Complete the entire requirements register / For every requirement	Add relevant functional, integration and negative tests.	unchecked	MR-14R			
+D40-02-16	Complete the entire requirements register / For every requirement	Record exact implementation and verification evidence.	unchecked	MR-14R			
+D40-02-17	Complete the entire requirements register / For every requirement	Never mark a requirement complete solely because documentation, scaffolding or screenshots exist.	unchecked	MR-14R			
+D40-03-01	Complete remaining approved functionality / Include, wherever already authorized by the roadmap	Trusted devices and account security.	unchecked	MR-14R			
+D40-03-02	Complete remaining approved functionality / Include, wherever already authorized by the roadmap	Live captions.	unchecked	MR-14R			
+D40-03-03	Complete remaining approved functionality / Include, wherever already authorized by the roadmap	Notes, tasks and wiki.	unchecked	MR-14R			
+D40-03-04	Complete remaining approved functionality / Include, wherever already authorized by the roadmap	Game matchmaking, achievements and tournaments.	unchecked	MR-14R			
+D40-03-05	Complete remaining approved functionality / Include, wherever already authorized by the roadmap	All ten games and TypeScript/Rust parity.	unchecked	MR-14R			
+D40-03-06	Complete remaining approved functionality / Include, wherever already authorized by the roadmap	Native GPU-accelerated rendering.	unchecked	MR-14R			
+D40-03-07	Complete remaining approved functionality / Include, wherever already authorized by the roadmap	Bridge World and authenticated multiplayer.	unchecked	MR-14R			
+D40-03-08	Complete remaining approved functionality / Include, wherever already authorized by the roadmap	Controller Pass with encrypted SFU transport, explicit consent and immediate revocation.	unchecked	MR-14R			
+D40-03-09	Complete remaining approved functionality / Include, wherever already authorized by the roadmap	Messaging, group DMs, threads, attachments and offline synchronization.	unchecked	MR-14R			
+D40-03-10	Complete remaining approved functionality / Include, wherever already authorized by the roadmap	Encrypted local-first storage.	unchecked	MR-P7-01			
+D40-03-11	Complete remaining approved functionality / Include, wherever already authorized by the roadmap	Voice, video, screen sharing and Soundboard.	unchecked	MR-14R			
+D40-03-12	Complete remaining approved functionality / Include, wherever already authorized by the roadmap	Moderation, AutoMod, bots and Marketplace.	unchecked	MR-14R			
+D40-03-13	Complete remaining approved functionality / Include, wherever already authorized by the roadmap	Data portability and recovery.	unchecked	MR-14R			
+D40-03-14	Complete remaining approved functionality / Include, wherever already authorized by the roadmap	Native Rust/GPUI feature parity.	unchecked	MR-14R			
+D40-03-15	Complete remaining approved functionality / Include, wherever already authorized by the roadmap	Cross-platform packaging and secure automatic updates.	unchecked	MR-14R			
+D40-03-16	Complete remaining approved functionality / Include, wherever already authorized by the roadmap	Accessibility and all ten supported languages.	unchecked	MR-14R			
+D40-03-17	Complete remaining approved functionality / Include, wherever already authorized by the roadmap	Every remaining approved P7–P10 requirement.	unchecked	MR-14R			
+D40-03-18	Complete remaining approved functionality	Do not expand the product scope.	unchecked	MR-14R			
+D40-04-01	Security completion	Complete the bot-command authorization migration without silently breaking existing integrations.	live	MR-14R	server/lib/botCommands.ts server/routes/bots.ts server/db/migrations_pg/118_bot_command_rules.sql client/js/core/server-settings/tabs/AutomationTab.svelte prototypes/gpui-client/app/src/social/bot_view.rs	e2e/tests/bot-command-permission.spec.ts server/tests/bot-command-contract.test.ts server/tests/pg-integration/bot-command-rules.pgtest.ts client/tests/automation-tab-command-gates.test.ts	old bots go on working; their author is warned and a community closes a command by itself
+D40-04-02	Security completion	Require explicit permissions for privileged commands and verify server-side enforcement.	live	MR-14R	server/lib/botCommands.ts server/routes/bots.ts server/db/migrations_pg/118_bot_command_rules.sql client/js/core/server-settings/tabs/AutomationTab.svelte prototypes/gpui-client/app/src/social/bot_view.rs	e2e/tests/bot-command-permission.spec.ts server/tests/bot-command-contract.test.ts server/tests/pg-integration/bot-command-rules.pgtest.ts client/tests/automation-tab-command-gates.test.ts	a command that asks for nothing is shown to the managers with a suggestion, not closed by itself
+D40-04-03	Security completion	Audit account isolation, authentication, passkeys, recovery and device pairing.	unchecked	MR-14R			
+D40-04-04	Security completion	Verify session revocation, encrypted storage and permission isolation.	unchecked	MR-14R			
+D40-04-05	Security completion	Audit Marketplace package integrity, signatures, compatibility and revocation.	unchecked	MR-14R			
+D40-04-06	Security completion	Test unauthorized requests, concurrency, replay protection and failure recovery.	unchecked	MR-14R			
+D40-04-07	Security completion	Keep Controller Pass and Bridge World disabled until their respective acceptance and activation requirements are satisfied.	unchecked	MR-14R			
+D40-05-01	Resolve MEDIA-11	Investigate and resolve the existing audio-loss defect at 150 kbit/s.	unchecked	MR-14R			
+D40-05-02	Resolve MEDIA-11	Keep mediasoup at 3.34.0.	unchecked	MR-14R			
+D40-05-03	Resolve MEDIA-11	Preserve original latency, packet-loss and media-quality thresholds.	unchecked	MR-14R			
+D40-05-04	Resolve MEDIA-11	Collect reproducible evidence before claiming resolution.	unchecked	MR-14R			
+D40-05-05	Resolve MEDIA-11	Do not hide the defect or reclassify a failed measurement as successful.	unchecked	MR-14R			
+D40-06-01	Final quality requirements	Zero compilation errors.	unchecked	MR-14R			
+D40-06-02	Final quality requirements	Zero Clippy warnings.	unchecked	MR-14R			
+D40-06-03	Final quality requirements	No unjustified skipped tests.	unchecked	MR-14R			
+D40-06-04	Final quality requirements	No weakened security controls.	unchecked	MR-14R			
+D40-06-05	Final quality requirements	All required CI checks passing on the exact commit.	unchecked	MR-14R			
+D40-06-06	Final quality requirements	Genuine functional verification across supported platforms.	unchecked	MR-14R			
+D40-06-07	Final quality requirements	Complete localization and responsive design.	unchecked	MR-14R			
+D40-06-08	Final quality requirements	No regression in performance, memory usage or stability.	unchecked	MR-14R			
+D40-06-09	Final quality requirements	Rust/GPUI remains the primary desktop architecture. Preserve TypeScript web compatibility and existing server infrastructure. Electron remains in maintenance mode until native acceptance passes on Windows, Linux and macOS.	unchecked	MR-14R			
+D40-07-01	Autonomous execution	Work in substantial, logically connected batches.	unchecked	MR-14R			
+D40-07-02	Autonomous execution	Implement, test, fix, commit and push verified changes continuously to `feat/p7-p10-continuation`.	unchecked	MR-14R			
+D40-07-03	Autonomous execution	Preserve concurrent development work and Git history. Monitor disk usage and clean only regenerable caches. Do not use paid cloud infrastructure without approval.	unchecked	MR-14R			
+D40-07-04	Autonomous execution	Do not stop after individual milestones, CI runs or requirement audits. Do not request routine approvals.	unchecked	MR-14R			
+D40-07-05	Autonomous execution	If physical hardware, external credentials or an explicit owner decision is genuinely required, record the exact blocker and continue all independent work.	unchecked	MR-14R			
+D40-07-06	Autonomous execution	Respect existing main-branch merge approval requirements.	unchecked	MR-14R			
+D40-08-01	Final completion report / Continue until	Unreviewed requirements: 0.	unchecked	MR-14R			
+D40-08-02	Final completion report / Continue until	Actionable unimplemented requirements: 0.	unchecked	MR-14R			
+D40-08-03	Final completion report / Continue until	Actionable partially implemented requirements: 0.	unchecked	MR-14R			
+D40-08-04	Final completion report / Continue until	All applicable automated acceptance gates pass.	unchecked	MR-14R			
+D40-08-05	Final completion report / Continue until	Every remaining external blocker is explicitly documented with evidence.	unchecked	MR-14R			
+D40-08-06	Final completion report	Provide a final requirement-by-requirement report, test results, CI results, commit hashes, language-specific code statistics and remaining physical-device acceptance requirements.	unchecked	MR-14R			
+D40-08-07	Final completion report	Do not claim 100% completion or production readiness without evidence.	unchecked	MR-14R			
+D40-08-08	Final completion report	The objective is to finish Bridge, not to produce another plan. Begin immediately and continue until no independently actionable work remains.	unchecked	MR-14R			

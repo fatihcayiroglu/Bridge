@@ -624,7 +624,8 @@ async fn a_refused_connection_comes_back_with_the_next_token_until_the_session_e
             if token == "tok-1" {
                 let renewed = peer.next_message().await;
                 assert!(renewed.ends_with(r#"["auth:renew","tok-2"]"#), "{renewed}");
-                let id = renewed.trim_start_matches("42").split('[').next().unwrap();
+                // Not trim_start_matches: the number itself may begin with 42.
+                let id = renewed[2..].split('[').next().unwrap();
                 peer.send(&format!(r#"43{id}[{{"ok":true}}]"#)).await;
             }
             peer.emit("auth:revoked", &[json!({"reason": "logout_all"})])
@@ -648,6 +649,42 @@ async fn a_refused_connection_comes_back_with_the_next_token_until_the_session_e
         Err(ApiError::SessionEnded)
     ));
     server.await.unwrap();
+}
+
+/// The numbers of the questions are drawn from 0 to 998, so an old one nobody answered shares its number with a new one
+/// sooner or later. The connection has to live on.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_question_nobody_answered_does_not_end_the_connection() {
+    let (listener, base) = bind().await;
+    let server = tokio::spawn(async move {
+        let (mut peer, _) = Peer::accept(&listener).await;
+        peer.emit("userAuthenticated", &[json!({})]).await;
+        loop {
+            let asked = peer.next_message().await;
+            let Some((id, _)) = asked
+                .strip_prefix("42")
+                .and_then(|rest| rest.split_once('['))
+            else {
+                break;
+            };
+            if asked.contains("answered") {
+                let n = asked.split("answered").nth(1).unwrap();
+                let n: String = n.chars().filter(char::is_ascii_digit).collect();
+                peer.send(&format!("43{id}[{n}]")).await;
+            }
+        }
+    });
+    let (realtime, _events) = Realtime::connect(&base, "tok", T).await.unwrap();
+    for _ in 0..300 {
+        let lost = realtime.ask("silent", json!(1), Duration::from_millis(1));
+        assert!(lost.await.is_err());
+    }
+    for n in 0..300 {
+        let answer = realtime.ask("answered", json!(n), Duration::from_secs(5));
+        assert_eq!(answer.await.unwrap(), json!(n));
+    }
+    realtime.close().await;
+    server.abort();
 }
 
 #[tokio::test(flavor = "multi_thread")]

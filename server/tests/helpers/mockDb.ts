@@ -429,6 +429,7 @@ export interface MockDb {
   threadMessages:     MockCollection;
   bots:               MockCollection;
   serverBots:         MockCollection;
+  botCommandRules:    MockCollection;
   botRatings:         MockCollection;
   webhooks:           MockCollection;
   channelOverrides:   MockCollection;
@@ -557,6 +558,7 @@ function buildMockDb(store: Store, withPgPool: boolean): MockDb {
     threadMessages:    makeCol(store, 'thread_messages'),
     bots:              makeCol(store, 'bots'),
     serverBots:        makeCol(store, 'server_bots'),
+    botCommandRules:   makeCol(store, 'bot_command_rules'),
     botRatings:        makeCol(store, 'bot_ratings'),
     webhooks:          makeCol(store, 'webhooks'),
     channelOverrides:  makeCol(store, 'channel_overrides'),

@@ -163,6 +163,7 @@ const TABLE_MAP: Record<string, string> = {
   webauthnCredentials:    'webauthn_credentials',
   botRatings:             'bot_ratings',
   serverBots:             'server_bots',
+  botCommandRules:        'bot_command_rules',
   apFollows:              'ap_follows',
   apActivities:           'ap_activities',
   apMessages:             'ap_messages',

@@ -3106,6 +3106,11 @@ async fn change_bots(
                 }
                 BotChange::TryFeed(id) => api.try_feed(token, server, id).await,
                 BotChange::DeleteFeed(id) => api.delete_feed(token, server, id).await,
+                BotChange::Gate { gate, permission } => {
+                    let which = (&*gate.bot_id, &*gate.kind, &*gate.name);
+                    api.set_command_gate(token, server, which, permission.as_deref())
+                        .await
+                }
                 _ => Ok(()),
             }?;
             return Ok(None);
@@ -3222,11 +3227,18 @@ async fn bot_page(
         page.commands = api.bot_commands(token, server).await?;
     }
     if scope.manage {
-        (page.own, page.listed, page.installed, page.feeds) = tokio::try_join!(
+        (
+            page.own,
+            page.listed,
+            page.installed,
+            page.feeds,
+            page.gates,
+        ) = tokio::try_join!(
             api.server_bots(token, server),
             api.listed_bots(token, ""),
             api.installed_bots(token, server),
             api.feeds(token, server),
+            api.command_gates(token, server),
         )?;
     }
     if let Some(channel) = &scope.channel {

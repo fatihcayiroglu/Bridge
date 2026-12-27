@@ -75,6 +75,25 @@ pub(crate) fn permission_names(bits: u64) -> String {
         .join(", ")
 }
 
+/// What a server may ask for before a command of a bot is used, by the names the server uses.
+pub(crate) const COMMAND_PERMISSIONS: [(&str, Msg); 9] = [
+    ("KICK_MEMBERS", Msg::PermKick),
+    ("BAN_MEMBERS", Msg::PermBan),
+    ("TIMEOUT_MEMBERS", Msg::PermTimeout),
+    ("MANAGE_NICKNAMES", Msg::PermNicknames),
+    ("MANAGE_MESSAGES", Msg::PermManageMessages),
+    ("MANAGE_CHANNELS", Msg::PermManageChannel),
+    ("MANAGE_ROLES", Msg::PermManageRoles),
+    ("MANAGE_SERVER", Msg::PermManageServer),
+    ("ADMINISTRATOR", Msg::PermAdministrator),
+];
+
+/// Another one a bot asks for is shown as the server writes it.
+pub(crate) fn permission_called(name: &str) -> &str {
+    let known = COMMAND_PERMISSIONS.iter().find(|(one, _)| *one == name);
+    known.map_or(name, |(_, words)| t(*words))
+}
+
 impl ClientView {
     /// Put a role, or a new one, into the form.
     pub(crate) fn write_role(&mut self, index: Option<usize>, cx: &mut Context<Self>) {

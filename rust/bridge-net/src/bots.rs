@@ -25,6 +25,27 @@ pub struct BotCommand {
     pub bot: String,
 }
 
+/// What somebody needs for a command of a bot, as whoever manages the server sees it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CommandGate {
+    pub bot_id: String,
+    #[serde(default)]
+    pub bot_name: String,
+    /// `slash` or `context`.
+    pub kind: String,
+    pub name: String,
+    /// The permission the bot asks for.
+    #[serde(default)]
+    pub asks: Option<String>,
+    /// The one this server asks for on top of it.
+    #[serde(default)]
+    pub rule: Option<String>,
+    /// Nobody asks for one, but the name is that of an administrative command.
+    #[serde(default)]
+    pub suggested: Option<String>,
+}
+
 /// A bot this server made.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 pub struct ServerBot {
@@ -224,6 +245,26 @@ impl Api {
         let path = format!("/api/v1/bots/marketplace/installed?serverId={server}");
         let answer = self.answered(Method::GET, &path, token, RawBody::None);
         typed(answer.await?["installed"].take())
+    }
+
+    pub async fn command_gates(&self, token: &str, server: &str) -> Result<Vec<CommandGate>> {
+        let path = format!("/api/v1/servers/{}/bot-commands", url_encode(server));
+        let answer = self.answered(Method::GET, &path, token, RawBody::None);
+        typed(answer.await?["commands"].take())
+    }
+
+    /// `None` leaves only what the bot asks for.
+    pub async fn set_command_gate(
+        &self,
+        token: &str,
+        server: &str,
+        (bot, kind, name): (&str, &str, &str),
+        permission: Option<&str>,
+    ) -> Result<()> {
+        let path = format!("/api/v1/servers/{}/bot-commands", url_encode(server));
+        let body = json!({ "botId": bot, "kind": kind, "name": name, "permission": permission });
+        self.finish(Method::PUT, &path, token, RawBody::Json(body))
+            .await
     }
 
     /// `scopes` is what was shown and agreed to: the server refuses when the bot asks for something

@@ -324,8 +324,15 @@ export class BridgeBot extends EventEmitter<BotEvents> {
       usage: c.usage,
       ...(c.permission ? { permission: c.permission } : {}),
     }));
-    await this._api('PATCH', '/api/v1/bots/me/slash-commands', { commands });
+    this._warnAbout(await this._api('PATCH', '/api/v1/bots/me/slash-commands', { commands }));
     this._log(`${commands.length} slash command sunucuya kaydedildi`);
+  }
+
+  /** Yönetici komutuna benzeyen ama izin istemeyen komutlar: çalışırlar, ama herkes çağırabilir. */
+  private _warnAbout(answer: unknown): void {
+    const warnings = (answer as { warnings?: { name: string; suggested: string }[] } | null)?.warnings;
+    for (const { name, suggested } of Array.isArray(warnings) ? warnings : [])
+      console.warn(`[BridgeBot] "${name}" izin istemiyor: bot komutu kullanabilen herkes çağırabilir. permission: '${suggested}' ekleyin.`);
   }
 
   // ── Context Menu Komutları ───────────────────────────────────
@@ -360,7 +367,7 @@ export class BridgeBot extends EventEmitter<BotEvents> {
       description: '',
       ...(c.permission ? { permission: c.permission } : {}),
     }));
-    await this._api('PATCH', '/api/v1/bots/me/context-commands', { commands });
+    this._warnAbout(await this._api('PATCH', '/api/v1/bots/me/context-commands', { commands }));
     this._log(`${commands.length} context command sunucuya kaydedildi`);
   }
 

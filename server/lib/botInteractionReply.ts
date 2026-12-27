@@ -103,7 +103,7 @@ export async function replyToInvocation(
   // The invoker must have been entitled to invoke bots in that channel — the same
   // rule that decides whether the invocation was delivered at all.
   const invokerPerms = await resolvePermissions(String(invocation.userId ?? ''), serverId, channelId).catch(() => 0);
-  if (!mayUseCommand(invokerPerms, command)) return { ok: false, status: 403, error: 'not_invoked' };
+  if (!mayUseCommand(invokerPerms, command, await Bots.commandRules(serverId, bot._id), 'slash')) return { ok: false, status: 403, error: 'not_invoked' };
 
   const channel = await Channels.findById(channelId) as { _id: string; serverId?: string } | null;
   if (!channel || String(channel.serverId) !== serverId) return { ok: false, status: 404, error: 'Channel not found' };

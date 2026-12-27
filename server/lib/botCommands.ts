@@ -1,5 +1,6 @@
 import { hasPermission } from './permissions';
 import { PERMS } from './permissionMaskInvariant';
+import type { CommandKind, CommandRule } from '../db/repositories/BotRepository';
 
 /** The permission of the server a member needs for a command, by its name, e.g. `BAN_MEMBERS`. */
 export type CommandPermission = keyof typeof PERMS;
@@ -29,10 +30,38 @@ const isCommandPermission = (value: unknown): value is CommandPermission =>
  * Whether somebody with these permissions may use a command. Asked by the server for every invocation, because a bot is
  * not told what the caller may do. A stored permission nobody knows lets nobody through.
  */
-export function mayUseCommand(permissions: number, command: Record<string, unknown>): boolean {
+export function mayUseCommand(permissions: number, command: Record<string, unknown>, rules: readonly CommandRule[] | undefined, kind: CommandKind): boolean {
   if (!hasPermission(permissions, PERMS.USE_BOT_COMMANDS)) return false;
-  if (command.permission == null) return true;
-  return isCommandPermission(command.permission) && hasPermission(permissions, PERMS[command.permission]);
+  return askedFor(command, rules, kind).every((one) => isCommandPermission(one) && hasPermission(permissions, PERMS[one]));
+}
+
+/** What the bot asks for and what the community asks for: both count. */
+export function askedFor(command: Record<string, unknown>, rules: readonly CommandRule[] | undefined, kind: CommandKind): unknown[] {
+  const name = String(command.name ?? '');
+  const rule = rules?.find((one) => one.kind === kind && one.name === name);
+  return [command.permission, rule?.permission].filter((one) => one != null);
+}
+
+export const parseCommandPermission = (value: unknown): CommandPermission | null => (isCommandPermission(value) ? value : null);
+
+/**
+ * Names under which bots usually change a community or its people. A bot from before commands could ask for a permission
+ * registers such a command without one: it goes on working, the author and the staff of the community are told.
+ */
+const ADMINISTRATIVE: readonly [RegExp, CommandPermission][] = [
+  [/^(un|soft|temp|mass)?ban(s|list)?$/, 'BAN_MEMBERS'],
+  [/^(mass)?kick$/, 'KICK_MEMBERS'],
+  [/^(un|temp)?(mute|timeout|jail|silence)$|^(un)?warn(ing)?$|^sustur$|^uyar$/, 'TIMEOUT_MEMBERS'],
+  [/^(purge|prune|clear|nuke|clean(up)?|temizle)$/, 'MANAGE_MESSAGES'],
+  [/^(add|give|take|remove|set)?-?_?roles?$/, 'MANAGE_ROLES'],
+  [/^(un)?lock(down)?$|^slow(mode)?$/, 'MANAGE_CHANNELS'],
+  [/^(config|settings|setup|admin|automod)$/, 'MANAGE_SERVER'],
+];
+/** The permission a command most likely needs, when neither the bot nor the community asks for one. */
+export function suggestedPermission(command: Record<string, unknown>, rules: readonly CommandRule[] | undefined, kind: CommandKind): CommandPermission | null {
+  if (askedFor(command, rules, kind).length) return null;
+  const name = String(command.name ?? '').toLowerCase().trim();
+  return ADMINISTRATIVE.find(([pattern]) => pattern.test(name))?.[1] ?? null;
 }
 
 function objectArray(value: unknown): Record<string, unknown>[] | null {

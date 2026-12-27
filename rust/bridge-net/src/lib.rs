@@ -83,7 +83,8 @@ pub use assets::{
     SoundQuery, SoundView, StickerItem, StickerPack,
 };
 pub use bots::{
-    BOT_NAME_MAX, BotCommand, FEED_EVENTS, Feed, FeedDraft, ListedBot, ServerBot, Webhook,
+    BOT_NAME_MAX, BotCommand, CommandGate, FEED_EVENTS, Feed, FeedDraft, ListedBot, ServerBot,
+    Webhook,
 };
 pub use calls::{IceConfig, IceServer};
 pub use packages::{

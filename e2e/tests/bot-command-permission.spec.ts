@@ -3,15 +3,17 @@
 
 import { test, expect } from '../helpers/apiTest';
 import type { APIRequestContext, APIResponse } from '@playwright/test';
-import { apiRequest, createTestChannel, createTestServer, getTokens, joinServer, registerFreshUser } from '../helpers/bridge';
+import { apiRequest, createTestChannel, createTestServer, getTokens, joinServer, loginViaUI, registerFreshUser } from '../helpers/bridge';
 import { userIdOf } from '../helpers/prune-fixtures';
+import en from '../../client/js/core/i18n/en';
 import { closeSockets, joinChannelConfirmed, openSocket, paceSends, waitForEvent } from '../helpers/socket';
 
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:3000';
 const USE_BOT_COMMANDS = 1 << 21;
 const BAN_MEMBERS = 1 << 5;
 const ORDINARY = (1 << 0) | (1 << 8) | (1 << 15); // VIEW_CHANNELS, SEND_MESSAGES, READ_HISTORY
-test.skip(({ browserName }) => browserName !== 'chromium', 'no page is involved: the same in every engine');
+const T = en as Record<string, string>;
+test.skip(({ browserName }) => browserName !== 'chromium', 'what the server decides is the same in every engine');
 
 async function made<T>(answer: Promise<APIResponse>, what: string): Promise<T> {
   const res = await answer;
@@ -69,8 +71,59 @@ test('an administrative command reaches its bot only from somebody who has the p
     await expect.poll(listed, { timeout: 15_000 }).toEqual(['ping', 'ban']);
     await say('/ban somebody');
     await expect.poll(() => heard).toEqual(['/ping one', '/ban somebody']);
+
+    // A command that asks for nothing, closed by the community and not by the bot.
+    const rule = (permission: string | null, as = owner) => apiRequest(request, 'PUT', `${BASE}/api/servers/${serverId}/bot-commands`, { botId: bot._id, kind: 'slash', name: 'ping', permission }, as);
+    expect((await rule('MANAGE_SERVER', member.token)).status()).toBe(403);
+    expect((await rule('MANAGE_SERVER')).status()).toBe(200);
+    expect(await listed()).toEqual(['ban']);
+    await say('/ping two');
+    await say('/ban again');
+    await expect.poll(() => heard).toEqual(['/ping one', '/ban somebody', '/ban again']);
+    expect((await rule(null)).status()).toBe(200);
+    await say('/ping three');
+    await expect.poll(() => heard.at(-1)).toBe('/ping three');
   } finally {
     closeSockets(listener, person);
     await apiRequest(request, 'DELETE', `${BASE}/api/servers/${serverId}`, undefined, owner).catch(() => undefined);
   }
+});
+
+test('who manages a server closes a command of an old bot in its settings', async ({ browser, request }) => {
+  test.setTimeout(120_000);
+  const boss = await registerFreshUser(request, 'botboss');
+  const name = `Old bot ${Date.now()}`;
+  const server = await createTestServer(request, boss.token, name);
+  const serverId = String(server._id || server.id);
+  const { bot, token } = await made<{ bot: { _id: string }; token: string }>(apiRequest(request, 'POST', `${BASE}/api/servers/${serverId}/bots`, { name: `old-${Date.now()}` }, boss.token), 'bot');
+  const registered = await made<{ warnings: { name: string; suggested: string }[] }>(request.patch(`${BASE}/api/bots/me/slash-commands`, {
+    headers: { Authorization: `Bot ${token}` }, data: { commands: [{ name: 'ping' }, { name: 'ban' }] },
+  }), 'commands');
+  expect(registered.warnings).toEqual([expect.objectContaining({ name: 'ban', suggested: 'BAN_MEMBERS' })]);
+
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, reducedMotion: 'reduce', serviceWorkers: 'block', baseURL: BASE, viewport: { width: 1280, height: 800 } });
+  try {
+    await context.addInitScript(() => {
+      localStorage.setItem('bridge_locale', 'en');
+      const real = Storage.prototype.getItem;
+      Storage.prototype.getItem = function (key: string) { return key.startsWith('bridge_onboarding_v3:') ? 'done' : real.call(this, key); };
+    });
+    const page = await context.newPage();
+    await loginViaUI(page, boss.username, boss.password);
+    await page.locator(`button.server-icon[aria-label*="${name}"]`).click();
+    await page.locator('.server-header').first().click();
+    await page.getByRole('menuitem', { name: T.ui_sunucu_ayarlari! }).click();
+    const settings = page.locator('[role="dialog"]:has([data-tab])');
+    await settings.locator('[data-tab="automation"]').click();
+    const ban = settings.locator('.item', { hasText: '/ban' });
+    await expect(ban.locator('.error')).toBeVisible();
+    await expect(settings.locator('.item', { hasText: '/ping' }).locator('.error')).toHaveCount(0);
+    await ban.getByRole('combobox').selectOption('BAN_MEMBERS');
+    await expect(ban.locator('.error')).toHaveCount(0);
+    await expect(ban).toContainText(T.role_perm_ban!);
+    if (process.env.GATE_SHOT) { await ban.scrollIntoViewIfNeeded(); await page.screenshot({ path: process.env.GATE_SHOT }); }
+    // What the page shows is what the server has.
+    const { commands } = await made<{ commands: Record<string, unknown>[] }>(apiRequest(request, 'GET', `${BASE}/api/servers/${serverId}/bot-commands`, undefined, boss.token), 'rules');
+    expect(commands.find((one) => one.name === 'ban' && one.botId === bot._id)).toMatchObject({ rule: 'BAN_MEMBERS', suggested: null });
+  } finally { await context.close(); }
 });

@@ -13,6 +13,7 @@
   interface InstalledIntegration { principal: string; installationId: string; name: string }
   interface AutomodRule { _id: string; type: string; enabled?: boolean; config?: Record<string, unknown> }
   interface OutgoingHook { _id: string; name?: string; url?: string; events?: string[]; enabled?: boolean; lastStatus?: number | null; consecutiveFailures?: number }
+  interface Gate { botId: string; botName: string; kind: string; name: string; asks: string | null; rule: string | null; suggested: string | null }
   interface Row { _id: string; name?: string; type?: string }
 
   const server = getCurrentServerFromRegistry();
@@ -21,6 +22,13 @@
   let automod = $state<AutomodRule[]>([]); let reaction = $state<ReactionRule[]>([]); let hooks = $state<OutgoingHook[]>([]);
   let roles = $state<Row[]>([]); let channels = $state<Row[]>([]);
   let integrations = $state<InstalledIntegration[]>([]);
+  let gates = $state<Gate[]>([]);
+  const GATES = $derived.by((): Record<string, string> => ({
+    KICK_MEMBERS: t('role_perm_kick'), BAN_MEMBERS: t('role_perm_ban'), TIMEOUT_MEMBERS: t('role_perm_timeout'),
+    MANAGE_NICKNAMES: t('role_perm_nicknames'), MANAGE_MESSAGES: t('role_perm_manage_messages'), MANAGE_CHANNELS: t('role_perm_manage_channels'),
+    MANAGE_ROLES: t('role_perm_manage_roles'), MANAGE_SERVER: t('role_perm_manage_server'), ADMINISTRATOR: t('role_perm_administrator'),
+  }));
+  const called = (name: string): string => GATES[name] ?? name;
   let ruleType = $state('link_filter'); let blockedWords = $state('');
   let rrChannel = $state(''); let rrMessage = $state(''); let rrEmoji = $state(''); let rrRole = $state(''); let rrExclusive = $state(false);
   let hookName = $state(''); let hookUrl = $state(''); let hookEvents = $state<string[]>(['message:new']); let hookSecret = $state('');
@@ -44,11 +52,13 @@
       const roleRes = await apiFetch(`${getAPI()}/api/servers/${encodeURIComponent(serverId)}/roles`);
       if (roleRes.ok) roles = await roleRes.json() as Row[]; else roles = [];
       if (canServer) {
-        const [a,h,i] = await Promise.all([
+        const [a,h,i,g] = await Promise.all([
           apiFetch(`${getAPI()}/api/servers/${encodeURIComponent(serverId)}/automod`),
           apiFetch(`${getAPI()}/api/servers/${encodeURIComponent(serverId)}/outgoing-webhooks`),
           apiFetch(`${getAPI()}/api/servers/${encodeURIComponent(serverId)}/automod/integrations`),
+          apiFetch(`${getAPI()}/api/servers/${encodeURIComponent(serverId)}/bot-commands`),
         ]);
+        gates = g.ok ? (await g.json() as { commands?: Gate[] }).commands ?? [] : [];
         automod = a.ok ? await a.json() as AutomodRule[] : [];
         // An absent/invalid roster grants no exemptions; never invent bindings.
         const rawIntegrations: unknown = i.ok ? await i.json() : [];
@@ -112,6 +122,14 @@
     ), t('automation_link_exemption_save_failed', 'Integration exemption could not be saved.'));
     if (ok) { notice = t('automation_link_exemption_saved', 'Integration exemption saved.'); await load(true); }
   }
+  async function setGate({ botId, kind, name, rule }: Gate, select: HTMLSelectElement): Promise<void> {
+    const permission = select.value;
+    if (!canServer) return;
+    const ok = await req('gate', () => apiFetch(`${getAPI()}/api/servers/${encodeURIComponent(serverId)}/bot-commands`,
+      { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ botId, kind, name, permission: permission || null }) }), t('srv_save_failed'));
+    // A refused choice goes back to what the server has.
+    if (ok) await load(true); else select.value = rule ?? '';
+  }
   function toggleEvent(event:string):void{hookEvents=hookEvents.includes(event)?hookEvents.filter(x=>x!==event):[...hookEvents,event];}
   async function createHook():Promise<void>{if(!canServer)return;if(!hookName.trim()||!hookUrl.trim()||!hookEvents.length){error=t("ui_webhook_adi_url_ve_en_az_bir_event_zorunlu", "Webhook adı, URL ve en az bir event zorunlu.");return;}const ok=await req('hook:new',()=>apiFetch(`${getAPI()}/api/servers/${encodeURIComponent(serverId)}/outgoing-webhooks`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:hookName.trim(),url:hookUrl.trim(),events:hookEvents,secret:hookSecret.trim()||null})}),t('ui_outgoing_webhook_create_failed', 'Giden webhook oluşturulamadı.'));if(ok){hookName='';hookUrl='';hookSecret='';notice=t("ui_giden_webhook_olusturuldu", "Giden webhook oluşturuldu.");await load(true);}}
   async function toggleHook(row:OutgoingHook):Promise<void>{if(!canServer)return;const ok=await req(`hook:${row._id}`,()=>apiFetch(`${getAPI()}/api/servers/${encodeURIComponent(serverId)}/outgoing-webhooks/${encodeURIComponent(row._id)}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:!row.enabled})}),t('ui_webhook_update_failed', 'Webhook güncellenemedi.'));if(ok){notice=t("ui_webhook_guncellendi", "Webhook güncellendi.");await load(true);}}
@@ -128,6 +146,7 @@
       <div class="form row"><select bind:value={ruleType} aria-label={t('automation_rule_kind')}>{#each RULE_TYPES as entry}<option value={entry[0]}>{entry[1]}</option>{/each}</select>{#if ruleType==='blocked_words'}<input bind:value={blockedWords} aria-label={t('ui_yasakli_kelimeler')} placeholder={t('attr_kelime1_kelime2_8b5396b', "kelime1, kelime2")} />{/if}<button disabled={Boolean(busy)} onclick={()=>void createAutomod()}>{t('markup_kural_ekle_8ece5a0', "Kural ekle")}</button></div>
       <div class="list">{#each automod as rule (rule._id)}<div class="item"><span><strong>{RULE_TYPES.find(x=>x[0]===rule.type)?.[1]??rule.type}</strong><small>{rule.enabled===false?t("ui_kapali"):t("ui_acik")}</small></span><span class="actions"><button disabled={Boolean(busy)} onclick={()=>void toggleAutomod(rule)}>{rule.enabled===false?t('automation_turn_on'):t('automation_turn_off')}</button><button class="danger" disabled={Boolean(busy)} onclick={()=>void deleteAutomod(rule)}>{t('delete')}</button></span>{#if rule.type === 'link_filter'}<div class="link-exemptions"><small>{t('automation_link_exemption_label', 'Allow links for these installed integrations:')}</small>{#each integrations as integration (integration.principal)}<label><input type="checkbox" checked={currentLinkExemptions(rule).includes(integration.principal)} disabled={Boolean(busy)} onchange={(event)=>void setLinkExemption(rule, integration.principal, (event.currentTarget as HTMLInputElement).checked)}/>{integration.name} ({integration.principal.split(':')[0]})</label>{:else}<small>{t('automation_link_exemption_empty', 'No installed bots or webhooks.')}</small>{/each}</div>{/if}</div>{:else}<p class="state">{t("automation_no_automod")}</p>{/each}</div>
     {/if}</article>
+    {#if gates.length}<article><h3>{t('gate_title')}</h3><div class="list">{#each gates as gate (`${gate.botId}:${gate.kind}:${gate.name}`)}{@const needs=[gate.asks,gate.rule].filter(x=>x!==null)}<div class="item"><span><strong>{gate.kind==='slash'?'/':''}{gate.name} · {gate.botName}</strong><small>{needs.length?t('gate_needs',undefined,{what:needs.map(called).join(', ')}):t('gate_open')}</small>{#if gate.suggested}<small class="error">{t('gate_warn',undefined,{what:called(gate.suggested)})}</small>{/if}</span><span class="form"><select value={gate.rule??''} disabled={Boolean(busy)} aria-label={`${gate.name}: ${t('gate_choose')}`} onchange={(event)=>void setGate(gate,event.currentTarget)}><option value="">{t('gate_none')}</option>{#each Object.entries(GATES) as [value,label]}<option {value}>{label}</option>{/each}</select></span></div>{/each}</div></article>{/if}
     <article><h3>{t('markup_reaction_roles_c21aed8', "Reaction Roles")}</h3>{#if !canRoles}<p class="state">{t('markup_manage_roles_yetkisi_gerekli_d364770', "MANAGE_ROLES yetkisi gerekli.")}</p>{:else}
       <div class="form grid"><select bind:value={rrChannel} aria-label={t('channel')}>{#each channels as ch}<option value={ch._id}>#{ch.name??ch._id}</option>{/each}</select><input bind:value={rrMessage} aria-label={t('attr_mesaj_id_4396bb1', "Mesaj ID")} placeholder={t('attr_mesaj_id_4396bb1', "Mesaj ID")}/><input bind:value={rrEmoji} maxlength={MAX_EMOJI} aria-label={t('srv_tab_emoji')} placeholder={t('srv_tab_emoji')}/><select bind:value={rrRole} aria-label={t('markup_rol_a73f134')}>{#each roles as role}<option value={role._id}>{role.name??role._id}</option>{/each}</select><button disabled={Boolean(busy)||!roles.length} onclick={()=>void createReaction()}>{t('markup_kural_ekle_8ece5a0', "Kural ekle")}</button><label class="check"><input type="checkbox" bind:checked={rrExclusive}/>{t('rr_exclusive')}</label></div><p class="state">{roles.length ? t('rr_exclusive_about') : t('rr_no_roles')}</p>
       <div class="list">{#each reaction as row (row._id)}<div class="item"><span><strong>{row.emoji??'?'}</strong><small>{t("ui_message_to_role", undefined, { message: row.messageId ?? '', role: roles.find(r=>r._id===row.roleId)?.name ?? row.roleId ?? '' })}</small>{#each ruleNotes(row) as note (note)}<small>{note}</small>{/each}<label class="check"><input type="checkbox" checked={row.exclusive === true} disabled={Boolean(busy)} onchange={(event)=>void setExclusive(row, (event.currentTarget as HTMLInputElement).checked)}/>{t('rr_exclusive')}</label></span><button class="danger" disabled={Boolean(busy)} onclick={()=>void deleteReaction(row)}>{t('delete')}</button></div>{:else}<p class="state">{t("automation_no_reaction_role")}</p>{/each}</div>
