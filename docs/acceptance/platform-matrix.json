@@ -1,0 +1,1811 @@
+{
+ "about": "Cross-platform acceptance (directive 45). Each cell says what was shown on that platform and by what. automated: a test that runs the capability on that platform in CI. partial: some of it. builds: only built, which never counts as working (rule 35). physical: needs a real device or a person (rule 36). gap: could be automated and is not yet. Checked by scripts/acceptance/platform-matrix.mjs.",
+ "platforms": [
+  "windows",
+  "linux-x11",
+  "linux-wayland",
+  "macos",
+  "android",
+  "ios",
+  "chromium",
+  "firefox",
+  "webkit",
+  "arm64",
+  "x86-64"
+ ],
+ "evidence": {
+  "win_native": {
+   "workflow": "desktop-native-gates.yml",
+   "kind": "runs",
+   "platforms": [
+    "windows",
+    "x86-64"
+   ],
+   "tests": [
+    "electron/scripts/ci-windows-first-run.mjs"
+   ],
+   "what": "Packaged Bridge.exe starts and renders its first page on a Windows runner",
+   "jobs": [
+    "windows"
+   ]
+  },
+  "win_package": {
+   "workflow": "desktop-native-gates.yml",
+   "kind": "builds",
+   "platforms": [
+    "windows",
+    "x86-64",
+    "arm64"
+   ],
+   "tests": [],
+   "what": "Unsigned NSIS installer built and its contents asserted; not installed",
+   "jobs": [
+    "windows"
+   ]
+  },
+  "mac_native": {
+   "workflow": "desktop-native-gates.yml",
+   "kind": "runs",
+   "platforms": [
+    "macos",
+    "x86-64"
+   ],
+   "tests": [
+    "electron/scripts/ci-macos-first-run.mjs"
+   ],
+   "what": "Packaged x64 app starts and renders on macos-15",
+   "jobs": [
+    "macos"
+   ]
+  },
+  "mac_package": {
+   "workflow": "desktop-native-gates.yml",
+   "kind": "builds",
+   "platforms": [
+    "macos",
+    "x86-64",
+    "arm64"
+   ],
+   "tests": [],
+   "what": "Unsigned DMG and ZIP for x64 and arm64 built and asserted; not installed from the DMG",
+   "jobs": [
+    "macos"
+   ]
+  },
+  "linux_x11": {
+   "workflow": "desktop-native-gates.yml",
+   "kind": "runs",
+   "platforms": [
+    "linux-x11",
+    "x86-64"
+   ],
+   "tests": [
+    "electron/scripts/ci-linux-window-smoke.sh"
+   ],
+   "what": "Installed DEB opens a real X11 window with the OS sandbox",
+   "jobs": [
+    "linux"
+   ]
+  },
+  "linux_wayland": {
+   "workflow": "desktop-native-gates.yml",
+   "kind": "runs",
+   "platforms": [
+    "linux-wayland",
+    "x86-64"
+   ],
+   "tests": [
+    "electron/scripts/ci-linux-wayland-smoke.sh",
+    "electron/scripts/ci-linux-wayland-protocol.sh"
+   ],
+   "what": "Installed app maps a native Wayland surface in nested Weston",
+   "jobs": [
+    "linux"
+   ]
+  },
+  "linux_install": {
+   "workflow": "desktop-native-gates.yml",
+   "kind": "runs",
+   "platforms": [
+    "linux-x11",
+    "linux-wayland",
+    "x86-64"
+   ],
+   "tests": [
+    "electron/scripts/ci-linux-window-smoke.sh"
+   ],
+   "what": "The built DEB is installed with the system package manager and started",
+   "jobs": [
+    "linux"
+   ]
+  },
+  "electron_contracts": {
+   "workflow": "desktop-native-gates.yml",
+   "kind": "runs",
+   "platforms": [
+    "windows",
+    "macos",
+    "linux-x11",
+    "linux-wayland",
+    "x86-64"
+   ],
+   "tests": [
+    "electron/tests/updater-install.test.ts",
+    "electron/tests/updatePolicy.test.ts"
+   ],
+   "what": "Updater and update policy contracts on each desktop runner, with the network mocked",
+   "jobs": [
+    "windows",
+    "macos",
+    "linux"
+   ]
+  },
+  "gpui_linux": {
+   "workflow": "rust-gpui.yml",
+   "kind": "runs",
+   "platforms": [
+    "linux-wayland",
+    "x86-64"
+   ],
+   "tests": [
+    "prototypes/gpui-client"
+   ],
+   "what": "Native client and 3D renderers tested with a software Vulkan driver; input injected in a Wayland session",
+   "jobs": [
+    "rust"
+   ]
+  },
+  "rust_core": {
+   "workflow": "rust-gpui.yml",
+   "kind": "runs",
+   "platforms": [
+    "linux-x11",
+    "linux-wayland",
+    "x86-64"
+   ],
+   "tests": [
+    "rust/bridge-core"
+   ],
+   "what": "Shared core tests, including MLS end-to-end encryption, on Linux x86-64",
+   "jobs": [
+    "rust"
+   ]
+  },
+  "game_input_win": {
+   "workflow": "rust-gpui.yml",
+   "kind": "runs",
+   "platforms": [
+    "windows",
+    "x86-64"
+   ],
+   "tests": [
+    "prototypes/gpui-arcade"
+   ],
+   "what": "Game input injected into real windows on Windows",
+   "jobs": [
+    "windows-game-input"
+   ]
+  },
+  "game_input_mac": {
+   "workflow": "rust-gpui.yml",
+   "kind": "runs",
+   "platforms": [
+    "macos",
+    "arm64"
+   ],
+   "tests": [
+    "prototypes/gpui-arcade"
+   ],
+   "what": "Game input on a macOS (Apple silicon) runner",
+   "jobs": [
+    "macos-game-input"
+   ]
+  },
+  "game_wasm": {
+   "workflow": "rust-gpui.yml",
+   "kind": "runs",
+   "platforms": [
+    "chromium",
+    "x86-64"
+   ],
+   "tests": [
+    "prototypes/gpui-arcade"
+   ],
+   "what": "Game core built to WebAssembly and compared bit for bit with the TypeScript rules",
+   "jobs": [
+    "game-core-wasm"
+   ]
+  },
+  "android_core": {
+   "workflow": "native-mobile.yml",
+   "kind": "runs",
+   "platforms": [
+    "android",
+    "x86-64"
+   ],
+   "tests": [
+    "native-mobile/android/core/src/test/kotlin/com/bridge/mobile/SessionTest.kt",
+    "rust/bridge-mobile/tests/live_server.rs"
+   ],
+   "what": "Shared phone core and Kotlin session against a real server: sign-in, second step, offline sending",
+   "jobs": [
+    "android"
+   ]
+  },
+  "android_apk": {
+   "workflow": "native-mobile.yml",
+   "kind": "builds",
+   "platforms": [
+    "android",
+    "arm64",
+    "x86-64"
+   ],
+   "tests": [],
+   "what": "Debug APK with the core for all four ABIs, unit tests and lint",
+   "jobs": [
+    "android"
+   ]
+  },
+  "android_emulator": {
+   "workflow": "mobile-android.yml",
+   "kind": "runs",
+   "platforms": [
+    "android",
+    "x86-64"
+   ],
+   "tests": [
+    "e2e/android/android-journeys.mjs"
+   ],
+   "what": "APK installed on an API 34 emulator: lifecycle, sign-in, network changes, deep links, permission sheets",
+   "jobs": [
+    "emulator"
+   ]
+  },
+  "ios_core": {
+   "workflow": "native-mobile.yml",
+   "kind": "runs",
+   "platforms": [
+    "ios",
+    "arm64"
+   ],
+   "tests": [
+    "native-mobile/ios/BridgeTests/SessionTests.swift"
+   ],
+   "what": "Swift session tests on an Apple silicon simulator against a real server, Keychain included",
+   "jobs": [
+    "ios"
+   ]
+  },
+  "ios_sim": {
+   "workflow": "mobile-ios.yml",
+   "kind": "runs",
+   "platforms": [
+    "ios",
+    "arm64"
+   ],
+   "tests": [
+    "e2e/ios/expiry-journey.mjs",
+    "e2e/ios/key-vault.test.swift"
+   ],
+   "what": "App installed on the simulator: real WKWebView, XCUITest journeys, CryptoKit and Keychain regressions",
+   "jobs": [
+    "simulator"
+   ]
+  },
+  "web_chromium": {
+   "workflow": "quality-gate.yml",
+   "kind": "runs",
+   "platforms": [
+    "chromium",
+    "x86-64"
+   ],
+   "tests": [
+    "e2e/tests/messaging.spec.ts",
+    "e2e/tests/keyboard-journeys.spec.ts",
+    "e2e/tests/offline-queue.spec.ts",
+    "e2e/tests/p7-offline-reload.spec.ts"
+   ],
+   "what": "Full Chromium suite (nightly and on demand; not on every pull request)",
+   "jobs": [
+    "e2e-full"
+   ]
+  },
+  "web_security": {
+   "workflow": "quality-gate.yml",
+   "kind": "runs",
+   "platforms": [
+    "chromium",
+    "x86-64"
+   ],
+   "tests": [
+    "e2e/tests/attachments.spec.ts",
+    "e2e/tests/file-security.spec.ts"
+   ],
+   "what": "Chromium security and upload suites on every pull request",
+   "jobs": [
+    "e2e-security"
+   ]
+  },
+  "web_push": {
+   "workflow": "quality-gate.yml",
+   "kind": "runs",
+   "platforms": [
+    "chromium",
+    "x86-64"
+   ],
+   "tests": [
+    "e2e/tests/web-push.spec.ts"
+   ],
+   "what": "Web push subscription and delivery in Chromium",
+   "jobs": [
+    "e2e-full"
+   ]
+  },
+  "web_media": {
+   "workflow": "quality-gate.yml",
+   "kind": "runs",
+   "platforms": [
+    "chromium",
+    "x86-64"
+   ],
+   "tests": [
+    "e2e/tests/voice-media.spec.ts",
+    "e2e/tests/dm-call.spec.ts"
+   ],
+   "what": "Voice and video with fake capture devices, Chromium only",
+   "jobs": [
+    "e2e-full"
+   ]
+  },
+  "web_a11y": {
+   "workflow": "quality-gate.yml",
+   "kind": "runs",
+   "platforms": [
+    "chromium",
+    "x86-64"
+   ],
+   "tests": [
+    "e2e/tests/a11y.flows.spec.ts",
+    "e2e/tests/a11y-keyboard-journeys.spec.ts"
+   ],
+   "what": "axe-core on real flows and keyboard-only journeys",
+   "jobs": [
+    "e2e-full"
+   ]
+  },
+  "web_mobile": {
+   "workflow": "quality-gate.yml",
+   "kind": "runs",
+   "platforms": [
+    "chromium",
+    "x86-64"
+   ],
+   "tests": [
+    "e2e/tests/mobile.spec.ts"
+   ],
+   "what": "Mobile viewport with touch emulation",
+   "jobs": [
+    "e2e-full"
+   ]
+  },
+  "web_firefox": {
+   "workflow": "quality-gate.yml",
+   "kind": "runs",
+   "platforms": [
+    "firefox",
+    "x86-64"
+   ],
+   "tests": [
+    "e2e/tests/cross-browser-core.spec.ts",
+    "e2e/tests/cross-browser-journeys.spec.ts",
+    "e2e/tests/cross-browser-product.spec.ts"
+   ],
+   "what": "Scoped cross-browser suites in Firefox",
+   "jobs": [
+    "e2e-full"
+   ]
+  },
+  "web_webkit": {
+   "workflow": "quality-gate.yml",
+   "kind": "runs",
+   "platforms": [
+    "webkit",
+    "x86-64"
+   ],
+   "tests": [
+    "e2e/tests/cross-browser-core.spec.ts",
+    "e2e/tests/cross-browser-journeys.spec.ts",
+    "e2e/tests/cross-browser-product.spec.ts"
+   ],
+   "what": "Scoped cross-browser suites in Playwright WebKit (not Safari)",
+   "jobs": [
+    "e2e-full"
+   ]
+  },
+  "web_packages": {
+   "workflow": "quality-gate.yml",
+   "kind": "runs",
+   "platforms": [
+    "chromium",
+    "firefox",
+    "webkit",
+    "x86-64"
+   ],
+   "tests": [
+    "e2e/tests/cross-browser-packages.spec.ts"
+   ],
+   "what": "Game packages agreed to and taken back in all three engines",
+   "jobs": [
+    "e2e-full"
+   ]
+  }
+ },
+ "capabilities": {
+  "startup": {
+   "windows": {
+    "state": "automated",
+    "evidence": [
+     "win_native"
+    ]
+   },
+   "linux-x11": {
+    "state": "automated",
+    "evidence": [
+     "linux_x11"
+    ]
+   },
+   "linux-wayland": {
+    "state": "automated",
+    "evidence": [
+     "linux_wayland"
+    ]
+   },
+   "macos": {
+    "state": "automated",
+    "evidence": [
+     "mac_native"
+    ]
+   },
+   "android": {
+    "state": "automated",
+    "evidence": [
+     "android_emulator"
+    ]
+   },
+   "ios": {
+    "state": "automated",
+    "evidence": [
+     "ios_sim"
+    ]
+   },
+   "chromium": {
+    "state": "automated",
+    "evidence": [
+     "web_chromium"
+    ]
+   },
+   "firefox": {
+    "state": "automated",
+    "evidence": [
+     "web_firefox"
+    ]
+   },
+   "webkit": {
+    "state": "automated",
+    "evidence": [
+     "web_webkit"
+    ]
+   },
+   "arm64": {
+    "state": "partial",
+    "evidence": [
+     "ios_sim"
+    ],
+    "note": "iOS simulator and macOS runner only; the arm64 Windows, Linux and macOS desktop builds are not started."
+   },
+   "x86-64": {
+    "state": "automated",
+    "evidence": [
+     "win_native",
+     "linux_x11"
+    ]
+   }
+  },
+  "rendering": {
+   "windows": {
+    "state": "automated",
+    "evidence": [
+     "win_native"
+    ]
+   },
+   "linux-x11": {
+    "state": "automated",
+    "evidence": [
+     "linux_x11"
+    ]
+   },
+   "linux-wayland": {
+    "state": "automated",
+    "evidence": [
+     "linux_wayland",
+     "gpui_linux"
+    ]
+   },
+   "macos": {
+    "state": "automated",
+    "evidence": [
+     "mac_native"
+    ]
+   },
+   "android": {
+    "state": "automated",
+    "evidence": [
+     "android_emulator"
+    ]
+   },
+   "ios": {
+    "state": "automated",
+    "evidence": [
+     "ios_sim"
+    ]
+   },
+   "chromium": {
+    "state": "automated",
+    "evidence": [
+     "web_chromium"
+    ]
+   },
+   "firefox": {
+    "state": "automated",
+    "evidence": [
+     "web_firefox"
+    ]
+   },
+   "webkit": {
+    "state": "automated",
+    "evidence": [
+     "web_webkit"
+    ]
+   },
+   "arm64": {
+    "state": "automated",
+    "evidence": [
+     "ios_sim"
+    ]
+   },
+   "x86-64": {
+    "state": "automated",
+    "evidence": [
+     "linux_x11",
+     "gpui_linux"
+    ]
+   }
+  },
+  "gpu_acceleration": {
+   "windows": {
+    "state": "physical",
+    "evidence": [],
+    "note": "CI renders with software (SwiftShader, a software Vulkan driver); a real GPU is needed."
+   },
+   "linux-x11": {
+    "state": "physical",
+    "evidence": [],
+    "note": "CI renders with software (SwiftShader, a software Vulkan driver); a real GPU is needed."
+   },
+   "linux-wayland": {
+    "state": "physical",
+    "evidence": [],
+    "note": "CI renders with software (SwiftShader, a software Vulkan driver); a real GPU is needed."
+   },
+   "macos": {
+    "state": "physical",
+    "evidence": [],
+    "note": "CI renders with software (SwiftShader, a software Vulkan driver); a real GPU is needed."
+   },
+   "android": {
+    "state": "physical",
+    "evidence": [],
+    "note": "CI renders with software (SwiftShader, a software Vulkan driver); a real GPU is needed."
+   },
+   "ios": {
+    "state": "physical",
+    "evidence": [],
+    "note": "CI renders with software (SwiftShader, a software Vulkan driver); a real GPU is needed."
+   },
+   "chromium": {
+    "state": "physical",
+    "evidence": [],
+    "note": "CI renders with software (SwiftShader, a software Vulkan driver); a real GPU is needed."
+   },
+   "firefox": {
+    "state": "physical",
+    "evidence": [],
+    "note": "CI renders with software (SwiftShader, a software Vulkan driver); a real GPU is needed."
+   },
+   "webkit": {
+    "state": "physical",
+    "evidence": [],
+    "note": "CI renders with software (SwiftShader, a software Vulkan driver); a real GPU is needed."
+   },
+   "arm64": {
+    "state": "physical",
+    "evidence": [],
+    "note": "CI renders with software (SwiftShader, a software Vulkan driver); a real GPU is needed."
+   },
+   "x86-64": {
+    "state": "physical",
+    "evidence": [],
+    "note": "CI renders with software (SwiftShader, a software Vulkan driver); a real GPU is needed."
+   }
+  },
+  "refresh_rates": {
+   "windows": {
+    "state": "physical",
+    "evidence": [],
+    "note": "High and variable refresh rates need a real display."
+   },
+   "linux-x11": {
+    "state": "physical",
+    "evidence": [],
+    "note": "High and variable refresh rates need a real display."
+   },
+   "linux-wayland": {
+    "state": "physical",
+    "evidence": [],
+    "note": "High and variable refresh rates need a real display."
+   },
+   "macos": {
+    "state": "physical",
+    "evidence": [],
+    "note": "High and variable refresh rates need a real display."
+   },
+   "android": {
+    "state": "physical",
+    "evidence": [],
+    "note": "High and variable refresh rates need a real display."
+   },
+   "ios": {
+    "state": "physical",
+    "evidence": [],
+    "note": "High and variable refresh rates need a real display."
+   },
+   "chromium": {
+    "state": "physical",
+    "evidence": [],
+    "note": "High and variable refresh rates need a real display."
+   },
+   "firefox": {
+    "state": "physical",
+    "evidence": [],
+    "note": "High and variable refresh rates need a real display."
+   },
+   "webkit": {
+    "state": "physical",
+    "evidence": [],
+    "note": "High and variable refresh rates need a real display."
+   },
+   "arm64": {
+    "state": "physical",
+    "evidence": [],
+    "note": "High and variable refresh rates need a real display."
+   },
+   "x86-64": {
+    "state": "physical",
+    "evidence": [],
+    "note": "High and variable refresh rates need a real display."
+   }
+  },
+  "multi_monitor": {
+   "windows": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "linux-x11": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "linux-wayland": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "macos": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "android": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "Phones show one screen."
+   },
+   "ios": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "Phones show one screen."
+   },
+   "chromium": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "Follows the operating system."
+   },
+   "firefox": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "Follows the operating system."
+   },
+   "webkit": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "Follows the operating system."
+   },
+   "arm64": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "x86-64": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   }
+  },
+  "keyboard_mouse": {
+   "windows": {
+    "state": "automated",
+    "evidence": [
+     "game_input_win"
+    ]
+   },
+   "linux-x11": {
+    "state": "gap",
+    "evidence": [],
+    "note": "No input is injected under X11 in CI."
+   },
+   "linux-wayland": {
+    "state": "automated",
+    "evidence": [
+     "gpui_linux"
+    ]
+   },
+   "macos": {
+    "state": "automated",
+    "evidence": [
+     "game_input_mac"
+    ]
+   },
+   "android": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Hardware keyboards and mice on phones need a device."
+   },
+   "ios": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Hardware keyboards and mice on iPad need a device."
+   },
+   "chromium": {
+    "state": "automated",
+    "evidence": [
+     "web_chromium"
+    ]
+   },
+   "firefox": {
+    "state": "automated",
+    "evidence": [
+     "web_firefox"
+    ]
+   },
+   "webkit": {
+    "state": "automated",
+    "evidence": [
+     "web_webkit"
+    ]
+   },
+   "arm64": {
+    "state": "automated",
+    "evidence": [
+     "game_input_mac"
+    ]
+   },
+   "x86-64": {
+    "state": "automated",
+    "evidence": [
+     "web_chromium",
+     "game_input_win"
+    ]
+   }
+  },
+  "touch": {
+   "windows": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "linux-x11": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "linux-wayland": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "macos": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "Macs have no touch screen."
+   },
+   "android": {
+    "state": "automated",
+    "evidence": [
+     "android_emulator"
+    ]
+   },
+   "ios": {
+    "state": "automated",
+    "evidence": [
+     "ios_sim"
+    ]
+   },
+   "chromium": {
+    "state": "automated",
+    "evidence": [
+     "web_mobile"
+    ]
+   },
+   "firefox": {
+    "state": "gap",
+    "evidence": [],
+    "note": "Touch is emulated in Chromium only."
+   },
+   "webkit": {
+    "state": "gap",
+    "evidence": [],
+    "note": "Touch is emulated in Chromium only."
+   },
+   "arm64": {
+    "state": "automated",
+    "evidence": [
+     "ios_sim"
+    ]
+   },
+   "x86-64": {
+    "state": "automated",
+    "evidence": [
+     "android_emulator"
+    ]
+   }
+  },
+  "accessibility": {
+   "windows": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Screen readers (Narrator, NVDA) need a person."
+   },
+   "linux-x11": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Orca needs a person."
+   },
+   "linux-wayland": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Orca needs a person."
+   },
+   "macos": {
+    "state": "physical",
+    "evidence": [],
+    "note": "VoiceOver needs a person."
+   },
+   "android": {
+    "state": "physical",
+    "evidence": [],
+    "note": "TalkBack needs a person."
+   },
+   "ios": {
+    "state": "physical",
+    "evidence": [],
+    "note": "VoiceOver needs a person."
+   },
+   "chromium": {
+    "state": "automated",
+    "evidence": [
+     "web_a11y"
+    ]
+   },
+   "firefox": {
+    "state": "gap",
+    "evidence": [],
+    "note": "axe runs in Chromium only."
+   },
+   "webkit": {
+    "state": "gap",
+    "evidence": [],
+    "note": "axe runs in Chromium only."
+   },
+   "arm64": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "Follows the platform."
+   },
+   "x86-64": {
+    "state": "automated",
+    "evidence": [
+     "web_a11y"
+    ]
+   }
+  },
+  "os_key_stores": {
+   "windows": {
+    "state": "gap",
+    "evidence": [],
+    "note": "rust/win-cred-local has no test in CI."
+   },
+   "linux-x11": {
+    "state": "gap",
+    "evidence": [],
+    "note": "No Secret Service test in CI."
+   },
+   "linux-wayland": {
+    "state": "gap",
+    "evidence": [],
+    "note": "No Secret Service test in CI."
+   },
+   "macos": {
+    "state": "gap",
+    "evidence": [],
+    "note": "No macOS Keychain test in CI."
+   },
+   "android": {
+    "state": "gap",
+    "evidence": [],
+    "note": "No Android Keystore test located."
+   },
+   "ios": {
+    "state": "automated",
+    "evidence": [
+     "ios_sim",
+     "ios_core"
+    ]
+   },
+   "chromium": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "The web has no OS key store; keys stay in the browser."
+   },
+   "firefox": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "The web has no OS key store."
+   },
+   "webkit": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "The web has no OS key store."
+   },
+   "arm64": {
+    "state": "automated",
+    "evidence": [
+     "ios_sim"
+    ]
+   },
+   "x86-64": {
+    "state": "gap",
+    "evidence": [],
+    "note": "No desktop key store test."
+   }
+  },
+  "notifications": {
+   "windows": {
+    "state": "physical",
+    "evidence": [],
+    "note": "System notifications need a desktop session."
+   },
+   "linux-x11": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "linux-wayland": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "macos": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "android": {
+    "state": "physical",
+    "evidence": [],
+    "note": "FCM delivery needs a device."
+   },
+   "ios": {
+    "state": "physical",
+    "evidence": [],
+    "note": "APNs delivery needs a device."
+   },
+   "chromium": {
+    "state": "automated",
+    "evidence": [
+     "web_push"
+    ]
+   },
+   "firefox": {
+    "state": "gap",
+    "evidence": [],
+    "note": "Push tested in Chromium only."
+   },
+   "webkit": {
+    "state": "gap",
+    "evidence": [],
+    "note": "Push tested in Chromium only."
+   },
+   "arm64": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "x86-64": {
+    "state": "automated",
+    "evidence": [
+     "web_push"
+    ]
+   }
+  },
+  "messaging": {
+   "windows": {
+    "state": "gap",
+    "evidence": [],
+    "note": "The desktop shell loads the web UI, which is tested in browsers; messaging is not driven inside the shell."
+   },
+   "linux-x11": {
+    "state": "gap",
+    "evidence": [],
+    "note": "Not driven inside the desktop shell."
+   },
+   "linux-wayland": {
+    "state": "partial",
+    "evidence": [
+     "gpui_linux"
+    ],
+    "note": "The native client is tested against the core; not end to end."
+   },
+   "macos": {
+    "state": "gap",
+    "evidence": [],
+    "note": "Not driven inside the desktop shell."
+   },
+   "android": {
+    "state": "automated",
+    "evidence": [
+     "android_core"
+    ]
+   },
+   "ios": {
+    "state": "automated",
+    "evidence": [
+     "ios_core"
+    ]
+   },
+   "chromium": {
+    "state": "automated",
+    "evidence": [
+     "web_chromium"
+    ]
+   },
+   "firefox": {
+    "state": "automated",
+    "evidence": [
+     "web_firefox"
+    ]
+   },
+   "webkit": {
+    "state": "automated",
+    "evidence": [
+     "web_webkit"
+    ]
+   },
+   "arm64": {
+    "state": "automated",
+    "evidence": [
+     "ios_core"
+    ]
+   },
+   "x86-64": {
+    "state": "automated",
+    "evidence": [
+     "web_chromium",
+     "android_core"
+    ]
+   }
+  },
+  "e2ee": {
+   "windows": {
+    "state": "gap",
+    "evidence": [],
+    "note": "MLS core not tested on Windows."
+   },
+   "linux-x11": {
+    "state": "automated",
+    "evidence": [
+     "rust_core"
+    ]
+   },
+   "linux-wayland": {
+    "state": "automated",
+    "evidence": [
+     "rust_core"
+    ]
+   },
+   "macos": {
+    "state": "gap",
+    "evidence": [],
+    "note": "MLS core not tested on macOS."
+   },
+   "android": {
+    "state": "gap",
+    "evidence": [],
+    "note": "Encrypted conversations are desktop only for now."
+   },
+   "ios": {
+    "state": "gap",
+    "evidence": [],
+    "note": "Encrypted conversations are desktop only for now."
+   },
+   "chromium": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "The web cannot read encrypted conversations yet."
+   },
+   "firefox": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "The web cannot read encrypted conversations yet."
+   },
+   "webkit": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "The web cannot read encrypted conversations yet."
+   },
+   "arm64": {
+    "state": "gap",
+    "evidence": [],
+    "note": "MLS core not tested on arm64."
+   },
+   "x86-64": {
+    "state": "automated",
+    "evidence": [
+     "rust_core"
+    ]
+   }
+  },
+  "voice": {
+   "windows": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Real microphones and speakers."
+   },
+   "linux-x11": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Real microphones and speakers."
+   },
+   "linux-wayland": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Real microphones and speakers."
+   },
+   "macos": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Real microphones and speakers."
+   },
+   "android": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Real microphones and speakers."
+   },
+   "ios": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Real microphones and speakers."
+   },
+   "chromium": {
+    "state": "automated",
+    "evidence": [
+     "web_media"
+    ]
+   },
+   "firefox": {
+    "state": "gap",
+    "evidence": [],
+    "note": "Media tested in Chromium only."
+   },
+   "webkit": {
+    "state": "gap",
+    "evidence": [],
+    "note": "Media tested in Chromium only."
+   },
+   "arm64": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "x86-64": {
+    "state": "automated",
+    "evidence": [
+     "web_media"
+    ]
+   }
+  },
+  "video": {
+   "windows": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Real cameras."
+   },
+   "linux-x11": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Real cameras."
+   },
+   "linux-wayland": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Real cameras."
+   },
+   "macos": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Real cameras."
+   },
+   "android": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Real cameras."
+   },
+   "ios": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Real cameras."
+   },
+   "chromium": {
+    "state": "automated",
+    "evidence": [
+     "web_media"
+    ]
+   },
+   "firefox": {
+    "state": "gap",
+    "evidence": [],
+    "note": "Media tested in Chromium only."
+   },
+   "webkit": {
+    "state": "gap",
+    "evidence": [],
+    "note": "Media tested in Chromium only."
+   },
+   "arm64": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "x86-64": {
+    "state": "automated",
+    "evidence": [
+     "web_media"
+    ]
+   }
+  },
+  "screen_sharing": {
+   "windows": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Screen capture permission and real displays."
+   },
+   "linux-x11": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "linux-wayland": {
+    "state": "physical",
+    "evidence": [],
+    "note": "PipeWire portal needs a desktop session."
+   },
+   "macos": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Screen Recording permission needs a person."
+   },
+   "android": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "ios": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "chromium": {
+    "state": "gap",
+    "evidence": [],
+    "note": "No screen sharing test."
+   },
+   "firefox": {
+    "state": "gap",
+    "evidence": [],
+    "note": "No screen sharing test."
+   },
+   "webkit": {
+    "state": "gap",
+    "evidence": [],
+    "note": "No screen sharing test."
+   },
+   "arm64": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "x86-64": {
+    "state": "gap",
+    "evidence": [],
+    "note": "No screen sharing test."
+   }
+  },
+  "games": {
+   "windows": {
+    "state": "automated",
+    "evidence": [
+     "game_input_win"
+    ]
+   },
+   "linux-x11": {
+    "state": "gap",
+    "evidence": [],
+    "note": "Games are not driven under X11."
+   },
+   "linux-wayland": {
+    "state": "automated",
+    "evidence": [
+     "gpui_linux"
+    ]
+   },
+   "macos": {
+    "state": "automated",
+    "evidence": [
+     "game_input_mac"
+    ]
+   },
+   "android": {
+    "state": "gap",
+    "evidence": [],
+    "note": "No game test on Android."
+   },
+   "ios": {
+    "state": "gap",
+    "evidence": [],
+    "note": "No game test on iOS."
+   },
+   "chromium": {
+    "state": "partial",
+    "evidence": [
+     "web_packages",
+     "game_wasm"
+    ],
+    "note": "Game packages are installed and removed; play is not driven."
+   },
+   "firefox": {
+    "state": "partial",
+    "evidence": [
+     "web_packages"
+    ],
+    "note": "Game packages are installed and removed; play is not driven."
+   },
+   "webkit": {
+    "state": "partial",
+    "evidence": [
+     "web_packages"
+    ],
+    "note": "Game packages are installed and removed; play is not driven."
+   },
+   "arm64": {
+    "state": "automated",
+    "evidence": [
+     "game_input_mac"
+    ]
+   },
+   "x86-64": {
+    "state": "automated",
+    "evidence": [
+     "game_wasm",
+     "game_input_win"
+    ]
+   }
+  },
+  "file_transfers": {
+   "windows": {
+    "state": "gap",
+    "evidence": [],
+    "note": "Not driven inside the desktop shell."
+   },
+   "linux-x11": {
+    "state": "gap",
+    "evidence": [],
+    "note": "Not driven inside the desktop shell."
+   },
+   "linux-wayland": {
+    "state": "gap",
+    "evidence": [],
+    "note": "Not driven inside the desktop shell."
+   },
+   "macos": {
+    "state": "gap",
+    "evidence": [],
+    "note": "Not driven inside the desktop shell."
+   },
+   "android": {
+    "state": "gap",
+    "evidence": [],
+    "note": "No upload test on Android."
+   },
+   "ios": {
+    "state": "gap",
+    "evidence": [],
+    "note": "No upload test on iOS."
+   },
+   "chromium": {
+    "state": "automated",
+    "evidence": [
+     "web_security"
+    ]
+   },
+   "firefox": {
+    "state": "gap",
+    "evidence": [],
+    "note": "Uploads tested in Chromium only."
+   },
+   "webkit": {
+    "state": "gap",
+    "evidence": [],
+    "note": "Uploads tested in Chromium only."
+   },
+   "arm64": {
+    "state": "gap",
+    "evidence": [],
+    "note": "No upload test on arm64."
+   },
+   "x86-64": {
+    "state": "automated",
+    "evidence": [
+     "web_security"
+    ]
+   }
+  },
+  "recovery": {
+   "windows": {
+    "state": "gap",
+    "evidence": [],
+    "note": "Crash and reconnect not driven in the shell."
+   },
+   "linux-x11": {
+    "state": "gap",
+    "evidence": [],
+    "note": "Crash and reconnect not driven in the shell."
+   },
+   "linux-wayland": {
+    "state": "gap",
+    "evidence": [],
+    "note": "Crash and reconnect not driven in the shell."
+   },
+   "macos": {
+    "state": "gap",
+    "evidence": [],
+    "note": "Crash and reconnect not driven in the shell."
+   },
+   "android": {
+    "state": "automated",
+    "evidence": [
+     "android_emulator",
+     "android_core"
+    ]
+   },
+   "ios": {
+    "state": "partial",
+    "evidence": [
+     "ios_core"
+    ],
+    "note": "Session restore tested; network loss is not."
+   },
+   "chromium": {
+    "state": "automated",
+    "evidence": [
+     "web_chromium"
+    ]
+   },
+   "firefox": {
+    "state": "automated",
+    "evidence": [
+     "web_firefox"
+    ]
+   },
+   "webkit": {
+    "state": "gap",
+    "evidence": [],
+    "note": "Reload persistence is checked in Firefox and Chromium."
+   },
+   "arm64": {
+    "state": "partial",
+    "evidence": [
+     "ios_core"
+    ],
+    "note": "Session restore on the iOS simulator."
+   },
+   "x86-64": {
+    "state": "automated",
+    "evidence": [
+     "web_chromium",
+     "android_emulator"
+    ]
+   }
+  },
+  "installers": {
+   "windows": {
+    "state": "builds",
+    "evidence": [
+     "win_package"
+    ],
+    "note": "Built and asserted, not installed in CI."
+   },
+   "linux-x11": {
+    "state": "automated",
+    "evidence": [
+     "linux_install"
+    ]
+   },
+   "linux-wayland": {
+    "state": "automated",
+    "evidence": [
+     "linux_install"
+    ]
+   },
+   "macos": {
+    "state": "builds",
+    "evidence": [
+     "mac_package"
+    ],
+    "note": "Built and asserted, not installed from the DMG."
+   },
+   "android": {
+    "state": "automated",
+    "evidence": [
+     "android_emulator"
+    ]
+   },
+   "ios": {
+    "state": "automated",
+    "evidence": [
+     "ios_sim"
+    ]
+   },
+   "chromium": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "No installer."
+   },
+   "firefox": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "No installer."
+   },
+   "webkit": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "No installer."
+   },
+   "arm64": {
+    "state": "builds",
+    "evidence": [
+     "win_package",
+     "mac_package",
+     "android_apk"
+    ],
+    "note": "arm64 packages built, not installed."
+   },
+   "x86-64": {
+    "state": "automated",
+    "evidence": [
+     "linux_install"
+    ]
+   }
+  },
+  "updates": {
+   "windows": {
+    "state": "partial",
+    "evidence": [
+     "electron_contracts"
+    ],
+    "note": "Policy and install step tested with the network mocked; a real update needs a signed feed (owner)."
+   },
+   "linux-x11": {
+    "state": "partial",
+    "evidence": [
+     "electron_contracts"
+    ],
+    "note": "Contracts only; a real update needs a published feed."
+   },
+   "linux-wayland": {
+    "state": "partial",
+    "evidence": [
+     "electron_contracts"
+    ],
+    "note": "Contracts only."
+   },
+   "macos": {
+    "state": "partial",
+    "evidence": [
+     "electron_contracts"
+    ],
+    "note": "Contracts only; needs a notarized feed (owner)."
+   },
+   "android": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "Updates come from the store."
+   },
+   "ios": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "Updates come from the store."
+   },
+   "chromium": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "A web page updates on reload."
+   },
+   "firefox": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "A web page updates on reload."
+   },
+   "webkit": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "A web page updates on reload."
+   },
+   "arm64": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "x86-64": {
+    "state": "partial",
+    "evidence": [
+     "electron_contracts"
+    ],
+    "note": "Contracts only."
+   }
+  },
+  "battery": {
+   "windows": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Laptop on battery."
+   },
+   "linux-x11": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Laptop on battery."
+   },
+   "linux-wayland": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Laptop on battery."
+   },
+   "macos": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Laptop on battery."
+   },
+   "android": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Phone on battery."
+   },
+   "ios": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Phone on battery."
+   },
+   "chromium": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "Measured on the device."
+   },
+   "firefox": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "Measured on the device."
+   },
+   "webkit": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "Measured on the device."
+   },
+   "arm64": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "x86-64": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   }
+  },
+  "thermal": {
+   "windows": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "linux-x11": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "linux-wayland": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "macos": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "android": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "ios": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "chromium": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "Measured on the device."
+   },
+   "firefox": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "Measured on the device."
+   },
+   "webkit": {
+    "state": "n/a",
+    "evidence": [],
+    "note": "Measured on the device."
+   },
+   "arm64": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   },
+   "x86-64": {
+    "state": "physical",
+    "evidence": [],
+    "note": "Needs the real device."
+   }
+  }
+ }
+}

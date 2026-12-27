@@ -178,7 +178,7 @@ of NATIVE-PARITY.md is met and real devices have been accepted. Identifier until
 ### What is left
 
 The register counts it: `node scripts/requirements-register.js`. On this push: 2065 unchecked, 116 not there, 269 partial, 40 blocked, 3 waiting for the owner. "Unchecked" means that nobody
-compared it with the code, not that it is missing; rows up to D10-44 have been compared. Next in order: D10-45.
+compared it with the code, not that it is missing; rows up to D10-45 have been compared. Next in order: D10-46.
 
 - **D10-43 (feedback and measurements):** one redactor (`server/lib/redact.ts`) now covers client error reports and
   in-app feedback (`/api/feedback`, migration 125, `feedback.read` for support, card in Settings → Privacy with the
@@ -190,6 +190,10 @@ compared it with the code, not that it is missing; rows up to D10-44 have been c
   feedback (migration 126), a Help page in Settings, `/.well-known/security.txt`, `scripts/selfhost/bridgectl.sh`
   for upgrade, repair and uninstall, and `docs/AUDIT-PREPARATION.md`. Signed installers wait on the owner's
   certificates.
+- **D10-45 (cross-platform acceptance):** `docs/acceptance/platform-matrix.json` says, for 22 capabilities on 11
+  platforms, what was shown and by which CI job; `scripts/acceptance/platform-matrix.mjs` fails a cell that rests
+  only on a build and keeps `PLATFORM-MATRIX.md` current. 84 cells need real devices or people, 46 could be
+  automated next (listed in the table).
 Waiting for the owner: closing MEDIA-11, switching on the world and Controller Pass, the larger caption model, payments, `'wasm-unsafe-eval'`, encrypted private channels, read
 receipts (M9), a second host (N7), YouTube frames.
 
