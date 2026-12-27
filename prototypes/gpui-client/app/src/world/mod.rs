@@ -57,6 +57,8 @@ pub enum WorldCommand {
     },
     /// Enters the game behind a portal, or comes back to it.
     Portal(&'static str),
+    /// Looks on at the game behind a portal without playing.
+    Watch(&'static str),
     GameStart,
     GameInput {
         sequence: u64,
@@ -87,6 +89,7 @@ impl WorldCommand {
                 json!({ "userId": user_id, "reason": reason.key() }),
             ),
             Self::Portal(game) => ("world:portal", json!({ "game": game })),
+            Self::Watch(game) => ("world:game-watch", json!({ "game": game })),
             Self::GameStart => ("world:game-start", json!({})),
             Self::GameInput { sequence, intent } => (
                 "world:game-input",
@@ -181,6 +184,10 @@ pub enum WorldNotice {
     /// The game has started, or every seat is taken.
     GameFull,
     GameFailed,
+    /// There is no match to look on at.
+    NobodyPlays,
+    /// Everybody left the match that was watched.
+    WatchEnded,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -503,7 +510,11 @@ impl WorldUi {
             WorldEvent::GameClosed { game, reason } => {
                 if self.game.as_ref().is_some_and(|g| g.state.info.id == game) {
                     self.game = None;
-                    self.notice = (reason == "error").then_some(WorldNotice::GameFailed);
+                    self.notice = match reason.as_str() {
+                        "error" => Some(WorldNotice::GameFailed),
+                        "ended" => Some(WorldNotice::WatchEnded),
+                        _ => None,
+                    };
                 }
             }
         }
@@ -558,6 +569,12 @@ impl WorldUi {
             "portal" => {
                 self.notice = Some(match code {
                     "MATCH_FULL" | "MATCH_IN_PROGRESS" => WorldNotice::GameFull,
+                    _ => WorldNotice::GameFailed,
+                });
+            }
+            "game-watch" => {
+                self.notice = Some(match code {
+                    "NOBODY_PLAYS" => WorldNotice::NobodyPlays,
                     _ => WorldNotice::GameFailed,
                 });
             }

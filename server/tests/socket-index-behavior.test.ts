@@ -149,6 +149,7 @@ interface FakeSocket {
   _bridgeMarkAuthenticated?: jest.Mock;
   _bridgeReleaseConnectionLimit?: jest.Mock;
   join: jest.Mock;
+  setMaxListeners: jest.Mock;
   emit: jest.Mock;
   on: jest.Mock;
   disconnect: jest.Mock;
@@ -166,6 +167,7 @@ function makeSocket(): FakeSocket {
     _bridgeMarkAuthenticated: jest.fn().mockResolvedValue(true),
     _bridgeReleaseConnectionLimit: jest.fn().mockResolvedValue(undefined),
     join: jest.fn(),
+    setMaxListeners: jest.fn(),
     emit: jest.fn(),
     on: jest.fn((event: string, fn: Function) => { handlers.set(event, fn); }),
     disconnect: jest.fn(),

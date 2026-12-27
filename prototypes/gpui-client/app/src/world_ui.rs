@@ -62,6 +62,8 @@ pub enum Act {
     Hide(String),
     /// The same as its key on the picture of a game.
     Press(Press),
+    /// The picture of a game that is watched goes with the next player.
+    Follow,
 }
 
 /// One button. `slot` names its focus handle and accessibility node.
@@ -139,12 +141,28 @@ pub fn items(l: Locale, state: &AppState) -> Vec<Item> {
             let start = Act::Send(WorldCommand::GameStart);
             add(GAME + 3, tx(label), start, Tone::Plain);
         }
-        let leave = Act::Send(WorldCommand::GameLeave);
-        add(GAME + 4, tx(Msg::WorldGameLeave), leave, Tone::Plain);
+        if game.can_follow() {
+            add(GAME, tx(Msg::WorldFollowNext), Act::Follow, Tone::Plain);
+        }
+        if game.can_join() {
+            let play = Act::Send(WorldCommand::Portal(game.state.info.id));
+            add(GAME + 3, tx(Msg::WorldPlayAlong), play, Tone::Plain);
+        }
+        let leave = if game.state.watching {
+            Msg::WorldWatchStop
+        } else {
+            Msg::WorldGameLeave
+        };
+        let out = Act::Send(WorldCommand::GameLeave);
+        add(GAME + 4, tx(leave), out, Tone::Plain);
     } else if let Some(info) = world.portal() {
         let label = i18n::textf(l, Msg::WorldPlay, &[("game", info.title)]);
         let play = Act::Send(WorldCommand::Portal(info.id));
         add(GAME, label, play, Tone::Plain);
+        if info.watchable() {
+            let watch = Act::Send(WorldCommand::Watch(info.id));
+            add(GAME + 1, tx(Msg::WorldWatch), watch, Tone::Plain);
+        }
     }
 
     let sitting = world.own().is_some_and(|me| me.emote == Emote::Sit);
@@ -299,6 +317,8 @@ pub fn lines(l: Locale, state: &AppState) -> Vec<String> {
             WorldNotice::ReportFailed => Msg::WorldErrReport,
             WorldNotice::GameFull => Msg::WorldErrGameFull,
             WorldNotice::GameFailed => Msg::WorldErrGame,
+            WorldNotice::NobodyPlays => Msg::WorldNobodyPlays,
+            WorldNotice::WatchEnded => Msg::WorldWatchEnded,
         }));
     }
     lines
@@ -373,6 +393,12 @@ pub fn results(l: Locale, open: Option<&crate::world::Results>) -> Vec<String> {
 fn game_lines(l: Locale, game: &GameUi) -> Vec<String> {
     let (state, info) = (&game.state, game.state.info);
     let mut lines = vec![info.title.to_owned()];
+    if state.watching {
+        lines.push(i18n::text(l, Msg::WorldWatching).into());
+    } else if state.watchers > 0 {
+        let n = state.watchers.to_string();
+        lines.push(i18n::textf(l, Msg::WorldWatchers, &[("n", &n)]));
+    }
     if state.phase == Phase::Playing {
         return lines;
     }
@@ -410,6 +436,13 @@ pub fn hud(l: Locale, state: &AppState) -> Vec<String> {
 
 pub fn walk_label(l: Locale, state: &AppState, focused: bool) -> String {
     let game = state.world.as_ref().and_then(|w| w.game.as_ref());
+    if let Some(game) = game.filter(|g| g.state.watching) {
+        // No key does anything here.
+        return match game.follows() {
+            Some(name) => i18n::textf(l, Msg::WorldFollows, &[("name", name)]),
+            None => i18n::text(l, Msg::WorldWatching).into(),
+        };
+    }
     let keys = match game.map(|g| g.state.info.control) {
         None if focused => Msg::WorldWalkActive,
         None => return i18n::text(l, Msg::WorldWalkStart).into(),
@@ -521,6 +554,12 @@ impl ClientView {
             Act::Press(press) => {
                 if let Some(game) = self.state.world.as_mut().and_then(|w| w.game.as_mut()) {
                     game.press(press);
+                }
+                vec![]
+            }
+            Act::Follow => {
+                if let Some(game) = self.state.world.as_mut().and_then(|w| w.game.as_mut()) {
+                    game.follow_next();
                 }
                 vec![]
             }
@@ -667,9 +706,7 @@ impl ClientView {
     /// A press on the gamepad.
     pub fn tap(&mut self, tap: Tap, cx: &mut Context<Self>) {
         let game = self.state.world.as_mut().and_then(|w| w.game.as_mut());
-        let playing = game
-            .as_ref()
-            .is_some_and(|g| g.state.phase == Phase::Playing);
+        let playing = game.as_ref().is_some_and(|g| g.plays());
         let slots = match tap {
             Tap::Game(press) if playing => {
                 if let Some(game) = game {

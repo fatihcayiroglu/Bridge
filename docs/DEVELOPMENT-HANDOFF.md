@@ -45,7 +45,9 @@ All of it needs `SOCIAL_WORLD_ENABLED=true`, which stays off until the owner acc
 - Found on the way: the task that looks for players was not waited for at the end of a session, so the connection was now and then not closed cleanly (two live tests failed in about one of three runs; eight runs in a row pass since).
 - A map of the world: a click, or a button for each district and game, and the avatar walks there around the props (`world::route`). The live tests of the games walk this way.
 - Gamepads (`world/pad.rs`, `gilrs`): read only while the world is open, used only while the window is in front, never kept or sent. Building on Linux needs `libudev-dev`. Nobody has tried it with a real gamepad.
-- Open in the world and the games: choosing what each button does, coming only to watch, voice by distance in the world, rooms people furnish, a match that outlives its node. The register has them.
+- Watching a match (`world:game-watch`): from the portal, without a seat; the players see how many look on. The picture goes with one player after the other. A game that is `secret` (hide-and-seek) cannot be watched.
+- `aa600e1d`, **defect in the browser**: the Enter that chooses a word in Japanese, Korean or Chinese sent the half message. `composition-guard.ts` stops every key that belongs to the choice, for the whole page.
+- Open in the world and the games: choosing what each button does, voice by distance in the world, rooms people furnish, a match that outlives its node. The register has them.
 
 ## Batch of 2026-12-27, sixth (Apple M2): the Appearance settings (directives 43, 44)
 

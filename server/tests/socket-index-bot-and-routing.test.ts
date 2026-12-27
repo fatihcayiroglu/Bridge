@@ -124,6 +124,7 @@ function makeSocket(over: Record<string, any> = {}) {
     _bridgeMarkAuthenticated: jest.fn().mockResolvedValue(true),
     _bridgeReleaseConnectionLimit: jest.fn().mockResolvedValue(undefined),
     join: jest.fn(),
+    setMaxListeners: jest.fn(),
     emit: jest.fn(),
     on: jest.fn((event: string, fn: Function) => { handlers.set(event, fn); }),
     disconnect: jest.fn(),

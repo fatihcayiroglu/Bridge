@@ -210,5 +210,5 @@ export function poolScene(v: PoolView): Scene {
   const cue = v.balls.find(b => b.n === 0);
   const g = v.groups[v.viewer];
   return { prims, focus: cue ? { x: cue.x, y: 0, z: cue.z } : { x: 10, y: 0, z: 5 }, zoom: 15,
-    hud: [`Shooter: ${v.shooter}${v.shooter === v.viewer ? ' (you)' : ''}`, `Your group: ${g ?? 'open table'}`, v.ballInHand && v.shooter === v.viewer ? 'Ball in hand: click the cloth to place, then shoot' : v.event] };
+    hud: [`Shooter: ${v.shooter}${v.shooter === v.viewer ? ' (you)' : ''}`, v.players.includes(v.viewer) ? `Your group: ${g ?? 'open table'}` : 'Spectating', v.ballInHand && v.shooter === v.viewer ? 'Ball in hand: click the cloth to place, then shoot' : v.event] };
 }

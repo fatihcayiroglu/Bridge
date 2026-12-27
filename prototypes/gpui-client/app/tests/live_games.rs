@@ -192,6 +192,38 @@ impl Keys {
     }
 }
 
+/// The last client walks to a running match, sees what the players see, and is seen to look on.
+fn look_on<const N: usize>(lab: &mut Lab<N>, id: &'static str) {
+    let portal = PORTALS.iter().find(|p| p.game == id).unwrap();
+    let (last, players) = (N - 1, N - 1);
+    let before = game(&lab.clients[0]).unwrap().state.players.clone();
+    let door = at(portal.x, portal.z);
+    let world = lab.clients[last].state.world.as_mut().unwrap();
+    world.walk_to(door);
+    lab.wait_for("at the portal", 60, |c| {
+        let world = c[last].state.world.as_ref();
+        world.and_then(|w| w.portal()).map(|info| info.id) == Some(id)
+    });
+    lab.clients[last].act(WorldCommand::Watch(id));
+    lab.wait("the picture is there, and the players know", |c| {
+        let seen = game(&c[last]).is_some_and(|g| g.state.watching && g.state.view.is_some());
+        let told = |c: &Client| game(c).is_some_and(|g| g.state.watchers == 1);
+        seen && c[..players].iter().all(told)
+    });
+    lab.wait("the same scene as for a player", |c| {
+        let scene = |c: &Client| game(c).map(|g| g.state.view.as_ref().unwrap().scene().prims);
+        scene(&c[last]) == scene(&c[0])
+    });
+    let seated = |c: &Client| game(c).unwrap().state.players.clone();
+    assert_eq!(seated(&lab.clients[0]), before, "no seat was taken");
+    // Another try to act in the round is refused by the server.
+    lab.clients[last].act(WorldCommand::GameStart);
+    lab.wait("whoever watches does not start anything", |c| {
+        game(&c[last]).is_none()
+    });
+    println!("GAME_PASS looking on at {id}");
+}
+
 fn world<const N: usize>() -> Lab<N> {
     let mut lab = voice_room(direct);
     enter(&mut lab);
@@ -584,7 +616,7 @@ fn view_reach(ui: &GameUi) -> Option<Target> {
 fn balls_and_blocks() {
     let mut lab = world::<3>();
 
-    // Two play at pool, the third one stays in the world.
+    // Two play at pool, the third one looks on.
     let mut shots = 0;
     play(
         &mut lab,
@@ -621,6 +653,7 @@ fn balls_and_blocks() {
             still(&c[0]).is_some() && still(&c[0]) == still(&c[1])
         },
     );
+    look_on(&mut lab, "eight-ball-pool");
     leave(&mut lab);
 
     let mut keys = Keys::default();

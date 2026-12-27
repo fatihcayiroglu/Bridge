@@ -152,5 +152,5 @@ export function escapeScene(v: EscapeView): Scene {
   const left = Math.max(0, v.limit - v.time);
   return { prims, focus, zoom: 12,
     hud: [`Time left ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}${v.cooldown > 0 ? ` · keypad locked ${v.cooldown.toFixed(1)} s` : ''}`,
-      v.clues.length ? `Your clues: ${v.clues.join(' | ')}` : 'Examine notes and the painting (action / E)', v.event] };
+      !v.players.some(p => p.id === v.viewer) ? 'Spectating' : v.clues.length ? `Your clues: ${v.clues.join(' | ')}` : 'Examine notes and the painting (action / E)', v.event] };
 }

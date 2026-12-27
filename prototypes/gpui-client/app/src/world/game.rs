@@ -59,6 +59,10 @@ pub struct GameState {
     pub players: Vec<Player>,
     pub view: Option<View>,
     pub result: Option<GameResult>,
+    /// This person does not play; they look on.
+    pub watching: bool,
+    /// How many look on.
+    pub watchers: u64,
 }
 
 fn text(v: &Value, key: &str) -> Option<String> {
@@ -110,6 +114,9 @@ impl GameState {
             players: players.iter().map(player).collect::<Option<_>>()?,
             view,
             result,
+            // An older server knows nobody who only watches.
+            watching: v.get("watching").and_then(Value::as_bool) == Some(true),
+            watchers: v.get("watchers").and_then(Value::as_u64).unwrap_or(0),
         })
     }
 
@@ -224,6 +231,8 @@ pub struct GameUi {
     told: Option<Intent>,
     last_send: f64,
     sequence: u64,
+    /// Whom the picture goes with, for somebody who watches.
+    follows: Option<String>,
 }
 
 /// A scene and where the names in it belong.
@@ -265,8 +274,10 @@ const STILL: Intent = Intent::Stick {
 
 impl GameUi {
     pub fn new(state: GameState, now: f64) -> Self {
+        let follows = followed(&state, None);
         Self {
-            to: state.view.as_ref().map(Picture::new),
+            to: shown(&state, follows.as_deref()),
+            follows,
             from: None,
             since: now,
             now,
@@ -290,7 +301,8 @@ impl GameUi {
             self.digits.clear();
         }
         self.from = self.picture();
-        self.to = state.view.as_ref().map(Picture::new);
+        self.follows = followed(&state, self.follows.take());
+        self.to = shown(&state, self.follows.as_deref());
         self.since = self.now;
         self.state = state;
     }
@@ -307,9 +319,47 @@ impl GameUi {
             && connected >= self.state.info.min_players
     }
 
+    /// The round this person plays in, not one they watch.
+    pub fn plays(&self) -> bool {
+        self.state.phase == Phase::Playing && !self.state.watching
+    }
+
     fn playing(&self) -> Option<&View> {
-        let view = self.state.view.as_ref();
-        view.filter(|_| self.state.phase == Phase::Playing)
+        self.state.view.as_ref().filter(|_| self.plays())
+    }
+
+    /// The name of whom the picture goes with.
+    pub fn follows(&self) -> Option<&str> {
+        self.follows.as_deref().map(|id| self.state.name(id))
+    }
+
+    /// The picture goes with the next player.
+    pub fn follow_next(&mut self) {
+        let Some(view) = &self.state.view else { return };
+        let heads = view.heads();
+        let at = heads
+            .iter()
+            .position(|(id, _)| Some(*id) == self.follows.as_deref());
+        if let Some((id, _)) = heads.get(at.map_or(0, |at| (at + 1) % heads.len())) {
+            self.follows = Some((*id).to_owned());
+            // At once, not after a flight over the whole field.
+            self.from = None;
+            self.to = shown(&self.state, self.follows.as_deref());
+        }
+    }
+
+    /// Whether there is somebody else to follow.
+    pub fn can_follow(&self) -> bool {
+        let heads = self.state.view.as_ref().map(|v| v.heads().len());
+        self.state.watching && heads.is_some_and(|n| n > 1)
+    }
+
+    /// Whether somebody who watches could sit down now.
+    pub fn can_join(&self) -> bool {
+        let GameState { info, players, .. } = &self.state;
+        self.state.watching
+            && self.state.phase != Phase::Playing
+            && players.len() < info.max_players
     }
 
     /// Whether [`Press::Main`] shoots now; also when the aim is shown.
@@ -457,6 +507,22 @@ impl GameUi {
         let named = |ids: &str| self.state.with_names(ids);
         lines.map(|line| hud_line(l, &line, &named)).collect()
     }
+}
+
+/// Whom somebody who watches follows: whom they chose, as long as they are there, else the first one.
+fn followed(state: &GameState, chosen: Option<String>) -> Option<String> {
+    let heads = state.view.as_ref().filter(|_| state.watching)?.heads();
+    let there = |id: &String| heads.iter().any(|(head, _)| head == id);
+    let first = || heads.first().map(|(id, _)| (*id).to_owned());
+    chosen.filter(there).or_else(first)
+}
+
+fn shown(state: &GameState, follows: Option<&str>) -> Option<Picture> {
+    let view = state.view.as_ref()?;
+    Some(match follows {
+        Some(player) => Picture::new(&view.seen_by(player)),
+        None => Picture::new(view),
+    })
 }
 
 /// Before the first round: an empty floor.

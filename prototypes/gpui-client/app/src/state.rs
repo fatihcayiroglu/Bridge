@@ -3804,7 +3804,12 @@ impl AppState {
                     if let (Some(world), Some(voice)) = (&self.world, &self.voice) {
                         self.world_return = Some(WorldReturn {
                             channel_id: voice.channel_id.clone(),
-                            game: world.game.as_ref().map(|game| game.state.info.id),
+                            // Only a seat waits. Who watched stands in the world again.
+                            game: world
+                                .game
+                                .as_ref()
+                                .filter(|game| !game.state.watching)
+                                .map(|game| game.state.info.id),
                         });
                     }
                     self.clear_talk_keys();

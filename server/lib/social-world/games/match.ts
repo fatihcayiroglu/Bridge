@@ -38,6 +38,8 @@ export interface GameModule<S, I> {
   /** Player removed permanently (left or disconnect grace expired). */
   remove(state: S, player: string): void;
   result(state: S): GameResult;
+  /** What one player does not know of another decides this game: a view for somebody who only watches would give it away. */
+  readonly secret?: true;
   /** Per-viewer view. Must omit anything the viewer is not entitled to see. */
   view(state: S, viewer: string): unknown;
 }
@@ -269,6 +271,11 @@ export class GameMatch<S, I> {
       view: this.isMember(viewer) && this.state ? this.module.view(this.state, viewer) : null,
       result: this.finalResult,
     };
+  }
+
+  /** The same for somebody who only watches: what no player has to themselves. */
+  watched(): ReturnType<GameMatch<S, I>['publicState']> {
+    return { ...this.publicState(''), view: this.state && !this.module.secret ? this.module.view(this.state, '') : null };
   }
 
   snapshot(viewer: string): unknown {

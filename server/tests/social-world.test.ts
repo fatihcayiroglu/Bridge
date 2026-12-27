@@ -617,6 +617,101 @@ describe('games behind the portals', () => {
     expect(fine.players[1]!.last('game')).toMatchObject({ phase: 'playing' });
   });
 
+  it('can be watched without a seat: watching changes nothing in the round, and the players know of it', async () => {
+    const { channelId, enter, players: [alice, bob] } = await table(GOLF, 'alice', 'bob');
+    await alice!.send('game-start');
+    const eve = await enter('eve');
+    await eve.send('game-watch', { game: GOLF });
+    expect(eve.code()).toBe('TOO_FAR');
+    await stand(channelId, 'eve', GOLF);
+    await eve.send('portal', { game: GOLF });
+    expect(eve.code()).toBe('MATCH_IN_PROGRESS');
+    await eve.send('game-watch', { game: GOLF });
+    expect(eve.last('game')).toMatchObject({ phase: 'playing', you: 'eve', watching: true, watchers: 1, view: { viewer: '' } });
+    expect((eve.last('game')!.players as Payload[]).map(p => p.id)).toEqual(['alice', 'bob']);
+    expect(bob!.last('game')).toMatchObject({ watching: false, watchers: 1, view: { viewer: 'bob' } });
+    for (const [op, body] of [['game-input', { sequence: 1, input: { kind: 'shot', angle: 0, power: 1 } }], ['game-start', {}]] as const) {
+      await eve.send(op, body);
+      expect(eve.code()).toBe('NOT_IN_GAME');
+    }
+    await alice!.send('game-watch', { game: GOLF });
+    expect(alice!.code()).toBe('PLAYING');
+    await eve.send('game-leave');
+    expect(eve.last('game-closed')).toMatchObject({ game: GOLF, reason: 'left' });
+    const seen = eve.received.length;
+    run(500);
+    expect(eve.received).toHaveLength(seen);
+    expect(bob!.last('game')).toMatchObject({ phase: 'playing', watchers: 0 });
+  });
+
+  it('whoever watches may sit down once there is room; whoever plays elsewhere leaves that match to watch', async () => {
+    const { channelId, enter, players: [alice, bob] } = await table('eight-ball-pool', 'alice', 'bob');
+    const eve = await enter('eve');
+    await stand(channelId, 'eve', GOLF);
+    await eve.send('portal', { game: GOLF });
+    await stand(channelId, 'eve', 'eight-ball-pool');
+    await eve.send('game-watch', { game: 'eight-ball-pool' });
+    expect(eve.last('game-closed')).toMatchObject({ game: GOLF, reason: 'left' });
+    expect(openTables()).toBe(1);
+    await eve.send('portal', { game: 'eight-ball-pool' });
+    expect(eve.code()).toBe('MATCH_FULL');
+    run(200);
+    expect(alice!.last('game')).toMatchObject({ watchers: 1 });
+    await bob!.send('game-leave');
+    await eve.send('portal', { game: 'eight-ball-pool' });
+    expect(eve.last('game')).toMatchObject({ watching: false, watchers: 0, you: 'eve' });
+    expect((alice!.last('game')!.players as Payload[]).map(p => p.id)).toEqual(['alice', 'eve']);
+  });
+
+  it('watching ends with the world, with the connection and with the match', async () => {
+    const { channelId, enter, players: [alice, bob] } = await table(GOLF, 'alice', 'bob');
+    const watching = async (user: string, socketId?: string) => {
+      const s = await enter(user, socketId);
+      await stand(channelId, user, GOLF);
+      await s.send('game-watch', { game: GOLF });
+      return s;
+    };
+    const [carol, dave, eve] = [await watching('carol'), await watching('dave'), await watching('eve')];
+    const count = () => { run(100); return alice!.last('game')!.watchers; };
+    expect(count()).toBe(3);
+    // Taken out of the world, by whatever path.
+    await detachActivitiesForVoiceChannel(carol, channelId, 'test');
+    expect(count()).toBe(2);
+    expect(carol.last('game-closed')).toMatchObject({ reason: 'left' });
+    // A second device takes over; the first one going away ends nothing.
+    const second = await watching('dave', 's-two');
+    await dave.send('disconnect');
+    expect(count()).toBe(2);
+    await second.send('disconnect');
+    expect(count()).toBe(1);
+    await alice!.send('game-leave');
+    await bob!.send('game-leave');
+    expect(eve.last('game-closed')).toMatchObject({ reason: 'ended' });
+    await eve.send('game-watch', { game: GOLF });
+    expect(eve.code()).toBe('NOBODY_PLAYS');
+    await cache.setAuthoritative(`socialworld:game:${channelId}:${GOLF}`, 'another-node', 30);
+    await eve.send('game-watch', { game: GOLF });
+    expect(eve.code()).toBe('OTHER_NODE');
+  });
+
+  it('gives nothing away: hide and seek cannot be watched, and the clues of the escape room are not sent', async () => {
+    const hiding = await table('hide-and-seek', 'alice', 'bob', 'carol');
+    const eve = await hiding.enter('eve');
+    await stand(hiding.channelId, 'eve', 'hide-and-seek');
+    await eve.send('game-watch', { game: 'hide-and-seek' });
+    expect(eve.code()).toBe('SECRET');
+    expect(eve.last('game')).toBeUndefined();
+
+    const room = await table('escape-room', 'dave', 'frank');
+    await room.players[0]!.send('game-start');
+    const gina = await room.enter('gina');
+    await stand(room.channelId, 'gina', 'escape-room');
+    await gina.send('game-watch', { game: 'escape-room' });
+    run(1_000);
+    expect(gina.last('game')).toMatchObject({ watching: true, view: { clues: [] } });
+    for (const game of [undefined, 'chess']) { await gina.send('game-watch', { game }); expect(gina.code()).toBe('INVALID'); }
+  });
+
   it.each(GAME_MODULES.map(m => m.id))('%s runs for a minute and sends every player a view of their own', async game => {
     const { players } = await table(game, ...['alice', 'bob', 'carol'].slice(0, game === 'hide-and-seek' ? 3 : 2));
     await players[0]!.send('game-start');

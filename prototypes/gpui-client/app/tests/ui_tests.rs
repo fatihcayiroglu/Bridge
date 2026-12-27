@@ -2334,6 +2334,8 @@ mod world {
                 players: vec![],
                 view: None,
                 result: None,
+                watching: false,
+                watchers: 0,
             }))
         };
         let here = || WorldEvent::State {
@@ -2583,6 +2585,8 @@ mod world {
                 players: vec![player("me", "Ben"), player("bob", "Barış")],
                 view: golf.map(|g| View::Golf(g.view("me"))),
                 result,
+                watching: false,
+                watchers: 2,
             }))
         };
         h.world(state(Phase::Lobby, None, None));
@@ -2635,7 +2639,9 @@ mod world {
         };
         h.world(state(Phase::Finished, Some(&golf), Some(result)));
         assert!(
-            h.labels().iter().any(|(_, l)| l.contains("Kazanan: Barış")),
+            h.labels()
+                .iter()
+                .any(|(_, l)| l.contains("Kazanan: Barış") && l.contains("2 kişi izliyor")),
             "{:?}",
             h.labels()
         );
@@ -2647,6 +2653,82 @@ mod world {
             reason: "left".into(),
         });
         assert!(h.has("Mini Golf 3D oyna") && h.has("Dans et"));
+    }
+
+    #[gpui::test]
+    fn a_match_can_be_watched_from_its_portal(cx: &mut TestAppContext) {
+        use bridge_game_core::games::Game;
+        use bridge_gpui_client::world::game::{GameState, Phase, Player, Press};
+        use bridge_gpui_client::world::pad::Tap;
+        let mut h = setup(cx);
+        h.enter(false);
+        let stand = |h: &mut Harness, revision, game: &str| {
+            let portal = bridge_game_core::world::PORTALS
+                .iter()
+                .find(|p| p.game == game);
+            let mut there = avatar("me", 0.0);
+            there.at = Vec2::new(portal.unwrap().x, portal.unwrap().z);
+            h.world(WorldEvent::Avatar {
+                revision,
+                avatar: there,
+            });
+        };
+        stand(&mut h, 2, "hide-and-seek");
+        assert!(!h.has("İzle"), "it would give the hiding places away");
+        stand(&mut h, 3, "parkour-party");
+        h.click("İzle");
+        assert_eq!(h.world_sent(), [WorldCommand::Watch("parkour-party")]);
+        let says = |h: &mut Harness, what: &str| h.labels().iter().any(|(_, l)| l.contains(what));
+        h.world(WorldEvent::Refused {
+            op: "game-watch".into(),
+            code: "NOBODY_PLAYS".into(),
+            at: None,
+        });
+        assert!(says(&mut h, "Burada şu anda kimse oynamıyor"));
+
+        let player = |id: &str, name: &str| Player {
+            id: id.into(),
+            name: name.into(),
+            connected: true,
+        };
+        let game = Game::new("parkour-party", &["ada", "bob"], 1).unwrap();
+        let state = |phase| {
+            WorldEvent::Game(Box::new(GameState {
+                info: game.info(),
+                phase,
+                round: 1,
+                host: Some("ada".into()),
+                you: "me".into(),
+                players: vec![player("ada", "Ada"), player("bob", "Barış")],
+                view: Some(game.view("")),
+                result: None,
+                watching: true,
+                watchers: 1,
+            }))
+        };
+        h.world(state(Phase::Playing));
+        assert!(says(&mut h, "İzliyorsun") && says(&mut h, "Görüntü Ada ile gidiyor"));
+        assert!(!says(&mut h, "Burada şu anda") && !h.has("Oyuna katıl"));
+        h.click("Sonraki oyuncuyu izle");
+        assert!(says(&mut h, "Görüntü Barış ile gidiyor"));
+        // The gamepad reaches the same buttons, and nothing in the round.
+        h.view
+            .update(h.cx, |v, cx| v.tap(Tap::Game(Press::Main), cx));
+        h.cx.run_until_parked();
+        assert!(says(&mut h, "Görüntü Ada ile gidiyor"));
+        h.wait(300);
+        assert_eq!(h.world_sent(), []);
+
+        h.world(state(Phase::Finished));
+        h.click("Oyuna katıl");
+        assert_eq!(h.world_sent(), [WorldCommand::Portal("parkour-party")]);
+        h.click("İzlemeyi bırak");
+        assert_eq!(h.world_sent(), [WorldCommand::GameLeave]);
+        h.world(WorldEvent::GameClosed {
+            game: "parkour-party".into(),
+            reason: "ended".into(),
+        });
+        assert!(says(&mut h, "herkes ayrıldı") && h.has("İzle"));
     }
 }
 

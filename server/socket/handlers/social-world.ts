@@ -11,6 +11,7 @@
 //     The account keeps its look, so every device of a person shows the same avatar;
 //   · a silent client (crash, lost node) is dropped after LEASE_MS;
 //   · a portal opens one of the ten games, run by the server (lib/social-world/game-host.ts);
+//     whoever stands there may also only watch;
 //   · whoever looks for somebody to play with is brought together with other members (lib/social-world/matchmaking.ts);
 //   · moderators can remove a member from the world for REMOVED_MS; members can report one another, which lands in
 //     the server's audit log.
@@ -26,7 +27,7 @@ import { cache } from '../../lib/redisAdapter';
 import logger from '../../lib/logger';
 import { PERMS, canActOn, hasAnyPermission, hasPermission, resolvePermissions } from '../../lib/permissions';
 import { isWalkableWorldSegment, isWorldPosition, nearbyWorldPortal, type WorldPoint } from '../../lib/social-world/world-map';
-import { GameRefusal, disconnectGame, enterGame, holdsSeat, isGame, leaveGame, onTournamentMoved, playGame, startGame, tournamentsChanged } from '../../lib/social-world/game-host';
+import { GameRefusal, disconnectGame, enterGame, holdsSeat, isGame, leaveGame, onTournamentMoved, playGame, startGame, tournamentsChanged, watchGame } from '../../lib/social-world/game-host';
 import { broughtHere, invite, seek, stopSeeking } from '../../lib/social-world/matchmaking';
 import { parseAppearance, parseEmote, type Appearance, type Emote } from '../../lib/social-world/avatar';
 
@@ -244,15 +245,23 @@ export function registerSocialWorldHandlers(
     });
   });
 
-  onWorld('world:portal', async (channelId, { game }) => {
-    if (!isGame(game)) return refuse(channelId, 'portal', 'INVALID');
+  /** Whether this person may go to the game now: from its portal, or because they belong there. */
+  const reaches = async (channelId: string, op: string, game: string): Promise<boolean> => {
     let near = false;
     const brought = await broughtHere(channelId, game, me);
-    await withMine(channelId, 'portal', (_world, mine) => {
+    await withMine(channelId, op, (_world, mine) => {
       near = nearbyWorldPortal(mine, game) !== null || holdsSeat(channelId, game, me) || brought;
-      if (!near) refuse(channelId, 'portal', 'TOO_FAR');
+      if (!near) refuse(channelId, op, 'TOO_FAR');
     });
-    if (near) await enterGame(channelId, room(channelId), game, { id: me, name }, socket);
+    return near;
+  };
+  onWorld('world:portal', async (channelId, { game }) => {
+    if (!isGame(game)) return refuse(channelId, 'portal', 'INVALID');
+    if (await reaches(channelId, 'portal', game)) await enterGame(channelId, room(channelId), game, { id: me, name }, socket);
+  });
+  onWorld('world:game-watch', async (channelId, { game }) => {
+    if (!isGame(game)) return refuse(channelId, 'game-watch', 'INVALID');
+    if (await reaches(channelId, 'game-watch', game)) await watchGame(channelId, room(channelId), game, me, socket);
   });
   onWorld('world:game-start', async channelId => startGame(channelId, me, socket));
   onWorld('world:game-input', async (channelId, { sequence, input }) => playGame(channelId, me, socket, sequence, input));

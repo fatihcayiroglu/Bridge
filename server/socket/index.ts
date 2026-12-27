@@ -247,6 +247,9 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
   });
 
   io.on('connection', async (socket) => {
+    // One 'disconnect' listener per feature module (11 with the social world on), not a leak.
+    // The warning stays useful: it comes when anything adds them again and again.
+    socket.setMaxListeners(20);
     // Bot sockets are deliberately command/interaction-scoped. They join only
     // their private bot room; they are NOT subscribed to every server/channel
     // room, which would leak private-channel traffic to server-wide bots.
