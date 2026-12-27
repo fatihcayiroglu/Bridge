@@ -1210,6 +1210,10 @@
       bind:active={spatialActive}
     />
 
+    {#await import('./voice/transcription/LiveCaptions.svelte') then mod}
+      <mod.default streams={remoteAudioStreams} userIdFor={(key) => peerForSocket(key)?.id} nameFor={displayNameForUser} />
+    {/await}
+
     <!-- Remote audio playback has a concrete DOM owner. -->
     <div class="remote-audio-host" aria-hidden="true">
       {#each [...remoteAudioStreams.entries()] as [socketId, stream] (socketId)}

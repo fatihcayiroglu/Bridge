@@ -82,6 +82,10 @@ export interface ServiceOptions {
 
 export class LocalTranscriptionService {
   private busy: AbortController | null = null;
+  /** A caption that is being made, and how many voice messages wait for it: they come first. */
+  private live: Promise<unknown> | null = null;
+  private waiting = 0;
+  private liveControl: AbortController | null = null;
   private readonly now: () => number;
   constructor(private readonly o: ServiceOptions) { this.now = o.now ?? Date.now; }
 
@@ -118,7 +122,7 @@ export class LocalTranscriptionService {
     await this.o.store.removeAccount(a);
   }
 
-  cancel(): void { this.busy?.abort(); this.busy = null; }
+  cancel(): void { this.busy?.abort(); this.busy = null; this.liveControl?.abort(); }
 
   async transcribe(req: { messageId: string; pcm16k: Float32Array; language: string; isDirectMessage: boolean }): Promise<StoredTranscript> {
     const a = this.o.account();
@@ -128,6 +132,10 @@ export class LocalTranscriptionService {
     if (req.isDirectMessage && !this.o.allowDirectMessages) throw new TranscriptionError('dm_not_allowed');
     if (this.o.engine.status() !== 'ready') throw new TranscriptionError('engine_not_ready');
     if (req.pcm16k.length > MAX_SAMPLES) throw new TranscriptionError('too_long');
+    if (this.live) {
+      this.waiting += 1;
+      try { while (this.live) await this.live.catch(() => {}); } finally { this.waiting -= 1; }
+    }
     if (this.busy) throw new TranscriptionError('busy');
     // Reserve the single slot BEFORE any await, so a second request or a cancel can never slip into the gap.
     const ctl = new AbortController();
@@ -145,6 +153,25 @@ export class LocalTranscriptionService {
       await this.o.store.put(row);
       return row;
     } finally { if (this.busy === ctl) this.busy = null; }
+  }
+
+  /** A piece of what is said in a voice channel now: text for the screen, never stored. */
+  async caption(pcm16k: Float32Array, language: string): Promise<string> {
+    const a = this.o.account();
+    if (!a) throw new TranscriptionError('no_account');
+    if (!this.isOptedIn()) throw new TranscriptionError('not_opted_in');
+    if (this.o.engine.status() !== 'ready') throw new TranscriptionError('engine_not_ready');
+    if (pcm16k.length > MAX_SAMPLES) throw new TranscriptionError('too_long');
+    if (this.busy || this.live || this.waiting > 0) throw new TranscriptionError('busy');
+    const ctl = this.liveControl = new AbortController();
+    const making = this.live = this.o.engine.transcribe(pcm16k, language, ctl.signal);
+    try {
+      const text = await making;
+      if (this.o.account() !== a || ctl.signal.aborted) throw new TranscriptionError('cancelled');
+      return text.trim();
+    } catch (error) {
+      throw error instanceof TranscriptionError ? error : new TranscriptionError(ctl.signal.aborted ? 'cancelled' : 'engine_failed');
+    } finally { if (this.live === making) this.live = null; }
   }
 
   /** Called when a voice message is deleted. */

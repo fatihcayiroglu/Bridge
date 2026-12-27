@@ -10,8 +10,8 @@
   import { getTranscriptionRuntime, type TranscriptionRuntime } from './runtime.ts';
   import type { EngineStatus } from './local-transcription.ts';
 
-  interface Props { runtime?: TranscriptionRuntime }
-  let { runtime = undefined }: Props = $props();
+  interface Props { runtime?: TranscriptionRuntime; changed?: () => void }
+  let { runtime = undefined, changed = undefined }: Props = $props();
 
   // svelte-ignore state_referenced_locally -- the runtime is fixed for the component's life
   const rt = runtime ?? getTranscriptionRuntime();
@@ -56,6 +56,7 @@
       optedIn = rt.service.isOptedIn();
       download = null;
       busy = false;
+      changed?.();
     }
   }
 
