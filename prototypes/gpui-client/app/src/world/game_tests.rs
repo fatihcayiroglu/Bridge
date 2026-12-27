@@ -231,6 +231,11 @@ fn the_keypad_needs_three_digits() {
     }
     ui.press(Press::Action);
     assert_eq!((ui.tick(10.2, NONE), ui.digits.len()), (None, 2));
+    // A gamepad has no digits: one more, and higher.
+    ui.press(Press::NextDigit);
+    ui.press(Press::RaiseDigit);
+    assert_eq!(ui.digits.last(), Some(&1));
+    ui.digits.pop();
     ui.press(Press::Digit(0));
     ui.press(Press::Action);
     let (2, sent) = ui.tick(10.3, NONE).unwrap() else {

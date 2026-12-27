@@ -43,7 +43,9 @@ All of it needs `SOCIAL_WORLD_ENABLED=true`, which stays off until the owner acc
 - `f73e9f04`: looking for others who want the same game. The two are named to each other and go to a voice channel only when they accept.
 - `78fec2db`: tournaments (migration 121, `serverTournaments.ts`, `bracket.ts`) and inviting one member. A pairing is decided only by a round the server ran, in which exactly those two played and one won; nobody can write a result.
 - Found on the way: the task that looks for players was not waited for at the end of a session, so the connection was now and then not closed cleanly (two live tests failed in about one of three runs; eight runs in a row pass since).
-- Open in the world and the games: a map, a gamepad, coming only to watch, voice by distance in the world, rooms people furnish, a match that outlives its node. The register has them.
+- A map of the world: a click, or a button for each district and game, and the avatar walks there around the props (`world::route`). The live tests of the games walk this way.
+- Gamepads (`world/pad.rs`, `gilrs`): read only while the world is open, used only while the window is in front, never kept or sent. Building on Linux needs `libudev-dev`. Nobody has tried it with a real gamepad.
+- Open in the world and the games: choosing what each button does, coming only to watch, voice by distance in the world, rooms people furnish, a match that outlives its node. The register has them.
 
 ## Batch of 2026-12-27, sixth (Apple M2): the Appearance settings (directives 43, 44)
 

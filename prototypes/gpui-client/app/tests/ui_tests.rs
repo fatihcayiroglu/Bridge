@@ -2501,9 +2501,47 @@ mod world {
         assert!(!h.labels().iter().any(|(_, l)| l.contains("3B dünya")));
     }
     #[gpui::test]
+    fn the_map_leads_to_every_district_and_game(cx: &mut TestAppContext) {
+        let mut h = setup(cx);
+        h.enter(false);
+        h.cx.simulate_resize(gpui::size(gpui::px(1200.), gpui::px(2000.)));
+        h.cx.run_until_parked();
+        assert!(!h.has("Oraya yürü: Park"));
+        h.click("Harita");
+        let places = h.labels().into_iter();
+        let places = places.filter(|(_, l)| l.starts_with("Oraya yürü: "));
+        assert_eq!(places.count(), 14);
+        h.click("Oraya yürü: Mini Golf 3D");
+        h.wait(1_000);
+        let walked = |sent: &[WorldCommand]| {
+            let step = |c: &WorldCommand| matches!(c, WorldCommand::Move { .. });
+            sent.iter().any(step)
+        };
+        assert!(walked(&h.world_sent()), "without a key held");
+        let goes = |h: &mut Harness| {
+            let to = |v: &ClientView| v.state.world.as_ref().unwrap().walks_to();
+            h.view.read_with(h.cx, |v, _| to(v))
+        };
+        assert_eq!(goes(&mut h), Some(Vec2::new(-12.0, 23.0)));
+
+        // A point on the picture: three quarters to the right and a quarter down is the park.
+        let all = h.view.read_with(h.cx, |v, _| v.bounds.borrow()[&9_000_103]);
+        let at = gpui::point(
+            all.left() + all.size.width * 0.75,
+            all.top() + all.size.height * 0.25,
+        );
+        h.cx.simulate_click(at, gpui::Modifiers::default());
+        let to = goes(&mut h).unwrap();
+        assert!((to.x - 32.0).abs() < 0.5 && to.z.abs() < 0.5, "{to:?}");
+        h.click("Harita");
+        assert!(!h.has("Oraya yürü: Park"));
+    }
+
+    #[gpui::test]
     fn a_portal_opens_a_game_that_takes_the_keys(cx: &mut TestAppContext) {
         use bridge_game_core::{games::View, golf, kit::Rng, protocol::Intent};
-        use bridge_gpui_client::world::game::{GameResult, GameState, Phase, Player};
+        use bridge_gpui_client::world::game::{GameResult, GameState, Phase, Player, Press};
+        use bridge_gpui_client::world::pad::Tap;
         let mut h = setup(cx);
         h.enter(false);
         assert!(!h.has("Mini Golf 3D oyna"), "not at the portal");
@@ -2514,6 +2552,18 @@ mod world {
             avatar: there,
         });
         h.click("Mini Golf 3D oyna");
+        assert_eq!(h.world_sent(), [WorldCommand::Portal("mini-golf")]);
+        // The same from a gamepad; what belongs to a game does nothing outside of one.
+        let tap = |h: &mut Harness, tap| {
+            h.view.update(h.cx, |v, cx| v.tap(tap, cx));
+            h.cx.run_until_parked();
+        };
+        for idle in [Press::Action, Press::Place] {
+            tap(&mut h, Tap::Game(idle));
+        }
+        tap(&mut h, Tap::Out);
+        assert_eq!(h.world_sent(), []);
+        tap(&mut h, Tap::Game(Press::Main));
         assert_eq!(h.world_sent(), [WorldCommand::Portal("mini-golf")]);
 
         let player = |id: &str, name: &str| Player {
@@ -2539,6 +2589,8 @@ mod world {
         assert!(!h.has("Dans et"), "emotes are not seen here");
         assert!(!h.has("Vur"));
         h.click("Oyunu başlat");
+        assert_eq!(h.world_sent(), [WorldCommand::GameStart]);
+        tap(&mut h, Tap::Go);
         assert_eq!(h.world_sent(), [WorldCommand::GameStart]);
 
         h.world(state(Phase::Playing, Some(&golf), None));
@@ -2571,6 +2623,9 @@ mod world {
         h.click("Vur");
         h.wait(100);
         assert_eq!(h.world_sent().len(), 1, "the button does the same");
+        tap(&mut h, Tap::Game(Press::Main));
+        h.wait(100);
+        assert_eq!(h.world_sent().len(), 1, "and so does the gamepad");
 
         golf.order.reverse();
         h.world(state(Phase::Playing, Some(&golf), None));

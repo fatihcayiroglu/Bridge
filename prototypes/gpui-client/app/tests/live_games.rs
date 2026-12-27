@@ -36,7 +36,7 @@ use bridge_gpui_client::{
 mod cable;
 mod world_lab;
 use cable::Cable;
-use world_lab::{Client, Lab, direct, towards, voice_room};
+use world_lab::{Client, Lab, direct, voice_room};
 
 /// What a player does now: the direction held, and at most one press.
 type Move = (Vec2, Option<Press>);
@@ -84,17 +84,16 @@ fn play<const N: usize>(
         let world = c.state.world.as_ref();
         world.and_then(|w| w.portal()).map(|info| info.id) == Some(id)
     };
+    // Chosen on the map; nobody holds a key.
+    for client in &mut lab.clients[..players] {
+        client.walking = at(0.0, 0.0);
+        client.state.world.as_mut().unwrap().walk_to(door);
+    }
     let deadline = Instant::now() + Duration::from_secs(60);
     while !lab.clients[..players].iter().all(there) {
         let places = lab.clients.each_ref().map(Client::place);
         assert!(Instant::now() < deadline, "on the way to {id}: {places:?}");
-        for (client, place) in lab.clients[..players].iter_mut().zip(places) {
-            client.walking = towards(place.unwrap(), door);
-        }
         lab.step();
-    }
-    for client in &mut lab.clients {
-        client.walking = at(0.0, 0.0);
     }
     for client in &lab.clients[..players] {
         client.act(WorldCommand::Portal(id));

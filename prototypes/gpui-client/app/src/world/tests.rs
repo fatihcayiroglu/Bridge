@@ -62,10 +62,20 @@ fn world_with(others: &[&str], start: Vec2) -> WorldUi {
 fn walk(
     start: Vec2,
     seconds: f64,
+    keys: impl FnMut(f64) -> Vec2,
+    delay: impl FnMut() -> f64,
+) -> (WorldUi, Server) {
+    walk_on(world_with(&[], start), seconds, keys, delay)
+}
+
+/// The same for somebody who is in the world already.
+fn walk_on(
+    mut ui: WorldUi,
+    seconds: f64,
     mut keys: impl FnMut(f64) -> Vec2,
     mut delay: impl FnMut() -> f64,
 ) -> (WorldUi, Server) {
-    let mut ui = world_with(&[], start);
+    let start = ui.position();
     let mut server = Server {
         at: start,
         sequence: 0,
@@ -100,6 +110,41 @@ fn walking_reaches_the_server_at_full_speed_and_is_never_refused() {
     assert!(server.refused.is_empty(), "{:?}", server.refused);
     assert!((server.at.x - -2.0).abs() < 0.2, "{:?}", server.at);
     assert_eq!(ui.position(), server.at, "both agree once it stands still");
+}
+
+#[test]
+fn a_place_on_the_map_is_walked_to_and_a_key_ends_that() {
+    let still = |_| at(0.0, 0.0);
+    // From the plaza past the fountain to a game in the arcade, and the server agrees with each step.
+    let golf = at(-12.0, 23.0);
+    let mut ui = world_with(&[], at(0.0, 0.0));
+    ui.walk_to(golf);
+    assert_eq!(ui.walks_to(), Some(golf));
+    let (ui, server) = walk_on(ui, 14.0, still, || 0.04);
+    assert!(server.refused.is_empty(), "{:?}", server.refused);
+    assert_eq!((ui.walks_to(), ui.position()), (None, server.at));
+    assert_eq!(ui.portal().unwrap().id, "mini-golf");
+
+    let mut ui = world_with(&[], at(0.0, 0.0));
+    ui.walk_to(golf);
+    let back = |t| {
+        if t > 1.0 && t < 1.1 {
+            at(0.0, -1.0)
+        } else {
+            at(0.0, 0.0)
+        }
+    };
+    let (ui, _) = walk_on(ui, 10.0, back, || 0.04);
+    assert!(ui.walks_to().is_none() && ui.position().z < 5.0);
+
+    // On a bad connection the server puts them back; they go on from there.
+    let mut rng = bridge_game_core::kit::Rng::new(3);
+    let mut ui = world_with(&[], at(0.0, 0.0));
+    ui.walk_to(at(32.0, 32.0));
+    let (ui, server) = walk_on(ui, 40.0, still, move || 0.03 + rng.next_f64() * 0.12);
+    assert_eq!(ui.position(), server.at);
+    let off = (server.at.x - 32.0).hypot(server.at.z - 32.0);
+    assert!(off < 0.5, "{:?}", server.at);
 }
 
 #[test]

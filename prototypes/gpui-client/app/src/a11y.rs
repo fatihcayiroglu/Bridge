@@ -76,6 +76,8 @@ const CONTROL_PASS_BASE: u64 = 9_000_010;
 pub const WORLD_STATUS: NodeId = NodeId(9_000_100);
 pub const WORLD_WALK: NodeId = NodeId(9_000_101);
 pub const WORLD_RESULTS: NodeId = NodeId(9_000_102);
+/// Only its place on the screen; the buttons beside it lead to the same places.
+pub(crate) const WORLD_MAP: u64 = 9_000_103;
 const WORLD_BASE: u64 = 9_000_110;
 pub const WATCH_PANEL_STATUS: NodeId = NodeId(20);
 pub const THREAD_LIST: NodeId = NodeId(21);
@@ -1036,7 +1038,10 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
         let mut walk = Node::new(Role::Button);
         let focused = v.world_walk_focus.is_focused(window);
         walk.set_label(world_ui::walk_label(l, s, focused));
-        let hud = world_ui::hud(l, s);
+        let mut hud = world_ui::hud(l, s);
+        if v.world_view.padded {
+            hud.push(i18n::text(l, Msg::WorldPad).into());
+        }
         if !hud.is_empty() {
             walk.set_description(hud.join(" · "));
         }

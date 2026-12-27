@@ -278,6 +278,9 @@ pub enum Msg {
     WorldPeople,
     WorldWalkStart,
     WorldWalkActive,
+    WorldPad,
+    WorldMap,
+    WorldWalkTo,
     WorldWave,
     WorldCheer,
     WorldDance,
@@ -1923,7 +1926,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 1893] = [
+pub static CATALOG: [Entry; 1896] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -6102,6 +6105,54 @@ pub static CATALOG: [Entry; 1893] = [
             "Ande com WASD ou as setas. {key} para sair.",
             "Gehe mit WASD oder den Pfeiltasten. {key} zum Beenden.",
             "Marche avec WASD ou les flèches. {key} pour arrêter.",
+        ],
+    ),
+    e(
+        Msg::WorldPad,
+        None,
+        [
+            "Oyun kolu bağlı. Sol çubuk: yürü ve nişan al. Alt düğme: oyna ya da zıpla. Sol düğme: kullan. Üst düğme: yerleştir. Start: başlat. Select: oyundan çık. LB ve RB: tuş takımında rakam.",
+            "Gamepad connected. Left stick: walk and aim. Bottom button: play or jump. Left button: use. Top button: place. Start: begin. Select: leave the game. LB and RB: digits at the keypad.",
+            "Mando conectado. Stick izquierdo: andar y apuntar. Botón inferior: jugar o saltar. Botón izquierdo: usar. Botón superior: colocar. Start: empezar. Select: salir del juego. LB y RB: cifras en el teclado.",
+            "Геймпад подключён. Левый стик: идти и целиться. Нижняя кнопка: играть или прыгать. Левая кнопка: использовать. Верхняя кнопка: поставить. Start: начать. Select: выйти из игры. LB и RB: цифры на кодовой панели.",
+            "ゲームパッド接続中。左スティック：移動と照準。下ボタン：プレイまたはジャンプ。左ボタン：使う。上ボタン：置く。Start：開始。Select：ゲームを抜ける。LBとRB：キーパッドの数字。",
+            "게임패드 연결됨. 왼쪽 스틱: 이동과 조준. 아래 버튼: 플레이 또는 점프. 왼쪽 버튼: 사용. 위 버튼: 놓기. Start: 시작. Select: 게임 나가기. LB와 RB: 키패드 숫자.",
+            "手柄已连接。左摇杆：移动和瞄准。下方按键：操作或跳跃。左侧按键：使用。上方按键：放置。Start：开始。Select：退出游戏。LB 和 RB：键盘锁数字。",
+            "Comando ligado. Manípulo esquerdo: andar e apontar. Botão de baixo: jogar ou saltar. Botão da esquerda: usar. Botão de cima: colocar. Start: começar. Select: sair do jogo. LB e RB: algarismos no teclado.",
+            "Gamepad verbunden. Linker Stick: gehen und zielen. Untere Taste: spielen oder springen. Linke Taste: benutzen. Obere Taste: ablegen. Start: beginnen. Select: Spiel verlassen. LB und RB: Ziffern am Tastenfeld.",
+            "Manette connectée. Stick gauche : marcher et viser. Bouton du bas : jouer ou sauter. Bouton de gauche : utiliser. Bouton du haut : poser. Start : commencer. Select : quitter le jeu. LB et RB : chiffres du clavier à code.",
+        ],
+    ),
+    e(
+        Msg::WorldMap,
+        None,
+        [
+            "Harita",
+            "Map",
+            "Mapa",
+            "Карта",
+            "マップ",
+            "지도",
+            "地图",
+            "Mapa",
+            "Karte",
+            "Carte",
+        ],
+    ),
+    e(
+        Msg::WorldWalkTo,
+        None,
+        [
+            "Oraya yürü: {place}",
+            "Walk to: {place}",
+            "Ir a: {place}",
+            "Идти сюда: {place}",
+            "ここへ歩く：{place}",
+            "걸어가기: {place}",
+            "走到：{place}",
+            "Ir até: {place}",
+            "Dorthin gehen: {place}",
+            "Aller à : {place}",
         ],
     ),
     e(

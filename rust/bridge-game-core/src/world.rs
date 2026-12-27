@@ -177,6 +177,76 @@ pub fn step(from: Vec2, dir: Vec2, distance: f64) -> Option<Vec2> {
         .find(|to| walkable(from, *to))
 }
 
+/// The corners of a way from `from` to `to` around the props, `to` or the reachable place nearest to
+/// it last. Empty when `from` is shut in.
+pub fn route(from: Vec2, to: Vec2) -> Vec<Vec2> {
+    // A place in each square metre; the outermost metre is too narrow for an avatar.
+    const SIDE: usize = 63;
+    let place = |i: usize| {
+        Vec2::new(
+            WORLD.min_x + 1.0 + (i % SIDE) as f64,
+            WORLD.min_z + 1.0 + (i / SIDE) as f64,
+        )
+    };
+    let far = |a: Vec2, b: Vec2| js_hypot(a.x - b.x, a.z - b.z);
+    if walkable(from, to) {
+        return vec![to];
+    }
+    let mut cost = vec![f64::INFINITY; SIDE * SIDE];
+    let mut before = vec![usize::MAX; SIDE * SIDE];
+    let mut open: Vec<usize> = Vec::new();
+    for (i, cost) in cost.iter_mut().enumerate() {
+        if far(from, place(i)) <= 1.5 && walkable(from, place(i)) {
+            *cost = far(from, place(i));
+            open.push(i);
+        }
+    }
+    // The cheapest place that is still open, until none is.
+    while let Some(k) = (0..open.len()).min_by(|a, b| cost[open[*a]].total_cmp(&cost[open[*b]])) {
+        let i = open.swap_remove(k);
+        let (x, z) = (i % SIDE, i / SIDE);
+        for nz in z.saturating_sub(1)..=(z + 1).min(SIDE - 1) {
+            for nx in x.saturating_sub(1)..=(x + 1).min(SIDE - 1) {
+                let n = nz * SIDE + nx;
+                let there = cost[i] + far(place(i), place(n));
+                if there + 1e-9 < cost[n] && walkable(place(i), place(n)) {
+                    if cost[n].is_infinite() {
+                        open.push(n);
+                    }
+                    (cost[n], before[n]) = (there, i);
+                }
+            }
+        }
+    }
+    let reached = (0..SIDE * SIDE).filter(|i| cost[*i].is_finite());
+    let nearest = reached.min_by(|a, b| {
+        let away = |i: usize| far(place(i), to);
+        (away(*a).total_cmp(&away(*b))).then(cost[*a].total_cmp(&cost[*b]))
+    });
+    let Some(mut i) = nearest else {
+        return vec![];
+    };
+    let mut all = vec![];
+    if walkable(place(i), to) {
+        all.push(to);
+    }
+    while i != usize::MAX {
+        all.push(place(i));
+        i = before[i];
+    }
+    all.reverse();
+    // Straight on as far as nothing is in between.
+    let (mut corners, mut here, mut next) = (vec![], from, 0);
+    while next < all.len() {
+        let seen = (next..all.len()).rev().find(|k| walkable(here, all[*k]));
+        next = seen.unwrap_or(next);
+        here = all[next];
+        corners.push(here);
+        next += 1;
+    }
+    corners
+}
+
 /// A door to one of the ten games.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Portal {
@@ -323,6 +393,34 @@ pub fn scene(centre: Vec2, people: &[(Pose, Appearance, bool)]) -> Scene {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_way_leads_around_every_prop() {
+        let middle = |d: District| {
+            let b = d.bounds();
+            Vec2::new((b.min_x + b.max_x) / 2.0, (b.min_z + b.max_z) / 2.0)
+        };
+        let places = District::ALL.map(middle).into_iter();
+        let places: Vec<Vec2> = places
+            .chain(PORTALS.iter().map(|p| Vec2::new(p.x, p.z)))
+            .collect();
+        for from in &places {
+            for to in &places {
+                let way = route(*from, *to);
+                assert_eq!(way.last(), Some(to), "{from:?} to {to:?}");
+                let mut here = *from;
+                for corner in way {
+                    assert!(walkable(here, corner), "{from:?} to {to:?}");
+                    here = corner;
+                }
+            }
+        }
+        // Into the fountain: beside it. From inside of a prop: nowhere.
+        let fountain = Vec2::new(0.0, 8.0);
+        let beside = *route(Vec2::new(0.0, 0.0), fountain).last().unwrap();
+        assert!(js_hypot(beside.x, beside.z - 8.0) < 5.0);
+        assert!(route(fountain, Vec2::new(0.0, 0.0)).is_empty());
+    }
 
     #[test]
     fn a_step_slides_along_a_wall_and_never_enters_one() {

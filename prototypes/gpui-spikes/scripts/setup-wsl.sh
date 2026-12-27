@@ -7,7 +7,7 @@ apt-get install -y -qq python3-pyatspi at-spi2-core libatk-adaptor gir1.2-atspi-
   libpipewire-0.3-dev pipewire pipewire-pulse wireplumber pipewire-bin libspa-0.2-dev \
   clang libclang-dev pkg-config libssl-dev protobuf-compiler \
   xdg-desktop-portal gstreamer1.0-pipewire gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
-  libopus-dev libasound2-dev ibus ibus-gtk3 xdotool xvfb x11-utils
+  libopus-dev libasound2-dev libudev-dev ibus ibus-gtk3 xdotool xvfb x11-utils
 # Node 22 for the mediasoup signalling harness (mediasoup 3.31 needs node >= 22)
 if [ ! -x /root/gpui-spikes/node/bin/node ]; then
   mkdir -p /root/gpui-spikes && cd /root/gpui-spikes

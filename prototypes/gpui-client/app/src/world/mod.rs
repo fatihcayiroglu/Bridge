@@ -6,6 +6,7 @@
 
 pub mod game;
 pub mod hud;
+pub mod pad;
 pub(crate) mod render;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -328,6 +329,9 @@ pub struct Results {
     pub shown: Option<bridge_net::GameResults>,
 }
 
+/// A corner is reached this close to it, in metres.
+const CORNER: f64 = 0.3;
+
 /// The world as this client shows it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WorldUi {
@@ -344,6 +348,10 @@ pub struct WorldUi {
     /// The game this person sits at; their avatar waits at the portal meanwhile.
     pub game: Option<GameUi>,
     pub results: Option<Results>,
+    /// The map is open.
+    pub map: bool,
+    /// Where this person walks by themselves, the next corner first.
+    way: VecDeque<Vec2>,
     now: f64,
     /// Where the server last said, or will say, this person is.
     base: Vec2,
@@ -392,6 +400,8 @@ impl WorldUi {
             notice: None,
             game: None,
             results: None,
+            map: false,
+            way: VecDeque::new(),
             now: 0.0,
             trail: VecDeque::new(),
             pending: None,
@@ -424,6 +434,27 @@ impl WorldUi {
     /// Where this person's avatar is drawn.
     pub fn position(&self) -> Vec2 {
         self.trail.back().copied().unwrap_or(self.base)
+    }
+
+    /// Walks there without a key held; any direction key ends it.
+    pub fn walk_to(&mut self, to: Vec2) {
+        self.way = world::route(self.position(), to).into();
+    }
+
+    pub fn walks_to(&self) -> Option<Vec2> {
+        self.way.back().copied()
+    }
+
+    /// The direction of the next corner. Standing still when there is none.
+    fn follow_way(&mut self) -> Vec2 {
+        let here = self.position();
+        while let Some(next) = self.way.front() {
+            if (next.x - here.x).hypot(next.z - here.z) > CORNER {
+                return Vec2::new(next.x - here.x, next.z - here.z);
+            }
+            self.way.pop_front();
+        }
+        Vec2::new(0.0, 0.0)
     }
 
     pub fn district(&self) -> District {
@@ -574,12 +605,26 @@ impl WorldUi {
         }
         let dt = if self.now == 0.0 { 0.0 } else { now - self.now }.clamp(0.0, 0.1);
         self.now = now;
+        if dir.len() > 0.0 || self.game.is_some() {
+            self.way.clear();
+        }
+        let dir = if self.way.is_empty() {
+            dir
+        } else {
+            self.follow_way()
+        };
         let here = self.position();
         let ahead = (here.x - self.base.x).hypot(here.z - self.base.z);
-        if ahead < MAX_AHEAD
-            && let Some(to) = world::step(here, dir, SPEED * dt)
-        {
-            self.trail.push_back(to);
+        if ahead < MAX_AHEAD && dt > 0.0 {
+            match world::step(here, dir, SPEED * dt) {
+                Some(to) => self.trail.push_back(to),
+                // The server put this person somewhere else: a new way from there.
+                None => {
+                    if let Some(to) = self.walks_to() {
+                        self.walk_to(to);
+                    }
+                }
+            }
         }
         let (own, me) = (self.position(), self.me.clone());
         for (id, p) in &mut self.people {

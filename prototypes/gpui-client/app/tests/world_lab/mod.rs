@@ -93,20 +93,6 @@ pub fn direct(_: usize, base: &str) -> String {
     base.to_owned()
 }
 
-/// Where to walk now: along the lane at x = -8, which nothing stands in, then to the door.
-pub fn towards(from: Vec2, door: Vec2) -> Vec2 {
-    let to = if (from.z - door.z).abs() > 1.0 {
-        Vec2::new(-8.0, door.z)
-    } else {
-        door
-    };
-    let axis = |d: f64| if d.abs() < 0.6 { 0.0 } else { d.signum() };
-    match axis(to.x - from.x) {
-        0.0 => Vec2::new(0.0, axis(to.z - from.z)),
-        x => Vec2::new(x, 0.0),
-    }
-}
-
 pub struct Lab<const N: usize> {
     pub clients: [Client; N],
     pub started: Instant,

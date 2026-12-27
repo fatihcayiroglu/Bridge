@@ -10,7 +10,7 @@ use bridge_game_core::{
     avatar::{Appearance, Emote, Part},
     games::Control,
     kit::Vec2,
-    world::District,
+    world::{District, PORTALS, WORLD},
 };
 use gpui::{
     Context, Div, KeyDownEvent, KeyUpEvent, ObjectFit, RenderImage, Rgba, Task, Window, div, img,
@@ -32,6 +32,7 @@ use crate::{
         AvatarState, Reason, WorldCommand, WorldNotice,
         game::{GameUi, Held, Phase, Press},
         look_from_json, look_json,
+        pad::{Pads, Tap},
         render::{Frame, HEIGHT, Renderer, WIDTH},
     },
 };
@@ -51,6 +52,10 @@ pub enum Act {
     Send(WorldCommand),
     Edit,
     Results,
+    /// Opens or closes the map.
+    Map,
+    /// Walks there; the map is done then.
+    Go(Vec2),
     Change(Part),
     Select(String),
     /// Hides or shows this person, on this computer only.
@@ -79,7 +84,11 @@ const ABOUT: usize = PERSON + MAX_OTHERS;
 const GAME: usize = ABOUT + 2 + Reason::ALL.len();
 /// Focus handles needed.
 const RESULTS: usize = GAME + 5;
-pub const SLOTS: usize = RESULTS + 1;
+const MAP: usize = RESULTS + 1;
+const PLACES: usize = MAP + 1;
+pub const SLOTS: usize = PLACES + District::ALL.len() + PORTALS.len();
+/// The map in pixels, both ways.
+const MAP_SIDE: f32 = 256.;
 /// How many of the ranking are shown.
 const RANKED: usize = 10;
 
@@ -186,6 +195,24 @@ pub fn items(l: Locale, state: &AppState) -> Vec<Item> {
     };
     add(RESULTS, tx(Msg::GamesResults), Act::Results, tone);
 
+    // At a game the avatar waits at the portal.
+    if world.game.is_none() {
+        let tone = if world.map { Tone::Chosen } else { Tone::Plain };
+        add(MAP, tx(Msg::WorldMap), Act::Map, tone);
+    }
+    if world.map && world.game.is_none() {
+        let goes = world.walks_to();
+        for (i, (name, at)) in places(l).into_iter().enumerate() {
+            let tone = if goes == Some(at) {
+                Tone::Chosen
+            } else {
+                Tone::Plain
+            };
+            let label = i18n::textf(l, Msg::WorldWalkTo, &[("place", &name)]);
+            add(PLACES + i, label, Act::Go(at), tone);
+        }
+    }
+
     for (i, avatar) in world.others().take(MAX_OTHERS).enumerate() {
         let id = &avatar.user_id;
         let chosen = world.selected.as_ref() == Some(id);
@@ -223,6 +250,29 @@ pub fn items(l: Locale, state: &AppState) -> Vec<Item> {
     items
 }
 
+fn district(of: District) -> Msg {
+    match of {
+        District::Plaza => Msg::WorldPlaza,
+        District::Park => Msg::WorldPark,
+        District::Arcade => Msg::WorldArcade,
+        District::Festival => Msg::WorldFestival,
+    }
+}
+
+/// Where the map leads: the middle of every district, and the games.
+fn places(l: Locale) -> Vec<(String, Vec2)> {
+    let middles = District::ALL.into_iter().map(|d| {
+        let b = d.bounds();
+        let middle = Vec2::new((b.min_x + b.max_x) / 2.0, (b.min_z + b.max_z) / 2.0);
+        (i18n::text(l, district(d)).to_owned(), middle)
+    });
+    let games = PORTALS.iter().filter_map(|p| {
+        let info = bridge_game_core::games::lookup(p.game)?;
+        Some((info.title.to_owned(), Vec2::new(p.x, p.z)))
+    });
+    middles.chain(games).collect()
+}
+
 /// What the panel says: where this person is, how many are here, and what happened last.
 pub fn lines(l: Locale, state: &AppState) -> Vec<String> {
     let tx = |msg| i18n::text(l, msg).to_owned();
@@ -230,12 +280,7 @@ pub fn lines(l: Locale, state: &AppState) -> Vec<String> {
     if let Some(game) = state.world.as_ref().and_then(|w| w.game.as_ref()) {
         lines.extend(game_lines(l, game));
     } else if let Some(world) = &state.world {
-        lines.push(tx(match world.district() {
-            District::Plaza => Msg::WorldPlaza,
-            District::Park => Msg::WorldPark,
-            District::Arcade => Msg::WorldArcade,
-            District::Festival => Msg::WorldFestival,
-        }));
+        lines.push(tx(district(world.district())));
         let n = world.count().to_string();
         lines.push(i18n::textf(l, Msg::WorldPeople, &[("n", &n)]));
     } else if state.world_joining {
@@ -414,6 +459,12 @@ fn press(key: &str) -> Option<Press> {
 pub struct WorldView {
     /// The keys held on the picture, as pressed: two keys can mean the same direction.
     keys: Vec<String>,
+    /// Read while the world is open.
+    pads: Option<Pads>,
+    /// What the gamepad did while a picture was made.
+    pub(crate) padded: bool,
+    /// Another window is in front: the gamepad is not meant for this one.
+    behind: bool,
     /// Runs while the world is open.
     running: Option<Task<()>>,
     renderer: Option<Renderer>,
@@ -486,6 +537,18 @@ impl ClientView {
                 vec![]
             }
             Act::Results => self.state.toggle_game_results(),
+            Act::Map => {
+                if let Some(world) = &mut self.state.world {
+                    world.map = !world.map;
+                }
+                vec![]
+            }
+            Act::Go(to) => {
+                if let Some(world) = &mut self.state.world {
+                    world.walk_to(to);
+                }
+                vec![]
+            }
             Act::Edit => {
                 if let Some(world) = &mut self.state.world {
                     world.editing = !world.editing;
@@ -519,6 +582,8 @@ impl ClientView {
         if self.state.world.is_none() {
             let view = &mut self.world_view;
             view.keys.clear();
+            view.pads = None;
+            view.padded = false;
             view.running = None;
             view.renderer = None;
             view.drawn = None;
@@ -529,6 +594,7 @@ impl ClientView {
             return;
         }
         self.world_view.renderer = Renderer::start();
+        self.world_view.pads = Some(Pads::open());
         self.world_view.running = Some(cx.spawn(async move |view, cx| {
             let start = cx.background_executor().now();
             loop {
@@ -544,7 +610,20 @@ impl ClientView {
     }
 
     fn world_frame(&mut self, now: f64, cx: &mut Context<Self>) {
-        let held = self.world_view.held();
+        let mut held = self.world_view.held();
+        if let Some(pads) = &self.world_view.pads {
+            let connected = pads.connected();
+            let (pad, taps) = pads.read();
+            if std::mem::replace(&mut self.world_view.padded, connected) != connected {
+                cx.notify();
+            }
+            if !self.world_view.behind {
+                held = held.or(pad);
+                for tap in taps {
+                    self.tap(tap, cx);
+                }
+            }
+        }
         let Some(world) = &mut self.state.world else {
             return;
         };
@@ -576,6 +655,36 @@ impl ClientView {
             let commands = self.state.world_command(step);
             self.dispatch(commands, cx);
         } else if changed {
+            cx.notify();
+        }
+    }
+
+    /// The other window that came to the front has the gamepad now.
+    pub(crate) fn world_behind(&mut self, behind: bool) {
+        self.world_view.behind = behind;
+    }
+
+    /// A press on the gamepad.
+    pub fn tap(&mut self, tap: Tap, cx: &mut Context<Self>) {
+        let game = self.state.world.as_mut().and_then(|w| w.game.as_mut());
+        let playing = game
+            .as_ref()
+            .is_some_and(|g| g.state.phase == Phase::Playing);
+        let slots = match tap {
+            Tap::Game(press) if playing => {
+                if let Some(game) = game {
+                    game.press(press);
+                }
+                cx.notify();
+                return;
+            }
+            Tap::Go | Tap::Game(Press::Main) if !playing => GAME..GAME + 4,
+            Tap::Out => GAME + 4..GAME + 5,
+            _ => return,
+        };
+        let items = items(i18n::locale(), &self.state);
+        if let Some(item) = items.iter().find(|i| slots.contains(&i.slot)) {
+            self.activate_world(item.slot, cx);
             cx.notify();
         }
     }
@@ -679,6 +788,84 @@ impl ClientView {
             .into_any_element()
     }
 
+    /// The world from above: its districts, the games and who is where. A click walks there.
+    fn world_map(&self, l: Locale, cx: &Context<Self>) -> Option<Div> {
+        const KEY: u64 = a11y::WORLD_MAP;
+        let world = self.state.world.as_ref();
+        let world = world.filter(|w| w.map && w.game.is_none())?;
+        let (wide, deep) = (WORLD.max_x - WORLD.min_x, WORLD.max_z - WORLD.min_z);
+        let x = move |v: f64| relative(((v - WORLD.min_x) / wide) as f32);
+        let z = move |v: f64| relative(((v - WORLD.min_z) / deep) as f32);
+        let dot = move |at: Vec2, size: f32, color: theme::Paint| {
+            div()
+                .absolute()
+                .left(x(at.x))
+                .top(z(at.z))
+                .ml(px(-size / 2.))
+                .mt(px(-size / 2.))
+                .size(px(size))
+                .rounded_full()
+                .bg(theme::rgb(color))
+        };
+        let districts = District::ALL.into_iter().map(|d| {
+            let b = d.bounds();
+            let here = d == world.district();
+            div()
+                .absolute()
+                .left(x(b.min_x))
+                .top(z(b.min_z))
+                .size(relative(0.5))
+                .p_1()
+                .border_1()
+                .border_color(theme::rgb(theme::EDGE))
+                .when(here, |d| d.bg(theme::rgb(theme::RAISED)))
+                .text_size(kit::text(kit::LABEL))
+                .child(i18n::text(l, district(d)))
+        });
+        let games = PORTALS.iter();
+        let games = games.map(|p| dot(Vec2::new(p.x, p.z), 8., theme::STRONG));
+        let hidden = &self.state.world_hidden;
+        let others = world.others().filter(|a| !hidden.contains(&a.user_id));
+        let others = others.map(|a| dot(a.at, 7., theme::MUTED));
+        let goes = world.walks_to().map(|to| dot(to, 6., theme::WARN));
+        Some(
+            div()
+                .relative()
+                .flex_none()
+                .size(px(MAP_SIDE))
+                .max_w_full()
+                .overflow_hidden()
+                .rounded(px(4.))
+                .bg(theme::rgb(theme::FIELD))
+                .cursor_pointer()
+                .children(districts)
+                .children(games)
+                .children(others)
+                .children(goes)
+                .child(dot(world.position(), 10., theme::LIVE))
+                .child(a11y::track(KEY, &self.bounds))
+                .on_mouse_down(
+                    gpui::MouseButton::Left,
+                    cx.listener(move |v, e: &gpui::MouseDownEvent, _, cx| {
+                        let Some(all) = v.bounds.borrow().get(&KEY).copied() else {
+                            return;
+                        };
+                        let part = |at: gpui::Pixels, from: gpui::Pixels, all: gpui::Pixels| {
+                            f64::from(((at - from) / all).clamp(0., 1.))
+                        };
+                        let to = Vec2::new(
+                            WORLD.min_x + wide * part(e.position.x, all.left(), all.size.width),
+                            WORLD.min_z + deep * part(e.position.y, all.top(), all.size.height),
+                        );
+                        if let Some(world) = &mut v.state.world {
+                            world.walk_to(to);
+                        }
+                        cx.notify();
+                    }),
+                ),
+        )
+    }
+
     /// The way in, while this person is outside.
     pub(crate) fn world_door(&self, cx: &Context<Self>) -> Option<gpui::AnyElement> {
         let outside = self.state.world.is_none();
@@ -728,8 +915,15 @@ impl ClientView {
                         .text_size(crate::kit::text(crate::kit::LABEL))
                         .child(walk_label(l, &self.state, focused)),
                 )
+                .children(self.world_view.padded.then(|| {
+                    div()
+                        .text_size(crate::kit::text(crate::kit::LABEL))
+                        .child(i18n::text(l, Msg::WorldPad))
+                }))
                 .child(row(GAME..RESULTS))
-                .child(row(RESULTS..SLOTS));
+                .child(row(RESULTS..PLACES))
+                .children(self.world_map(l, cx))
+                .child(row(PLACES..SLOTS));
             let open = self.state.world.as_ref();
             let results = results(l, open.and_then(|w| w.results.as_ref()));
             if !results.is_empty() {

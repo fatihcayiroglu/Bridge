@@ -173,6 +173,21 @@ pub struct Held {
     pub action: bool,
 }
 
+impl Held {
+    /// This, or what somebody holds elsewhere.
+    pub fn or(self, other: Self) -> Self {
+        Self {
+            dir: if self.dir.len() > 0.0 {
+                self.dir
+            } else {
+                other.dir
+            },
+            jump: self.jump || other.jump,
+            action: self.action || other.action,
+        }
+    }
+}
+
 /// One press.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Press {
@@ -182,6 +197,10 @@ pub enum Press {
     /// Puts the cue ball down, with ball in hand.
     Place,
     Digit(u8),
+    /// The last digit one higher, for those without a keyboard.
+    RaiseDigit,
+    /// One more digit.
+    NextDigit,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -332,6 +351,15 @@ impl GameUi {
                     self.digits.clear();
                 }
                 self.digits.push(d.min(9));
+            }
+            (Control::Stick, Press::RaiseDigit) if self.at_keypad() => {
+                match self.digits.last_mut() {
+                    Some(last) => *last = (*last + 1) % 10,
+                    None => self.digits.push(1),
+                }
+            }
+            (Control::Stick, Press::NextDigit) if self.at_keypad() => {
+                self.press(Press::Digit(0));
             }
             (Control::Aim, Press::Main) if self.can_shoot() => {
                 let angle = self.angle.sin().atan2(self.angle.cos());

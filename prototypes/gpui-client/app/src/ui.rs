@@ -1051,6 +1051,7 @@ impl ClientView {
             me.update(cx, |v, cx| v.handle_a11y(req, window, cx)).ok();
         });
         cx.observe_window_activation(window, |view, window, cx| {
+            view.world_behind(!window.is_window_active());
             if !window.is_window_active() {
                 let commands = view.state.talk_key(false);
                 view.dispatch(commands, cx);
