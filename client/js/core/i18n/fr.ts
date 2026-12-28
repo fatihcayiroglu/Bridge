@@ -4119,6 +4119,14 @@ const translations: Record<string, string> = {
   "ics_skip_timezone": "fuseau horaire inconnu",
   "ics_skip_too_many": "au plus 50 événements sont repris d’un fichier",
   "ics_skip_unreadable": "n’a pas pu être lu",
+  // D10-19-07 pages to and from files
+  "pgf_from_file": "Page depuis un fichier",
+  "pgf_download": "Télécharger en Markdown",
+  "pgf_not_text": "Seuls les fichiers Markdown (.md) ou texte (.txt) peuvent devenir une page.",
+  "pgf_too_large": "Le fichier peut faire au plus 256 Ko.",
+  "pgf_too_long": "Le texte de ce fichier ne tient pas dans une page (50 000 caractères au plus).",
+  "pgf_empty": "Le fichier est vide.",
+  "pgf_unreadable": "Le fichier n’a pas pu être lu.",
 };
 
 export default translations;

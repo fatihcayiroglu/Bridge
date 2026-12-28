@@ -4119,6 +4119,14 @@ const translations: Record<string, string> = {
   "ics_skip_timezone": "알 수 없는 시간대",
   "ics_skip_too_many": "파일 하나에서 최대 50개까지 가져옵니다",
   "ics_skip_unreadable": "읽을 수 없음",
+  // D10-19-07 pages to and from files
+  "pgf_from_file": "파일로 페이지 만들기",
+  "pgf_download": "Markdown으로 다운로드",
+  "pgf_not_text": "Markdown(.md)이나 텍스트(.txt) 파일만 페이지가 될 수 있습니다.",
+  "pgf_too_large": "파일은 최대 256KB입니다.",
+  "pgf_too_long": "이 파일의 텍스트는 한 페이지에 들어가지 않습니다(최대 50,000자).",
+  "pgf_empty": "파일이 비어 있습니다.",
+  "pgf_unreadable": "파일을 읽을 수 없습니다.",
 };
 
 export default translations;

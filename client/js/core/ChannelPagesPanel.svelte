@@ -13,6 +13,7 @@
   import { dropPageDraft, keepPageDraft, readPageDraft, type PageDraft } from './local-first/page-drafts.ts';
   import LinkGraph from './workspace/LinkGraph.svelte';
   import { parseTags, showTags } from './workspace/tags.ts';
+  import { pageFromFile, pageToMarkdown } from './workspace/page-files.ts';
 
   interface Head { id: string; title: string; version: number; updatedAt: number; tags?: string[] }
   interface Page extends Head { body: string; createdBy: string | null }
@@ -51,6 +52,8 @@
   let backlinks = $state<Head[]>([]);
   let board = $state(false);
   let files = $state<SharedFile[] | null>(null);
+  // D10-19-07: a page from a Markdown or text file opens as an unsaved draft; nothing is written until Save.
+  let pageFileInput = $state<HTMLInputElement | null>(null);
   const COLUMNS: TaskStatus[] = ['todo', 'doing', 'done'];
   const statusOf = (task: Task): TaskStatus => task.status ?? (task.done ? 'done' : 'todo');
   const columnName = (c: TaskStatus): string => c === 'todo' ? t('ws_todo', 'Yapılacak') : c === 'doing' ? t('ws_doing', 'Sürüyor') : t('ws_done', 'Bitti');
@@ -167,6 +170,29 @@
     const start = from ? { id: from.id, title: from.title, body: from.body, version: from.version } : { id: null, title, body, version: 0 };
     const tags = showTags(from?.tags);
     draft = { ...start, tags, tagsWas: tags, was: wasOf(start.title, start.body, tags) };
+  }
+  async function pageFromChosen(file: File | undefined): Promise<void> {
+    if (pageFileInput) pageFileInput.value = '';
+    if (!file || !may.write) return;
+    error = '';
+    let text = '';
+    try { text = await file.text(); } catch { error = t('pgf_unreadable'); return; }
+    const made = pageFromFile(file.name, file.size, text);
+    if ('refused' in made) {
+      error = made.refused === 'not_text' ? t('pgf_not_text') : made.refused === 'too_large' ? t('pgf_too_large') : made.refused === 'too_long' ? t('pgf_too_long') : t('pgf_empty');
+      return;
+    }
+    write(null, made.title, made.body);
+    if (draft && made.tags.length) draft.tags = made.tags.join(', ');
+    keepSoon();
+  }
+  function downloadPage(from: Page): void {
+    const file = pageToMarkdown(from);
+    const url = URL.createObjectURL(new Blob([file.text], { type: 'text/markdown;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = file.name; a.rel = 'noopener';
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
   }
   async function loadBacklinks(id: string): Promise<void> {
     backlinks = [];
@@ -420,6 +446,7 @@
               {#each parts(page.body) as part, index (index)}{#if part.heading}<h4>{part.heading}</h4>{:else}<div class="pg-words">{@render formatted(part.nodes)}</div>{/if}{/each}
             </div>
             <div class="pg-row pg-foot">
+              <button type="button" data-testid="page-download" onclick={() => { if (page) downloadPage(page); }}>{t('pgf_download')}</button>
               {#if page.version > 1}<button type="button" aria-expanded={!!versions} onclick={() => void showVersions()}>{t('pg_versions')}</button>{/if}
               {#if page.createdBy === me() || may.moderate}<button type="button" class="danger" onclick={async () => { if (page && await remove(`pages/${encodeURIComponent(page.id)}`, page.title)) page = null; }}>{t('msg_action_delete')}</button>{/if}
               {#if may.write}<button type="button" class="main" onclick={() => write(page)}>{t('pg_edit')}</button>{/if}
@@ -441,7 +468,7 @@
           </form>
           <div class="pg-row">
             <button type="button" aria-pressed={!!graph} onclick={() => void showGraph()}>{t('ws_graph', 'Bağlantı haritası')}</button>
-            {#if may.write}<button type="button" class="main" onclick={() => write(null)}>{t('pg_new')}</button>{/if}
+            {#if may.write}<button type="button" data-testid="page-from-file" onclick={() => pageFileInput?.click()}>{t('pgf_from_file')}</button><input class="pg-file" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" bind:this={pageFileInput} data-testid="page-file" tabindex="-1" aria-hidden="true" onchange={(e) => void pageFromChosen((e.currentTarget as HTMLInputElement).files?.[0])} /><button type="button" class="main" onclick={() => write(null)}>{t('pg_new')}</button>{/if}
           </div>
           {#if graph}<LinkGraph nodes={graph.nodes} edges={graph.edges} missing={graph.missing} onOpen={(id) => { graph = null; void show(id); }} />{/if}
           {#if hits}
@@ -530,6 +557,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 input,select,textarea{padding:7px 9px;background:var(--bg-input);min-width:0;box-sizing:border-box}
 label{display:grid;gap:5px;margin-bottom:12px;color:var(--text-secondary);font-size:var(--text-sm)}
 textarea{resize:vertical;line-height:1.5}
+.pg-file{display:none}
 .pg-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin:12px 0}
 /* What is to be done with a page stays there however long it is. */
 .pg-foot{position:sticky;bottom:-20px;margin:0;padding:10px 0;background:var(--bg-2);border-top:1px solid var(--border)}

@@ -4119,6 +4119,14 @@ const translations: Record<string, string> = {
   "ics_skip_timezone": "неизвестный часовой пояс",
   "ics_skip_too_many": "из одного файла берётся не больше 50 событий",
   "ics_skip_unreadable": "не удалось прочитать",
+  // D10-19-07 pages to and from files
+  "pgf_from_file": "Страница из файла",
+  "pgf_download": "Скачать как Markdown",
+  "pgf_not_text": "Страницей может стать только файл Markdown (.md) или текстовый файл (.txt).",
+  "pgf_too_large": "Файл может быть не больше 256 КБ.",
+  "pgf_too_long": "Текст этого файла не помещается на страницу (не больше 50 000 символов).",
+  "pgf_empty": "Файл пуст.",
+  "pgf_unreadable": "Не удалось прочитать файл.",
 };
 
 export default translations;

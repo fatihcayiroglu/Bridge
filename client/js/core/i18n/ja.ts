@@ -4119,6 +4119,14 @@ const translations: Record<string, string> = {
   "ics_skip_timezone": "不明なタイムゾーン",
   "ics_skip_too_many": "1つのファイルから読み込めるのは50件までです",
   "ics_skip_unreadable": "読み取れませんでした",
+  // D10-19-07 pages to and from files
+  "pgf_from_file": "ファイルからページを作る",
+  "pgf_download": "Markdownでダウンロード",
+  "pgf_not_text": "ページにできるのはMarkdown（.md）かテキスト（.txt）ファイルだけです。",
+  "pgf_too_large": "ファイルは256 KBまでです。",
+  "pgf_too_long": "このファイルのテキストは1ページに収まりません（最大50,000文字）。",
+  "pgf_empty": "ファイルが空です。",
+  "pgf_unreadable": "ファイルを読み取れませんでした。",
 };
 
 export default translations;

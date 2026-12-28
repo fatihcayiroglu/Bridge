@@ -4119,6 +4119,14 @@ const translations: Record<string, string> = {
   "ics_skip_timezone": "Zeitzone unbekannt",
   "ics_skip_too_many": "aus einer Datei werden höchstens 50 Events übernommen",
   "ics_skip_unreadable": "konnte nicht gelesen werden",
+  // D10-19-07 pages to and from files
+  "pgf_from_file": "Seite aus einer Datei",
+  "pgf_download": "Als Markdown herunterladen",
+  "pgf_not_text": "Nur Markdown- (.md) oder Textdateien (.txt) können eine Seite werden.",
+  "pgf_too_large": "Die Datei darf höchstens 256 KB groß sein.",
+  "pgf_too_long": "Der Text dieser Datei passt nicht auf eine Seite (höchstens 50.000 Zeichen).",
+  "pgf_empty": "Die Datei ist leer.",
+  "pgf_unreadable": "Die Datei konnte nicht gelesen werden.",
 };
 
 export default translations;

@@ -75,6 +75,53 @@ describe('ChannelPagesPanel', () => {
     expect((await screen.findByLabelText('Title') as HTMLInputElement).value).toBe('Nothing yet');
   });
 
+  it('D10-19-07: a Markdown file opens as an unsaved page, and a page downloads as Markdown', async () => {
+    replies['POST pages'] = (body) => [201, { ...PAGE, id: 'p9', ...body, version: 1 }];
+    await open();
+    await screen.findByRole('button', { name: 'Page from a file' });
+    const input = document.querySelector<HTMLInputElement>('[data-testid="page-file"]')!;
+    const clicked = vi.spyOn(input, 'click');
+    await press('Page from a file');
+    expect(clicked).toHaveBeenCalled();
+    const choose = async (file: File) => { Object.defineProperty(input, 'files', { configurable: true, value: [file] }); await fireEvent.change(input); };
+    await choose(new File(['x'], 'slides.pdf'));
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Only Markdown (.md) or text (.txt) files can become a page.');
+    await choose(new File(['---\ntags: [guide]\n---\n# Welcome\n\nHello **all**'], 'welcome.md'));
+    expect((await screen.findByLabelText('Title') as HTMLInputElement).value).toBe('Welcome');
+    expect((screen.getByLabelText('Text') as HTMLTextAreaElement).value).toBe('Hello **all**');
+    expect(sent.some((x) => x.what.startsWith('POST'))).toBe(false);
+    await press('Save');
+    await waitFor(() => expect(sent.find((x) => x.what === 'POST pages')?.body).toEqual({ title: 'Welcome', body: 'Hello **all**', tags: ['guide'] }));
+
+    cleanup(); await open(); await press(/^Rules/);
+    const made: Blob[] = [];
+    const url = vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => { made.push(b as Blob); return 'blob:x'; });
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { expect(this.download).toBe('rules.md'); });
+    await press('Download as Markdown');
+    expect(anchorClick).toHaveBeenCalled();
+    expect(await made[0]!.text()).toBe(`# Rules\n\n${PAGE.body}\n`);
+    await waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:x'));
+    url.mockRestore(); revoke.mockRestore(); anchorClick.mockRestore();
+  });
+
+  it('D10-19-07: a file too large, too long, empty or unreadable is refused with why', async () => {
+    await open();
+    await screen.findByRole('button', { name: 'Page from a file' });
+    const input = document.querySelector<HTMLInputElement>('[data-testid="page-file"]')!;
+    const choose = async (file: File) => { Object.defineProperty(input, 'files', { configurable: true, value: [file] }); await fireEvent.change(input); };
+    await choose(new File(['x'.repeat(257 * 1024)], 'big.md'));
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'The file can be at most 256 KB.');
+    await choose(new File([`# T\n${'x'.repeat(50_001)}`], 'long.md'));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('The text of this file does not fit in a page (at most 50,000 characters).'));
+    await choose(new File(['  '], '.md'));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('The file is empty.'));
+    const broken = new File(['x'], 'a.md'); Object.defineProperty(broken, 'text', { value: () => Promise.reject(new Error('gone')) });
+    await choose(broken);
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('The file could not be read.'));
+    expect(screen.queryByLabelText('Title')).toBeNull();
+  });
+
   it('when somebody else was faster nothing is lost: theirs is shown, and mine is saved over it only when I say so', async () => {
     replies['PUT pages/p1'] = (body) => (body.version === 2 ? [409, { code: 'CHANGED', current: { ...PAGE, body: 'theirs', version: 3 } }] : [200, { ...PAGE, ...body, version: 4 }]);
     await open(); await press(/^Rules/); await press('Edit');

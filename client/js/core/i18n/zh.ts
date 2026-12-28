@@ -4119,6 +4119,14 @@ const translations: Record<string, string> = {
   "ics_skip_timezone": "未知时区",
   "ics_skip_too_many": "一个文件最多读取 50 个活动",
   "ics_skip_unreadable": "无法读取",
+  // D10-19-07 pages to and from files
+  "pgf_from_file": "从文件创建页面",
+  "pgf_download": "下载为 Markdown",
+  "pgf_not_text": "只有 Markdown（.md）或文本（.txt）文件可以成为页面。",
+  "pgf_too_large": "文件最大为 256 KB。",
+  "pgf_too_long": "此文件的文字超出一页（最多 50,000 个字符）。",
+  "pgf_empty": "文件为空。",
+  "pgf_unreadable": "无法读取文件。",
 };
 
 export default translations;

@@ -4090,5 +4090,13 @@ const translations: Record<string, string> = {
   "ics_skip_timezone": "saat dilimi tanınmıyor",
   "ics_skip_too_many": "bir dosyadan en fazla 50 etkinlik alınır",
   "ics_skip_unreadable": "okunamadı",
+  // D10-19-07 pages to and from files
+  "pgf_from_file": "Dosyadan sayfa",
+  "pgf_download": "Markdown olarak indir",
+  "pgf_not_text": "Yalnızca Markdown (.md) ya da metin (.txt) dosyaları sayfa olabilir.",
+  "pgf_too_large": "Dosya en fazla 256 KB olabilir.",
+  "pgf_too_long": "Bu dosyanın metni bir sayfaya sığmıyor (en fazla 50.000 karakter).",
+  "pgf_empty": "Dosya boş.",
+  "pgf_unreadable": "Dosya okunamadı.",
 };
 export default translations;
