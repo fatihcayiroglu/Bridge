@@ -2,6 +2,7 @@
 // Bridge WebRTC Manager — P2P Voice, Video, Screen Share
 // Sprint 33: window.* temizliği — BridgeRegistry + typed imports
 
+import { acquireScreen } from './core/media/screen-source.ts';
 import type { BridgeSocket } from './webrtc-base';
 import { BridgeRegistry } from './core/bridge-registry.ts';
 import { t } from './core/i18n/index';
@@ -17,6 +18,7 @@ import { P2P_SCREEN_PRESETS as SCREEN_PRESETS, SCREEN_BITRATES, SCREEN_FPS, type
 
 import { createLogger } from './core/logger.ts';
 import { micErrorMessage } from './core/mic-error.ts';
+import { captureOf, mergeFmtp, p2pOpus, readProfile } from './core/voice/audio-profiles.ts';
 const log = createLogger('WebRTC');
 
 
@@ -296,6 +298,7 @@ class BridgeRTC {
     // eksik/bozuk deger guvenli tarafa (ACIK) duser.
     this.echoCancellation = localStorage.getItem('bridge:device:echo')  !== 'false';
     this.noiseSuppression = localStorage.getItem('bridge:device:noise') !== 'false';
+    this.autoGainControl  = localStorage.getItem('bridge:device:gain')  !== 'false';
   }
 
   setDeafened(deafened: boolean): void {
@@ -886,7 +889,8 @@ class BridgeRTC {
     let captured: MediaStream | null = null;
     let claimed = false;
     try {
-      captured = await navigator.mediaDevices.getDisplayMedia({
+      // D10-18-02: Bridge Studio may have offered its own program for this share (core/media/screen-source.ts).
+      captured = await acquireScreen({
         video: preset as MediaTrackConstraints,
         audio: includeAudio
           ? { echoCancellation: false, noiseSuppression: false, sampleRate: 48000 } as MediaTrackConstraints
@@ -1058,6 +1062,7 @@ class BridgeRTC {
       noiseSuppression: this.noiseSuppression,
       autoGainControl:  this.autoGainControl,
       sampleRate:       48000,
+      ...captureOf(readProfile()),
     };
   }
 
@@ -1570,15 +1575,12 @@ class BridgeRTC {
       if (!sender) return;
       const params = sender.getParameters();
       if (!params.encodings?.length) params.encodings = [{}];
-      params.encodings[0].maxBitrate = bitrate;
+      // D15-04-11: the sound profile decides how Opus sends; "own settings" sends as before.
+      const opus = p2pOpus(readProfile(), bitrate);
+      params.encodings[0].maxBitrate = opus.bitrate;
       if (params.codecs) {
         for (const codec of params.codecs) {
-          if (codec.mimeType?.toLowerCase() === 'audio/opus') {
-            codec.sdpFmtpLine = [codec.sdpFmtpLine ?? '',
-              'useinbandfec=1', 'usedtx=1', 'stereo=1', 'sprop-stereo=1',
-              `maxaveragebitrate=${bitrate}`,
-            ].filter(Boolean).join(';');
-          }
+          if (codec.mimeType?.toLowerCase() === 'audio/opus') codec.sdpFmtpLine = mergeFmtp(codec.sdpFmtpLine, opus.fmtp);
         }
       }
       await sender.setParameters(params);
@@ -1670,6 +1672,7 @@ export function ensureRtc(): BridgeRTC | null {
   BridgeRegistry.register('voice:applyDeviceSettings', ((payload: unknown) => {
     const p = (payload ?? {}) as {
       micDeviceId?: unknown; speakerDeviceId?: unknown; echoCancellation?: unknown; noiseSuppression?: unknown;
+      autoGainControl?: unknown;
     };
 
     if (typeof p.speakerDeviceId === 'string') void _rtcInstance?.setSpeakerDevice(p.speakerDeviceId);
@@ -1688,9 +1691,11 @@ export function ensureRtc(): BridgeRTC | null {
     // durumda HICBIR ayar uygulanmiyordu. Varsayilan mikrofon en yaygin
     // durumdur.
     const micId = String(p.micDeviceId ?? '');
-    const processing: { echoCancellation?: boolean; noiseSuppression?: boolean } = {};
+    const processing: { echoCancellation?: boolean; noiseSuppression?: boolean; autoGainControl?: boolean } = {};
     if (typeof p.echoCancellation === 'boolean') processing.echoCancellation = p.echoCancellation;
     if (typeof p.noiseSuppression === 'boolean') processing.noiseSuppression = p.noiseSuppression;
+    // D15-04-11: a sound profile also sets the automatic gain (the music profile turns it off).
+    if (typeof p.autoGainControl === 'boolean') processing.autoGainControl = p.autoGainControl;
 
     // Tercihler ONCE yazilir: `setMicDevice` track'i yeniden alirken
     // `audioProcessingConstraints()` uzerinden bunlari okur, boylece iki
@@ -1701,6 +1706,9 @@ export function ensureRtc(): BridgeRTC | null {
       }
       if (typeof processing.noiseSuppression === 'boolean') {
         _rtcInstance.noiseSuppression = processing.noiseSuppression;
+      }
+      if (typeof processing.autoGainControl === 'boolean') {
+        _rtcInstance.autoGainControl = processing.autoGainControl;
       }
     }
 

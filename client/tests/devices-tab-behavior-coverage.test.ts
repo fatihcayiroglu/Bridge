@@ -281,7 +281,8 @@ describe('DevicesTab production owner behavior', () => {
       .find(b => b.textContent?.trim() === 'Kaydet')!;
     await fireEvent.click(saveButton);
 
-    await waitFor(() => expect(setDevicePreference).toHaveBeenCalledTimes(7));
+    await waitFor(() => expect(setDevicePreference).toHaveBeenCalledTimes(8));
+    expect(setDevicePreference).toHaveBeenCalledWith('autoGainControl', true);
     expect(setDevicePreference).toHaveBeenCalledWith('micDeviceId', 'mic-new');
     expect(setDevicePreference).toHaveBeenCalledWith('speakerDeviceId', 'spk-new');
     expect(setDevicePreference).toHaveBeenCalledWith('cameraDeviceId', 'cam-new');
@@ -301,9 +302,12 @@ describe('DevicesTab production owner behavior', () => {
       speakerDeviceId: 'spk-new',
       noiseSuppression: false,
       echoCancellation: false,
+      autoGainControl: true,
       inputVolume: 135,
       outputVolume: 70,
     });
+    // Two switches changed by hand: the sound profile is the person's own settings.
+    expect(localStorage.getItem('bridge:audio:profile')).toBe('custom');
     expect(document.body.textContent).toContain('Kaydedildi');
 
     await fireEvent.change(document.querySelector<HTMLSelectElement>('#speaker-select')!, { target: { value: '' } });
@@ -348,7 +352,7 @@ describe('DevicesTab production owner behavior', () => {
       .find(button => button.textContent?.trim() === 'Kaydet')!;
     await fireEvent.click(saveButton);
     await vi.waitFor(() => expect(document.body.textContent).toContain('Kaydedildi'));
-    expect(setDevicePreference).toHaveBeenCalledTimes(7);
+    expect(setDevicePreference).toHaveBeenCalledTimes(8);
 
     await vi.advanceTimersByTimeAsync(2000);
     expect(document.body.textContent).not.toContain('Kaydedildi');

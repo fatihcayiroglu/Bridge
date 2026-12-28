@@ -188,6 +188,7 @@ function explanation(refusal: StepUpRefusal): string {
     case 'account.import': return t('stepup_generic_why');
     case 'account.delete': return t('stepup_why_account_delete');
     case 'sdk.grant': return t('stepup_why_sdk_grant');
+    case 'ai.key': return t('stepup_why_ai_key');
     case 'server.delete': return t('stepup_why_server_delete');
     case 'channel.delete':
     case 'channel.expiry.change': return t('stepup_generic_why');

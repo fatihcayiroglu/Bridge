@@ -1473,6 +1473,15 @@ const EXTRA_TABLES: string[] = [
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS "creatorListedAt" BIGINT`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS "creatorHeldAt" BIGINT`,
   `CREATE INDEX IF NOT EXISTS idx_users_creator_listed ON users("creatorListedAt" DESC) WHERE "creatorListedAt" IS NOT NULL`,
+  // Migration 139 — a person's own AI key (D10-13-03), sealed; SQL only (PersonalAiKeyRepository).
+  `CREATE TABLE IF NOT EXISTS personal_ai_keys (
+  "userId" TEXT PRIMARY KEY REFERENCES users(_id) ON DELETE CASCADE,
+  provider TEXT NOT NULL CHECK (provider IN ('openai', 'groq', 'openrouter', 'gemini')),
+  model TEXT NOT NULL CHECK (char_length(model) BETWEEN 1 AND 80),
+  sealed TEXT NOT NULL,
+  "lastFour" TEXT NOT NULL CHECK (char_length("lastFour") = 4),
+  "createdAt" BIGINT NOT NULL
+)`,
   // Migration 074 — storage format of channel message text (0 legacy sanitized, 1 raw).
   // Mirrored here so a booting instance never writes `contentFormat` into a table without it.
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS "contentFormat" SMALLINT NOT NULL DEFAULT 0`,

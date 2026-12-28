@@ -28,7 +28,7 @@ const keys = (action: string) => document.querySelector(`[data-action="${action}
 describe('the Controls page', () => {
   it('lists every shortcut as it is set now', () => {
     render(ControlsTab, { store });
-    expect(document.querySelectorAll('.shortcut-row')).toHaveLength(6);
+    expect(document.querySelectorAll('.shortcut-row')).toHaveLength(8);
     expect(keys('palette')).toBe('Ctrl+K');
     expect(keys('back')).toBe('Alt+←');
     expect(screen.queryByTestId('kb-reset-all')).toBeNull();

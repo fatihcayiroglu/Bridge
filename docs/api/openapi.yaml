@@ -4762,6 +4762,62 @@ paths:
         '401':
           description: Not signed in
       operationId: delete_account_profile_faces_links
+  /account/ai-key:
+    get:
+      tags: [Account]
+      summary: Whether this installation lets a person keep their own AI key, and the one the caller keeps (never the key itself)
+      responses:
+        '200':
+          description: '{ allowed, providers, key }'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [allowed, providers, key]
+                properties:
+                  allowed: { type: boolean }
+                  providers: { type: array, items: { type: object, properties: { id: { type: string }, defaultModel: { type: string } } } }
+                  key:
+                    type: object
+                    nullable: true
+                    properties:
+                      provider: { type: string, enum: [openai, groq, openrouter, gemini] }
+                      model: { type: string }
+                      lastFour: { type: string }
+                      createdAt: { type: integer }
+        '401': { description: Not signed in }
+      operationId: get_account_ai_key
+    put:
+      tags: [Account]
+      summary: Keep one's own key for an AI provider, replacing any earlier one (needs a fresh proof)
+      description: >-
+        Only where the operator set BRIDGE_AI_PERSONAL_KEYS=1, AI is not turned off and AP_ENCRYPTION_KEY can seal it.
+        The key is sealed and never returned. What the caller asks the assistant for themselves then goes to that
+        provider; moderation and community features keep the installation's provider.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, key]
+              properties:
+                provider: { type: string, enum: [openai, groq, openrouter, gemini] }
+                key: { type: string, minLength: 20, maxLength: 300 }
+                model: { type: string, maxLength: 80 }
+      responses:
+        '200': { description: The key as it is now described }
+        '400': { description: 'INVALID_PROVIDER, INVALID_KEY or INVALID_MODEL' }
+        '401': { description: Not signed in }
+        '403': { description: 'PERSONAL_KEYS_OFF, or STEP_UP_REQUIRED for ai.key' }
+      operationId: put_account_ai_key
+    delete:
+      tags: [Account]
+      summary: Forget one's own AI key; the installation's provider answers again
+      responses:
+        '200': { description: '{ allowed, providers, key: null }' }
+        '401': { description: Not signed in }
+      operationId: delete_account_ai_key
   /account/profile-faces/creator-listing:
     get:
       tags: [Account]

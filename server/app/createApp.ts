@@ -22,6 +22,8 @@ import { uploadRoot } from '../lib/runtimePaths';
 import { envSafeInt } from '../lib/envNumbers';
 import { RL_GLOBAL_MAX_DEFAULT } from '../lib/rateLimitDefaults';
 import { BRIDGE_VERSION } from '../lib/version';
+import { renderDeveloperPortal } from '../lib/developerPortal';
+import { getSpec } from '../lib/swagger';
 
 export interface AppBundle {
   app: Application;
@@ -411,6 +413,20 @@ export function createApp(): AppBundle {
   app.get('/marketplace', (_req: Request, res: Response) => {
     if (!fs.existsSync(marketplacePath)) return res.status(404).end();
     return sendHtmlWithNonce(res, marketplacePath);
+  });
+
+  // D10-40-01: the developer portal, made from the API description this server is checked against
+  // (lib/developerPortal.ts). Built once; its one style element takes the response's nonce.
+  let portal: ((nonce: string) => string) | null = null;
+  app.get('/developers', (_req: Request, res: Response) => {
+    if (!portal) {
+      const spec = getSpec() as Parameters<typeof renderDeveloperPortal>[0];
+      const origin = process.env.INSTANCE_URL;
+      const page = renderDeveloperPortal(spec, { origin, nonce: '\u0000NONCE\u0000' });
+      portal = (nonce: string) => page.replace('\u0000NONCE\u0000', nonce);
+    }
+    res.setHeader('Cache-Control', 'no-cache');
+    res.type('html').send(portal(String(res.locals.cspNonce ?? '')));
   });
 
   app.get(['/landing', '/about', '/home'], (_req: Request, res: Response) => {

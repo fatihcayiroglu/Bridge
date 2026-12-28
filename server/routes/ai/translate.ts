@@ -41,7 +41,8 @@ const router = express.Router();
 
 import { authMiddleware } from '../../middleware/auth';
 import { limits } from '../../middleware/rateLimit';
-import { callAI, AI_ENABLED, PROVIDER, safeProvider, aiFailureForClient } from '../../lib/aiProvider';
+import { PROVIDER, safeProvider, aiFailureForClient } from '../../lib/aiProvider';
+import { aiFor } from '../../lib/aiForPerson';
 import { serverAllowsAi, AI_DISABLED_FOR_SERVER, AI_DISABLED_FOR_SERVER_MESSAGE } from '../../lib/aiServerPolicy';
 import { fetchT } from '../../lib/fetch';
 import { safeCastAuthed as castAuthed } from '../../lib/authSafe';
@@ -98,13 +99,15 @@ router.post('/', authMiddleware, limits.ai(), async (req, res) => {
     } catch { /* fall through to AI */ }
   }
 
-  if (AI_ENABLED) {
+  // D10-13-03: the person's own key answers when they keep one.
+  const ai = await aiFor(castAuthed(req).user.id);
+  if (ai.enabled) {
     try {
-      const translated = await callAI(
+      const translated = await ai.call(
         'Çeviri asistanı. Sadece çeviriyi ver.',
         `"${text}" → ${LANG_NAMES[targetLang] || targetLang}`,
       );
-      return res.json({ translated, provider: safeProvider(PROVIDER), targetLang });
+      return res.json({ translated, provider: ai.personal ? 'personal' : safeProvider(PROVIDER), targetLang });
     } catch (err) {
       // P5 AI-07: an outage is a 503 with a generic reason, not a 500.
       return res.status(503).json({ error: aiFailureForClient(err, 'ai.translate') });
