@@ -1,0 +1,46 @@
+/* D10-34-16 — one-handed use of a phone (js/core/ui/reach-bar.ts). The column shows only with one-handed use on and
+   only on a narrow screen; on a wide screen the header's own controls are within reach. It sits above the tab bar and
+   the composer, on the side of the hand that holds the phone, and each button is at least 48 px. The message sheet
+   already opens from the bottom on a phone (MessageActionSheet.svelte). */
+.reach-bar { display: none; }
+
+@media (max-width: 600px) {
+  html[data-one-handed] .reach-bar {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2, 8px);
+    position: fixed;
+    bottom: calc(60px + env(safe-area-inset-bottom) + 96px);
+    z-index: 40;
+    padding: 6px;
+    border-radius: 28px;
+    background: color-mix(in srgb, var(--bg-1) 88%, transparent);
+    box-shadow: var(--shadow-md, 0 4px 16px rgb(0 0 0 / 25%));
+  }
+  html[data-one-handed="left"] .reach-bar { left: max(8px, env(safe-area-inset-left)); }
+  html[data-one-handed="right"] .reach-bar { right: max(8px, env(safe-area-inset-right)); }
+  html.bridge-keyboard-open .reach-bar { display: none; }
+
+  .reach-btn {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--bg-2);
+    color: var(--text-primary);
+    cursor: pointer;
+  }
+  .reach-btn svg { width: 22px; height: 22px; }
+  .reach-btn:disabled { opacity: .45; cursor: default; }
+  .reach-btn:focus-visible { outline: 3px solid var(--text-primary); outline-offset: 2px; }
+
+}
+
+/* The header's back and forward arrows: within reach of a mouse, so not on a phone, where the column above serves. */
+.h-nav-btn:disabled { opacity: .4; cursor: default; }
+@media (max-width: 600px) { .channel-header .h-nav-btn { display: none; } }
+
+@media (forced-colors: active) { .reach-btn { border: 1px solid ButtonText; } }
+@media (prefers-reduced-motion: reduce) { .reach-btn { transition: none; } }

@@ -1,6 +1,7 @@
 <!-- client/js/core/CommandPalettePanel.svelte -->
 <!-- Sprint 115 — command-palette.ts (548 satır) → Svelte 5 Runes (ADR-0008 Faz 2) -->
 <script lang="ts">
+  import { shortcutMatches } from './shortcuts/keymap.ts';
   import { t } from './i18n/reactive.svelte.ts';
   import { focusTrap } from './a11y/focusTrap.ts';
   import { onMount, onDestroy } from 'svelte';
@@ -642,14 +643,14 @@
 
   function onGlobalKeyDown(e: KeyboardEvent) {
     // Ctrl/Cmd + K → aç
-    if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+    if (shortcutMatches('palette', e)) {
       if (signInShown()) return;
       e.preventDefault();
       isVisible ? close() : open();
       return;
     }
 
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key === ',' && BridgeRegistry.has('openSettingsModal')) {
+    if (shortcutMatches('settings', e) && BridgeRegistry.has('openSettingsModal')) {
       if (signInShown()) return;
       e.preventDefault();
       // Ayarlar açık bir panelin ALTINDA açılmaz.

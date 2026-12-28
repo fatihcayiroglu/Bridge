@@ -8,6 +8,7 @@
 import { BridgeRegistry } from './bridge-registry.ts';
 import { t } from './i18n/index.ts';
 import { createLogger } from './logger.ts';
+import { isTypingTarget, shortcutMatches } from './shortcuts/keymap.ts';
 
 const log = createLogger('NavigationHistory');
 const MAX_ENTRIES = 100;
@@ -247,26 +248,64 @@ const navigationHistory = createNavigationHistory(replayCanonical, () => {
   BridgeRegistry.call('toast', t('navigation_history_unavailable'), 'warning');
 });
 
-BridgeRegistry.register('recordNavigationLocation', (location: unknown) => navigationHistory.record(location));
-BridgeRegistry.register('navigateBack', () => navigationHistory.back());
-BridgeRegistry.register('navigateForward', () => navigationHistory.forward());
+// Every change of place repaints the header's arrows, whichever way it came (a key, a mouse button, an arrow, a link).
+function record(location: unknown): boolean { const changed = navigationHistory.record(location); paintHistoryButtons(); return changed; }
+async function back(): Promise<boolean> { try { return await navigationHistory.back(); } finally { paintHistoryButtons(); } }
+async function forward(): Promise<boolean> { try { return await navigationHistory.forward(); } finally { paintHistoryButtons(); } }
+function reset(): void { navigationHistory.reset(); paintHistoryButtons(); }
+
+BridgeRegistry.register('recordNavigationLocation', record);
+BridgeRegistry.register('navigateBack', () => back());
+BridgeRegistry.register('navigateForward', () => forward());
 BridgeRegistry.register('getNavigationHistoryState', () => navigationHistory.snapshot());
-BridgeRegistry.register('resetNavigationHistory', () => navigationHistory.reset());
+BridgeRegistry.register('resetNavigationHistory', reset);
 
 function onHistoryKeyDown(event: KeyboardEvent): void {
-  if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  const goingBack = shortcutMatches('back', event);
+  if (!goingBack && !shortcutMatches('forward', event)) return;
+  // D29-09-05: in a text box Option/Alt with an arrow moves the caret by a word; it stays the text box's.
+  if (isTypingTarget(event.target)) return;
 
   const state = navigationHistory.snapshot();
-  const canMove = event.key === 'ArrowLeft' ? state.canBack : state.canForward;
+  const canMove = goingBack ? state.canBack : state.canForward;
   if (!canMove) return;
 
   event.preventDefault();
-  if (event.key === 'ArrowLeft') void navigationHistory.back();
-  else void navigationHistory.forward();
+  void backOrForward(goingBack ? -1 : 1);
+}
+
+function backOrForward(delta: -1 | 1): Promise<boolean> { return delta < 0 ? back() : forward(); }
+
+/**
+ * D29-09-05: the back and forward buttons of a mouse (buttons 3 and 4) move through Bridge's own history, the same
+ * as the keys and the header's arrows. Bridge is one page, so the browser's own back would leave Bridge altogether;
+ * that is taken over only while Bridge has somewhere to go back to, so the button keeps working at the start.
+ */
+function onHistoryMouseUp(event: MouseEvent): void {
+  if (event.button !== 3 && event.button !== 4) return;
+  const state = navigationHistory.snapshot();
+  const goingBack = event.button === 3;
+  if (goingBack ? !state.canBack : !state.canForward) return;
+  event.preventDefault();
+  void backOrForward(goingBack ? -1 : 1);
+}
+
+/** The header's back and forward arrows show whether there is somewhere to go. */
+function paintHistoryButtons(): void {
+  const state = navigationHistory.snapshot();
+  for (const [id, can] of [['btn-nav-back', state.canBack], ['btn-nav-forward', state.canForward]] as const) {
+    const button = document.getElementById(id) as HTMLButtonElement | null;
+    if (!button) continue;
+    button.disabled = !can;
+    button.setAttribute('aria-disabled', String(!can));
+  }
+  document.dispatchEvent(new CustomEvent('bridge:navigation-history-changed', { detail: state }));
 }
 
 window.addEventListener('keydown', onHistoryKeyDown);
-document.addEventListener('bridge:auth-logout', () => navigationHistory.reset());
+window.addEventListener('mouseup', onHistoryMouseUp);
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paintHistoryButtons, { once: true });
+else paintHistoryButtons();
+document.addEventListener('bridge:auth-logout', () => reset());
 
 export { navigationHistory };

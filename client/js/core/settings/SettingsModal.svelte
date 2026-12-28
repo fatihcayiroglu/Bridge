@@ -11,6 +11,7 @@
   import { createSettingsStore, SETTINGS_PAGES, type SettingsPage as CanonicalTab, type SettingsStore, type SettingsTab } from './stores/settingsStore';
   import ProfileTab       from './tabs/ProfileTab.svelte';
   import AppearanceTab    from './tabs/AppearanceTab.svelte';
+  import ControlsTab      from './tabs/ControlsTab.svelte';
   import NotificationsTab from './tabs/NotificationsTab.svelte';
   import PrivacyTab       from './tabs/PrivacyTab.svelte';
   import HelpTab          from './tabs/HelpTab.svelte';
@@ -47,6 +48,7 @@
   const TABS: Array<{ id: CanonicalTab; label: string }> = $derived.by(() => [
     { id: 'profile',       label: t('ui_profile_label', 'Profil') },
     { id: 'appearance',    label: t("app_appearance", "Görünüm") },
+    { id: 'controls',      label: t('ctl_title') },
     { id: 'spaces',        label: t('sp_title', 'Alanlar') },
     { id: 'media',         label: t('ml_title') },
     { id: 'notifications', label: t('ui_notifications_label', 'Bildirimler') },
@@ -134,6 +136,7 @@
   const TAB_COMPONENTS: Record<CanonicalTab, Component<{ store: SettingsStore }>> = {
     profile:       ProfileTab,
     appearance:    AppearanceTab,
+    controls:      ControlsTab,
     spaces:        SpacesTab as unknown as Component<{ store: SettingsStore }>,
     labs:          LabsTab as unknown as Component<{ store: SettingsStore }>,
     media:         MediaTab as unknown as Component<{ store: SettingsStore }>,
@@ -186,6 +189,8 @@
                   <svg viewBox="0 0 20 20"><circle cx="10" cy="6.5" r="3"/><path d="M4.5 16c.7-3 2.5-4.5 5.5-4.5s4.8 1.5 5.5 4.5"/></svg>
                 {:else if tab.id === 'appearance'}
                   <svg viewBox="0 0 20 20"><path d="M4 15.5 10 3l6 12.5M6 12h8"/><path d="M13.5 5.5 16 3"/></svg>
+                {:else if tab.id === 'controls'}
+                  <svg viewBox="0 0 20 20"><rect x="2.5" y="5.5" width="15" height="9" rx="1.8"/><path d="M5.5 8.5h.01M8.5 8.5h.01M11.5 8.5h.01M14.5 8.5h.01M7 11.5h6"/></svg>
                 {:else if tab.id === 'notifications'}
                   <svg viewBox="0 0 20 20"><path d="M5 13.5h10l-1.5-2V8a3.5 3.5 0 0 0-7 0v3.5zM8.5 16h3"/></svg>
                 {:else if tab.id === 'privacy'}

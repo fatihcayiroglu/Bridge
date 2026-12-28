@@ -36,6 +36,7 @@
   import { safeServerUrl } from './globals.ts';
   import { createLogger } from './logger.js';
   import { focusTrap } from './a11y/focusTrap.ts';
+  import { closePictureInPictureOf, pictureInPictureAvailable, togglePictureInPicture, watchPictureInPicture } from './media/picture-in-picture.ts';
   import {
     OUTBOUND, INBOUND,
     startPayload, callIdPayload, offerPayload, answerPayload, icePayload,
@@ -76,6 +77,15 @@
   // ── Refs ───────────────────────────────────────────────────────────────────
   let localVideo:  HTMLVideoElement | undefined  = $state();
   let remoteVideo: HTMLVideoElement | undefined  = $state();
+
+  // D12-05-12: the other side's video in the browser's floating window, where the browser has one.
+  const pipOffered = pictureInPictureAvailable();
+  let inPip = $state(false);
+  $effect(() => { const video = remoteVideo; if (!video) return; return watchPictureInPicture(video, (inside) => { inPip = inside; }); });
+  async function togglePip(): Promise<void> {
+    const result = await togglePictureInPicture(remoteVideo);
+    if (result === 'refused' || result === 'unavailable') BridgeRegistry.call('toast', t('pip_refused'), 'warning');
+  }
   let remoteAudio: HTMLAudioElement | undefined = $state();
   let remoteStream = $state.raw<MediaStream | null>(null);
 
@@ -562,6 +572,7 @@
       _pc.close();
     }
     if (localVideo) localVideo.srcObject = null;
+    void closePictureInPictureOf(remoteVideo); // the floating window ends with the call
     if (remoteVideo) remoteVideo.srcObject = null;
     if (remoteAudio) remoteAudio.srcObject = null;
     remoteStream = null;
@@ -708,6 +719,12 @@
             aria-pressed={isScreenShare}
             title={t('vcb_screen_share', 'Ekran Paylaşımı')}>
             🖥️
+          </button>
+        {/if}
+        {#if callType === 'video' && pipOffered}
+          <button class="dm-btn {inPip ? 'dm-btn-active' : ''}" onclick={() => void togglePip()} data-testid="dm-call-pip"
+            aria-label={inPip ? t('pip_close') : t('pip_open')} aria-pressed={inPip} title={inPip ? t('pip_close') : t('pip_open')}>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg>
           </button>
         {/if}
         <button class="dm-btn {isMuted ? 'dm-btn-off' : ''}" onclick={toggleMute}

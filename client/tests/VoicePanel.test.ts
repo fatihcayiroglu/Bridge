@@ -1639,3 +1639,115 @@ describe('VoicePanel — branch-complete production edge behavior', () => {
     expect(container.querySelector('.ptt-active')).toBeNull();
   });
 });
+
+describe('VoicePanel — finding someone and picture-in-picture (D13-03-12, D12-05-12)', () => {
+  const names = ['Ayşe Yılmaz', 'Ben Ode', 'Cem Kaya', 'Dora Lee', 'Emre Su', 'Fatma Ak'];
+  async function full(count = names.length) {
+    const view = render(VoicePanel);
+    const add = mockRegistry['voicePanel:renderVoicePeer'] as Function;
+    names.slice(0, count).forEach((displayName, at) => add({ socketId: `s${at}`, id: `u${at}`, displayName, avatarColor: '#335' }));
+    await tick();
+    return view;
+  }
+  const shown = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>('.voice-peer')].filter((el) => !el.hidden).length;
+
+  it('offers a search from six people on and hides, not removes, the tiles that do not match', async () => {
+    const { container } = await full();
+    const input = container.querySelector('[data-testid="voice-peer-search"]') as HTMLInputElement;
+    expect(input).toBeTruthy();
+    await fireEvent.input(input, { target: { value: 'ayse' } });
+    expect(shown(container)).toBe(1);
+    expect(container.querySelectorAll('.voice-peer')).toHaveLength(6);
+    expect(container.querySelector('.voice-peer-search-count')?.textContent).toBe(t('ps_count', undefined, { shown: 1, total: 6 }));
+    await fireEvent.input(input, { target: { value: 'zzz' } });
+    expect(shown(container)).toBe(0);
+    expect(container.querySelector('.voice-peer-search-count')?.textContent).toBe(t('ps_none', undefined, { query: 'zzz' }));
+    await fireEvent.keyDown(input, { key: 'Escape' });
+    expect(shown(container)).toBe(6);
+    await fireEvent.keyDown(input, { key: 'Escape' });
+    await fireEvent.input(input, { target: { value: 'ben' } });
+    // Below six the search goes, and with it any filter.
+    (mockRegistry['voicePanel:removeVoicePeer'] as Function)('s5');
+    await tick();
+    expect(container.querySelector('[data-testid="voice-peer-search"]')).toBeNull();
+    expect(shown(container)).toBe(5);
+  });
+
+  it('has no search in a small call', async () => {
+    const { container } = await full(3);
+    expect(container.querySelector('[data-testid="voice-peer-search"]')).toBeNull();
+  });
+
+  it('shows no picture-in-picture control where the browser has none', async () => {
+    const { container } = render(VoicePanel);
+    (mockRegistry['voicePanel:sfuAddVideoTile'] as Function)('r-video', new MediaStream([]), 'Ada', false, false);
+    await tick();
+    expect(container.querySelector('[data-testid="sfu-tile-pip"]')).toBeNull();
+    expect(container.querySelector('[data-testid="ss-pip"]')).toBeNull();
+  });
+});
+
+describe('VoicePanel — picture-in-picture where the browser has it', () => {
+  const doc = document as Document & Record<string, unknown>;
+  beforeEach(() => {
+    Object.defineProperty(doc, 'pictureInPictureEnabled', { configurable: true, value: true });
+    Object.defineProperty(doc, 'pictureInPictureElement', { configurable: true, writable: true, value: null });
+    Object.defineProperty(doc, 'exitPictureInPicture', { configurable: true, value: vi.fn(async () => {
+      const v = doc.pictureInPictureElement as HTMLElement | null; doc.pictureInPictureElement = null; v?.dispatchEvent(new Event('leavepictureinpicture'));
+    }) });
+  });
+  afterEach(() => { for (const n of ['pictureInPictureEnabled', 'pictureInPictureElement', 'exitPictureInPicture']) delete doc[n]; });
+
+  it('puts a shared screen in its own window and takes it back when the share stops', async () => {
+    (window as Record<string, unknown>).voiceChannelPeers = new Map([
+      ['peer', { id: 'u1', socketId: 'peer-a', displayName: 'Screen Alice', avatarColor: '#123' }],
+    ]);
+    const { container } = render(VoicePanel);
+    await domTick();
+    const toast = vi.fn();
+    mockRegistry.toast = toast;
+    const attach = mockRegistry['voicePanel:attachRemoteStream'] as Function;
+    const state = mockRegistry['voicePanel:updatePeerState'] as Function;
+    state('peer-a', { screensharing: true });
+    attach('peer-a', deepStream('screen-stream', { video: [{}] }), 'screen');
+    await domTick();
+    const button = container.querySelector('[data-testid="ss-pip"]') as HTMLButtonElement;
+    expect(button).toBeTruthy();
+    const video = container.querySelector('#remote-screen-video') as HTMLVideoElement;
+    Object.defineProperty(video, 'srcObject', { configurable: true, writable: true, value: { getVideoTracks: () => [{ readyState: 'live' }] } });
+    Object.defineProperty(video, 'requestPictureInPicture', { configurable: true, value: vi.fn(async () => {
+      doc.pictureInPictureElement = video; video.dispatchEvent(new Event('enterpictureinpicture'));
+    }) });
+    await fireEvent.click(button);
+    await waitFor(() => expect(button.getAttribute('aria-pressed')).toBe('true'));
+    state('peer-a', { screensharing: false });
+    await domTick();
+    await waitFor(() => expect(doc.exitPictureInPicture).toHaveBeenCalled());
+    expect(doc.pictureInPictureElement).toBeNull();
+  });
+
+  it('puts a tile\'s video in its own window and back, and says when the browser refuses', async () => {
+    const { container } = render(VoicePanel);
+    const toast = vi.fn();
+    mockRegistry.toast = toast;
+    const live = { getVideoTracks: () => [{ readyState: 'live' }], getTracks: () => [], getAudioTracks: () => [] };
+    (mockRegistry['voicePanel:sfuAddVideoTile'] as Function)('r-video', live, 'Ada', false, false);
+    await tick();
+    const button = container.querySelector('[data-testid="sfu-tile-pip"]') as HTMLButtonElement;
+    expect(button).toBeTruthy();
+    const video = button.closest('.sfu-tile')!.querySelector('video')!;
+    Object.defineProperty(video, 'srcObject', { configurable: true, value: live });
+    let refuse = false;
+    Object.defineProperty(video, 'requestPictureInPicture', { configurable: true, value: vi.fn(async () => {
+      if (refuse) throw new DOMException('no', 'NotAllowedError');
+      doc.pictureInPictureElement = video; video.dispatchEvent(new Event('enterpictureinpicture'));
+    }) });
+    await fireEvent.click(button);
+    await waitFor(() => expect(button.getAttribute('aria-pressed')).toBe('true'));
+    await fireEvent.click(button);
+    await waitFor(() => expect(button.getAttribute('aria-pressed')).toBe('false'));
+    refuse = true;
+    await fireEvent.click(button);
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(t('pip_refused'), 'warning'));
+  });
+});

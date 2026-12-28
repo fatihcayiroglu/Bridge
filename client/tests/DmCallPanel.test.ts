@@ -218,3 +218,42 @@ describe('DmCallPanel', () => {
     });
   });
 });
+
+describe('DmCallPanel — picture-in-picture (D12-05-12)', () => {
+  const doc = document as Document & Record<string, unknown>;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.defineProperty(doc, 'pictureInPictureEnabled', { configurable: true, value: true });
+    Object.defineProperty(doc, 'pictureInPictureElement', { configurable: true, writable: true, value: null });
+    Object.defineProperty(doc, 'exitPictureInPicture', { configurable: true, value: vi.fn(async () => {
+      const v = doc.pictureInPictureElement as HTMLElement | null; doc.pictureInPictureElement = null; v?.dispatchEvent(new Event('leavepictureinpicture'));
+    }) });
+  });
+  afterEach(() => { for (const n of ['pictureInPictureEnabled', 'pictureInPictureElement', 'exitPictureInPicture']) delete doc[n]; });
+
+  it('puts the other side\'s video in its own window during a video call, and says when the browser refuses', async () => {
+    const registered: Record<string, Function> = {};
+    BridgeRegistry.register.mockImplementation((key: string, fn: Function) => { registered[key] = fn; });
+    const mockSocket = { on: vi.fn(), off: vi.fn(), emit: vi.fn() };
+    BridgeRegistry.get.mockImplementation((key: string) => key === 'socket' ? mockSocket : null);
+    const { container } = render(DmCallPanel);
+    registered.startDmCall!('user-9', 'video');
+    const button = await waitFor(() => {
+      const found = container.querySelector('[data-testid="dm-call-pip"]') as HTMLButtonElement | null;
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    const video = container.querySelector('.dm-call-remote-video') as HTMLVideoElement;
+    // No picture yet: the browser is not asked, and that is said.
+    await fireEvent.click(button);
+    await waitFor(() => expect(BridgeRegistry.call).toHaveBeenCalledWith('toast', expect.any(String), 'warning'));
+    Object.defineProperty(video, 'srcObject', { configurable: true, writable: true, value: { getVideoTracks: () => [{ readyState: 'live' }] } });
+    Object.defineProperty(video, 'requestPictureInPicture', { configurable: true, value: vi.fn(async () => {
+      doc.pictureInPictureElement = video; video.dispatchEvent(new Event('enterpictureinpicture'));
+    }) });
+    await fireEvent.click(button);
+    await waitFor(() => expect(button.getAttribute('aria-pressed')).toBe('true'));
+    await fireEvent.click(button);
+    await waitFor(() => expect(button.getAttribute('aria-pressed')).toBe('false'));
+  });
+});
