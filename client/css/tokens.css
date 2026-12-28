@@ -28,6 +28,13 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
 }
+/* The look of a voice channel's world (D10-09-03): the ground of each theme of the square and the things put in it.
+   They paint a place, not the interface, so they stay the same in every theme of the app. */
+:root {
+  --world-classic: #1a4254; --world-night: #0f1433; --world-garden: #295733; --world-festival: #5c2e3d; --world-winter: #c7d6e6;
+  --world-wood: #b08850; --world-wood-edge: #2b1d10; --world-rug: #9e3d4d; --world-flowers: #e07aa0; --world-leaf: #3fa766;
+  --world-lamp: #f2d98a;
+}
 @media (min-width: 1800px) and (min-height: 940px) { :root { --large-window: 1.2; } }
 @media (min-width: 2500px) and (min-height: 1300px) { :root { --large-window: 1.5; } }
 @media (min-width: 3800px) and (min-height: 1980px) { :root { --large-window: 2.2; } }
@@ -204,6 +211,8 @@
 
   /* Z-index */
   --z-base:     1;
+  /* The one-handed bar of buttons near the thumb (D10-34-16): above the page, below every menu that opens over it. */
+  --z-reach-bar: 40;
   --z-dropdown: 100;
   --z-sidebar:  200;
   --z-modal:    300;
@@ -290,6 +299,8 @@
   /* An incoming or outgoing call sits above the open conversation. */
   --z-dm-panel: 1200;
   --z-dm-call:  1210;
+  /* A notice of the installation itself (an outage, maintenance; D10-39): readable above the stage and a call. */
+  --z-system-notice: 1220;
 
   /* White remains readable on dark themes; Light overrides use ink colors. */
   --success-text: #dffbef;

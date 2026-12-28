@@ -505,10 +505,10 @@
   .studio-head h2 { margin: 0; font: 750 var(--text-lg, 18px)/1.2 var(--font-display, inherit); }
   .studio-close { margin-inline-start: auto; min-width: 40px; min-height: 40px; }
   .studio-badge { padding: 2px 8px; border-radius: 999px; font-size: var(--text-xs, 12px); font-weight: 700; }
-  .studio-badge.live { background: var(--danger, #c0392b); color: #fff; }
+  .studio-badge.live { background: var(--danger, #c0392b); color: var(--text-on-solid); }
   .studio-badge.rec { border: 2px solid var(--danger, #c0392b); color: var(--danger, #c0392b); }
   .studio-body { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 18px; padding: 18px; }
-  .studio-canvas { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; display: block; }
+  .studio-canvas { width: 100%; aspect-ratio: 16 / 9; background: var(--surface-video); border-radius: 10px; display: block; }
   .studio-send { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
   .studio-send .btn { min-height: 44px; }
   .studio-consent, .studio-hint { color: var(--text-muted); font-size: var(--text-sm, 14px); line-height: 1.45; }
@@ -526,7 +526,7 @@
   .studio-strip { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin: 0 0 8px; display: grid; gap: 6px; }
   .studio-strip legend { font-weight: 700; padding: 0 4px; }
   .studio-meter { height: 8px; border-radius: 4px; background: var(--bg-2); overflow: hidden; }
-  .studio-meter i { display: block; height: 100%; background: var(--text-success, #2e8b57); transition: width 100ms linear; }
+  .studio-meter i { display: block; height: 100%; background: var(--success, #2e8b57); transition: width 100ms linear; }
   .studio-check { display: inline-flex; align-items: center; gap: 6px; }
   .studio-trim { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .studio-trim input { width: 6rem; }

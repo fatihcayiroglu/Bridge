@@ -33,7 +33,7 @@
 {/if}
 
 <style>
-  .system-notices { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 9500; display: grid; gap: 6px; width: min(640px, calc(100vw - 16px)); }
+  .system-notices { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: var(--z-system-notice); display: grid; gap: 6px; width: min(640px, calc(100vw - 16px)); }
   .notice { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: var(--radius-md, 8px); border: 1px solid var(--border-strong, rgba(255,255,255,0.14)); border-left-width: 4px; background: var(--bg-2, #2b2d31); color: var(--text-primary); box-shadow: 0 6px 20px rgba(0,0,0,.35); }
   .notice p { margin: 0; flex: 1 1 auto; min-width: 0; font-size: var(--text-sm, 13px); line-height: 1.45; overflow-wrap: anywhere; }
   .notice strong { margin-right: 6px; }

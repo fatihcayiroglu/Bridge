@@ -5,7 +5,7 @@
   import { byDay, fetchEvents, type ApiFetch, type FoundEvent } from './discover-more.ts';
 
   interface Props {
-    api: ApiFetch;
+    request: ApiFetch;
     base: string;
     category: string;
     joining: ReadonlySet<string>;
@@ -13,7 +13,7 @@
     onPreview: (serverId: string) => void;
     assetUrl: (value: unknown) => string;
   }
-  let { api, base, category, joining, onJoin, onPreview, assetUrl }: Props = $props();
+  let { request, base, category, joining, onJoin, onPreview, assetUrl }: Props = $props();
 
   let events = $state<FoundEvent[]>([]);
   let loading = $state(true);
@@ -25,7 +25,7 @@
     loading = true;
     failed = false;
     try {
-      const found = await fetchEvents(api, base, category);
+      const found = await fetchEvents(request, base, category);
       if (mine === seq) events = found;
     } catch {
       if (mine === seq) failed = true;

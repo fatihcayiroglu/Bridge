@@ -112,7 +112,7 @@ describe('reading what the server answers', () => {
 
 describe('the events part of Discover', () => {
   const props = (api: ReturnType<typeof vi.fn>, over: Record<string, unknown> = {}) => ({
-    api, base: '', category: '', joining: new Set<string>(), onPreview: vi.fn(), assetUrl: (v: unknown) => (typeof v === 'string' ? v : ''),
+    request: api, base: '', category: '', joining: new Set<string>(), onPreview: vi.fn(), assetUrl: (v: unknown) => (typeof v === 'string' ? v : ''),
     onJoin: vi.fn(async () => true), ...over,
   });
 
@@ -160,7 +160,7 @@ describe('the events part of Discover', () => {
 
 describe('the creators part of Discover', () => {
   const props = (api: ReturnType<typeof vi.fn>, over: Record<string, unknown> = {}) => ({
-    api, base: '', joining: new Set<string>(), onPreview: vi.fn(), assetUrl: (v: unknown) => (typeof v === 'string' ? v : ''),
+    request: api, base: '', joining: new Set<string>(), onPreview: vi.fn(), assetUrl: (v: unknown) => (typeof v === 'string' ? v : ''),
     onJoin: vi.fn(async () => true), ...over,
   });
 

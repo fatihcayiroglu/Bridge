@@ -227,6 +227,61 @@ describe('live page', () => {
     expect(statuses.at(-1)).toBe('error');
   });
 
+  it('a page that goes away or may no longer be read while it is open says so, on sending and on hearing', async () => {
+    const server = new Server('a');
+    const statuses: LiveStatus[] = [];
+    let after: Answer | null = null;
+    const one = createLivePage({
+      pageId: 'p/1', replica: 'oneone', delay: 0,
+      ask: (m, p, b) => (after ? Promise.resolve(after) : server.ask(m, p, b as Record<string, unknown>)),
+      onText: () => undefined, onStatus: (st) => statuses.push(st), timers: { set: () => null, clear: () => undefined },
+    });
+    expect(await one.start()).toBe(true);
+    after = { status: 403, body: {} };
+    one.edit('ab');
+    await one.flush();
+    expect(statuses.at(-1)).toBe('gone');
+    statuses.length = 0;
+    after = { status: 404, body: {} };
+    await one.heard(5);
+    expect(statuses).toEqual(['gone']);
+    // Anything else the server says that is none of these is an error, and the words stay waiting.
+    after = { status: 400, body: { code: 'BAD' } };
+    await one.flush();
+    expect(statuses.at(-1)).toBe('error');
+    expect(one.pending).toBeGreaterThan(0);
+    // A stopped page says nothing more and asks nothing.
+    one.stop();
+    statuses.length = 0;
+    await one.heard(9);
+    await one.flush();
+    expect(statuses).toEqual([]);
+  });
+
+  it('a page whose live text cannot be read without a connection says it is offline, and a resync after that saves', async () => {
+    const server = new Server('a');
+    server.down = true;
+    const statuses: LiveStatus[] = [];
+    const one = createLivePage({
+      pageId: 'p/1', replica: 'oneone', delay: 0,
+      ask: (m, p, b) => server.ask(m, p, b as Record<string, unknown>),
+      onText: () => undefined, onStatus: (st) => statuses.push(st), timers: { set: () => null, clear: () => undefined },
+    });
+    expect(await one.start()).toBe(false);
+    expect(statuses.at(-1)).toBe('offline');
+    server.down = false;
+    expect(await one.start()).toBe(true);
+    // The server threw its log away: a batch that is answered with RESYNC loads the text again.
+    one.edit('ab');
+    server.compact();
+    server.seq += 1;
+    server.compacted = server.seq;
+    await one.flush();
+    await one.flush();
+    expect(textOf(server.doc)).toBe('ab');
+    expect(statuses.at(-1)).toBe('saved');
+  });
+
   it('hearing of a change while a batch is on its way asks once the answer is in, and a stopped page asks nothing', async () => {
     const server = new Server('a');
     const ann = device(server, 'annann');
