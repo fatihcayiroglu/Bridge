@@ -11,6 +11,7 @@ const JSONB_COLS = new Set([
   'savedLook', // users (migration 122)
   'capabilities', // platform_roles (migration 112)
   'diagnostics', // feedback (migration 125): what the person agreed to send with their feedback
+  'definition', 'context', 'log', 'state', // automation (migration 127): read and written by db/repositories/AutomationRepository.ts
   // `readAt` dm_conversations üzerinde JSONB'dir (userId → zaman damgası
   // eşlemesi). Listede olmadığı için nesne olarak serialize EDİLMİYORDU.
   'readAt',

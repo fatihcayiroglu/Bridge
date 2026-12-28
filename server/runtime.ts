@@ -29,6 +29,7 @@ import { startChunkSessionSweeper, stopChunkSessionSweeper } from './jobs/chunkS
 import { startNodeLiveness, stopNodeLiveness } from './lib/nodeLiveness';
 import { retireNodeLease, startRegistryMaintenance, stopRegistryMaintenance } from './lib/sfuRegistry';
 import { startScheduledJob, stopScheduledJob }      from './jobs/scheduledMessages';
+import { startAutomationJob, stopAutomationJob }    from './lib/automation/runtime';
 import { startAutoModerationJob, stopAutoModerationJob } from './jobs/autoModeration';
 import { startFederationHeartbeat, stopFederationHeartbeat } from './jobs/federationHeartbeat';
 import { startFederationDeliveryWorker, stopFederationDeliveryWorker } from './routes/federation/delivery';
@@ -109,6 +110,7 @@ async function bootstrap(): Promise<void> {
   startAuthCleanup();
   startE2eeRetention();
   startScheduledJob(io);
+  startAutomationJob(io);
   startAutoModerationJob(io);
   startEventReminderJob();
   startSavedMessageReminderJob();
@@ -188,6 +190,7 @@ const gracefulShutdown = createGracefulShutdown({
     stopOutgoingWebhookDeliveryJob();
     stopAutoModerationJob();     // Sprint 98
     stopScheduledJob();          // Sprint 98
+    stopAutomationJob();
     stopCleanupJob();            // Sprint 98
     stopChunkSessionSweeper();
     stopNodeLiveness();

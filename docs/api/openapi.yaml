@@ -84,6 +84,8 @@ tags:
   description: 'Message CRUD, reactions, pins and attachments'
 - name: Mobile
   description: 'Mobile push registration'
+- name: Automation
+  description: Workflows of a community (triggers, conditions, actions, delays)
 - name: Moderation
   description: 'Bans, kicks, timeouts and audit log'
 - name: Notifications
@@ -3102,6 +3104,388 @@ paths:
         400:
           description: Geçersiz token veya kısa şifre
       operationId: post_email_reset_password
+  /servers/{sid}/automation/workflows:
+    get:
+      tags:
+      - Automation
+      summary: The workflows of a community
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The workflows and the limit
+        '403':
+          description: Not someone who manages this community
+    post:
+      tags:
+      - Automation
+      summary: Make a workflow; it starts paused
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      responses:
+        '201':
+          description: Made
+        '400':
+          description: Not a workflow this community can run
+        '403':
+          description: Not someone who manages this community
+        '409':
+          description: Too many workflows
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+  /servers/{sid}/automation/templates:
+    get:
+      tags:
+      - Automation
+      summary: Workflows to start from
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The templates
+        '403':
+          description: Not someone who manages this community
+  /servers/{sid}/automation/import:
+    post:
+      tags:
+      - Automation
+      summary: Make a workflow from an exported document; it starts paused
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      responses:
+        '201':
+          description: Made
+        '400':
+          description: Not a document of this format, or not a workflow this community can run
+        '403':
+          description: Not someone who manages this community
+        '409':
+          description: Too many workflows
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+  /servers/{sid}/automation/workflows/{wid}:
+    get:
+      tags:
+      - Automation
+      summary: One workflow
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: wid
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The workflow
+        '403':
+          description: Not someone who manages this community
+        '404':
+          description: No such workflow in this community
+    put:
+      tags:
+      - Automation
+      summary: Save a new version
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: wid
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Saved
+        '400':
+          description: Not a workflow this community can run
+        '403':
+          description: Not someone who manages this community
+        '404':
+          description: No such workflow in this community
+        '409':
+          description: Saved by someone else meanwhile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+    delete:
+      tags:
+      - Automation
+      summary: Remove a workflow, its versions and its history
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: wid
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Removed
+        '403':
+          description: Not someone who manages this community
+        '404':
+          description: No such workflow in this community
+  /servers/{sid}/automation/workflows/{wid}/pause:
+    post:
+      tags:
+      - Automation
+      summary: Pause or resume a workflow
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: wid
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Paused or running
+        '400':
+          description: Names a channel or role that is gone
+        '403':
+          description: Not someone who manages this community
+        '404':
+          description: No such workflow in this community
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+  /servers/{sid}/automation/workflows/{wid}/run:
+    post:
+      tags:
+      - Automation
+      summary: Run now, or test (nothing is done; each action is described)
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: wid
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The run
+        '403':
+          description: Not someone who manages this community
+        '404':
+          description: No such workflow in this community
+        '409':
+          description: Not a manual workflow, paused, or refused by a limit
+        '503':
+          description: Could not run
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+  /servers/{sid}/automation/workflows/{wid}/export:
+    get:
+      tags:
+      - Automation
+      summary: The workflow as a document to import elsewhere
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: wid
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The document
+        '403':
+          description: Not someone who manages this community
+        '404':
+          description: No such workflow in this community
+  /servers/{sid}/automation/workflows/{wid}/versions:
+    get:
+      tags:
+      - Automation
+      summary: The saved versions, newest first
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: wid
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The versions
+        '403':
+          description: Not someone who manages this community
+        '404':
+          description: No such workflow in this community
+  /servers/{sid}/automation/workflows/{wid}/restore:
+    post:
+      tags:
+      - Automation
+      summary: Save an earlier version again as the newest
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: wid
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Restored
+        '400':
+          description: Names a channel or role that is gone
+        '403':
+          description: Not someone who manages this community
+        '404':
+          description: No such version
+        '409':
+          description: Saved by someone else meanwhile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+  /servers/{sid}/automation/workflows/{wid}/runs:
+    get:
+      tags:
+      - Automation
+      summary: The history of runs, newest first
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: wid
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The runs
+        '403':
+          description: Not someone who manages this community
+        '404':
+          description: No such workflow in this community
+  /servers/{sid}/automation/workflows/{wid}/runs/{rid}/cancel:
+    post:
+      tags:
+      - Automation
+      summary: Cancel a run that waits
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: wid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: rid
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Cancelled
+        '403':
+          description: Not someone who manages this community
+        '404':
+          description: No such waiting run
   /servers/{sid}/boosts:
     get:
       tags:

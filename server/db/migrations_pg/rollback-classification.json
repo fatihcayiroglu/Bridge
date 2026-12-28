@@ -245,5 +245,14 @@
       "087_channel_expiry_worker_index"
     ],
     "rationale": "087 indexes columns and a table that 084 owns. Isolated reversal of 084 drops them, which drops 087's two partial indexes with them; re-applying 084 alone cannot recreate objects that belong to 087. Ordered rollback unwinds 087 first, and 087's own isolated cycle is lossless (proven by the gate). 084's down is otherwise unchanged and still refuses while expiry metadata or tombstones exist."
+  },
+  "125_feedback": {
+    "classification": "EXPECTED_DEPENDENCY",
+    "kind": "ordered-rollback-dependency",
+    "expectedDifference": "DOWN_FAILED: cannot drop table feedback because other objects depend on it",
+    "dependsOn": [
+      "126_feedback_replies"
+    ],
+    "rationale": "126 makes feedback_replies, whose \"feedbackId\" references feedback(_id). Reversing 125 alone, with 126 still applied, cannot drop feedback while that foreign key stands. 126's own down drops feedback_replies first (rollback/126_feedback_replies.down.sql line 2), so an ORDERED rollback (126 -> 125) succeeds, as the --ordered chain run shows. Dropping with CASCADE would delete the answers silently instead, so the down script stays as written."
   }
 }

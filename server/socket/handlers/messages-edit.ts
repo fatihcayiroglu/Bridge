@@ -3,6 +3,7 @@
 // Sprint 107: messages.ts (505 satır) modüler yapıya ayrıldı.
 
 import type { HandlerSocket, HandlerServer } from '../handler-contracts';
+import { onReactionAdded as onAutomationReaction } from '../../lib/automation/hooks';
 import { canViewChannel } from '../../lib/permissions';
 import { Messages, Members } from '../../db/repositories';
 import { hasPermission, PERMS, resolvePermissions } from '../../routes/roles';
@@ -182,6 +183,12 @@ export function registerEditHandlers(
 
     await invalidateChannelMessages(target.channelId);
     reactions = await applyReactionRoles(io, target, emoji, user._id) ?? reactions;
+    if (targetActive && !wasPresent) {
+      void onAutomationReaction({
+        serverId: target.serverId, channelId: target.channelId, messageId, userId: user._id, emoji,
+        displayName: String((user as { displayName?: string; username?: string }).displayName ?? (user as { username?: string }).username ?? ''),
+      }).catch(() => undefined);
+    }
     io.to(`channel:${target.channelId}`).emit('message:reaction', {
       messageId,
       reactions,
