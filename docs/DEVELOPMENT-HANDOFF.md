@@ -34,6 +34,10 @@ done with all it can build writes one dated line under **Sessions done** here, w
   needs Node 24 as CI has. Rows it looked at and left: a person's yes to AI and a preview of what is sent
   (D10-13-05, -07, -10: they change every AI route), whiteboards that are kept (D10-11-07), clips (D10-18-15); the
   rest of the partial rows need a device, an outside server, the owner, or are the other session's claims.
+- **The owner's order of 2026-12-28 19:35Z:** duet has stopped and holds nothing. The other session (cloud) owns
+  Bridge alone from now on: it finishes what is left, runs the whole CI matrix on one head and merges PR #770 only
+  after that is verified, without waiting for its claims to run out. What duet left is in the line above and in
+  the PR comment of 19:25Z on the three failed checks of `cb30f72b`.
 
 ## Start on a new computer
 
