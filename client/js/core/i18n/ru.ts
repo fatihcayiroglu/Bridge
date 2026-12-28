@@ -4098,6 +4098,27 @@ const translations: Record<string, string> = {
   "fm_average": "Среднее: {n}",
   "fm_no_texts": "Письменных ответов пока нет.",
   "fm_download": "Скачать таблицей (CSV)",
+  // D10-19-06 calendar file import
+  "ics_import": "Импортировать файл календаря",
+  "ics_importing": "Импорт…",
+  "ics_too_large": "Файл календаря может быть не больше 512 КБ.",
+  "ics_not_calendar": "Это не файл календаря (.ics).",
+  "ics_not_allowed": "Импортировать события могут только те, кто может ими управлять.",
+  "ics_failed": "Не удалось импортировать файл календаря. Попробуйте ещё раз.",
+  "ics_created": "Создано событий: {count}",
+  "ics_created_none": "Новых событий не создано.",
+  "ics_left_out": "Пропущено: {count}",
+  "ics_untitled": "Событие без названия",
+  "ics_dismiss": "Закрыть",
+  "ics_skip_already_here": "уже есть (то же название и начало)",
+  "ics_skip_past": "уже прошло",
+  "ics_skip_recurrence": "в Bridge нет такого повторения (каждый день, неделю или месяц, от 2 до 52 раз)",
+  "ics_skip_no_title": "нет названия",
+  "ics_skip_cancelled": "отменено",
+  "ics_skip_changed": "изменённая дата серии",
+  "ics_skip_timezone": "неизвестный часовой пояс",
+  "ics_skip_too_many": "из одного файла берётся не больше 50 событий",
+  "ics_skip_unreadable": "не удалось прочитать",
 };
 
 export default translations;

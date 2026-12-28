@@ -4098,6 +4098,27 @@ const translations: Record<string, string> = {
   "fm_average": "Durchschnitt: {n}",
   "fm_no_texts": "Noch keine geschriebenen Antworten.",
   "fm_download": "Als Tabelle herunterladen (CSV)",
+  // D10-19-06 calendar file import
+  "ics_import": "Kalenderdatei importieren",
+  "ics_importing": "Wird importiert…",
+  "ics_too_large": "Eine Kalenderdatei darf höchstens 512 KB groß sein.",
+  "ics_not_calendar": "Das ist keine Kalenderdatei (.ics).",
+  "ics_not_allowed": "Nur wer Events verwalten darf, kann sie importieren.",
+  "ics_failed": "Die Kalenderdatei konnte nicht importiert werden. Versuch es noch einmal.",
+  "ics_created": "Erstellte Events: {count}",
+  "ics_created_none": "Es wurden keine neuen Events erstellt.",
+  "ics_left_out": "Ausgelassen: {count}",
+  "ics_untitled": "Event ohne Namen",
+  "ics_dismiss": "Schließen",
+  "ics_skip_already_here": "schon vorhanden (gleicher Name und Beginn)",
+  "ics_skip_past": "ist vorbei",
+  "ics_skip_recurrence": "Bridge hat diese Wiederholung nicht (jeden Tag, jede Woche oder jeden Monat, 2 bis 52 Mal)",
+  "ics_skip_no_title": "hat keinen Namen",
+  "ics_skip_cancelled": "abgesagt",
+  "ics_skip_changed": "ein geänderter Einzeltermin einer Serie",
+  "ics_skip_timezone": "Zeitzone unbekannt",
+  "ics_skip_too_many": "aus einer Datei werden höchstens 50 Events übernommen",
+  "ics_skip_unreadable": "konnte nicht gelesen werden",
 };
 
 export default translations;

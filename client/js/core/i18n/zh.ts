@@ -4098,6 +4098,27 @@ const translations: Record<string, string> = {
   "fm_average": "平均：{n}",
   "fm_no_texts": "还没有文字回答。",
   "fm_download": "下载为表格（CSV）",
+  // D10-19-06 calendar file import
+  "ics_import": "导入日历文件",
+  "ics_importing": "正在导入…",
+  "ics_too_large": "日历文件最大为 512 KB。",
+  "ics_not_calendar": "这不是日历（.ics）文件。",
+  "ics_not_allowed": "只有能管理活动的人才能导入活动。",
+  "ics_failed": "无法导入日历文件。请重试。",
+  "ics_created": "已创建活动：{count}",
+  "ics_created_none": "没有创建新活动。",
+  "ics_left_out": "已略过：{count}",
+  "ics_untitled": "未命名活动",
+  "ics_dismiss": "关闭",
+  "ics_skip_already_here": "已存在（名称和开始时间相同）",
+  "ics_skip_past": "已结束",
+  "ics_skip_recurrence": "Bridge 不支持这种重复（每天、每周或每月，2 到 52 次）",
+  "ics_skip_no_title": "没有名称",
+  "ics_skip_cancelled": "已取消",
+  "ics_skip_changed": "系列中单独更改的日期",
+  "ics_skip_timezone": "未知时区",
+  "ics_skip_too_many": "一个文件最多读取 50 个活动",
+  "ics_skip_unreadable": "无法读取",
 };
 
 export default translations;

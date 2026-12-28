@@ -4098,6 +4098,27 @@ const translations: Record<string, string> = {
   "fm_average": "평균: {n}",
   "fm_no_texts": "아직 글로 쓴 답이 없어요.",
   "fm_download": "표로 내려받기(CSV)",
+  // D10-19-06 calendar file import
+  "ics_import": "캘린더 파일 가져오기",
+  "ics_importing": "가져오는 중…",
+  "ics_too_large": "캘린더 파일은 최대 512KB입니다.",
+  "ics_not_calendar": "캘린더(.ics) 파일이 아닙니다.",
+  "ics_not_allowed": "이벤트를 관리할 수 있는 사람만 가져올 수 있습니다.",
+  "ics_failed": "캘린더 파일을 가져오지 못했습니다. 다시 시도해 주세요.",
+  "ics_created": "만든 이벤트: {count}",
+  "ics_created_none": "새 이벤트를 만들지 않았습니다.",
+  "ics_left_out": "제외: {count}",
+  "ics_untitled": "이름 없는 이벤트",
+  "ics_dismiss": "닫기",
+  "ics_skip_already_here": "이미 있음(같은 이름과 시작 시간)",
+  "ics_skip_past": "이미 끝남",
+  "ics_skip_recurrence": "Bridge에 없는 반복(매일, 매주 또는 매월, 2~52회)",
+  "ics_skip_no_title": "이름 없음",
+  "ics_skip_cancelled": "취소됨",
+  "ics_skip_changed": "시리즈에서 하나만 바뀐 날짜",
+  "ics_skip_timezone": "알 수 없는 시간대",
+  "ics_skip_too_many": "파일 하나에서 최대 50개까지 가져옵니다",
+  "ics_skip_unreadable": "읽을 수 없음",
 };
 
 export default translations;

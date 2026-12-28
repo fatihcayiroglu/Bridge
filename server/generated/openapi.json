@@ -8494,6 +8494,40 @@
         "operationId": "delete_account"
       }
     },
+    "/servers/{sid}/events/import": {
+      "post": {
+        "tags": [
+          "ServerEvents"
+        ],
+        "summary": "Make events from an iCalendar file",
+        "description": "Titles, descriptions, places, times and a repetition Bridge has are read; attendees, organizers and alarms never. An event already here with the same title and start, one that has ended, or one that cannot be read whole is left out.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Events made, and those left out with their reasons"
+          },
+          "400": {
+            "description": "Not a calendar, too large, or not a time zone"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Event management permission required"
+          }
+        },
+        "operationId": "post_server_events_import"
+      }
+    },
     "/servers/{sid}/events": {
       "get": {
         "tags": [

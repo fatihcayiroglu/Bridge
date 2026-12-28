@@ -4098,6 +4098,27 @@ const translations: Record<string, string> = {
   "fm_average": "Media: {n}",
   "fm_no_texts": "Aún no hay respuestas escritas.",
   "fm_download": "Descargar como tabla (CSV)",
+  // D10-19-06 calendar file import
+  "ics_import": "Importar archivo de calendario",
+  "ics_importing": "Importando…",
+  "ics_too_large": "Un archivo de calendario puede tener como máximo 512 KB.",
+  "ics_not_calendar": "Esto no es un archivo de calendario (.ics).",
+  "ics_not_allowed": "Solo quienes pueden gestionar eventos pueden importarlos.",
+  "ics_failed": "No se pudo importar el archivo de calendario. Inténtalo de nuevo.",
+  "ics_created": "Eventos creados: {count}",
+  "ics_created_none": "No se creó ningún evento nuevo.",
+  "ics_left_out": "Omitidos: {count}",
+  "ics_untitled": "Evento sin nombre",
+  "ics_dismiss": "Cerrar",
+  "ics_skip_already_here": "ya está aquí (mismo nombre e inicio)",
+  "ics_skip_past": "ya terminó",
+  "ics_skip_recurrence": "Bridge no tiene esta repetición (cada día, semana o mes, de 2 a 52 veces)",
+  "ics_skip_no_title": "no tiene nombre",
+  "ics_skip_cancelled": "cancelado",
+  "ics_skip_changed": "una fecha cambiada de una serie",
+  "ics_skip_timezone": "zona horaria desconocida",
+  "ics_skip_too_many": "se toman como máximo 50 eventos de un archivo",
+  "ics_skip_unreadable": "no se pudo leer",
 };
 
 export default translations;

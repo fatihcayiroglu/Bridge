@@ -4098,6 +4098,27 @@ const translations: Record<string, string> = {
   "fm_average": "平均：{n}",
   "fm_no_texts": "文章の回答はまだありません。",
   "fm_download": "表としてダウンロード（CSV）",
+  // D10-19-06 calendar file import
+  "ics_import": "カレンダーファイルを読み込む",
+  "ics_importing": "読み込み中…",
+  "ics_too_large": "カレンダーファイルは512 KBまでです。",
+  "ics_not_calendar": "カレンダー（.ics）ファイルではありません。",
+  "ics_not_allowed": "イベントを管理できる人だけが読み込めます。",
+  "ics_failed": "カレンダーファイルを読み込めませんでした。もう一度お試しください。",
+  "ics_created": "作成したイベント: {count}",
+  "ics_created_none": "新しいイベントは作成されませんでした。",
+  "ics_left_out": "除外: {count}",
+  "ics_untitled": "名前のないイベント",
+  "ics_dismiss": "閉じる",
+  "ics_skip_already_here": "すでにあります（同じ名前と開始時刻）",
+  "ics_skip_past": "終了しています",
+  "ics_skip_recurrence": "Bridgeにない繰り返しです（毎日・毎週・毎月、2〜52回）",
+  "ics_skip_no_title": "名前がありません",
+  "ics_skip_cancelled": "中止されています",
+  "ics_skip_changed": "シリーズの一部だけ変更された日",
+  "ics_skip_timezone": "不明なタイムゾーン",
+  "ics_skip_too_many": "1つのファイルから読み込めるのは50件までです",
+  "ics_skip_unreadable": "読み取れませんでした",
 };
 
 export default translations;
