@@ -56,7 +56,33 @@ describe('WorkflowsPanel', () => {
     const items = all('.item');
     expect(items[0]!.textContent).toMatch(/Greeter.*Bir üye katılınca.*Açık.*v2/);
     expect(items[1]!.textContent).toMatch(/Daily.*Zamanlamaya göre.*Duraklatıldı.*Art arda beş başarısız/);
-    expect(button('Welcome new members')).toBeTruthy();
+    expect(button('Yeni üyeleri karşıla')).toBeTruthy();
+  });
+
+  it('a step may answer where it was asked only when a message or a reaction starts the workflow (D10-20-01)', async () => {
+    await start([]);
+    routes[`GET ${base}/templates`] = () => answer(200, { templates: [] });
+    await click(button('+ Yeni iş akışı'));
+    const where = () => [...(document.querySelector('.block') as HTMLElement).querySelectorAll('select')[1]!.querySelectorAll('option')].map((o) => o.value);
+    expect(where()).not.toContain('here');
+    await type(all<HTMLSelectElement>('fieldset select')[0]!, 'message.created');
+    expect(where()).toContain('here');
+    expect(document.body.textContent).toContain('Mesajın yazıldığı kanal');
+  });
+
+  it('names every template in the person’s language, and an unknown one as the server does', async () => {
+    routes = {};
+    await start([]);
+    routes[`GET ${base}/templates`] = () => answer(200, { templates: [] });
+    const names = ['welcome', 'keyword-reply', 'command-bot', 'role-on-join', 'daily-reminder', 'react-to-announcements', 'new-one'];
+    void unmount(instance!);
+    routes[`GET ${base}/templates`] = () => answer(200, { templates: names.map((key) => ({ key, name: `Server ${key}`, definition: greeter })) });
+    apiFetch.mockImplementation(async (url: string, init?: RequestInit) => routes[`${init?.method ?? 'GET'} ${url}`]?.(init) ?? answer(200, { workflows: [], limit: 25 }));
+    instance = mount(WorkflowsPanel, { target: document.body, props: { serverId: 's1', channels: [], roles: [] } });
+    await settle();
+    for (const words of ['Yeni üyeleri karşıla', 'Bir soruyu yanıtla', 'Bir komutu yanıtla (bot)', 'Katılınca rol ver', 'Günlük hatırlatma', 'Duyurulara tepki ver', 'Server new-one']) {
+      expect(button(words)).toBeTruthy();
+    }
   });
 
   it('makes a new workflow from blocks and sends what the server reads', async () => {

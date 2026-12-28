@@ -2,6 +2,7 @@
      Notes, a wiki and tasks of a channel (server/routes/channelPages.ts). The server decides who may do what and says so with
      every list. A change names the version it was made from: what somebody else wrote meanwhile is never lost unseen. -->
 <script lang="ts">
+  import FormsPart from './workspace/FormsPart.svelte';
   import { onMount, onDestroy } from 'svelte';
   import { t, localeTag } from './i18n/reactive.svelte.ts';
   import { focusTrap } from './a11y/focusTrap.ts';
@@ -25,7 +26,9 @@
   interface SocketLike { on(event: string, handler: (payload: unknown) => void): unknown; off?(event: string, handler: (payload: unknown) => void): unknown }
 
   let visible = $state(false);
-  let tab = $state<'pages' | 'tasks' | 'files'>('pages');
+  let tab = $state<'pages' | 'tasks' | 'files' | 'forms'>('pages');
+  /** Counts what changed in the forms of this channel, so that their tab reads them again (D10-20-06). */
+  let formsChanged = $state(0);
   let loading = $state(false);
   let busy = $state(false);
   let error = $state('');
@@ -107,6 +110,7 @@
   async function load(): Promise<void> {
     const [asked, what] = [++loads, tab];
     loading = true;
+    if (what === 'forms') { loading = false; return; } // the forms tab reads its own list
     if (what === 'files') {
       const f = await ask('GET', `/servers/${encodeURIComponent(serverId)}/workspace/files`);
       if (asked !== loads || !visible) return;
@@ -338,6 +342,7 @@
   function onChanged(payload: unknown): void {
     const what = payload as { channelId?: unknown; kind?: unknown; id?: unknown } | null;
     if (!visible || what?.channelId !== channelId) return;
+    if (what.kind === 'form') { formsChanged++; return; }
     if (what.kind === (tab === 'pages' ? 'page' : 'task')) void load();
     if (page && !draft && what.id === page.id) void show(page.id, true);
   }
@@ -385,6 +390,7 @@
     <div class="pg-tabs" role="group" aria-labelledby="pg-title">
       <button type="button" aria-pressed={tab === 'pages'} onclick={() => void turn('pages')}>{t('pg_pages')}</button>
       <button type="button" aria-pressed={tab === 'tasks'} onclick={() => void turn('tasks')}>{t('pg_tasks')}</button>
+      <button type="button" aria-pressed={tab === 'forms'} onclick={() => void turn('forms')}>{t('fm_title', 'Formlar')}</button>
       {#if serverId}<button type="button" aria-pressed={tab === 'files'} onclick={() => void turn('files')}>{t('ws_files', 'Dosyalar')}</button>{/if}
     </div>
     <div class="pg-body">
@@ -449,6 +455,8 @@
           {:else if !pages.length && !error}<p class="pg-muted">{t('pg_none')}</p>{/if}
           {#if !hits}<ul>{#each pages as one (one.id)}<li><button type="button" class="pg-open" onclick={() => void show(one.id)}>{one.title}<small>{when(one.updatedAt)}{#if one.tags?.length} · {one.tags.map((x) => `#${x}`).join(' ')}{/if}</small></button></li>{/each}</ul>{/if}
         {/if}
+      {:else if tab === 'forms'}
+        {#key channelId}<FormsPart {channelId} changed={formsChanged} />{/key}
       {:else if tab === 'files'}
         {#if loading && !files}<p class="pg-muted" role="status">{t('loading')}</p>
         {:else if files && !files.length}<p class="pg-muted">{t('ws_no_files', 'Okuyabildiğin kanallarda henüz dosya paylaşılmadı.')}</p>{/if}

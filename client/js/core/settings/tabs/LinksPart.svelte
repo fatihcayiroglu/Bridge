@@ -81,8 +81,8 @@
     {#if links.length}
       <ul class="vlp-list">
         {#each links as l (l.url)}
-          <li><span><a href={l.url} target="_blank" rel="noopener noreferrer nofollow">{hostOf(l.url)}</a> <small>{new Date(l.verifiedAt).toLocaleDateString(localeTag())}</small></span>
-            <button type="button" class="danger" onclick={() => remove(l.url)} disabled={busy}>{t('vl_remove', 'Kaldır')}<span class="vlp-sr"> {hostOf(l.url)}</span></button></li>
+          <li><span><a href={l.url} target="_blank" rel="noopener noreferrer nofollow">{hostOf(l.url)}</a>{" "}<small>{new Date(l.verifiedAt).toLocaleDateString(localeTag())}</small></span>
+            <button type="button" class="danger" onclick={() => remove(l.url)} disabled={busy}>{t('vl_remove', 'Kaldır')}{" "}<span class="vlp-sr">{hostOf(l.url)}</span></button></li>
         {/each}
       </ul>
     {:else}

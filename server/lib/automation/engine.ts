@@ -13,6 +13,8 @@
 //     the worker, against the version of the workflow it started with.
 
 export const TRIGGERS = ['message.created', 'member.joined', 'reaction.added', 'schedule', 'manual'] as const;
+/** A step's channel that means: where the message or the reaction that started the run is. */
+export const HERE = 'here';
 export type TriggerType = typeof TRIGGERS[number];
 
 export const ACTIONS = ['send_message', 'add_role', 'remove_role', 'react', 'log', 'add_task'] as const;
@@ -197,6 +199,14 @@ export function validate(raw: unknown): Valid | Invalid {
     if (s.type === 'condition') { walk(s.then); walk(s.else); }
   });
   walk(steps);
+  // HERE: the channel the trigger came from, so a workflow answers where it was asked (a bot, D10-20-01).
+  let here = false;
+  const look = (list: Step[]): void => list.forEach((s) => {
+    if (s.type === 'action' && s.channelId === HERE) here = true;
+    if (s.type === 'condition') { look(s.then); look(s.else); }
+  });
+  look(steps);
+  if (here && trigger.type !== 'message.created' && trigger.type !== 'reaction.added') return { ok: false, error: 'CHANNEL_HERE_INVALID' };
   // Each delay on a path can run once per run; more than MAX_DELAYS anywhere in the tree is refused outright.
   if (delays > MAX_DELAYS) return { ok: false, error: 'TOO_MANY_DELAYS' };
   return { ok: true, definition: { trigger, variables, steps } };

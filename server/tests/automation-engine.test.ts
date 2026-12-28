@@ -37,6 +37,14 @@ describe('validate', () => {
     expect(d.trigger).toEqual({ type: 'message.created', channelIds: ['c1'] });
   });
 
+  it('answers where it was asked only when a message or a reaction starts it, at any depth', () => {
+    const here = { id: 'h', type: 'action', action: 'send_message', channelId: 'here', text: 'x' };
+    for (const type of ['message.created', 'reaction.added']) expect(validate(def([here], { type })).ok).toBe(true);
+    for (const trigger of [{ type: 'member.joined' }, { type: 'manual' }, { type: 'schedule', everyMinutes: 60 }]) {
+      expect(validate(def([{ id: 'c', type: 'condition', left: 'a', op: 'equals', right: 'a', then: [], else: [here] }], trigger))).toEqual({ ok: false, error: 'CHANNEL_HERE_INVALID' });
+    }
+  });
+
   it('refuses each thing that is not part of the language, with a code and the step', () => {
     const cases: Array<[unknown, string]> = [
       [def([send('a')], { type: 'cron' }), 'TRIGGER_INVALID'],

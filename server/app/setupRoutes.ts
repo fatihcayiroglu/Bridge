@@ -36,6 +36,7 @@ import botMarketplaceRouter                 from '../routes/bot-marketplace'; //
 import webhooksRouter                       from '../routes/webhooks';
 import pollsRouter                          from '../routes/polls';
 import channelPagesRouter                   from '../routes/channelPages';
+import channelFormsRouter                   from '../routes/channelForms';
 import gamesRouter                          from '../routes/games';
 import serverGamesRouter                    from '../routes/serverGames';
 import serverTournamentsRouter              from '../routes/serverTournaments';
@@ -181,6 +182,7 @@ export function setupRoutes(app: Application): void {
   mountApi('/push', pushRouter);
   mountApi('/channels', pollsRouter);
   mountApi('/channels', channelPagesRouter);
+  mountApi('/channels', channelFormsRouter); // D10-20-06 forms of a channel
   mountApi('/servers', serverGamesRouter);
   mountApi('/servers', serverTournamentsRouter);
   mountApi('/games', gamesRouter);

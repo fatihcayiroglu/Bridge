@@ -181,3 +181,21 @@ describe('limits and loops', () => {
     expect(outcomes).toEqual([['w1', true]]);
   });
 });
+
+describe('a bot made in the editor (D10-20-01)', () => {
+  it('answers a command in the channel where it was asked, under the workflow name, and nothing else', async () => {
+    const bot = workflow([{ id: 'c', type: 'condition', left: '{{message.content}}', op: 'starts_with', right: '!help', then: [send('r', 'Hi {{member.name}}', 'here')], else: [] }], { type: 'message.created' });
+    expect(bot.name).toBe('Greeter');
+    await onMessageCreated({ serverId: 's1', channelId: 'c7', messageId: 'm1', userId: 'ada', content: 'just talking', displayName: 'Ada' });
+    await onMessageCreated({ serverId: 's1', channelId: 'c7', messageId: 'm2', userId: 'ada', content: '!help me', displayName: 'Ada' });
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    expect(posted).toEqual([expect.objectContaining({ channelId: 'c7', content: 'Hi Ada', displayName: 'Greeter', userId: 'system' })]);
+  });
+
+  it('started by hand, there is no channel to answer in', async () => {
+    const w = workflow([send('r', 'x', 'here')], { type: 'message.created' });
+    expect(await start({ workflow: w, triggerType: 'manual', trigger: {}, memberId: 'ada' })).toMatchObject({ status: 'failed', code: 'CHANNEL_NOT_FOUND' });
+    expect(posted).toEqual([]);
+  });
+});

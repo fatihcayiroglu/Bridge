@@ -4918,6 +4918,237 @@ paths:
         '409':
           description: This device has no session; sign in again
       operationId: post_account_handoff_decline
+  /channels/{cid}/forms:
+    get:
+      tags:
+      - Channels
+      summary: The forms of a channel, with how many answered and whether the caller did
+      parameters:
+      - in: path
+        name: cid
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Forms and what the caller may do
+        '401':
+          description: Not signed in
+        '403':
+          description: Not allowed in this channel
+      operationId: get_channel_forms
+    post:
+      tags:
+      - Channels
+      summary: Make a form
+      description: Up to thirty questions, each a short or a long answer, one or several choices, or a number from one to five.
+      parameters:
+      - in: path
+        name: cid
+        required: true
+        schema:
+          type: string
+      responses:
+        '201':
+          description: The form
+        '400':
+          description: A part that cannot be, with its place
+        '409':
+          description: Too many forms, or the channel is encrypted
+        '422':
+          description: Refused by the rules of the channel
+        '401':
+          description: Not signed in
+        '403':
+          description: Not allowed in this channel
+      operationId: post_channel_forms
+  /channels/{cid}/forms/{id}:
+    get:
+      tags:
+      - Channels
+      summary: A form and the caller's own answer
+      parameters:
+      - in: path
+        name: cid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The form
+        '404':
+          description: Not found
+        '401':
+          description: Not signed in
+        '403':
+          description: Not allowed in this channel
+      operationId: get_channel_form
+    put:
+      tags:
+      - Channels
+      summary: Change or close a form (its maker or a moderator)
+      parameters:
+      - in: path
+        name: cid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The form
+        '400':
+          description: A part that cannot be
+        '404':
+          description: Not found
+        '409':
+          description: Questions, or showing names, change only before anyone answered
+        '401':
+          description: Not signed in
+        '403':
+          description: Not allowed in this channel
+      operationId: put_channel_form
+    delete:
+      tags:
+      - Channels
+      summary: Remove a form and its answers (its maker or a moderator)
+      parameters:
+      - in: path
+        name: cid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Removed
+        '404':
+          description: Not found
+        '401':
+          description: Not signed in
+        '403':
+          description: Not allowed in this channel
+      operationId: delete_channel_form
+  /channels/{cid}/forms/{id}/response:
+    put:
+      tags:
+      - Channels
+      summary: Answer, or change the caller's answer, while the form is open
+      parameters:
+      - in: path
+        name: cid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The answer kept
+        '400':
+          description: An answer that cannot be
+        '404':
+          description: Not found
+        '409':
+          description: Closed
+        '401':
+          description: Not signed in
+        '403':
+          description: Not allowed in this channel
+      operationId: put_channel_form_response
+    delete:
+      tags:
+      - Channels
+      summary: Withdraw the caller's answer
+      parameters:
+      - in: path
+        name: cid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Withdrawn
+        '404':
+          description: Not found
+        '401':
+          description: Not signed in
+        '403':
+          description: Not allowed in this channel
+      operationId: delete_channel_form_response
+  /channels/{cid}/forms/{id}/results:
+    get:
+      tags:
+      - Channels
+      summary: What came of a form (its maker or a moderator); names only when it is not anonymous
+      parameters:
+      - in: path
+        name: cid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Counts and written answers
+        '404':
+          description: Not found
+        '401':
+          description: Not signed in
+        '403':
+          description: Not allowed in this channel
+      operationId: get_channel_form_results
+  /channels/{cid}/forms/{id}/results.csv:
+    get:
+      tags:
+      - Channels
+      summary: The answers as a table (its maker or a moderator)
+      parameters:
+      - in: path
+        name: cid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: CSV, without names or times when anonymous
+        '404':
+          description: Not found
+        '401':
+          description: Not signed in
+        '403':
+          description: Not allowed in this channel
+      operationId: get_channel_form_results_csv
   /account/spaces:
     get:
       tags:

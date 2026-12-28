@@ -5,8 +5,9 @@
   import { blankStep, minutesOf, move, msOfMinutes, MAX_DEPTH, OPERATORS, ACTIONS, type Step } from './workflow-model';
 
   interface Row { _id: string; name?: string }
-  interface Props { steps: Step[]; depth?: number; channels: Row[]; roles: Row[]; label: string }
-  let { steps = $bindable(), depth = 1, channels, roles, label }: Props = $props();
+  /** `here`: the trigger has a channel of its own, so a step may answer in it (a bot, D10-20-01). */
+  interface Props { steps: Step[]; depth?: number; channels: Row[]; roles: Row[]; label: string; here?: boolean }
+  let { steps = $bindable(), depth = 1, channels, roles, label, here = false }: Props = $props();
 
   function add(type: Step['type']): void { steps = [...steps, blankStep(type)]; }
   function remove(i: number): void { steps = steps.filter((_, j) => j !== i); }
@@ -50,7 +51,7 @@
         <div class="fields">
           <select bind:value={step.action} aria-label={t('wf_step_action')}>{#each ACTIONS as a}<option value={a}>{actionName(a)}</option>{/each}</select>
           {#if step.action === 'send_message' || step.action === 'add_task'}
-            <select bind:value={step.channelId} aria-label={t('channel')}><option value="">{t('wf_pick_channel')}</option>{#each channels as c (c._id)}<option value={c._id}>#{c.name ?? c._id}</option>{/each}</select>
+            <select bind:value={step.channelId} aria-label={t('channel')}><option value="">{t('wf_pick_channel')}</option>{#if here || step.channelId === 'here'}<option value="here">{t('wf_here_channel', 'Mesajın yazıldığı kanal')}</option>{/if}{#each channels as c (c._id)}<option value={c._id}>#{c.name ?? c._id}</option>{/each}</select>
           {/if}
           {#if step.action === 'send_message' || step.action === 'log'}
             <textarea bind:value={step.text} maxlength="2000" rows="2" aria-label={t('message')} placeholder={t('wf_text_hint')}></textarea>
@@ -72,8 +73,8 @@
             <input bind:value={step.right} maxlength="500" aria-label={t('wf_cond_right')} />
           {/if}
         </div>
-        <div class="branch"><span>{t('wf_then')}</span><Self bind:steps={step.then} depth={depth + 1} {channels} {roles} label={t('wf_then')} /></div>
-        <div class="branch"><span>{t('wf_else')}</span><Self bind:steps={step.else} depth={depth + 1} {channels} {roles} label={t('wf_else')} /></div>
+        <div class="branch"><span>{t('wf_then')}</span><Self bind:steps={step.then} depth={depth + 1} {channels} {roles} {here} label={t('wf_then')} /></div>
+        <div class="branch"><span>{t('wf_else')}</span><Self bind:steps={step.else} depth={depth + 1} {channels} {roles} {here} label={t('wf_else')} /></div>
       {:else if step.type === 'set'}
         <div class="fields">
           <input bind:value={step.name} maxlength="24" pattern="[a-z][a-z0-9_]*" aria-label={t('wf_var_name')} />

@@ -15,6 +15,18 @@
 
   let list = $state<Workflow[]>([]); let limit = $state(25); let loading = $state(true);
   let templates = $state<Array<{ key: string; name: string; definition: Definition }>>([]);
+  /** Templates come from the server in English; their names are shown in the person's language. */
+  function templateName(tp: { key: string; name: string }): string {
+    switch (tp.key) {
+      case 'welcome': return t('wf_tpl_welcome', 'Yeni üyeleri karşıla');
+      case 'keyword-reply': return t('wf_tpl_keyword_reply', 'Bir soruyu yanıtla');
+      case 'command-bot': return t('wf_tpl_command_bot', 'Bir komutu yanıtla (bot)');
+      case 'role-on-join': return t('wf_tpl_role_on_join', 'Katılınca rol ver');
+      case 'daily-reminder': return t('wf_tpl_daily_reminder', 'Günlük hatırlatma');
+      case 'react-to-announcements': return t('wf_tpl_react_announcements', 'Duyurulara tepki ver');
+      default: return tp.name;
+    }
+  }
   let error = $state(''); let notice = $state(''); let busy = $state(false);
   // The workflow being edited: null id is a new one.
   // The workflow being edited (a null id is a new one). It stays set when the editor closes, so that nothing in the
@@ -35,6 +47,7 @@
     switch (code) {
       case 'NO_PERMISSION': return t('wf_err_permission');
       case 'CHANNEL_NOT_FOUND': case 'CHANNEL_INVALID': return t('wf_err_channel');
+      case 'CHANNEL_HERE_INVALID': return t('wf_err_here', 'Mesajın yazıldığı kanal yalnız bir mesaj ya da tepkiyle başlayan iş akışında seçilebilir.');
       case 'ROLE_NOT_FOUND': case 'ROLE_INVALID': return t('wf_err_role');
       case 'ROLE_ABOVE_YOU': case 'ROLE_ABOVE_AUTHOR': return t('wf_err_role_above');
       case 'MEMBER_ABOVE_AUTHOR': return t('wf_err_member_above');
@@ -216,7 +229,7 @@
     {#if list.length < limit}
       <div class="form row">
         <button disabled={busy} onclick={() => open({ id: null, name: t('wf_new_name'), definition: blankDefinition() })}>+ {t('wf_new')}</button>
-        {#each templates as tp (tp.key)}<button disabled={busy} onclick={() => open({ id: null, name: tp.name, definition: tp.definition })}>{tp.name}</button>{/each}
+        {#each templates as tp (tp.key)}<button disabled={busy} onclick={() => open({ id: null, name: templateName(tp), definition: tp.definition })}>{templateName(tp)}</button>{/each}
       </div>
       <details><summary>{t('wf_import')}</summary><div class="form"><textarea bind:value={importText} rows="4" aria-label={t('wf_import')} placeholder={'{"format":"bridge.automation/1", …}'}></textarea><button disabled={busy || !importText.trim()} onclick={() => void importDoc()}>{t('wf_import')}</button></div></details>
     {:else}<p class="state">{t('wf_err_too_many')}</p>{/if}
@@ -242,7 +255,7 @@
         <small>{t('wf_fields', undefined, { fields: FIELDS.map((f) => `{{${f}}}`).join(' ') })}</small>
       </fieldset>
       <fieldset><legend>{t('wf_do')} ({countSteps(editing.definition.steps)} / 60)</legend>
-        <StepList bind:steps={editing.definition.steps} {channels} {roles} label={t('wf_do')} />
+        <StepList bind:steps={editing.definition.steps} {channels} {roles} here={editing.definition.trigger.type === 'message.created' || editing.definition.trigger.type === 'reaction.added'} label={t('wf_do')} />
       </fieldset>
       <div class="actions">
         <button class="primary" disabled={busy || !editing.name.trim()} onclick={() => void save()}>{t('save')}</button>

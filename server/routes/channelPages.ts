@@ -34,7 +34,7 @@ export const TASK_MAX = 300;
 interface Place { userId: string; channelId: string; serverId: string; perms: number; roles: unknown; nickname: unknown }
 
 /** Who is asking, and whether they may read here (or write). Answers the request itself when they may not. */
-async function placeOf(req: Request, res: Response, want: 'read' | 'write' | 'remove'): Promise<Place | null> {
+export async function placeOf(req: Request, res: Response, want: 'read' | 'write' | 'remove'): Promise<Place | null> {
   const userId = castAuthed(req).user.id;
   const channelId = String(req.params.cid ?? '');
   const refuse = (status: number, body: object) => { res.status(status).json(body); return null; };
@@ -55,7 +55,7 @@ async function placeOf(req: Request, res: Response, want: 'read' | 'write' | 're
 }
 
 /** What the person may do here, so that nothing is offered to them that would be refused. */
-async function mayOf(at: Place): Promise<{ write: boolean; moderate: boolean }> {
+export async function mayOf(at: Place): Promise<{ write: boolean; moderate: boolean }> {
   const write = hasPermission(at.perms, PERMS.SEND_MESSAGES) && !await getChannelKeyPackage(at.channelId);
   return { write, moderate: hasPermission(at.perms, PERMS.MANAGE_MESSAGES) };
 }
@@ -72,7 +72,7 @@ const nameOf = async (at: Place): Promise<string> => {
 };
 
 /** The rules for what is written in the channel. Answers the request itself when the words are refused. */
-async function wordsAllowed(req: Request, res: Response, at: Place, content: string, isNew: boolean): Promise<boolean> {
+export async function wordsAllowed(req: Request, res: Response, at: Place, content: string, isNew: boolean): Promise<boolean> {
   const said = { userId: at.userId, serverId: at.serverId, channelId: at.channelId, content, memberRoles: at.roles };
   if (isNew) {
     const refusal = await checkMessageContent({ ...said, senderPerms: at.perms, displayName: await nameOf(at) }, ioOf(req));

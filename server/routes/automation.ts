@@ -199,6 +199,11 @@ export const TEMPLATES: Array<{ key: string; name: string; definition: Definitio
     trigger: { type: 'message.created' }, variables: {},
     steps: [{ id: 'k1', type: 'condition', left: '{{message.content}}', op: 'contains_any', right: 'rules, how do i join', then: [
       { id: 'k2', type: 'action', action: 'send_message', channelId: '', text: 'The rules are pinned in this channel.' }], else: [] }] } },
+  // A bot made visually (D10-20-01): it answers a command where it was asked, under the workflow's name.
+  { key: 'command-bot', name: 'Answer a command', definition: {
+    trigger: { type: 'message.created' }, variables: {},
+    steps: [{ id: 'c1', type: 'condition', left: '{{message.content}}', op: 'starts_with', right: '!help', then: [
+      { id: 'c2', type: 'action', action: 'send_message', channelId: 'here', text: 'Hi {{member.name}}! Ask a moderator, or read the pinned rules.' }], else: [] }] } },
   { key: 'role-on-join', name: 'Give a role on joining', definition: {
     trigger: { type: 'member.joined' }, variables: {},
     steps: [{ id: 'r1', type: 'delay', ms: 10 * 60_000 }, { id: 'r2', type: 'action', action: 'add_role', roleId: '' }] } },

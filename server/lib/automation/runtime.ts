@@ -29,7 +29,7 @@ import { publishPersistedMessage } from '../channelActivity';
 import { invalidateChannelMessages } from '../messageCache';
 import { checkMessageContent } from '../messageContentPolicy';
 import { normalizeMessageText } from '../storedText';
-import { TASK_TITLE_MAX, compile, nextScheduled, run, startState, type Context, type Effects, type Outcome, type TriggerType } from './engine';
+import { HERE, TASK_TITLE_MAX, compile, nextScheduled, run, startState, type Context, type Effects, type Outcome, type TriggerType } from './engine';
 
 export const RUNS_PER_HOUR = 120;
 export const STARTS_PER_MINUTE = 20;
@@ -68,7 +68,8 @@ export function effectsFor(workflow: Workflow, target: { memberId: string | null
       case 'log':
         return { ok: true, detail: 'log' };
       case 'send_message': {
-        const channelId = step.channelId!;
+        const channelId = step.channelId === HERE ? target.channelId : step.channelId!;
+        if (!channelId) return { ok: false, code: 'CHANNEL_NOT_FOUND' };
         const channel = await Channels.findByIdAndServer(channelId, serverId) as { type?: string } | null;
         if (!channel || !['text', 'announcement'].includes(String(channel.type || 'text'))) return { ok: false, code: 'CHANNEL_NOT_FOUND' };
         const perms = await resolvePermissions(author, serverId, channelId);
@@ -96,7 +97,8 @@ export function effectsFor(workflow: Workflow, target: { memberId: string | null
       }
       case 'add_task': {
         // D10-11-16: a task in a channel, as if the maker had written it there now.
-        const channelId = step.channelId!;
+        const channelId = step.channelId === HERE ? target.channelId : step.channelId!;
+        if (!channelId) return { ok: false, code: 'CHANNEL_NOT_FOUND' };
         const channel = await Channels.findByIdAndServer(channelId, serverId) as { type?: string } | null;
         if (!channel || !['text', 'announcement'].includes(String(channel.type || 'text'))) return { ok: false, code: 'CHANNEL_NOT_FOUND' };
         const perms = await resolvePermissions(author, serverId, channelId);

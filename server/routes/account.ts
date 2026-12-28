@@ -184,6 +184,11 @@ const EXPORT_SOURCES: Array<{ key: string; table: string; column: string; column
   // Migration 131: the person's own notes, whole.
   { key: 'personalNotes',      table: 'personal_notes',     column: 'ownerId',
     columns: ['_id', 'title', 'body', 'tags', 'version', 'createdAt', 'updatedAt'] },
+  // Migration 135: the forms the person made, and their own answers to any form.
+  { key: 'channelForms',       table: 'channel_forms',      column: 'createdBy',
+    columns: ['_id', 'serverId', 'channelId', 'title', 'description', 'questions', 'anonymous', 'closed', 'createdAt', 'updatedAt'] },
+  { key: 'channelFormResponses', table: 'channel_form_responses', column: 'userId',
+    columns: ['formId', 'answers', 'createdAt', 'updatedAt'] },
   // Migration 133: offers between the person's own devices that still wait (each lasts a minute).
   { key: 'handoffs',           table: 'handoffs',           column: 'userId',
     columns: ['_id', 'kind', 'fromClient', 'payload', 'createdAt', 'expiresAt'] },
