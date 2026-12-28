@@ -8,6 +8,7 @@
   import { avatarStyleFromResolved } from './avatar-color.ts';
   import { focusTrap } from './a11y/focusTrap.ts';
   import { onMount, onDestroy } from 'svelte';
+  import { labOnLive } from './labs/labs-live.svelte.ts';
   import { ownKey } from './account-storage.ts';
   import { BridgeRegistry } from './bridge-registry.js';
   import { setSrcObject, remoteAudio } from './voice-actions.js';
@@ -1277,7 +1278,7 @@
   </div>
 
   <!-- Between the people and the controls, so that it covers neither. It ends with the visit to the room. -->
-  {#if inVoice}
+  {#if inVoice && labOnLive('live-captions')}
     {#await import('./voice/transcription/LiveCaptions.svelte') then mod}
       <mod.default streams={remoteAudioStreams} userIdFor={(key) => peerForSocket(key)?.id} nameFor={displayNameForUser} />
     {/await}

@@ -6,6 +6,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { BridgeRegistry } from '../bridge-registry.ts';
   import { apiFetch } from '../api-fetch.ts';
+  import { labOnLive } from '../labs/labs-live.svelte.ts';
   import type { SpaceStore } from './space-store.ts';
   import type { PinnedPlace, Space, SpaceWorkflow } from './space-model.ts';
 
@@ -175,7 +176,7 @@
         {/each}
       </nav>
     {/if}
-    {#if space.workflows.length}
+    {#if space.workflows.length && labOnLive('space-workflows')}
       <div class="space-pinned">
         {#each space.workflows as w (w.workflowId)}
           <button type="button" class="space-chip" onclick={() => run(w)}>▶ {w.label}</button>

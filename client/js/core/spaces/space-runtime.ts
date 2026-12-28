@@ -2,6 +2,7 @@
 // back on start, its shortcuts work, the command palette can switch spaces, and the list is kept in
 // step with the person's other devices when they have asked for that.
 
+import { labOn, onLabsChange } from '../labs/labs-client.ts';
 import { BridgeRegistry } from '../bridge-registry.ts';
 import { apiFetch } from '../api-fetch.ts';
 import { SpaceStore, type SyncApi } from './space-store.ts';
@@ -48,6 +49,7 @@ export function runShortcut(store: SpaceStore, action: ShortcutAction): boolean 
 
 export function onSpaceKey(store: SpaceStore, e: KeyboardEvent): void {
   if (e.defaultPrevented || e.repeat || e.isComposing) return;
+  if (!labOn('spaces')) return;
   // AltGr types letters on many keyboards (Turkish among them): it is never a shortcut.
   if (typeof e.getModifierState === 'function' && e.getModifierState('AltGraph')) return;
   const space = store.effective();
@@ -62,8 +64,11 @@ let store: SpaceStore | null = null;
 let barMounted = false;
 
 async function mountBar(): Promise<void> {
-  if (barMounted || !store?.active) return;
   const target = document.getElementById('space-bar');
+  // D10-24-08: switched off in Labs, the bar goes and no space is on; the spaces themselves stay kept.
+  if (target) target.hidden = !labOn('spaces');
+  if (!labOn('spaces')) { if (store?.active) store.leave(); return; }
+  if (barMounted || !store?.active) return;
   if (!target) return;
   barMounted = true;
   const { mountSpaceBar } = await import('./space-bar-mount.ts');
@@ -81,6 +86,7 @@ export function initSpaces(): SpaceStore {
   BridgeRegistry.register('spaces:leave', () => s.leave());
   window.addEventListener('keydown', (e) => onSpaceKey(s, e), true);
   s.subscribe(() => { void mountBar(); });
+  onLabsChange(() => { void mountBar(); });
   if (s.active) void s.apply();
   void mountBar();
   const pull = () => { if (s.syncing) void s.pull(); };

@@ -29,6 +29,7 @@
 -->
 <script lang="ts">
   import { intentLabel } from './presence/status-words.ts';
+  import { labOnLive } from './labs/labs-live.svelte.ts';
   import { avatarStyle } from './avatar-color.ts';
   import { safeServerUrl } from './globals.ts';
   import { t } from './i18n/reactive.svelte.ts';
@@ -317,7 +318,7 @@
 
   let name = $derived(profile?.displayName || profile?.username || t('ui_bridge_user', 'Bridge kullanıcısı'));
   let handle = $derived(profile?.username ? `@${profile.username}` : '');
-  let intentText = $derived(intentLabel(profile?.intent));
+  let intentText = $derived(labOnLive('status-intent') ? intentLabel(profile?.intent) : '');
   let statusLine = $derived(
     [profile?.statusEmoji, profile?.statusText].filter(Boolean).join(' ').trim(),
   );

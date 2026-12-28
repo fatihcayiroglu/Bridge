@@ -4,6 +4,7 @@
 //   polls, soundboard, bot modals, member nicknames, disconnect
 
 import { normalizeIntent, statusEnd } from '../../lib/presenceIntent';
+import { featureOn } from '../../lib/labs/switches';
 import type { HandlerSocket, HandlerServer } from '../handler-contracts';
 import logger from '../../lib/logger';
 import { Members, Notifications, Channels, ServerAssets, Social } from '../../db/repositories';
@@ -147,13 +148,15 @@ function registerInfraHandlers(
     const wording = statusText !== undefined || statusEmoji !== undefined || intent !== undefined;
     const end = statusEnd(payload.statusExpiresAt);
     if (end === undefined) { ack?.({ ok: false, code: 'INVALID_STATUS_END' }); return; }
+    // D10-24-08: with intents switched off for everybody, a new one is not kept (the words still are).
+    const intentsOn = intent === undefined || await featureOn('status-intent');
     try {
       // Words that were not sent stay as they are: choosing "busy" does not wipe what the person wrote next to it.
       const made = await changePresence(user._id, {
         presenceStatus: status as typeof allowed[number],
         ...(statusText === undefined ? {} : { statusText }),
         ...(statusEmoji === undefined ? {} : { statusEmoji }),
-        ...(intent === undefined ? {} : { intent: normalizeIntent(intent) || null }),
+        ...(intent === undefined || !intentsOn ? {} : { intent: normalizeIntent(intent) || null }),
         ...(wording || payload.statusExpiresAt !== undefined ? { statusExpiresAt: end } : {}),
       }, { io, connected: true });
       if (!made) { ack?.({ ok: false, code: 'STATUS_UPDATE_FAILED' }); return; }

@@ -57,6 +57,7 @@ export interface User {
   savedSpaces?: unknown;
   intent?: string | null;
   statusExpiresAt?: number | null;
+  labs?: unknown;
   status?: UserStatus;
   presenceVisibility?: 'visible' | 'hidden';
   activity?: Record<string, unknown> | string | null;

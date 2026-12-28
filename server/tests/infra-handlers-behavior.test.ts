@@ -50,6 +50,8 @@ jest.mock('../lib/presenceCache', () => ({
   releaseSocket: (...a: any[]) => mockReleaseSocket(...a),
   isUserOnline: async () => backMeanwhile,
 }));
+let intentsOn = true;
+jest.mock('../lib/labs/switches', () => ({ featureOn: async () => intentsOn }));
 jest.mock('../middleware/validate', () => ({
   validateSocketPayload: (...a: any[]) => mockValidate(...a),
   socketSchemas: {
@@ -247,6 +249,13 @@ describe('registerInfraHandlers', () => {
     // A word outside the list is no intent; new words without an end keep them until changed.
     await fn({ status: 'online', statusText: 'Back', intent: 'shout' }, ack);
     expect(mockUsersUpdate).toHaveBeenLastCalledWith('u1', expect.objectContaining({ statusText: 'Back', intent: null, statusExpiresAt: null }));
+    // Switched off in Labs: a new intent is not kept, the words still are.
+    intentsOn = false;
+    try {
+      await fn({ status: 'online', statusText: 'Still here', intent: 'voice' }, ack);
+      expect(mockUsersUpdate).toHaveBeenLastCalledWith('u1', expect.not.objectContaining({ intent: expect.anything() }));
+      expect(mockUsersUpdate).toHaveBeenLastCalledWith('u1', expect.objectContaining({ statusText: 'Still here' }));
+    } finally { intentsOn = true; }
     // A status alone leaves the end where it was.
     mockUsersUpdate.mockClear();
     await fn({ status: 'idle' }, ack);

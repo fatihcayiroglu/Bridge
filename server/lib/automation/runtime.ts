@@ -13,6 +13,7 @@
 //   workflows of a community in one channel, and the same text in the same channel once a minute.
 // A run that fails counts; FAILURES_TO_PAUSE failed runs in a row pause the workflow with the reason FAILURES.
 
+import { featureOn } from '../labs/switches';
 import crypto from 'node:crypto';
 import { v4 as uuidv4 } from 'uuid';
 import type { Server as SocketServer } from 'socket.io';
@@ -175,6 +176,8 @@ async function settle(workflow: Workflow, runRow: Run, outcome: Outcome, claimOw
 /** Starts a run now. Returns the run as it stands after its first turn, or a refusal code. */
 export async function start(input: StartInput): Promise<Run | { refused: string }> {
   const { workflow } = input;
+  // D10-24-08: an operator switched workflows off for everybody. Nothing starts; what is saved stays as it is.
+  if (!await featureOn('automation')) return { refused: 'FEATURE_PAUSED' };
   if (!workflow.createdBy || !await mayManage(workflow.createdBy, workflow.serverId)) {
     if (!input.test) await Automations.pauseOf(workflow.serverId, workflow.createdBy ?? '', 'AUTHOR_LOST_RIGHTS').catch(() => 0);
     return { refused: 'AUTHOR_LOST_RIGHTS' };
@@ -259,6 +262,8 @@ export async function onReactionAdded(r: { serverId: string; channelId: string; 
 
 /** One turn of the worker: runs whose wait is over, then scheduled workflows that are due. */
 export async function tick(now = Date.now()): Promise<void> {
+  // Switched off: waiting runs keep waiting, and go on where they were once it is on again.
+  if (!await featureOn('automation')) return;
   const owner = `automation:${process.pid}:${uuidv4()}`;
   const waiting = await Automations.claimWaiting(now, owner, LEASE_MS, 25);
   for (const r of waiting) {

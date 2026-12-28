@@ -9,6 +9,7 @@
   import { getAPI } from './globals.js';
   import { apiFetch } from './api-fetch.js';
   import { intentLabel, statusLine } from './presence/status-words.ts';
+  import { labOnLive } from './labs/labs-live.svelte.ts';
   import { isSessionChangeCancellation } from './session-cancellation.ts';
 
   const log = createLogger('MemberListPanel');
@@ -351,7 +352,7 @@
                 <span class="member-name" class:is-online={!isOffline}>{name}</span>
                 {#if !isOffline && member.activity}<span class="member-activity">{member.activity}</span>
                 {:else if !isOffline && statusLine(member.statusEmoji, member.statusText)}<span class="member-activity member-words">{statusLine(member.statusEmoji, member.statusText)}</span>{/if}
-                {#if !isOffline && intentLabel(member.intent)}<span class="member-intent" data-intent={member.intent}>{intentLabel(member.intent)}</span>{/if}
+                {#if !isOffline && labOnLive('status-intent') && intentLabel(member.intent)}<span class="member-intent" data-intent={member.intent}>{intentLabel(member.intent)}</span>{/if}
               </span>
               {#if member.badge}<span class="member-badge">{member.badge}</span>{/if}
             </button>

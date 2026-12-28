@@ -333,6 +333,7 @@ export const bootReady: Promise<void> = errorBoundary.wrap(async () => {
   // space hides and how much motion it allows are put on the page now, from what the space last set.
   applySpaceView();
   queueMicrotask(() => {
+    void import('./core/labs/labs-client.ts').then((m) => m.initLabs()).catch((err) => log.warn('Labs could not start', err));
     void import('./core/spaces/space-runtime.ts').then((m) => m.initSpaces()).catch((err) => log.warn('Spaces could not start', err));
     void import('./core/wellbeing/wellbeing-runtime.ts').then((m) => m.initWellbeing()).catch((err) => log.warn('Wellbeing could not start', err));
   });

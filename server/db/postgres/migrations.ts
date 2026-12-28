@@ -1321,6 +1321,28 @@ const EXTRA_TABLES: string[] = [
 )`,
   `CREATE INDEX IF NOT EXISTS idx_automation_runs_workflow ON automation_runs("workflowId", "startedAt" DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_automation_runs_waiting ON automation_runs("resumeAt") WHERE status = 'waiting'`,
+  // Migration 130 — Bridge Labs switches, their history and each person's choice (lib/labs).
+  `CREATE TABLE IF NOT EXISTS lab_switches (
+  id TEXT PRIMARY KEY,
+  killed BOOLEAN NOT NULL DEFAULT false,
+  note TEXT NOT NULL DEFAULT '',
+  "updatedBy" TEXT REFERENCES users(_id) ON DELETE SET NULL,
+  "updatedAt" BIGINT NOT NULL,
+  signature TEXT NOT NULL
+)`,
+  `CREATE TABLE IF NOT EXISTS lab_switch_history (
+  _id TEXT PRIMARY KEY,
+  "featureId" TEXT NOT NULL,
+  killed BOOLEAN NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  "changedBy" TEXT REFERENCES users(_id) ON DELETE SET NULL,
+  "changedAt" BIGINT NOT NULL,
+  signature TEXT NOT NULL
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_lab_switch_history_feature ON lab_switch_history("featureId", "changedAt" DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_lab_switch_history_changed_by ON lab_switch_history("changedBy")`,
+  `CREATE INDEX IF NOT EXISTS idx_lab_switches_updated_by ON lab_switches("updatedBy")`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS labs JSONB`,
   // Migration 074 — storage format of channel message text (0 legacy sanitized, 1 raw).
   // Mirrored here so a booting instance never writes `contentFormat` into a table without it.
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS "contentFormat" SMALLINT NOT NULL DEFAULT 0`,

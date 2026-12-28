@@ -3,6 +3,7 @@ import { errorHandler, notFoundHandler } from '../middleware/errorHandler';
 
 import { router as authRouter }             from '../routes/auth';
 import serversRouter                        from '../routes/servers';
+import { labsRouter }                       from '../routes/labs';
 import messagesRouter, { messageItemRouter } from '../routes/messages';
 import uploadRouter                         from '../routes/upload';
 import { router as rolesRouter }            from '../routes/roles';
@@ -108,6 +109,7 @@ export function setupRoutes(app: Application): void {
 
   mountApi('', authRouter);
   mountApi('/servers', serversRouter);
+  mountApi('/labs', labsRouter); // D10-24 Bridge Labs
   mountApi('/channels', messagesRouter);
   mountApi('/messages', messageItemRouter);
   mountApi('/upload', uploadRouter);

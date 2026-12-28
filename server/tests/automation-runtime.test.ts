@@ -12,6 +12,8 @@ const outcomes: Array<[string, boolean]> = [];
 const paused: Array<[string, string, string]> = [];
 
 jest.mock('../lib/redisAdapter', () => ({ cache }));
+let automationOn = true;
+jest.mock('../lib/labs/switches', () => ({ featureOn: async (id: string) => (id === 'automation' ? automationOn : true) }));
 jest.mock('../lib/logger', () => ({ __esModule: true, default: { info: jest.fn(), warn: jest.fn(), error: jest.fn() } }));
 jest.mock('../lib/permissions', () => {
   const PERMS = { VIEW_CHANNELS: 1, SEND_MESSAGES: 2, ADD_REACTIONS: 4, MANAGE_SERVER: 8, MANAGE_ROLES: 16, ADMINISTRATOR: 1024 };
@@ -135,6 +137,18 @@ describe('limits and loops', () => {
     expect(posted).toEqual([]);
     expect(members.get('ada')!.roles).toEqual([]);
     expect(outcomes).toEqual([]);
+  });
+
+  it('switched off in Labs, nothing starts and nothing is lost; switched on again, it runs (D10-24-08)', async () => {
+    const w = workflow([send('a', 'x')]);
+    automationOn = false;
+    try {
+      expect(await start({ workflow: w, triggerType: 'manual', trigger: {}, memberId: 'ada' })).toEqual({ refused: 'FEATURE_PAUSED' });
+      expect(posted).toEqual([]);
+      expect(runs).toEqual([]);
+      expect(paused).toEqual([]);
+    } finally { automationOn = true; }
+    expect(await start({ workflow: w, triggerType: 'manual', trigger: {}, memberId: 'ada' })).toMatchObject({ status: 'done' });
   });
 
   it('a failed run is counted, so failures in a row can pause the workflow', async () => {

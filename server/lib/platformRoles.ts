@@ -27,6 +27,7 @@ export const CAPABILITIES = [
   'data_requests.handle',  // requests of people for their own data
   'feedback.read',         // feedback people sent, redacted (routes/feedback.ts)
   'roles.read', 'roles.manage',
+  'labs.manage',           // switch a Labs feature off for everybody, and back (lib/labs/switches.ts)
 ] as const;
 export type Capability = typeof CAPABILITIES[number];
 
@@ -34,7 +35,7 @@ export const isCapability = (value: unknown): value is Capability => (CAPABILITI
 
 /** The roles that come with Bridge. Only an owner changes who has them, unless somebody was given `roles.manage`. */
 export const BUILT_IN_ROLES = Object.freeze({
-  infrastructure: ['stats.read', 'infrastructure.read', 'federation.read', 'federation.write'],
+  infrastructure: ['stats.read', 'infrastructure.read', 'federation.read', 'federation.write', 'labs.manage'],
   security: ['stats.read', 'users.read', 'network.read', 'network.ban', 'audit.read', 'audit.verify', 'sso.read', 'federation.read', 'federation.keys', 'quarantine.read', 'roles.read'],
   trust_safety: ['stats.read', 'users.read', 'users.email', 'users.delete', 'servers.read', 'servers.delete', 'content.remove', 'appeals.review', 'network.read', 'network.ban', 'quarantine.read', 'quarantine.delete', 'marketplace.moderate'],
   moderator: ['users.read', 'servers.read', 'content.remove', 'appeals.review', 'quarantine.read', 'marketplace.moderate'],

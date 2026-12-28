@@ -2,6 +2,7 @@
 // minute of use counted while Bridge is in front and used, a word after a long stretch, and the summary of what was
 // held back once a quiet time is over. All of it on this device; nothing is sent.
 
+import { labOn } from '../labs/labs-client.ts';
 import { BridgeRegistry } from '../bridge-registry.ts';
 import { t } from '../i18n/reactive.svelte.ts';
 import { loadNotificationDevicePolicy, isQuietHoursActive } from '../notifications/notification-device-policy.ts';
@@ -51,6 +52,8 @@ export class WellbeingClock {
   /** Once it is no longer quiet, says once what was held back. */
   maybeSummary(now = this.deps.now()): void {
     if (this.summaryOpen || this.deps.quietNow(now)) return;
+    // D10-24-08: switched off in Labs, nothing is shown; what was held stays until it is shown or cleared.
+    if (!labOn('quiet-summary')) return;
     const held = readHeld();
     if (!held.length) return;
     if (!loadWellbeing().summaries) { clearHeld(); return; }

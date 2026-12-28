@@ -17,6 +17,7 @@
   import DevicesTab       from './tabs/DevicesTab.svelte';
   import SecurityTab      from './tabs/SecurityTab.svelte';
   import SpacesTab        from './tabs/SpacesTab.svelte';
+  import LabsTab          from './tabs/LabsTab.svelte';
   import { logout }       from '../auth-compat.ts';
   import { hasUnsaved, mayDiscard } from './unsaved.ts';
 
@@ -52,6 +53,7 @@
     // GUVENLIK: sunucu 2FA'yi tam destekliyordu ama uretim istemcisinde
     // hicbir yonetim yuzeyi yoktu (ulasilabilirlik olcumu ortaya cikardi).
     { id: 'security',      label: t("ui_guvenlik", "Güvenlik") },
+    { id: 'labs',          label: t('lab_title', 'Labs') },
     { id: 'help',          label: t('help_title', 'Help') },
   ]);
 
@@ -131,6 +133,7 @@
     profile:       ProfileTab,
     appearance:    AppearanceTab,
     spaces:        SpacesTab as unknown as Component<{ store: SettingsStore }>,
+    labs:          LabsTab as unknown as Component<{ store: SettingsStore }>,
     notifications: NotificationsTab,
     privacy:       PrivacyTab,
     devices:       DevicesTab,
@@ -186,6 +189,8 @@
                   <svg viewBox="0 0 20 20"><rect x="4.5" y="8" width="11" height="8" rx="2"/><path d="M7 8V6.5a3 3 0 0 1 6 0V8M10 11v2"/></svg>
                 {:else if tab.id === 'spaces'}
                   <svg viewBox="0 0 20 20"><rect x="3.5" y="3.5" width="5.5" height="5.5" rx="1.2"/><rect x="11" y="3.5" width="5.5" height="5.5" rx="1.2"/><rect x="3.5" y="11" width="5.5" height="5.5" rx="1.2"/><rect x="11" y="11" width="5.5" height="5.5" rx="1.2"/></svg>
+                {:else if tab.id === 'labs'}
+                  <svg viewBox="0 0 20 20"><path d="M8 3.5h4M8.8 3.5v4.3L4.6 15a1.2 1.2 0 0 0 1 1.8h8.8a1.2 1.2 0 0 0 1-1.8l-4.2-7.2V3.5"/><path d="M6.5 12h7"/></svg>
                 {:else if tab.id === 'help'}
                   <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><path d="M8 8a2 2 0 1 1 2.8 1.8c-.5.3-.8.7-.8 1.2v.5M10 14h.01"/></svg>
                 {:else if tab.id === 'security'}

@@ -42,6 +42,7 @@ const CAPABILITIES: Names = {
   'feedback.read': { labelKey: 'adm_cap_feedback_read' },
   'roles.read': { labelKey: 'adm_cap_roles_read' },
   'roles.manage': { labelKey: 'adm_cap_roles_manage' },
+  'labs.manage': { labelKey: 'adm_cap_labs_manage' },
 };
 
 const REFUSALS: Names = {

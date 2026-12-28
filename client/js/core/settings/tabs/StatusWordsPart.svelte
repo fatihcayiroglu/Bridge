@@ -6,6 +6,7 @@
   import { getCurrentUser } from '../../state';
   import { BridgeRegistry } from '../../bridge-registry.js';
   import { updateUserPanel } from '../../auth-compat.ts';
+  import { labOnLive } from '../../labs/labs-live.svelte.ts';
   import {
     CLEAR_AFTER, INTENTS, STATUS_EMOJI_MAX, STATUS_TEXT_MAX, clearAfterLabel, endOf, intentLabel, isIntent,
     sendStatusWords, type ClearAfter, type Intent,
@@ -120,6 +121,7 @@
     </label>
   </div>
   <div class="row">
+    {#if labOnLive('status-intent')}
     <label>
       <span>{t('stw_intent', 'Şu an neye açıksın?')}</span>
       <select bind:value={intent}>
@@ -127,6 +129,7 @@
         {#each INTENTS as choice (choice)}<option value={choice}>{intentLabel(choice)}</option>{/each}
       </select>
     </label>
+    {/if}
     <label>
       <span>{t('stw_clear_after', 'Temizle')}</span>
       <select bind:value={clearAfter}>

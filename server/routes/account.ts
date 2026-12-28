@@ -86,6 +86,8 @@ const PROFILE_FIELDS = [
   'savedSpaces',
   // Migration 129: what they are open to, and when their status goes.
   'intent', 'statusExpiresAt',
+  // Migration 130: the Labs channel and features they chose.
+  'labs',
 ] as const;
 
 type PollRow = Record<string, unknown> & { _id: string; options?: unknown };
