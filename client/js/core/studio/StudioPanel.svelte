@@ -243,8 +243,11 @@
 
   // ── Sending ──────────────────────────────────────────────────────────────
   function programStream(): MediaStream | null {
-    if (!canvas) return null;
-    const video = canvas.captureStream(FPS).getVideoTracks()[0];
+    if (!canvas || typeof canvas.captureStream !== 'function') return null;
+    // A browser that cannot capture a canvas, or refuses it, gives no program: the share or the recording says so
+    // instead of failing without a word.
+    let video: MediaStreamTrack | undefined;
+    try { video = canvas.captureStream(FPS).getVideoTracks()[0]; } catch { return null; }
     if (!video) return null;
     const sound = mixer?.output() ?? null;
     return new MediaStream(sound ? [video, sound] : [video]);

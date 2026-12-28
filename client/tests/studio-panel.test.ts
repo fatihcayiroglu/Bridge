@@ -267,6 +267,34 @@ describe('Studio', () => {
     await waitFor(() => expect(screen.getAllByTestId('studio-take')).toHaveLength(1));
   });
 
+  it('says when the program cannot be captured, for sharing or recording, and works without sound mixing', async () => {
+    delete (HTMLCanvasElement.prototype as unknown as { captureStream?: unknown }).captureStream;
+    delete (globalThis as Record<string, unknown>).AudioContext;
+    await openIt();
+    // No sound mixing in this browser: a picked input is still taken, and has no strip to show.
+    await fireEvent.click(screen.getByTestId('studio-pick-input'));
+    await waitFor(() => expect(getUserMedia).toHaveBeenCalled());
+    expect(document.querySelectorAll('.studio-strip')).toHaveLength(0);
+    await fireEvent.click(screen.getByTestId('studio-go-live'));
+    await waitFor(() => expect(note()).toBe('The share did not start.'));
+    expect(rtc.startScreenShare).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByTestId('studio-rec-start'));
+    await waitFor(() => expect(note()).toBe('This browser could not record.'));
+    expect(screen.queryByTestId('studio-rec')).toBeNull();
+  });
+
+  it('a second picture in one layer lets go of the first', async () => {
+    await openIt();
+    await fireEvent.click(screen.getByTestId('studio-add-image'));
+    const picture = document.querySelector<HTMLInputElement>('.studio-layer[data-kind="image"] input[type="file"]')!;
+    for (const name of ['one.png', 'two.png']) {
+      Object.defineProperty(picture, 'files', { configurable: true, value: [new File(['x'], name, { type: 'image/png' })] });
+      await fireEvent.change(picture);
+    }
+    expect(screen.getByText('Picture: two.png')).toBeTruthy();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:x');
+  });
+
   it('says when this browser cannot record', async () => {
     delete (globalThis as Record<string, unknown>).MediaRecorder;
     await openIt();
