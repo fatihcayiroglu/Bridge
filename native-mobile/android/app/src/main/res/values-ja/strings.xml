@@ -90,4 +90,23 @@
     <string name="cue_connect_lost" formatted="false">接続が切れました。再接続しています…</string>
     <string name="cue_connect_back" formatted="false">再接続しました</string>
     <string name="cue_somebody" formatted="false">誰か</string>
+    <string name="friends" formatted="false">友達</string>
+    <string name="friends_none" formatted="false">まだ友達がいません。</string>
+    <string name="friends_failed" formatted="false">フレンド一覧を読み込めませんでした。</string>
+    <string name="friends_pending">保留中（%1$s）</string>
+    <string name="friends_pending_none" formatted="false">保留中のリクエストはありません。</string>
+    <string name="add_friend" formatted="false">フレンド追加</string>
+    <string name="friend_name" formatted="false">ユーザー名</string>
+    <string name="friend_send" formatted="false">リクエストを送信</string>
+    <string name="friend_sent" formatted="false">フレンド申請を送信しました。</string>
+    <string name="friend_accept" formatted="false">承認</string>
+    <string name="friend_decline" formatted="false">拒否</string>
+    <string name="friend_remove" formatted="false">フレンド解除</string>
+    <string name="block_user" formatted="false">ユーザーをブロック</string>
+    <string name="blocked_users" formatted="false">ブロックしたユーザー</string>
+    <string name="unblock" formatted="false">ブロック解除</string>
+    <string name="presence_online" formatted="false">オンライン</string>
+    <string name="presence_idle" formatted="false">退席中</string>
+    <string name="presence_dnd" formatted="false">取り込み中</string>
+    <string name="presence_offline" formatted="false">オフライン</string>
 </resources>

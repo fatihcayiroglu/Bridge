@@ -90,4 +90,23 @@
     <string name="cue_connect_lost" formatted="false">Verbindung verloren. Neuer Versuch…</string>
     <string name="cue_connect_back" formatted="false">Wieder verbunden</string>
     <string name="cue_somebody" formatted="false">Jemand</string>
+    <string name="friends" formatted="false">Freunde</string>
+    <string name="friends_none" formatted="false">Du hast noch keine Freunde.</string>
+    <string name="friends_failed" formatted="false">Freundesliste konnte nicht geladen werden.</string>
+    <string name="friends_pending">Ausstehend (%1$s)</string>
+    <string name="friends_pending_none" formatted="false">Keine ausstehenden Anfragen.</string>
+    <string name="add_friend" formatted="false">Freund hinzufügen</string>
+    <string name="friend_name" formatted="false">Benutzername</string>
+    <string name="friend_send" formatted="false">Anfrage senden</string>
+    <string name="friend_sent" formatted="false">Freundschaftsanfrage gesendet.</string>
+    <string name="friend_accept" formatted="false">Annehmen</string>
+    <string name="friend_decline" formatted="false">Ablehnen</string>
+    <string name="friend_remove" formatted="false">Freund entfernen</string>
+    <string name="block_user" formatted="false">Benutzer blockieren</string>
+    <string name="blocked_users" formatted="false">Blockierte Benutzer</string>
+    <string name="unblock" formatted="false">Entsperren</string>
+    <string name="presence_online" formatted="false">Online</string>
+    <string name="presence_idle" formatted="false">Abwesend</string>
+    <string name="presence_dnd" formatted="false">Nicht stören</string>
+    <string name="presence_offline" formatted="false">Offline</string>
 </resources>

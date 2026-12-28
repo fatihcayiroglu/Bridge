@@ -90,4 +90,23 @@
     <string name="cue_connect_lost" formatted="false">连接已断开，正在重试…</string>
     <string name="cue_connect_back" formatted="false">已重新连接</string>
     <string name="cue_somebody" formatted="false">有人</string>
+    <string name="friends" formatted="false">好友</string>
+    <string name="friends_none" formatted="false">你还没有好友。</string>
+    <string name="friends_failed" formatted="false">无法加载好友列表。</string>
+    <string name="friends_pending">待处理（%1$s）</string>
+    <string name="friends_pending_none" formatted="false">没有待处理的请求。</string>
+    <string name="add_friend" formatted="false">添加好友</string>
+    <string name="friend_name" formatted="false">用户名</string>
+    <string name="friend_send" formatted="false">发送请求</string>
+    <string name="friend_sent" formatted="false">已发送好友请求。</string>
+    <string name="friend_accept" formatted="false">接受</string>
+    <string name="friend_decline" formatted="false">拒绝</string>
+    <string name="friend_remove" formatted="false">删除好友</string>
+    <string name="block_user" formatted="false">屏蔽用户</string>
+    <string name="blocked_users" formatted="false">已屏蔽的用户</string>
+    <string name="unblock" formatted="false">解除屏蔽</string>
+    <string name="presence_online" formatted="false">在线</string>
+    <string name="presence_idle" formatted="false">空闲</string>
+    <string name="presence_dnd" formatted="false">请勿打扰</string>
+    <string name="presence_offline" formatted="false">离线</string>
 </resources>

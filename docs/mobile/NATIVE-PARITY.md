@@ -33,11 +33,11 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | A3 | Stay signed in, several accounts, sign out here and everywhere, devices and pairing by QR | built⁷ | built⁷ |
 | A4 | Servers, categories, channels, unread | built⁴ | built⁴ |
 | A5 | Messages: read, older ones, write, edit, delete, reply, react, attachments, voice messages, stickers | built⁵ | built⁵ |
-| A6 | Direct messages with end-to-end encryption, group messages, requests, blocked people | none | none |
+| A6 | Direct messages with end-to-end encryption, group messages, requests, blocked people | built⁹ | built⁹ |
 | A7 | Threads, forum, pinned, saved, polls, events, pages and tasks, inbox, search | none | none |
 | A8 | Voice, video, stage, looking at a shared screen, sharing one's own, soundboard, spatial voice, captions | none | none |
 | A9 | One-to-one calls | none | none |
-| A10 | Friends, profile, presence, privacy, notification rules, quiet hours | none | none |
+| A10 | Friends, profile, presence, privacy, notification rules, quiet hours | built⁹ | built⁹ |
 | A10b | Sounds of messages, mentions, calls and the connection, with the line said to the screen reader (web `core/cues`, desktop `cues.rs`; the notes are in `cue-tones.ts`) | built⁸ | built⁸ |
 | A11 | Discover, invitations, joining, onboarding | none | none |
 | A12 | Server settings: general, roles, members, moderation, automation, emoji, media, plugins, portable copy, SSO, webhooks, audit log, analytics, boost, health | none | none |
@@ -67,3 +67,10 @@ Cold start, memory at rest and in a long conversation, frames while scrolling, b
 of rest. The last two need a real phone; an emulator has no battery.
 
 ⁸ Direct and group messages and the connection: the core decides (`bridge-mobile/src/cues.rs`) and makes the sound; the phone plays it as a notification sound and says it to TalkBack or VoiceOver. Mentions and calls come with A7 and A9. No setting of its own: the phone's sound mode decides. Compiled and tested only in CI.
+
+⁹ 2026-12-28: friends with how each shows (online, idle, do not disturb, offline) and their status words, friend requests
+to the person (accept, decline), asking somebody by user name, ending a friendship, blocking and unblocking
+(`bridge-mobile/src/people.rs`, tested in the crate and against a real server in `tests/live_server.rs`; the Friends tab
+on both phones). Direct and group messages with end-to-end encryption, message requests, the profile, privacy, notification
+rules and quiet hours are not there yet. The screens are compiled and tested only in CI.
+

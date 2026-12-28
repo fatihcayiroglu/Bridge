@@ -90,4 +90,23 @@
     <string name="cue_connect_lost" formatted="false">Connexion perdue. Nouvelle tentative…</string>
     <string name="cue_connect_back" formatted="false">Reconnecté</string>
     <string name="cue_somebody" formatted="false">Quelqu’un</string>
+    <string name="friends" formatted="false">Amis</string>
+    <string name="friends_none" formatted="false">Vous n’avez pas encore d’amis.</string>
+    <string name="friends_failed" formatted="false">Impossible de charger la liste d’amis.</string>
+    <string name="friends_pending">En attente (%1$s)</string>
+    <string name="friends_pending_none" formatted="false">Aucune demande en attente.</string>
+    <string name="add_friend" formatted="false">Ajouter un ami</string>
+    <string name="friend_name" formatted="false">Nom d’utilisateur</string>
+    <string name="friend_send" formatted="false">Envoyer la demande</string>
+    <string name="friend_sent" formatted="false">Demande d’ami envoyée.</string>
+    <string name="friend_accept" formatted="false">Accepter</string>
+    <string name="friend_decline" formatted="false">Refuser</string>
+    <string name="friend_remove" formatted="false">Retirer des amis</string>
+    <string name="block_user" formatted="false">Bloquer l’utilisateur</string>
+    <string name="blocked_users" formatted="false">Utilisateurs bloqués</string>
+    <string name="unblock" formatted="false">Débloquer</string>
+    <string name="presence_online" formatted="false">En ligne</string>
+    <string name="presence_idle" formatted="false">Inactif</string>
+    <string name="presence_dnd" formatted="false">Ne pas déranger</string>
+    <string name="presence_offline" formatted="false">Hors ligne</string>
 </resources>

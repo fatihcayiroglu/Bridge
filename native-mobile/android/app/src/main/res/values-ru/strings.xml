@@ -90,4 +90,23 @@
     <string name="cue_connect_lost" formatted="false">Соединение потеряно. Пробуем снова…</string>
     <string name="cue_connect_back" formatted="false">Снова на связи</string>
     <string name="cue_somebody" formatted="false">Кто-то</string>
+    <string name="friends" formatted="false">Друзья</string>
+    <string name="friends_none" formatted="false">У вас пока нет друзей.</string>
+    <string name="friends_failed" formatted="false">Не удалось загрузить список друзей.</string>
+    <string name="friends_pending">Ожидают (%1$s)</string>
+    <string name="friends_pending_none" formatted="false">Нет ожидающих запросов.</string>
+    <string name="add_friend" formatted="false">Добавить в друзья</string>
+    <string name="friend_name" formatted="false">Имя пользователя</string>
+    <string name="friend_send" formatted="false">Отправить запрос</string>
+    <string name="friend_sent" formatted="false">Запрос в друзья отправлен.</string>
+    <string name="friend_accept" formatted="false">Принять</string>
+    <string name="friend_decline" formatted="false">Отклонить</string>
+    <string name="friend_remove" formatted="false">Удалить из друзей</string>
+    <string name="block_user" formatted="false">Заблокировать пользователя</string>
+    <string name="blocked_users" formatted="false">Заблокированные пользователи</string>
+    <string name="unblock" formatted="false">Разблокировать</string>
+    <string name="presence_online" formatted="false">В сети</string>
+    <string name="presence_idle" formatted="false">Неактивен</string>
+    <string name="presence_dnd" formatted="false">Не беспокоить</string>
+    <string name="presence_offline" formatted="false">Не в сети</string>
 </resources>

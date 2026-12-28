@@ -90,4 +90,23 @@
     <string name="cue_connect_lost" formatted="false">Connection lost. Trying again…</string>
     <string name="cue_connect_back" formatted="false">Connected again</string>
     <string name="cue_somebody" formatted="false">Somebody</string>
+    <string name="friends" formatted="false">Friends</string>
+    <string name="friends_none" formatted="false">You have no friends yet.</string>
+    <string name="friends_failed" formatted="false">Friends list could not be loaded.</string>
+    <string name="friends_pending">Pending (%1$s)</string>
+    <string name="friends_pending_none" formatted="false">No pending requests.</string>
+    <string name="add_friend" formatted="false">Add friend</string>
+    <string name="friend_name" formatted="false">Username</string>
+    <string name="friend_send" formatted="false">Send request</string>
+    <string name="friend_sent" formatted="false">Friend request sent.</string>
+    <string name="friend_accept" formatted="false">Accept</string>
+    <string name="friend_decline" formatted="false">Decline</string>
+    <string name="friend_remove" formatted="false">Remove friend</string>
+    <string name="block_user" formatted="false">Block user</string>
+    <string name="blocked_users" formatted="false">Blocked users</string>
+    <string name="unblock" formatted="false">Unblock</string>
+    <string name="presence_online" formatted="false">Online</string>
+    <string name="presence_idle" formatted="false">Idle</string>
+    <string name="presence_dnd" formatted="false">Do not disturb</string>
+    <string name="presence_offline" formatted="false">Offline</string>
 </resources>

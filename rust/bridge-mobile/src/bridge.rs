@@ -80,6 +80,8 @@ pub(crate) struct State {
     pub(crate) pairing: Option<bridge_net::PairingOffer>,
     /// The code this device looked up to let another in, and the request it was bound to.
     pub(crate) looked: Option<(String, String)>,
+    /// Friends, requests and blocked people, as last read (`people.rs`).
+    pub(crate) people: crate::people::People,
 }
 
 pub(crate) struct Inner {
@@ -122,7 +124,7 @@ impl Inner {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn tell(&self, what: Changed) {
+    pub(crate) fn tell(&self, what: Changed) {
         self.watcher.changed(what);
     }
 
@@ -222,7 +224,7 @@ impl Inner {
     }
 
     /// An answer that says the sign-in is over ends it here as well.
-    fn heard<T>(&self, answer: bridge_net::Result<T>) -> Result<T, Trouble> {
+    pub(crate) fn heard<T>(&self, answer: bridge_net::Result<T>) -> Result<T, Trouble> {
         answer.map_err(|e| {
             if matches!(e, ApiError::SessionEnded) {
                 self.over();

@@ -509,3 +509,74 @@ async fn a_phone_lets_another_in_by_its_code() {
     new.sign_out().await.unwrap();
     old.sign_out().await.unwrap();
 }
+
+/// Friends, requests and blocked people (NATIVE-PARITY A6 and A10): a phone asks somebody by name, the other side
+/// sees the request and accepts it, both are friends, a friendship ends, a block hides them and is taken back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phone_keeps_friends_requests_and_blocked_people() {
+    let base = base();
+    let ada = person(&base, "ada").await;
+    let ben = person(&base, "ben").await;
+
+    let keys = Arc::new(Keys::default());
+    let (phone_a, mut told) = phone(&base, &keys);
+    phone_a
+        .sign_in(ada.name.clone(), ada.password.clone())
+        .await
+        .unwrap();
+    assert!(
+        !phone_a.people().loaded,
+        "nothing is shown before it was read"
+    );
+    phone_a.load_people().await.unwrap();
+    until(&mut told, |c| *c == Changed::People).await;
+    let empty = phone_a.people();
+    assert!(empty.loaded && empty.friends.is_empty() && empty.asking.is_empty());
+
+    assert!(matches!(
+        phone_a.ask_friend("two words".into()).await,
+        Err(Trouble::Refused { .. })
+    ));
+    phone_a
+        .ask_friend(format!(" @{} ", ben.name))
+        .await
+        .unwrap();
+
+    let other_keys = Arc::new(Keys::default());
+    let (phone_b, _told_b) = phone(&base, &other_keys);
+    phone_b
+        .sign_in(ben.name.clone(), ben.password.clone())
+        .await
+        .unwrap();
+    phone_b.load_people().await.unwrap();
+    let asking = phone_b.people().asking;
+    assert_eq!(asking.len(), 1);
+    assert_eq!(asking[0].person.id, ada.id);
+    phone_b
+        .answer_friend(asking[0].request_id.clone(), true)
+        .await
+        .unwrap();
+    assert!(phone_b.people().asking.is_empty());
+    assert_eq!(phone_b.people().friends[0].person.id, ada.id);
+
+    phone_a.load_people().await.unwrap();
+    assert_eq!(phone_a.people().friends[0].person.id, ben.id);
+
+    phone_a.remove_friend(ben.id.clone()).await.unwrap();
+    assert!(phone_a.people().friends.is_empty());
+
+    phone_a.block(ben.id.clone()).await.unwrap();
+    let blocked = phone_a.people().blocked;
+    assert_eq!(blocked.len(), 1);
+    assert_eq!(blocked[0].user_id, ben.id);
+    assert_eq!(
+        blocked[0].person.as_ref().map(|p| p.id.clone()),
+        Some(ben.id.clone())
+    );
+    phone_a.unblock(ben.id.clone()).await.unwrap();
+    assert!(phone_a.people().blocked.is_empty());
+
+    phone_a.sign_out().await.unwrap();
+    phone_b.sign_out().await.unwrap();
+    assert_eq!(phone_a.load_people().await, Err(Trouble::SignedOut));
+}

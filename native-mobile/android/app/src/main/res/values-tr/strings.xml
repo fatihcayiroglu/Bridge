@@ -90,4 +90,23 @@
     <string name="cue_connect_lost" formatted="false">Bağlantı koptu. Yeniden deneniyor…</string>
     <string name="cue_connect_back" formatted="false">Yeniden bağlandı</string>
     <string name="cue_somebody" formatted="false">Biri</string>
+    <string name="friends" formatted="false">Arkadaşlar</string>
+    <string name="friends_none" formatted="false">Henüz arkadaşınız yok.</string>
+    <string name="friends_failed" formatted="false">Arkadaş listesi yüklenemedi.</string>
+    <string name="friends_pending">Bekleyen (%1$s)</string>
+    <string name="friends_pending_none" formatted="false">Bekleyen istek yok.</string>
+    <string name="add_friend" formatted="false">Arkadaş ekle</string>
+    <string name="friend_name" formatted="false">Kullanıcı adı</string>
+    <string name="friend_send" formatted="false">İstek gönder</string>
+    <string name="friend_sent" formatted="false">Arkadaşlık isteği gönderildi.</string>
+    <string name="friend_accept" formatted="false">Kabul</string>
+    <string name="friend_decline" formatted="false">Reddet</string>
+    <string name="friend_remove" formatted="false">Arkadaşlıktan çıkar</string>
+    <string name="block_user" formatted="false">Kullanıcıyı engelle</string>
+    <string name="blocked_users" formatted="false">Engellenen kullanıcılar</string>
+    <string name="unblock" formatted="false">Engeli kaldır</string>
+    <string name="presence_online" formatted="false">Çevrimiçi</string>
+    <string name="presence_idle" formatted="false">Boşta</string>
+    <string name="presence_dnd" formatted="false">Rahatsız etmeyin</string>
+    <string name="presence_offline" formatted="false">Çevrimdışı</string>
 </resources>

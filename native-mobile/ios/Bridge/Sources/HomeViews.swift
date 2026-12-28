@@ -82,6 +82,9 @@ struct HomeView: View {
                 .navigationDestination(for: Route.self, destination: destination)
             }
             .tabItem { Label(String(localized: "direct_messages"), systemImage: "envelope") }
+
+            NavigationStack { FriendsScreen() }
+                .tabItem { Label(String(localized: "friends"), systemImage: "person.2") }
         }
         .task(id: me.id) { await session.loadHome() }
         .refreshable { await session.loadHome() }

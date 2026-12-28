@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
@@ -142,10 +143,18 @@ fun HomeScreen(app: BridgeApplication, session: Session, me: Person, open: (Rout
                     icon = { Icon(Icons.Filled.Email, contentDescription = null) },
                     label = { Text(stringResource(R.string.direct_messages)) },
                 )
+                NavigationBarItem(
+                    selected = tab == 2,
+                    onClick = { tab = 2 },
+                    icon = { Icon(Icons.Filled.Person, contentDescription = null) },
+                    label = { Text(stringResource(R.string.friends)) },
+                )
             }
         },
     ) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+        if (tab == 2) {
+            PeopleList(app.scope, session, Modifier.padding(padding))
+        } else LazyColumn(Modifier.fillMaxSize().padding(padding)) {
             if (tab == 0) {
                 items(servers, key = { it.id }) { server ->
                     ListRow(server.name, server.face) { open(Route.Server(server)) }

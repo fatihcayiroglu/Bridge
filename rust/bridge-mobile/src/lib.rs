@@ -10,6 +10,7 @@ mod address;
 mod bridge;
 mod cues;
 mod pairing;
+mod people;
 mod talk;
 mod trouble;
 mod views;
@@ -18,6 +19,7 @@ pub use address::server_address;
 pub use bridge::{Bridge, Entered, Vault, VaultError, Watcher};
 pub use cues::{CUE_RATE, Cue, cue_sound};
 pub use pairing::{PairAsk, PairOffer, Paired};
+pub use people::{AskRow, BlockedRow, FriendRow, PeopleView, Presence};
 pub use trouble::Trouble;
 pub use views::{
     Attached, Changed, ChannelRow, ChannelSection, Delivery, DirectRow, Face, Link, MessageRow,

@@ -136,6 +136,8 @@ final class Session: ObservableObject {
     @Published private(set) var channels: [String: [ChannelSection]] = [:]
     @Published private(set) var directs: [DirectRow] = []
     @Published private(set) var talks: [String: TalkView] = [:]
+    /// Friends, requests and blocked people (NATIVE-PARITY A6, A10), as the core last read them.
+    @Published private(set) var people = PeopleView(loaded: false, friends: [], asking: [], blocked: [])
     @Published var problem: Problem?
     /// A sound is due (the core decides when, rust/bridge-mobile/src/cues.rs); `from` names who wrote.
     var onSound: (@MainActor (Cue, String) -> Void)?
@@ -163,6 +165,7 @@ final class Session: ObservableObject {
         case .servers: servers = bridge.servers()
         case .channels(let id): channels[id] = bridge.channels(serverId: id)
         case .directs: directs = bridge.directs()
+        case .people: people = bridge.people()
         case .talk(let place): talks[place.key] = bridge.talk(place: place)
         case .signedOut: signedOut(.signedOut)
         case .sound(let cue, let from): onSound?(cue, from)
@@ -174,6 +177,7 @@ final class Session: ObservableObject {
         channels = [:]
         directs = []
         talks = [:]
+        people = PeopleView(loaded: false, friends: [], asking: [], blocked: [])
         link = .resting
         screen = .signIn(address: bridge?.address() ?? keptAddress ?? "", problem: problem, busy: false)
     }
@@ -348,6 +352,30 @@ final class Session: ObservableObject {
         await attempt { try await bridge.loadDirects() }
         servers = bridge.servers()
         directs = bridge.directs()
+    }
+
+    func loadPeople() async { await peopleAction { try await $0.loadPeople() } }
+
+    /// Each step is decided again by the server; the lists are read again after it.
+    @discardableResult
+    func askFriend(_ username: String) async -> Bool { await peopleAction { try await $0.askFriend(username: username) } }
+
+    func answerFriend(_ requestId: String, accept: Bool) async {
+        await peopleAction { try await $0.answerFriend(requestId: requestId, accept: accept) }
+    }
+
+    func removeFriend(_ userId: String) async { await peopleAction { try await $0.removeFriend(userId: userId) } }
+
+    func block(_ userId: String) async { await peopleAction { try await $0.block(userId: userId) } }
+
+    func unblock(_ userId: String) async { await peopleAction { try await $0.unblock(userId: userId) } }
+
+    @discardableResult
+    private func peopleAction(_ action: (Bridge) async throws -> Void) async -> Bool {
+        guard let bridge else { return false }
+        let ok = await attempt { try await action(bridge) }
+        people = bridge.people()
+        return ok
     }
 
     func loadChannels(_ id: String) async {

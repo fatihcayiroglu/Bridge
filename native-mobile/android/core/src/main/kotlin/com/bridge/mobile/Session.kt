@@ -10,6 +10,7 @@ import com.bridge.core.Link
 import com.bridge.core.PairAsk
 import com.bridge.core.PairOffer
 import com.bridge.core.Paired
+import com.bridge.core.PeopleView
 import com.bridge.core.Person
 import com.bridge.core.Place
 import com.bridge.core.ServerRow
@@ -92,6 +93,9 @@ class Session(
     val directs: StateFlow<List<DirectRow>> = _directs.asStateFlow()
     private val _talks = MutableStateFlow<Map<String, TalkView>>(emptyMap())
     val talks: StateFlow<Map<String, TalkView>> = _talks.asStateFlow()
+    /** Friends, requests and blocked people (NATIVE-PARITY A6, A10), as the core last read them. */
+    private val _people = MutableStateFlow(PeopleView(loaded = false, friends = emptyList(), asking = emptyList(), blocked = emptyList()))
+    val people: StateFlow<PeopleView> = _people.asStateFlow()
     /** What the last action of a conversation could not do; cleared by the next one. */
     private val _problem = MutableStateFlow<Shown?>(null)
     val problem: StateFlow<Shown?> = _problem.asStateFlow()
@@ -117,6 +121,7 @@ class Session(
             is Changed.Servers -> _servers.value = bridge.servers()
             is Changed.Channels -> _channels.update { it + (what.serverId to bridge.channels(what.serverId)) }
             is Changed.Directs -> _directs.value = bridge.directs()
+            is Changed.People -> _people.value = bridge.people()
             is Changed.Talk -> _talks.update { it + (what.place.key to bridge.talk(what.place)) }
             is Changed.SignedOut -> signedOut(Shown(Problem.SignedOut))
             is Changed.Sound -> onSound?.invoke(what.cue, what.from)
@@ -128,6 +133,7 @@ class Session(
         _channels.value = emptyMap()
         _directs.value = emptyList()
         _talks.value = emptyMap()
+        _people.value = PeopleView(loaded = false, friends = emptyList(), asking = emptyList(), blocked = emptyList())
         _link.value = Link.RESTING
         _screen.value = Screen.SignIn(bridge?.address() ?: kept.read().orEmpty(), problem)
     }
@@ -307,6 +313,26 @@ class Session(
         attempt { bridge.loadDirects() }
         _servers.value = bridge.servers()
         _directs.value = bridge.directs()
+    }
+
+    suspend fun loadPeople() = peopleAction { it.loadPeople() }
+
+    /** Each step is decided again by the server; the lists are read again after it. */
+    suspend fun askFriend(username: String) = peopleAction { it.askFriend(username) }
+
+    suspend fun answerFriend(requestId: String, accept: Boolean) = peopleAction { it.answerFriend(requestId, accept) }
+
+    suspend fun removeFriend(userId: String) = peopleAction { it.removeFriend(userId) }
+
+    suspend fun block(userId: String) = peopleAction { it.block(userId) }
+
+    suspend fun unblock(userId: String) = peopleAction { it.unblock(userId) }
+
+    private suspend fun peopleAction(action: suspend (Bridge) -> Unit): Boolean {
+        val bridge = bridge ?: return false
+        val ok = attempt { action(bridge) }
+        _people.value = bridge.people()
+        return ok
     }
 
     suspend fun loadChannels(serverId: String) {

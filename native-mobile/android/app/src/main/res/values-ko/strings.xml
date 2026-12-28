@@ -90,4 +90,23 @@
     <string name="cue_connect_lost" formatted="false">연결이 끊겼습니다. 다시 시도하는 중…</string>
     <string name="cue_connect_back" formatted="false">다시 연결되었습니다</string>
     <string name="cue_somebody" formatted="false">누군가</string>
+    <string name="friends" formatted="false">친구</string>
+    <string name="friends_none" formatted="false">아직 친구가 없습니다.</string>
+    <string name="friends_failed" formatted="false">친구 목록을 불러오지 못했습니다.</string>
+    <string name="friends_pending">대기 중 (%1$s)</string>
+    <string name="friends_pending_none" formatted="false">대기 중인 요청이 없습니다.</string>
+    <string name="add_friend" formatted="false">친구 추가</string>
+    <string name="friend_name" formatted="false">사용자 이름</string>
+    <string name="friend_send" formatted="false">요청 보내기</string>
+    <string name="friend_sent" formatted="false">친구 요청을 보냈습니다.</string>
+    <string name="friend_accept" formatted="false">수락</string>
+    <string name="friend_decline" formatted="false">거절</string>
+    <string name="friend_remove" formatted="false">친구 삭제</string>
+    <string name="block_user" formatted="false">사용자 차단</string>
+    <string name="blocked_users" formatted="false">차단한 사용자</string>
+    <string name="unblock" formatted="false">차단 해제</string>
+    <string name="presence_online" formatted="false">온라인</string>
+    <string name="presence_idle" formatted="false">자리 비움</string>
+    <string name="presence_dnd" formatted="false">방해 금지</string>
+    <string name="presence_offline" formatted="false">오프라인</string>
 </resources>

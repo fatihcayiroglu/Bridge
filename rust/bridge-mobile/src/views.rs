@@ -24,6 +24,8 @@ pub enum Changed {
         server_id: String,
     },
     Directs,
+    /// Friends, requests or blocked people (`people.rs`).
+    People,
     Talk {
         place: Place,
     },
