@@ -4469,5 +4469,18 @@ const translations: Record<string, string> = {
   "pg_live_too_long": "The page cannot be this long; the last words were not saved",
   "pg_live_error": "The last change could not be saved",
   "pg_live_done": "Done",
+  "ka_open": "Ask the pages",
+  "ka_question": "Your question",
+  "ka_placeholder": "A question for the community's pages",
+  "ka_go": "Ask",
+  "ka_wait": "Preparing the answer…",
+  "ka_sources": "Pages it rests on",
+  "ka_sent": "These pages were sent to the AI provider for the answer.",
+  "ka_no_ai": "AI is off; the pages closest to your question:",
+  "ka_off_here": "AI is off in this community; the pages closest to your question:",
+  "ka_degraded": "No answer could be had just now; the pages closest to your question:",
+  "ka_none": "No page fits your question.",
+  "ka_error": "The question could not be asked just now. Try again.",
+  "ka_short": "A question is 3 to 300 characters long.",
 };
 export default translations;

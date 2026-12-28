@@ -2,6 +2,8 @@
  * @openapi
  * /servers/{sid}/workspace/search:
  *   get: { tags: [Pages], summary: 'Pages of a community by words and tag, in the channels the caller may read', responses: { '200': { description: 'Pages with the channel and a snippet' }, '400': { description: 'A search that cannot be' }, '403': { description: Not a member }, '503': { description: 'Which channels may be read cannot be checked now' } } }
+ * /servers/{sid}/workspace/ask:
+ *   post: { tags: [Pages], summary: 'A question answered from the pages of the community that the caller may read', description: 'The best fitting pages are given to the AI provider of the installation, or of the person, and named in the answer. Without AI the same pages come back without an answer.', responses: { '200': { description: 'The answer (or none) and the pages it rests on' }, '400': { description: 'A question of 3 to 300 characters' }, '403': { description: Not a member }, '503': { description: 'Which channels may be read cannot be checked now' } } }
  * /servers/{sid}/workspace/files:
  *   get: { tags: [Pages], summary: 'Files sent in the channels of a community that the caller may read, the newest first', responses: { '200': { description: Files }, '403': { description: Not a member }, '503': { description: 'Which channels may be read cannot be checked now' } } }
  */
@@ -18,6 +20,10 @@ import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 import { getChannelKeyPackage } from '../lib/channelE2EE';
 import { ChannelAvailabilityUnverifiable, liveReadableChannelIds } from '../lib/channelLiveReadSet';
 import { searchOf } from './channelPages';
+import { aiFor } from '../lib/aiForPerson';
+import { serverAllowsAi } from '../lib/aiServerPolicy';
+import { PROVIDER } from '../lib/aiProvider';
+import { KNOWLEDGE_RULE, SOURCES_MAX, SOURCE_CHARS, citedIn, questionOf, questionWords, sourcesBlock, type KnowledgeSource } from '../lib/knowledgeAsk';
 import logger from '../lib/logger';
 
 const router = express.Router();
@@ -52,6 +58,38 @@ router.get('/:sid/workspace/search', authMiddleware, limits.search(), async (req
   if (!place) return;
   const pages = await ChannelPages.search(place.ids, asked.q, asked.tag, 50);
   res.json({ pages: pages.map((p) => ({ ...p, channelName: place.names.get(p.channelId) ?? '' })) });
+});
+
+// D10-13-12: a question answered from the pages that may be read; the pages without an answer where there is no AI.
+router.post('/:sid/workspace/ask', authMiddleware, limits.ai(), async (req: Request, res: Response) => {
+  const question = questionOf((req.body as { question?: unknown } | undefined)?.question);
+  if (!question) return res.status(400).json({ error: 'A question of 3 to 300 characters' });
+  const place = await readable(req, res);
+  if (!place) return;
+  const found = await ChannelPages.forQuestion(place.ids, questionWords(question), SOURCES_MAX, SOURCE_CHARS);
+  const sources: KnowledgeSource[] = found.map((p, i) => ({
+    n: i + 1, pageId: p.id, channelId: p.channelId, channelName: place.names.get(p.channelId) ?? '', title: p.title, text: p.text,
+  }));
+  const shown = (sent: boolean) => sources.map(({ text, ...s }) => ({ ...s, snippet: text.slice(0, 160), sent }));
+  const userId = castAuthed(req).user.id;
+  const serverAi = await serverAllowsAi(place.serverId);
+  const ai = await aiFor(userId);
+  if (!sources.length || !ai.enabled || !serverAi) {
+    return res.json({
+      answer: null, provider: null, sources: shown(false),
+      ...(ai.enabled && !serverAi ? { aiDisabledForServer: true } : {}),
+      ...(!ai.enabled ? { aiOff: true } : {}),
+    });
+  }
+  try {
+    const answer = (await ai.call(KNOWLEDGE_RULE, `${sourcesBlock(sources)}\n\nQuestion: ${question}`)).trim().slice(0, 4000);
+    return res.json({ answer, provider: ai.personal ? 'personal' : PROVIDER, cited: citedIn(answer, sources.length), sources: shown(true) });
+  } catch (err) {
+    // A provider that fails leaves the pages, which were sent and may be read here too.
+    logger.warn({ event: 'ai.knowledge.degraded', err: err instanceof Error ? err.message.slice(0, 200) : 'non-error' },
+      'AI provider unavailable; the pages are given without an answer.');
+    return res.json({ answer: null, provider: null, degraded: true, sources: shown(true) });
+  }
 });
 
 router.get('/:sid/workspace/files', authMiddleware, async (req: Request, res: Response) => {

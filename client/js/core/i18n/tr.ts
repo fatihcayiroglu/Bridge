@@ -4474,5 +4474,18 @@ const translations: Record<string, string> = {
   "pg_live_too_long": "Sayfa bu kadar uzun olamaz; son yazılanlar kaydedilmedi",
   "pg_live_error": "Son değişiklik kaydedilemedi",
   "pg_live_done": "Bitti",
+  "ka_open": "Sayfalara sor",
+  "ka_question": "Sorunuz",
+  "ka_placeholder": "Topluluğun sayfalarına bir soru",
+  "ka_go": "Sor",
+  "ka_wait": "Yanıt hazırlanıyor…",
+  "ka_sources": "Dayandığı sayfalar",
+  "ka_sent": "Bu sayfalar yanıt için yapay zekâ sağlayıcısına gönderildi.",
+  "ka_no_ai": "Yapay zekâ kapalı; sorunuza en yakın sayfalar:",
+  "ka_off_here": "Bu toplulukta yapay zekâ kapalı; sorunuza en yakın sayfalar:",
+  "ka_degraded": "Yanıt şu an alınamadı; sorunuza en yakın sayfalar:",
+  "ka_none": "Sorunuza uyan sayfa bulunamadı.",
+  "ka_error": "Soru şu an sorulamadı. Yeniden deneyin.",
+  "ka_short": "Soru 3 ile 300 karakter arasında olmalı.",
 };
 export default translations;

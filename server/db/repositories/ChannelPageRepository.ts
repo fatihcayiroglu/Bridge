@@ -333,6 +333,23 @@ class ChannelPageRepository {
     return rows.map((row) => ({ ...headOf(row), channelId: String(row.channelId), snippet: String(row.snippet ?? '') }));
   }
 
+  /**
+   * The pages of these channels that fit the words of a question best (D10-13-12): a word in the title counts three
+   * times, in the body once; the newest page wins a tie. With the beginning of each page, at most `chars` long.
+   */
+  async forQuestion(channelIds: string[], words: string[], limit: number, chars: number): Promise<Array<{ id: string; channelId: string; title: string; text: string }>> {
+    if (!channelIds.length || !words.length) return [];
+    const patterns = words.map((w) => likePattern(w));
+    const { rows } = await pool.query(
+      `SELECT p._id, p."channelId", p.title, substr(p.body, 1, $4) AS text,
+              (SELECT sum(CASE WHEN p.title ILIKE w THEN 3 ELSE 0 END + CASE WHEN p.body ILIKE w THEN 1 ELSE 0 END)
+                 FROM unnest($2::text[]) AS w) AS score
+       FROM channel_pages p
+       WHERE p."channelId" = ANY($1) AND EXISTS (SELECT 1 FROM unnest($2::text[]) AS w WHERE p.title ILIKE w OR p.body ILIKE w)
+       ORDER BY score DESC, p."updatedAt" DESC, p._id LIMIT $3`, [channelIds, patterns, limit, chars]);
+    return rows.map((row) => ({ id: String(row._id), channelId: String(row.channelId), title: String(row.title), text: String(row.text ?? '') }));
+  }
+
   async deleteTask(channelId: string, id: string): Promise<boolean> {
     return ((await pool.query('DELETE FROM channel_tasks WHERE _id = $1 AND "channelId" = $2', [id, channelId])).rowCount ?? 0) > 0;
   }

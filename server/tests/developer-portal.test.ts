@@ -59,6 +59,9 @@ describe('the portal page', () => {
     expect(html).toContain('no sign-in');
     expect(html).toContain('deprecated');
     expect(html).toContain('curl https://chat.example.org/api/v1/health');
+    // Both SDKs, with this installation's address in their examples.
+    expect(html).toContain('bridge_bot::Bot::new("https://chat.example.org", token)');
+    expect(html).toContain("serverUrl: 'https://chat.example.org'");
   });
 
   test('the real description gives a page with every operation of the API', () => {

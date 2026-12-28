@@ -497,6 +497,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "bridge-bot"
+version = "0.1.0"
+dependencies = [
+ "bridge-net",
+ "futures-util",
+ "reqwest",
+ "ring",
+ "rust_socketio",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
 name = "bridge-controller-pass"
 version = "0.1.0"
 dependencies = [

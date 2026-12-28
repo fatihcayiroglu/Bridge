@@ -4503,6 +4503,19 @@ const translations: Record<string, string> = {
   "pg_live_too_long": "页面不能这么长；最后输入的内容未保存",
   "pg_live_error": "无法保存最后的更改",
   "pg_live_done": "完成",
+  "ka_open": "向页面提问",
+  "ka_question": "你的问题",
+  "ka_placeholder": "向社区页面提出的问题",
+  "ka_go": "提问",
+  "ka_wait": "正在准备回答…",
+  "ka_sources": "回答所依据的页面",
+  "ka_sent": "为生成回答，这些页面已发送给 AI 提供方。",
+  "ka_no_ai": "AI 已关闭；与你的问题最接近的页面：",
+  "ka_off_here": "此社区已关闭 AI；与你的问题最接近的页面：",
+  "ka_degraded": "现在无法获得回答；与你的问题最接近的页面：",
+  "ka_none": "没有与你的问题相符的页面。",
+  "ka_error": "现在无法提问。请重试。",
+  "ka_short": "问题长度应为 3 到 300 个字符。",
 };
 
 export default translations;

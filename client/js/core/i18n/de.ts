@@ -4503,6 +4503,19 @@ const translations: Record<string, string> = {
   "pg_live_too_long": "So lang darf die Seite nicht sein; das zuletzt Geschriebene wurde nicht gespeichert",
   "pg_live_error": "Die letzte Änderung konnte nicht gespeichert werden",
   "pg_live_done": "Fertig",
+  "ka_open": "Die Seiten fragen",
+  "ka_question": "Deine Frage",
+  "ka_placeholder": "Eine Frage an die Seiten der Community",
+  "ka_go": "Fragen",
+  "ka_wait": "Die Antwort wird vorbereitet…",
+  "ka_sources": "Seiten, auf denen sie beruht",
+  "ka_sent": "Diese Seiten wurden für die Antwort an den KI-Anbieter gesendet.",
+  "ka_no_ai": "KI ist aus; die Seiten, die deiner Frage am nächsten sind:",
+  "ka_off_here": "KI ist in dieser Community aus; die Seiten, die deiner Frage am nächsten sind:",
+  "ka_degraded": "Gerade war keine Antwort zu bekommen; die Seiten, die deiner Frage am nächsten sind:",
+  "ka_none": "Keine Seite passt zu deiner Frage.",
+  "ka_error": "Die Frage konnte gerade nicht gestellt werden. Versuche es noch einmal.",
+  "ka_short": "Eine Frage hat 3 bis 300 Zeichen.",
 };
 
 export default translations;

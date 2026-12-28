@@ -4503,6 +4503,19 @@ const translations: Record<string, string> = {
   "pg_live_too_long": "A página não pode ser tão longa; o último texto não foi guardado",
   "pg_live_error": "Não foi possível guardar a última alteração",
   "pg_live_done": "Concluído",
+  "ka_open": "Perguntar às páginas",
+  "ka_question": "Sua pergunta",
+  "ka_placeholder": "Uma pergunta para as páginas da comunidade",
+  "ka_go": "Perguntar",
+  "ka_wait": "Preparando a resposta…",
+  "ka_sources": "Páginas em que se baseia",
+  "ka_sent": "Estas páginas foram enviadas ao provedor de IA para a resposta.",
+  "ka_no_ai": "A IA está desligada; as páginas mais próximas da sua pergunta:",
+  "ka_off_here": "A IA está desligada nesta comunidade; as páginas mais próximas da sua pergunta:",
+  "ka_degraded": "Não foi possível obter uma resposta agora; as páginas mais próximas da sua pergunta:",
+  "ka_none": "Nenhuma página corresponde à sua pergunta.",
+  "ka_error": "Não foi possível fazer a pergunta agora. Tente de novo.",
+  "ka_short": "Uma pergunta tem de 3 a 300 caracteres.",
 };
 
 export default translations;

@@ -4503,6 +4503,19 @@ const translations: Record<string, string> = {
   "pg_live_too_long": "ページが長すぎます。最後の入力は保存されませんでした",
   "pg_live_error": "最後の変更を保存できませんでした",
   "pg_live_done": "完了",
+  "ka_open": "ページに質問",
+  "ka_question": "質問",
+  "ka_placeholder": "コミュニティのページへの質問",
+  "ka_go": "質問する",
+  "ka_wait": "回答を準備しています…",
+  "ka_sources": "回答の根拠となったページ",
+  "ka_sent": "回答のため、これらのページを AI プロバイダーに送信しました。",
+  "ka_no_ai": "AI はオフです。質問に最も近いページ:",
+  "ka_off_here": "このコミュニティでは AI がオフです。質問に最も近いページ:",
+  "ka_degraded": "現在回答を取得できませんでした。質問に最も近いページ:",
+  "ka_none": "質問に合うページはありません。",
+  "ka_error": "現在質問できませんでした。もう一度お試しください。",
+  "ka_short": "質問は 3〜300 文字で入力してください。",
 };
 
 export default translations;

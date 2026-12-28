@@ -10603,6 +10603,82 @@ paths:
         '503':
           description: Which channels may be read cannot be checked now
       operationId: get_server_workspace_search
+  /servers/{sid}/workspace/ask:
+    post:
+      tags:
+      - Pages
+      summary: A question answered from the pages of the community that the caller may read
+      description: 'The best fitting pages (at most five) are given to the AI provider of the installation, or the person''s
+        own, and named in the answer as [1], [2]. Without AI, with AI off for the community or with a failing provider, the
+        same pages come back without an answer. `sent` says whether a page was given to a provider.'
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question]
+              properties:
+                question:
+                  type: string
+                  minLength: 3
+                  maxLength: 300
+      responses:
+        '200':
+          description: The answer, or null, and the pages it rests on
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  answer:
+                    type: string
+                    nullable: true
+                  provider:
+                    type: string
+                    nullable: true
+                  cited:
+                    type: array
+                    items:
+                      type: integer
+                  degraded:
+                    type: boolean
+                  aiOff:
+                    type: boolean
+                  aiDisabledForServer:
+                    type: boolean
+                  sources:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        n:
+                          type: integer
+                        pageId:
+                          type: string
+                        channelId:
+                          type: string
+                        channelName:
+                          type: string
+                        title:
+                          type: string
+                        snippet:
+                          type: string
+                        sent:
+                          type: boolean
+        '400':
+          description: A question of 3 to 300 characters
+        '403':
+          description: Not a member
+        '503':
+          description: Which channels may be read cannot be checked now
+      operationId: post_server_workspace_ask
   /servers/{sid}/workspace/files:
     get:
       tags:

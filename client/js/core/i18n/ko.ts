@@ -4503,6 +4503,19 @@ const translations: Record<string, string> = {
   "pg_live_too_long": "페이지가 너무 깁니다. 마지막 입력은 저장되지 않았습니다",
   "pg_live_error": "마지막 변경을 저장할 수 없습니다",
   "pg_live_done": "완료",
+  "ka_open": "페이지에 질문",
+  "ka_question": "질문",
+  "ka_placeholder": "커뮤니티 페이지에 대한 질문",
+  "ka_go": "질문하기",
+  "ka_wait": "답변을 준비하는 중…",
+  "ka_sources": "답변의 근거가 된 페이지",
+  "ka_sent": "답변을 위해 이 페이지들을 AI 제공자에게 보냈습니다.",
+  "ka_no_ai": "AI가 꺼져 있습니다. 질문과 가장 가까운 페이지:",
+  "ka_off_here": "이 커뮤니티에서는 AI가 꺼져 있습니다. 질문과 가장 가까운 페이지:",
+  "ka_degraded": "지금은 답변을 받을 수 없습니다. 질문과 가장 가까운 페이지:",
+  "ka_none": "질문에 맞는 페이지가 없습니다.",
+  "ka_error": "지금은 질문할 수 없습니다. 다시 시도하세요.",
+  "ka_short": "질문은 3자 이상 300자 이하여야 합니다.",
 };
 
 export default translations;

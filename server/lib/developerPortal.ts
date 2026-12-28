@@ -152,12 +152,22 @@ a conflict with the state, <code>503</code> a part that is not available right n
 const bot = new BridgeBot({ token: process.env.BRIDGE_BOT_TOKEN, serverUrl: '${b}' });
 bot.command('ping', { description: 'Answers pong', handler: async (ctx) =&gt; ctx.reply('pong') });
 await bot.connect();</code></pre>
+<p>In Rust, the <code>bridge-bot</code> crate (the repository's <code>rust/bridge-bot/</code>) does the same, and checks outgoing
+webhooks too:</p>
+<pre><code>let bot = bridge_bot::Bot::new("${b}", token)?;
+bot.register_commands(&amp;[bridge_bot::Command::new("ping", "Answers pong")]).await?;
+let mut events = bot.connect().await?;
+while let Some(event) = events.next().await {
+    if let bridge_bot::BotEvent::Command(call) = event {
+        bot.reply(&amp;call.message_id, "pong").await?;
+    }
+}</code></pre>
 
 <h2 id="webhooks">Webhooks</h2>
 <p><strong>Incoming:</strong> a channel's webhook posts a message from outside with its address and secret, no account needed.
 <strong>Outgoing:</strong> a community can send its events to an address of yours. Each delivery is signed:
 <code>X-Bridge-Signature: sha256=&lt;hex&gt;</code> is the HMAC-SHA256 of the raw body with the webhook's secret. Compare it in
-constant time before you trust the body.</p>
+constant time before you trust the body (<code>bridge_bot::webhook::Verifier</code> does, with the time and a replay).</p>
 
 <h2 id="sandbox">Sandbox</h2>
 <p>Try things on an installation of your own, never on one where people talk. In a checkout of the repository, after

@@ -12,6 +12,7 @@ on:
       - 'rust/bridge-mobile/**'
       - 'rust/bridge-net/**'
       - 'rust/bridge-play/**'
+      - 'rust/bridge-bot/**'
       - 'rust/bridge-game-core/**'
       - 'prototypes/gpui-arcade/soft3d/**'
       - 'rust/Cargo.lock'
@@ -25,6 +26,7 @@ on:
       - 'rust/bridge-mobile/**'
       - 'rust/bridge-net/**'
       - 'rust/bridge-play/**'
+      - 'rust/bridge-bot/**'
       - 'rust/bridge-game-core/**'
       - 'prototypes/gpui-arcade/soft3d/**'
       - 'rust/Cargo.lock'
@@ -143,6 +145,10 @@ jobs:
           # Proving the password again and the second step share the server's limit of five tries in five minutes
           # per address (kept as in production): letting a device in by its code runs against the iOS job's server.
           cargo test --locked -p bridge-mobile --test live_server -- --test-threads=1 --skip a_phone_lets_another_in
+          # The Rust SDK for bots (rust/bridge-bot) against the same server: commands, the live connection, replies.
+          cargo clippy --locked -p bridge-bot --all-targets -- -D warnings
+          cargo test --locked -p bridge-bot
+          cargo test --locked -p bridge-bot --test live_server
       - name: A fresh account with a server and a channel
         working-directory: rust
         run: cargo run -q --locked -p bridge-mobile --example dev_account | tee -a "$GITHUB_ENV" | sed 's/PASSWORD=.*/PASSWORD=***/'

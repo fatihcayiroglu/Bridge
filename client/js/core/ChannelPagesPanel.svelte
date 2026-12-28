@@ -54,6 +54,7 @@
   let graph = $state<Graph | null>(null);
   let backlinks = $state<Head[]>([]);
   let board = $state(false);
+  let asking = $state(false);
   let files = $state<SharedFile[] | null>(null);
   // D10-19-07: a page from a Markdown or text file opens as an unsaved draft; nothing is written until Save.
   let pageFileInput = $state<HTMLInputElement | null>(null);
@@ -567,8 +568,12 @@
           </form>
           <div class="pg-row">
             <button type="button" aria-pressed={!!graph} onclick={() => void showGraph()}>{t('ws_graph', 'Bağlantı haritası')}</button>
+            {#if serverId}<button type="button" aria-pressed={asking} data-testid="ka-open" onclick={() => { asking = !asking; }}>{t('ka_open')}</button>{/if}
             {#if may.write}<button type="button" data-testid="page-from-file" onclick={() => pageFileInput?.click()}>{t('pgf_from_file')}</button><input class="pg-file" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" bind:this={pageFileInput} data-testid="page-file" tabindex="-1" aria-hidden="true" onchange={(e) => void pageFromChosen((e.currentTarget as HTMLInputElement).files?.[0])} /><button type="button" class="main" onclick={() => write(null)}>{t('pg_new')}</button>{/if}
           </div>
+          {#if asking && serverId}
+            {#await import('./workspace/AskPart.svelte') then part}<part.default {serverId} {channelId} onOpen={(id) => { asking = false; void show(id); }} />{/await}
+          {/if}
           {#if graph}<LinkGraph nodes={graph.nodes} edges={graph.edges} missing={graph.missing} onOpen={(id) => { graph = null; void show(id); }} />{/if}
           {#if hits}
             {#if !hits.length}<p class="pg-muted" role="status">{t('ws_no_hits', 'Bulunamadı.')}</p>{/if}

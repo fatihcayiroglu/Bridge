@@ -130,6 +130,27 @@ export function summarizeSoak(results, expectedWindows) {
   };
 }
 
+/** Resident memory of a process in MiB from Linux's /proc, or null where it cannot be read. */
+export function rssMiB(pid, read = (path) => readFileSync(path, 'utf8')) {
+  try {
+    const m = /^VmRSS:\s+(\d+)\s+kB$/m.exec(read(`/proc/${pid}/status`));
+    return m ? Math.round(Number(m[1]) / 1024) : null;
+  } catch { return null; }
+}
+
+/**
+ * How the nodes' memory moved over a soak: from the first window after warm-up to the last. A steady server ends
+ * near where it started; a leak grows with every window.
+ */
+export function memoryDrift(windows, warmup = 1) {
+  const seen = (Array.isArray(windows) ? windows : []).map((w) => w?.rssMiB).filter((v) => Number.isFinite(v));
+  if (seen.length <= warmup) return null;
+  const after = seen.slice(warmup);
+  const first = after[0];
+  const last = after.at(-1);
+  return { firstMiB: first, lastMiB: last, peakMiB: Math.max(...after), growthMiB: last - first, perHourMiB: null };
+}
+
 export function checkpointDocument(summary) {
   return {
     kind: 'checkpoint',
@@ -167,8 +188,9 @@ export function completedScenarios(checkpoint) {
 }
 
 export function parseRunOptions(argv) {
-  const opts = { checkpoint: null, resume: null, soakMinutes: null, soakWindowSeconds: 60, soakSenders: null };
+  const opts = { checkpoint: null, resume: null, soakMinutes: null, soakWindowSeconds: 60, soakSenders: null, noS3: false };
   for (const arg of argv) {
+    if (arg === '--no-s3') { opts.noS3 = true; continue; }
     let m = /^--checkpoint=(.+)$/.exec(arg);
     if (m) { opts.checkpoint = m[1]; continue; }
     m = /^--resume=(.+)$/.exec(arg);
@@ -426,16 +448,25 @@ async function main() {
   try {
     await cluster.startPostgres();
     await cluster.startRedis();
-    await cluster.startS3();
+    // Without an S3 server here (--no-s3, one node only), files stay on the node's disk; messages never touch them.
+    if (opts.noS3) {
+      if (nodes.length !== 1) throw new Error('--no-s3 needs exactly one node: several nodes share their files through S3');
+      Object.assign(cluster.extraEnv, { CDN_PROVIDER: 'local', PRIVATE_STORAGE_PROVIDER: 'local', BRIDGE_MULTI_NODE: 'false' });
+      summary.topology.storage = 'local disk (--no-s3)';
+    } else {
+      await cluster.startS3();
+    }
     cluster.migrate();
     for (const n of nodes) await cluster.startNode(n);
     await proxy?.start();
     const mixedSteps = steps.mixed ?? [];
-    const maxUsers = Math.max(...steps.connections, ...steps.realtime, ...mixedSteps);
+    // The soak's senders must be members too: a sender who is not one is refused, which measures nothing.
+    const soakSenders = opts.soakMinutes !== null ? [opts.soakSenders ?? Math.max(...steps.realtime)] : [];
+    const maxUsers = Math.max(...steps.connections, ...steps.realtime, ...mixedSteps, ...soakSenders);
     const owner = await register(origin, 'ldo');
     const pool = await users(origin, maxUsers, 'ld');
     const room = await makeServer(origin, owner, []);
-    await joinPaced(origin, owner, room.serverId, pool.slice(0, Math.max(...steps.realtime, ...mixedSteps)));
+    await joinPaced(origin, owner, room.serverId, pool.slice(0, Math.max(...steps.realtime, ...mixedSteps, ...soakSenders)));
 
     const run = async (name, fn) => {
       const priorResult = prior?.scenarios?.[name];
@@ -480,12 +511,18 @@ async function main() {
         try { s = await scenarioRealtime(origin, owner, pool, room, senders, seconds); }
         catch (err) { s = { ...summarize([], senders, senders), error: String(err?.message ?? err) }; }
         const pass = stepPasses(s, OBJECTIVES.realtime);
-        const window = { window: windows.length + 1, seconds, pass, ...s };
+        // Every node's resident memory after the window, summed: whether a long run leaks.
+        const rss = nodes.map((name) => rssMiB(cluster.nodes.get(name)?.proc?.pid));
+        const rssTotal = rss.every((v) => v !== null) ? rss.reduce((a, b) => a + b, 0) : null;
+        const window = { window: windows.length + 1, seconds, pass, rssMiB: rssTotal, ...s };
         windows.push(window);
         console.log(JSON.stringify({ kind: 'soak-window', ...window }));
         if (!pass) break;
       }
       const soak = summarizeSoak(windows, expectedWindows);
+      const memory = memoryDrift(windows);
+      if (memory) memory.perHourMiB = Math.round(memory.growthMiB / Math.max(1 / 60, (Date.now() - started) / 3_600_000));
+      soak.memory = memory;
       summary.soak = soak;
       console.log(JSON.stringify({ kind: 'soak-summary', ...soak, elapsedMs: Date.now() - started, senders }));
       if (summary.scenarios) summary.scenarios.soak = { complete: soak.stable === true, ceiling: soak.minP95, lastStep: windows.at(-1)?.window ?? null, brokeAt: windows.find((w) => !w.pass)?.window ?? null, results: windows };
