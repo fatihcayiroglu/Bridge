@@ -35,6 +35,20 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `electron/`; tests that use a second loopback address fail there and pass in CI.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-28, midday (cloud): presence, Labs, Workspace and Knowledge (D10-22, D10-24, D10-11, D10-12)
+
+- **Status words, intent and timed status** (D10-22-14/15/16): migration 129, `server/lib/presenceIntent.ts`,
+  `server/jobs/statusExpiry.ts`; Settings > Profile.
+- **Bridge Labs** (D10-24): `server/lib/labs/` (catalogue, evaluation, HMAC-signed switches with history and rollback),
+  `routes/labs.ts`, migration 130, Settings > Labs and Admin > Labs (`labs.manage`). The only experiment, end-to-end encrypted
+  messages, stays locked behind the operator switch `BRIDGE_E2EE_ENABLED` and is not turned on.
+- **Bundle budget**: total raised to 4,500 KB by the owner (2026-12-28 09:23Z); the first-download limit is unchanged.
+- **Workspace and Knowledge**: migration 131 (task columns, page tags and links, personal notes with versions);
+  `routes/workspace.ts` (search and files across the readable channels of a community), `routes/notes.ts`; the workflow action
+  `add_task`. Client: tags, backlinks, link map (`client/js/core/workspace/LinkGraph.svelte`), board and files in channel pages;
+  personal notes (`client/js/core/workspace/NotesPanel.svelte`, command palette "My notes").
+- Still open here: live co-editing and CRDT (D10-11-01/10/11/13, D10-12-11; see ADR-0017).
+
 ## Batch of 2026-12-28, morning (cloud): workflows and spaces (D10-15, D10-16)
 
 - **Workflows of a community** (D10-15, `server/lib/automation/`, `routes/automation.ts`, migration 127,
