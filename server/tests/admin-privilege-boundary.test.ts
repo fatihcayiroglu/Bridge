@@ -52,6 +52,8 @@ jest.mock('../middleware/rateLimit', () => ({
     settings:   () => (_req: unknown, _res: unknown, next: () => void) => next(),
     write:      () => (_req: unknown, _res: unknown, next: () => void) => next(),
     adminSetup: () => (_req: unknown, _res: unknown, next: () => void) => next(),
+    // The incidents of the admin routes come with the public status router (routes/status.ts), which reads with this.
+    api:        () => (_req: unknown, _res: unknown, next: () => void) => next(),
   },
   rateLimit: () => (_req: unknown, _res: unknown, next: () => void) => next(),
 }));
