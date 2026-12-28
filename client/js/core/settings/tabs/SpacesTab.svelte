@@ -254,11 +254,11 @@
     const server = BridgeRegistry.has('currentServer') ? BridgeRegistry.call<{ _id?: string } | null>('currentServer') : null;
     if (!server?._id) { workflowsNote = t('sp_wf_open_server', 'Bir topluluğun el ile çalışan iş akışlarını eklemek için önce o topluluğu aç.'); return; }
     try {
-      const res = await apiFetch<{ workflows: Array<{ id: string; name: string; triggerType: string; paused: boolean }> }>(
+      const res = await apiFetch<{ workflows: Array<{ id: string; name: string; paused: boolean; definition?: { trigger?: { type?: string } } }> }>(
         `/api/servers/${encodeURIComponent(server._id)}/automation/workflows`);
       if (!res.ok) { workflowsNote = t('sp_wf_not_manager', 'Bu topluluğun iş akışlarını yalnızca yönetenler çalıştırabilir.'); return; }
       const sid = server._id;
-      manualWorkflows = (await res.typed()).workflows.filter((w) => w.triggerType === 'manual' && !w.paused).map((w) => ({ id: w.id, name: w.name }));
+      manualWorkflows = (await res.typed()).workflows.filter((w) => w.definition?.trigger?.type === 'manual' && !w.paused).map((w) => ({ id: w.id, name: w.name }));
       currentServerId = sid;
       if (!manualWorkflows.length) workflowsNote = t('sp_wf_none', 'Bu toplulukta açık, el ile çalışan bir iş akışı yok.');
     } catch {

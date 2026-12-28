@@ -250,14 +250,14 @@ describe('SpacesTab', () => {
     await settle();
     expect(document.body.textContent).toMatch(/şu anda ulaşılamıyor/);
     button(/Vazgeç/).click();
-    apiFetch.mockResolvedValueOnce(answer(200, { workflows: [{ id: 'w1', name: 'Auto', triggerType: 'member.joined', paused: false }] }));
+    apiFetch.mockResolvedValueOnce(answer(200, { workflows: [{ id: 'w1', name: 'Auto', definition: { trigger: { type: 'member.joined' } }, paused: false }] }));
     button(/Düzenle/).click();
     await settle();
     expect(document.body.textContent).toMatch(/el ile çalışan bir iş akışı yok/);
     button(/Vazgeç/).click();
     apiFetch.mockResolvedValueOnce(answer(200, { workflows: [
-      { id: 'w2', name: 'Raid mode', triggerType: 'manual', paused: false },
-      { id: 'w3', name: 'Off', triggerType: 'manual', paused: true },
+      { id: 'w2', name: 'Raid mode', definition: { trigger: { type: 'manual' } }, paused: false },
+      { id: 'w3', name: 'Off', definition: { trigger: { type: 'manual' } }, paused: true },
     ] }));
     button(/Düzenle/).click();
     await settle();
@@ -269,12 +269,12 @@ describe('SpacesTab', () => {
     q<HTMLFormElement>('[data-testid="space-editor"]')!.requestSubmit();
     await settle();
     expect(store.spaces[0].workflows).toEqual([{ serverId: 's1', workflowId: 'w2', label: 'Raid mode' }]);
-    apiFetch.mockResolvedValueOnce(answer(200, { workflows: [{ id: 'w9', name: 'Seventh', triggerType: 'manual', paused: false }] }));
+    apiFetch.mockResolvedValueOnce(answer(200, { workflows: [{ id: 'w9', name: 'Seventh', definition: {}, paused: false }, { id: 'w8', name: 'Eighth', definition: { trigger: { type: 'manual' } }, paused: false }] }));
     store.save({ ...store.spaces[0], workflows: Array.from({ length: 6 }, (_, i) => ({ serverId: 's1', workflowId: `x${i}`, label: `X${i}` })) });
     await settle();
     button(/Düzenle/).click();
     await settle();
-    button(/Seventh ekle/).click();
+    button(/Eighth ekle/).click();
     await settle();
     expect(document.body.textContent).toMatch(/en fazla 6 iş akışı/);
     qa<HTMLElement>('.pinned-row')[0].querySelector('button')!.click();
