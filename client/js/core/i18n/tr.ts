@@ -4183,5 +4183,9 @@ const translations: Record<string, string> = {
   "cv_red_green_hint": "Kırmızıyı yeşilden ayırmak zorsa: mavi, sarı ve turuncu",
   "cv_blue_yellow": "Mavi ile sarı",
   "cv_blue_yellow_hint": "Maviyi sarıdan ayırmak zorsa: yeşil, pembe ve kızıl turuncu",
+  // D10-34-11 read aloud
+  "read_aloud": "Sesli oku",
+  "read_aloud_code": "kod",
+  "read_aloud_link": "{host} bağlantısı",
 };
 export default translations;

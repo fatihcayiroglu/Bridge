@@ -4212,6 +4212,10 @@ const translations: Record<string, string> = {
   "cv_red_green_hint": "赤と緑の区別がつきにくい場合：青、黄、オレンジ",
   "cv_blue_yellow": "青と黄",
   "cv_blue_yellow_hint": "青と黄の区別がつきにくい場合：緑、ピンク、朱色",
+  // D10-34-11 read aloud
+  "read_aloud": "読み上げる",
+  "read_aloud_code": "コード",
+  "read_aloud_link": "{host} へのリンク",
 };
 
 export default translations;

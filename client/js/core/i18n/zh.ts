@@ -4212,6 +4212,10 @@ const translations: Record<string, string> = {
   "cv_red_green_hint": "如果难以分辨红色和绿色：蓝色、黄色和橙色",
   "cv_blue_yellow": "蓝色与黄色",
   "cv_blue_yellow_hint": "如果难以分辨蓝色和黄色：绿色、粉色和朱红色",
+  // D10-34-11 read aloud
+  "read_aloud": "朗读",
+  "read_aloud_code": "代码",
+  "read_aloud_link": "指向 {host} 的链接",
 };
 
 export default translations;

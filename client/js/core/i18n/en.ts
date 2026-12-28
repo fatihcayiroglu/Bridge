@@ -4178,5 +4178,9 @@ const translations: Record<string, string> = {
   "cv_red_green_hint": "If red and green are hard to tell apart: blue, yellow and orange",
   "cv_blue_yellow": "Blue and yellow",
   "cv_blue_yellow_hint": "If blue and yellow are hard to tell apart: green, pink and vermilion",
+  // D10-34-11 read aloud
+  "read_aloud": "Read aloud",
+  "read_aloud_code": "code",
+  "read_aloud_link": "a link to {host}",
 };
 export default translations;

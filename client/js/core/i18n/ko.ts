@@ -4212,6 +4212,10 @@ const translations: Record<string, string> = {
   "cv_red_green_hint": "빨강과 초록을 구분하기 어렵다면: 파랑, 노랑, 주황",
   "cv_blue_yellow": "파랑과 노랑",
   "cv_blue_yellow_hint": "파랑과 노랑을 구분하기 어렵다면: 초록, 분홍, 주홍",
+  // D10-34-11 read aloud
+  "read_aloud": "소리 내어 읽기",
+  "read_aloud_code": "코드",
+  "read_aloud_link": "{host} 링크",
 };
 
 export default translations;

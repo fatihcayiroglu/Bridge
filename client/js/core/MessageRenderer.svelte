@@ -30,6 +30,7 @@
   import VoiceMessagePlayer from './voice/VoiceMessagePlayer.svelte';
   import { formatMessage, messageText, type FormatNode } from './messages/message-format.ts';
   import { linkRisk, type LinkRisk } from './messages/link-risk.ts';
+  import { canReadAloud, spokenText, toggleReadAloud } from './messages/read-aloud.ts';
   import { confirmProductAction } from './product-dialog.ts';
 
   export interface MessageData {
@@ -326,6 +327,15 @@
     BridgeRegistry.call('toast', ok ? t('surface_kopyaland_02526a', 'Kopyalandı ✓') : t('msg_text_copy_failed', 'Metin kopyalanamadı'), ok ? 'success' : 'warning');
   }
 
+  // D10-34-11: the device's own voice reads the message; nothing is sent anywhere.
+  const readable = canReadAloud();
+  function readAloud(): void {
+    const current = message;
+    if (!current) return;
+    const words = spokenText(formatMessage(messageText(current)), t('read_aloud_code'), (host) => t('read_aloud_link', undefined, { host }));
+    toggleReadAloud(String(current._id ?? current.ackId ?? ''), words ? `${author}. ${words}` : '', localeTag());
+  }
+
   /** Uzun basma tetiklendiyse ARDINDAN gelen tıklama yutulur. */
   function onClickCapture(e: MouseEvent): void {
     if (!pressFired) return;
@@ -359,6 +369,7 @@
     }
     if (typeof current.content === 'string' && current.content.trim()) {
       list.push({ id: 'copy', label: t('msg_action_copy_text', 'Metni kopyala'), run: () => void copyMessageText() });
+      if (readable) list.push({ id: 'read', label: t('read_aloud'), run: readAloud });
     }
     if (current.failed && isOwn && onDiscard) {
       list.push({ id: 'discard', label: t('msg_action_delete', 'Sil'), danger: true, run: () => onDiscard(String(current.ackId ?? '')) });
@@ -932,6 +943,11 @@
         {#if canCrosspost && isDelivered && onCrosspost}
           <button type="button" disabled={crosspostBusy} title={t("announcement_publish_followers")} aria-label={t("announcement_publish_followers")} onclick={() => onCrosspost?.(message)}>
             <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3.5 9.5h4l5-4v9l-5-4h-4z"/><path d="M13.5 7c1 .7 1.5 1.5 1.5 2.5s-.5 1.8-1.5 2.5M15.5 5c1.7 1.2 2.5 2.7 2.5 4.5S17.2 12.8 15.5 14"/></svg>
+          </button>
+        {/if}
+        {#if readable && typeof message.content === 'string' && message.content.trim()}
+          <button type="button" class="msg-read-aloud" title={t('read_aloud')} aria-label={t('read_aloud')} onclick={readAloud}>
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3.5 8h3l4-3.5v11l-4-3.5h-3z"/><path d="M13 7.5c.8.7 1.2 1.5 1.2 2.5s-.4 1.8-1.2 2.5"/></svg>
           </button>
         {/if}
         {#if canShowPin}

@@ -4212,6 +4212,10 @@ const translations: Record<string, string> = {
   "cv_red_green_hint": "Если красный и зелёный трудно различить: синий, жёлтый и оранжевый",
   "cv_blue_yellow": "Синий и жёлтый",
   "cv_blue_yellow_hint": "Если синий и жёлтый трудно различить: зелёный, розовый и киноварь",
+  // D10-34-11 read aloud
+  "read_aloud": "Прочитать вслух",
+  "read_aloud_code": "код",
+  "read_aloud_link": "ссылка на {host}",
 };
 
 export default translations;
