@@ -1,7 +1,8 @@
 //! The phones' core against a REAL Bridge server: signing in with and without a second step, the
 //! sign-in kept in the vault and back after a restart, a stolen older cookie, the live connection,
 //! sending, a message that waits without a connection and is delivered once, editing, deleting,
-//! reacting, another person's message, and signing out.
+//! reacting, another person's message, and signing out; the world of a voice channel and a round of
+//! Tower Chaos between two phones (the server's world is on: `SOCIAL_WORLD_ENABLED=true`).
 //!
 //! `test = false` in Cargo.toml: it runs only when named, and panics without a server:
 //! `BRIDGE_DEV_URL=http://127.0.0.1:3000 cargo test -p bridge-mobile --test live_server`.
@@ -11,7 +12,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use bridge_mobile::{
-    Bridge, Changed, Delivery, Entered, Link, Paired, Place, Trouble, Vault, VaultError, Watcher,
+    Bridge, Changed, Delivery, Entered, GamePress, Link, Paired, Place, PlayNotice, RoundPhase,
+    Stage, Trouble, Vault, VaultError, Watcher,
 };
 use bridge_net::{Api, Proof, Realtime, random_id};
 use tokio::sync::mpsc;
@@ -579,4 +581,156 @@ async fn a_phone_keeps_friends_requests_and_blocked_people() {
     phone_a.sign_out().await.unwrap();
     phone_b.sign_out().await.unwrap();
     assert_eq!(phone_a.load_people().await, Err(Trouble::SignedOut));
+}
+
+/// Waits longer than [`eventually`]: walking to a portal takes some seconds.
+async fn after_walking(rx: &mut mpsc::UnboundedReceiver<Changed>, check: impl Fn() -> bool) {
+    tokio::time::timeout(Duration::from_secs(90), async {
+        while !check() {
+            let _ = tokio::time::timeout(Duration::from_millis(500), rx.recv()).await;
+        }
+    })
+    .await
+    .expect("there within the time");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn two_phones_walk_into_the_world_and_play_a_round_of_tower_chaos() {
+    let base = base();
+    let ada = person(&base, "ada").await;
+    let ben = person(&base, "ben").await;
+    let server = ada
+        .api
+        .create_server(&ada.token, "Oyun gecesi")
+        .await
+        .unwrap();
+    let voice = ada
+        .api
+        .create_channel_of_kind(&ada.token, &server.id, "Dünya", "voice")
+        .await
+        .unwrap();
+    let code = ada.api.create_invite(&ada.token, &server.id).await.unwrap();
+    ben.api.use_invite(&ben.token, &code).await.unwrap();
+
+    let (phone_a, mut told_a) = phone(&base, &Arc::new(Keys::default()));
+    let (phone_b, mut told_b) = phone(&base, &Arc::new(Keys::default()));
+    phone_a
+        .sign_in(ada.name.clone(), ada.password.clone())
+        .await
+        .unwrap();
+    phone_b
+        .sign_in(ben.name.clone(), ben.password.clone())
+        .await
+        .unwrap();
+    eventually(&mut told_a, || phone_a.link() == Link::Online).await;
+    eventually(&mut told_b, || phone_b.link() == Link::Online).await;
+    phone_a.set_play_language("tr-TR".into());
+
+    assert_eq!(phone_a.game_catalog().len(), 10);
+    assert_eq!(phone_a.play().stage, Stage::Out);
+    assert!(
+        phone_a.picture(320, 180, false).is_none(),
+        "nothing to draw outside the world"
+    );
+
+    // The world of a community this person is not in stays closed.
+    let other = ben.api.create_server(&ben.token, "Başka").await.unwrap();
+    let closed = ben
+        .api
+        .create_channel_of_kind(&ben.token, &other.id, "Ses", "voice")
+        .await
+        .unwrap();
+    phone_a
+        .enter_world(other.id.clone(), closed.id.clone())
+        .await
+        .unwrap();
+    assert_eq!(phone_a.play().notice, Some(PlayNotice::Forbidden));
+    assert_eq!(phone_a.play().stage, Stage::Out);
+
+    phone_a
+        .enter_world(server.id.clone(), voice.id.clone())
+        .await
+        .unwrap();
+    eventually(&mut told_a, || phone_a.play().stage == Stage::World).await;
+    phone_b
+        .enter_world(server.id.clone(), voice.id.clone())
+        .await
+        .unwrap();
+    eventually(&mut told_b, || phone_b.play().stage == Stage::World).await;
+    eventually(&mut told_a, || phone_a.play().people == 2).await;
+    let frame = phone_a.picture(640, 360, true).unwrap();
+    assert_eq!((frame.width, frame.height), (640, 360));
+    assert_eq!(frame.rgba.len(), 640 * 360 * 4);
+    assert!(frame.lines.is_empty(), "the world has no game lines");
+
+    // Both walk to the tower's portal; the first one there opens the match and is its host.
+    phone_a.go_to_game("tower-chaos".into(), false);
+    assert_eq!(
+        phone_a.play().heading.map(|g| g.id),
+        Some("tower-chaos".to_owned())
+    );
+    after_walking(&mut told_a, || phone_a.play().stage == Stage::Game).await;
+    phone_b.go_to_game("tower-chaos".into(), false);
+    after_walking(&mut told_b, || phone_b.play().stage == Stage::Game).await;
+    eventually(&mut told_a, || {
+        phone_a
+            .play()
+            .playing
+            .is_some_and(|m| m.players.len() == 2 && m.can_start)
+    })
+    .await;
+    let lobby = phone_a.play().playing.unwrap();
+    assert_eq!(lobby.phase, RoundPhase::Lobby);
+    assert!(lobby.players.iter().any(|p| p.you && p.host));
+    assert!(
+        !phone_b.play().playing.unwrap().can_start,
+        "only the host starts"
+    );
+
+    phone_a.start_round();
+    eventually(&mut told_a, || {
+        phone_a
+            .play()
+            .playing
+            .is_some_and(|m| m.phase == RoundPhase::Playing)
+    })
+    .await;
+    let frame = phone_a.picture(480, 270, false).unwrap();
+    assert!(!frame.lines.is_empty(), "the tower's own lines");
+    assert!(
+        frame.lines.iter().any(|l| l.contains("(sen)")),
+        "in Turkish: {:?}",
+        frame.lines
+    );
+
+    // Whoever's turn it is drops; the turn then moves on.
+    let dropper = if phone_a.play().playing.unwrap().can_drop {
+        &phone_a
+    } else {
+        &phone_b
+    };
+    let rx = if std::ptr::eq(dropper, &phone_a) {
+        &mut told_a
+    } else {
+        &mut told_b
+    };
+    eventually(rx, || dropper.play().playing.is_some_and(|m| m.can_drop)).await;
+    dropper.press(GamePress::Main);
+    eventually(rx, || dropper.play().playing.is_some_and(|m| !m.can_drop)).await;
+
+    phone_b.leave_game();
+    eventually(&mut told_b, || phone_b.play().stage == Stage::World).await;
+    phone_b.leave_world();
+    assert_eq!(phone_b.play().stage, Stage::Out);
+    assert_eq!(phone_b.play().notice, None, "leaving is no trouble");
+    eventually(&mut told_a, || {
+        phone_a
+            .play()
+            .playing
+            .is_some_and(|m| m.players.iter().filter(|p| p.connected).count() == 1)
+    })
+    .await;
+    phone_a.leave_world();
+    phone_a.sign_out().await.unwrap();
+    phone_b.sign_out().await.unwrap();
 }

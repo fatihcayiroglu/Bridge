@@ -1,6 +1,11 @@
 package com.bridge.mobile
 
+import com.bridge.core.Bridge
+import com.bridge.core.Changed
 import com.bridge.core.Cue
+import com.bridge.core.GameControl
+import com.bridge.core.Stage
+import com.bridge.core.Watcher
 import com.bridge.core.Link
 import com.bridge.core.Place
 import com.bridge.core.Trouble
@@ -86,6 +91,25 @@ class SessionTest {
         assertEquals(LetIn(), session.letIn.value)
         session.close()
         scope.cancel()
+    }
+
+    @Test
+    fun `the ten games and the world come from the shared core, and nothing is drawn outside the world`() {
+        val bridge = Bridge("https://bridge.example", MemoryVault(), object : Watcher {
+            override fun changed(what: Changed) {}
+        })
+        val games = bridge.gameCatalog()
+        assertEquals(10, games.size)
+        assertEquals("mini-golf", games[0].id)
+        assertEquals(GameControl.AIM, games[0].control)
+        assertEquals(GameControl.DROP, games.first { it.id == "tower-chaos" }.control)
+        assertTrue(games.none { it.id == "hide-and-seek" && it.watchable })
+        assertEquals(Stage.OUT, bridge.play().stage)
+        assertNull(bridge.picture(640u, 360u, false))
+        bridge.setPlayLanguage("tr-TR")
+        bridge.goToGame("tower-chaos", false)
+        assertEquals(Stage.OUT, bridge.play().stage, "nobody walks outside the world")
+        bridge.close()
     }
 
     @Test

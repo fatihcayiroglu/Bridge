@@ -11,6 +11,10 @@ crate-type = ["lib", "cdylib", "staticlib"]
 
 [dependencies]
 bridge-net = { path = "../bridge-net" }
+bridge-game-core = { path = "../bridge-game-core", features = ["wire"] }
+bridge-play = { path = "../bridge-play" }
+# The CPU rasteriser of the shared scenes, without dependencies of its own; the desktop client draws with it too.
+bridge-soft3d = { path = "../../prototypes/gpui-arcade/soft3d" }
 tokio = { version = "1", features = ["rt", "macros", "time", "sync"] }
 thiserror = "2"
 serde_json = "1"

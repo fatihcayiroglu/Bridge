@@ -95,7 +95,7 @@ private fun ListRow(title: String, face: Face?, detail: String? = null, unread: 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Bar(title: String, back: (() -> Unit)?, session: Session, actions: @Composable () -> Unit = {}) {
+internal fun Bar(title: String, back: (() -> Unit)?, session: Session, actions: @Composable () -> Unit = {}) {
     val link by session.link.collectAsStateWithLifecycle()
     TopAppBar(
         title = {
@@ -187,9 +187,16 @@ fun ServerScreen(session: Session, server: ServerRow, open: (Route) -> Unit, bac
                     }
                 }
                 items(section.channels, key = { it.id }) { channel ->
-                    // Only what can be read and written here opens; the rest is shown so the list is whole.
-                    ListRow("# " + channel.name, face = null, detail = channel.topic) {
-                        if (channel.writes) open(Route.Talk(Place.Channel(server.id, channel.id), "# " + channel.name))
+                    // Only what can be read and written here opens, and the world of a voice channel; the rest is
+                    // shown so the list is whole.
+                    if (channel.kind == "voice") {
+                        ListRow("🔊 " + channel.name, face = null, detail = stringResource(R.string.world_title)) {
+                            open(Route.World(server.id, channel.id, channel.name))
+                        }
+                    } else {
+                        ListRow("# " + channel.name, face = null, detail = channel.topic) {
+                            if (channel.writes) open(Route.Talk(Place.Channel(server.id, channel.id), "# " + channel.name))
+                        }
                     }
                 }
             }

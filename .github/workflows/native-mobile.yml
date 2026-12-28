@@ -11,6 +11,9 @@ on:
       - 'native-mobile/**'
       - 'rust/bridge-mobile/**'
       - 'rust/bridge-net/**'
+      - 'rust/bridge-play/**'
+      - 'rust/bridge-game-core/**'
+      - 'prototypes/gpui-arcade/soft3d/**'
       - 'rust/Cargo.lock'
       - 'prototypes/gpui-client/app/src/i18n/catalog.rs'
       - 'prototypes/gpui-client/app/src/theme.rs'
@@ -21,6 +24,9 @@ on:
       - 'native-mobile/**'
       - 'rust/bridge-mobile/**'
       - 'rust/bridge-net/**'
+      - 'rust/bridge-play/**'
+      - 'rust/bridge-game-core/**'
+      - 'prototypes/gpui-arcade/soft3d/**'
       - 'rust/Cargo.lock'
       - 'prototypes/gpui-client/app/src/i18n/catalog.rs'
       - 'prototypes/gpui-client/app/src/theme.rs'
@@ -40,6 +46,8 @@ env:
   JWT_SECRET: ci_jwt_secret_minimum_32_chars_value
   REFRESH_SECRET: ci_refresh_secret_minimum_32_chars
   BRIDGE_DEV_URL: http://127.0.0.1:3000
+  # The test server opens its world, so that the phones play a round there (live_server.rs); off by default.
+  SOCIAL_WORLD_ENABLED: 'true'
 
 permissions:
   contents: read

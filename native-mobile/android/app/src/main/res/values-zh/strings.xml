@@ -108,4 +108,49 @@
     <string name="presence_idle" formatted="false">空闲</string>
     <string name="presence_dnd" formatted="false">请勿打扰</string>
     <string name="presence_offline" formatted="false">离线</string>
+    <string name="world_title" formatted="false">3D 世界</string>
+    <string name="world_enter" formatted="false">进入 3D 世界</string>
+    <string name="world_entering" formatted="false">正在进入 3D 世界</string>
+    <string name="world_leave" formatted="false">离开世界</string>
+    <string name="world_people">%1$s 人在此</string>
+    <string name="world_play">玩 %1$s</string>
+    <string name="world_watch" formatted="false">观战</string>
+    <string name="world_watch_stop" formatted="false">停止观战</string>
+    <string name="world_watching" formatted="false">你正在观战</string>
+    <string name="world_watchers">%1$s 人观战</string>
+    <string name="world_follows">画面跟随 %1$s</string>
+    <string name="world_follow_next" formatted="false">跟随下一位玩家</string>
+    <string name="world_up" formatted="false">向前</string>
+    <string name="world_down" formatted="false">向后</string>
+    <string name="world_left" formatted="false">向左</string>
+    <string name="world_right" formatted="false">向右</string>
+    <string name="world_closed" formatted="false">此服务器未开放 3D 世界</string>
+    <string name="world_too_far" formatted="false">未能走到游戏入口。请重试。</string>
+    <string name="world_err_full" formatted="false">世界已满（最多 16 人）</string>
+    <string name="world_err_removed" formatted="false">管理员已将你移出世界。请稍后再试。</string>
+    <string name="world_err_forbidden" formatted="false">你无权进入此频道的世界</string>
+    <string name="world_err_replaced" formatted="false">世界已在你的另一台设备上打开</string>
+    <string name="world_err_lost" formatted="false">与世界的连接已断开</string>
+    <string name="world_err_failed" formatted="false">操作失败</string>
+    <string name="world_err_game_full" formatted="false">游戏已开始或已满员</string>
+    <string name="world_err_game" formatted="false">现在无法打开游戏</string>
+    <string name="world_nobody_plays" formatted="false">现在没有人在这里玩</string>
+    <string name="world_watch_ended" formatted="false">你观看的游戏已关闭：所有人都离开了</string>
+    <string name="game_start" formatted="false">开始游戏</string>
+    <string name="game_again" formatted="false">再玩一次</string>
+    <string name="game_leave" formatted="false">离开游戏</string>
+    <string name="game_join" formatted="false">加入并开始玩</string>
+    <string name="game_main" formatted="false">操作或跳跃</string>
+    <string name="game_action" formatted="false">使用</string>
+    <string name="game_shoot" formatted="false">击球</string>
+    <string name="game_drop" formatted="false">放下方块</string>
+    <string name="game_place" formatted="false">放置球</string>
+    <string name="game_code">密码：%1$s</string>
+    <string name="game_seats">%1$s/%2$s 名玩家，至少需要 %3$s 名</string>
+    <string name="game_host">由 %1$s 开始游戏</string>
+    <string name="game_winner">获胜者：%1$s</string>
+    <string name="game_over" formatted="false">游戏结束</string>
+    <string name="games_title" formatted="false">游戏</string>
+    <string name="games_players">%1$s–%2$s 名玩家</string>
+    <string name="games_players_exactly">%1$s 名玩家</string>
 </resources>

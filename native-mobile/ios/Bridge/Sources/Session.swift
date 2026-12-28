@@ -138,6 +138,8 @@ final class Session: ObservableObject {
     @Published private(set) var talks: [String: TalkView] = [:]
     /// Friends, requests and blocked people (NATIVE-PARITY A6, A10), as the core last read them.
     @Published private(set) var people = PeopleView(loaded: false, friends: [], asking: [], blocked: [])
+    /// The world of a voice channel and its match, as the core last said; `nil` before it was asked once.
+    @Published private(set) var play: PlayView?
     @Published var problem: Problem?
     /// A sound is due (the core decides when, rust/bridge-mobile/src/cues.rs); `from` names who wrote.
     var onSound: (@MainActor (Cue, String) -> Void)?
@@ -166,6 +168,7 @@ final class Session: ObservableObject {
         case .channels(let id): channels[id] = bridge.channels(serverId: id)
         case .directs: directs = bridge.directs()
         case .people: people = bridge.people()
+        case .play: play = bridge.play()
         case .talk(let place): talks[place.key] = bridge.talk(place: place)
         case .signedOut: signedOut(.signedOut)
         case .sound(let cue, let from): onSound?(cue, from)
@@ -178,6 +181,7 @@ final class Session: ObservableObject {
         directs = []
         talks = [:]
         people = PeopleView(loaded: false, friends: [], asking: [], blocked: [])
+        play = nil
         link = .resting
         screen = .signIn(address: bridge?.address() ?? keptAddress ?? "", problem: problem, busy: false)
     }
@@ -445,6 +449,43 @@ final class Session: ObservableObject {
             if shown == .signedOut { signedOut(shown) } else { problem = shown }
             return false
         }
+    }
+
+    /// The ten games, in the order of the shared catalogue.
+    func games() -> [GameInfo] { bridge?.gameCatalog() ?? [] }
+
+    /// The language of the games' own lines, as the system has it (`tr-TR`, `pt-BR`, ...).
+    func playLanguage(_ tag: String) { bridge?.setPlayLanguage(tag: tag) }
+
+    /// Into the world of a voice channel: its voice room first, muted and deaf, then the world.
+    func enterWorld(serverId: String, channelId: String) async {
+        guard let bridge else { return }
+        await attempt { try await bridge.enterWorld(serverId: serverId, channelId: channelId) }
+        play = bridge.play()
+    }
+
+    func leaveWorld() { playAction { $0.leaveWorld() } }
+    func goToGame(_ game: String, watch: Bool) { playAction { $0.goToGame(game: game, watch: watch) } }
+    func joinMatch() { playAction { $0.joinMatch() } }
+    func startRound() { playAction { $0.startRound() } }
+    func leaveGame() { playAction { $0.leaveGame() } }
+    func press(_ press: GamePress) { playAction { $0.press(press: press) } }
+    func followNext() { playAction { $0.followNext() } }
+
+    /// What is held: a stick (right +x, down +z, up to 1 long), jump and action. Changes nothing a screen shows.
+    func hold(x: Double, z: Double, jump: Bool = false, action: Bool = false) {
+        bridge?.hold(x: x, z: z, jump: jump, action: action)
+    }
+
+    /// The picture of the world or the match now, drawn by the core for this many points.
+    func picture(width: Int, height: Int, calm: Bool) -> Frame? {
+        bridge?.picture(width: UInt32(max(1, width)), height: UInt32(max(1, height)), calm: calm)
+    }
+
+    private func playAction(_ action: (Bridge) -> Void) {
+        guard let bridge else { return }
+        action(bridge)
+        play = bridge.play()
     }
 
     /// In front of a person or not: behind other apps the core keeps no live connection.

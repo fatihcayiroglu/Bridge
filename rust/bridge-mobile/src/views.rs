@@ -26,6 +26,9 @@ pub enum Changed {
     Directs,
     /// Friends, requests or blocked people (`people.rs`).
     People,
+    /// The world of a voice channel or its match (`play.rs`): read [`crate::Bridge::play`] again. The picture
+    /// itself changes all the time; a screen asks for it as often as it draws.
+    Play,
     Talk {
         place: Place,
     },

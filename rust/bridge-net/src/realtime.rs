@@ -66,7 +66,12 @@ const REFUSAL_EVENTS: &[&str] = &[
 ];
 
 /// Events that refuse a `request()` by its `requestId`.
-const REQUEST_FAILURES: &[&str] = &["sfu:error", "sfu:redirect", "controlpass:input-refused"];
+const REQUEST_FAILURES: &[&str] = &[
+    "sfu:error",
+    "sfu:redirect",
+    "controlpass:input-refused",
+    "voice:join-rejected",
+];
 
 struct Waiter {
     ticket: Arc<()>,

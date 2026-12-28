@@ -2017,6 +2017,9 @@ pub enum Msg {
     WatchHandover,
     WatchGiveControl,
     WatchControlOf,
+    // The world on the phones (`native-mobile`, `rust/bridge-mobile/src/play.rs`).
+    PlayWorldClosed,
+    PlayTooFar,
 }
 
 pub struct Entry {
@@ -2032,7 +2035,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2002] = [
+pub static CATALOG: [Entry; 2004] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -33927,6 +33930,38 @@ pub static CATALOG: [Entry; 2002] = [
             "{name} a le contrôle",
         ],
     ),
+    e(
+        Msg::PlayWorldClosed,
+        None,
+        [
+            "Bu sunucuda 3B dünya açık değil",
+            "The 3D world is not open on this server",
+            "El mundo 3D no está abierto en este servidor",
+            "3D-мир на этом сервере не открыт",
+            "このサーバーでは3Dワールドが開かれていません",
+            "이 서버에서는 3D 월드가 열려 있지 않습니다",
+            "此服务器未开放 3D 世界",
+            "O mundo 3D não está aberto neste servidor",
+            "Die 3D-Welt ist auf diesem Server nicht geöffnet",
+            "Le monde 3D n'est pas ouvert sur ce serveur",
+        ],
+    ),
+    e(
+        Msg::PlayTooFar,
+        None,
+        [
+            "Oyunun kapısına ulaşılamadı. Yeniden dene.",
+            "Could not reach the game's door. Try again.",
+            "No se pudo llegar a la puerta del juego. Inténtalo de nuevo.",
+            "Не удалось дойти до входа в игру. Попробуйте ещё раз.",
+            "ゲームの入口にたどり着けませんでした。もう一度お試しください。",
+            "게임 입구에 도달하지 못했습니다. 다시 시도하세요.",
+            "未能走到游戏入口。请重试。",
+            "Não foi possível chegar à porta do jogo. Tente de novo.",
+            "Der Eingang des Spiels war nicht erreichbar. Versuche es noch einmal.",
+            "Impossible d'atteindre l'entrée du jeu. Réessaie.",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -33953,7 +33988,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::WatchControlOf as usize + 1,
+            Msg::PlayTooFar as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

@@ -108,4 +108,49 @@
     <string name="presence_idle" formatted="false">Boşta</string>
     <string name="presence_dnd" formatted="false">Rahatsız etmeyin</string>
     <string name="presence_offline" formatted="false">Çevrimdışı</string>
+    <string name="world_title" formatted="false">3B dünya</string>
+    <string name="world_enter" formatted="false">3B dünyaya gir</string>
+    <string name="world_entering" formatted="false">3B dünyaya giriliyor</string>
+    <string name="world_leave" formatted="false">Dünyadan çık</string>
+    <string name="world_people">%1$s kişi burada</string>
+    <string name="world_play">%1$s oyna</string>
+    <string name="world_watch" formatted="false">İzle</string>
+    <string name="world_watch_stop" formatted="false">İzlemeyi bırak</string>
+    <string name="world_watching" formatted="false">İzliyorsun</string>
+    <string name="world_watchers">%1$s kişi izliyor</string>
+    <string name="world_follows">Görüntü %1$s ile gidiyor</string>
+    <string name="world_follow_next" formatted="false">Sonraki oyuncuyu izle</string>
+    <string name="world_up" formatted="false">İleri</string>
+    <string name="world_down" formatted="false">Geri</string>
+    <string name="world_left" formatted="false">Sola</string>
+    <string name="world_right" formatted="false">Sağa</string>
+    <string name="world_closed" formatted="false">Bu sunucuda 3B dünya açık değil</string>
+    <string name="world_too_far" formatted="false">Oyunun kapısına ulaşılamadı. Yeniden dene.</string>
+    <string name="world_err_full" formatted="false">Dünya dolu (en fazla 16 kişi)</string>
+    <string name="world_err_removed" formatted="false">Bir moderatör seni dünyadan çıkardı. Bir süre sonra yeniden deneyebilirsin.</string>
+    <string name="world_err_forbidden" formatted="false">Bu kanalın dünyasına girme iznin yok</string>
+    <string name="world_err_replaced" formatted="false">Dünya başka bir cihazında açıldı</string>
+    <string name="world_err_lost" formatted="false">Dünya bağlantısı koptu</string>
+    <string name="world_err_failed" formatted="false">İşlem yapılamadı</string>
+    <string name="world_err_game_full" formatted="false">Oyun başlamış veya dolu</string>
+    <string name="world_err_game" formatted="false">Oyun şu anda açılamıyor</string>
+    <string name="world_nobody_plays" formatted="false">Burada şu anda kimse oynamıyor</string>
+    <string name="world_watch_ended" formatted="false">İzlediğin oyun kapandı: herkes ayrıldı</string>
+    <string name="game_start" formatted="false">Oyunu başlat</string>
+    <string name="game_again" formatted="false">Yeniden oyna</string>
+    <string name="game_leave" formatted="false">Oyundan çık</string>
+    <string name="game_join" formatted="false">Katıl ve oyna</string>
+    <string name="game_main" formatted="false">Oyna ya da zıpla</string>
+    <string name="game_action" formatted="false">Kullan</string>
+    <string name="game_shoot" formatted="false">Vur</string>
+    <string name="game_drop" formatted="false">Bloğu bırak</string>
+    <string name="game_place" formatted="false">Topu yerleştir</string>
+    <string name="game_code">Kod: %1$s</string>
+    <string name="game_seats">%1$s/%2$s oyuncu, en az %3$s gerekli</string>
+    <string name="game_host">Oyunu %1$s başlatır</string>
+    <string name="game_winner">Kazanan: %1$s</string>
+    <string name="game_over" formatted="false">Oyun bitti</string>
+    <string name="games_title" formatted="false">Oyunlar</string>
+    <string name="games_players">%1$s–%2$s oyuncu</string>
+    <string name="games_players_exactly">%1$s oyuncu</string>
 </resources>

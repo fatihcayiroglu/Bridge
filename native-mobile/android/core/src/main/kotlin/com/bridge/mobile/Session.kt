@@ -6,6 +6,9 @@ import com.bridge.core.Cue
 import com.bridge.core.ChannelSection
 import com.bridge.core.DirectRow
 import com.bridge.core.Entered
+import com.bridge.core.Frame
+import com.bridge.core.GameInfo
+import com.bridge.core.GamePress
 import com.bridge.core.Link
 import com.bridge.core.PairAsk
 import com.bridge.core.PairOffer
@@ -13,6 +16,7 @@ import com.bridge.core.Paired
 import com.bridge.core.PeopleView
 import com.bridge.core.Person
 import com.bridge.core.Place
+import com.bridge.core.PlayView
 import com.bridge.core.ServerRow
 import com.bridge.core.TalkView
 import com.bridge.core.Vault
@@ -96,6 +100,9 @@ class Session(
     /** Friends, requests and blocked people (NATIVE-PARITY A6, A10), as the core last read them. */
     private val _people = MutableStateFlow(PeopleView(loaded = false, friends = emptyList(), asking = emptyList(), blocked = emptyList()))
     val people: StateFlow<PeopleView> = _people.asStateFlow()
+    /** The world of a voice channel and its match, as the core last said; `null` before it was asked once. */
+    private val _play = MutableStateFlow<PlayView?>(null)
+    val play: StateFlow<PlayView?> = _play.asStateFlow()
     /** What the last action of a conversation could not do; cleared by the next one. */
     private val _problem = MutableStateFlow<Shown?>(null)
     val problem: StateFlow<Shown?> = _problem.asStateFlow()
@@ -122,6 +129,7 @@ class Session(
             is Changed.Channels -> _channels.update { it + (what.serverId to bridge.channels(what.serverId)) }
             is Changed.Directs -> _directs.value = bridge.directs()
             is Changed.People -> _people.value = bridge.people()
+            is Changed.Play -> _play.value = bridge.play()
             is Changed.Talk -> _talks.update { it + (what.place.key to bridge.talk(what.place)) }
             is Changed.SignedOut -> signedOut(Shown(Problem.SignedOut))
             is Changed.Sound -> onSound?.invoke(what.cue, what.from)
@@ -134,6 +142,7 @@ class Session(
         _directs.value = emptyList()
         _talks.value = emptyMap()
         _people.value = PeopleView(loaded = false, friends = emptyList(), asking = emptyList(), blocked = emptyList())
+        _play.value = null
         _link.value = Link.RESTING
         _screen.value = Screen.SignIn(bridge?.address() ?: kept.read().orEmpty(), problem)
     }
@@ -389,6 +398,50 @@ class Session(
         val shown = e.shown()
         if (shown.problem == Problem.SignedOut) signedOut(shown) else _problem.value = shown
         false
+    }
+
+    /** The ten games, in the order of the shared catalogue. */
+    fun games(): List<GameInfo> = bridge?.gameCatalog().orEmpty()
+
+    /** The language of the games' own lines, as the system has it (`tr`, `pt-BR`, ...). */
+    fun playLanguage(tag: String) {
+        bridge?.setPlayLanguage(tag)
+    }
+
+    /** Into the world of a voice channel: its voice room first, muted and deaf, then the world. */
+    suspend fun enterWorld(serverId: String, channelId: String) {
+        val bridge = bridge ?: return
+        attempt { bridge.enterWorld(serverId, channelId) }
+        _play.value = bridge.play()
+    }
+
+    fun leaveWorld() = playAction { it.leaveWorld() }
+
+    fun goToGame(game: String, watch: Boolean) = playAction { it.goToGame(game, watch) }
+
+    fun joinMatch() = playAction { it.joinMatch() }
+
+    fun startRound() = playAction { it.startRound() }
+
+    fun leaveGame() = playAction { it.leaveGame() }
+
+    fun press(press: GamePress) = playAction { it.press(press) }
+
+    fun followNext() = playAction { it.followNext() }
+
+    /** What is held: a stick (right +x, down +z, up to 1 long), jump and action. Changes nothing a screen shows. */
+    fun hold(x: Double, z: Double, jump: Boolean, action: Boolean) {
+        bridge?.hold(x, z, jump, action)
+    }
+
+    /** The picture of the world or the match now, for a screen of this many points; drawn by the core. */
+    fun picture(width: Int, height: Int, calm: Boolean): Frame? =
+        bridge?.picture(width.coerceAtLeast(1).toUInt(), height.coerceAtLeast(1).toUInt(), calm)
+
+    private fun playAction(action: (Bridge) -> Unit) {
+        val bridge = bridge ?: return
+        action(bridge)
+        _play.value = bridge.play()
     }
 
     fun clearProblem() {
