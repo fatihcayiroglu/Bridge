@@ -52,6 +52,9 @@ const BODIES: Array<[RegExp, object]> = [
   [/\/reaction-roles\/:rrId$/, { exclusive: true }],
 ];
 /** What a member decides alone, about nobody else. */
+// Routes that take a body by POST but only read (asking the community's pages, D10-13-12): every member may use them,
+// so they are not changes; somebody outside is still refused, which the test below checks for each of them.
+const READS = [/\/workspace\/ask$/];
 const OWN_AFFAIR = [/\/servers\/:sid\/leave$/, /\/servers\/:sid\/join$/, /\/discover\/:serverId\/join$/, /\/favorite$/, /\/onboarding\/complete$/, /\/boosts$/, /\/rsvp$/, /\/invitations\/me$/, /\/members\/me\//];
 
 const routes: Array<{ method: string; path: string }> = [];
@@ -104,7 +107,7 @@ RUN('who may change a community', () => {
   };
 
   test('nobody without the right to it changes anything, from outside or as a member', async () => {
-    const mine = changing().filter((r) => !OWN_AFFAIR.some((path) => path.test(r.path)));
+    const mine = changing().filter((r) => !OWN_AFFAIR.some((path) => path.test(r.path)) && !READS.some((path) => path.test(r.path)));
     // Less than this, and the list was not read as it is.
     expect(mine.length).toBeGreaterThan(75);
     const before = await everything();
@@ -117,6 +120,16 @@ RUN('who may change a community', () => {
     expect(wrong).toEqual([]);
     expect(await everything()).toEqual(before);
   }, 120_000);
+
+  test('a route that only reads by POST refuses somebody outside, whatever the body', async () => {
+    const reads = changing().filter((r) => READS.some((path) => path.test(r.path)));
+    expect(reads.length).toBeGreaterThan(0);
+    for (const r of reads) for (const body of [{}, { question: 'What are the rules here?' }]) {
+      const url = r.path.replace(/:(sid|serverId)\b/, SERVER);
+      const res = await (request(app) as unknown as Record<string, (u: string) => request.Test>)[r.method]!(url).set('x-as', OUTSIDE).send(body);
+      expect([403, 404]).toContain(res.status);
+    }
+  });
 
   test('what everybody decides for themselves is asked of nobody from outside', async () => {
     const own = changing().filter((r) => OWN_AFFAIR.some((path) => path.test(r.path)));
