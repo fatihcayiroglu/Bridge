@@ -622,13 +622,13 @@
 
     {#if section === 'events'}
       {#await loadEvents() then m}
-        <m.default api={apiFetch} base={getAPI()} {category} {joining} onJoin={joinServer} onPreview={openServerPreview} {assetUrl} />
+        <m.default request={apiFetch} base={getAPI()} {category} {joining} onJoin={joinServer} onPreview={openServerPreview} {assetUrl} />
       {:catch}
         <p class="discover-empty" role="alert">{t('dsec_failed')}</p>
       {/await}
     {:else if section === 'creators'}
       {#await loadCreators() then m}
-        <m.default api={apiFetch} base={getAPI()} {joining} onJoin={joinServer} onPreview={openServerPreview} {assetUrl} />
+        <m.default request={apiFetch} base={getAPI()} {joining} onJoin={joinServer} onPreview={openServerPreview} {assetUrl} />
       {:catch}
         <p class="discover-empty" role="alert">{t('dsec_failed')}</p>
       {/await}

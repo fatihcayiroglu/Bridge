@@ -4597,6 +4597,27 @@ const translations: Record<string, string> = {
   "wr_err_failed": "无法保存房间。请重试。",
   // D10-11-10: pages read without a connection
   "pg_kept_at": "无连接：{date} 读取时的内容",
+  // D10-11-05 a person's own calendar
+  "cal_title": "我的日历",
+  "cal_which": "哪些活动",
+  "cal_mine": "我要参加的",
+  "cal_all": "我所在社区的所有活动",
+  "cal_range": "时间范围",
+  "cal_days": "未来 {n} 天",
+  "cal_download": "下载 .ics",
+  "cal_failed": "无法读取日历。",
+  "cal_download_failed": "无法下载日历文件。",
+  "cal_none_mine": "这段时间内你没有表示要参加任何活动。",
+  "cal_none_all": "这段时间内你的社区没有活动。",
+  "cal_going": "参加",
+  "cal_interested": "感兴趣",
+  "cal_repeats_daily": "每天重复",
+  "cal_repeats_weekly": "每周重复",
+  "cal_repeats_monthly": "每月重复",
+  "cal_more": "只显示前 300 个活动。选择更短的时间以查看其余活动。",
+  "cal_note": "只显示你所在社区和你能看到的频道中的活动。文件包含相同的活动及其重复。",
+  "cp_my_calendar": "我的日历",
+  "cp_my_calendar_desc": "所有社区的活动，按日期",
 };
 
 export default translations;

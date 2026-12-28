@@ -425,6 +425,14 @@
         available: () => BridgeRegistry.has('showOnboardingWizard'),
       },
       {
+        // D10-11-05: a person's own calendar across their communities (calendar/MyCalendarPanel.svelte).
+        id: 'open-my-calendar', label: t('cp_my_calendar'), description: t('cp_my_calendar_desc'),
+        icon: 'calendar', category: t('cp_category_app'),
+        keywords: ['calendar', 'takvim', 'events', 'etkinlik', 'ics', 'agenda'],
+        action: () => BridgeRegistry.call('openMyCalendar'),
+        available: () => BridgeRegistry.has('openMyCalendar'),
+      },
+      {
         // FAZ K/1 — KURESEL ARAMA. Dort kaynagi da kapsar (kanal, DM, grup DM,
         // konu yanitlari); sunucu secili olmasa da calisir.
         id: 'open-global-search', label: t("ui_tum_mesajlarda_ara", "Tüm Mesajlarda Ara"),
@@ -822,6 +830,8 @@
                     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1.9-1.1 1.8M12 16.5h.01"/></svg>
                   {:else if cmd.icon === 'shield'}
                     <svg viewBox="0 0 24 24"><path d="M12 3.5 5 6v5.5c0 4.2 2.9 7.4 7 9 4.1-1.6 7-4.8 7-9V6z"/></svg>
+                  {:else if cmd.icon === 'calendar'}
+                    <svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>
                   {:else if cmd.icon === 'poll'}
                     <svg viewBox="0 0 24 24"><path d="M6 19v-7M12 19V5M18 19v-10"/></svg>
                   {:else if cmd.icon === 'plugin'}

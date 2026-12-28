@@ -587,6 +587,9 @@ describe('Faz K/1 — GLOBAL_SEARCH ulaşılabilir', () => {
     // Kısayol etiketi yalnızca GERÇEKTEN bağlı olan komutta kalır.
     const serverSearchCmd = palette.slice(palette.indexOf("id: 'open-search'"), palette.indexOf("id: 'open-settings'"));
     expect(serverSearchCmd).not.toMatch(/Ctrl\+F/);
-    expect(globalPanel).toMatch(/e\.key === 'f'/);
+    // D29-09-03: the key can be changed now; its default stays Ctrl/Cmd+F and the panel listens to that action.
+    const keymap = fs.readFileSync(path.join(CLIENT, 'js/core/shortcuts/keymap.ts'), 'utf8');
+    expect(keymap).toMatch(/search: 'Mod\+F'/);
+    expect(globalPanel).toMatch(/shortcutMatches\('search', e\)/);
   });
 });

@@ -126,6 +126,48 @@ describe('DashboardsTab', () => {
     expect((screen.getByRole('button', { name: 'New dashboard' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('every figure that cannot be read says so, and a quiet month is said in words', async () => {
+    replies['GET /servers/s1/dashboards'] = [200, { dashboards: [{ ...BOARD, tiles: [...BOARD.tiles.slice(0, 6), { id: 'x', kind: 'messages' }] }] }];
+    replies['GET /servers/s1/stats'] = [500, {}];
+    replies['GET /servers/s1/stats/growth?days=7&tz=Z'] = [500, {}];
+    replies['GET /servers/s1/stats/retention'] = [500, {}];
+    replies['GET /servers/s1/stats/activity?tz=Z'] = [200, { peakHour: null }];
+    render(DashboardsTab, { props: { store: { serverId: 's1' } as never } });
+    await press('Weekly');
+    const tile = (name: string) => screen.getByRole('region', { name });
+    await waitFor(() => expect(tile('Activity hours').textContent).toContain('Nobody wrote in the last 30 days.'));
+    for (const name of ['Members', 'Active this week', 'Messages', 'Busiest channels', 'Growth', 'Retention']) {
+      expect(tile(name).textContent).toContain('Could not be read.');
+    }
+  });
+
+  it('a tasks tile needs a channel, a full community and a tile the server refuses are said, and tiles move both ways', async () => {
+    replies['GET /servers/s1/dashboards'] = [200, { dashboards: [] }];
+    BridgeRegistry.register('getCurrentServerChannels', () => [{ _id: 'v', name: 'voice', type: 'voice' }]);
+    render(DashboardsTab, { props: { store: { serverId: 's1' } as never } });
+    await press('New dashboard');
+    await fireEvent.input(screen.getByLabelText('Name'), { target: { value: 'Board' } });
+    for (const kind of ['growth', 'channels', 'tasks']) {
+      await fireEvent.change(screen.getByLabelText('Tile to add'), { target: { value: kind } });
+      await press('Add');
+    }
+    await press('Save');
+    expect(screen.getByRole('alert').textContent).toBe('Choose a channel for the tasks tile.');
+    expect(asked('POST /servers/s1/dashboards')).toHaveLength(0);
+    await press('Remove Tasks');
+    await press('Move Growth down');
+    expect(screen.getAllByRole('button', { name: /^Move .* up$/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Move Busiest channels up', 'Move Growth up']);
+    expect((screen.getByRole('button', { name: 'Move Busiest channels up' }) as HTMLButtonElement).disabled).toBe(true);
+    replies['POST /servers/s1/dashboards'] = [409, { code: 'FULL' }];
+    await press('Save');
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('A community can have up to 10 dashboards.'));
+    replies['POST /servers/s1/dashboards'] = [400, { code: 'INVALID' }];
+    await press('Save');
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('This dashboard cannot be saved: a tile or channel is not valid.'));
+    const tiles = (asked('POST /servers/s1/dashboards').at(-1)!.body as { tiles: Array<{ kind: string; days?: number; top?: number }> }).tiles;
+    expect(tiles).toEqual([expect.objectContaining({ kind: 'channels', top: 5 }), expect.objectContaining({ kind: 'growth', days: 30 })]);
+  });
+
   it('deletes only after a yes, and says when one may not', async () => {
     replies['DELETE /servers/s1/dashboards/d1'] = [200, { ok: true }];
     render(DashboardsTab, { props: { store: { serverId: 's1' } as never } });

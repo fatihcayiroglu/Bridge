@@ -181,13 +181,13 @@
   .wr-kinds { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0; padding: 0; border: 0; }
   .wr-kinds legend { margin-bottom: 6px; font-size: var(--text-sm); color: var(--text-2); }
   .wr-kinds label { display: flex; align-items: center; gap: 4px; min-height: 32px; cursor: pointer; }
-  .wr-map { width: 100%; aspect-ratio: 1; border-radius: var(--radius-md, 8px); cursor: crosshair; background: #1a4254; }
-  .wr-night { background: #0f1433; } .wr-garden { background: #295733; } .wr-festival { background: #5c2e3d; } .wr-winter { background: #c7d6e6; }
+  .wr-map { width: 100%; aspect-ratio: 1; border-radius: var(--radius-md, 8px); cursor: crosshair; background: var(--world-classic); }
+  .wr-night { background: var(--world-night); } .wr-garden { background: var(--world-garden); } .wr-festival { background: var(--world-festival); } .wr-winter { background: var(--world-winter); }
   .wr-inside { fill: none; stroke: color-mix(in srgb, var(--text-primary) 35%, transparent); stroke-dasharray: 6 6; }
   .wr-fixed { fill: color-mix(in srgb, var(--text-primary) 40%, transparent); }
   .wr-spawn { fill: color-mix(in srgb, var(--accent, #4fd1c5) 70%, transparent); }
-  .wr-item { fill: #b08850; stroke: #2b1d10; }
-  .wr-rug { fill: #9e3d4d; } .wr-flowers { fill: #e07aa0; } .wr-tree, .wr-plant { fill: #3fa766; } .wr-lamp { fill: #f2d98a; }
+  .wr-item { fill: var(--world-wood); stroke: var(--world-wood-edge); }
+  .wr-rug { fill: var(--world-rug); } .wr-flowers { fill: var(--world-flowers); } .wr-tree, .wr-plant { fill: var(--world-leaf); } .wr-lamp { fill: var(--world-lamp); }
   .wr-item.wr-bad { stroke: var(--danger); stroke-width: 3; }
   .wr-item.wr-selected { stroke: var(--focus-ring); stroke-width: 3; }
   .wr-legend { margin: 0; font-size: var(--text-xs, var(--text-sm)); color: var(--text-muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }

@@ -4597,6 +4597,27 @@ const translations: Record<string, string> = {
   "wr_err_failed": "Der Raum konnte nicht gespeichert werden. Versuche es noch einmal.",
   // D10-11-10: pages read without a connection
   "pg_kept_at": "Keine Verbindung: so, wie es am {date} gelesen wurde",
+  // D10-11-05 a person's own calendar
+  "cal_title": "Mein Kalender",
+  "cal_which": "Welche Veranstaltungen",
+  "cal_mine": "Wozu ich gehe",
+  "cal_all": "Alle Veranstaltungen meiner Communitys",
+  "cal_range": "Zeitraum",
+  "cal_days": "Nächste {n} Tage",
+  "cal_download": ".ics herunterladen",
+  "cal_failed": "Der Kalender konnte nicht gelesen werden.",
+  "cal_download_failed": "Die Kalenderdatei konnte nicht heruntergeladen werden.",
+  "cal_none_mine": "Du hast in dieser Zeit bei keiner Veranstaltung zugesagt.",
+  "cal_none_all": "Deine Communitys haben in dieser Zeit keine Veranstaltungen.",
+  "cal_going": "Dabei",
+  "cal_interested": "Interessiert",
+  "cal_repeats_daily": "Wiederholt sich täglich",
+  "cal_repeats_weekly": "Wiederholt sich wöchentlich",
+  "cal_repeats_monthly": "Wiederholt sich monatlich",
+  "cal_more": "Nur die ersten 300 Veranstaltungen werden gezeigt. Wähle einen kürzeren Zeitraum, um den Rest zu sehen.",
+  "cal_note": "Nur Veranstaltungen von Communitys, in denen du bist, und von Kanälen, die du sehen kannst, werden gezeigt. Die Datei enthält dieselben Veranstaltungen mit ihren Wiederholungen.",
+  "cp_my_calendar": "Mein Kalender",
+  "cp_my_calendar_desc": "Veranstaltungen all deiner Communitys, nach Tag",
 };
 
 export default translations;

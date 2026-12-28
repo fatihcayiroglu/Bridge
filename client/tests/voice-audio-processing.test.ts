@@ -54,6 +54,9 @@ function stripComments(src: string): string {
 
 const CODE = stripComments(SRC);
 
+/** Where webrtc.ts asks for the screen: the shared helper in front of getDisplayMedia (D10-18-02). */
+const DISPLAY = 'acquireScreen(';
+
 // ════════════════════════════════════════════════════════════════════════════
 describe('yankı giderme BAĞIMSIZ bir anahtardır', () => {
   it('üç işlemci TEK bir değişkene bağlanmaz', () => {
@@ -103,15 +106,22 @@ describe('kısıtlar TEK kaynaktan üretilir', () => {
     // sesidir — dijital bir kopya, mikrofon değil. Orada yankı gidermek sesi
     // bozar ve akustik bir yol da yoktur. Bu yüzden kontrol yalnızca
     // MİKROFON yolunu kapsar.
-    const micPath = CODE.split('getDisplayMedia')[0]
+    // D10-18-02: the share asks for the screen through core/media/screen-source.ts (acquireScreen), which hands the
+    // same constraints to getDisplayMedia unless Bridge Studio offered its program; the next test holds that file to it.
+    const micPath = CODE.split(DISPLAY)[0]
       + CODE.split('});').slice(-1)[0];
     const inlined = micPath.match(/echoCancellation:\s*(true|false|nsEnabled)/g) ?? [];
     expect(inlined).toEqual([]);
   });
 
   it('ekran paylaşımı sesi AYRI ele alınır (sistem sesi, mikrofon değil)', () => {
-    const display = CODE.slice(CODE.indexOf('getDisplayMedia'));
+    const display = CODE.slice(CODE.indexOf(DISPLAY));
+    expect(CODE.indexOf(DISPLAY)).toBeGreaterThan(0);
     expect(display.slice(0, 400)).toMatch(/echoCancellation:\s*false/);
+    // The helper passes those constraints, unchanged, to the browser's capture.
+    const helper = stripComments(readFileSync(join(__dirname, '..', 'js', 'core', 'media', 'screen-source.ts'), 'utf8'));
+    expect(helper).toMatch(/acquireScreen\(constraints: DisplayMediaStreamOptions\)/);
+    expect(helper).toMatch(/navigator\.mediaDevices\.getDisplayMedia\(constraints\)/);
   });
 });
 

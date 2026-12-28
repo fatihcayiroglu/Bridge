@@ -75,17 +75,11 @@ function recurrenceLines(event: CalendarEventInput): string[] {
   return [...(dates.length ? [`RDATE:${dates.join(',')}`] : []), ...(skips.includes(0) ? [`EXDATE:${at(0)}`] : [])];
 }
 
-export function eventToICalendar(event: CalendarEventInput, opts: { host: string; now: Date }): string {
-  const host = /^[a-z0-9.-]{1,253}$/i.test(opts.host) ? opts.host : 'bridge.invalid';
-  const lines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Bridge//Community Events//EN',
-    'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
+function veventLines(event: CalendarEventInput, host: string, now: Date): string[] {
+  return [
     'BEGIN:VEVENT',
     `UID:${escapeText(event.id)}@${host}`,
-    `DTSTAMP:${utcStamp(opts.now)}`,
+    `DTSTAMP:${utcStamp(now)}`,
     `DTSTART:${utcStamp(event.starts_at)}`,
     ...(event.ends_at ? [`DTEND:${utcStamp(event.ends_at)}`] : []),
     ...recurrenceLines(event),
@@ -95,6 +89,29 @@ export function eventToICalendar(event: CalendarEventInput, opts: { host: string
     ...(event.location ? [`LOCATION:${escapeText(event.location)}`] : []),
     `STATUS:${event.status === 'cancelled' ? 'CANCELLED' : 'CONFIRMED'}`,
     'END:VEVENT',
+  ];
+}
+
+const safeHost = (host: string): string => (/^[a-z0-9.-]{1,253}$/i.test(host) ? host : 'bridge.invalid');
+
+export function eventToICalendar(event: CalendarEventInput, opts: { host: string; now: Date }): string {
+  return eventsToICalendar([event], opts);
+}
+
+/**
+ * D10-11-05: several events in one calendar, as a person's own calendar across their communities is downloaded. The
+ * same fields as one event; `name` becomes the calendar's name in the app that opens it.
+ */
+export function eventsToICalendar(events: readonly CalendarEventInput[], opts: { host: string; now: Date; name?: string }): string {
+  const host = safeHost(opts.host);
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Bridge//Community Events//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    ...(opts.name ? [`X-WR-CALNAME:${escapeText(opts.name)}`] : []),
+    ...events.flatMap((event) => veventLines(event, host, opts.now)),
     'END:VCALENDAR',
   ];
   return lines.map(foldLine).join('\r\n') + '\r\n';

@@ -4563,5 +4563,26 @@ const translations: Record<string, string> = {
   "wr_err_failed": "The room could not be kept. Try again.",
   // D10-11-10: pages read without a connection
   "pg_kept_at": "No connection: as it was read on {date}",
+  // D10-11-05 a person's own calendar
+  "cal_title": "My calendar",
+  "cal_which": "Which events",
+  "cal_mine": "What I'm going to",
+  "cal_all": "All events of my communities",
+  "cal_range": "Time ahead",
+  "cal_days": "Next {n} days",
+  "cal_download": "Download .ics",
+  "cal_failed": "The calendar could not be read.",
+  "cal_download_failed": "The calendar file could not be downloaded.",
+  "cal_none_mine": "You haven't said you're going to any event in this time.",
+  "cal_none_all": "Your communities have no events in this time.",
+  "cal_going": "Going",
+  "cal_interested": "Interested",
+  "cal_repeats_daily": "Repeats every day",
+  "cal_repeats_weekly": "Repeats every week",
+  "cal_repeats_monthly": "Repeats every month",
+  "cal_more": "Only the first 300 events are shown. Choose a shorter time to see the rest.",
+  "cal_note": "Only events of communities you are in and channels you can see are shown. The file holds the same events, with their repetitions.",
+  "cp_my_calendar": "My calendar",
+  "cp_my_calendar_desc": "Events of all your communities, by day",
 };
 export default translations;

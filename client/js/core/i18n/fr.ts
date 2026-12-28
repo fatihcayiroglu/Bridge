@@ -4597,6 +4597,27 @@ const translations: Record<string, string> = {
   "wr_err_failed": "La salle n'a pas pu être enregistrée. Réessaie.",
   // D10-11-10: pages read without a connection
   "pg_kept_at": "Pas de connexion : tel que lu le {date}",
+  // D10-11-05 a person's own calendar
+  "cal_title": "Mon agenda",
+  "cal_which": "Quels événements",
+  "cal_mine": "Ceux où je vais",
+  "cal_all": "Tous les événements de mes communautés",
+  "cal_range": "Période",
+  "cal_days": "{n} prochains jours",
+  "cal_download": "Télécharger .ics",
+  "cal_failed": "L’agenda n’a pas pu être lu.",
+  "cal_download_failed": "Le fichier d’agenda n’a pas pu être téléchargé.",
+  "cal_none_mine": "Tu n’as dit participer à aucun événement pendant cette période.",
+  "cal_none_all": "Tes communautés n’ont aucun événement pendant cette période.",
+  "cal_going": "J’y vais",
+  "cal_interested": "Intéressé",
+  "cal_repeats_daily": "Se répète chaque jour",
+  "cal_repeats_weekly": "Se répète chaque semaine",
+  "cal_repeats_monthly": "Se répète chaque mois",
+  "cal_more": "Seuls les 300 premiers événements sont affichés. Choisis une période plus courte pour voir la suite.",
+  "cal_note": "Seuls les événements des communautés dont tu fais partie et des salons que tu peux voir sont affichés. Le fichier contient les mêmes événements, avec leurs répétitions.",
+  "cp_my_calendar": "Mon agenda",
+  "cp_my_calendar_desc": "Les événements de toutes tes communautés, par jour",
 };
 
 export default translations;

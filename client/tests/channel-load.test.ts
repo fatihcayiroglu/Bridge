@@ -827,16 +827,17 @@ describe('ChannelListManager — deep view callback and selection contracts', ()
     mockApiFetch.mockResolvedValue(okResponse([{ _id: 'c1', name: 'general', type: 'text' }]));
     await requestLoad('srv-callbacks');
     const props = mockMountList.mock.calls.at(-1)?.[1] as {
-      onOpenMenu?: (id: string, name: string, event: Event) => void;
+      onOpenMenu?: (id: string, name: string, event: Event, type?: string) => void;
       onCreateChannel?: () => void;
       onCreateInCategory?: (id: string, event: Event) => void;
       onToggleCategory: (key: string) => void;
     };
     const event = new Event('click');
-    props.onOpenMenu?.('c1', 'general', event);
+    props.onOpenMenu?.('c1', 'general', event, 'text');
     props.onCreateInCategory?.('cat1', event);
     props.onCreateChannel?.();
-    expect(openMenu).toHaveBeenCalledWith('c1', 'general', event);
+    // The menu is told the channel's kind too, so it offers what fits that kind.
+    expect(openMenu).toHaveBeenCalledWith('c1', 'general', event, 'text');
     expect(createInCategory).toHaveBeenCalledWith('cat1', event);
     expect(openCreate).toHaveBeenCalledOnce();
 

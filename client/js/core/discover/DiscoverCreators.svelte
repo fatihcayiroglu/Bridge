@@ -6,14 +6,14 @@
   import { fetchCreators, type ApiFetch, type FoundCreator } from './discover-more.ts';
 
   interface Props {
-    api: ApiFetch;
+    request: ApiFetch;
     base: string;
     joining: ReadonlySet<string>;
     onJoin: (serverId: string) => Promise<boolean>;
     onPreview: (serverId: string) => void;
     assetUrl: (value: unknown) => string;
   }
-  let { api, base, joining, onJoin, onPreview, assetUrl }: Props = $props();
+  let { request, base, joining, onJoin, onPreview, assetUrl }: Props = $props();
 
   let creators = $state<FoundCreator[]>([]);
   let next = $state<string | null>(null);
@@ -29,7 +29,7 @@
     if (append) more = true; else loading = true;
     failed = false;
     try {
-      const page = await fetchCreators(api, base, query, append ? next : null);
+      const page = await fetchCreators(request, base, query, append ? next : null);
       if (mine !== seq) return;
       const seen = new Set(append ? creators.map((c) => c.id) : []);
       creators = [...(append ? creators : []), ...page.creators.filter((c) => !seen.has(c.id))];
@@ -143,7 +143,7 @@
   .dcr-card { padding: 14px; border-radius: 10px; background: var(--bg-secondary, #2b2d31); min-width: 0; }
   .dcr-head { display: flex; gap: 10px; align-items: center; }
   .dcr-avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: 0 0 auto; }
-  .dcr-letter { display: inline-grid; place-items: center; background: var(--bg-tertiary, #1e1f22); color: var(--text-on-solid, white); font-weight: 600; }
+  .dcr-letter { display: inline-grid; place-items: center; background: var(--bg-tertiary, #1e1f22); color: var(--text-normal); font-weight: 600; }
   .dcr-who { min-width: 0; display: flex; flex-direction: column; }
   .dcr-name { font-weight: 600; color: var(--text-primary, #e4e6eb); overflow-wrap: anywhere; }
   .dcr-handle { font-size: 12px; color: var(--text-muted, #6d6f78); overflow-wrap: anywhere; }
