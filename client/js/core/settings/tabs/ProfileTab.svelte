@@ -10,6 +10,7 @@
   import { watchUnsaved } from '../unsaved.ts';
   import StatusWordsPart from './StatusWordsPart.svelte';
   import FacetsPart from './FacetsPart.svelte';
+  import LinksPart from './LinksPart.svelte';
 
   type PresenceStatus = 'online' | 'idle' | 'dnd' | 'offline';
   type PresenceAck = { ok: boolean; status?: PresenceStatus; code?: string };
@@ -224,6 +225,7 @@
   </div>
   <StatusWordsPart />
   <FacetsPart />
+  <LinksPart />
 </section>
 
 <style>

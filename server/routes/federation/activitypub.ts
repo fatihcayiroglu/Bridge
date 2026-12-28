@@ -18,6 +18,7 @@ import { federationGlobalRateLimit, federationInboxRateLimit } from '../../middl
 import { limits } from '../../middleware/rateLimit';
 import { parseNonNegativeSafeIntQuery } from '../../lib/queryNumbers';
 import { publicOnly } from '../../lib/profileFacets';
+import { actorAttachments, storedLinks } from '../../lib/verifiedLinks';
 
 const AP_CONTEXT = 'https://www.w3.org/ns/activitystreams';
 const activityPubJsonParser = express.json({
@@ -125,6 +126,8 @@ router.get('/users/:username', limits.api(), async (req: import("express").Reque
     // D10-22-09: the network outside sees only what is shown to everyone.
     summary:           publicOnly({ bio: user.bio || '' }, (user as { profileAudience?: unknown }).profileAudience).bio,
     url:               `${instanceUrl}/profile/${user.username}`,
+    // D10-22-12: pages the person showed to be theirs, as other servers read them (PropertyValue).
+    attachment:        actorAttachments(storedLinks((user as { verifiedLinks?: unknown }).verifiedLinks)),
     inbox:             `${actorUrl}/inbox`,
     outbox:            `${actorUrl}/outbox`,
     followers:         `${actorUrl}/followers`,

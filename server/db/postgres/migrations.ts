@@ -1392,6 +1392,8 @@ const EXTRA_TABLES: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_handoffs_to ON handoffs("toSession", "expiresAt")`,
   `CREATE INDEX IF NOT EXISTS idx_handoffs_user ON handoffs("userId", "expiresAt")`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS continuity JSONB`,
+  // Migration 134 — verified links on a profile (lib/linkVerification.ts).
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS "verifiedLinks" JSONB`,
   // Migration 074 — storage format of channel message text (0 legacy sanitized, 1 raw).
   // Mirrored here so a booting instance never writes `contentFormat` into a table without it.
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS "contentFormat" SMALLINT NOT NULL DEFAULT 0`,

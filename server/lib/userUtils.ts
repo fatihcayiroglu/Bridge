@@ -3,7 +3,7 @@
 import { normalizeIntent } from './presenceIntent';
 import { ageBand, assuranceOf, type AgeAssurance, type AgeBand } from './ageAssurance';
 import { publicOnly } from './profileFacets';
-
+import { storedLinks } from './verifiedLinks';
 export interface SafeUser {
   _id: string;
   id: string;
@@ -25,6 +25,8 @@ export interface SafeUser {
   bannerUrl: string | null;
   badge?: string;
   isAdmin?: true;
+  /** Pages the person showed to be theirs (D10-22-11); shown to everyone, as they are verified in the open. */
+  verifiedLinks?: string[];
 }
 
 function asString(value: unknown, fallback = ''): string {
@@ -66,6 +68,7 @@ export function sanitizeUser(u: object | null | undefined): SafeUser | null {
     bannerUrl:   asNullableString(row.bannerUrl),
     badge:       asOptionalString(row.badge),
     isAdmin:     row.isAdmin ? true : undefined,
+    verifiedLinks: storedLinks(row.verifiedLinks).map((l) => l.url),
   }, row.profileAudience);
 }
 

@@ -94,6 +94,8 @@ const PROFILE_FIELDS = [
   'facets', 'profileAudience',
   // Migration 133: whether clipboard text may go to another device.
   'continuity',
+  // Migration 134: pages the person showed to be theirs.
+  'verifiedLinks',
 ] as const;
 
 type PollRow = Record<string, unknown> & { _id: string; options?: unknown };

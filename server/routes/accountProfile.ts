@@ -6,6 +6,10 @@
  *   put: { tags: [Account], summary: Keep all facets at once, responses: { '200': { description: The facets kept }, '400': { description: A facet that cannot be } } }
  * /account/profile-faces/audience:
  *   put: { tags: [Account], summary: Who may see the bio, website, location and pronouns, responses: { '200': { description: The audiences kept }, '400': { description: An audience that cannot be } } }
+ * /account/profile-faces/links:
+ *   get: { tags: [Account], summary: "The caller's verified links, their code and the address of their profile", responses: { '200': { description: Links, code and profile address } } }
+ *   post: { tags: [Account], summary: Verify a page that links back with rel=me or carries the code, responses: { '200': { description: The verified links }, '400': { description: Not an address }, '409': { description: Five already }, '422': { description: The page could not be read or does not vouch for the caller } } }
+ *   delete: { tags: [Account], summary: Remove a verified link, responses: { '200': { description: The verified links } } }
  * /account/profile-faces/preview:
  *   get: { tags: [Account], summary: The profile as one audience sees it, responses: { '200': { description: What that audience sees }, '400': { description: Not an audience }, '404': { description: Not a member of that community } } }
  */
@@ -31,6 +35,9 @@ import {
   type Relation,
 } from '../lib/profileFacets';
 import logger from '../lib/logger';
+import {
+  LinkVerificationError, VERIFIED_MAX, normalizeLink, profileUrl, storedLinks, verificationCode, verifyLink,
+} from '../lib/linkVerification';
 
 const router = express.Router();
 
@@ -97,6 +104,45 @@ router.get('/preview', authMiddleware, limits.api(), async (req: Request, res: R
     if (relation !== 'stranger') chosen = facetKindOf((member.serverProfile as { facet?: unknown } | undefined)?.facet);
   }
   res.json(shownTo(sanitizeUser({ ...me, profileAudience: null }), me, relation, chosen));
+});
+
+
+// ── Verified links (D10-22-11, D10-22-12) ────────────────────────────────────
+
+const linksOf = async (userId: string) => storedLinks(((await Users.findById(userId)) as { verifiedLinks?: unknown } | null)?.verifiedLinks);
+
+router.get('/links', authMiddleware, limits.api(), async (req: Request, res: Response) => {
+  const { id, username } = castAuthed(req).user as { id: string; username?: string };
+  const me = await Users.findById(id) as { username?: string; verifiedLinks?: unknown } | null;
+  if (!me) return res.status(404).json({ error: 'User not found' });
+  res.json({ links: storedLinks(me.verifiedLinks), code: verificationCode(id), profile: profileUrl(me.username ?? username ?? '') });
+});
+
+router.post('/links', authMiddleware, limits.write(), async (req: Request, res: Response) => {
+  const { id } = castAuthed(req).user;
+  const me = await Users.findById(id) as { username?: string; verifiedLinks?: unknown } | null;
+  if (!me) return res.status(404).json({ error: 'User not found' });
+  try {
+    const url = normalizeLink((req.body as { url?: unknown } | undefined)?.url);
+    const links = storedLinks(me.verifiedLinks).filter((l) => l.url !== url);
+    if (links.length >= VERIFIED_MAX) throw new LinkVerificationError('TOO_MANY_LINKS', 409);
+    await verifyLink(url, me.username ?? '', id);
+    const next = [...links, { url, verifiedAt: Date.now() }];
+    await Users.update(id, { verifiedLinks: next });
+    logger.info({ userId: id, event: 'profile.link.verified' }, '[profile] link verified');
+    res.json({ links: next });
+  } catch (err) {
+    if (err instanceof LinkVerificationError) return res.status(err.status).json({ error: err.code, code: err.code });
+    throw err;
+  }
+});
+
+router.delete('/links', authMiddleware, limits.write(), async (req: Request, res: Response) => {
+  const { id } = castAuthed(req).user;
+  const url = (req.body as { url?: unknown } | undefined)?.url;
+  const next = (await linksOf(id)).filter((l) => l.url !== url);
+  await Users.update(id, { verifiedLinks: next.length ? next : null });
+  res.json({ links: next });
 });
 
 export default router;

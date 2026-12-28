@@ -61,6 +61,7 @@ export interface User {
   facets?: unknown;
   profileAudience?: unknown;
   continuity?: unknown;
+  verifiedLinks?: unknown;
   status?: UserStatus;
   presenceVisibility?: 'visible' | 'hidden';
   activity?: Record<string, unknown> | string | null;

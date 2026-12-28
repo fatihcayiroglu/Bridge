@@ -38,6 +38,7 @@
   import { focusTrap } from './a11y/focusTrap.ts';
   import { createLogger } from './logger.js';
   import { confirmProductAction } from './product-dialog.ts';
+  import VerifiedLinks from './profile/VerifiedLinks.svelte';
   import FacetList from './profile/FacetList.svelte';
   import type { ShownFacet } from './profile/facets.ts';
 
@@ -48,7 +49,7 @@
     username?: string; displayName?: string;
     avatarColor?: string; avatarUrl?: string | null;
     status?: string; statusText?: string; statusEmoji?: string; intent?: string;
-    bio?: string; pronouns?: string; location?: string;
+    bio?: string; pronouns?: string; location?: string; verifiedLinks?: string[];
     /** D10-22-05…10: the faces this viewer may see, and whether the pseudonym of this community is shown. */
     facets?: ShownFacet[]; pseudonym?: boolean;
   }
@@ -453,6 +454,7 @@
       {#if listeningActivity}<p class="mp-status mp-game" data-testid="profile-listening-activity">{t('listening_activity_label', 'Dinliyor')}: {listeningActivity.state}{#if listeningActivity.detail}{' · '}{listeningActivity.detail}{/if}</p>{/if}
       {#if profile.pronouns}<p class="mp-meta">{profile.pronouns}</p>{/if}
       {#if profile.bio}<p class="mp-bio">{profile.bio}</p>{/if}
+      {#if profile.verifiedLinks?.length}<div class="mp-facets"><VerifiedLinks urls={profile.verifiedLinks} /></div>{/if}
       {#if profile.pseudonym}<p class="mp-meta">{t('pf_card_pseudonym', 'Bu toplulukta kullandığı ad')}</p>{/if}
       {#if profile.facets?.length}<div class="mp-facets"><FacetList facets={profile.facets} /></div>{/if}
 

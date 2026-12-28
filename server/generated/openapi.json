@@ -7630,6 +7630,63 @@
         "operationId": "put_account_profile_faces_audience"
       }
     },
+    "/account/profile-faces/links": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "The caller's verified links, their own code and the address of their profile",
+        "responses": {
+          "200": {
+            "description": "Links, code and profile address"
+          },
+          "401": {
+            "description": "Not signed in"
+          }
+        },
+        "operationId": "get_account_profile_faces_links"
+      },
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Verify a page that links back with rel=me or carries the code",
+        "description": "The page is read once through the outbound guard (no private addresses, at most 256 KiB, 5 seconds). It shows that the caller controls the page, not who they are.",
+        "responses": {
+          "200": {
+            "description": "The verified links"
+          },
+          "400": {
+            "description": "Not an address that may be verified"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "409": {
+            "description": "Five links already"
+          },
+          "422": {
+            "description": "The page could not be read, is not a web page, or does not vouch for the caller"
+          }
+        },
+        "operationId": "post_account_profile_faces_links"
+      },
+      "delete": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Remove a verified link",
+        "responses": {
+          "200": {
+            "description": "The verified links"
+          },
+          "401": {
+            "description": "Not signed in"
+          }
+        },
+        "operationId": "delete_account_profile_faces_links"
+      }
+    },
     "/account/profile-faces/preview": {
       "get": {
         "tags": [
