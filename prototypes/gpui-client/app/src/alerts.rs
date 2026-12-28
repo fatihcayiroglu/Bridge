@@ -57,6 +57,15 @@ pub struct Alerts {
     file: Option<PathBuf>,
     /// The call that a notice was made for.
     ringing: Option<u64>,
+    /// Quiet hours on this computer (D10-23-02): from this hour until that one, no notice and no sound. The same
+    /// hour twice is the whole day.
+    pub(crate) quiet: Option<(u8, u8)>,
+}
+
+/// The hour of the day where this computer is.
+pub(crate) fn local_hour() -> u8 {
+    use chrono::Timelike;
+    chrono::Local::now().hour() as u8
 }
 
 impl Alerts {
@@ -72,6 +81,16 @@ impl Alerts {
         !self.off
     }
 
+    /// Whether `hour` is in the quiet hours.
+    pub fn quiet_at(&self, hour: u8) -> bool {
+        match self.quiet {
+            None => false,
+            Some((from, to)) if from == to => true,
+            Some((from, to)) if from < to => hour >= from && hour < to,
+            Some((from, to)) => hour >= from || hour < to,
+        }
+    }
+
     fn push(&mut self, alert: Alert) {
         if self.waiting.len() < WAITING {
             self.waiting.push(alert);
@@ -81,7 +100,7 @@ impl Alerts {
 
 impl AppState {
     fn alert(&mut self, tag: String, title: String, body: String) {
-        if self.alerts.off || self.own_presence() == "dnd" {
+        if self.alerts.off || self.own_presence() == "dnd" || self.alerts.quiet_at(local_hour()) {
             return;
         }
         self.alerts.push(Alert::Show(Notice {
@@ -175,17 +194,58 @@ impl AppState {
     /// Read what was chosen on this computer, and keep it there.
     pub fn keep_alerts_in(&mut self, file: PathBuf) {
         let kept = crate::kept::settings(&file);
-        self.alerts.off = kept.is_some_and(|kept| kept["systemNotices"] == false);
+        self.alerts.off = kept
+            .as_ref()
+            .is_some_and(|kept| kept["systemNotices"] == false);
+        let hour = |key: &str| {
+            let kept = kept.as_ref()?;
+            let (h, m) = kept[key].as_str()?.split_once(':')?;
+            let h = h.parse::<u8>().ok().filter(|h| *h < 24)?;
+            (m.len() == 2 && m.parse::<u8>().is_ok_and(|m| m < 60)).then_some(h)
+        };
+        self.alerts.quiet = hour("quietFrom").zip(hour("quietTo"));
         self.alerts.file = Some(file);
+    }
+
+    /// Quiet hours on or off; on, from 22 until 8 or as they were.
+    pub fn toggle_quiet_hours(&mut self) {
+        self.alerts.quiet = match self.alerts.quiet {
+            Some(_) => None,
+            None => Some((22, 8)),
+        };
+        self.keep_alerts();
+    }
+
+    /// The first (`from`) or the last hour, an hour earlier or later.
+    pub fn shift_quiet_hours(&mut self, from: bool, later: bool) {
+        let Some((start, end)) = self.alerts.quiet.as_mut() else {
+            return;
+        };
+        let hour = if from { start } else { end };
+        *hour = if later {
+            (*hour + 1) % 24
+        } else {
+            (*hour + 23) % 24
+        };
+        self.keep_alerts();
     }
 
     pub fn toggle_alerts(&mut self) {
         self.alerts.off = !self.alerts.off;
         self.alerts.waiting.clear();
+        self.keep_alerts();
+    }
+
+    fn keep_alerts(&mut self) {
         let Some(file) = &self.alerts.file else {
             return;
         };
-        let kept = json!({ "systemNotices": self.alerts.on() }).to_string();
+        let mut kept = json!({ "systemNotices": self.alerts.on() });
+        if let Some((from, to)) = self.alerts.quiet {
+            kept["quietFrom"] = json!(format!("{from:02}:00"));
+            kept["quietTo"] = json!(format!("{to:02}:00"));
+        }
+        let kept = kept.to_string();
         if let Err(why) = bridge_shell::fsutil::write_atomic(file, kept.as_bytes()) {
             eprintln!("the choice about notices could not be kept: {why}");
             self.inbox.notice = Some(i18n::t(Msg::ActionFailed).into());
@@ -289,6 +349,56 @@ mod tests {
         me.extra.insert("presenceStatus".into(), "dnd".into());
         later.apply(dm("u2"));
         assert!(shown(&mut later).is_empty());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn quiet_hours_cover_their_hours_also_past_midnight_and_are_kept() {
+        let mut s = open();
+        assert!(!s.alerts.quiet_at(3), "off unless chosen");
+        s.alerts.quiet = Some((22, 8));
+        assert!([22, 23, 0, 3, 7].iter().all(|h| s.alerts.quiet_at(*h)));
+        assert!([8, 12, 21].iter().all(|h| !s.alerts.quiet_at(*h)));
+        s.alerts.quiet = Some((9, 17));
+        assert!(
+            s.alerts.quiet_at(9)
+                && s.alerts.quiet_at(16)
+                && !s.alerts.quiet_at(17)
+                && !s.alerts.quiet_at(8)
+        );
+        // The same hour twice is the whole day: nothing is shown, whatever the hour.
+        s.alerts.quiet = Some((4, 4));
+        assert!((0..24).all(|h| s.alerts.quiet_at(h)));
+        s.apply(dm("u2"));
+        assert!(shown(&mut s).is_empty());
+
+        let dir = std::env::temp_dir().join(format!("bridge-quiet-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("notices.json");
+        let mut s = open();
+        s.keep_alerts_in(file.clone());
+        s.toggle_quiet_hours();
+        assert_eq!(s.alerts.quiet, Some((22, 8)));
+        s.shift_quiet_hours(true, true);
+        s.shift_quiet_hours(false, false);
+        s.shift_quiet_hours(true, true);
+        assert_eq!(s.alerts.quiet, Some((0, 7)), "past midnight both ways");
+        s.toggle_alerts();
+        let mut later = open();
+        later.keep_alerts_in(file.clone());
+        assert_eq!(later.alerts.quiet, Some((0, 7)));
+        assert!(!later.alerts.on(), "the other choice is kept beside it");
+        later.toggle_quiet_hours();
+        assert_eq!(later.alerts.quiet, None);
+        later.shift_quiet_hours(true, true);
+        assert_eq!(later.alerts.quiet, None, "nothing to move while off");
+        let mut again = open();
+        again.keep_alerts_in(file.clone());
+        assert_eq!(again.alerts.quiet, None);
+        // A file of somebody's hand that is not right is no quiet hours.
+        std::fs::write(&file, r#"{"quietFrom":"25:00","quietTo":"08:00"}"#).unwrap();
+        again.keep_alerts_in(file);
+        assert_eq!(again.alerts.quiet, None);
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

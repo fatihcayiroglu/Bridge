@@ -312,6 +312,7 @@ impl ClientView {
             .child(self.dm_from_choices(cx))
             .child(self.hidden_tick(cx))
             .child(self.notices_tick(cx))
+            .child(self.quiet_hours(cx))
             .child(line(i18n::t(Msg::NoticesSayLittle), theme::MUTED))
             .child(row().child(self.lead(Panel::Portability, Msg::Portability, cx)))
     }
@@ -454,6 +455,21 @@ mod tests {
         let on = view.read_with(cx, |v, _| v.state.alerts.on());
         press(&view, cx, "system-notices");
         assert_eq!(view.read_with(cx, |v, _| v.state.alerts.on()), !on);
+        // D10-23-02: quiet hours, moved by an hour each way.
+        press(&view, cx, "quiet-hours");
+        assert_eq!(
+            view.read_with(cx, |v, _| v.state.alerts.quiet),
+            Some((22, 8))
+        );
+        press(&view, cx, "quiet-from-later");
+        press(&view, cx, "quiet-to-earlier");
+        assert_eq!(
+            view.read_with(cx, |v, _| v.state.alerts.quiet),
+            Some((23, 7))
+        );
+        press(&view, cx, "quiet-hours");
+        assert_eq!(view.read_with(cx, |v, _| v.state.alerts.quiet), None);
+        assert!(!there(&view, cx, "quiet-from-later"));
 
         for (page, panel) in [
             (CenterPage::Security, Panel::Security),
