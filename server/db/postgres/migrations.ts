@@ -1499,6 +1499,17 @@ const EXTRA_TABLES: string[] = [
   "createdAt" BIGINT NOT NULL,
   PRIMARY KEY ("pageId", seq)
 )`,
+  // Migration 141 — dashboards of a community (D10-20-07), SQL only (DashboardRepository).
+  `CREATE TABLE IF NOT EXISTS community_dashboards (
+  _id TEXT PRIMARY KEY,
+  "serverId" TEXT NOT NULL REFERENCES servers(_id) ON DELETE CASCADE,
+  name TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 60),
+  tiles JSONB NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(tiles) = 'array' AND jsonb_array_length(tiles) <= 24),
+  version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+  "createdAt" BIGINT NOT NULL,
+  "updatedAt" BIGINT NOT NULL
+)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_community_dashboards_name ON community_dashboards ("serverId", lower(name))`,
   // Migration 074 — storage format of channel message text (0 legacy sanitized, 1 raw).
   // Mirrored here so a booting instance never writes `contentFormat` into a table without it.
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS "contentFormat" SMALLINT NOT NULL DEFAULT 0`,

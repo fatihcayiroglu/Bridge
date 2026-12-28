@@ -143,6 +143,8 @@ describe('JSONB kolon sozlesmesi', () => {
      'ChannelPageRepository.create/update — ham INSERT ve UPDATE, deger JSON.stringify(links) ile $::jsonb olarak yazilir'],
     ['media_collections.items',
      'MediaLibraryRepository.create/change — ham INSERT ve UPDATE, deger JSON.stringify(items) ile $5::jsonb olarak yazilir'],
+    ['community_dashboards.tiles',
+     'DashboardRepository.create/change — ham INSERT ve UPDATE, deger JSON.stringify(tiles) ile $4::jsonb olarak yazilir (migration 141)'],
     ['incidents.parts',
      'IncidentsRepository.open — ham INSERT, deger JSON.stringify(o.parts) ile parametre olarak yazilir (migration 137)'],
     ['incidents.updates',

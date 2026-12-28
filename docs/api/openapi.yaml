@@ -7101,6 +7101,103 @@ paths:
         403:
           $ref: '#/components/responses/Forbidden'
       operationId: delete_admin_badges_revoke
+  /servers/{sid}/dashboards:
+    get:
+      tags:
+      - Stats
+      summary: The community's dashboards, by name
+      description: A tile only names what it shows; the figures are read when it is looked at, with the rights of whoever looks (D10-20-07).
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The dashboards with their names, tiles and versions
+        '401':
+          description: Not signed in
+        '403':
+          description: Not a member, or without MANAGE_SERVER
+      operationId: get_servers_sid_dashboards
+    post:
+      tags:
+      - Stats
+      summary: Make a dashboard
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      responses:
+        '201':
+          description: The dashboard
+        '400':
+          description: A name and tiles of this community required
+        '409':
+          description: FULL, or NAME_TAKEN
+        '401':
+          description: Not signed in
+        '403':
+          description: Not a member, or without MANAGE_SERVER
+      operationId: post_servers_sid_dashboards
+  /servers/{sid}/dashboards/{id}:
+    put:
+      tags:
+      - Stats
+      summary: Change a dashboard made from a known version
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The dashboard
+        '400':
+          description: A name, tiles of this community and the version required
+        '404':
+          description: Not found
+        '409':
+          description: CHANGED (with what is there now), or NAME_TAKEN
+        '401':
+          description: Not signed in
+        '403':
+          description: Not a member, or without MANAGE_SERVER
+      operationId: put_servers_sid_dashboards_id
+    delete:
+      tags:
+      - Stats
+      summary: Remove a dashboard
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Removed
+        '404':
+          description: Not found
+        '401':
+          description: Not signed in
+        '403':
+          description: Not a member, or without MANAGE_SERVER
+      operationId: delete_servers_sid_dashboards_id
   /servers/{sid}/stats:
     get:
       tags:

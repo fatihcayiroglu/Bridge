@@ -44,7 +44,7 @@ beforeAll(async () => { await __setLocale('en'); });
 // bilesenlerini monte eder). Liste bayat kalmisti ve 14 sekmeyi 11
 // sanarak kirmiziya donuyordu.
 const PUBLISHED   = ['general', 'members', 'roles', 'media', 'emoji', 'webhooks', 'audit',
-                     'moderation', 'analytics', 'boost', 'automation', 'workflows', 'health', 'sso', 'plugins'];
+                     'moderation', 'analytics', 'dashboards', 'boost', 'automation', 'workflows', 'health', 'sso', 'plugins'];
 /** Bilerek yayınlanmayanlar — gerekçeler dosya başlığında. */
 const UNPUBLISHED = ['onboarding'];
 

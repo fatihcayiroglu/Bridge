@@ -297,7 +297,7 @@ class ServerRepository {
           'server_gifs', 'scheduled_msgs', 'server_emojis', 'polls', 'soundboard_user_stats', 'soundboard',
           'channel_categories', 'moderation_appeals', 'audit_logs', 'audit_log_cuts', 'voice_messages', 'threads',
           'thread_messages', 'webhooks', 'podcast_settings', 'podcast_episodes',
-          'sticker_packs', 'bots',
+          'sticker_packs', 'bots', 'community_dashboards',
         ];
         for (const table of directServerTables) {
           if (has(table, 'serverId'))
