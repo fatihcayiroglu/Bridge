@@ -4568,5 +4568,26 @@ const translations: Record<string, string> = {
   "wr_err_failed": "Oda kaydedilemedi. Yeniden deneyin.",
   // D10-11-10: pages read without a connection
   "pg_kept_at": "Bağlantı yok: {date} tarihinde okunduğu gibi",
+  // D10-11-05 a person's own calendar
+  "cal_title": "Takvimim",
+  "cal_which": "Hangi etkinlikler",
+  "cal_mine": "Katılacaklarım",
+  "cal_all": "Topluluklarımın tüm etkinlikleri",
+  "cal_range": "İleriye dönük süre",
+  "cal_days": "Sonraki {n} gün",
+  "cal_download": ".ics indir",
+  "cal_failed": "Takvim okunamadı.",
+  "cal_download_failed": "Takvim dosyası indirilemedi.",
+  "cal_none_mine": "Bu sürede katılacağını söylediğin bir etkinlik yok.",
+  "cal_none_all": "Topluluklarının bu sürede etkinliği yok.",
+  "cal_going": "Katılıyorum",
+  "cal_interested": "İlgileniyorum",
+  "cal_repeats_daily": "Her gün tekrarlanır",
+  "cal_repeats_weekly": "Her hafta tekrarlanır",
+  "cal_repeats_monthly": "Her ay tekrarlanır",
+  "cal_more": "Yalnızca ilk 300 etkinlik gösteriliyor. Gerisini görmek için daha kısa bir süre seç.",
+  "cal_note": "Yalnızca üyesi olduğun toplulukların ve görebildiğin kanalların etkinlikleri gösterilir. Dosya aynı etkinlikleri tekrarlarıyla birlikte içerir.",
+  "cp_my_calendar": "Takvimim",
+  "cp_my_calendar_desc": "Tüm topluluklarının etkinlikleri, güne göre",
 };
 export default translations;

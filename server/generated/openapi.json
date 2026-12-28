@@ -8575,6 +8575,111 @@
         "operationId": "get_channel_form_results_csv"
       }
     },
+    "/account/calendar": {
+      "get": {
+        "tags": [
+          "ServerEvents"
+        ],
+        "summary": "The person's own calendar across their communities",
+        "description": "Events they said they go to or are interested in, or with all=1 every event of their communities, in channels they can see; the next occurrence of each between from and until, at most 92 days (D10-11-05).",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "in": "query",
+            "name": "all",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The events, in time order"
+          },
+          "400": {
+            "description": "The stretch of time is not valid"
+          },
+          "401": {
+            "description": "Not signed in"
+          }
+        },
+        "operationId": "get_account_calendar"
+      }
+    },
+    "/account/calendar/ics": {
+      "get": {
+        "tags": [
+          "ServerEvents"
+        ],
+        "summary": "Download the person's own calendar as one iCalendar (.ics) file",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "in": "query",
+            "name": "all",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "text/calendar body"
+          },
+          "400": {
+            "description": "The stretch of time is not valid"
+          },
+          "401": {
+            "description": "Not signed in"
+          }
+        },
+        "operationId": "get_account_calendar_ics"
+      }
+    },
     "/account/media/collections": {
       "get": {
         "tags": [

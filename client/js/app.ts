@@ -48,6 +48,7 @@ import './core/api-error-toast-svelte.ts'; // Faz 8: bildirim (toast) sunucusu �
 import './core/navigation-history.ts';
 import './core/ui/reach-bar.ts'; // D10-34-16: one-handed use of a phone
 import './core/studio/studio-svelte.ts'; // D10-18: Bridge Studio, loaded when first opened
+import './core/calendar/calendar-svelte.ts'; // D10-11-05: a person's own calendar, loaded when first opened
 // Faz 8.1: bu iki bileşen gerçek implementasyona sahipti ama hiç import edilmediği
 // için kullanıcıya ulaşmıyordu (kod var, özellik yok).
 import './core/command-palette-svelte.ts';   // Ctrl/Cmd+K komut paleti

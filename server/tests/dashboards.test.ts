@@ -43,7 +43,7 @@ describe('what a dashboard may hold', () => {
   });
 
   it('so many tiles at most, each once, in the order given', () => {
-    expect(tilesOf([{ id: 'b', kind: 'members' }, { id: 'a', kind: 'note', text: '' }]).map((t) => t.id)).toEqual(['b', 'a']);
+    expect(tilesOf([{ id: 'b', kind: 'members' }, { id: 'a', kind: 'note', text: '' }])?.map((t) => t.id)).toEqual(['b', 'a']);
     expect(tilesOf([{ id: 'a', kind: 'members' }, { id: 'a', kind: 'active' }])).toBeNull();
     expect(tilesOf(Array.from({ length: TILES_MAX + 1 }, (_, i) => ({ id: `t${i}`, kind: 'members' })))).toBeNull();
     expect(tilesOf([{ id: 'a', kind: 'members' }, { id: 'b', kind: 'nope' }])).toBeNull();

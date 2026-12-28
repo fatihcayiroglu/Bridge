@@ -31,8 +31,16 @@
 /* The look of a voice channel's world (D10-09-03): the ground of each theme of the square and the things put in it.
    They paint a place, not the interface, so they stay the same in every theme of the app. */
 :root {
-  --world-classic: #1a4254; --world-night: #0f1433; --world-garden: #295733; --world-festival: #5c2e3d; --world-winter: #c7d6e6;
-  --world-wood: #b08850; --world-wood-edge: #2b1d10; --world-rug: #9e3d4d; --world-flowers: #e07aa0; --world-leaf: #3fa766;
+  --world-classic: #1a4254;
+  --world-night: #0f1433;
+  --world-garden: #295733;
+  --world-festival: #5c2e3d;
+  --world-winter: #c7d6e6;
+  --world-wood: #b08850;
+  --world-wood-edge: #2b1d10;
+  --world-rug: #9e3d4d;
+  --world-flowers: #e07aa0;
+  --world-leaf: #3fa766;
   --world-lamp: #f2d98a;
 }
 @media (min-width: 1800px) and (min-height: 940px) { :root { --large-window: 1.2; } }

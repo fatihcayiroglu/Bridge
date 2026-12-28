@@ -4597,6 +4597,27 @@ const translations: Record<string, string> = {
   "wr_err_failed": "방을 저장하지 못했습니다. 다시 시도하세요.",
   // D10-11-10: pages read without a connection
   "pg_kept_at": "연결 없음: {date}에 읽었을 때의 내용",
+  // D10-11-05 a person's own calendar
+  "cal_title": "내 캘린더",
+  "cal_which": "표시할 이벤트",
+  "cal_mine": "참석할 이벤트",
+  "cal_all": "내 커뮤니티의 모든 이벤트",
+  "cal_range": "기간",
+  "cal_days": "다음 {n}일",
+  "cal_download": ".ics 다운로드",
+  "cal_failed": "캘린더를 읽을 수 없습니다.",
+  "cal_download_failed": "캘린더 파일을 다운로드할 수 없습니다.",
+  "cal_none_mine": "이 기간에 참석한다고 답한 이벤트가 없습니다.",
+  "cal_none_all": "이 기간에 내 커뮤니티에 이벤트가 없습니다.",
+  "cal_going": "참석",
+  "cal_interested": "관심 있음",
+  "cal_repeats_daily": "매일 반복",
+  "cal_repeats_weekly": "매주 반복",
+  "cal_repeats_monthly": "매월 반복",
+  "cal_more": "처음 300개 이벤트만 표시됩니다. 나머지를 보려면 더 짧은 기간을 선택하세요.",
+  "cal_note": "참여 중인 커뮤니티와 볼 수 있는 채널의 이벤트만 표시됩니다. 파일에는 같은 이벤트가 반복과 함께 들어 있습니다.",
+  "cp_my_calendar": "내 캘린더",
+  "cp_my_calendar_desc": "모든 커뮤니티의 이벤트, 날짜별",
 };
 
 export default translations;

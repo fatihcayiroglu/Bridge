@@ -4597,6 +4597,27 @@ const translations: Record<string, string> = {
   "wr_err_failed": "部屋を保存できませんでした。もう一度お試しください。",
   // D10-11-10: pages read without a connection
   "pg_kept_at": "接続なし: {date} に読んだときの内容",
+  // D10-11-05 a person's own calendar
+  "cal_title": "マイカレンダー",
+  "cal_which": "表示するイベント",
+  "cal_mine": "参加予定のもの",
+  "cal_all": "参加中のコミュニティのすべてのイベント",
+  "cal_range": "期間",
+  "cal_days": "今後{n}日間",
+  "cal_download": ".icsをダウンロード",
+  "cal_failed": "カレンダーを読み込めませんでした。",
+  "cal_download_failed": "カレンダーファイルをダウンロードできませんでした。",
+  "cal_none_mine": "この期間に参加予定と答えたイベントはありません。",
+  "cal_none_all": "この期間、参加中のコミュニティにイベントはありません。",
+  "cal_going": "参加",
+  "cal_interested": "興味あり",
+  "cal_repeats_daily": "毎日繰り返し",
+  "cal_repeats_weekly": "毎週繰り返し",
+  "cal_repeats_monthly": "毎月繰り返し",
+  "cal_more": "最初の300件のみ表示しています。残りを見るには期間を短くしてください。",
+  "cal_note": "参加中のコミュニティと閲覧できるチャンネルのイベントのみ表示されます。ファイルには同じイベントが繰り返しとともに含まれます。",
+  "cp_my_calendar": "マイカレンダー",
+  "cp_my_calendar_desc": "すべてのコミュニティのイベントを日ごとに",
 };
 
 export default translations;

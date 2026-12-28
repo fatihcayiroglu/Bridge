@@ -4597,6 +4597,27 @@ const translations: Record<string, string> = {
   "wr_err_failed": "No se pudo guardar la sala. Inténtalo de nuevo.",
   // D10-11-10: pages read without a connection
   "pg_kept_at": "Sin conexión: tal como se leyó el {date}",
+  // D10-11-05 a person's own calendar
+  "cal_title": "Mi calendario",
+  "cal_which": "Qué eventos",
+  "cal_mine": "A los que voy",
+  "cal_all": "Todos los eventos de mis comunidades",
+  "cal_range": "Tiempo",
+  "cal_days": "Próximos {n} días",
+  "cal_download": "Descargar .ics",
+  "cal_failed": "No se pudo leer el calendario.",
+  "cal_download_failed": "No se pudo descargar el archivo del calendario.",
+  "cal_none_mine": "No has dicho que vas a ningún evento en este tiempo.",
+  "cal_none_all": "Tus comunidades no tienen eventos en este tiempo.",
+  "cal_going": "Voy",
+  "cal_interested": "Me interesa",
+  "cal_repeats_daily": "Se repite cada día",
+  "cal_repeats_weekly": "Se repite cada semana",
+  "cal_repeats_monthly": "Se repite cada mes",
+  "cal_more": "Solo se muestran los primeros 300 eventos. Elige un tiempo más corto para ver el resto.",
+  "cal_note": "Solo se muestran eventos de comunidades en las que estás y de canales que puedes ver. El archivo contiene los mismos eventos, con sus repeticiones.",
+  "cp_my_calendar": "Mi calendario",
+  "cp_my_calendar_desc": "Eventos de todas tus comunidades, por día",
 };
 
 export default translations;

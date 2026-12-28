@@ -40,6 +40,7 @@ import channelPagesRouter                   from '../routes/channelPages';
 import channelFormsRouter                   from '../routes/channelForms';
 import worldRoomsRouter                     from '../routes/worldRooms';
 import accountMediaRouter                   from '../routes/mediaLibrary';
+import myCalendarRouter                     from '../routes/myCalendar';
 import channelPlaylistsRouter               from '../routes/channelPlaylists';
 import gamesRouter                          from '../routes/games';
 import serverGamesRouter                    from '../routes/serverGames';
@@ -195,6 +196,7 @@ export function setupRoutes(app: Application): void {
   mountApi('/channels', worldRoomsRouter); // D10-09-03 the room of a voice channel's world
   mountApi('/channels', channelPlaylistsRouter); // D10-21-04 playlists shared to a channel
   mountApi('/account/media', accountMediaRouter); // D10-21-05/06/08 a person's own media library
+  mountApi('/account/calendar', myCalendarRouter); // D10-11-05 a person's own calendar across their communities
   mountApi('/servers', serverGamesRouter);
   mountApi('/servers', serverTournamentsRouter);
   mountApi('/games', gamesRouter);
