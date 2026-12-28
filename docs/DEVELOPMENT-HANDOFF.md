@@ -28,7 +28,12 @@ the head commit; claims go here as usual. Once both are done, the work is put to
 that head, every failure is fixed, and only then is it merged, after which CI on `main` is checked. A session that is
 done with all it can build writes one dated line under **Sessions done** here, with its name and last commit.
 
-**Sessions done:** (none yet)
+**Sessions done:**
+- duet, 2026-12-28 19:55Z, last code commit `93655e0e`: done with what it set out to build in this round; whole
+  server suite (16,115) and web suite (7,697, branches 90.02 %) pass here except the sqlite record backend suite, which
+  needs Node 24 as CI has. Rows it looked at and left: a person's yes to AI and a preview of what is sent
+  (D10-13-05, -07, -10: they change every AI route), whiteboards that are kept (D10-11-07), clips (D10-18-15); the
+  rest of the partial rows need a device, an outside server, the owner, or are the other session's claims.
 
 ## Start on a new computer
 
