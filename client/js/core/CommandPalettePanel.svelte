@@ -494,6 +494,25 @@
       },
     );
 
+    // D10-16: every space can be turned on from here, and the spaces left.
+    if (BridgeRegistry.has('spaces:store')) {
+      const spaceStore = BridgeRegistry.call<{ spaces: ReadonlyArray<{ id: string; name: string }>; activeId: string | null } | null>('spaces:store');
+      for (const space of spaceStore?.spaces ?? []) {
+        if (space.id === spaceStore?.activeId) continue;
+        app.push({
+          id: `space-${commandKey(space.id)}`, label: t('sp_cmd_switch', 'Alana geç: {name}', { name: space.name }),
+          icon: 'theme', category: t('cp_category_app'), keywords: ['space', 'alan', 'profile', space.name],
+          action: () => BridgeRegistry.call('spaces:activate', space.id),
+        });
+      }
+      if (spaceStore?.activeId) {
+        app.push({
+          id: 'space-leave', label: t('sp_leave', 'Alanlardan çık'), icon: 'theme', category: t('cp_category_app'),
+          keywords: ['space', 'alan', 'leave'], action: () => BridgeRegistry.call('spaces:leave'),
+        });
+      }
+    }
+
     const extras = BridgeRegistry.get<unknown>('extraCommands');
     return sanitizeCommands([...navigation, ...people, ...serverActions, ...voice, ...app,
       ...(Array.isArray(extras) ? extras : [])]);

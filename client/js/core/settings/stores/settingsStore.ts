@@ -16,7 +16,7 @@ const SERVER_PROFILE_FIELDS = [
   'dmPrivacy', 'presenceVisibility',
 ] as const;
 /** Every page there is, in its order. One list: a second one had lost the security page, and its notice led to the profile. */
-export const SETTINGS_PAGES = ['profile', 'appearance', 'notifications', 'privacy', 'devices', 'security', 'help'] as const;
+export const SETTINGS_PAGES = ['profile', 'appearance', 'spaces', 'notifications', 'privacy', 'devices', 'security', 'help'] as const;
 export type SettingsPage = (typeof SETTINGS_PAGES)[number];
 export type SettingsTab = SettingsPage | string;
 export interface SettingsStore {

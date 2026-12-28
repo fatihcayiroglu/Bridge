@@ -7555,6 +7555,54 @@
         "operationId": "delete_account_look"
       }
     },
+    "/account/spaces": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "The spaces kept in the caller's account",
+        "responses": {
+          "200": {
+            "description": "Its revision as version (0 without any), the spaces and the spaces removed lately"
+          }
+        },
+        "operationId": "get_account_spaces"
+      },
+      "put": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Keep the caller's spaces in their account",
+        "description": "Replaces the list when the version in the body is still the one that is kept (0 for none). At most 12 spaces, each with an id and a name, and 50 removals. The caller's other devices hear of it by the socket event account:spaces. What a device changes only for itself is never sent.",
+        "responses": {
+          "200": {
+            "description": "The new version"
+          },
+          "400": {
+            "description": "Not a list of spaces"
+          },
+          "409": {
+            "description": "Another device was faster; its version is in the answer"
+          },
+          "413": {
+            "description": "Larger than 64 KiB"
+          }
+        },
+        "operationId": "put_account_spaces"
+      },
+      "delete": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Remove the spaces from the caller's account",
+        "responses": {
+          "200": {
+            "description": "Removed"
+          }
+        },
+        "operationId": "delete_account_spaces"
+      }
+    },
     "/account/deletion-preflight": {
       "get": {
         "tags": [

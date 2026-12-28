@@ -787,3 +787,29 @@ body {
   :root[data-ui-density="compact"] .member-item,
   :root[data-ui-density="compact"] button { min-height: 40px; }
 }
+
+/* ═══════════════════════════════════════════════════════════
+   BRIDGE SPACES (D10-16) — a space's performance profile and the parts it leaves out.
+   "saver" spends no time on motion or blur; "smooth" and "balanced" leave the app as it is
+   (the device's own reduced-motion setting above still holds). A part left out is only hidden:
+   the command palette still opens it.
+═══════════════════════════════════════════════════════════ */
+:root[data-perf="saver"] {
+  --duration-fast: 0.01ms;
+  --duration-base: 0.01ms;
+  --duration-slow: 0.01ms;
+}
+:root[data-perf="saver"] *, :root[data-perf="saver"] *::before, :root[data-perf="saver"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+:root[data-space-off~="pins"] #btn-pins,
+:root[data-space-off~="pages"] #btn-pages,
+:root[data-space-off~="channelSearch"] #btn-channel-search,
+:root[data-space-off~="voiceMessages"] #btn-voice-message,
+:root[data-space-off~="scheduledMessages"] #btn-schedule-message { display: none !important; }
+#space-bar:empty { display: none; }

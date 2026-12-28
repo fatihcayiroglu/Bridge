@@ -35,6 +35,23 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `electron/`; tests that use a second loopback address fail there and pass in CI.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-28, morning (cloud): workflows and spaces (D10-15, D10-16)
+
+- **Workflows of a community** (D10-15, `server/lib/automation/`, `routes/automation.ts`, migration 127,
+  Settings > Workflows in community settings): triggers, conditions, branches, variables, delays, schedules,
+  templates, history, test runs, pause, import/export, versions. Every step runs with its maker's rights at the time
+  it runs; limits on runs, starts, sends and repeated text; five failures in a row pause it. No OS commands or
+  network access by design (D10-15-22).
+- **Bridge Spaces** (D10-16, `client/js/core/spaces/`, Settings > Spaces, the space bar under the channel list):
+  nine kinds with presets; each holds its theme, layout, parts shown, sounds, quiet hours, status, performance
+  profile, shortcuts, widgets, pinned places and manual workflows. Turning one on sets the app's own settings through
+  their owners and keeps what was there; leaving gives it back. A device can change layout, performance and volume
+  for itself. Keeping spaces the same on every device is opt-in: `users."savedSpaces"` (migration 128,
+  `routes/accountSpaces.ts`, `/api/account/spaces`, socket `account:spaces`), merged per space by time with
+  removals kept. Open: drag-and-drop, resizing and snapping of a layout exist only in the desktop prototype.
+- Size: the build is about 3,611 KB of the owner's 3,800 KB; most of what each module adds is its texts in ten
+  languages.
+
 ## Batch of 2026-12-28 (cloud): the bundle budget kept at 3,500 KB (owner)
 
 - The owner kept the 3,500 KB total budget (2026-12-28). The build was 93.5 KB over after the texts of the

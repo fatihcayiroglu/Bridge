@@ -567,6 +567,21 @@ class UserRepository {
     return true;
   }
 
+  /** Keep `saved` when the spaces in the account are still those of `revision` (0: none). False when another device was faster. */
+  async keepSpaces(id: string, revision: number, saved: { revision: number; spaces: unknown[]; removed: unknown[] }): Promise<boolean> {
+    const rawPool = (db as unknown as { _pool?: { query: (sql: string, params: unknown[]) => Promise<{ rowCount?: number }> } })._pool;
+    const pool = postgresPoolOrTestFallback(typeof rawPool?.query === 'function' ? rawPool : null, 'UserRepository keepSpaces');
+    if (pool) {
+      return ((await pool.query(
+        `UPDATE users SET "savedSpaces" = $3::jsonb WHERE _id = $1 AND COALESCE("savedSpaces"->>'revision', '0') = $2::text`,
+        [id, String(revision), JSON.stringify(saved)])).rowCount ?? 0) === 1;
+    }
+    const user = await db.users.findOne({ _id: id }) as { savedSpaces?: { revision?: number } | null } | null;
+    if (!user || (user.savedSpaces?.revision ?? 0) !== revision) return false;
+    await db.users.update({ _id: id }, { $set: { savedSpaces: saved } });
+    return true;
+  }
+
   /**
    * The age of an account, once (lib/ageAssurance.ts). Only an account without a declaration
    * takes one: a person cannot declare themselves older later on. A teen's account takes the

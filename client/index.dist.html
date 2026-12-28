@@ -122,23 +122,24 @@
 
 })(window);
 </script>
+  <link rel="stylesheet" href="/dist/js/chunk-PMR6DMKZ.css">
+  <link rel="stylesheet" href="/dist/js/chunk-ZXBPQYCE.css">
   <link rel="stylesheet" href="/dist/js/chunk-XTCFN4RY.css">
-  <link rel="stylesheet" href="/dist/js/chunk-45FKR2SS.css">
+  <link rel="stylesheet" href="/dist/js/chunk-XFWI4F2J.css">
+  <link rel="stylesheet" href="/dist/js/chunk-UJOPZBHM.css">
+  <link rel="stylesheet" href="/dist/js/chunk-DKO3RYHL.css">
   <link rel="stylesheet" href="/dist/js/chunk-LL6ETVY3.css">
   <link rel="stylesheet" href="/dist/js/chunk-IMQB5MQU.css">
   <link rel="stylesheet" href="/dist/js/chunk-MT5SZJUZ.css">
   <link rel="stylesheet" href="/dist/js/chunk-4B4G6OZY.css">
-  <link rel="stylesheet" href="/dist/js/chunk-ZUS65HCE.css">
-  <link rel="stylesheet" href="/dist/js/chunk-ZXBPQYCE.css">
   <link rel="stylesheet" href="/dist/js/chunk-B6CYJHED.css">
   <link rel="stylesheet" href="/dist/js/chunk-X5GCPNXC.css">
+  <link rel="stylesheet" href="/dist/js/chunk-Z4KKIB2K.css">
   <link rel="stylesheet" href="/dist/js/chunk-F7A3C547.css">
   <link rel="stylesheet" href="/dist/js/chunk-OHDFRSY6.css">
-  <link rel="stylesheet" href="/dist/js/chunk-XFWI4F2J.css">
-  <link rel="stylesheet" href="/dist/js/chunk-UJOPZBHM.css">
-  <link rel="stylesheet" href="/dist/js/app-USP6QFOV.css">
-<link rel="modulepreload" href="/dist/js/app-O3UMLAMN.js">
-  <link rel="modulepreload" href="/dist/js/plugin-marketplace-page-AWUV3N4L.js">
+  <link rel="stylesheet" href="/dist/js/app-B3GGHR3M.css">
+<link rel="modulepreload" href="/dist/js/app-SMMGRLWK.js">
+  <link rel="modulepreload" href="/dist/js/plugin-marketplace-page-C726AVPF.js">
 </head>
 <body>
 
@@ -283,6 +284,8 @@
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 9.5 5 5 5-5"/></svg>
     </button>
     <div class="channel-list" id="channel-list"></div>
+    <!-- Bridge Spaces (D10-16): the bar of the space that is on; empty when none is. -->
+    <div id="space-bar"></div>
     <!--
       KULLANICI DOCK'U (Faz K1).
       Onceden kimlik IKI ayri butondu (.user-avatar-wrap + .user-info); ikisi de
@@ -632,7 +635,7 @@
     // PWA — Service Worker kaydı
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=3806c6ae37ca')
+        navigator.serviceWorker.register('/sw.js?v=93e735aa0a92')
           .then(reg => {
             console.log('[Bridge SW] Registered:', reg.scope);
             // Güncelleme varsa kullanıcıya bildir
@@ -693,7 +696,7 @@
                     (otomatik defer + paralel chunk fetch)
     ─────────────────────────────────────────────────────────
   -->
-  <script type="module" src="/dist/js/app-O3UMLAMN.js"></script>
+  <script type="module" src="/dist/js/app-SMMGRLWK.js"></script>
 
   <script>
     // Sprint 33 — data-bridge-action tek dispatcher (bridge-registry.ts'de KOPYA YOK).

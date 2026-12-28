@@ -16,6 +16,7 @@
   import HelpTab          from './tabs/HelpTab.svelte';
   import DevicesTab       from './tabs/DevicesTab.svelte';
   import SecurityTab      from './tabs/SecurityTab.svelte';
+  import SpacesTab        from './tabs/SpacesTab.svelte';
   import { logout }       from '../auth-compat.ts';
   import { hasUnsaved, mayDiscard } from './unsaved.ts';
 
@@ -44,6 +45,7 @@
   const TABS: Array<{ id: CanonicalTab; label: string }> = $derived.by(() => [
     { id: 'profile',       label: t('ui_profile_label', 'Profil') },
     { id: 'appearance',    label: t("app_appearance", "Görünüm") },
+    { id: 'spaces',        label: t('sp_title', 'Alanlar') },
     { id: 'notifications', label: t('ui_notifications_label', 'Bildirimler') },
     { id: 'privacy',       label: t("ui_gizlilik", "Gizlilik") },
     { id: 'devices',       label: t('ui_devices_label', 'Ses ve görüntü') },
@@ -128,6 +130,7 @@
   const TAB_COMPONENTS: Record<CanonicalTab, Component<{ store: SettingsStore }>> = {
     profile:       ProfileTab,
     appearance:    AppearanceTab,
+    spaces:        SpacesTab as unknown as Component<{ store: SettingsStore }>,
     notifications: NotificationsTab,
     privacy:       PrivacyTab,
     devices:       DevicesTab,
@@ -181,6 +184,8 @@
                   <svg viewBox="0 0 20 20"><path d="M5 13.5h10l-1.5-2V8a3.5 3.5 0 0 0-7 0v3.5zM8.5 16h3"/></svg>
                 {:else if tab.id === 'privacy'}
                   <svg viewBox="0 0 20 20"><rect x="4.5" y="8" width="11" height="8" rx="2"/><path d="M7 8V6.5a3 3 0 0 1 6 0V8M10 11v2"/></svg>
+                {:else if tab.id === 'spaces'}
+                  <svg viewBox="0 0 20 20"><rect x="3.5" y="3.5" width="5.5" height="5.5" rx="1.2"/><rect x="11" y="3.5" width="5.5" height="5.5" rx="1.2"/><rect x="3.5" y="11" width="5.5" height="5.5" rx="1.2"/><rect x="11" y="11" width="5.5" height="5.5" rx="1.2"/></svg>
                 {:else if tab.id === 'help'}
                   <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><path d="M8 8a2 2 0 1 1 2.8 1.8c-.5.3-.8.7-.8 1.2v.5M10 14h.01"/></svg>
                 {:else if tab.id === 'security'}

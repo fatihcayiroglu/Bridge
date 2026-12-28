@@ -9,6 +9,7 @@ const JSONB_COLS = new Set([
   // `worldAppearance` on users: the avatar of the social world (migration 107).
   'worldAppearance',
   'savedLook', // users (migration 122)
+  'savedSpaces', // users (migration 128)
   'capabilities', // platform_roles (migration 112)
   'diagnostics', // feedback (migration 125): what the person agreed to send with their feedback
   'definition', 'context', 'log', 'state', // automation (migration 127): read and written by db/repositories/AutomationRepository.ts
@@ -212,7 +213,7 @@ const ALLOWED_COLUMNS = new Set([
   // Migration 107 (users).
   // admin_logs (111) and audit_logs (114): written by db/repositories/sealedAudit.ts only.
   'seal', 'sealKey',
-  'worldAppearance', 'savedLook',
+  'worldAppearance', 'savedLook', 'savedSpaces',
   // Migration 123 (users): the age policy.
   'adultOn', 'ageAssurance', 'ageDeclaredAt',
 

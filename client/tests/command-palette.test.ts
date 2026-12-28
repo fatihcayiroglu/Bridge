@@ -876,6 +876,40 @@ describe('command palette (CommandPalettePanel)', () => {
   });
 });
 
+describe('command palette and Bridge Spaces (D10-16)', () => {
+  it('offers every other space to switch to, and leaving the one that is on', () => {
+    const activate = vi.fn();
+    const leave = vi.fn();
+    let active: string | null = 'sp_a';
+    BridgeRegistry.register('spaces:store', (() => ({ spaces: [{ id: 'sp_a', name: 'Work' }, { id: 'sp_b', name: 'Games' }], activeId: active })) as AnyFn);
+    BridgeRegistry.register('spaces:activate', activate as AnyFn);
+    BridgeRegistry.register('spaces:leave', leave as AnyFn);
+    try {
+      openAndSearch('Games');
+      const labels = items().map((i) => i.textContent ?? '');
+      expect(labels.some((l) => /Alana geç: Games/.test(l))).toBe(true);
+      (items().find((i) => /Alana geç: Games/.test(i.textContent ?? '')) as HTMLElement).click();
+      expect(activate).toHaveBeenCalledWith('sp_b');
+      openAndSearch('Work');
+      expect(items().some((i) => /Alana geç: Work/.test(i.textContent ?? ''))).toBe(false);
+      pressInPanel('Escape');
+      openAndSearch('Alanlardan');
+      (items().find((i) => /Alanlardan çık/.test(i.textContent ?? '')) as HTMLElement).click();
+      expect(leave).toHaveBeenCalled();
+      active = null;
+      openAndSearch('Alanlardan');
+      expect(items().some((i) => /Alanlardan çık/.test(i.textContent ?? ''))).toBe(false);
+      pressInPanel('Escape');
+      BridgeRegistry.unregister('spaces:store');
+      BridgeRegistry.register('spaces:store', (() => null) as AnyFn);
+      openAndSearch('Alan');
+      expect(items().some((i) => /Alana geç/.test(i.textContent ?? ''))).toBe(false);
+    } finally {
+      for (const k of ['spaces:store', 'spaces:activate', 'spaces:leave']) BridgeRegistry.unregister(k);
+    }
+  });
+});
+
 describe('command palette shim (tek örnek garantisi)', () => {
   it('shim tekrar tekrar çağrılsa da TEK panel mount eder', async () => {
     // beforeEach'in mount ettiği örnek bu testte olmamalı: shim kendi örneğini

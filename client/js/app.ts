@@ -161,6 +161,7 @@ import { initI18nDom } from './core/i18n-dom.ts';
 import { initDesktopUpdater } from './core/desktop-updater.ts'; // Desktop: Discord benzeri otomatik güncelleme UI
 import { initDesktopDeepLinks } from './core/desktop-deeplink.ts'; // Desktop: bridge:// bağlantılarını kanonik gezinmeye yönlendirir
 import { initNativePush } from './core/native-push.ts'; // P4: yerel cihaz jetonu uygulamanın kimlikli istemcisiyle kaydedilir
+import { initSpaces } from './core/spaces/space-runtime.ts'; // D10-16: Bridge Spaces
 import { initNativeDeepLinks } from './core/native-deeplink.ts'; // P4: bridge://… ve bildirim dokunuşu → izin denetimli gezinme
 import { bindWebPushToSession } from './core/notifications/web-push-client.ts'; // P4: çıkışta bu tarayıcının Web Push aboneliği biter
 // Sprint 82: Yeni özellik modülleri
@@ -328,6 +329,7 @@ export const bootReady: Promise<void> = errorBoundary.wrap(async () => {
   // önce uygulanır ki kullanıcı yanlış dilde bir kare görmesin.
   initI18nDom();
   BridgeState.initState();
+  initSpaces();             // D10-16: the space left on is put back before the first paint of the shell
   // P7: finish any local-first erasure of a deleted account that a crash or
   // reload interrupted, and drop records a late write landed after it.
   void sweepErasedLocalAccounts();
