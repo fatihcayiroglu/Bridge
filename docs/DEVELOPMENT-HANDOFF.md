@@ -35,6 +35,17 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `electron/`; tests that use a second loopback address fail there and pass in CI.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-28 (cloud): the bundle budget kept at 3,500 KB (owner)
+
+- The owner kept the 3,500 KB total budget (2026-12-28). The build was 93.5 KB over after the texts of the
+  approved features in ten languages. Two changes with no feature removed: written-out scaled font sizes use the
+  `--text-*` tokens (15 KB), and `scripts/css-dedupe.js` keeps one copy of a component rule that esbuild wrote into
+  both `app-*.css` and a chunk's CSS (130 KB of 456 KB). Every page links every component CSS file and the last
+  copy stays, so the cascade is unchanged. Total now about 3,463 KB.
+- `requireVoiceTarget` (renamed) lets `scripts/tenant-isolation-inventory.mjs` see the voice moderation checks.
+- The two iOS simulator jobs failed once on 18c6e7c (database timeouts on the macOS runner, a WebDriver reset) and
+  passed on rerun with no change.
+
 ## Batch of 2026-12-27, late night (cloud): the owner's age policy, parental controls and regions
 
 - **Age policy** (owner, 2026-12-27; `server/lib/ageAssurance.ts`, migration 123): 13 and over, raised by

@@ -1104,3 +1104,22 @@ test('CI PostgreSQL healthchecks use the declared database principal', () => {
     assert.ok(verified > 0, file + ': PostgreSQL readiness is not checked');
   }
 });
+
+test('component CSS copies: a repeated top-level item is kept only where it comes last, and nothing else changes', () => {
+  const { topLevelItems, dedupe } = require('./css-dedupe.js');
+  assert.deepEqual(topLevelItems('a{b:c}@media(x){d{e:"}"}}@charset "u";f{g:h}'), ['a{b:c}', '@media(x){d{e:"}"}}', '@charset "u";', 'f{g:h}']);
+  const app = '@charset "utf-8";.x._a1{color:red}@media(max-width:5px){.x._a1{color:blue}}.y._b2{margin:0}';
+  const chunk = '@charset "utf-8";.x._a1{color:red}.z._c3{padding:0}@media(max-width:5px){.x._a1{color:blue}}';
+  const { sheets, removedBytes } = dedupe([app, chunk]);
+  assert.equal(sheets[0], '@charset "utf-8";.y._b2{margin:0}');
+  assert.equal(sheets[1], chunk);
+  assert.equal(removedBytes, Buffer.byteLength('.x._a1{color:red}@media(max-width:5px){.x._a1{color:blue}}'));
+  // Every distinct item survives exactly once, in the order of its last copy.
+  const all = (list) => list.flatMap(topLevelItems).filter((i) => !/^@charset/.test(i));
+  assert.deepEqual([...new Set(all([app, chunk]))].sort(), all(sheets).sort());
+  // A similar but different rule is not a copy.
+  assert.deepEqual(dedupe(['.x{a:b}', '.x{a:c}']).sheets, ['.x{a:b}', '.x{a:c}']);
+  assert.throws(() => topLevelItems('a{b:c'), /unbalanced/);
+  assert.throws(() => topLevelItems('a{b:"c}'), /unbalanced/);
+  assert.match(fs.readFileSync(path.join(__dirname, 'build.js'), 'utf8'), /cssDedupe\.dedupe\(cssOut\.map/);
+});
