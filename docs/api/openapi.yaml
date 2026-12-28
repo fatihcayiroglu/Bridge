@@ -4762,6 +4762,54 @@ paths:
         '401':
           description: Not signed in
       operationId: delete_account_profile_faces_links
+  /account/profile-faces/creator-listing:
+    get:
+      tags: [Account]
+      summary: Whether the caller is listed as a creator in Discover, and whether they may be
+      responses:
+        '200':
+          description: The listing as it stands
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [listed, listedAt, held, eligible, reason]
+                properties:
+                  listed: { type: boolean }
+                  listedAt: { type: integer, nullable: true }
+                  held: { type: boolean }
+                  eligible: { type: boolean }
+                  reason: { type: string, nullable: true, enum: [NO_CREATOR_FACET, CREATOR_FACET_NOT_PUBLIC, TEEN, HELD, null] }
+        '401': { description: Not signed in }
+        '404': { description: No such account }
+      operationId: get_account_profile_faces_creator_listing
+    put:
+      tags: [Account]
+      summary: Ask to be listed as a creator in Discover, or to be taken out
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [listed], properties: { listed: { type: boolean } } }
+      responses:
+        '200':
+          description: The listing as it now stands
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [listed, listedAt, held, eligible, reason]
+                properties:
+                  listed: { type: boolean }
+                  listedAt: { type: integer, nullable: true }
+                  held: { type: boolean }
+                  eligible: { type: boolean }
+                  reason: { type: string, nullable: true, enum: [NO_CREATOR_FACET, CREATOR_FACET_NOT_PUBLIC, TEEN, HELD, null] }
+        '400': { description: listed is not a boolean }
+        '401': { description: Not signed in }
+        '404': { description: No such account }
+        '409': { description: 'The caller may not be listed: NO_CREATOR_FACET, CREATOR_FACET_NOT_PUBLIC, TEEN or HELD' }
+      operationId: put_account_profile_faces_creator_listing
   /account/profile-faces/preview:
     get:
       tags:
@@ -6246,6 +6294,113 @@ paths:
         403: { description: CSRF check failed }
         429: { description: Search rate limit reached }
       operationId: post_discover_search
+  /discover/events:
+    get:
+      tags: [Discover]
+      summary: Upcoming events of the communities listed in Discover
+      description: >-
+        Only events for the whole community or for a channel that everyone in it may see, in listed communities with
+        members, where the caller is not banned. The next occurrence that is not cancelled, in the next 60 days,
+        soonest first. No place, picture, channel, organiser or attendee is given.
+      parameters:
+      - { in: query, name: limit, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
+      - { in: query, name: category, required: false, schema: { type: string, enum: [gaming, music, art, tech, education, community, anime, science, social, other] } }
+      responses:
+        200:
+          description: The events, soonest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [events]
+                properties:
+                  events:
+                    type: array
+                    maxItems: 100
+                    items:
+                      type: object
+                      required: [id, title, description, startsAt, endsAt, recurring, activity, going, community, member]
+                      properties:
+                        id: { type: string }
+                        title: { type: string }
+                        description: { type: string }
+                        startsAt: { type: string, format: date-time }
+                        endsAt: { type: string, format: date-time, nullable: true }
+                        recurring: { type: boolean }
+                        activity: { type: string, nullable: true }
+                        going: { type: integer, description: How many said they are going or interested }
+                        member: { type: boolean, description: The caller is in the community }
+                        community:
+                          type: object
+                          required: [_id, name, iconUrl, category, memberCount]
+                          properties:
+                            _id: { type: string }
+                            name: { type: string }
+                            iconUrl: { type: string, nullable: true }
+                            category: { type: string }
+                            memberCount: { type: integer }
+        400: { description: limit is not a positive integer }
+        401: { description: Authentication required }
+        429: { description: Search rate limit reached }
+      operationId: get_discover_events
+  /discover/creators:
+    get:
+      tags: [Discover]
+      summary: People listed as creators, newest listing first
+      description: >-
+        Only people who asked to be listed, whose creator facet everyone may see, who are not teens, whose listing
+        staff did not take out, and who neither blocked nor were blocked by the caller. Each card is the creator facet,
+        the name and picture, and up to three communities they own that are listed in Discover.
+      parameters:
+      - { in: query, name: q, required: false, schema: { type: string, maxLength: 80 } }
+      - { in: query, name: limit, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 24 } }
+      - { in: query, name: after, required: false, description: The next cursor of the previous page, schema: { type: string } }
+      responses:
+        200:
+          description: A page of creators and where the next one starts (null at the end)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [creators, next]
+                properties:
+                  next: { type: string, nullable: true }
+                  creators:
+                    type: array
+                    maxItems: 50
+                    items:
+                      type: object
+                      required: [id, username, displayName, avatarUrl, avatarColor, creator, communities, listedAt]
+                      properties:
+                        id: { type: string }
+                        username: { type: string }
+                        displayName: { type: string }
+                        avatarUrl: { type: string, nullable: true }
+                        avatarColor: { type: string, nullable: true }
+                        listedAt: { type: integer }
+                        creator:
+                          type: object
+                          required: [name, headline, bio, links, fields]
+                          properties:
+                            name: { type: string }
+                            headline: { type: string }
+                            bio: { type: string }
+                            links: { type: array, items: { type: object, properties: { label: { type: string }, url: { type: string } } } }
+                            fields: { type: array, items: { type: object, properties: { label: { type: string }, value: { type: string } } } }
+                        communities:
+                          type: array
+                          maxItems: 3
+                          items:
+                            type: object
+                            properties:
+                              _id: { type: string }
+                              name: { type: string }
+                              iconUrl: { type: string, nullable: true }
+                              memberCount: { type: integer }
+        400: { description: limit or cursor is not valid }
+        401: { description: Authentication required }
+        429: { description: Search rate limit reached }
+      operationId: get_discover_creators
   /discover/featured:
     get:
       tags:
@@ -14314,6 +14469,27 @@ paths:
         409:
           description: Rol hâlâ birinde
       operationId: delete_admin_roles_roleId
+  /admin/users/{id}/creator-hold:
+    put:
+      tags: [Admin]
+      summary: Take a creator listing out of Discover, or put it back
+      description: Needs content.remove. The person's own choice to be listed is kept. Each change is in the admin log.
+      security:
+      - bearerAuth: []
+      parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [held], properties: { held: { type: boolean }, reason: { type: string, maxLength: 500 } } }
+      responses:
+        200: { description: '{ held }' }
+        400: { description: 'held is not a boolean, or the reason is too long' }
+        401: { description: Not signed in }
+        403: { description: The caller may not remove content }
+        404: { description: No such account }
+      operationId: put_admin_users_id_creator_hold
   /admin/users/{userId}/roles/{roleId}:
     put:
       tags:

@@ -96,6 +96,8 @@ const PROFILE_FIELDS = [
   'continuity',
   // Migration 134: pages the person showed to be theirs.
   'verifiedLinks',
+  // Migration 138: since when they are listed as a creator in Discover, and whether staff took the listing out.
+  'creatorListedAt', 'creatorHeldAt',
 ] as const;
 
 type PollRow = Record<string, unknown> & { _id: string; options?: unknown };

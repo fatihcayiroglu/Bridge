@@ -10,6 +10,9 @@
  *   get: { tags: [Account], summary: "The caller's verified links, their code and the address of their profile", responses: { '200': { description: Links, code and profile address } } }
  *   post: { tags: [Account], summary: Verify a page that links back with rel=me or carries the code, responses: { '200': { description: The verified links }, '400': { description: Not an address }, '409': { description: Five already }, '422': { description: The page could not be read or does not vouch for the caller } } }
  *   delete: { tags: [Account], summary: Remove a verified link, responses: { '200': { description: The verified links } } }
+ * /account/profile-faces/creator-listing:
+ *   get: { tags: [Account], summary: Whether the caller is listed as a creator in Discover and whether they may be, responses: { '200': { description: '{ listed, listedAt, held, eligible, reason }' } } }
+ *   put: { tags: [Account], summary: Ask to be listed as a creator in Discover, or to be taken out, responses: { '200': { description: The listing as it now stands }, '400': { description: listed is not a boolean }, '409': { description: 'The caller may not be listed: NO_CREATOR_FACET, CREATOR_FACET_NOT_PUBLIC, TEEN or HELD' } } }
  * /account/profile-faces/preview:
  *   get: { tags: [Account], summary: The profile as one audience sees it, responses: { '200': { description: What that audience sees }, '400': { description: Not an audience }, '404': { description: Not a member of that community } } }
  */
@@ -21,6 +24,8 @@
 //   PUT  /api/account/profile-faces/audience   who may see the bio, website, location and pronouns
 //   GET  /api/account/profile-faces/preview    the profile as a stranger, someone of a shared community or a friend
 //                                              sees it, in a community of the caller's or outside one
+//   GET  /api/account/profile-faces/creator-listing   whether they are found as a creator in Discover (D10-14-03)
+//   PUT  /api/account/profile-faces/creator-listing   ask to be, or no longer be; only a public creator facet may be
 //   PUT  /api/servers/:serverId/members/me/facet   the facet put forward in a community (mounted in serverMemberProfile)
 
 import express from 'express';
@@ -35,6 +40,8 @@ import {
   type Relation,
 } from '../lib/profileFacets';
 import logger from '../lib/logger';
+import { CreatorDiscovery } from '../db/repositories/CreatorDiscoveryRepository';
+import { mayBeListed } from '../lib/creatorDiscovery';
 import {
   LinkVerificationError, VERIFIED_MAX, normalizeLink, profileUrl, storedLinks, verificationCode, verifyLink,
 } from '../lib/linkVerification';
@@ -143,6 +150,44 @@ router.delete('/links', authMiddleware, limits.write(), async (req: Request, res
   const next = (await linksOf(id)).filter((l) => l.url !== url);
   await Users.update(id, { verifiedLinks: next.length ? next : null });
   res.json({ links: next });
+});
+
+// ── Creator listing (D10-14-03, lib/creatorDiscovery.ts) ─────────────────────
+async function listingOf(userId: string) {
+  const row = await CreatorDiscovery.state(userId);
+  if (!row) return null;
+  const may = mayBeListed(row);
+  return {
+    listed: row.listedAt !== null,
+    listedAt: row.listedAt,
+    held: row.heldAt !== null,
+    // Listed but not shown: the reason is what the person can change (or that staff took it out).
+    eligible: may.ok,
+    reason: may.ok ? null : may.why,
+  };
+}
+
+router.get('/creator-listing', authMiddleware, limits.api(), async (req: Request, res: Response) => {
+  const state = await listingOf(castAuthed(req).user.id);
+  if (!state) return res.status(404).json({ error: 'User not found' });
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.json(state);
+});
+
+router.put('/creator-listing', authMiddleware, limits.write(), async (req: Request, res: Response) => {
+  const userId = castAuthed(req).user.id;
+  const listed = (req.body as { listed?: unknown } | undefined)?.listed;
+  if (typeof listed !== 'boolean') return res.status(400).json({ error: 'listed must be a boolean' });
+  if (!listed) {
+    await CreatorDiscovery.unlist(userId);
+  } else {
+    const row = await CreatorDiscovery.state(userId);
+    if (!row) return res.status(404).json({ error: 'User not found' });
+    const may = mayBeListed(row);
+    if (!may.ok) return res.status(409).json({ error: may.why, code: may.why });
+    if (!await CreatorDiscovery.list(userId)) return res.status(409).json({ error: 'HELD', code: 'HELD' });
+  }
+  res.json(await listingOf(userId));
 });
 
 export default router;

@@ -23,6 +23,9 @@ export const DELIBERATELY_UNREACHABLE: Record<string, string> = {
   maintenance: 'incidents (migration 137), SQL only in IncidentsRepository',
   updates: 'incidents (migration 137), SQL only in IncidentsRepository',
   postmortem: 'incidents (migration 137), SQL only in IncidentsRepository',
+  // users (migration 138): creator discovery, read and written only by CreatorDiscoveryRepository, in SQL.
+  creatorListedAt: 'users (migration 138), SQL only in CreatorDiscoveryRepository',
+  creatorHeldAt: 'users (migration 138), SQL only in CreatorDiscoveryRepository',
   reserved: '091 upload_release_keys: deletion fence, dedicated parameterized SQL and database triggers only; no generic PgCollection writes (lib/uploadReleaseFence.ts)',
   // P7 D2 migration 089: never written through the generic PgCollection.
   enqueuedAt: '089 channel_object_release_outbox: the expiry worker\'s own queue, raw parameterized SQL only (lib/channelExpiryWorker.ts)',

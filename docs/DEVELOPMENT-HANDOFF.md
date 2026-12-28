@@ -44,6 +44,24 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `electron/`; tests that use a second loopback address fail there and pass in CI.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-28, evening (cloud, the Duet that took over): status page, incidents, event and creator discovery
+
+- **Status and incidents** (D10-39-01, -06…-09, migration 137, `server/lib/incidents.ts`, `server/routes/status.ts`):
+  `GET /api/status` gives four parts (messaging, voice and video, files and media, signing in) in one of four states, from
+  the node's own checks and from open incidents; `/api/status/incidents.atom` is the feed. Staff with `incidents.manage`
+  open an incident in Admin > Incidents, update it by stage and write its postmortem. People who ask in Settings >
+  Notifications get a notice at the top of the app. `scripts/status-page/build.mjs` builds a static page apart from the
+  service (`docs/STATUS-PAGE.md`; where it is hosted is the operator's).
+- **Event discovery** (D10-14-02, `GET /api/discover/events`, `server/lib/eventDiscovery.ts`): the next occurrences in 60 days
+  of events in listed communities with members, where the viewer is not banned, only for the whole community or for a
+  channel everyone may see; never the place, picture, channel, organiser or attendees. Discover > Events.
+- **Creator discovery** (D10-14-03, migration 138, `server/lib/creatorDiscovery.ts`): nobody is listed until they turn it on
+  (Settings > profile faces); only the creator facet while everyone may see it, never a teen, never across a block; staff
+  with `content.remove` take a listing out (`PUT /api/admin/users/:id/creator-hold`, in the admin log). Discover > Creators.
+- **Defects found and fixed**: erasing an account failed when a column with a foreign key to users was anonymized with the
+  tombstone id (feedback, tournaments, workflows, Labs switches): such a column now becomes NULL. The media pool never
+  exported `getWorkerStats`, so a node with `REQUIRE_SFU` was never ready. Staff announcements were never shown in the web app.
+
 ## Batch of 2026-12-28, afternoon (cloud): continuity, profiles, Watch Together, Builder, Connect, Media, accessibility
 
 - **Continuity** (D10-17, migration 133): carry a conversation, a message, a link, a call, a game or clipboard text to

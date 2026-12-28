@@ -1469,6 +1469,10 @@ const EXTRA_TABLES: string[] = [
   "userId" TEXT PRIMARY KEY REFERENCES users(_id) ON DELETE CASCADE,
   "createdAt" BIGINT NOT NULL
 )`,
+  // Migration 138 — creator discovery (D10-14-03): listed on request, held by staff; SQL only (CreatorDiscoveryRepository).
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS "creatorListedAt" BIGINT`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS "creatorHeldAt" BIGINT`,
+  `CREATE INDEX IF NOT EXISTS idx_users_creator_listed ON users("creatorListedAt" DESC) WHERE "creatorListedAt" IS NOT NULL`,
   // Migration 074 — storage format of channel message text (0 legacy sanitized, 1 raw).
   // Mirrored here so a booting instance never writes `contentFormat` into a table without it.
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS "contentFormat" SMALLINT NOT NULL DEFAULT 0`,

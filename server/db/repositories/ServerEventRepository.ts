@@ -45,6 +45,13 @@ export interface EventWithCreatorRow extends EventRow {
   my_invitation?:       EventInvitationStatus | null;
 }
 
+export interface DiscoverableEventRow extends Pick<EventRow,
+  'id' | 'server_id' | 'channel_id' | 'title' | 'description' | 'starts_at' | 'ends_at' | 'status' | 'cover_image'
+  | 'recurrence_freq' | 'recurrence_count' | 'activity'> {
+  next_occurrence_at: Date;
+  rsvp_count: number;
+}
+
 export type EventInvitationStatus = 'pending' | 'accepted' | 'declined';
 type InvitationEvent = Pick<EventRow, 'id' | 'server_id' | 'channel_id'>;
 
@@ -180,6 +187,40 @@ class ServerEventRepository {
     );
 
     return { events: eventsRes.rows, total };
+  }
+
+  /**
+   * D10-14-02: the next occurrences, between `from` and `until`, of events in the given communities (which the route
+   * has already checked are listed in Discover). Cancelled events and cancelled occurrences are left out. The route
+   * then keeps only events that are for the whole community or for a channel everyone in it can see.
+   */
+  async findDiscoverable(serverIds: string[], from: Date, until: Date, limit: number): Promise<DiscoverableEventRow[]> {
+    if (!serverIds.length) return [];
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1000) throw new RangeError('invalid discovery limit');
+    const { rows } = await pool.query<DiscoverableEventRow>(
+      `SELECT * FROM (
+         SELECT e.id, e.server_id, e.channel_id, e.title, e.description, e.starts_at, e.ends_at, e.status,
+                e.cover_image, e.recurrence_freq, e.recurrence_count, e.activity,
+                CASE WHEN e.starts_at >= $2 AND NOT ${skippedSql('0')} THEN e.starts_at
+                     ELSE (SELECT ${occurrenceStartSql('g.n')}
+                             FROM generate_series(1, e.recurrence_count - 1) AS g(n)
+                            WHERE ${occurrenceStartSql('g.n')} >= $2 AND NOT ${skippedSql('g.n')}
+                            ORDER BY g.n LIMIT 1)
+                END AS next_occurrence_at,
+                (SELECT COUNT(*) FROM server_event_rsvp r
+                  WHERE r.event_id = e.id AND r.status IN ('going','interested'))::int AS rsvp_count
+           FROM server_events e
+          WHERE e.server_id = ANY($1::text[])
+            AND e.status <> 'cancelled'
+            AND ${LAST_OCCURRENCE_SQL} >= $2
+            AND e.starts_at <= $3
+       ) d
+       WHERE d.next_occurrence_at IS NOT NULL AND d.next_occurrence_at <= $3
+       ORDER BY d.next_occurrence_at ASC, d.id ASC
+       LIMIT $4`,
+      [serverIds, from, until, limit],
+    );
+    return rows;
   }
 
   /**
