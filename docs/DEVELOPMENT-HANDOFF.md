@@ -35,6 +35,29 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `electron/`; tests that use a second loopback address fail there and pass in CI.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-28, afternoon (cloud): continuity, profiles, Watch Together, Builder, Connect, Media, accessibility
+
+- **Continuity** (D10-17, migration 133): carry a conversation, a message, a link, a call, a game or clipboard text to
+  another of one's own devices; clipboard text only when the person turned it on.
+- **Verified links** (D10-22-11/12, migration 134, `server/lib/linkVerification.ts`): a page shows it is the person's by a
+  `rel="me"` link back or their code; read once through the outbound guard; shown on the profile and to other servers.
+- **Watch Together queue and hand-over** (D10-21-09/12): anyone watching queues (10 each, 50 in all); the host moves,
+  plays next and hands control to another watcher. Desktop client and server.
+- **Builder** (D10-20-01/06): a command bot made from workflow blocks (`here` channel), and forms of a channel
+  (migration 135, `routes/channelForms.ts`, Channel pages > Forms) with results and CSV.
+- **Connect** (D10-19-03/06/07): events from an iCalendar file (`server/lib/icalendarImport.ts`, events panel), channel pages
+  to and from Markdown (`client/js/core/workspace/page-files.ts`), and friends found in a contacts file, read on the device
+  only (`client/js/core/friends/contact-import.ts`). Live links to outside accounts (Google, Microsoft, GitHub and so on)
+  need applications and accounts there: owner.
+- **Media library** (D10-21-04/05/06/08, migration 136): Settings > Media keeps playlists and albums (links only), a
+  playlist can be shared to a channel (Channel pages > Playlists), and a play history of Watch Together is kept only when
+  turned on. `routes/mediaLibrary.ts`, `routes/channelPlaylists.ts`.
+- **Accessibility**: colour-blind palettes (D29-02-06, `client/css/modules/colour-vision.css`, Settings > Appearance), status
+  shapes in the member list, and read aloud on the device (D10-34-11, `client/js/core/messages/read-aloud.ts`).
+- **The iOS live test** (`native-mobile.yml`, SessionTests testAgainstARealServer) fails from b8f36d8 on. Probes of single
+  commits: 6f15948, 936735c and a12e361 pass; b8f36d8 and every later one fail. The test server stops answering about ten
+  minutes into the Xcode build (pool connection timeouts, then no log lines); the same order of steps signs in at once here.
+
 ## Batch of 2026-12-28, midday (cloud): presence, Labs, Workspace and Knowledge (D10-22, D10-24, D10-11, D10-12)
 
 - **Status words, intent and timed status** (D10-22-14/15/16): migration 129, `server/lib/presenceIntent.ts`,
