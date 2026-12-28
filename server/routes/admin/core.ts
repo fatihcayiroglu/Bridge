@@ -196,17 +196,24 @@ router.post('/broadcast', authMiddleware, limits.moderation(), requireCapability
   const message = rawMessage.trim();
   if (!message) return res.status(400).json({ error: 'message required' });
   if (message.length > 500) return res.status(400).json({ error: 'message too long (max 500)' });
+  // D10-39-06: info, warning or maintenance, as documented above; anything else is an info notice.
+  const rawType = (req.body as Record<string, unknown>).type;
+  if (rawType !== undefined && rawType !== 'info' && rawType !== 'warning' && rawType !== 'maintenance') {
+    return res.status(400).json({ error: 'type must be info, warning or maintenance' });
+  }
+  const type = (rawType ?? 'info') as 'info' | 'warning' | 'maintenance';
 
   const io = req.app.get('io');
   if (io) {
     const sender = await Users.findById(_u.id);
     io.emit('system_announcement', {
       message,
+      type,
       from:    sender?.displayName || sender?.username || 'admin',
       ts:      Date.now(),
     });
   }
-  await logAction(_u.id, 'broadcast', null, { message });
+  await logAction(_u.id, 'broadcast', null, { message, type });
   res.json({ ok: true });
 });
 

@@ -122,6 +122,9 @@ const allowedDynamic = [
   /^THEME_LABEL_KEYS\[theme\]$/,
   /^THEME_LABEL_KEYS\[nextTheme\(theme\)\]$/,
   /^THEME_LABEL_KEYS\[id\]$/,
+  /^STATUS_STAGE_KEYS\[stage\] \?\? 'sts_stage_investigating'$/,
+  /^STATUS_SEVERITY_KEYS\[severity\] \?\? 'ainc_minor'$/,
+  /^STATUS_PART_KEYS\[part\] \?\? 'sts_part_messaging'$/,
 ];
 
 let tCalls = 0, literalCalls = 0, dynamicCalls = 0;
@@ -144,7 +147,7 @@ for (const file of walk(path.join(CLIENT, 'js'))) {
   }
 
   // Bounded map catalogs whose values are passed to t(...) dynamically.
-  for (const mapName of ['THEME_LABEL_KEYS']) {
+  for (const mapName of ['THEME_LABEL_KEYS', 'STATUS_STAGE_KEYS', 'STATUS_SEVERITY_KEYS', 'STATUS_PART_KEYS']) {
     const map = src.match(new RegExp(`(?:const|export\\s+const)\\s+${mapName}[^=]*=\\s*\\{([\\s\\S]*?)\\n\\};`));
     if (map) {
       for (const km of map[1].matchAll(/:\s*(['"])([A-Za-z0-9_.:-]+)\1/g)) assertKey(km[2], file, (map.index ?? 0) + km.index, `${mapName}-catalog`);

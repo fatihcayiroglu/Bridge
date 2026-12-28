@@ -5455,6 +5455,131 @@ paths:
         '404':
           description: Nothing to roll back
       operationId: post_admin_labs_id_rollback
+  /status:
+    get:
+      tags:
+      - Health
+      summary: The state of each part of the service and the incidents of the last 30 days
+      description: For anybody, no account. One of operational, degraded, outage or maintenance per part (messaging, voice, media, sign-in), from this node's own checks at most every 15 s and from open incidents. No figure, host, address or error text.
+      security: []
+      responses:
+        '200':
+          description: Overall state, parts, incidents and whether the incidents could be read
+      operationId: get_status
+  /status/incidents.atom:
+    get:
+      tags:
+      - Health
+      summary: The incidents as an Atom feed
+      security: []
+      responses:
+        '200':
+          description: Atom feed, newest change first
+        '503':
+          description: Incidents cannot be read now
+      operationId: get_status_incidents_atom
+  /status/subscription:
+    get:
+      tags:
+      - Account
+      summary: Whether the caller is told of incidents in the app
+      responses:
+        '200':
+          description: The setting
+        '401':
+          description: Not signed in
+      operationId: get_status_subscription
+    put:
+      tags:
+      - Account
+      summary: Be told of incidents in the app
+      responses:
+        '200':
+          description: The setting
+        '401':
+          description: Not signed in
+      operationId: put_status_subscription
+    delete:
+      tags:
+      - Account
+      summary: Stop being told of incidents
+      responses:
+        '200':
+          description: The setting
+        '401':
+          description: Not signed in
+      operationId: delete_status_subscription
+  /admin/incidents:
+    get:
+      tags:
+      - Admin
+      summary: All incidents for staff, newest first
+      description: Needs infrastructure.read. `before` pages back by the time an incident started.
+      responses:
+        '200':
+          description: Incidents
+        '403':
+          description: Admin only
+      operationId: get_admin_incidents
+    post:
+      tags:
+      - Admin
+      summary: Open an incident
+      description: Needs incidents.manage. Title, severity (minor, major, critical), parts, the first words and optionally a stage and whether it is planned maintenance. Logged; subscribers hear of it by status:incident.
+      responses:
+        '201':
+          description: The incident
+        '400':
+          description: A part that cannot be
+        '403':
+          description: Admin only
+      operationId: post_admin_incidents
+  /admin/incidents/{id}/updates:
+    post:
+      tags:
+      - Admin
+      summary: Add an update; the stage resolved closes the incident
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The incident
+        '400':
+          description: A stage and a text of up to 2000 characters
+        '403':
+          description: Admin only
+        '404':
+          description: Not found
+        '409':
+          description: Resolved, or too many updates
+      operationId: post_admin_incidents_id_updates
+  /admin/incidents/{id}/postmortem:
+    put:
+      tags:
+      - Admin
+      summary: Write the postmortem of a resolved incident, or take it away with null
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The incident
+        '400':
+          description: A text of up to 20000 characters, or null
+        '403':
+          description: Admin only
+        '404':
+          description: Not found
+        '409':
+          description: Only a resolved incident has a postmortem
+      operationId: put_admin_incidents_id_postmortem
   /account/deletion-preflight:
     get:
       tags:

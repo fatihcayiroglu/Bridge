@@ -42,6 +42,24 @@ export async function tableColumns(p: Queryable, table: string): Promise<Set<str
   return new Set(rows.map(r => r.column_name));
 }
 
+/**
+ * Columns that point at `users` through a foreign key. Such a column cannot take the tombstone id (there is no user
+ * row of that name), so anonymizing it writes NULL, which its ON DELETE SET NULL already allows. Writing the
+ * tombstone there made the whole erasure fail: anyone who had sent feedback, opened a tournament or a workflow, or
+ * flipped a Labs switch could not delete their account.
+ */
+export async function userForeignKeyColumns(p: Queryable): Promise<Set<string>> {
+  const { rows } = await p.query<{ t: string; c: string }>(
+    `SELECT cl.relname AS t, a.attname AS c
+       FROM pg_constraint k
+       JOIN pg_class cl ON cl.oid = k.conrelid
+       JOIN pg_namespace n ON n.oid = cl.relnamespace AND n.nspname = 'public'
+       JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY(k.conkey)
+      WHERE k.contype = 'f' AND k.confrelid = 'public.users'::regclass`,
+  );
+  return new Set((rows ?? []).map((r) => `${r.t}.${r.c}`));
+}
+
 export interface OwnershipBlocker { kind: string; id: string; name?: string; memberCount: number }
 
 /** Silmeyi engelleyen sahiplikler — sessiz devir YERİNE açık engel. */
@@ -111,6 +129,7 @@ export async function eraseAccountData(
   p: Queryable, transaction: TransactionRunner, userId: string, options: ErasureOptions = {},
 ): Promise<ErasureResult> {
   const present = await existingTables(p);
+  const pointsAtUsers = present.has('users') ? await userForeignKeyColumns(p) : new Set<string>();
   const applied: ErasureResult['applied'] = [];
   let plan: ErasurePlan = { assetUrls: [], channelIds: [], repliesScrubbed: 0 };
 
@@ -160,7 +179,7 @@ export async function eraseAccountData(
           const snapshot = snapshotAssignments(rule.table, col, cols, 3);
           const r = await client.query(
             `UPDATE "${rule.table}" SET "${col}" = $2${snapshot.sql} WHERE "${col}" = $1`,
-            [userId, TOMBSTONE_USER_ID, ...snapshot.params]);
+            [userId, pointsAtUsers.has(`${rule.table}.${col}`) ? null : TOMBSTONE_USER_ID, ...snapshot.params]);
           applied.push({ table: rule.table, disposition: 'ANONYMIZE', rows: r.rowCount ?? 0 });
         }
       }

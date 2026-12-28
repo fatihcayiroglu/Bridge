@@ -10,6 +10,7 @@ import { rolesRouter } from './roles';
 import { adminMarketplaceRouter } from './marketplace';
 import federationKeysRouter from './federation-keys';
 import { adminLabsRouter } from '../labs';
+import { adminIncidentsRouter } from '../status';
 
 const router = express.Router();
 
@@ -21,6 +22,7 @@ router.use('/', rolesRouter);
 router.use('/', adminReactionRolesRouter);
 router.use('/', adminMarketplaceRouter);
 router.use('/', adminLabsRouter);
+router.use('/', adminIncidentsRouter);
 
 export default router;
 export { checkFederationACL };

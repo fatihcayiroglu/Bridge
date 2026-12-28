@@ -364,7 +364,19 @@ describe('Admin core strict contracts and destructive lifecycle', () => {
     const local = express(); local.use(express.json()); local.set('io', io); local.use('/api/admin', router);
     const res = await request(local).post('/api/admin/broadcast').set('Authorization', `Bearer ${token(ADMIN_ID)}`).send({ message: '  hello  ' });
     expect(res.status).toBe(200);
-    expect(io.emit).toHaveBeenCalledWith('system_announcement', expect.objectContaining({ message: 'hello' }));
+    expect(io.emit).toHaveBeenCalledWith('system_announcement', expect.objectContaining({ message: 'hello', type: 'info' }));
+  });
+
+  it('broadcast carries a maintenance or warning type and refuses any other (D10-39-06)', async () => {
+    const io = { emit: jest.fn() };
+    const local = express(); local.use(express.json()); local.set('io', io); local.use('/api/admin', router);
+    const as = (body: object) => request(local).post('/api/admin/broadcast').set('Authorization', `Bearer ${token(ADMIN_ID)}`).send(body);
+    expect((await as({ message: 'Down at 02:00', type: 'maintenance' })).status).toBe(200);
+    expect(io.emit).toHaveBeenLastCalledWith('system_announcement', expect.objectContaining({ message: 'Down at 02:00', type: 'maintenance' }));
+    expect((await as({ message: 'Careful', type: 'warning' })).status).toBe(200);
+    expect(io.emit).toHaveBeenLastCalledWith('system_announcement', expect.objectContaining({ type: 'warning' }));
+    expect((await as({ message: 'x', type: 'urgent' })).status).toBe(400);
+    expect(io.emit).toHaveBeenCalledTimes(2);
   });
 
   it('deletes a server graph through the canonical admin endpoint', async () => {
@@ -485,7 +497,7 @@ describe('admin core remaining fallback branches', () => {
       .send({ message: '  no socket  ' });
     expect(res.status).toBe(200);
     const logs = await mockDb.adminLogs.find({ action: 'broadcast' });
-    expect(logs.some((l) => l.detail === JSON.stringify({ message: 'no socket' }))).toBe(true);
+    expect(logs.some((l) => l.detail === JSON.stringify({ message: 'no socket', type: 'info' }))).toBe(true);
   });
 
   it('broadcast falls back from displayName to username and then admin label', async () => {

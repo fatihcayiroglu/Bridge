@@ -16,6 +16,13 @@ export const DELIBERATELY_UNREACHABLE: Record<string, string> = {
   history: 'media_settings (migration 136), SQL only in MediaLibraryRepository',
   ref: 'media_history (migration 136), SQL only in MediaLibraryRepository',
   at: 'media_history (migration 136), SQL only in MediaLibraryRepository',
+  // incidents (migration 137): read and written only by IncidentsRepository, in SQL.
+  severity: 'incidents (migration 137), SQL only in IncidentsRepository',
+  stage: 'incidents (migration 137), SQL only in IncidentsRepository',
+  parts: 'incidents (migration 137), SQL only in IncidentsRepository',
+  maintenance: 'incidents (migration 137), SQL only in IncidentsRepository',
+  updates: 'incidents (migration 137), SQL only in IncidentsRepository',
+  postmortem: 'incidents (migration 137), SQL only in IncidentsRepository',
   reserved: '091 upload_release_keys: deletion fence, dedicated parameterized SQL and database triggers only; no generic PgCollection writes (lib/uploadReleaseFence.ts)',
   // P7 D2 migration 089: never written through the generic PgCollection.
   enqueuedAt: '089 channel_object_release_outbox: the expiry worker\'s own queue, raw parameterized SQL only (lib/channelExpiryWorker.ts)',

@@ -338,6 +338,8 @@ export const bootReady: Promise<void> = errorBoundary.wrap(async () => {
     void import('./core/labs/labs-client.ts').then((m) => m.initLabs()).catch((err) => log.warn('Labs could not start', err));
     void import('./core/spaces/space-runtime.ts').then((m) => m.initSpaces()).catch((err) => log.warn('Spaces could not start', err));
     void import('./core/wellbeing/wellbeing-runtime.ts').then((m) => m.initWellbeing()).catch((err) => log.warn('Wellbeing could not start', err));
+    // D10-39-06/08: staff announcements and news of incidents at the top of the app.
+    void import('./core/status/system-notices.ts').then((m) => m.startSystemNotices()).catch((err) => log.warn('Notices could not start', err));
   });
   // P7: finish any local-first erasure of a deleted account that a crash or
   // reload interrupted, and drop records a late write landed after it.

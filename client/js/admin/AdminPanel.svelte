@@ -18,6 +18,7 @@
   import AdminRoles from './AdminRoles.svelte';
   import AdminFeedback from './AdminFeedback.svelte';
   import AdminLabs from './AdminLabs.svelte';
+  import AdminIncidents from './AdminIncidents.svelte';
   import { refusalText } from './role-names.ts';
   import LogReportView from '../core/LogReportView.svelte';
   import type { LogReport } from '../core/log-report.ts';
@@ -28,7 +29,7 @@
   const API = getAPI();
 
   // ── State ──────────────────────────────────────────────────────
-  type Tab = 'stats' | 'users' | 'servers' | 'roles' | 'ip-bans' | 'logs' | 'broadcast' | 'reaction-roles' | 'marketplace' | 'feedback' | 'labs';
+  type Tab = 'stats' | 'users' | 'servers' | 'roles' | 'ip-bans' | 'logs' | 'broadcast' | 'reaction-roles' | 'marketplace' | 'feedback' | 'labs' | 'incidents';
 
   // What the person may do (GET /api/admin/me). The server refuses the rest; the panel only leaves it out.
   let me = $state<{ owner: boolean; capabilities: string[] }>({ owner: false, capabilities: [] });
@@ -107,6 +108,7 @@
 
   // Broadcast
   let broadcastMsg = $state('');
+  let broadcastType = $state<'info' | 'warning' | 'maintenance'>('info');
 
   // ── Tab meta ──────────────────────────────────────────────────
   const TABS: { id: Tab; icon: string; label: string; needs: string }[] = $derived.by(() => [
@@ -121,6 +123,7 @@
     { id: 'marketplace' as const,    icon: '🛒', label: t('mkt_title'),                         needs: 'marketplace.moderate' },
     { id: 'feedback' as const,       icon: '💬', label: t('adm_feedback_tab', 'Feedback'),      needs: 'feedback.read' },
     { id: 'labs' as const,           icon: '🧪', label: t('lab_title', 'Labs'),                 needs: 'infrastructure.read' },
+    { id: 'incidents' as const,      icon: '🚦', label: t('ainc_tab', 'Olaylar'),               needs: 'infrastructure.read' },
   ].filter((tab) => may(tab.needs)));
 
   // ── Utils ─────────────────────────────────────────────────────
@@ -389,9 +392,9 @@
       if (!broadcastMsg.trim()) return toast(t('adm_msg_empty', 'Mesaj boş olamaz'), 'error');
       const r = await adminFetch(epoch, `${API}/api/admin/broadcast`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: broadcastMsg.trim() }),
+        body: JSON.stringify({ message: broadcastMsg.trim(), type: broadcastType }),
       });
-      if (r.ok) { toast(t('adm_announced', '📢 Duyuru gönderildi'), 'success'); broadcastMsg = ''; }
+      if (r.ok) { toast(t('adm_announced', '📢 Duyuru gönderildi'), 'success'); broadcastMsg = ''; broadcastType = 'info'; }
       else toast(t('thr_send_failed', 'Gönderilemedi'), 'error');
     }, epoch);
   }
@@ -814,9 +817,17 @@
             rows="5"
             aria-label={t('attr_duyuru_metni_de48e9d', "Duyuru metni")}
           ></textarea>
-          <div style="display:flex;gap:10px;margin-top:14px;align-items:center">
+          <div style="display:flex;gap:10px;margin-top:14px;align-items:center;flex-wrap:wrap">
+            <label class="muted" style="font-size:12px;display:flex;gap:6px;align-items:center">
+              {t('adm_broadcast_type', 'Tür')}
+              <select bind:value={broadcastType} data-testid="broadcast-type">
+                <option value="info">{t('sts_announce_info')}</option>
+                <option value="warning">{t('sts_announce_warning')}</option>
+                <option value="maintenance">{t('sts_announce_maintenance')}</option>
+              </select>
+            </label>
             <button class="btn-primary" onclick={sendBroadcast}>{t('adm_send', '📢 Gönder')}</button>
-            <span class="muted" style="font-size:12px">{broadcastMsg.length} karakter</span>
+            <span class="muted" style="font-size:12px">{t('adm_char_count', '{count} karakter', { count: broadcastMsg.length })}</span>
           </div>
         </div>
 
@@ -828,6 +839,11 @@
       {:else if activeTab === 'labs'}
         <h2 class="section-title">🧪 {t('lab_title', 'Labs')}</h2>
         <AdminLabs request={rolesRequest} canManage={may('labs.manage')} notify={toast}
+          guard={(run) => handled(t('adm_op_failed', 'İşlem başarısız'), run, rolesEpoch)} />
+
+      {:else if activeTab === 'incidents'}
+        <h2 class="section-title">🚦 {t('ainc_tab', 'Olaylar')}</h2>
+        <AdminIncidents request={rolesRequest} canManage={may('incidents.manage')} notify={toast}
           guard={(run) => handled(t('adm_op_failed', 'İşlem başarısız'), run, rolesEpoch)} />
 
       {:else if activeTab === 'feedback'}
