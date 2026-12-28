@@ -113,6 +113,22 @@ async function removeFriend(answer: 'confirm' | 'cancel' = 'confirm'): Promise<v
 }
 
 describe('MemberProfilePopover deep behavior', () => {
+  it('shows the faces this viewer may see, and says when the name is the one of this community', async () => {
+    installApi(async (url) => url.includes('/api/users/')
+      ? response({ ...PROFILE, facets: [{ kind: 'gaming', name: 'adagames', headline: '', bio: '', links: [], fields: [{ label: 'Plays', value: 'chess' }], audience: 'everyone' }] })
+      : url.endsWith('/api/friends') ? response([]) : response([]));
+    open();
+    await waitForProfile();
+    expect(host.querySelector('[data-kind="gaming"]')?.textContent).toContain('chess');
+    BridgeRegistry.call('closeMemberProfile');
+    installApi(async (url) => url.includes('/api/users/')
+      ? response({ ...PROFILE, displayName: 'Fox', pseudonym: true, facets: [{ kind: 'pseudonym', name: 'Fox', headline: '', bio: '', links: [], fields: [], audience: 'nobody' }] })
+      : response([]));
+    open();
+    await waitForProfile('Fox');
+    expect(host.textContent).toContain('Bu toplulukta kullandığı ad');
+  });
+
   it('renders canonical optional fields, a safe relative avatar, presence, and encoded endpoint ids', async () => {
     open();
     await waitForProfile();
@@ -127,7 +143,8 @@ describe('MemberProfilePopover deep behavior', () => {
     expect(host.querySelector('.mp-bio')?.textContent).toBe('Analytical engine programmer');
 
     const urls = apiFetch.mock.calls.map(([url]) => url);
-    expect(urls).toContain(`${location.origin}/api/users/user%2Fa`);
+    // In a community the card asks for the face put forward there (D10-22-05…08).
+    expect(urls).toContain(`${location.origin}/api/users/user%2Fa?server=server%2Fa`);
     expect(urls).toContain(`${location.origin}/api/servers/server%2Fa/members/user%2Fa/roles`);
   });
 
@@ -552,7 +569,7 @@ describe('MemberProfilePopover deep behavior', () => {
     let friendCalls = 0;
     installApi(async (url) => {
       if (url.includes('/api/users/')) {
-        const id = decodeURIComponent(url.split('/').pop()!);
+        const id = decodeURIComponent(url.split('?')[0]!.split('/').pop()!);
         return response({ username: id, displayName: `${id} User` });
       }
       if (url.endsWith('/api/friends')) {
@@ -579,7 +596,7 @@ describe('MemberProfilePopover deep behavior', () => {
     installApi(async (url) => {
       if (url.includes('/api/friends/request')) return pendingRequest.promise;
       if (url.includes('/api/users/')) {
-        const id = decodeURIComponent(url.split('/').pop()!);
+        const id = decodeURIComponent(url.split('?')[0]!.split('/').pop()!);
         return response({ username: id, displayName: `${id} User` });
       }
       return response([]);
@@ -614,7 +631,7 @@ describe('MemberProfilePopover deep behavior', () => {
     installApi(async (url, init) => {
       if (init?.method === 'DELETE') return pendingRemoval.promise;
       if (url.includes('/api/users/')) {
-        const id = decodeURIComponent(url.split('/').pop()!);
+        const id = decodeURIComponent(url.split('?')[0]!.split('/').pop()!);
         return response({ username: id, displayName: `${id} User` });
       }
       if (url.endsWith('/api/friends')) return response([{ id: listedFriend }]);

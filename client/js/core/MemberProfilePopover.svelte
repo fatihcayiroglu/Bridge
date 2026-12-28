@@ -38,6 +38,8 @@
   import { focusTrap } from './a11y/focusTrap.ts';
   import { createLogger } from './logger.js';
   import { confirmProductAction } from './product-dialog.ts';
+  import FacetList from './profile/FacetList.svelte';
+  import type { ShownFacet } from './profile/facets.ts';
 
   const log = createLogger('MemberProfilePopover');
 
@@ -47,6 +49,8 @@
     avatarColor?: string; avatarUrl?: string | null;
     status?: string; statusText?: string; statusEmoji?: string; intent?: string;
     bio?: string; pronouns?: string; location?: string;
+    /** D10-22-05…10: the faces this viewer may see, and whether the pseudonym of this community is shown. */
+    facets?: ShownFacet[]; pseudonym?: boolean;
   }
 
   let isVisible = $state(false);
@@ -334,12 +338,22 @@
     return (v || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0] ?? '').join('').toUpperCase() || '?';
   }
 
+  /** The community the card is opened in, if any, for the face put forward there; none when it cannot be told. */
+  function serverQuery(): string {
+    try {
+      const server = BridgeRegistry.has('currentServer') ? BridgeRegistry.call<{ _id?: string } | null>('currentServer') : null;
+      return server?._id ? `?server=${encodeURIComponent(server._id)}` : '';
+    } catch { return ''; }
+  }
+
   async function load(id: string, generation = requestGeneration): Promise<void> {
     loading = true; error = ''; profile = null;
     try {
       const apiFetch = BridgeRegistry.get<(u: string) => Promise<Response>>('apiFetch');
       if (!apiFetch) throw new Error(t("ui_apifetch_yok", "apiFetch yok"));
-      const res = await apiFetch(`${apiBase()}/api/users/${encodeURIComponent(id)}`);
+      // In a community, its members see the face the person puts forward there.
+      const where = serverQuery();
+      const res = await apiFetch(`${apiBase()}/api/users/${encodeURIComponent(id)}${where}`);
       if (generation !== requestGeneration) return;
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const nextProfile = await res.json() as Profile;
@@ -439,6 +453,8 @@
       {#if listeningActivity}<p class="mp-status mp-game" data-testid="profile-listening-activity">{t('listening_activity_label', 'Dinliyor')}: {listeningActivity.state}{#if listeningActivity.detail}{' · '}{listeningActivity.detail}{/if}</p>{/if}
       {#if profile.pronouns}<p class="mp-meta">{profile.pronouns}</p>{/if}
       {#if profile.bio}<p class="mp-bio">{profile.bio}</p>{/if}
+      {#if profile.pseudonym}<p class="mp-meta">{t('pf_card_pseudonym', 'Bu toplulukta kullandığı ad')}</p>{/if}
+      {#if profile.facets?.length}<div class="mp-facets"><FacetList facets={profile.facets} /></div>{/if}
 
       {#if roles.length}
         <div class="mp-roles" role="group" aria-label={t('attr_sunucu_rolleri_fb7c7bc', "Sunucu rolleri")}>
@@ -531,6 +547,7 @@
   .mp-handle, .mp-meta { color: var(--text-muted); font-size: var(--type-caption); }
   .mp-intent { margin: 2px 0 0; font-size: var(--text-sm); color: var(--brand); }
   .mp-status { margin: 0; font-size: var(--type-body-sm); color: var(--text-2); }
+  .mp-facets { display: grid; gap: 6px; }
   .mp-bio { margin: 0; font-size: var(--type-body-sm); color: var(--text-2); white-space: pre-wrap; word-break: break-word; }
   .mp-state { margin: 0; color: var(--text-muted); font-size: var(--type-body-sm); }
   .mp-error { color: var(--danger); }

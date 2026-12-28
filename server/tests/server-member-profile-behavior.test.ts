@@ -26,6 +26,7 @@ jest.mock('../middleware/rateLimit', () => ({
   limits: {
     messages: () => (_req: any, _res: any, next: any) => next(),
     upload: () => (_req: any, _res: any, next: any) => next(),
+    write: () => (_req: any, _res: any, next: any) => next(),
   },
 }));
 jest.mock('../db/repositories', () => ({

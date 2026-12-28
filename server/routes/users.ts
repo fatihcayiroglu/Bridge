@@ -8,6 +8,8 @@ import { Users, Members, Servers } from '../db/repositories';
 import { authMiddleware} from '../middleware/auth';
 import { isUserOnline } from '../lib/presenceCache';
 import { sanitizeUser, normalizePresenceVisibility, appearsOffline } from '../lib/userUtils';
+import { facetKindOf, shownTo } from '../lib/profileFacets';
+import { relationOf } from '../lib/profileRelation';
 
 // GET /api/users/:userId — public profile
 /**
@@ -31,8 +33,18 @@ router.get('/:userId', authMiddleware, async (req, res) => {
   const user = await Users.findById(String(req.params.userId ?? ''));
   if (!user) return res.status(404).json({ error: 'User not found' });
 
-  const profile = sanitizeUser(user);
   const viewerId = castAuthed(req).user.id;
+  // D10-22-05…10: what this viewer may see, and in a community the face the person puts forward there. The face of a
+  // community is shown only to someone who is in it too.
+  const relation = await relationOf(viewerId, user._id);
+  const serverId = typeof req.query.server === 'string' ? req.query.server : '';
+  let chosen = null;
+  if (serverId) {
+    const [theirs, mine] = await Promise.all([Members.findOne(user._id, serverId), Members.findOne(viewerId, serverId)]);
+    if (theirs && mine) chosen = facetKindOf((theirs.serverProfile as { facet?: unknown } | undefined)?.facet);
+  }
+  const shown = shownTo(sanitizeUser({ ...user, profileAudience: null }), user, relation, chosen);
+  const profile = Object.assign(shown.profile, { facets: shown.facets, pseudonym: shown.pseudonym });
   const hidden = normalizePresenceVisibility(user.presenceVisibility) === 'hidden' && viewerId !== user._id;
 
   // Presence visibility applies to every public profile surface, not only the

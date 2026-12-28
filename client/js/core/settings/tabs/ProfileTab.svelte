@@ -9,6 +9,7 @@
   import { DISPLAY_NAME_MAX, cleanDisplayName, displayNameProblem } from '../../display-name.ts';
   import { watchUnsaved } from '../unsaved.ts';
   import StatusWordsPart from './StatusWordsPart.svelte';
+  import FacetsPart from './FacetsPart.svelte';
 
   type PresenceStatus = 'online' | 'idle' | 'dnd' | 'offline';
   type PresenceAck = { ok: boolean; status?: PresenceStatus; code?: string };
@@ -222,6 +223,7 @@
     <p class="presence-said" role="status">{presenceSaid}</p>
   </div>
   <StatusWordsPart />
+  <FacetsPart />
 </section>
 
 <style>

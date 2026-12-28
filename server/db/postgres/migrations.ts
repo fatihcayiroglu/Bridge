@@ -1374,6 +1374,9 @@ const EXTRA_TABLES: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_lab_switch_history_changed_by ON lab_switch_history("changedBy")`,
   `CREATE INDEX IF NOT EXISTS idx_lab_switches_updated_by ON lab_switches("updatedBy")`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS labs JSONB`,
+  // Migration 132 — the other faces of a profile and who may see its fields (lib/profileFacets.ts).
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS facets JSONB`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS "profileAudience" JSONB`,
   // Migration 074 — storage format of channel message text (0 legacy sanitized, 1 raw).
   // Mirrored here so a booting instance never writes `contentFormat` into a table without it.
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS "contentFormat" SMALLINT NOT NULL DEFAULT 0`,

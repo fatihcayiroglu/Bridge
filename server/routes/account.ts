@@ -44,6 +44,7 @@ import { readFilteredPersonalData } from '../lib/personalDataFilters';
 import personalDataRequestsRouter from './personalDataRequests';
 import accountLookRouter from './accountLook';
 import accountSpacesRouter from './accountSpaces';
+import accountProfileRouter from './accountProfile';
 import accountAgeRouter from './accountAge';
 import { buildPortableIdentityExport, PortableIdentityValidationError, validatePortableIdentityV1, previewPortableIdentity, validatePortableImportExpectedFields, portableImportProposedFields } from '../lib/portableIdentity';
 import { evaluateStepUp, factorsOf, requiredLevel, requireStepUp } from '../lib/stepUp';
@@ -88,6 +89,8 @@ const PROFILE_FIELDS = [
   'intent', 'statusExpiresAt',
   // Migration 130: the Labs channel and features they chose.
   'labs',
+  // Migration 132: the other faces of the profile and who may see its fields.
+  'facets', 'profileAudience',
 ] as const;
 
 type PollRow = Record<string, unknown> & { _id: string; options?: unknown };
@@ -564,6 +567,7 @@ router.delete('/', authMiddleware, limits.write(), async (req: Request, res: Res
 router.use('/data-requests', personalDataRequestsRouter);
 router.use('/look', accountLookRouter);
 router.use('/spaces', accountSpacesRouter);
+router.use('/profile-faces', accountProfileRouter);
 router.use('/age', accountAgeRouter);
 
 export default router;

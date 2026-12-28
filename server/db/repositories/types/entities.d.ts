@@ -58,6 +58,8 @@ export interface User {
   intent?: string | null;
   statusExpiresAt?: number | null;
   labs?: unknown;
+  facets?: unknown;
+  profileAudience?: unknown;
   status?: UserStatus;
   presenceVisibility?: 'visible' | 'hidden';
   activity?: Record<string, unknown> | string | null;

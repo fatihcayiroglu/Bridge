@@ -11,6 +11,7 @@ const JSONB_COLS = new Set([
   'savedLook', // users (migration 122)
   'savedSpaces', // users (migration 128)
   'labs', // users (migration 130)
+  'facets', 'profileAudience', // users (migration 132)
   'capabilities', // platform_roles (migration 112)
   'diagnostics', // feedback (migration 125): what the person agreed to send with their feedback
   'definition', 'context', 'log', 'state', // automation (migration 127): read and written by db/repositories/AutomationRepository.ts
@@ -219,6 +220,8 @@ const ALLOWED_COLUMNS = new Set([
   'intent', 'statusExpiresAt',
   // Migration 130 (users): what the person chose in Bridge Labs.
   'labs',
+  // Migration 132 (users): the other faces of a profile and who may see its fields.
+  'facets', 'profileAudience',
   // Migration 123 (users): the age policy.
   'adultOn', 'ageAssurance', 'ageDeclaredAt',
 

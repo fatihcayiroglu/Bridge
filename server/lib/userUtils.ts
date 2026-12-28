@@ -2,6 +2,7 @@
 
 import { normalizeIntent } from './presenceIntent';
 import { ageBand, assuranceOf, type AgeAssurance, type AgeBand } from './ageAssurance';
+import { publicOnly } from './profileFacets';
 
 export interface SafeUser {
   _id: string;
@@ -44,7 +45,8 @@ export function sanitizeUser(u: object | null | undefined): SafeUser | null {
   if (!u) return null;
   const row = u as Record<string, unknown>;
   const hidden = normalizePresenceVisibility(row.presenceVisibility) === 'hidden';
-  return {
+  // D10-22-09: in a list of people only what the person shows to everyone; the profile itself asks who is looking.
+  return publicOnly<SafeUser>({
     _id:         asString(row._id),
     id:          asString(row._id),
     username:    asString(row.username),
@@ -64,7 +66,7 @@ export function sanitizeUser(u: object | null | undefined): SafeUser | null {
     bannerUrl:   asNullableString(row.bannerUrl),
     badge:       asOptionalString(row.badge),
     isAdmin:     row.isAdmin ? true : undefined,
-  };
+  }, row.profileAudience);
 }
 
 export type DmPrivacy = 'everyone' | 'friends' | 'none';

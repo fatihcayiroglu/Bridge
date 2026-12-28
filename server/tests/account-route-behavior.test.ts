@@ -26,7 +26,7 @@ jest.mock('../middleware/auth', () => ({
   authMiddleware: (req: any, _res: any, next: () => void) => { req.user = { id: 'me' }; next(); },
   _invalidateTokenCache: (id: string) => invalidateTokenCache(id),
 }));
-jest.mock('../middleware/rateLimit', () => ({ limits: { write: () => (_req: any, _res: any, next: () => void) => next() } }));
+jest.mock('../middleware/rateLimit', () => ({ limits: { write: () => (_req: any, _res: any, next: () => void) => next(), api: () => (_req: any, _res: any, next: () => void) => next() } }));
 const invalidateChannelMessages = jest.fn(async (_channelId: string) => undefined);
 jest.mock('../lib/messageCache', () => ({ invalidateChannelMessages: (id: string) => invalidateChannelMessages(id) }));
 

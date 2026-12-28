@@ -138,7 +138,7 @@ describe('Users Routes', () => {
       try {
         const res = await request(app).get(`/api/users/${userId}/presence`).set('Authorization', `Bearer ${otherToken}`);
         expect(res.status).toBe(200);
-        expect(res.body).toEqual({ userId, online: true, status: 'online', statusText: 'coding', statusEmoji: '💻' });
+        expect(res.body).toEqual({ userId, online: true, status: 'online', statusText: 'coding', statusEmoji: '💻', intent: '' });
       } finally {
         await releaseSocket(userId, 'sock-presence-1');
       }
@@ -150,7 +150,7 @@ describe('Users Routes', () => {
       await trackSocket(userId, 'sock-presence-2', false);
       try {
         const res = await request(app).get(`/api/users/${userId}/presence`).set('Authorization', `Bearer ${otherToken}`);
-        expect(res.body).toEqual({ userId, online: false, status: 'offline', statusText: '', statusEmoji: '' });
+        expect(res.body).toEqual({ userId, online: false, status: 'offline', statusText: '', statusEmoji: '', intent: '' });
 
         const own = await request(app).get(`/api/users/${userId}/presence`).set('Authorization', `Bearer ${userToken}`);
         expect(own.body.statusText).toBe('coding');
@@ -164,7 +164,7 @@ describe('Users Routes', () => {
     it('fails closed for invalid legacy presence visibility values', async () => {
       await db.users.update({ _id: userId }, { $set: { presenceVisibility: 'Hidden-ish' } });
       const res = await request(app).get(`/api/users/${userId}/presence`).set('Authorization', `Bearer ${otherToken}`);
-      expect(res.body).toEqual({ userId, online: false, status: 'offline', statusText: '', statusEmoji: '' });
+      expect(res.body).toEqual({ userId, online: false, status: 'offline', statusText: '', statusEmoji: '', intent: '' });
     });
 
     it('fills empty defaults for a user without status fields', async () => {
@@ -172,7 +172,7 @@ describe('Users Routes', () => {
       await db.users.insert({ _id: bareId, username: 'bare', displayName: 'Bare', tokenVersion: 0, presenceVisibility: 'visible' });
       const res = await request(app).get(`/api/users/${bareId}/presence`).set('Authorization', `Bearer ${userToken}`);
       expect(res.status).toBe(200);
-      expect(res.body).toEqual({ userId: bareId, online: false, status: 'offline', statusText: '', statusEmoji: '' });
+      expect(res.body).toEqual({ userId: bareId, online: false, status: 'offline', statusText: '', statusEmoji: '', intent: '' });
     });
 
     it('404 for an unknown user; 401 without a token', async () => {

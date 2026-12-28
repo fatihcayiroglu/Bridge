@@ -896,6 +896,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "server",
+            "in": "query",
+            "required": false,
+            "description": "A community both are in; its members see the face the person puts forward there (D10-22-05…10).",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7561,6 +7570,141 @@
           }
         },
         "operationId": "delete_account_look"
+      }
+    },
+    "/account/profile-faces": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "The caller's other faces and who may see each field of the main profile",
+        "responses": {
+          "200": {
+            "description": "Facets, audiences of the fields, kinds, audiences and limits"
+          },
+          "401": {
+            "description": "Not signed in"
+          }
+        },
+        "operationId": "get_account_profile_faces"
+      }
+    },
+    "/account/profile-faces/facets": {
+      "put": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Keep all facets at once; a kind left out is removed",
+        "description": "Professional, gaming, creator and pseudonym. A pseudonym needs a name and is shown only in the communities where it is put forward.",
+        "responses": {
+          "200": {
+            "description": "The facets kept"
+          },
+          "400": {
+            "description": "A facet that cannot be, with its field"
+          },
+          "401": {
+            "description": "Not signed in"
+          }
+        },
+        "operationId": "put_account_profile_faces_facets"
+      }
+    },
+    "/account/profile-faces/audience": {
+      "put": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Who may see the bio, website, location and pronouns",
+        "responses": {
+          "200": {
+            "description": "The audiences kept"
+          },
+          "400": {
+            "description": "An audience that cannot be"
+          },
+          "401": {
+            "description": "Not signed in"
+          }
+        },
+        "operationId": "put_account_profile_faces_audience"
+      }
+    },
+    "/account/profile-faces/preview": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "The profile as a stranger, someone of a shared community or a friend sees it",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "as",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "server",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The profile, the facets shown and whether the pseudonym is"
+          },
+          "400": {
+            "description": "Not an audience"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not a member of that community"
+          }
+        },
+        "operationId": "get_account_profile_faces_preview"
+      }
+    },
+    "/servers/{serverId}/members/me/facet": {
+      "put": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "The face put forward in a community, or none",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "serverId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The face kept"
+          },
+          "400": {
+            "description": "Not a kind of face"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not a member"
+          },
+          "409": {
+            "description": "The caller has no such face"
+          }
+        },
+        "operationId": "put_server_member_facet"
       }
     },
     "/account/spaces": {
