@@ -44,6 +44,29 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `electron/`; tests that use a second loopback address fail there and pass in CI.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-28, late (duet): typing together, dashboards, Studio, shortcuts, media budgets
+
+- **Typing together in channel pages** (D10-11-11, D10-12-11, D10-11-01; [ADR-0020](ADR-0020-pages-typed-together.md),
+  migration 140): an RGA in runs (`server/lib/pageCrdt.ts`, mirrored in `client/js/core/workspace/page-crdt.ts`, kept
+  equal by `client/tests/page-crdt-mirror.test.ts`), ordered by the server one change at a time under the page's lock,
+  the rules of the channel on every batch, a log of at most 400 changes by session (never by person), a whole-page save
+  followed by the shared text. `live-page.ts` sends in batches and puts waiting changes back on a reloaded text.
+  119's rollback drops 140's tables first.
+- **Pages without a connection** (D10-11-10, -13 still partial): the list and the pages read here before, kept
+  encrypted (`local-first/page-cache.ts`), shown with when they were read; gone on a refusal, with the channel and with
+  the account.
+- **Dashboards of a community** (D10-20-07, migration 141): MANAGE_SERVER, up to ten, tiles of the stats, a channel's
+  tasks and notes; figures read when looked at, with the rights of whoever looks. Community settings > Dashboards.
+- **Studio** (D10-18-02, -07, -11 to -14, -16): scenes, overlays, a mixer with filters, recording (also multitrack) and
+  trimming, sent as the screen share. **Shortcuts and controls** (D29-09-03/05/06, D12-05-12, D13-03-12, D10-34-16,
+  D10-07-09): own keys, back and forward, the tour again, picture in picture, search among many in a call, one-handed.
+- **Desktop**: who writes the pictures, Bridge, the chip or the processor (D15-05-10); quiet hours (D10-23-02).
+- **Media budgets** (D13-11-28): `p7-p10-offline/MEDIA-RESOURCE-BUDGETS.md` and `media-budgets.json`, checked by
+  `server/tests/media-budgets-contract.test.ts` against the code and the measurements. Received audio is 72 kbit/s a
+  person with its headers, not 64.
+- **Whole suites here**: server 16,115 tests with coverage (lines 96.4 %, branches 90.2 %); four contract failures
+  from today's tables fixed in `40e9bd1c`.
+
 ## Batch of 2026-12-28, evening (cloud, the Duet that took over): status page, incidents, event and creator discovery
 
 - **Status and incidents** (D10-39-01, -06…-09, migration 137, `server/lib/incidents.ts`, `server/routes/status.ts`):
