@@ -45,6 +45,7 @@ import personalDataRequestsRouter from './personalDataRequests';
 import accountLookRouter from './accountLook';
 import accountSpacesRouter from './accountSpaces';
 import accountProfileRouter from './accountProfile';
+import accountAiKeyRouter from './accountAiKey';
 import accountHandoffRouter from './accountHandoff';
 import accountAgeRouter from './accountAge';
 import { buildPortableIdentityExport, PortableIdentityValidationError, validatePortableIdentityV1, previewPortableIdentity, validatePortableImportExpectedFields, portableImportProposedFields } from '../lib/portableIdentity';
@@ -198,6 +199,8 @@ const EXPORT_SOURCES: Array<{ key: string; table: string; column: string; column
   { key: 'mediaHistory',       table: 'media_history',      column: 'userId', columns: ['source', 'ref', 'title', 'at'] },
   // Migration 137: whether the person asked to be told of incidents.
   { key: 'incidentSubscription', table: 'incident_subscriptions', column: 'userId', columns: ['createdAt'] },
+  // Migration 139: the person's own AI key: which provider and model, and its last four characters, never the key.
+  { key: 'personalAiKey',      table: 'personal_ai_keys',   column: 'userId', columns: ['provider', 'model', 'lastFour', 'createdAt'] },
   // Migration 133: offers between the person's own devices that still wait (each lasts a minute).
   { key: 'handoffs',           table: 'handoffs',           column: 'userId',
     columns: ['_id', 'kind', 'fromClient', 'payload', 'createdAt', 'expiresAt'] },
@@ -590,6 +593,8 @@ router.use('/data-requests', personalDataRequestsRouter);
 router.use('/look', accountLookRouter);
 router.use('/spaces', accountSpacesRouter);
 router.use('/profile-faces', accountProfileRouter);
+// D10-13-03: a person's own AI key (routes/accountAiKey.ts).
+router.use('/ai-key', accountAiKeyRouter);
 router.use('/handoff', accountHandoffRouter);
 router.use('/age', accountAgeRouter);
 

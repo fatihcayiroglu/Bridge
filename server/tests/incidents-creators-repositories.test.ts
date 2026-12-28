@@ -1,4 +1,4 @@
-// The incident and creator-listing repositories (migrations 137, 138) against a scripted pool: which statement each
+// The incident, creator-listing and personal AI key repositories (migrations 137, 138, 139) against a scripted pool: which statement each
 // call sends with which values, and how each answer is read. Their SQL itself runs on real PostgreSQL in
 // pg-integration/incidents.pgtest.ts and pg-integration/discover-events-creators.pgtest.ts.
 const mockSql = { query: jest.fn() };
@@ -6,6 +6,7 @@ jest.mock('../db/postgres/pool', () => ({ pool: mockSql }));
 
 import { Incidents } from '../db/repositories/IncidentsRepository';
 import { CreatorDiscovery } from '../db/repositories/CreatorDiscoveryRepository';
+import { PersonalAiKeys } from '../db/repositories/PersonalAiKeyRepository';
 import { SHOWN_FOR_MS, UPDATES_MAX } from '../lib/incidents';
 
 const answer = (rows: unknown[], rowCount = rows.length) => ({ rows, rowCount });
@@ -147,5 +148,24 @@ describe('CreatorDiscovery', () => {
     const empty = await CreatorDiscovery.page('viewer', { after: null, limit: 5, query: '' });
     expect(mockSql.query).toHaveBeenCalledTimes(5);
     expect(empty).toEqual({ creators: [], next: { at: 10_000 - 999, id: 'p999' } });
+  });
+});
+
+describe('PersonalAiKeys', () => {
+  test('describes without the sealed key, gives the sealed key only to sealedFor, keeps in place and forgets', async () => {
+    mockSql.query.mockResolvedValueOnce(answer([{ provider: 'groq', model: 'm', lastFour: 'abcd', createdAt: '7' }])).mockResolvedValueOnce(answer([]));
+    expect(await PersonalAiKeys.describe('a')).toEqual({ provider: 'groq', model: 'm', lastFour: 'abcd', createdAt: 7 });
+    expect(sent()[0]).not.toContain('sealed');
+    expect(await PersonalAiKeys.describe('b')).toBeNull();
+    mockSql.query.mockResolvedValueOnce(answer([{ provider: 'groq', model: 'm', sealed: 'v1:x' }])).mockResolvedValueOnce(answer([]));
+    expect(await PersonalAiKeys.sealedFor('a')).toEqual({ provider: 'groq', model: 'm', sealed: 'v1:x' });
+    expect(await PersonalAiKeys.sealedFor('b')).toBeNull();
+    mockSql.query.mockResolvedValue(answer([], 1));
+    await PersonalAiKeys.keep('a', { provider: 'openai', model: 'gpt', sealed: 'v1:y', lastFour: 'wxyz' }, 9);
+    expect(sent(4)[0]).toContain('ON CONFLICT ("userId") DO UPDATE');
+    expect(sent(4)[1]).toEqual(['a', 'openai', 'gpt', 'v1:y', 'wxyz', 9]);
+    expect(await PersonalAiKeys.remove('a')).toBe(true);
+    mockSql.query.mockResolvedValueOnce({ rows: [] });
+    expect(await PersonalAiKeys.remove('a')).toBe(false);
   });
 });

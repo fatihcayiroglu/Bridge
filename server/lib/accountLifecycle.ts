@@ -62,6 +62,8 @@ export const LIFECYCLE: LifecycleRule[] = [
     why: 'Bir olay kaydı kurulumundur ve herkese açık durum sayfasında kalır; kimin açtığı silinir (FK SET NULL, migration 137).' },
   { table: 'incident_subscriptions', columns: ['userId'], disposition: 'DELETE',
     why: 'Kişinin olaylardan haberdar olma isteği; hesapla birlikte gider (FK CASCADE, migration 137).' },
+  { table: 'personal_ai_keys',      columns: ['userId'], disposition: 'DELETE',
+    why: 'Kişinin kendi yapay zekâ anahtarı (mühürlü); hesapla birlikte gider (FK CASCADE, migration 139).' },
   { table: 'lab_switches',          columns: ['updatedBy'], disposition: 'ANONYMIZE',
     why: 'Bir Labs anahtarı kurulumundur ve kalır; kimin çevirdiği silinir.' },
   { table: 'lab_switch_history',    columns: ['changedBy'], disposition: 'ANONYMIZE',

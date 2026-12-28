@@ -675,6 +675,8 @@
   </div>
   <!-- P8-07: on-device transcription opt-in (off by default). -->
   <TranscriptionSettings />
+  <!-- D10-13-03: one's own AI key, where the installation allows it. Loaded only with this tab. -->
+  {#await import('../AiKeySettings.svelte') then mod}<mod.default />{/await}
   <div class="more">
   <!-- X-P8-D: game activity presence. Its code and its request load only when the user opens it. -->
   {#if gameActivityOpen}

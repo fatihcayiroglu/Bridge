@@ -58,6 +58,13 @@ The whole server suite in one process runs out of memory with 8 GB: `npx jest --
 - **Creator discovery** (D10-14-03, migration 138, `server/lib/creatorDiscovery.ts`): nobody is listed until they turn it on
   (Settings > profile faces); only the creator facet while everyone may see it, never a teen, never across a block; staff
   with `content.remove` take a listing out (`PUT /api/admin/users/:id/creator-hold`, in the admin log). Discover > Creators.
+- **Sound profiles** (D15-04-11, `client/js/core/voice/audio-profiles.ts`, Settings > Devices): speaking, gaming, music or
+  own settings; own settings send exactly as before.
+- **Developers** (D10-40-01, -13): `/developers` is made from the API description (`server/lib/developerPortal.ts`);
+  `npm run sandbox` runs the production build on its own database, Redis and files with made-up data (`scripts/sandbox`).
+- **A person's own AI key** (D10-13-03, migration 139, `server/lib/personalAiKey.ts`): off unless the operator sets
+  `BRIDGE_AI_PERSONAL_KEYS=1` (owner's call); sealed with a key derived from `AP_ENCRYPTION_KEY`, keeping one needs the
+  step-up `ai.key`; only a person's own summaries, translations and suggested replies use it, never moderation.
 - **Defects found and fixed**: erasing an account failed when a column with a foreign key to users was anonymized with the
   tombstone id (feedback, tournaments, workflows, Labs switches): such a column now becomes NULL. The media pool never
   exported `getWorkerStats`, so a node with `REQUIRE_SFU` was never ready. Staff announcements were never shown in the web app.

@@ -45,7 +45,8 @@ import { authMiddleware} from '../../middleware/auth';
 import { cache } from '../../lib/redisAdapter';
 import { rulesSummary, MessageLike } from '../../lib/modRules';
 import { channelDataBlock, CHANNEL_DATA_RULE } from '../../lib/aiContext';
-import { callAI, AI_ENABLED, PROVIDER } from '../../lib/aiProvider';
+import { PROVIDER } from '../../lib/aiProvider';
+import { aiFor } from '../../lib/aiForPerson';
 import { serverAllowsAi } from '../../lib/aiServerPolicy';
 import { limits } from '../../middleware/rateLimit';
 import { createHash } from 'crypto';
@@ -93,7 +94,10 @@ router.get('/:channelId', authMiddleware, limits.ai(), async (req, res) => {
   // a summary an AI wrote before the owner turned AI off is not served after.
   const serverAi = await serverAllowsAi(String(channel.serverId));
   const cacheKey = `ai:sum:${channelId}:${limit}:${fingerprint}`;
-  const cached = serverAi ? await cache.get(cacheKey) : null;
+  // D10-13-03: the person's own key answers when they keep one; its summary is theirs, so it is neither read from nor
+  // written to the cache that everybody in the channel shares.
+  const ai = await aiFor(_u.id);
+  const cached = serverAi && !ai.personal ? await cache.get(cacheKey) : null;
   if (cached) return res.json({ ...cached, cached: true });
 
   const userIds = [...new Set(msgs.map((m: { userId: string }) => m.userId))];
@@ -104,14 +108,14 @@ router.get('/:channelId', authMiddleware, limits.ai(), async (req, res) => {
   });
 
   let summary: string;
-  let provider = PROVIDER;
+  let provider = ai.personal ? 'personal' : PROVIDER;
   let degraded = false;
 
-  if (AI_ENABLED && serverAi) {
+  if (ai.enabled && serverAi) {
     const block = channelDataBlock(msgs.map((m: MessageLike) =>
       ({ author: userMap[m.userId] || '?', content: (m.content || '').slice(0, 150) })), 5000);
     try {
-      summary = await callAI(
+      summary = await ai.call(
         `Bridge chat asistanı. Türkçe, kısa özetle. 2-3 cümle + ana konular (maddeli). ${CHANNEL_DATA_RULE}`,
         `Son ${msgs.length} mesaj:\n${block}`,
       );
@@ -136,11 +140,11 @@ router.get('/:channelId', authMiddleware, limits.ai(), async (req, res) => {
     from:          msgs[0]?.createdAt,
     to:            msgs[msgs.length - 1]?.createdAt,
     ...(degraded ? { degraded: true } : {}),
-    ...(AI_ENABLED && !serverAi ? { aiDisabledForServer: true } : {}),
+    ...(ai.enabled && !serverAi ? { aiDisabledForServer: true } : {}),
   };
   // An outage answer is not cached; neither is the local answer of a server
   // with AI off (turning AI back on must take effect on the next request).
-  if (!degraded && serverAi) await cache.set(cacheKey, result, 300);
+  if (!degraded && serverAi && !ai.personal) await cache.set(cacheKey, result, 300);
   res.json(result);
 });
 

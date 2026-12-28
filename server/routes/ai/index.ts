@@ -10,6 +10,8 @@ import { limits } from '../../middleware/rateLimit';
 import { resolvePermissions, hasPermission, PERMS } from '../../lib/permissions';
 import { channelRecordIsLive, channelAvailabilityErrors } from '../../lib/channelLiveReadSet';
 import { AI_ENABLED, PROVIDER, safeProvider } from '../../lib/aiProvider';
+import { aiFor } from '../../lib/aiForPerson';
+import { personalKeysAllowed } from '../../lib/personalAiKey';
 import { serverAllowsAi, serversAllowingAi } from '../../lib/aiServerPolicy';
 
 import { safeCastAuthed as castAuthed } from '../../lib/authSafe';
@@ -282,7 +284,9 @@ router.get('/suggest-reply/:channelId', authMiddleware, limits.ai(), async (req,
   if (!hasPermission(suggestionPerms, PERMS.VIEW_CHANNELS) || !hasPermission(suggestionPerms, PERMS.READ_HISTORY))
     return res.status(403).json({ error: 'Bu kanalın geçmişini görüntüleyemezsiniz.' });
 
-  if (!AI_ENABLED) return res.json({ suggestions: ['👍', 'Anladım!', 'Teşekkürler!', '🔥'], provider: safeProvider('rules') });
+  // D10-13-03: the person's own key answers when they keep one.
+  const ai = await aiFor(_u.id);
+  if (!ai.enabled) return res.json({ suggestions: ['👍', 'Anladım!', 'Teşekkürler!', '🔥'], provider: safeProvider('rules') });
   // P6: a server that turned AI off gets the same local suggestions, nothing is sent out.
   if (!await serverAllowsAi(String(channel.serverId))) {
     return res.json({ suggestions: ['👍', 'Anladım!', 'Teşekkürler!', '🔥'], provider: safeProvider('rules'), aiDisabledForServer: true });
@@ -312,7 +316,7 @@ router.get('/suggest-reply/:channelId', authMiddleware, limits.ai(), async (req,
   const _aiSystemPrompt = 'Sen bir sohbet asistanısın. [MSG] etiketli mesajlara bakarak 3 kısa Türkçe yanıt öner. SADECE JSON: ["öneri1","öneri2","öneri3"]';
   let raw: string;
   try {
-    raw = await callAI(_aiSystemPrompt, transcript, 120);
+    raw = await ai.call(_aiSystemPrompt, transcript, 120);
   } catch (err) {
     // P5 AI-07: provider outage → canned suggestions, flagged; never a 500.
     aiFailureForClient(err, 'ai.suggest_reply');
@@ -326,7 +330,7 @@ router.get('/suggest-reply/:channelId', authMiddleware, limits.ai(), async (req,
   } catch {
     parsed = ['Anladım! 👍', 'Harika!', 'Teşekkürler!'];
   }
-  res.json({ suggestions: parsed.slice(0, 4), provider: safeProvider(PROVIDER) });
+  res.json({ suggestions: parsed.slice(0, 4), provider: ai.personal ? 'personal' : safeProvider(PROVIDER) });
 });
 
 // Discover match (small, lives here)
@@ -393,6 +397,7 @@ router.get('/discover-match', authMiddleware, async (req, res) => {
 
 // Status endpoint
 router.get('/status', authMiddleware, async (req, res) => {
+  const forMe = await aiFor(castAuthed(req).user.id);
   // P6: `?serverId=` reports whether THAT server allows AI — for members only,
   // so a non-member learns nothing about another server's settings.
   let server: { serverId: string; enabled: boolean } | undefined;
@@ -400,13 +405,15 @@ router.get('/status', authMiddleware, async (req, res) => {
     const sid = typeof req.query.serverId === 'string' ? req.query.serverId.trim() : '';
     if (!sid) return res.status(400).json({ error: 'serverId geçersiz' });
     if (!await Members.findOne(castAuthed(req).user.id, sid)) return res.status(403).json({ error: 'Üye değilsiniz' });
-    server = { serverId: sid, enabled: AI_ENABLED && await serverAllowsAi(sid) };
+    server = { serverId: sid, enabled: forMe.enabled && await serverAllowsAi(sid) };
   }
   res.json({
-    enabled:  AI_ENABLED,
+    // For the caller: their own key (D10-13-03) makes AI available to them where the installation has none.
+    enabled:  forMe.enabled,
+    personalKey: { allowed: personalKeysAllowed(), inUse: forMe.personal },
     ...(server ? { server } : {}),
-    provider: safeProvider(PROVIDER),
-    features: { summarize: true, translate: AI_ENABLED || !!process.env.LIBRETRANSLATE_URL, moderation: true, suggestReply: true, discoverMatch: true },
+    provider: forMe.personal ? 'personal' : safeProvider(PROVIDER),
+    features: { summarize: true, translate: forMe.enabled || !!process.env.LIBRETRANSLATE_URL, moderation: true, suggestReply: true, discoverMatch: true },
     setup: {
       groq:        { url: 'https://console.groq.com', env: 'GROQ_API_KEY=gsk_...', note: 'ÜCRETSİZ, Llama 3.3 70B — ÖNERİLEN' },
       gemini:      { url: 'https://aistudio.google.com', env: 'GEMINI_API_KEY=AIza...', note: 'Ücretsiz, günde 1500 istek' },
