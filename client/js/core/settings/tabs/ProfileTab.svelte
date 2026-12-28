@@ -8,6 +8,7 @@
   import { updateUserPanel } from '../../auth-compat.ts';
   import { DISPLAY_NAME_MAX, cleanDisplayName, displayNameProblem } from '../../display-name.ts';
   import { watchUnsaved } from '../unsaved.ts';
+  import StatusWordsPart from './StatusWordsPart.svelte';
 
   type PresenceStatus = 'online' | 'idle' | 'dnd' | 'offline';
   type PresenceAck = { ok: boolean; status?: PresenceStatus; code?: string };
@@ -220,6 +221,7 @@
     {#if presenceError}<p class="ui-note ui-note--bad field-error" role="alert">{presenceError}</p>{/if}
     <p class="presence-said" role="status">{presenceSaid}</p>
   </div>
+  <StatusWordsPart />
 </section>
 
 <style>

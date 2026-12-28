@@ -1,5 +1,6 @@
 // server/routes/users.ts
 // Public user profile + mutual servers
+import { normalizeIntent } from '../lib/presenceIntent';
 import express from 'express';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 const router       = express.Router();
@@ -39,6 +40,7 @@ router.get('/:userId', authMiddleware, async (req, res) => {
   profile.status      = viewerId !== user._id && appearsOffline(user) ? 'offline' : (user.status || 'offline');
   profile.statusText  = hidden ? '' : (user.statusText || '');
   profile.statusEmoji = hidden ? '' : (user.statusEmoji || '');
+  profile.intent      = hidden ? '' : normalizeIntent(user.intent);
   profile.createdAt   = user.createdAt;
 
   res.json(profile);
@@ -125,6 +127,7 @@ router.get('/:userId/presence', authMiddleware, async (req, res) => {
     status:      _u.id !== userId && appearsOffline(user) ? 'offline' : (user.status || 'offline'),
     statusText:  hidden ? '' : (user.statusText || ''),
     statusEmoji: hidden ? '' : (user.statusEmoji || ''),
+    intent:      hidden ? '' : normalizeIntent(user.intent),
   });
 });
 

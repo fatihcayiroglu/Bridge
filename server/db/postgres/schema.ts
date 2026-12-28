@@ -51,6 +51,8 @@ CREATE TABLE IF NOT EXISTS users (
   -- Migration 122: the look of the interface kept for the person's other devices; NULL until they ask for it.
   "savedLook" JSONB,
   "savedSpaces" JSONB,
+  intent TEXT,
+  "statusExpiresAt" BIGINT,
   -- Migration 123: the age policy (lib/ageAssurance.ts). Not the birth date: the day the person becomes an adult
   -- (NULL once they are one), how the age is known, and when it was declared. NULL: not declared.
   "adultOn" DATE,

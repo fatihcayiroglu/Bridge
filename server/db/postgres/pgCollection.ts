@@ -214,6 +214,8 @@ const ALLOWED_COLUMNS = new Set([
   // admin_logs (111) and audit_logs (114): written by db/repositories/sealedAudit.ts only.
   'seal', 'sealKey',
   'worldAppearance', 'savedLook', 'savedSpaces',
+  // Migration 129 (users): intent and when the status goes.
+  'intent', 'statusExpiresAt',
   // Migration 123 (users): the age policy.
   'adultOn', 'ageAssurance', 'ageDeclaredAt',
 

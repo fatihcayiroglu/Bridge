@@ -1,5 +1,6 @@
 // server/lib/userUtils.ts
 
+import { normalizeIntent } from './presenceIntent';
 import { ageBand, assuranceOf, type AgeAssurance, type AgeBand } from './ageAssurance';
 
 export interface SafeUser {
@@ -12,6 +13,8 @@ export interface SafeUser {
   status?: string;
   statusText?: string;
   statusEmoji?: string;
+  /** D10-22-15: what the person is open to now ('' for nothing), hidden with their status. */
+  intent?: string;
   createdAt?: number;
   bio: string;
   website: string;
@@ -51,6 +54,7 @@ export function sanitizeUser(u: object | null | undefined): SafeUser | null {
     status:      appearsOffline(row) ? 'offline' : asOptionalString(row.status),
     statusText:   hidden ? '' : asOptionalString(row.statusText),
     statusEmoji:  hidden ? '' : asOptionalString(row.statusEmoji),
+    intent:       hidden ? '' : normalizeIntent(row.intent),
     createdAt:    typeof row.createdAt === 'number' ? row.createdAt : undefined,
     bio:         asString(row.bio),
     website:     asString(row.website),
@@ -128,6 +132,8 @@ export function shownStatus(user: object): PresenceStatus {
 }
 
 export type OwnUser = SafeUser & {
+  /** D10-22-16: when the status words, emoji and intent go; null keeps them. */
+  statusExpiresAt: number | null;
   presenceVisibility: PresenceVisibility;
   dmPrivacy: DmPrivacy;
   presenceStatus: PresenceStatus;
@@ -156,6 +162,8 @@ export function sanitizeOwnUser(u: object): OwnUser {
     status: asOptionalString(row.status),
     statusText: asOptionalString(row.statusText),
     statusEmoji: asOptionalString(row.statusEmoji),
+    intent: normalizeIntent(row.intent),
+    statusExpiresAt: typeof row.statusExpiresAt === 'number' && row.statusExpiresAt > 0 ? row.statusExpiresAt : null,
     presenceVisibility: normalizePresenceVisibility(row.presenceVisibility),
     dmPrivacy: normalizeDmPrivacy(row.dmPrivacy),
     presenceStatus: normalizePresenceStatus(row.presenceStatus),

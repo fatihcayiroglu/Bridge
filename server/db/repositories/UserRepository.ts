@@ -567,6 +567,20 @@ class UserRepository {
     return true;
   }
 
+  /** Ids of the people whose status words should have gone by `now`, oldest end first (jobs/statusExpiry.ts). */
+  async findExpiredStatus(now: number, limit: number): Promise<string[]> {
+    const rawPool = (db as unknown as { _pool?: { query: (sql: string, params: unknown[]) => Promise<{ rows: Array<{ _id: string }> }> } })._pool;
+    const pool = postgresPoolOrTestFallback(typeof rawPool?.query === 'function' ? rawPool : null, 'UserRepository findExpiredStatus');
+    if (pool) {
+      return (await pool.query(
+        `SELECT _id FROM users WHERE "statusExpiresAt" IS NOT NULL AND "statusExpiresAt" <= $1 ORDER BY "statusExpiresAt" LIMIT $2`,
+        [now, limit])).rows.map((r) => r._id);
+    }
+    const all = await db.users.find({}) as Array<{ _id: string; statusExpiresAt?: number | null }>;
+    return all.filter((u) => u.statusExpiresAt && u.statusExpiresAt <= now)
+      .sort((a, b) => Number(a.statusExpiresAt) - Number(b.statusExpiresAt)).slice(0, limit).map((u) => u._id);
+  }
+
   /** Keep `saved` when the spaces in the account are still those of `revision` (0: none). False when another device was faster. */
   async keepSpaces(id: string, revision: number, saved: { revision: number; spaces: unknown[]; removed: unknown[] }): Promise<boolean> {
     const rawPool = (db as unknown as { _pool?: { query: (sql: string, params: unknown[]) => Promise<{ rowCount?: number }> } })._pool;

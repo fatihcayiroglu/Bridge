@@ -84,6 +84,8 @@ const PROFILE_FIELDS = [
   'savedLook',
   // Migration 128: the spaces they keep for their other devices.
   'savedSpaces',
+  // Migration 129: what they are open to, and when their status goes.
+  'intent', 'statusExpiresAt',
 ] as const;
 
 type PollRow = Record<string, unknown> & { _id: string; options?: unknown };

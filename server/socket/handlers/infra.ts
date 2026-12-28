@@ -3,6 +3,7 @@
 //   typing, status, notif:pref, friend, server/channel yönetimi,
 //   polls, soundboard, bot modals, member nicknames, disconnect
 
+import { normalizeIntent, statusEnd } from '../../lib/presenceIntent';
 import type { HandlerSocket, HandlerServer } from '../handler-contracts';
 import logger from '../../lib/logger';
 import { Members, Notifications, Channels, ServerAssets, Social } from '../../db/repositories';
@@ -136,18 +137,24 @@ function registerInfraHandlers(
   // ── STATUS ────────────────────────────────────────────────────
   type StatusAck = (result: { ok: boolean; status?: 'online' | 'idle' | 'dnd' | 'offline'; code?: string }) => void;
   socket.on('status:update', isolateSocketHandler(socket, 'status:update', async (
-    payload: { status: string; statusText?: string; statusEmoji?: string }, ack?: StatusAck,
+    payload: { status: string; statusText?: string; statusEmoji?: string; intent?: string; statusExpiresAt?: number | null }, ack?: StatusAck,
   ) => {
     if (!validateSocketPayload(payload, socketSchemas.statusUpdate).valid) { ack?.({ ok: false, code: 'INVALID_STATUS' }); return; }
-    const { status, statusText, statusEmoji } = payload;
+    const { status, statusText, statusEmoji, intent } = payload;
     const allowed = ['online', 'idle', 'dnd', 'offline'] as const;
     if (!allowed.includes(status as typeof allowed[number])) { ack?.({ ok: false, code: 'INVALID_STATUS' }); return; }
+    // D10-22-15/16: an intent from the list and an end within 30 days, or none. The end goes with the words.
+    const wording = statusText !== undefined || statusEmoji !== undefined || intent !== undefined;
+    const end = statusEnd(payload.statusExpiresAt);
+    if (end === undefined) { ack?.({ ok: false, code: 'INVALID_STATUS_END' }); return; }
     try {
       // Words that were not sent stay as they are: choosing "busy" does not wipe what the person wrote next to it.
       const made = await changePresence(user._id, {
         presenceStatus: status as typeof allowed[number],
         ...(statusText === undefined ? {} : { statusText }),
         ...(statusEmoji === undefined ? {} : { statusEmoji }),
+        ...(intent === undefined ? {} : { intent: normalizeIntent(intent) || null }),
+        ...(wording || payload.statusExpiresAt !== undefined ? { statusExpiresAt: end } : {}),
       }, { io, connected: true });
       if (!made) { ack?.({ ok: false, code: 'STATUS_UPDATE_FAILED' }); return; }
       ack?.({ ok: true, status: made.status });

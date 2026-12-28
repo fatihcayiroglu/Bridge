@@ -67,6 +67,30 @@ describe('MemberListPanel — canonical production owner', () => {
     await waitFor(() => expect(registry.getCurrentServerMembers()).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'alice', status: 'idle' }), expect.objectContaining({ id: 'bob', status: 'offline' })])));
   });
 
+  it('shows status words and what a member is open to, and follows them live (D10-22-15)', async () => {
+    const callbacks = new Map<string, (data: unknown) => void>();
+    registry.socket = { on: vi.fn((name: string, fn: (data: unknown) => void) => { callbacks.set(name, fn); }), off: vi.fn() } as unknown as (...args: unknown[]) => unknown;
+    apiFetch.mockResolvedValue(response([
+      { id: 'alice', displayName: 'Alice', status: 'online', statusEmoji: '🎮', statusText: 'ranked', intent: 'play' },
+      { id: 'bob', displayName: 'Bob', status: 'offline', statusText: 'away', intent: 'chat' },
+    ]));
+    const view = render(MemberListPanel);
+    document.dispatchEvent(new CustomEvent('bridge:load-members', { detail: { serverId: 'words-server' } }));
+    await view.findByText('🎮 ranked');
+    expect(view.getByText('Looking for a game')).toBeTruthy();
+    // Someone offline shows neither.
+    expect(view.queryByText('away')).toBeNull();
+    expect(view.queryByText('Open to chat')).toBeNull();
+
+    const status = callbacks.get('user:status')!;
+    status({ userId: 'alice', status: 'online', statusText: '', statusEmoji: '', intent: 'help' });
+    await view.findByText('Happy to help');
+    expect(view.queryByText('🎮 ranked')).toBeNull();
+    // A payload without the words leaves them as they were.
+    status({ userId: 'alice', status: 'idle' });
+    await waitFor(() => expect(registry.getCurrentServerMembers()).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'alice', status: 'idle', intent: 'help' })])));
+  });
+
   it('moves the presence subscription to the replacement socket once and releases it on unmount', async () => {
     const first = { on: vi.fn(), off: vi.fn() }; const second = { on: vi.fn(), off: vi.fn() };
     registry.socket = first as unknown as (...args: unknown[]) => unknown;

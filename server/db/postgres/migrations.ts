@@ -1224,6 +1224,10 @@ const EXTRA_TABLES: string[] = [
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS "savedLook" JSONB`,
   // Migration 128 — the spaces a person keeps for their other devices (routes/accountSpaces.ts).
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS "savedSpaces" JSONB`,
+  // Migration 129 — what a person is open to now, and when their status goes (lib/presenceIntent.ts).
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS intent TEXT`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS "statusExpiresAt" BIGINT`,
+  `CREATE INDEX IF NOT EXISTS idx_users_status_expires ON users("statusExpiresAt") WHERE "statusExpiresAt" IS NOT NULL`,
   // Migration 123 — the age policy (lib/ageAssurance.ts).
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS "adultOn" DATE`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS "ageAssurance" TEXT`,

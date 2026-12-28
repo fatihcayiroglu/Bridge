@@ -9,6 +9,7 @@
 
 import { cache } from './redisAdapter';
 import logger from './logger';
+import { normalizeIntent, type Intent } from './presenceIntent';
 import { Members, Users } from '../db/repositories';
 import { getMembershipsCached, isUserOnline, markOffline, markOnline, setPresenceVisibility, trackSocket } from './presenceCache';
 import {
@@ -46,7 +47,7 @@ async function show(userId: string, visible: boolean): Promise<void> {
 async function tellOthers(io: PresenceServer | null | undefined, userId: string, row: Row, status: PresenceStatus): Promise<void> {
   if (!io) return;
   const memberships = await getMembershipsCached(userId, () => Members.findByUser(userId));
-  const payload = { userId, status, statusText: row.statusText || '', statusEmoji: row.statusEmoji || '' };
+  const payload = { userId, status, statusText: row.statusText || '', statusEmoji: row.statusEmoji || '', intent: normalizeIntent(row.intent) };
   for (const room of new Set(memberships.map(m => `server:${m.serverId}`))) io.to(room).emit('user:status', payload);
 }
 
@@ -58,6 +59,7 @@ export function tellOwnDevices(io: PresenceServer | null | undefined, userId: st
 export interface OwnChoice {
   displayName: string; presenceStatus: PresenceStatus; presenceVisibility: 'visible' | 'hidden';
   status: string; statusText: string; statusEmoji: string;
+  intent: Intent | ''; statusExpiresAt: number | null;
 }
 
 function ownChoice(person: object): OwnChoice {
@@ -70,6 +72,8 @@ function ownChoice(person: object): OwnChoice {
     status: text(row.status) || 'offline',
     statusText: text(row.statusText),
     statusEmoji: text(row.statusEmoji),
+    intent: normalizeIntent(row.intent),
+    statusExpiresAt: typeof row.statusExpiresAt === 'number' && row.statusExpiresAt > 0 ? row.statusExpiresAt : null,
   };
 }
 
@@ -99,7 +103,8 @@ export async function changePresence(
     if (!shown) await show(userId, false);
     // Not here: showing oneself again does not make one online. A status that was named is kept as before.
     if (here || !shown || 'presenceStatus' in patch) next.status = status;
-    const changed = Object.fromEntries(Object.entries({ ...patch, status: next.status }).filter(([key, value]) => before[key] !== value));
+    const changed = Object.fromEntries(Object.entries({ ...patch, status: next.status }).filter(([key, value]) => (before[key] ?? null) !== (value ?? null)));
+    // (A missing column and null are the same thing: nothing is written to say so.)
     if (Object.keys(changed).length) await Users.update(userId, changed);
     if (shown) await show(userId, true);
 

@@ -8,6 +8,7 @@
   import { createLogger } from './logger.js';
   import { getAPI } from './globals.js';
   import { apiFetch } from './api-fetch.js';
+  import { intentLabel, statusLine } from './presence/status-words.ts';
   import { isSessionChangeCancellation } from './session-cancellation.ts';
 
   const log = createLogger('MemberListPanel');
@@ -23,6 +24,9 @@
     status?: 'online' | 'idle' | 'dnd' | 'offline' | string;
     activity?: string;
     badge?: string;
+    statusText?: string;
+    statusEmoji?: string;
+    intent?: string;
   }
 
   let members = $state<Member[]>([]);
@@ -34,7 +38,7 @@
   let serverBetweenSessions: string | null = null;
 
   type PresenceStatus = 'online' | 'idle' | 'dnd' | 'offline';
-  type PresencePayload = { userId: string; status: PresenceStatus; statusText?: string; statusEmoji?: string };
+  type PresencePayload = { userId: string; status: PresenceStatus; statusText?: string; statusEmoji?: string; intent?: string };
   type SocketLike = {
     on(event: 'user:status', handler: (payload: PresencePayload) => void): void;
     off(event: 'user:status', handler: (payload: PresencePayload) => void): void;
@@ -146,7 +150,13 @@
     const next = members.map(member => {
       if (memberId(member) !== payload.userId) return member;
       changed = true;
-      return { ...member, status: payload.status };
+      // The words come with every change of status; a payload without them (an older server) leaves them as they were.
+      return {
+        ...member, status: payload.status,
+        ...(typeof payload.statusText === 'string' ? { statusText: payload.statusText } : {}),
+        ...(typeof payload.statusEmoji === 'string' ? { statusEmoji: payload.statusEmoji } : {}),
+        ...(typeof payload.intent === 'string' ? { intent: payload.intent } : {}),
+      };
     });
     if (changed) members = next;
   }
@@ -339,7 +349,9 @@
               </span>
               <span class="member-copy">
                 <span class="member-name" class:is-online={!isOffline}>{name}</span>
-                {#if !isOffline && member.activity}<span class="member-activity">{member.activity}</span>{/if}
+                {#if !isOffline && member.activity}<span class="member-activity">{member.activity}</span>
+                {:else if !isOffline && statusLine(member.statusEmoji, member.statusText)}<span class="member-activity member-words">{statusLine(member.statusEmoji, member.statusText)}</span>{/if}
+                {#if !isOffline && intentLabel(member.intent)}<span class="member-intent" data-intent={member.intent}>{intentLabel(member.intent)}</span>{/if}
               </span>
               {#if member.badge}<span class="member-badge">{member.badge}</span>{/if}
             </button>
@@ -357,6 +369,7 @@
 
 <style>
   .member-panel { min-height: 100%; color: var(--text-primary); }
+  .member-intent { display: block; margin-top: 1px; font-size: var(--text-xs); color: var(--brand); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .member-panel-head {
     min-height: 58px; padding: 12px 14px 10px;
     display: flex; align-items: center; justify-content: space-between;

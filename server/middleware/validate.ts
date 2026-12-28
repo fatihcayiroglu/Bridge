@@ -544,6 +544,7 @@ export const socketSchemas = {
     status:      { type: 'string' as const, required: true, enum: ['online', 'idle', 'dnd', 'offline'] },
     statusText:  { type: 'string' as const, max: 128 },
     statusEmoji: { type: 'string' as const, max: 10 },
+    intent:      { type: 'string' as const, enum: ['', 'chat', 'play', 'voice', 'help', 'quiet'] },
   } satisfies Schema,
 
   /** notif:pref */

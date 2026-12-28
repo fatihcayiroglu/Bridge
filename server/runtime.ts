@@ -30,6 +30,7 @@ import { startNodeLiveness, stopNodeLiveness } from './lib/nodeLiveness';
 import { retireNodeLease, startRegistryMaintenance, stopRegistryMaintenance } from './lib/sfuRegistry';
 import { startScheduledJob, stopScheduledJob }      from './jobs/scheduledMessages';
 import { startAutomationJob, stopAutomationJob }    from './lib/automation/runtime';
+import { startStatusExpiryJob, stopStatusExpiryJob } from './jobs/statusExpiry';
 import { startAutoModerationJob, stopAutoModerationJob } from './jobs/autoModeration';
 import { startFederationHeartbeat, stopFederationHeartbeat } from './jobs/federationHeartbeat';
 import { startFederationDeliveryWorker, stopFederationDeliveryWorker } from './routes/federation/delivery';
@@ -111,6 +112,7 @@ async function bootstrap(): Promise<void> {
   startE2eeRetention();
   startScheduledJob(io);
   startAutomationJob(io);
+  startStatusExpiryJob(io); // D10-22-16: status words go when their time is up
   startAutoModerationJob(io);
   startEventReminderJob();
   startSavedMessageReminderJob();
@@ -191,6 +193,7 @@ const gracefulShutdown = createGracefulShutdown({
     stopAutoModerationJob();     // Sprint 98
     stopScheduledJob();          // Sprint 98
     stopAutomationJob();
+    stopStatusExpiryJob();
     stopCleanupJob();            // Sprint 98
     stopChunkSessionSweeper();
     stopNodeLiveness();

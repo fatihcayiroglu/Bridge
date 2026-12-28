@@ -204,7 +204,7 @@ describe('registerInfraHandlers', () => {
     expect(mockUsersUpdate).toHaveBeenCalledWith('u1', { presenceStatus: 'idle', status: 'idle', statusText: 'busy', statusEmoji: '🧪' });
     expect(mockMarkOnline).toHaveBeenCalledWith('u1');
     expect(h.io.to).toHaveBeenCalledWith('server:s1');
-    expect(h.emit).toHaveBeenCalledWith('user:status', { userId: 'u1', status: 'idle', statusText: 'busy', statusEmoji: '🧪' });
+    expect(h.emit).toHaveBeenCalledWith('user:status', { userId: 'u1', status: 'idle', statusText: 'busy', statusEmoji: '🧪', intent: '' });
     expect(h.io.to).toHaveBeenCalledWith('user:u1');
     expect(h.emit).toHaveBeenCalledWith('me:changed', expect.objectContaining({ presenceStatus: 'idle', statusText: 'busy' }));
     expect(ack).toHaveBeenLastCalledWith({ ok: true, status: 'idle' });
@@ -222,6 +222,35 @@ describe('registerInfraHandlers', () => {
     // A status without words leaves the words alone.
     await fn({ status: 'dnd' });
     expect(person).toMatchObject({ presenceStatus: 'dnd', status: 'dnd', statusText: 'lunch', statusEmoji: '🧪' });
+  });
+
+  test('status:update takes an intent from the list and an end within 30 days, and an end goes with the words (D10-22-15/16)', async () => {
+    const h = setupInfra();
+    const fn = h.handlers.get('status:update')!;
+    const ack = jest.fn();
+    const now = Date.now();
+
+    await fn({ status: 'online', statusText: 'Up for a game', intent: 'play', statusExpiresAt: now + 3_600_000 }, ack);
+    expect(mockUsersUpdate).toHaveBeenLastCalledWith('u1', expect.objectContaining({ statusText: 'Up for a game', intent: 'play', statusExpiresAt: now + 3_600_000 }));
+    expect(h.emit).toHaveBeenCalledWith('user:status', expect.objectContaining({ userId: 'u1', intent: 'play' }));
+    expect(h.emit).toHaveBeenCalledWith('me:changed', expect.objectContaining({ intent: 'play', statusExpiresAt: now + 3_600_000 }));
+    expect(ack).toHaveBeenLastCalledWith({ ok: true, status: 'online' });
+
+    // An end in the past, too far ahead or not a whole number is refused, and nothing is written.
+    mockUsersUpdate.mockClear();
+    for (const bad of [now - 1, now + 31 * 86_400_000, 1.5, 'soon']) {
+      await fn({ status: 'online', statusText: 'x', statusExpiresAt: bad }, ack);
+      expect(ack).toHaveBeenLastCalledWith({ ok: false, code: 'INVALID_STATUS_END' });
+    }
+    expect(mockUsersUpdate).not.toHaveBeenCalled();
+
+    // A word outside the list is no intent; new words without an end keep them until changed.
+    await fn({ status: 'online', statusText: 'Back', intent: 'shout' }, ack);
+    expect(mockUsersUpdate).toHaveBeenLastCalledWith('u1', expect.objectContaining({ statusText: 'Back', intent: null, statusExpiresAt: null }));
+    // A status alone leaves the end where it was.
+    mockUsersUpdate.mockClear();
+    await fn({ status: 'idle' }, ack);
+    expect(mockUsersUpdate).toHaveBeenLastCalledWith('u1', expect.not.objectContaining({ statusExpiresAt: expect.anything() }));
   });
 
   test('status:update of somebody who hides is stored, but tells others nothing', async () => {

@@ -38,6 +38,7 @@ const PROFILE = {
   status: 'idle',
   statusEmoji: '☕',
   statusText: 'Mola veriyor',
+  intent: 'chat',
   pronouns: 'she/her',
   bio: 'Analytical engine programmer',
 };
@@ -121,6 +122,7 @@ describe('MemberProfilePopover deep behavior', () => {
     expect(host.querySelector('.mp-avatar')?.getAttribute('style')).toContain('rgb(18, 58, 188)');
     expect(host.querySelector('.mp-presence')?.textContent).toContain('Boşta');
     expect(host.querySelector('.mp-status')?.textContent).toBe('☕ Mola veriyor');
+    expect(host.querySelector('.mp-intent')?.textContent).toBe('Sohbete açık');
     expect(host.querySelector('.mp-meta')?.textContent).toBe('she/her');
     expect(host.querySelector('.mp-bio')?.textContent).toBe('Analytical engine programmer');
 
@@ -148,6 +150,7 @@ describe('MemberProfilePopover deep behavior', () => {
     await waitForProfile('Bridge kullanıcısı');
     expect(host.querySelector('.mp-handle')).toBeNull();
     expect(host.querySelector('.mp-status')).toBeNull();
+    expect(host.querySelector('.mp-intent')).toBeNull();
   });
 
   it('rejects malformed avatar URLs and falls back for unsafe role colors and non-array role payloads', async () => {

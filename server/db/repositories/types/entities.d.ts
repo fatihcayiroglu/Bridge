@@ -55,6 +55,8 @@ export interface User {
   /** The look of the interface kept for the person's other devices; read through parseSavedLook (migration 122). */
   savedLook?: unknown;
   savedSpaces?: unknown;
+  intent?: string | null;
+  statusExpiresAt?: number | null;
   status?: UserStatus;
   presenceVisibility?: 'visible' | 'hidden';
   activity?: Record<string, unknown> | string | null;

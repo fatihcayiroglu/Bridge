@@ -176,7 +176,13 @@ export interface ClientToServerEvents {
 
   // ── Kullanıcı durumu ─────────────────────────────────────
   'status:update': (
-    payload: { status: 'online' | 'idle' | 'dnd' | 'offline'; statusText?: string; statusEmoji?: string },
+    payload: {
+      status: 'online' | 'idle' | 'dnd' | 'offline'; statusText?: string; statusEmoji?: string;
+      /** D10-22-15: one of lib/presenceIntent.ts INTENTS, or '' for none. */
+      intent?: string;
+      /** D10-22-16: when the words, emoji and intent go (ms); null keeps them. At most 30 days ahead. */
+      statusExpiresAt?: number | null;
+    },
     ack?: (result: { ok: boolean; status?: 'online' | 'idle' | 'dnd' | 'offline'; code?: string }) => void,
   ) => void;
 
@@ -238,6 +244,7 @@ export interface ServerToClientEvents {
     status: 'online' | 'idle' | 'dnd' | 'offline';
     statusText?: string;
     statusEmoji?: string;
+    intent?: string;
   }) => void;
 
   /** One's own name or choice of presence was changed, on this device or another one. Goes to nobody else. */
@@ -248,6 +255,8 @@ export interface ServerToClientEvents {
     status: string;
     statusText: string;
     statusEmoji: string;
+    intent: string;
+    statusExpiresAt: number | null;
   }) => void;
 
   // ── Hata / sistem ────────────────────────────────────────
@@ -353,7 +362,10 @@ export interface ServerToClientEvents {
 
   // ── Kullanıcı durumu ─────────────────────────────────────
   'status:update': (
-    payload: { status: 'online' | 'idle' | 'dnd' | 'offline'; statusText?: string; statusEmoji?: string },
+    payload: {
+      status: 'online' | 'idle' | 'dnd' | 'offline'; statusText?: string; statusEmoji?: string;
+      intent?: string; statusExpiresAt?: number | null;
+    },
     ack?: (result: { ok: boolean; status?: 'online' | 'idle' | 'dnd' | 'offline'; code?: string }) => void,
   ) => void;
 

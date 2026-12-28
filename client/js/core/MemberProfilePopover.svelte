@@ -28,6 +28,7 @@
   edilmez; yalnız her kullanıcı için geçerli olan eylemler gösterilir.
 -->
 <script lang="ts">
+  import { intentLabel } from './presence/status-words.ts';
   import { avatarStyle } from './avatar-color.ts';
   import { safeServerUrl } from './globals.ts';
   import { t } from './i18n/reactive.svelte.ts';
@@ -43,7 +44,7 @@
     _id?: string; id?: string;
     username?: string; displayName?: string;
     avatarColor?: string; avatarUrl?: string | null;
-    status?: string; statusText?: string; statusEmoji?: string;
+    status?: string; statusText?: string; statusEmoji?: string; intent?: string;
     bio?: string; pronouns?: string; location?: string;
   }
 
@@ -316,6 +317,7 @@
 
   let name = $derived(profile?.displayName || profile?.username || t('ui_bridge_user', 'Bridge kullanıcısı'));
   let handle = $derived(profile?.username ? `@${profile.username}` : '');
+  let intentText = $derived(intentLabel(profile?.intent));
   let statusLine = $derived(
     [profile?.statusEmoji, profile?.statusText].filter(Boolean).join(' ').trim(),
   );
@@ -431,6 +433,7 @@
         <p class="mp-presence"><span class={`mp-dot mp-dot-${profile.status}`} aria-hidden="true"></span>{presenceLabel}</p>
       {/if}
       {#if statusLine}<p class="mp-status">{statusLine}</p>{/if}
+      {#if intentText}<p class="mp-intent" data-intent={profile?.intent}>{intentText}</p>{/if}
       {#if gameActivity}<p class="mp-status mp-game" data-testid="profile-game-activity">{t('game_activity_playing', 'Oyunda')}: {gameActivity.state}{#if gameActivity.detail}{' · '}{gameActivity.detail}{/if}</p>{/if}
       {#if listeningActivity}<p class="mp-status mp-game" data-testid="profile-listening-activity">{t('listening_activity_label', 'Dinliyor')}: {listeningActivity.state}{#if listeningActivity.detail}{' · '}{listeningActivity.detail}{/if}</p>{/if}
       {#if profile.pronouns}<p class="mp-meta">{profile.pronouns}</p>{/if}
@@ -525,6 +528,7 @@
   .mp-id { display: grid; min-width: 0; }
   .mp-name { font-size: var(--type-title-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mp-handle, .mp-meta { color: var(--text-muted); font-size: var(--type-caption); }
+  .mp-intent { margin: 2px 0 0; font-size: var(--text-sm); color: var(--brand); }
   .mp-status { margin: 0; font-size: var(--type-body-sm); color: var(--text-2); }
   .mp-bio { margin: 0; font-size: var(--type-body-sm); color: var(--text-2); white-space: pre-wrap; word-break: break-word; }
   .mp-state { margin: 0; color: var(--text-muted); font-size: var(--type-body-sm); }

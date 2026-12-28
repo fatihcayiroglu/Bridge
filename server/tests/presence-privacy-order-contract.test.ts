@@ -75,7 +75,7 @@ describe('changing how one is seen', () => {
   it('the own devices get the choice, never the address', async () => {
     await changePresence('u1', { presenceStatus: 'dnd' }, { io, connected: true });
     const own = told.filter(([room]) => room === 'user:u1');
-    expect(own).toEqual([['user:u1', 'me:changed', { displayName: 'ada', presenceStatus: 'dnd', presenceVisibility: 'visible', status: 'dnd', statusText: 'hi', statusEmoji: '' }]]);
+    expect(own).toEqual([['user:u1', 'me:changed', { displayName: 'ada', presenceStatus: 'dnd', presenceVisibility: 'visible', status: 'dnd', statusText: 'hi', statusEmoji: '', intent: '', statusExpiresAt: null }]]);
   });
 
   it('nobody is told of changes by somebody who hides or is not here', async () => {

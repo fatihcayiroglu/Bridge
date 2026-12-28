@@ -42,6 +42,9 @@ export const EXPORT_EXCLUSIONS: readonly ExportExclusion[] = [
   { table: 'channel_overrides', reason: 'COMMUNITY_OWNED', why: 'Channel permission set by the server.' },
   { table: 'platform_roles', reason: 'COMMUNITY_OWNED', why: 'Installation configuration; the roles a person has are exported from platform_role_grants.' },
   { table: 'bot_marketplace', reason: 'COMMUNITY_OWNED', why: 'Public marketplace listing.' },
+  { table: 'automation_workflows', reason: 'COMMUNITY_OWNED', why: 'A server workflow; the person is only who made it.' },
+  { table: 'automation_versions', reason: 'COMMUNITY_OWNED', why: 'Saved versions of a server workflow.' },
+  { table: 'automation_runs', reason: 'COMMUNITY_OWNED', why: 'Run history of a server workflow, kept for its server.' },
 
   { table: 'audit_logs', reason: 'MODERATION_RECORD', why: 'Server audit trail (retained on erasure).' },
   { table: 'marketplace_versions', reason: 'MODERATION_RECORD', why: 'Who let a version of a package through or stopped it.' },
