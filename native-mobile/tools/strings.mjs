@@ -2,6 +2,8 @@
 // The texts of the native phones, from the one catalogue of ten languages (ADR-0018):
 //   node native-mobile/tools/strings.mjs           writes Android's strings.xml and iOS's Localizable.strings
 //   node native-mobile/tools/strings.mjs --check   fails when what is written differs from what the catalogue says
+// It also writes the games' own lines in ten languages for the shared core (rust/bridge-play/src/hud_texts.rs), which
+// translates them for the phones as the desktop client does.
 // Which texts: native-mobile/strings.map. Placeholders `{name}` become `%1$s` (Android) and `%1$@` (iOS), numbered in
 // the order of the English text, so every language may put them where its grammar wants them.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -85,9 +87,42 @@ export function render(catalog, map) {
   return files;
 }
 
+/** The `Msg` names from `first` to `last`, in the order of the catalogue's enum. */
+export function msgRange(text, first, last) {
+  const body = text.match(/pub enum Msg \{([\s\S]*?)\n\}/);
+  if (!body) throw new Error('catalog.rs: no enum Msg');
+  const all = [...body[1].matchAll(/^\s*([A-Z]\w*),/gm)].map((m) => m[1]);
+  const [from, to] = [all.indexOf(first), all.indexOf(last)];
+  if (from < 0 || to < from) throw new Error(`catalog.rs: ${first}..${last} not in order`);
+  return all.slice(from, to + 1);
+}
+
+const rustText = (t) => `"${[...t].map((c) => (c === '"' || c === '\\' ? `\\${c}` : c === '\n' ? '\\n' : c)).join('')}"`;
+
+/** Every line a game writes, English first in each row as its pattern, then the ten languages in catalogue order. */
+export function renderHud(text = readFileSync(CATALOG, 'utf8')) {
+  const catalog = readCatalog(text);
+  const rows = msgRange(text, 'HudSpectating', 'HudTowerToppled').map((msg) => {
+    const texts = catalog.get(msg);
+    if (!texts) throw new Error(`catalog.rs: ${msg} has no texts`);
+    return `    // ${msg}\n    [${LOCALES.map((l) => rustText(texts[l])).join(', ')}],`;
+  });
+  return [
+    '// Written by native-mobile/tools/strings.mjs from prototypes/gpui-client/app/src/i18n/catalog.rs. Do not edit.',
+    '// The lines the games write, in the order of the catalogue: tr, en, es, ru, ja, ko, zh, pt, de, fr.',
+    '',
+    '#[rustfmt::skip]',
+    `pub(crate) const HUD: [[&str; 10]; ${rows.length}] = [`,
+    ...rows,
+    '];',
+    '',
+  ].join('\n');
+}
+
 function main() {
   const check = process.argv.includes('--check');
   const files = render(readCatalog(), readMap(readFileSync(join(here, '../strings.map'), 'utf8')));
+  files.set('rust/bridge-play/src/hud_texts.rs', renderHud());
   const stale = [];
   for (const [rel, text] of files) {
     const path = join(repo, rel);

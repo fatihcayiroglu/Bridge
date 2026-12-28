@@ -16,6 +16,7 @@ val buildHostCore by tasks.registering(Exec::class) {
     commandLine("cargo", "build", "--locked", "-p", "bridge-mobile")
     inputs.dir(rust.resolve("bridge-mobile/src"))
     inputs.dir(rust.resolve("bridge-net/src"))
+    inputs.dir(rust.resolve("bridge-play/src"))
     outputs.file(hostLibrary)
 }
 

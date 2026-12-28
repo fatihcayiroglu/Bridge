@@ -258,10 +258,11 @@
   "119_channel_pages_tasks": {
     "classification": "EXPECTED_DEPENDENCY",
     "kind": "cross-migration-dependency",
-    "expectedDifference": "channel_pages.links, channel_pages.tags, channel_tasks.status, channel_tasks_status_check, idx_channel_pages_links and idx_channel_pages_tags (created by 131), with the NOT NULL constraint rows of those three columns where PostgreSQL keeps them (channel_pages_links_not_null, channel_pages_tags_not_null, channel_tasks_status_not_null), are lost when 119 drops channel_pages and channel_tasks, and are not recreated by 119's re-up",
+    "expectedDifference": "channel_pages.links, channel_pages.tags, channel_tasks.status, channel_tasks_status_check, idx_channel_pages_links and idx_channel_pages_tags (created by 131), with the NOT NULL constraint rows of those three columns where PostgreSQL keeps them (channel_pages_links_not_null, channel_pages_tags_not_null, channel_tasks_status_not_null), and the tables channel_page_live and channel_page_ops (created by 140) with their columns channel_page_live.pageId, channel_page_live.seq, channel_page_live.compactedSeq, channel_page_live.state, channel_page_live.historyAt, channel_page_live.updatedAt, channel_page_ops.pageId, channel_page_ops.seq, channel_page_ops.replica, channel_page_ops.ops, channel_page_ops.createdAt and their constraints channel_page_live_pkey, channel_page_live_pageId_fkey, channel_page_live_seq_check, channel_page_live_compactedSeq_check, channel_page_ops_pkey, channel_page_ops_pageId_fkey, channel_page_ops_replica_check, channel_page_ops_seq_check, are lost when 119 drops channel_pages and channel_tasks (and, first, the two tables of 140 that refer to channel_pages), and are not recreated by 119's re-up",
     "dependsOn": [
-      "131_workspace_knowledge"
+      "131_workspace_knowledge",
+      "140_channel_page_live"
     ],
-    "rationale": "131 adds status to channel_tasks and tags and links (with their indexes and the status check) to channel_pages, tables that 119 owns. Isolated reversal of 119 drops both tables, and re-applying 119 alone cannot recreate what belongs to 131. Ordered rollback unwinds 131 first, and 131's own isolated cycle is lossless (proven by the gate)."
+    "rationale": "131 adds status to channel_tasks and tags and links (with their indexes and the status check) to channel_pages, tables that 119 owns. Isolated reversal of 119 drops both tables, and re-applying 119 alone cannot recreate what belongs to 131. Ordered rollback unwinds 131 first, and 131's own isolated cycle is lossless (proven by the gate). 140 keeps the shared text of pages typed together in two tables whose rows refer to channel_pages; 119's down drops them first, since channel_pages cannot go while they refer to it. Ordered rollback unwinds 140 first, and 140's own cycle is lossless."
   }
 }

@@ -6,6 +6,7 @@ import ChannelPagesPanel from '../js/core/ChannelPagesPanel.svelte';
 import { BridgeRegistry } from '../js/core/bridge-registry.ts';
 import { dropPageDraft, readPageDraft } from '../js/core/local-first/page-drafts.ts';
 import { localeReady, setLocale } from '../js/core/i18n/index.ts';
+import { applyOp, docFromText, encodeDoc, localInsert, textOf, type CrdtOp } from '../js/core/workspace/page-crdt.ts';
 
 const confirm = vi.hoisted(() => vi.fn(async () => true));
 vi.mock('../js/core/product-dialog.ts', () => ({ confirmProductAction: confirm }));
@@ -28,6 +29,12 @@ const MAY = { write: true, moderate: false };
 
 const open = async () => { render(ChannelPagesPanel); await tick(); BridgeRegistry.call('openChannelPages'); await waitFor(() => expect(sent.length).toBeGreaterThan(0)); await tick(); };
 const press = async (name: string | RegExp) => fireEvent.click(await screen.findByRole('button', { name }));
+// Typing together sends a moment after the last key; meanwhile a module that loads late must not put the real
+// `apiFetch` in place of the one of these tests.
+const keepFakeFetch = () => {
+  const register = BridgeRegistry.register.bind(BridgeRegistry);
+  return vi.spyOn(BridgeRegistry, 'register').mockImplementation(((key: string, value: unknown) => (key === 'apiFetch' ? undefined : register(key as never, value as never))) as never);
+};
 
 describe('ChannelPagesPanel', () => {
   // The other language is read from disk once here: how long that takes is not what a test below is about.
@@ -134,6 +141,58 @@ describe('ChannelPagesPanel', () => {
     await waitFor(() => expect(sent.filter((s) => s.what === 'PUT pages/p1').map((s) => s.body)).toEqual([
       { title: 'Rules', body: 'mine', version: 2 }, { title: 'Rules', body: 'mine', version: 3 }]));
     expect(await screen.findByText('mine')).toBeTruthy();
+  });
+
+  it('D10-11-11: a page that is there is typed together: what I type goes as I type, and what others type comes in', async () => {
+    const kept = keepFakeFetch();
+    // A small server with the shared text of the page.
+    const shared = docFromText(PAGE.body, 'bridge-server');
+    let seq = 0;
+    const log: Array<{ seq: number; replica: string; ops: CrdtOp[] }> = [];
+    replies['GET pages/p1/live'] = () => [200, { seq, version: 2, title: 'Rules', tags: [], state: encodeDoc(shared), may: MAY }];
+    replies['POST pages/p1/changes'] = (body) => {
+      for (const op of body.ops as CrdtOp[]) applyOp(shared, op);
+      seq += 1; log.push({ seq, replica: String(body.replica), ops: body.ops as CrdtOp[] });
+      return [200, { seq, version: 2 + seq, title: body.title ?? 'Rules', tags: [], missed: log.filter((c) => c.seq > Number(body.since) && c.seq < seq) }];
+    };
+    await open(); await press(/^Rules/); await press('Edit');
+    expect(await screen.findByRole('button', { name: 'Done' })).toBeTruthy();
+    expect(screen.getByTestId('page-live').textContent).toContain('Everything is saved');
+    const area = screen.getByLabelText('Text') as HTMLTextAreaElement;
+    await fireEvent.input(area, { target: { value: `${PAGE.body}!` } });
+    await waitFor(() => expect(sent.filter((s) => s.what === 'POST pages/p1/changes')).toHaveLength(1));
+    const first = sent.find((s) => s.what === 'POST pages/p1/changes')!.body as { replica: string; since: number };
+    expect(first.since).toBe(0);
+    expect(first.replica).toMatch(/^[A-Za-z0-9_-]{4,32}$/);
+    expect(textOf(shared)).toBe(`${PAGE.body}!`);
+    // Somebody else types at the start; the room says only that the page changed.
+    const theirs = localInsert(shared, 'other1', 0, '>> ')!;
+    seq += 1; log.push({ seq, replica: 'other1', ops: [theirs] });
+    replies['GET pages/p1/changes?since=1'] = [200, { seq, changes: log.filter((c) => c.seq > 1), version: 4, title: 'Rules', tags: [] }];
+    heard['channel:pages']!({ channelId: 'c/1', kind: 'page', id: 'p1', seq });
+    await waitFor(() => expect(area.value).toBe(`>> ${PAGE.body}!`));
+    // A new title goes with the text, and Done shows the page as it is now.
+    replies['GET pages/p1'] = () => [200, { ...PAGE, title: 'House rules', body: textOf(shared), version: 2 + seq }];
+    await fireEvent.input(screen.getByLabelText('Title'), { target: { value: 'House rules' } });
+    await press('Done');
+    await waitFor(() => expect(sent.filter((s) => s.what === 'POST pages/p1/changes').at(-1)!.body).toMatchObject({ title: 'House rules', ops: [] }));
+    expect(await screen.findByRole('heading', { name: 'House rules' })).toBeTruthy();
+    expect(sent.some((s) => s.what === 'PUT pages/p1')).toBe(false);
+    kept.mockRestore();
+  });
+
+  it('D10-11-11: words the rules refuse go away while typing together, and the person is told', async () => {
+    const kept = keepFakeFetch();
+    const shared = docFromText(PAGE.body, 'bridge-server');
+    replies['GET pages/p1/live'] = () => [200, { seq: 0, version: 2, title: 'Rules', tags: [], state: encodeDoc(shared), may: MAY }];
+    replies['POST pages/p1/changes'] = [422, { code: 'AUTOMOD_BLOCKED' }];
+    await open(); await press(/^Rules/); await press('Edit');
+    await screen.findByRole('button', { name: 'Done' });
+    const area = screen.getByLabelText('Text') as HTMLTextAreaElement;
+    await fireEvent.input(area, { target: { value: 'something bad' } });
+    expect((await screen.findByRole('alert')).textContent).toBeTruthy();
+    await waitFor(() => expect(area.value).toBe(PAGE.body));
+    kept.mockRestore();
   });
 
   it('what is written is not thrown away without a question', async () => {

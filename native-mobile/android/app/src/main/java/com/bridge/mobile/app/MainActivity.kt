@@ -25,6 +25,8 @@ import com.bridge.mobile.Session
 sealed interface Route {
     data class Server(val server: ServerRow) : Route
     data class Talk(val place: Place, val title: String) : Route
+    /** The 3D world of a voice channel and its games. */
+    data class World(val serverId: String, val channelId: String, val name: String) : Route
     data object Settings : Route
     data object LetIn : Route
 }
@@ -72,6 +74,7 @@ fun BridgeApp(app: BridgeApplication, session: Session) {
                 null -> HomeScreen(app, session, s.me, open = { stack.add(it) })
                 is Route.Server -> ServerScreen(session, top.server, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
                 is Route.Talk -> TalkScreen(app.scope, session, top.place, top.title, back = { stack.removeAt(stack.lastIndex) })
+                is Route.World -> WorldScreen(app.scope, session, top, back = { stack.removeAt(stack.lastIndex) })
                 Route.Settings -> SettingsScreen(app, session, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
                 Route.LetIn -> LetInScreen(app.scope, session, back = { stack.removeAt(stack.lastIndex) })
             }

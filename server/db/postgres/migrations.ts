@@ -1482,6 +1482,23 @@ const EXTRA_TABLES: string[] = [
   "lastFour" TEXT NOT NULL CHECK (char_length("lastFour") = 4),
   "createdAt" BIGINT NOT NULL
 )`,
+  // Migration 140 — typing together in a channel's page (D10-11-11, D10-12-11), SQL only (ChannelPageRepository).
+  `CREATE TABLE IF NOT EXISTS channel_page_live (
+  "pageId" TEXT PRIMARY KEY REFERENCES channel_pages(_id) ON DELETE CASCADE,
+  seq BIGINT NOT NULL DEFAULT 0 CHECK (seq >= 0),
+  "compactedSeq" BIGINT NOT NULL DEFAULT 0 CHECK ("compactedSeq" >= 0),
+  state TEXT NOT NULL,
+  "historyAt" BIGINT NOT NULL,
+  "updatedAt" BIGINT NOT NULL
+)`,
+  `CREATE TABLE IF NOT EXISTS channel_page_ops (
+  "pageId" TEXT NOT NULL REFERENCES channel_pages(_id) ON DELETE CASCADE,
+  seq BIGINT NOT NULL CHECK (seq >= 1),
+  replica TEXT NOT NULL CHECK (replica ~ '^[A-Za-z0-9_-]{4,32}$'),
+  ops TEXT NOT NULL,
+  "createdAt" BIGINT NOT NULL,
+  PRIMARY KEY ("pageId", seq)
+)`,
   // Migration 074 — storage format of channel message text (0 legacy sanitized, 1 raw).
   // Mirrored here so a booting instance never writes `contentFormat` into a table without it.
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS "contentFormat" SMALLINT NOT NULL DEFAULT 0`,

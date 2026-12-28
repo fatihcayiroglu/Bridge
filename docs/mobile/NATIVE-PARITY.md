@@ -42,7 +42,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | A11 | Discover, invitations, joining, onboarding | none | none |
 | A12 | Server settings: general, roles, members, moderation, automation, emoji, media, plugins, portable copy, SSO, webhooks, audit log, analytics, boost, health | none | none |
 | A13 | Marketplace: packages and bots, installing with the permissions shown | none | none |
-| A14 | Activities, the ten games, Bridge World (off by default, as everywhere) | none | none |
+| A14 | Activities, the ten games, Bridge World (off by default, as everywhere) | built¹⁰ | built¹⁰ |
 | A15 | Themes, text size, density, reduced motion, ten languages, right words for a screen reader | built⁶ | built⁶ |
 | A16 | Moving over: signed-in account, drafts and local store of the Capacitor app | none | none |
 
@@ -73,4 +73,9 @@ to the person (accept, decline), asking somebody by user name, ending a friendsh
 (`bridge-mobile/src/people.rs`, tested in the crate and against a real server in `tests/live_server.rs`; the Friends tab
 on both phones). Direct and group messages with end-to-end encryption, message requests, the profile, privacy, notification
 rules and quiet hours are not there yet. The screens are compiled and tested only in CI.
-
+¹⁰ Bridge World and the ten games (D47-01-09): entering the world of a voice channel (in its voice room muted and deaf, the
+phones have no calls yet), walking by the four held buttons or to a game's portal by itself, playing, looking on and
+following players, the keypad of the Escape Room. What a client decides is shared with the desktop (`rust/bridge-play`), the
+picture is drawn by the core's CPU rasteriser (`bridge-soft3d`) and the game's own lines come in ten languages. Two phones
+played a round of Tower Chaos against a real server through the core (`live_server.rs`); the screens are compiled and tested
+in CI only. Not there: Activities, choosing one's look, emotes, reporting and removing people, results and tournaments.

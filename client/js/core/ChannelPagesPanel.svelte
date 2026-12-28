@@ -15,6 +15,7 @@
   import LinkGraph from './workspace/LinkGraph.svelte';
   import { parseTags, showTags } from './workspace/tags.ts';
   import { pageFromFile, pageToMarkdown } from './workspace/page-files.ts';
+  import { createLivePage, type LivePage, type LiveStatus } from './workspace/live-page.ts';
 
   interface Head { id: string; title: string; version: number; updatedAt: number; tags?: string[] }
   interface Page extends Head { body: string; createdBy: string | null }
@@ -67,6 +68,13 @@
   let keepTimer: ReturnType<typeof setTimeout> | undefined;
   let returnFocus: HTMLElement | null = null;
   let socket: SocketLike | null = null;
+  // D10-11-11, D10-12-11: a page that is there already is typed together: what is typed goes as one types, and what
+  // others type comes in. Without it (an older server, no connection when it opened) the page is saved whole.
+  let live: LivePage | null = null;
+  let liveStatus = $state<LiveStatus | null>(null);
+  let bodyArea = $state<HTMLTextAreaElement | null>(null);
+  let titleField = $state<HTMLInputElement | null>(null);
+  let tagsField = $state<HTMLInputElement | null>(null);
 
   const me = (): string => {
     const who = BridgeRegistry.has('getMe') ? BridgeRegistry.call<{ _id?: string; id?: string } | null>('getMe') : null;
@@ -148,6 +156,8 @@
   }
   /** Whether what is written may go: nothing changed, or the person says so. */
   async function leaveDraft(): Promise<boolean> {
+    // Typed together, what was written is sent already, or now.
+    if (draft && live) { await live.flush(); if (live && !live.pending) draft.was = written(draft); }
     if (draft && written(draft) !== draft.was && !await confirmProductAction({
       title: t('pg_discard'), message: draft.title || t('pg_new'), confirmLabel: t('pg_discard_yes'), tone: 'danger',
     })) return false;
@@ -156,6 +166,7 @@
   }
   function endWriting(): void {
     clearTimeout(keepTimer);
+    stopLive();
     draft = null; theirs = null; waiting = false;
     void dropPageDraft(owner, channelId);
   }
@@ -172,6 +183,81 @@
     const start = from ? { id: from.id, title: from.title, body: from.body, version: from.version } : { id: null, title, body, version: 0 };
     const tags = showTags(from?.tags);
     draft = { ...start, tags, tagsWas: tags, was: wasOf(start.title, start.body, tags) };
+    if (from) void goLive(from.id);
+  }
+  function liveLabel(status: LiveStatus): string {
+    if (status === 'loading') return t('pg_live_loading');
+    if (status === 'saved') return t('pg_live_saved');
+    if (status === 'sending') return t('pg_live_sending');
+    if (status === 'offline') return t('pg_live_offline');
+    if (status === 'too_long') return t('pg_live_too_long');
+    if (status === 'gone') return t('pg_gone');
+    return t('pg_live_error');
+  }
+  /** Typing together has begun: the shared text is there. */
+  const liveReady = (): boolean => !!live && !!liveStatus && liveStatus !== 'loading';
+  function stopLive(): void { live?.stop(); live = null; liveStatus = null; }
+  async function goLive(id: string): Promise<void> {
+    stopLive();
+    const made = createLivePage({
+      pageId: id,
+      ask: (method, path, body) => ask(method, path, body),
+      onStatus: (status) => {
+        if (live !== made) return;
+        liveStatus = status;
+        if (status === 'saved' && draft) { draft.was = written(draft); keep(); }
+        if (status === 'refused') error = t('pg_refused');
+        else if (status === 'too_long') error = t('pg_live_too_long');
+        else if (status === 'title_taken') error = t('pg_taken');
+        else if (status === 'gone') { error = t('pg_gone'); stopLive(); }
+        else if (status === 'saved' || status === 'sending') error = '';
+      },
+      onText: (text, caret) => {
+        if (live !== made || !draft) return;
+        draft.body = text;
+        if (caret !== null && bodyArea && document.activeElement === bodyArea) {
+          const at = caret;
+          queueMicrotask(() => { if (bodyArea) { bodyArea.selectionStart = at; bodyArea.selectionEnd = at; } });
+        }
+      },
+      onMeta: (meta) => {
+        if (live !== made || !draft) return;
+        draft.version = meta.version;
+        // What the person is changing right now stays theirs.
+        if (document.activeElement !== titleField) draft.title = meta.title;
+        if (document.activeElement !== tagsField) { draft.tags = showTags(meta.tags); draft.tagsWas = draft.tags; }
+      },
+    });
+    live = made;
+    const started = await made.start();
+    if (live !== made) return;
+    if (!started) { stopLive(); return; }
+    // What was typed while it was loading goes on top of the shared text.
+    if (draft && draft.id === id && draft.body !== made.text) made.edit(draft.body, bodyArea?.selectionStart ?? null);
+  }
+  // Read from the fields themselves: the binding may not have written the draft yet when these run.
+  function typed(e: Event): void {
+    const area = e.currentTarget as HTMLTextAreaElement;
+    live?.edit(area.value, area.selectionStart ?? null);
+  }
+  function retitled(): void {
+    if (!live || !draft) return;
+    const title = titleField?.value ?? draft.title;
+    const tags = tagsField?.value ?? draft.tags ?? '';
+    if (!title.trim()) return;
+    const changedTags = tags !== (draft.tagsWas ?? '');
+    live.retitle(title, changedTags ? parseTags(tags).tags : undefined);
+  }
+  /** Typed together, Done sends what is left and shows the page. */
+  async function done(): Promise<void> {
+    if (!draft || !live) return;
+    if (!draft.title.trim()) { error = t('pg_needs_title'); return; }
+    const id = draft.id;
+    await live.flush();
+    if (!live || live.pending) return;
+    draft.was = written(draft);
+    endWriting();
+    if (id) void show(id);
   }
   async function pageFromChosen(file: File | undefined): Promise<void> {
     if (pageFileInput) pageFileInput.value = '';
@@ -223,6 +309,9 @@
   }
 
   async function save(): Promise<void> {
+    if (liveReady()) { await done(); return; }
+    // Saved whole while the shared text was still loading: the server makes the shared text follow.
+    stopLive();
     if (!draft || busy) return;
     if (!draft.title.trim()) { error = t('pg_needs_title'); return; }
     busy = true; error = ''; waiting = false;
@@ -361,6 +450,8 @@
     // A title that was being changed is saved as when one leaves its field.
     const at = document.activeElement;
     if (visible && at instanceof HTMLElement && at.matches('.pg-task-title')) at.blur();
+    if (visible) void live?.flush();
+    stopLive();
     visible = false; loads++; draft = null; theirs = null;
     if (restore && returnFocus?.isConnected) queueMicrotask(() => returnFocus?.focus());
     returnFocus = null;
@@ -368,8 +459,9 @@
   const leave = async (): Promise<void> => { if (await leaveDraft()) close(); };
   /** Somebody changed something here. What one is writing stays; saving says whether it is still up to date. */
   function onChanged(payload: unknown): void {
-    const what = payload as { channelId?: unknown; kind?: unknown; id?: unknown } | null;
+    const what = payload as { channelId?: unknown; kind?: unknown; id?: unknown; seq?: unknown } | null;
     if (!visible || what?.channelId !== channelId) return;
+    if (live && draft && what.id === draft.id && typeof what.seq === 'number') void live.heard(what.seq);
     if (what.kind === 'form') { formsChanged++; return; }
     if (what.kind === 'playlist') { playlistsChanged++; return; }
     if (what.kind === (tab === 'pages' ? 'page' : 'task')) void load();
@@ -378,6 +470,7 @@
   /** What happened while the connection was gone was told to nobody here. */
   function onConnected(): void {
     if (!visible) return;
+    if (live) { void live.flush(); void live.heard(live.seq + 1); }
     if (waiting) { void save(); return; }
     if (!draft) error = '';
     void load();
@@ -400,6 +493,7 @@
     window.removeEventListener('pagehide', keep); window.removeEventListener('online', onConnected);
     document.removeEventListener('bridge:auth-logout', onSessionEnded, true);
     clearTimeout(keepTimer);
+    stopLive();
   });
 </script>
 
@@ -428,16 +522,17 @@
       {#if tab === 'pages'}
         {#if draft}
           <form oninput={keepSoon} onsubmit={(e) => { e.preventDefault(); void save(); }}>
-            <label>{t('forum_title')}<input maxlength="120" bind:value={draft.title} /></label>
-            <label>{t('pg_text')}<textarea rows="12" maxlength="50000" bind:value={draft.body}></textarea></label>
-            <label>{t('ws_tags', 'Etiketler')}<input bind:value={draft.tags} placeholder={t('ws_tags_hint', 'virgülle ayır: rehber, kurallar')} /></label>
+            <label>{t('forum_title')}<input maxlength="120" bind:value={draft.title} bind:this={titleField} oninput={retitled} /></label>
+            <label>{t('pg_text')}<textarea rows="12" maxlength="50000" bind:value={draft.body} bind:this={bodyArea} oninput={typed}></textarea></label>
+            <label>{t('ws_tags', 'Etiketler')}<input bind:value={draft.tags} bind:this={tagsField} oninput={retitled} placeholder={t('ws_tags_hint', 'virgülle ayır: rehber, kurallar')} /></label>
             {#if draft.tags && parseTags(draft.tags).dropped}<p class="pg-muted">{t('ws_tags_dropped', 'En fazla 10 etiket; harf, rakam, - ve _ kullanılabilir. Uymayanlar kaydedilmez.')}</p>{/if}
             <p class="pg-muted">{t('pg_hint')}</p>
+            {#if liveStatus}<p class="pg-muted pg-live" role="status" data-testid="page-live">{t('pg_live_together')} · {liveLabel(liveStatus)}</p>{/if}
             {#if theirs}
               <section class="pg-theirs" aria-label={t('pg_theirs')}><h3>{t('pg_theirs')}: {theirs.title}</h3><pre>{theirs.body}</pre></section>
               <div class="pg-row"><button type="button" onclick={takeTheirs}>{t('pg_take')}</button><button type="button" class="main" disabled={busy} onclick={keepMine}>{t('pg_keep')}</button></div>
             {:else}
-              <div class="pg-row pg-foot"><button type="button" onclick={() => void leaveDraft()}>{t('cancel')}</button><button type="submit" class="main" disabled={busy}>{busy ? t('ui_saving') : t('save')}</button></div>
+              <div class="pg-row pg-foot"><button type="button" onclick={() => void leaveDraft()}>{t('cancel')}</button><button type="submit" class="main" disabled={busy}>{busy ? t('ui_saving') : liveStatus && liveStatus !== 'loading' ? t('pg_live_done') : t('save')}</button></div>
             {/if}
           </form>
         {:else if page}

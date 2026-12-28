@@ -143,6 +143,10 @@ describe('JSONB kolon sozlesmesi', () => {
      'ChannelPageRepository.create/update — ham INSERT ve UPDATE, deger JSON.stringify(links) ile $::jsonb olarak yazilir'],
     ['media_collections.items',
      'MediaLibraryRepository.create/change — ham INSERT ve UPDATE, deger JSON.stringify(items) ile $5::jsonb olarak yazilir'],
+    ['incidents.parts',
+     'IncidentsRepository.open — ham INSERT, deger JSON.stringify(o.parts) ile parametre olarak yazilir (migration 137)'],
+    ['incidents.updates',
+     'IncidentsRepository.open/addUpdate — ham INSERT ve UPDATE (updates || $2::jsonb), deger JSON.stringify ile yazilir'],
   ]);
 
   it('muafiyetlerin her biri gerekcelidir', () => {

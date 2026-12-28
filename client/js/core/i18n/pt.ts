@@ -4494,6 +4494,15 @@ const translations: Record<string, string> = {
   "st_takes_hint": "As gravações ficam aqui até você salvá-las ou excluí-las e somem quando você fecha o Bridge.",
   "st_file_recording": "gravação",
   "st_file_voice": "microfone",
+  // D10-11-11: typing together in channel pages
+  "pg_live_together": "Escrito em conjunto",
+  "pg_live_loading": "A carregar…",
+  "pg_live_saved": "Tudo guardado",
+  "pg_live_sending": "A enviar…",
+  "pg_live_offline": "Sem ligação; o que escreveres é enviado quando ela voltar",
+  "pg_live_too_long": "A página não pode ser tão longa; o último texto não foi guardado",
+  "pg_live_error": "Não foi possível guardar a última alteração",
+  "pg_live_done": "Concluído",
 };
 
 export default translations;

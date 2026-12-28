@@ -6,6 +6,7 @@
 // GET/POST        /api/channels/:cid/pages            the list (without the texts) / a new page
 // GET/PUT/DELETE  /api/channels/:cid/pages/:id        PUT names the version it was made from; 409 brings what is there now
 // GET             /api/channels/:cid/pages/:id/versions[/:version]
+// GET             /api/channels/:cid/pages/:id/live, GET/POST …/changes   typing together (D10-11-11)
 // GET/POST        /api/channels/:cid/tasks
 // PATCH/DELETE    /api/channels/:cid/tasks/:id
 //
@@ -16,7 +17,8 @@ import express, { type Request, type Response } from 'express';
 import { authMiddleware } from '../middleware/auth';
 import { limits } from '../middleware/rateLimit';
 import { ChannelPages, Channels, Members, Users } from '../db/repositories';
-import { TASK_STATUSES, type TaskChange, type TaskStatus, type Written } from '../db/repositories/ChannelPageRepository';
+import { SERVER_REPLICA, TASK_STATUSES, type TaskChange, type TaskStatus, type Written } from '../db/repositories/ChannelPageRepository';
+import { parseOps } from '../lib/pageCrdt';
 import { graphOf, linksOf, tagsOf } from '../lib/pageLinks';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 import { getChannelKeyPackage } from '../lib/channelE2EE';
@@ -280,6 +282,70 @@ router.put('/:cid/pages/:id', authMiddleware, limits.write(), async (req, res) =
   const changed = await ChannelPages.changePage(at.channelId, String(req.params.id), at.userId, from, written.title, written.text, written.tags, written.links);
   if (changed.ok) announce(req, at, 'page', changed.value.id);
   return answer(res, changed);
+});
+
+// ── D10-11-11, D10-12-11: typing together (lib/pageCrdt.ts, docs/ADR-0020-pages-typed-together.md) ────────────
+// GET  /:cid/pages/:id/live              the shared text as of a number of changes
+// GET  /:cid/pages/:id/changes?since=N   the changes after N; 409 RESYNC when they were compacted away
+// POST /:cid/pages/:id/changes           { replica, since, ops, title?, tags? } — the rules of the channel hold for the text that comes out
+// The room hears only that the page changed and its number, never what was written: whoever hears it asks, with their rights.
+const REPLICA = /^[A-Za-z0-9_-]{4,32}$/;
+const sinceOf = (value: unknown): number | null => {
+  const n = typeof value === 'string' && /^\d{1,15}$/.test(value) ? Number(value) : value;
+  return Number.isSafeInteger(n) && (n as number) >= 0 ? n as number : null;
+};
+
+router.get('/:cid/pages/:id/live', authMiddleware, async (req, res) => {
+  const at = await placeOf(req, res, 'read');
+  if (!at) return;
+  const live = await ChannelPages.liveOf(at.channelId, String(req.params.id));
+  if (!live) return res.status(404).json({ error: 'Not found' });
+  return res.json({ seq: live.seq, version: live.version, title: live.title, tags: live.tags, state: live.state, may: await mayOf(at) });
+});
+
+router.get('/:cid/pages/:id/changes', authMiddleware, async (req, res) => {
+  const at = await placeOf(req, res, 'read');
+  if (!at) return;
+  const since = sinceOf(req.query.since);
+  if (since === null) return res.status(400).json({ error: 'since: the number of changes the device has' });
+  const found = await ChannelPages.changesSince(at.channelId, String(req.params.id), since);
+  if (found === 'not_found') return res.status(404).json({ error: 'Not found' });
+  if (!found) return res.status(409).json({ error: 'Load the page again', code: 'RESYNC' });
+  return res.json(found);
+});
+
+router.post('/:cid/pages/:id/changes', authMiddleware, limits.pageChanges(), async (req, res) => {
+  const at = await placeOf(req, res, 'write');
+  if (!at) return;
+  const body = bodyOf(req);
+  const since = sinceOf(body.since);
+  // A change of the title or the tags alone comes with no change of the text.
+  const ops = Array.isArray(body.ops) && body.ops.length === 0 && (body.title !== undefined || body.tags !== undefined) ? [] : parseOps(body.ops);
+  const replica = typeof body.replica === 'string' && REPLICA.test(body.replica) ? body.replica : null;
+  const title = body.title === undefined ? undefined : lineOf(body.title, TITLE_MAX);
+  const tags = body.tags === undefined ? undefined : tagsOf(body.tags);
+  // Every change names its own session: a device cannot type in somebody else's name, nor in the server's.
+  if (since === null || !ops || !replica || replica === SERVER_REPLICA || title === null || tags === null || ops.some((op) => op.t === 'ins' && op.r !== replica)) {
+    return res.status(400).json({ error: 'replica, since and ops of that replica required' });
+  }
+  let refusedAs: { status: number; body: object } | null = null;
+  const check = async (text: string, nextTitle: string): Promise<boolean> => {
+    const said = { userId: at.userId, serverId: at.serverId, channelId: at.channelId, content: `${nextTitle}\n${text}`, memberRoles: at.roles };
+    if (!await checkEditedContent({ ...said, displayName: () => nameOf(at) }, ioOf(req))) return true;
+    refusedAs = { status: 422, body: { error: 'Blocked by the rules of this server', code: 'AUTOMOD_BLOCKED' } };
+    return false;
+  };
+  const written = await ChannelPages.applyLive(at.channelId, String(req.params.id), at.userId, replica, since, ops, BODY_MAX, check, title, tags);
+  if (!written.ok) {
+    if (written.why === 'refused' && refusedAs) return res.status((refusedAs as { status: number }).status).json((refusedAs as { body: object }).body);
+    if (written.why === 'resync') return res.status(409).json({ error: 'Load the page again', code: 'RESYNC' });
+    if (written.why === 'too_long') return res.status(413).json({ error: `A text of up to ${BODY_MAX} characters`, code: 'TOO_LONG' });
+    if (written.why === 'title_taken') return res.status(409).json({ error: 'There is a page with this title', code: 'TITLE_TAKEN' });
+    return res.status(404).json({ error: 'Not found' });
+  }
+  const io = req.app.get('io') as { to(room: string): { emit(event: string, payload: unknown): void } } | undefined;
+  io?.to(`channel:${at.channelId}`).emit('channel:pages', { channelId: at.channelId, kind: 'page', id: written.page.id, seq: written.seq });
+  return res.json({ seq: written.seq, version: written.page.version, title: written.page.title, tags: written.page.tags, missed: written.missed });
 });
 
 router.delete('/:cid/pages/:id', authMiddleware, limits.write(), async (req, res) => {

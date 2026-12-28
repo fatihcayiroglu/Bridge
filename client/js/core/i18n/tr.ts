@@ -4465,5 +4465,14 @@ const translations: Record<string, string> = {
   "st_takes_hint": "Kayıtlar, siz kaydedene ya da silene kadar burada kalır; Bridge’i kapattığınızda gider.",
   "st_file_recording": "kayıt",
   "st_file_voice": "mikrofon",
+  // D10-11-11: typing together in channel pages
+  "pg_live_together": "Birlikte yazılıyor",
+  "pg_live_loading": "Yükleniyor…",
+  "pg_live_saved": "Her şey kaydedildi",
+  "pg_live_sending": "Gönderiliyor…",
+  "pg_live_offline": "Bağlantı yok; yazdıkların bağlantı gelince gönderilecek",
+  "pg_live_too_long": "Sayfa bu kadar uzun olamaz; son yazılanlar kaydedilmedi",
+  "pg_live_error": "Son değişiklik kaydedilemedi",
+  "pg_live_done": "Bitti",
 };
 export default translations;

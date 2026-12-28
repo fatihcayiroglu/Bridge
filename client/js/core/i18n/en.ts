@@ -4460,5 +4460,14 @@ const translations: Record<string, string> = {
   "st_takes_hint": "Recordings stay here until you save or delete them, and are gone when you close Bridge.",
   "st_file_recording": "recording",
   "st_file_voice": "microphone",
+  // D10-11-11: typing together in channel pages
+  "pg_live_together": "Typed together",
+  "pg_live_loading": "Loading…",
+  "pg_live_saved": "Everything is saved",
+  "pg_live_sending": "Sending…",
+  "pg_live_offline": "No connection; what you type is sent once it is back",
+  "pg_live_too_long": "The page cannot be this long; the last words were not saved",
+  "pg_live_error": "The last change could not be saved",
+  "pg_live_done": "Done",
 };
 export default translations;

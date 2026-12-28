@@ -82,6 +82,8 @@ pub(crate) struct State {
     pub(crate) looked: Option<(String, String)>,
     /// Friends, requests and blocked people, as last read (`people.rs`).
     pub(crate) people: crate::people::People,
+    /// The world of a voice channel and its games (`play.rs`).
+    pub(crate) play: crate::play::Play,
 }
 
 pub(crate) struct Inner {
@@ -96,6 +98,8 @@ pub(crate) struct Inner {
     awake: watch::Sender<bool>,
     /// What was heard lately, and whether a lost connection was said (crate::cues).
     cues: Mutex<(crate::cues::Gate, bool)>,
+    /// What draws the world (`play.rs`); apart from the state, so that drawing holds nothing up.
+    pub(crate) painter: Mutex<crate::play::Painter>,
 }
 
 /// One server, and whoever is signed in there.
@@ -182,7 +186,7 @@ impl Inner {
             .unwrap_or_default()
     }
 
-    fn live(&self) -> Result<Arc<Realtime>, Trouble> {
+    pub(crate) fn live(&self) -> Result<Arc<Realtime>, Trouble> {
         let online = self.state().link == Some(Link::Online);
         self.live
             .borrow()
@@ -461,12 +465,15 @@ impl Inner {
                 self.link(Link::Online);
                 self.cue_back();
                 if generation > 1 {
+                    // The server forgot the voice room and the world with the old socket.
+                    self.play_lost();
                     tokio::spawn(self.clone().caught_up());
                 }
             }
             RealtimeEvent::Disconnected { .. } => {
                 self.link(Link::Offline);
                 self.cue_lost();
+                self.play_lost();
             }
             RealtimeEvent::SessionEnded => self.over(),
             RealtimeEvent::MessageNew(message) => {
@@ -480,7 +487,9 @@ impl Inner {
                 }
             }
             RealtimeEvent::Other { event, payload } => {
-                if let Some(event) = messaging::classify(&event, &payload) {
+                if event.starts_with("world:") {
+                    self.world_event(&event, &payload);
+                } else if let Some(event) = messaging::classify(&event, &payload) {
                     self.message_event(event);
                 } else if event.starts_with("server:") || event == "me:changed" {
                     let this = self.clone();
@@ -738,6 +747,7 @@ impl Bridge {
             live: watch::Sender::new(None),
             awake: watch::Sender::new(true),
             cues: Mutex::default(),
+            painter: Mutex::default(),
         }))))
     }
 

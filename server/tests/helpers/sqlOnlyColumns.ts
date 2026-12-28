@@ -31,6 +31,11 @@ export const DELIBERATELY_UNREACHABLE: Record<string, string> = {
   lastFour: 'personal_ai_keys (migration 139), SQL only in PersonalAiKeyRepository',
   provider: 'personal_ai_keys (migration 139), SQL only in PersonalAiKeyRepository',
   model: 'personal_ai_keys (migration 139), SQL only in PersonalAiKeyRepository',
+  // channel_page_live and channel_page_ops (migration 140): read and written only by ChannelPageRepository, in SQL (seq is allowed already).
+  compactedSeq: 'channel_page_live (migration 140), SQL only in ChannelPageRepository',
+  historyAt: 'channel_page_live (migration 140), SQL only in ChannelPageRepository',
+  replica: 'channel_page_ops (migration 140), SQL only in ChannelPageRepository',
+  ops: 'channel_page_ops (migration 140), SQL only in ChannelPageRepository',
   reserved: '091 upload_release_keys: deletion fence, dedicated parameterized SQL and database triggers only; no generic PgCollection writes (lib/uploadReleaseFence.ts)',
   // P7 D2 migration 089: never written through the generic PgCollection.
   enqueuedAt: '089 channel_object_release_outbox: the expiry worker\'s own queue, raw parameterized SQL only (lib/channelExpiryWorker.ts)',

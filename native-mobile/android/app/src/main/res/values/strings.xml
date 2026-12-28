@@ -108,4 +108,49 @@
     <string name="presence_idle" formatted="false">Idle</string>
     <string name="presence_dnd" formatted="false">Do not disturb</string>
     <string name="presence_offline" formatted="false">Offline</string>
+    <string name="world_title" formatted="false">3D world</string>
+    <string name="world_enter" formatted="false">Enter the 3D world</string>
+    <string name="world_entering" formatted="false">Entering the 3D world</string>
+    <string name="world_leave" formatted="false">Leave the world</string>
+    <string name="world_people">%1$s people here</string>
+    <string name="world_play">Play %1$s</string>
+    <string name="world_watch" formatted="false">Watch</string>
+    <string name="world_watch_stop" formatted="false">Stop watching</string>
+    <string name="world_watching" formatted="false">You are watching</string>
+    <string name="world_watchers">%1$s watching</string>
+    <string name="world_follows">The picture follows %1$s</string>
+    <string name="world_follow_next" formatted="false">Follow the next player</string>
+    <string name="world_up" formatted="false">Forward</string>
+    <string name="world_down" formatted="false">Back</string>
+    <string name="world_left" formatted="false">Left</string>
+    <string name="world_right" formatted="false">Right</string>
+    <string name="world_closed" formatted="false">The 3D world is not open on this server</string>
+    <string name="world_too_far" formatted="false">Could not reach the game\'s door. Try again.</string>
+    <string name="world_err_full" formatted="false">The world is full (16 people at most)</string>
+    <string name="world_err_removed" formatted="false">A moderator removed you from the world. You can try again later.</string>
+    <string name="world_err_forbidden" formatted="false">You are not allowed into this channel\'s world</string>
+    <string name="world_err_replaced" formatted="false">The world was opened on another of your devices</string>
+    <string name="world_err_lost" formatted="false">The connection to the world was lost</string>
+    <string name="world_err_failed" formatted="false">That did not work</string>
+    <string name="world_err_game_full" formatted="false">The game has already started or is full</string>
+    <string name="world_err_game" formatted="false">The game cannot be opened right now</string>
+    <string name="world_nobody_plays" formatted="false">Nobody is playing here right now</string>
+    <string name="world_watch_ended" formatted="false">The game you watched is closed: everybody left</string>
+    <string name="game_start" formatted="false">Start the game</string>
+    <string name="game_again" formatted="false">Play again</string>
+    <string name="game_leave" formatted="false">Leave the game</string>
+    <string name="game_join" formatted="false">Join and play</string>
+    <string name="game_main" formatted="false">Play or jump</string>
+    <string name="game_action" formatted="false">Use</string>
+    <string name="game_shoot" formatted="false">Shoot</string>
+    <string name="game_drop" formatted="false">Drop the block</string>
+    <string name="game_place" formatted="false">Place the ball</string>
+    <string name="game_code">Code: %1$s</string>
+    <string name="game_seats">%1$s of %2$s players, at least %3$s needed</string>
+    <string name="game_host">%1$s starts the game</string>
+    <string name="game_winner">Winner: %1$s</string>
+    <string name="game_over" formatted="false">Game over</string>
+    <string name="games_title" formatted="false">Games</string>
+    <string name="games_players">%1$s–%2$s players</string>
+    <string name="games_players_exactly">%1$s players</string>
 </resources>

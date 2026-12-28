@@ -65,6 +65,12 @@ The whole server suite in one process runs out of memory with 8 GB: `npx jest --
 - **A person's own AI key** (D10-13-03, migration 139, `server/lib/personalAiKey.ts`): off unless the operator sets
   `BRIDGE_AI_PERSONAL_KEYS=1` (owner's call); sealed with a key derived from `AP_ENCRYPTION_KEY`, keeping one needs the
   step-up `ai.key`; only a person's own summaries, translations and suggested replies use it, never moderation.
+- **Bridge World and the ten games on the phones** (D47-01-09): the client side of the world and its games is one crate,
+  `rust/bridge-play` (moved from the desktop's `world/`, with its tests; the desktop keeps its copy until it switches),
+  used by `rust/bridge-mobile/src/play.rs`, which also draws the picture with `bridge-soft3d`. Screens:
+  `WorldScreen.kt`, `WorldViews.swift`. Two phones play a round against a real server in `live_server.rs`; the native
+  job's test server opens its world (`SOCIAL_WORLD_ENABLED`, test only). The games' lines in ten languages are written
+  by `native-mobile/tools/strings.mjs` into `rust/bridge-play/src/hud_texts.rs`.
 - **Defects found and fixed**: erasing an account failed when a column with a foreign key to users was anonymized with the
   tombstone id (feedback, tournaments, workflows, Labs switches): such a column now becomes NULL. The media pool never
   exported `getWorkerStats`, so a node with `REQUIRE_SFU` was never ready. Staff announcements were never shown in the web app.

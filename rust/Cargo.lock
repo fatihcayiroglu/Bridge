@@ -602,7 +602,10 @@ dependencies = [
 name = "bridge-mobile"
 version = "0.1.0"
 dependencies = [
+ "bridge-game-core",
  "bridge-net",
+ "bridge-play",
+ "bridge-soft3d",
  "openssl",
  "ring",
  "serde_json",
@@ -627,6 +630,21 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tokio-tungstenite",
+]
+
+[[package]]
+name = "bridge-play"
+version = "0.1.0"
+dependencies = [
+ "bridge-game-core",
+ "serde_json",
+]
+
+[[package]]
+name = "bridge-soft3d"
+version = "0.1.0"
+dependencies = [
+ "bridge-game-core",
 ]
 
 [[package]]

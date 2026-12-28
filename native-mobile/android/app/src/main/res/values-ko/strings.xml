@@ -108,4 +108,49 @@
     <string name="presence_idle" formatted="false">자리 비움</string>
     <string name="presence_dnd" formatted="false">방해 금지</string>
     <string name="presence_offline" formatted="false">오프라인</string>
+    <string name="world_title" formatted="false">3D 월드</string>
+    <string name="world_enter" formatted="false">3D 월드 입장</string>
+    <string name="world_entering" formatted="false">3D 월드에 입장하는 중</string>
+    <string name="world_leave" formatted="false">월드 나가기</string>
+    <string name="world_people">%1$s명이 있음</string>
+    <string name="world_play">%1$s 하기</string>
+    <string name="world_watch" formatted="false">구경하기</string>
+    <string name="world_watch_stop" formatted="false">그만 구경하기</string>
+    <string name="world_watching" formatted="false">구경하는 중입니다</string>
+    <string name="world_watchers">%1$s명이 구경 중</string>
+    <string name="world_follows">화면이 %1$s님을 따라갑니다</string>
+    <string name="world_follow_next" formatted="false">다음 플레이어 따라가기</string>
+    <string name="world_up" formatted="false">앞으로</string>
+    <string name="world_down" formatted="false">뒤로</string>
+    <string name="world_left" formatted="false">왼쪽으로</string>
+    <string name="world_right" formatted="false">오른쪽으로</string>
+    <string name="world_closed" formatted="false">이 서버에서는 3D 월드가 열려 있지 않습니다</string>
+    <string name="world_too_far" formatted="false">게임 입구에 도달하지 못했습니다. 다시 시도하세요.</string>
+    <string name="world_err_full" formatted="false">월드가 가득 찼습니다(최대 16명)</string>
+    <string name="world_err_removed" formatted="false">관리자가 월드에서 내보냈습니다. 나중에 다시 시도하세요.</string>
+    <string name="world_err_forbidden" formatted="false">이 채널의 월드에 들어갈 권한이 없습니다</string>
+    <string name="world_err_replaced" formatted="false">다른 기기에서 월드를 열었습니다</string>
+    <string name="world_err_lost" formatted="false">월드 연결이 끊어졌습니다</string>
+    <string name="world_err_failed" formatted="false">작업을 완료하지 못했습니다</string>
+    <string name="world_err_game_full" formatted="false">게임이 이미 시작되었거나 가득 찼습니다</string>
+    <string name="world_err_game" formatted="false">지금은 게임을 열 수 없습니다</string>
+    <string name="world_nobody_plays" formatted="false">지금 여기서 플레이하는 사람이 없습니다</string>
+    <string name="world_watch_ended" formatted="false">모두 나가서 구경하던 게임이 닫혔습니다</string>
+    <string name="game_start" formatted="false">게임 시작</string>
+    <string name="game_again" formatted="false">다시 하기</string>
+    <string name="game_leave" formatted="false">게임 나가기</string>
+    <string name="game_join" formatted="false">참가해서 플레이</string>
+    <string name="game_main" formatted="false">플레이 또는 점프</string>
+    <string name="game_action" formatted="false">사용</string>
+    <string name="game_shoot" formatted="false">치기</string>
+    <string name="game_drop" formatted="false">블록 떨어뜨리기</string>
+    <string name="game_place" formatted="false">공 놓기</string>
+    <string name="game_code">코드: %1$s</string>
+    <string name="game_seats">%2$s명 중 %1$s명, 최소 %3$s명 필요</string>
+    <string name="game_host">%1$s님이 게임을 시작합니다</string>
+    <string name="game_winner">승자: %1$s</string>
+    <string name="game_over" formatted="false">게임 종료</string>
+    <string name="games_title" formatted="false">게임</string>
+    <string name="games_players">%1$s~%2$s명</string>
+    <string name="games_players_exactly">%1$s명</string>
 </resources>

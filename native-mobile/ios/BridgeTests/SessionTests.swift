@@ -19,6 +19,25 @@ final class SessionTests: XCTestCase {
         return d
     }
 
+    func testTheTenGamesAndTheWorldComeFromTheSharedCore() throws {
+        final class Quiet: Watcher, @unchecked Sendable { func changed(what: Changed) {} }
+        let bridge = try Bridge(address: "https://bridge.example", vault: MemoryVault(), watcher: Quiet())
+        let games = bridge.gameCatalog()
+        XCTAssertEqual(games.count, 10)
+        XCTAssertEqual(games.first?.id, "mini-golf")
+        XCTAssertEqual(games.first?.control, .aim)
+        XCTAssertEqual(games.first { $0.id == "tower-chaos" }?.control, .drop)
+        XCTAssertFalse(games.contains { $0.id == "hide-and-seek" && $0.watchable })
+        XCTAssertEqual(bridge.play().stage, .out)
+        XCTAssertNil(bridge.picture(width: 640, height: 360, calm: false), "nothing is drawn outside the world")
+        bridge.goToGame(game: "tower-chaos", watch: false)
+        XCTAssertEqual(bridge.play().stage, .out, "nobody walks outside the world")
+        for notice in [PlayNotice.notOpen, .forbidden, .full, .removed, .replaced, .lost, .failed, .gameFull, .gameFailed, .nobodyPlays, .watchEnded, .tooFar] {
+            XCTAssertFalse(notice.text.isEmpty)
+            XCTAssertFalse(notice.text.hasPrefix("world_"), "a key, not words: \(notice.text)")
+        }
+    }
+
     func testAddresses() throws {
         XCTAssertEqual(try serverAddress(typed: "bridge.example"), "https://bridge.example")
         XCTAssertThrowsError(try serverAddress(typed: "http://bridge.example"))
