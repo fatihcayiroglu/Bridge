@@ -4203,6 +4203,15 @@ const translations: Record<string, string> = {
   "mlc_shared_said": "播放列表已分享到此频道。",
   "mlc_taken_said": "播放列表已移出频道。",
   "mlc_no_own": "你没有可分享的播放列表。可以在设置 > 媒体中创建。",
+  // D29-02-06 colour vision
+  "cv_title": "颜色",
+  "cv_hint": "在线、离开、请勿打扰、成功和危险的颜色。保存在此设备上；状态也以形状区分。",
+  "cv_typical": "默认",
+  "cv_typical_hint": "绿色、橙色和红色",
+  "cv_red_green": "红色与绿色",
+  "cv_red_green_hint": "如果难以分辨红色和绿色：蓝色、黄色和橙色",
+  "cv_blue_yellow": "蓝色与黄色",
+  "cv_blue_yellow_hint": "如果难以分辨蓝色和黄色：绿色、粉色和朱红色",
 };
 
 export default translations;

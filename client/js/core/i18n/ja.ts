@@ -4203,6 +4203,15 @@ const translations: Record<string, string> = {
   "mlc_shared_said": "プレイリストをこのチャンネルで共有しました。",
   "mlc_taken_said": "プレイリストをチャンネルから外しました。",
   "mlc_no_own": "共有できるプレイリストがありません。設定 > メディアで作成できます。",
+  // D29-02-06 colour vision
+  "cv_title": "色",
+  "cv_hint": "オンライン、退席中、取り込み中、成功、危険の色。この端末に保存され、状態は形でも区別できます。",
+  "cv_typical": "標準",
+  "cv_typical_hint": "緑、オレンジ、赤",
+  "cv_red_green": "赤と緑",
+  "cv_red_green_hint": "赤と緑の区別がつきにくい場合：青、黄、オレンジ",
+  "cv_blue_yellow": "青と黄",
+  "cv_blue_yellow_hint": "青と黄の区別がつきにくい場合：緑、ピンク、朱色",
 };
 
 export default translations;

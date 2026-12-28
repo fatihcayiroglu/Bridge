@@ -427,9 +427,10 @@
     position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px;
     border: 2px solid var(--bg-1); border-radius: 50%; background: var(--status-online);
   }
-  .m-status.idle { background: var(--status-idle); }
-  .m-status.dnd { background: var(--status-dnd); }
-  .m-status.offline { background: var(--status-offline); }
+  /* Told apart by shape as well as by colour, as everywhere else (components.css). */
+  .m-status.idle { background: radial-gradient(circle at 25% 25%, var(--bg-1) 38%, transparent 40%), var(--status-idle); }
+  .m-status.dnd { background: linear-gradient(var(--bg-1), var(--bg-1)) center / 60% 24% no-repeat, var(--status-dnd); }
+  .m-status.offline { background: var(--bg-1); box-shadow: inset 0 0 0 2px var(--status-offline); }
   .member-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; }
   .member-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--type-body-sm); font-weight: 560; }
   .member-name.is-online { color: var(--text-2); }

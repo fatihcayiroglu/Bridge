@@ -24,6 +24,7 @@
 @import "./modules/stage-onboarding.css";
 @import "./modules/transitions-fx.css";
 @import "./modules/high-contrast.css";
+@import "./modules/colour-vision.css";
 @import "./modules/semantic-search.css";
 @import "./modules/rtl.css";
 @import "./modules/bridge-features.css";

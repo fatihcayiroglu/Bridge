@@ -4203,6 +4203,15 @@ const translations: Record<string, string> = {
   "mlc_shared_said": "La lista se compartió en este canal.",
   "mlc_taken_said": "La lista se sacó del canal.",
   "mlc_no_own": "No tienes ninguna lista para compartir. Puedes crear una en Ajustes > Multimedia.",
+  // D29-02-06 colour vision
+  "cv_title": "Colores",
+  "cv_hint": "Los colores de en línea, ausente, no molestar, éxito y peligro. Se guardan en este dispositivo; los estados se distinguen también por su forma.",
+  "cv_typical": "Predeterminados",
+  "cv_typical_hint": "Verde, naranja y rojo",
+  "cv_red_green": "Rojo y verde",
+  "cv_red_green_hint": "Si cuesta distinguir el rojo del verde: azul, amarillo y naranja",
+  "cv_blue_yellow": "Azul y amarillo",
+  "cv_blue_yellow_hint": "Si cuesta distinguir el azul del amarillo: verde, rosa y bermellón",
 };
 
 export default translations;

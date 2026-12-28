@@ -74,6 +74,19 @@
     BridgeRegistry.call('setTextSize', id);
   }
 
+  // D29-02-06: colours that stay apart for the common kinds of colour blindness (css/modules/colour-vision.css).
+  type Vision = 'typical' | 'red-green' | 'blue-yellow';
+  const VISIONS = $derived([
+    { id: 'typical' as const, label: t('cv_typical'), desc: t('cv_typical_hint') },
+    { id: 'red-green' as const, label: t('cv_red_green'), desc: t('cv_red_green_hint') },
+    { id: 'blue-yellow' as const, label: t('cv_blue_yellow'), desc: t('cv_blue_yellow_hint') },
+  ]);
+  let selectedVision = $state<Vision>(BridgeRegistry.call<Vision>('getColourVision') ?? 'typical');
+  function applyVision(id: Vision) {
+    selectedVision = id;
+    BridgeRegistry.call('setColourVision', id);
+  }
+
   const DENSITIES = $derived([
     { id: 'comfortable' as const, rows: 3, label: t('markup_rahat_f39784b', "Rahat"), desc: t("appearance_comfortable_hint") },
     { id: 'compact' as const, rows: 5, label: t('ui_compact'), desc: t("appearance_compact_hint") },
@@ -213,6 +226,21 @@
     </div>
   </fieldset>
 
+  <fieldset class="look-group colour-vision-group">
+    <legend class="field-label">{t('cv_title')}</legend>
+    <p class="field-hint">{t('cv_hint')}</p>
+    <div class="look-options colour-vision-options">
+      {#each VISIONS as vision (vision.id)}
+        <button type="button" class="look-btn layout-btn" class:selected={selectedVision === vision.id} data-testid={`colour-vision-${vision.id}`}
+                aria-pressed={selectedVision === vision.id} onclick={() => applyVision(vision.id)}>
+          <span class="look-preview vision-preview" aria-hidden="true">{#each ['good', 'away', 'danger'] as kind (kind)}<i class="cv-swatch" data-vision={vision.id} data-kind={kind}></i>{/each}</span>
+          <span class="look-words"><span class="look-label layout-label">{vision.label}</span><span class="layout-desc">{vision.desc}</span></span>
+          {@render mark()}
+        </button>
+      {/each}
+    </div>
+  </fieldset>
+
   <div class="form-group">
     <label class="field-label" for="locale-select">{t('markup_dil_e194b23', "Dil")}</label>
     <p class="field-hint">
@@ -242,6 +270,9 @@
   .theme-options { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .layout-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .density-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .colour-vision-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .vision-preview { display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; }
+
   .text-size-options { grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); }
   .text-size-preview { display: grid; place-items: center; font-weight: 700; color: var(--text-primary); }
   .text-size-preview[data-size="classic"] { font-size: 14px; }
@@ -304,7 +335,7 @@
   /* Six themes are two rows of three or three rows of two: none is left over. */
   @media (max-width: 1040px) { .theme-options { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   @media (max-width: 820px) {
-    .layout-options, .density-options { grid-template-columns: minmax(0, 1fr); }
+    .layout-options, .density-options, .colour-vision-options { grid-template-columns: minmax(0, 1fr); }
     .layout-btn { flex-direction: row; align-items: center; gap: 12px; padding: 8px; }
     .layout-btn .look-preview, .layout-options .look-preview { flex: none; width: 112px; height: 64px; }
   }

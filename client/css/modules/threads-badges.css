@@ -131,10 +131,10 @@
   border: 3px solid var(--bg-secondary, #2f3136);
   background: var(--status-offline, #747f8d);
 }
-.profile-status-dot.status-online  { background: #23a55a; }
-.profile-status-dot.status-idle    { background: #f0b232; }
-.profile-status-dot.status-dnd     { background: #f23f43; }
-.profile-status-dot.status-offline { background: #747f8d; }
+.profile-status-dot.status-online  { background: var(--status-online); }
+.profile-status-dot.status-idle    { background: var(--status-idle); }
+.profile-status-dot.status-dnd     { background: var(--status-dnd); }
+.profile-status-dot.status-offline { background: var(--status-offline); }
 .profile-info { flex: 1; min-width: 0; padding-top: 36px; }
 .profile-displayname { font-size: var(--text-lg-p); font-weight: 700; color: var(--text-primary, #dcddde); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .profile-username    { font-size: var(--text-sm-p); color: var(--text-muted, #72767d); }

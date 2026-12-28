@@ -11,6 +11,11 @@ export type TextSize = (typeof TEXT_SIZES)[number];
 const DENSITY_KEY = 'bridge_ui_density';
 const TEXT_SIZE_KEY = 'bridge_text_size';
 const AI_KEY = 'bridge_ai_assistance';
+const COLOUR_VISION_KEY = 'bridge_colour_vision';
+
+/** D29-02-06: colours for people who tell red from green, or blue from yellow, less well (css/modules/colour-vision.css). */
+export const COLOUR_VISIONS = ['typical', 'red-green', 'blue-yellow'] as const;
+export type ColourVision = (typeof COLOUR_VISIONS)[number];
 
 function storage(): Storage | null {
   try { return globalThis.localStorage ?? null; } catch { return null; }
@@ -42,6 +47,24 @@ export function setTextSize(value: TextSize): TextSize {
   return next;
 }
 
+export function getColourVision(): ColourVision {
+  const stored = storage()?.getItem(COLOUR_VISION_KEY);
+  return (COLOUR_VISIONS as readonly string[]).includes(stored ?? '') ? stored as ColourVision : 'typical';
+}
+
+function showColourVision(value: ColourVision): void {
+  if (value === 'typical') delete document.documentElement.dataset.colourVision;
+  else document.documentElement.dataset.colourVision = value;
+}
+
+export function setColourVision(value: ColourVision): ColourVision {
+  const next: ColourVision = (COLOUR_VISIONS as readonly string[]).includes(value) ? value : 'typical';
+  if (next === 'typical') storage()?.removeItem(COLOUR_VISION_KEY); else storage()?.setItem(COLOUR_VISION_KEY, next);
+  showColourVision(next);
+  document.dispatchEvent(new CustomEvent('bridge:colour-vision-changed', { detail: { colourVision: next } }));
+  return next;
+}
+
 export function getAiAssistanceEnabled(): boolean {
   // Privacy-first: absence is OFF. No AI request is permitted merely because a
   // server happens to have an AI provider configured.
@@ -60,11 +83,14 @@ export function initProductPreferences(): void {
   document.documentElement.dataset.uiDensity = getUiDensity();
   document.documentElement.dataset.textSize = getTextSize();
   document.documentElement.dataset.aiAssistance = getAiAssistanceEnabled() ? 'enabled' : 'disabled';
+  showColourVision(getColourVision());
 
   BridgeRegistry.register('getUiDensity', getUiDensity);
   BridgeRegistry.register('setUiDensity', setUiDensity);
   BridgeRegistry.register('getTextSize', getTextSize);
   BridgeRegistry.register('setTextSize', setTextSize);
+  BridgeRegistry.register('getColourVision', getColourVision);
+  BridgeRegistry.register('setColourVision', setColourVision);
   BridgeRegistry.register('getAiAssistanceEnabled', getAiAssistanceEnabled);
   BridgeRegistry.register('setAiAssistanceEnabled', setAiAssistanceEnabled);
 }

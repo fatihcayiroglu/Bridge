@@ -4203,6 +4203,15 @@ const translations: Record<string, string> = {
   "mlc_shared_said": "A playlist foi compartilhada neste canal.",
   "mlc_taken_said": "A playlist foi tirada do canal.",
   "mlc_no_own": "Você não tem playlist para compartilhar. Dá para criar uma em Configurações > Mídia.",
+  // D29-02-06 colour vision
+  "cv_title": "Cores",
+  "cv_hint": "As cores de online, ausente, não perturbe, sucesso e perigo. Guardadas neste aparelho; os status também se distinguem pela forma.",
+  "cv_typical": "Padrão",
+  "cv_typical_hint": "Verde, laranja e vermelho",
+  "cv_red_green": "Vermelho e verde",
+  "cv_red_green_hint": "Se é difícil distinguir vermelho de verde: azul, amarelo e laranja",
+  "cv_blue_yellow": "Azul e amarelo",
+  "cv_blue_yellow_hint": "Se é difícil distinguir azul de amarelo: verde, rosa e vermelhão",
 };
 
 export default translations;

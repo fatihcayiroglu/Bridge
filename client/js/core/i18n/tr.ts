@@ -4174,5 +4174,14 @@ const translations: Record<string, string> = {
   "mlc_shared_said": "Çalma listesi bu kanalda paylaşıldı.",
   "mlc_taken_said": "Çalma listesi kanaldan çıkarıldı.",
   "mlc_no_own": "Paylaşacak çalma listen yok. Ayarlar > Medya’dan bir tane oluşturabilirsin.",
+  // D29-02-06 colour vision
+  "cv_title": "Renkler",
+  "cv_hint": "Çevrimiçi, uzakta, rahatsız etmeyin, başarı ve tehlike renkleri. Bu cihazda hatırlanır; durumlar biçimleriyle de ayrılır.",
+  "cv_typical": "Varsayılan",
+  "cv_typical_hint": "Yeşil, turuncu ve kırmızı",
+  "cv_red_green": "Kırmızı ile yeşil",
+  "cv_red_green_hint": "Kırmızıyı yeşilden ayırmak zorsa: mavi, sarı ve turuncu",
+  "cv_blue_yellow": "Mavi ile sarı",
+  "cv_blue_yellow_hint": "Maviyi sarıdan ayırmak zorsa: yeşil, pembe ve kızıl turuncu",
 };
 export default translations;

@@ -4203,6 +4203,15 @@ const translations: Record<string, string> = {
   "mlc_shared_said": "재생목록을 이 채널에 공유했습니다.",
   "mlc_taken_said": "재생목록을 채널에서 뺐습니다.",
   "mlc_no_own": "공유할 재생목록이 없습니다. 설정 > 미디어에서 만들 수 있습니다.",
+  // D29-02-06 colour vision
+  "cv_title": "색상",
+  "cv_hint": "온라인, 자리 비움, 방해 금지, 성공, 위험의 색. 이 기기에 저장되며 상태는 모양으로도 구분됩니다.",
+  "cv_typical": "기본",
+  "cv_typical_hint": "초록, 주황, 빨강",
+  "cv_red_green": "빨강과 초록",
+  "cv_red_green_hint": "빨강과 초록을 구분하기 어렵다면: 파랑, 노랑, 주황",
+  "cv_blue_yellow": "파랑과 노랑",
+  "cv_blue_yellow_hint": "파랑과 노랑을 구분하기 어렵다면: 초록, 분홍, 주홍",
 };
 
 export default translations;
