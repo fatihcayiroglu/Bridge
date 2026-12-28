@@ -2,7 +2,7 @@
 //! What is not possible is said with the reason, and what is estimated is told apart from what is
 //! measured.
 
-use bridge_voice::video::{Codec, Speeds, VideoKind};
+use bridge_voice::video::{Codec, Processing, Speeds, VideoKind};
 use gpui::{AnyElement, relative};
 
 use super::*;
@@ -70,6 +70,10 @@ pub(super) fn why_words(why: Why) -> String {
 
 fn mbit(kbps: u32) -> String {
     i18n::number(f64::from(kbps) / 1000., 1)
+}
+
+fn note_of(msg: Msg) -> gpui::Div {
+    note(i18n::t(msg).to_string())
 }
 
 fn note(words: String) -> gpui::Div {
@@ -249,6 +253,8 @@ impl ClientView {
             groups.push(self.fold(0, Msg::GroupSize, sizes, cx));
             let line = || vec![self.rates(kind, &plan, cx)];
             groups.push(self.fold(1, Msg::GroupLine, line, cx));
+            let processing = || vec![self.processing(cx)];
+            groups.push(self.fold(2, Msg::GroupProcessing, processing, cx));
         }
         let each = relative(if side >= ROOMY { 0.48 } else { 1. });
         div()
@@ -292,6 +298,35 @@ impl ClientView {
         });
         let inside = if open { inside() } else { vec![] };
         div().flex().flex_col().gap_2().child(head).children(inside)
+    }
+
+    /// Who writes the pictures (D15-05-10): Bridge decides, the graphics chip, or the processor.
+    fn processing(&self, cx: &Context<Self>) -> gpui::Div {
+        let chosen = Processing::chosen();
+        let chip = Codec::H264.by_chip();
+        let chips = Processing::ALL.map(|one| {
+            let words = i18n::t(match one {
+                Processing::Automatic => Msg::ProcessingAuto,
+                Processing::Chip => Msg::ProcessingChip,
+                Processing::Processor => Msg::ProcessingProcessor,
+            });
+            let cannot = (one == Processing::Chip && !chip)
+                .then(|| i18n::t(Msg::ProcessingNoChip).to_string());
+            let press = Press::new(format!("share-processing-{}", one.key()), words)
+                .on(chosen == one)
+                .cannot(cannot);
+            let look = kit::chip(words, chosen == one);
+            self.press(look, press, cx, move |v, _, cx| {
+                v.choose_processing(one, cx)
+            })
+            .into_any_element()
+        });
+        let note = match (chosen, chip) {
+            (Processing::Processor, _) => Msg::ProcessingProcessorNote,
+            (_, false) => Msg::ProcessingNoChip,
+            _ => Msg::ProcessingNote,
+        };
+        group(Msg::GroupProcessing, chips.into_iter().collect()).child(note_of(note))
     }
 
     fn heights(&self, kind: VideoKind, plan: &Plan, cx: &Context<Self>) -> gpui::Div {

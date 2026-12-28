@@ -22,6 +22,11 @@ impl Speeds {
         known
     }
 
+    /// Whether the processor was measured faster here than the chip, for the same pictures.
+    pub fn processor_faster() -> bool {
+        matches!(KNOWN.get(), Some(Speeds { vp8: Some(vp8), chip: Some(chip) }) if vp8 > chip)
+    }
+
     pub fn measure() {
         #[cfg(vp8_codec)]
         KNOWN.get_or_init(|| Self {

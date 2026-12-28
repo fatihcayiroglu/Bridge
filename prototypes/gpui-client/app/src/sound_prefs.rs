@@ -38,6 +38,9 @@ impl AppState {
         self.voice_prefs.volumes = volumes.collect();
         self.world_near = kept["worldNear"] == true;
         self.share_how = crate::media::How::from_kept(&kept["share"]);
+        // D15-05-10: who writes and reads the pictures.
+        let processing = kept["videoProcessing"].as_str().unwrap_or_default();
+        bridge_voice::video::Processing::from_key(processing).choose();
         let loudness = LOUDNESS.into_iter().find(|p| kept["soundboard"] == *p);
         self.sound_loudness = loudness.map_or_else(Loudness::default, Loudness);
         self.prefs_changed()
@@ -50,6 +53,12 @@ impl AppState {
 
     pub(crate) fn hear_by_distance(&mut self, on: bool) {
         self.world_near = on;
+        self.keep_sound();
+    }
+
+    /// Holds for what is sent from now on, and for what is read from the next call.
+    pub(crate) fn choose_processing(&mut self, processing: bridge_voice::video::Processing) {
+        processing.choose();
         self.keep_sound();
     }
 
@@ -76,6 +85,7 @@ impl AppState {
             "people": self.voice_prefs.volumes,
             "worldNear": self.world_near,
             "share": self.share_how.kept(),
+            "videoProcessing": bridge_voice::video::Processing::chosen().key(),
         });
         if let Err(why) = bridge_shell::fsutil::write_atomic(file, kept.to_string().as_bytes()) {
             eprintln!("the choices about sound could not be kept: {why}");
@@ -143,6 +153,33 @@ mod tests {
         let mut broken = AppState::default();
         broken.keep_sound_in(file);
         assert_eq!(broken.sound_loudness, Loudness::default());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn who_writes_the_pictures_outlives_the_program() {
+        use bridge_voice::video::{Codec, Processing};
+        let dir = std::env::temp_dir().join(format!("bridge-processing-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("sound.json");
+        let mut s = AppState::default();
+        s.keep_sound_in(file.clone());
+        s.choose_processing(Processing::Processor);
+        assert!(
+            std::fs::read_to_string(&file)
+                .unwrap()
+                .contains("\"videoProcessing\":\"processor\"")
+        );
+        Processing::Automatic.choose();
+        AppState::default().keep_sound_in(file.clone());
+        assert_eq!(Processing::chosen(), Processing::Processor);
+        // The processor: VP8 only, sent and read, whoever is in the room.
+        assert_eq!(Codec::best(&[Codec::Vp8, Codec::H264]), Codec::Vp8);
+        assert!(!Codec::H264.read());
+        // A file of before it, or a word it does not know, is Automatic.
+        std::fs::write(&file, r#"{"videoProcessing":"gpu"}"#).unwrap();
+        AppState::default().keep_sound_in(file);
+        assert_eq!(Processing::chosen(), Processing::Automatic);
         std::fs::remove_dir_all(dir).unwrap();
     }
 }
