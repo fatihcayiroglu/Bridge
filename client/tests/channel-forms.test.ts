@@ -205,6 +205,24 @@ describe('the forms of a channel', () => {
     expect(screen.getByRole('status').textContent).toBe('The form was deleted.');
   });
 
+  it('shows an anonymous form with no answers yet, texts without names, and says when the table cannot be reached', async () => {
+    replies[`GET ${B}/f1/results`] = [200, { anonymous: true, responses: 0, questions: [
+      { id: 'day', kind: 'choice', label: 'Day', counts: { Sat: 0, Sun: 0 } },
+      { id: 'name', kind: 'short', label: 'Name', texts: [{ text: 'someone' }] },
+    ] }];
+    replies[`GET ${B}/f1/results.csv`] = [-1, ''];
+    replies[`GET ${B}`] = [200, { forms: [{ ...ROW, title: '!!!' }] }];
+    render(FormsPart, { channelId: 'c1', changed: 0 });
+    await press(/^Results/);
+    expect((await screen.findByText(/0 answers/)).textContent).toMatch(/Without names/);
+    const day = screen.getByRole('region', { name: 'Day' });
+    expect(day.querySelector('meter')?.getAttribute('max')).toBe('1');
+    expect(screen.getByRole('region', { name: 'Name' }).textContent).toContain('someone');
+    expect(screen.getByRole('region', { name: 'Name' }).textContent).not.toContain('—');
+    await press('Download as a table (CSV)');
+    expect((await screen.findByRole('alert')).textContent).not.toBe('');
+  });
+
   it('says why when the server refuses, a step fails or nothing can be reached', async () => {
     replies[`GET ${B}/f1/results`] = [403, { code: 'NOT_YOURS' }];
     replies[`PUT ${B}/f1`] = [409, { code: 'HAS_RESPONSES' }];

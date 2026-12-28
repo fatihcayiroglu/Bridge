@@ -64,6 +64,9 @@ CREATE TABLE IF NOT EXISTS users (
   "ageAssurance" TEXT CONSTRAINT "users_ageAssurance_check"
     CHECK ("ageAssurance" IS NULL OR "ageAssurance" IN ('self_declared', 'guardian_confirmed', 'verified')),
   "ageDeclaredAt" BIGINT,
+  -- Migration 138: creator discovery. Listed on the person's request (NULL: not listed); held by staff (NULL: not held).
+  "creatorListedAt" BIGINT,
+  "creatorHeldAt" BIGINT,
   bio TEXT NOT NULL DEFAULT '',
   website TEXT NOT NULL DEFAULT '',
   location TEXT NOT NULL DEFAULT '',

@@ -167,6 +167,75 @@ describe('Settings > Media', () => {
   });
 });
 
+describe('Settings > Media when things go wrong', () => {
+  it('says why loading, removing, clearing, turning on and saving failed, and keeps what is there', async () => {
+    replies['GET /account/media/history'] = [500, {}];
+    render(MediaTab);
+    expect((await screen.findByRole('alert')).textContent).toBe('That did not work. Try again.');
+    expect(screen.queryByLabelText('Keep my play history')).toBeNull();
+    cleanup();
+    replies['GET /account/media/history'] = [200, { on: true, lines: [{ source: 'watch', ref: 'dQw4w9WgXcQ', title: 'Song', at: 1 }] }];
+    replies['DELETE /account/media/collections/l1'] = [404, {}];
+    replies['DELETE /account/media/history'] = [0 as never, {}];
+    replies['PUT /account/media/history'] = [403, {}];
+    replies['PUT /account/media/collections/l1'] = [409, { code: 'CHANGED' }];
+    render(MediaTab);
+    await screen.findByText('Road trip');
+    await fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[0]!);
+    expect((await screen.findByRole('alert')).textContent).toBe('Not found.');
+    expect(screen.getByText('Road trip')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Clear history' }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('No connection. Try again in a moment.'));
+    expect(screen.getByRole('link', { name: 'Song' })).toBeTruthy();
+    const keep = screen.getByLabelText('Keep my play history') as HTMLInputElement;
+    await fireEvent.click(keep);
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('You cannot do that here.'));
+    await waitFor(() => expect(keep.checked).toBe(true));
+    await fireEvent.click(screen.getByRole('button', { name: /Road trip/ }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('This list changed on another device; the newest version is shown.'));
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Remove “Road trip”?' }));
+  });
+
+  it('asks a different question for a list shared in a channel, makes an album, and keeps the order at the ends', async () => {
+    replies['GET /account/media/collections'] = [200, { collections: [{ ...LIST, channelId: 'c1' }] }];
+    replies['POST /account/media/collections'] = [201, { ...ALBUM, id: 'a9', name: 'Pics', items: [] }];
+    confirm.mockResolvedValueOnce(false);
+    render(MediaTab);
+    expect(await screen.findByText(/shared in a channel/)).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({ message: 'The list and the links in it are deleted, and it no longer shows in the channel it was shared to.' }));
+    await fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'album' } });
+    await fireEvent.input(screen.getByLabelText('Name of the new list'), { target: { value: 'Pics' } });
+    await fireEvent.submit(screen.getByLabelText('Name of the new list').closest('form')!);
+    expect(await screen.findByText('Made.')).toBeTruthy();
+    expect(sent.find((x) => x.what === 'POST /account/media/collections')?.body).toMatchObject({ kind: 'album' });
+    await fireEvent.click(screen.getByRole('button', { name: /Road trip/ }));
+    expect((screen.getByRole('button', { name: 'Move First up' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Move https://soundcloud.com/a/b down' }) as HTMLButtonElement).disabled).toBe(true);
+    await fireEvent.submit(screen.getByLabelText('Link').closest('form')!);
+    expect(screen.getAllByRole('listitem').length).toBeGreaterThan(0);
+  });
+});
+
+describe('Settings > Media with odd answers', () => {
+  it('reads an answer without lists, a link that cannot be opened, and a history line from a link', async () => {
+    replies['GET /account/media/collections'] = [200, {}];
+    replies['GET /account/media/history'] = [200, { on: true }];
+    render(MediaTab);
+    expect(await screen.findByText('You have no playlists or albums yet.')).toBeTruthy();
+    expect(screen.getByText('The history is empty.')).toBeTruthy();
+    cleanup();
+    replies['GET /account/media/collections'] = [200, { collections: [{ ...ALBUM, items: [{ url: 'javascript:alert(1)', title: null }, { url: '/uploads/x.png', title: null }] }] }];
+    replies['GET /account/media/history'] = [200, { on: true, lines: [{ source: 'link', ref: 'https://music.example/x', title: null, at: 1 }] }];
+    render(MediaTab);
+    expect((await screen.findByRole('link', { name: 'https://music.example/x' })).getAttribute('href')).toBe('https://music.example/x');
+    await fireEvent.click(screen.getByRole('button', { name: /Summer/ }));
+    expect(screen.getByText('javascript:alert(1)').closest('a')).toBeNull();
+    expect(document.querySelector('.ml-edit img')?.getAttribute('alt')).toBe('');
+  });
+});
+
 describe('the Playlists tab of a channel', () => {
   const SHARED = { ...LIST, id: 's1', channelId: 'c/1', ownerId: 'u2', ownerName: 'Ben', mine: false };
   beforeEach(() => {
@@ -195,6 +264,20 @@ describe('the Playlists tab of a channel', () => {
     const before = sent.filter((x) => x.what === 'GET /channels/c%2F1/playlists').length;
     await rerender({ channelId: 'c/1', changed: 1 });
     await waitFor(() => expect(sent.filter((x) => x.what === 'GET /channels/c%2F1/playlists').length).toBe(before + 1));
+  });
+
+  it('still shows what is shared when one cannot read one\'s own lists, and drops a pick that is gone', async () => {
+    replies['GET /account/media/collections'] = [500, {}];
+    render(PlaylistsPart, { channelId: 'c/1' });
+    expect(await screen.findByText('shared by Ben')).toBeTruthy();
+    expect(screen.getByText('You have no playlist to share. You can make one in Settings > Media.')).toBeTruthy();
+    cleanup();
+    replies['GET /account/media/collections'] = [200, { collections: [LIST] }];
+    const { rerender } = render(PlaylistsPart, { channelId: 'c/1' });
+    await fireEvent.change(await screen.findByLabelText('Share one of your playlists'), { target: { value: 'l1' } });
+    replies['GET /account/media/collections'] = [200, { collections: [] }];
+    await rerender({ channelId: 'c/1', changed: 2 });
+    await waitFor(() => expect(screen.queryByLabelText('Share one of your playlists')).toBeNull());
   });
 
   it('says when nothing is shared, when there is nothing of mine to share, and why something was refused', async () => {

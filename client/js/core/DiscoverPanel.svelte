@@ -84,6 +84,11 @@
   let searchError   = $state('');
   let page         = $state(0);
   let joining      = $state<Set<string>>(new Set());
+  // D10-14-02/-03: communities, events across them, or creators. The other two load only when opened.
+  type DiscoverSection = 'communities' | 'events' | 'creators';
+  let section      = $state<DiscoverSection>('communities');
+  const loadEvents   = () => import('./discover/DiscoverEvents.svelte');
+  const loadCreators = () => import('./discover/DiscoverCreators.svelte');
   let requestSeq   = 0;
 
   // Socket abonelik takibi (reactive olmayan — sadece cleanup için)
@@ -335,20 +340,22 @@
 
   // ── Aksiyonlar ───────────────────────────────────────────────────────────────
 
-  async function joinServer(serverId: string): Promise<void> {
-    if (joining.has(serverId)) return;
+  async function joinServer(serverId: string): Promise<boolean> {
+    if (joining.has(serverId)) return false;
     joining = new Set(joining).add(serverId);
     const API = getAPI();
     try {
       const r = await apiFetch(`${API}/api/servers/${encodeURIComponent(serverId)}/join`, { method: 'POST' });
       if (!r.ok) {
         BridgeRegistry.call('toast', safeApiErrorMessage(r, t('discover_join_failed', 'Topluluğa katılınamadı. Tekrar dene.'), { report: true }), 'error');
-        return;
+        return false;
       }
       BridgeRegistry.call('toast', t("ui_topluluga_katildin", "✅ Topluluğa katıldın!"), 'success');
       BridgeRegistry.call('loadServers');
+      return true;
     } catch (e) {
       BridgeRegistry.call('toast', safeApiErrorMessage(e, t('discover_join_failed', 'Topluluğa katılınamadı. Tekrar dene.'), { report: true }), 'error');
+      return false;
     } finally {
       const next = new Set(joining);
       next.delete(serverId);
@@ -542,6 +549,7 @@
       <div class="discover-hero-content">
         <h1 class="discover-hero-title">{t('disc_title', '🌉 Toplulukları Keşfet')}</h1>
         <p class="discover-hero-sub">{t('discover_community_waiting_count', undefined, { count: allServers.length.toLocaleString(localeTag()) })}</p>
+        {#if section === 'communities'}
         <div class="discover-searchbar-wrap">
           <span class="discover-search-icon">🔍</span>
           <input
@@ -554,8 +562,19 @@
             oninput={onSearchInput}
           />
         </div>
+        {/if}
       </div>
     </div>
+
+    <!-- What to find: communities, events across them, creators -->
+    <div class="discover-sections" role="group" aria-label={t('dsec_label')}>
+      {#each ([['communities', t('dsec_communities')], ['events', t('dsec_events')], ['creators', t('dsec_creators')]] as const) as [id, label]}
+        <button type="button" class="discover-section-btn" class:active={section === id} aria-pressed={section === id}
+          data-testid={`discover-section-${id}`} onclick={() => { section = id; }}>{label}</button>
+      {/each}
+    </div>
+
+    {#if section === 'communities'}
 
     <!-- Tabs -->
     {#if !searching}
@@ -583,7 +602,10 @@
       </div>
     {/if}
 
-    <!-- Category chips -->
+    {/if}
+
+    <!-- Category chips (communities and events) -->
+    {#if section !== 'creators'}
     <div class="discover-categories">
       {#each DISCOVER_CATEGORIES as cat}
         <button
@@ -596,6 +618,21 @@
       {/each}
     </div>
 
+    {/if}
+
+    {#if section === 'events'}
+      {#await loadEvents() then m}
+        <m.default api={apiFetch} base={getAPI()} {category} {joining} onJoin={joinServer} onPreview={openServerPreview} {assetUrl} />
+      {:catch}
+        <p class="discover-empty" role="alert">{t('dsec_failed')}</p>
+      {/await}
+    {:else if section === 'creators'}
+      {#await loadCreators() then m}
+        <m.default api={apiFetch} base={getAPI()} {joining} onJoin={joinServer} onPreview={openServerPreview} {assetUrl} />
+      {:catch}
+        <p class="discover-empty" role="alert">{t('dsec_failed')}</p>
+      {/await}
+    {:else}
     <!-- Trending stats bar -->
     {#if tab === 'trending' && !searching}
       <div class="discover-stats-bar">
@@ -757,6 +794,7 @@
         {/if}
       </div>
     {/if}
+    {/if}
   {/if}
 
 </div>
@@ -765,6 +803,11 @@
 <!-- ── Styles ─────────────────────────────────────────────────────────────────── -->
 
 <style>
+  .discover-sections { display: flex; gap: 6px; padding: 14px 24px 4px; flex-wrap: wrap; }
+  .discover-section-btn { border: 1px solid var(--border-subtle, rgba(255,255,255,0.12)); background: transparent; color: var(--text-secondary, #b5bac1); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 14px; cursor: pointer; }
+  .discover-section-btn.active { background: var(--brand, #2d9cdb); border-color: transparent; color: var(--text-on-solid, white); }
+  .discover-section-btn:focus-visible { outline: 2px solid var(--focus-ring, #00a8fc); outline-offset: 2px; }
+  @media (max-width: 600px) { .discover-sections { padding: 10px 12px 2px; } }
   /* Keşfet artık üst katman bir yüzeydir (rail'deki Keşfet düğmesiyle açılır).
      Daha önce sayfa içi bir blok olarak tasarlanmıştı ama hiç mount edilmiyordu. */
   .discover-root {

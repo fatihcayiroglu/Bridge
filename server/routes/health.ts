@@ -23,12 +23,12 @@ import { uploadRoot } from '../lib/runtimePaths';
 const VERSION: string = (pkg as { version: string }).version;
 const DB_KIND = 'postgresql' as const;
 
-async function pingDb(): Promise<void> {
+export async function pingDb(): Promise<void> {
   if (loader._pool?.query) { await loader._pool.query('SELECT 1'); return; }
   await Users.count({});
 }
 
-async function pingStorage(): Promise<void> {
+export async function pingStorage(): Promise<void> {
   // Public assets and protected attachments can use different providers. A
   // configured provider is part of the node's traffic-serving contract, so a
   // broken bucket/volume must remove the node from rotation. Deduplicate the

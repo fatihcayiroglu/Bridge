@@ -3,6 +3,8 @@
   // troubleshooting). Each answer names only what Bridge does today (docs/HELP.md is the same text for operators).
   import { t } from '../../i18n/reactive.svelte.ts';
   import type { SettingsStore } from '../stores/settingsStore';
+  import { BridgeRegistry } from '../../bridge-registry.ts';
+  import { SHORTCUT_ACTIONS, SHORTCUT_LABEL_KEYS, currentShortcuts, formatCombo } from '../../shortcuts/keymap.ts';
 
   let { store }: { store: SettingsStore } = $props();
 
@@ -24,6 +26,15 @@
     t('help_rec_5', 'E-posta adresi ya da yedek kod olmadan yalnızca sunucunuzu işletenler yardım edebilir; hesabın size ait olduğunu kanıtlamanızı isterler.'),
   ]);
 
+  // D29-09-06: the first-run tour is optional; it can be skipped and seen again from here at any time.
+  const tourOffered = BridgeRegistry.has('showOnboardingWizard');
+  function showTour(): void {
+    BridgeRegistry.call('closeSettingsModal');
+    BridgeRegistry.call('showOnboardingWizard');
+  }
+  // D29-09-03: the shortcuts as they are set now, which may not be the defaults.
+  const shortcuts = currentShortcuts();
+
   const troubles = $derived([
     { seen: t('help_t_mic', 'Kimse beni duymuyor'), look: t('help_t_mic_do', 'Sistemin mikrofon izni, Ses ve görüntü altındaki seçili cihaz, mikrofon düğmesi ve bu kanalda konuşma izniniz olup olmadığı.') },
     { seen: t('help_t_home', 'Aramalar yalnızca evde bağlanıyor'), look: t('help_t_home_do', 'Bazı ağlar için sunucunun bir aktarıcıya (TURN) ihtiyacı vardır ve şirket ağı bunu engelleyebilir. Sunucunuzu işletenlere söyleyin.') },
@@ -43,6 +54,21 @@
         <p>{item.a}</p>
       </details>
     {/each}
+  </div>
+
+  <div class="ui-card" data-testid="help-start">
+    <h3>{t('help_start')}</h3>
+    {#if tourOffered}
+      <p>{t('help_tour_text')}</p>
+      <button type="button" class="btn" data-testid="help-show-tour" onclick={showTour}>{t('help_tour_show')}</button>
+    {/if}
+    <h4 class="help-sub">{t('kb_title')}</h4>
+    <dl class="help-troubles help-shortcuts">
+      {#each SHORTCUT_ACTIONS as action (action)}
+        <dt>{t(SHORTCUT_LABEL_KEYS[action])}</dt><dd>{#if shortcuts[action]}<kbd>{formatCombo(shortcuts[action])}</kbd>{:else}{t('kb_none')}{/if}</dd>
+      {/each}
+    </dl>
+    <button type="button" class="btn" data-testid="help-change-shortcuts" onclick={() => store.setTab('controls')}>{t('help_shortcuts_change')}</button>
   </div>
 
   <div class="ui-card">
@@ -67,6 +93,8 @@
 
 <style>
 .help-tab { display: flex; flex-direction: column; gap: 12px; }
+.help-sub { margin: 14px 0 6px; font-size: var(--text-sm); color: var(--text-muted); }
+.help-shortcuts kbd { padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; font-family: var(--font-mono, monospace); }
 .help-item { border-top: 1px solid var(--border, rgba(120,120,255,0.18)); padding: 8px 0; }
 .help-item summary { cursor: pointer; font-weight: 600; }
 .help-item p { margin: 6px 0 0; }

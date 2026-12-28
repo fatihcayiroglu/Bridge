@@ -1314,3 +1314,44 @@ describe('DiscoverPanel — başlıktaki sayı gösterilenle tutarlı', () => {
     expect(screen.queryByText(/bulunamadı/)).not.toBeInTheDocument();
   });
 });
+
+describe('DiscoverPanel — etkinlikler ve üreticiler (D10-14-02, -03)', () => {
+  test('bölüm düğmeleri toplulukları, topluluklar arası etkinlikleri ve üreticileri açar; katılma panelin kendi yolundan gider', async () => {
+    const event = {
+      id: 'e1', title: 'Jam gecesi', description: '', startsAt: '2027-01-15T18:00:00.000Z', endsAt: null, recurring: false,
+      activity: null, going: 0, member: false, community: { _id: 's1', name: 'Gaming Hub', iconUrl: null, category: 'gaming', memberCount: 5000 },
+    };
+    const creator = { id: 'u1', username: 'ada', displayName: 'Ada', avatarUrl: null, avatarColor: null, listedAt: 1,
+      creator: { name: 'Studio Ada', headline: '', bio: '', links: [], fields: [] }, communities: [] };
+    mockApiFetch.mockImplementation((url: string) => {
+      if (url.includes('/discover/events'))     return Promise.resolve(makeOkResponse({ events: [event] }));
+      if (url.includes('/discover/creators'))   return Promise.resolve(makeOkResponse({ creators: [creator], next: null }));
+      if (url.includes('/discover/featured'))   return Promise.resolve(makeOkResponse(mockFeatured));
+      if (url.includes('/discover/categories')) return Promise.resolve(makeOkResponse(mockCategories));
+      if (url.includes('/servers/s1/join'))     return Promise.resolve(makeOkResponse({ ok: true }));
+      if (url.includes('/discover'))             return Promise.resolve(makeOkResponse(mockServers));
+      return Promise.resolve(makeOkResponse({}));
+    });
+    render(DiscoverPanel);
+    await openPanel();
+    await waitFor(() => expect(screen.getByTestId('discover-section-communities')).toHaveAttribute('aria-pressed', 'true'));
+    expect(document.querySelector('.discover-search-input')).not.toBeNull();
+
+    await fireEvent.click(screen.getByTestId('discover-section-events'));
+    await waitFor(() => expect(screen.getByText('Jam gecesi')).toBeInTheDocument());
+    // Etkinliklerde topluluk araması ve topluluk kartları yoktur; kategori süzgeci kalır.
+    expect(document.querySelector('.discover-search-input')).toBeNull();
+    expect(document.querySelectorAll('.discover-card')).toHaveLength(0);
+    expect(document.querySelector('.discover-categories')).not.toBeNull();
+    const join = screen.getByTestId('discover-event').querySelector('.btn-primary') as HTMLButtonElement;
+    await fireEvent.click(join);
+    await waitFor(() => expect(mockApiFetch).toHaveBeenCalledWith('http://localhost:3001/api/servers/s1/join', { method: 'POST' }));
+
+    await fireEvent.click(screen.getByTestId('discover-section-creators'));
+    await waitFor(() => expect(screen.getByText('Studio Ada')).toBeInTheDocument());
+    expect(document.querySelector('.discover-categories')).toBeNull();
+
+    await fireEvent.click(screen.getByTestId('discover-section-communities'));
+    await waitFor(() => expect(document.querySelector('.discover-search-input')).not.toBeNull());
+  });
+});

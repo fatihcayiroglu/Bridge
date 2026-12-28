@@ -4,6 +4,7 @@ import { errorHandler, notFoundHandler } from '../middleware/errorHandler';
 import { router as authRouter }             from '../routes/auth';
 import serversRouter                        from '../routes/servers';
 import { labsRouter }                       from '../routes/labs';
+import { statusRouter }                     from '../routes/status';
 import workspaceRouter                      from '../routes/workspace';
 import notesRouter                          from '../routes/notes';
 import messagesRouter, { messageItemRouter } from '../routes/messages';
@@ -115,6 +116,7 @@ export function setupRoutes(app: Application): void {
   mountApi('', authRouter);
   mountApi('/servers', serversRouter);
   mountApi('/labs', labsRouter); // D10-24 Bridge Labs
+  mountApi('/status', statusRouter); // D10-39-01/07/08/09 public status and incidents
   mountApi('/servers', workspaceRouter); // D10-11 Workspace across a community
   mountApi('/notes', notesRouter); // D10-12 a person's own notes
   mountApi('/channels', messagesRouter);

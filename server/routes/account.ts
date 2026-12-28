@@ -96,6 +96,8 @@ const PROFILE_FIELDS = [
   'continuity',
   // Migration 134: pages the person showed to be theirs.
   'verifiedLinks',
+  // Migration 138: since when they are listed as a creator in Discover, and whether staff took the listing out.
+  'creatorListedAt', 'creatorHeldAt',
 ] as const;
 
 type PollRow = Record<string, unknown> & { _id: string; options?: unknown };
@@ -194,6 +196,8 @@ const EXPORT_SOURCES: Array<{ key: string; table: string; column: string; column
     columns: ['_id', 'kind', 'name', 'items', 'channelId', 'createdAt', 'updatedAt'] },
   { key: 'mediaSettings',      table: 'media_settings',     column: 'userId', columns: ['history'] },
   { key: 'mediaHistory',       table: 'media_history',      column: 'userId', columns: ['source', 'ref', 'title', 'at'] },
+  // Migration 137: whether the person asked to be told of incidents.
+  { key: 'incidentSubscription', table: 'incident_subscriptions', column: 'userId', columns: ['createdAt'] },
   // Migration 133: offers between the person's own devices that still wait (each lasts a minute).
   { key: 'handoffs',           table: 'handoffs',           column: 'userId',
     columns: ['_id', 'kind', 'fromClient', 'payload', 'createdAt', 'expiresAt'] },

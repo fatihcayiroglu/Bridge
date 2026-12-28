@@ -218,6 +218,22 @@ export function getNextWorkerWithIndex(): { worker: MediasoupWorker; index: numb
 export const isSFUReady = (): boolean =>
   !_initializing && sfuWorkers.some((worker, index) => Boolean(worker) && isWorkerAvailableForRoom(worker, index));
 
+/**
+ * How many media workers there are and how many take rooms now. The readiness probe (`REQUIRE_SFU`), `/health/mediasoup`
+ * and the status page ask this. It was asked for but never exported, so the probe always read "none": a node that
+ * required the SFU was never ready, and the media check always said "not configured".
+ */
+export async function getWorkerStats(): Promise<{ workers: number; healthy: number }> {
+  let workers = 0;
+  let healthy = 0;
+  sfuWorkers.forEach((worker, index) => {
+    if (!worker) return;
+    workers += 1;
+    if (!_initializing && isWorkerAvailableForRoom(worker, index)) healthy += 1;
+  });
+  return { workers, healthy };
+}
+
 // ── Dinamik ölçekleme ─────────────────────────────────────────────────────
 function getScalingConfig() {
   const scaleUpThreshold = envSafeInt('SFU_SCALE_UP_ROUTERS', 20, { min: 1, max: 100_000 });

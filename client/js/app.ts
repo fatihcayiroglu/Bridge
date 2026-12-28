@@ -46,6 +46,7 @@ import './core/api-error-toast-svelte.ts'; // Faz 8: bildirim (toast) sunucusu �
 // App-level back/forward is registered before canonical channel/DM/GDM owners
 // mount, so their first successful destination can establish the baseline.
 import './core/navigation-history.ts';
+import './core/ui/reach-bar.ts'; // D10-34-16: one-handed use of a phone
 // Faz 8.1: bu iki bileşen gerçek implementasyona sahipti ama hiç import edilmediği
 // için kullanıcıya ulaşmıyordu (kod var, özellik yok).
 import './core/command-palette-svelte.ts';   // Ctrl/Cmd+K komut paleti
@@ -338,6 +339,8 @@ export const bootReady: Promise<void> = errorBoundary.wrap(async () => {
     void import('./core/labs/labs-client.ts').then((m) => m.initLabs()).catch((err) => log.warn('Labs could not start', err));
     void import('./core/spaces/space-runtime.ts').then((m) => m.initSpaces()).catch((err) => log.warn('Spaces could not start', err));
     void import('./core/wellbeing/wellbeing-runtime.ts').then((m) => m.initWellbeing()).catch((err) => log.warn('Wellbeing could not start', err));
+    // D10-39-06/08: staff announcements and news of incidents at the top of the app.
+    void import('./core/status/system-notices.ts').then((m) => m.startSystemNotices()).catch((err) => log.warn('Notices could not start', err));
   });
   // P7: finish any local-first erasure of a deleted account that a crash or
   // reload interrupted, and drop records a late write landed after it.

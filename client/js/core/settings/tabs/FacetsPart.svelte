@@ -6,6 +6,7 @@
   import { BridgeRegistry } from '../../bridge-registry.js';
   import { confirmProductAction } from '../../product-dialog.ts';
   import FacetList from '../../profile/FacetList.svelte';
+  import CreatorListing from '../../discover/CreatorListing.svelte';
   import {
     AUDIENCES, AUDIENCE_FIELDS, FACET_KINDS, LIMITS, audienceName, blankFacet, fieldName, isKind, kindName, refusalOf, toSend,
     type Audience, type AudienceField, type Facet, type FacetKind, type ShownFacet,
@@ -27,6 +28,8 @@
   let previewAs = $state<'stranger' | 'community' | 'friend'>('stranger');
   let previewIn = $state('');
   let preview = $state<Preview | null>(null);
+  // Whether the person may be listed as a creator depends on the facets: read again after each save.
+  let facetsRevision = $state(0);
 
   async function ask(method: string, path: string, body?: object): Promise<Answer> {
     const fetcher = BridgeRegistry.get<(url: string, init?: RequestInit) => Promise<Response>>('apiFetch');
@@ -65,6 +68,7 @@
     busy = false;
     if (!ok(a)) { refused(a); return; }
     facets = a.body.facets as typeof facets;
+    facetsRevision += 1;
     // A face that is gone is no longer put forward anywhere (the server did the same).
     for (const id of Object.keys(chosenIn)) if (chosenIn[id] && !facets[chosenIn[id] as FacetKind]) chosenIn[id] = '';
     preview = null;
@@ -184,6 +188,7 @@
       </div>
     {/if}
   {/if}
+  {#if loaded}<CreatorListing revision={facetsRevision} />{/if}
   {#if said}<p class="fp-said" role="status">{said}</p>{/if}
   {#if problem}<p class="fp-problem" role="alert">{problem}</p>{/if}
 </section>

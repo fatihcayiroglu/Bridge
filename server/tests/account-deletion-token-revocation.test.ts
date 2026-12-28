@@ -33,7 +33,7 @@ jest.mock('../lib/accountDeletion', () => ({
 }));
 jest.mock('bcryptjs', () => ({ compare: jest.fn(async () => true) }));
 jest.mock('../lib/sessionRevocation', () => ({ tellLiveSessions: jest.fn(async () => undefined), disconnectLiveUserSessions: jest.fn(async () => undefined) }));
-jest.mock('../middleware/rateLimit', () => ({ limits: { write: () => (_req: unknown, _res: unknown, next: () => void) => next() } }));
+jest.mock('../middleware/rateLimit', () => ({ limits: { write: () => (_req: unknown, _res: unknown, next: () => void) => next(), api: () => (_req: unknown, _res: unknown, next: () => void) => next() } }));
 
 import { authMiddleware, makeToken } from '../middleware/auth';
 import accountRouter from '../routes/account';

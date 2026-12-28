@@ -66,6 +66,8 @@ function installSqlModel(opts: {
   groupOwners?: Array<{ _id: string; cnt: string }>;
   exportRows?: Record<string, unknown[]>;
   referencedKeys?: string[];
+  /** Columns with a foreign key to users ("table.column"): anonymizing writes NULL there (lib/accountDeletion.ts). */
+  userForeignKeys?: string[];
 } = {}) {
   const tables = opts.tables ?? [];
   const columns = opts.columns ?? {};
@@ -78,6 +80,7 @@ function installSqlModel(opts: {
     if (sql.includes('SELECT * FROM blocks')) return { rows: opts.exportRows?.blocks ?? [] };
     if (sql.includes('FROM polls WHERE "createdBy"=$1')) return { rows: opts.exportRows?.pollsCreated ?? [] };
     if (sql.includes('FROM polls WHERE EXISTS')) return { rows: opts.exportRows?.pollsVoted ?? [] };
+    if (sql.includes('FROM pg_constraint')) return { rows: (opts.userForeignKeys ?? []).map((tc) => ({ t: tc.split('.')[0], c: tc.split('.')[1] })) };
     if (sql.includes('WITH upload_refs')) return { rows: [{ referenced: (opts.referencedKeys ?? []).includes(String(params?.[0])) }] };
     const m = sql.match(/^SELECT [\s\S]*? FROM "([^"]+)"/);
     if (m) return { rows: opts.exportRows?.[m[1]] ?? [] };

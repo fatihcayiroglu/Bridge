@@ -25,6 +25,8 @@
   import VoiceScreenShareController from './VoiceScreenShareController.svelte';
   import SpatialVoiceMap from './voice/SpatialVoiceMap.svelte';
   import { flushVoicePanelBuffer } from './voice-panel-adapter.ts';
+  import { closePictureInPictureOf, pictureInPictureAvailable, togglePictureInPicture, watchPictureInPicture } from './media/picture-in-picture.ts';
+  import { participantMatches } from './voice/participant-search.ts';
 
 
   // ── Tipler ────────────────────────────────────────────────────────────────
@@ -512,6 +514,53 @@
     ssMiniMode = !ssMiniMode;
     ssController?.toggleMini();
   }
+
+  // ── D12-05-12: picture-in-picture where the browser has it ───────────────
+  // The shared screen (or a tile's camera) goes into the browser's floating window; the call's sound keeps playing
+  // from `.remote-audio`. The button is shown only where the browser offers it.
+  const pipOffered = pictureInPictureAvailable();
+  let ssInPip = $state(false);
+  let pipTile = $state<string | null>(null);
+  // The element is kept here as well: when the share stops, the view (and with it the element) may be gone first.
+  let ssPipVideo: HTMLVideoElement | null = null;
+  $effect(() => {
+    const video = remoteScreenVideoEl;
+    if (!video) return;
+    ssPipVideo = video;
+    return watchPictureInPicture(video, (inside) => { ssInPip = inside; });
+  });
+  // When the share stops, its window goes with it instead of showing a frozen last picture.
+  $effect(() => {
+    if (remoteScreenStream || localScreenStream) return;
+    void closePictureInPictureOf(ssPipVideo);
+    ssInPip = false;
+  });
+  export async function toggleSSPictureInPicture(): Promise<void> {
+    const result = await togglePictureInPicture(remoteScreenVideoEl);
+    if (result === 'refused' || result === 'unavailable') BridgeRegistry.call('toast', t('pip_refused'), 'warning');
+  }
+  async function toggleTilePictureInPicture(event: MouseEvent, tileId: string): Promise<void> {
+    const video = (event.currentTarget as HTMLElement).closest('.sfu-tile')?.querySelector('video') ?? null;
+    const result = await togglePictureInPicture(video);
+    if (result === 'opened') {
+      pipTile = tileId;
+      if (video) { const stop = watchPictureInPicture(video, (inside) => { if (!inside) { if (pipTile === tileId) pipTile = null; stop(); } }); }
+    } else if (result === 'closed') pipTile = null;
+    else BridgeRegistry.call('toast', t('pip_refused'), 'warning');
+  }
+
+  // ── D13-03-12: finding someone in a full room ────────────────────────────
+  // From this many people on, a search field filters the tiles by name. Tiles that do not match are hidden, not
+  // removed: their audio, speaking ring and volume stay as they are.
+  const PEER_SEARCH_FROM = 6;
+  let peerQuery = $state('');
+  const peerMatches = $derived.by(() => {
+    const out = new Map<string, boolean>();
+    for (const [key, peer] of peers.entries()) out.set(key, participantMatches(peer.displayName, peerQuery));
+    return out;
+  });
+  const peerMatchCount = $derived([...peerMatches.values()].filter(Boolean).length);
+  $effect(() => { if (peers.size < PEER_SEARCH_FROM && peerQuery) peerQuery = ''; });
 
   // ── Leave Voice ───────────────────────────────────────────────────────────
 
@@ -1103,12 +1152,25 @@
       </div>
     {/if}
 
+    {#if peers.size >= PEER_SEARCH_FROM}
+      <div class="voice-peer-search" role="search">
+        <label class="vp-sr-only" for="voice-peer-search-input">{t('ps_label')}</label>
+        <input id="voice-peer-search-input" type="search" class="voice-peer-search-input" data-testid="voice-peer-search"
+               placeholder={t('ps_placeholder')} autocomplete="off" spellcheck="false" bind:value={peerQuery}
+               onkeydown={(event) => { if (event.key === 'Escape' && peerQuery) { event.stopPropagation(); peerQuery = ''; } }} />
+        <span class="voice-peer-search-count" role="status" aria-live="polite">{peerQuery.trim()
+          ? (peerMatchCount === 0 ? t('ps_none', undefined, { query: peerQuery.trim() }) : t('ps_count', undefined, { shown: peerMatchCount, total: peers.size }))
+          : ''}</span>
+      </div>
+    {/if}
+
     <!-- Peer Listesi -->
     <div id="voice-peers" class="voice-peers">
       {#each [...peers.entries()] as [key, peer] (key)}
         {@const st = peerStates.get(peer.socketId) ?? {}}
         {@const isLocal = key === 'local'}
         <div
+          hidden={peerMatches.get(key) === false}
           class="voice-peer"
           class:local={isLocal}
           class:speaking={st.speaking === true && st.muted !== true}
@@ -1271,6 +1333,14 @@
             <div class="sfu-tile-name">
               {tile.isLocal ? `${t('voice_tile_you', 'Sen')} · ` : ''}{tile.isScreen ? `${t('voice_tile_screen', 'Ekran')} · ` : ''}{tile.label}
             </div>
+            {#if pipOffered && !tile.isLocal}
+              <button type="button" class="sfu-tile-pip" aria-pressed={pipTile === tile.tileId} data-testid="sfu-tile-pip"
+                      aria-label={pipTile === tile.tileId ? t('pip_close') : t('pip_open_of', undefined, { name: tile.label })}
+                      title={pipTile === tile.tileId ? t('pip_close') : t('pip_open')}
+                      onclick={(event) => toggleTilePictureInPicture(event, tile.tileId)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg>
+              </button>
+            {/if}
           </div>
         {/each}
       </div>
@@ -1424,6 +1494,12 @@
       <button id="ss-fullscreen-btn" class="btn" onclick={toggleSSFullscreen} aria-label={isFullscreen ? t("surface_tam_ekrandan_c_k_5c1fca") : t('ui_tam_ekran')} aria-pressed={isFullscreen}>
         <svg viewBox="0 0 24 24" aria-hidden="true">{#if isFullscreen}<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>{:else}<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>{/if}</svg>
       </button>
+      {#if pipOffered}
+        <button id="ss-pip-btn" class="btn" onclick={toggleSSPictureInPicture} aria-pressed={ssInPip} data-testid="ss-pip"
+                aria-label={ssInPip ? t('pip_close') : t('pip_open')} title={ssInPip ? t('pip_close') : t('pip_open')}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg>
+        </button>
+      {/if}
       <button class="btn" onclick={toggleSSMiniMode} aria-label={ssMiniMode ? t("surface_tam_boyuta_don_f9b7a0") : t("surface_kucuk_moda_gec_0cfe03")} aria-pressed={ssMiniMode}>
         <svg viewBox="0 0 24 24" aria-hidden="true">{#if ssMiniMode}<path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/>{:else}<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M13 11h5v5"/>{/if}</svg>
       </button>
@@ -1828,6 +1904,20 @@
     padding: 3px 8px;
   }
   .sfu-tile-screen { border-color: var(--brand); }
+  .sfu-tile-pip {
+    position: absolute; top: 8px; right: 8px;
+    display: grid; place-items: center; width: 36px; height: 36px;
+    border: 1px solid color-mix(in srgb, var(--text-primary) 16%, transparent); border-radius: 50%;
+    background: color-mix(in srgb, var(--bg-0) 76%, transparent); color: var(--text-primary); cursor: pointer;
+  }
+  .sfu-tile-pip svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+  .sfu-tile-pip[aria-pressed="true"] { border-color: var(--brand); }
+  .sfu-tile-pip:focus-visible { outline: 3px solid var(--text-primary); outline-offset: 2px; }
+  .voice-peer-search { display: flex; align-items: center; gap: 10px; padding: 0 clamp(16px, 2.5vw, 30px) 10px; }
+  .voice-peer-search-input { flex: 1 1 auto; max-width: 320px; min-height: 40px; padding: 6px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: var(--bg-1); color: var(--text-primary); font: inherit; }
+  .voice-peer-search-input:focus-visible { outline: 3px solid var(--text-primary); outline-offset: 1px; }
+  .voice-peer-search-count { color: var(--text-muted); font-size: var(--type-caption); }
+  .voice-peer[hidden] { display: none !important; }
 
   .screen-share-view {
     position: fixed;

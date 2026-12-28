@@ -73,6 +73,7 @@ import { requireCapability, logAction, type StaffRequest } from './middleware';
 import { answer } from './roles';
 import { authorityOf } from '../../lib/adminAuthority';
 import { may } from '../../lib/platformRoles';
+import { CreatorDiscovery } from '../../db/repositories/CreatorDiscoveryRepository';
 import { requireStepUp } from '../../lib/stepUp';
 import { disconnectLiveUserSessions } from '../../lib/sessionRevocation';
 import { recheckLiveAccess } from '../../lib/liveAccessRecheck';
@@ -120,6 +121,41 @@ usersRouter.patch('/users/:id', authMiddleware, limits.moderation(), requireCapa
   if (typeof isAdmin !== 'boolean') return void res.status(400).json({ error: 'isAdmin must be boolean' });
   // isAdmin is the owner of the installation: only an owner makes or ends one, and one always stays.
   await answer(res, await PlatformRoles.setOwner(_u.id, targetId, isAdmin), () => logAction(_u.id, 'update_user', targetId, { updates: { isAdmin } }));
+});
+
+// ── PUT /api/admin/users/:id/creator-hold ─────────────────────
+// D10-14-03: take a person's creator listing out of Discover, or put it back. Their own choice is kept, so that
+// lifting the hold shows them again only if they still want to be listed.
+/**
+ * @openapi
+ * /admin/users/{id}/creator-hold:
+ *   put:
+ *     tags: [Admin]
+ *     summary: Take a creator listing out of Discover, or put it back
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: string } }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema: { type: object, required: [held], properties: { held: { type: boolean }, reason: { type: string, maxLength: 500 } } }
+ *     responses:
+ *       200: { description: '{ held }' }
+ *       400: { description: 'held is not a boolean, or the reason is too long' }
+ *       403: { description: The caller may not remove content }
+ *       404: { description: No such account }
+ */
+usersRouter.put('/users/:id/creator-hold', authMiddleware, limits.moderation(), requireCapability('content.remove'), async (req: Request, res: Response) => {
+  const staff = castAuthed(req).user.id;
+  const body = (req.body && typeof req.body === 'object') ? req.body as Record<string, unknown> : {};
+  const held = body.held;
+  const reason = body.reason === undefined ? '' : body.reason;
+  if (typeof held !== 'boolean') return void res.status(400).json({ error: 'held must be a boolean' });
+  if (typeof reason !== 'string' || reason.length > 500) return void res.status(400).json({ error: 'reason is too long' });
+  const target = String(req.params.id ?? '');
+  if (!await CreatorDiscovery.hold(target, held)) return void res.status(404).json({ error: 'User not found' });
+  await logAction(staff, held ? 'creator_hold' : 'creator_release', target, reason ? { reason } : {});
+  res.json({ held });
 });
 
 // ── DELETE /api/admin/users/:id ────────────────────────────────

@@ -20,6 +20,7 @@
   Palet, sorgusuna karsilik komut bulamadiginda buraya devreder.
 -->
 <script lang="ts">
+  import { shortcutMatches } from './shortcuts/keymap.ts';
   import { localeTag, t } from './i18n/reactive.svelte.ts';
   import { messageText } from './messages/message-format.ts';
   import { onMount, onDestroy } from 'svelte';
@@ -521,13 +522,11 @@
   }
 
   function onGlobalKeyDown(e: KeyboardEvent): void {
-    const mod = e.ctrlKey || e.metaKey;
-    if (!mod) return;
-
     // Ctrl/Cmd+F — tarayicinin sayfa ici aramasi yerine urun aramasi.
     // Ctrl/Cmd+Shift+K — palet refleksi olan kullanicilar icin ikinci yol.
-    const isSearchKey = (e.key === 'f' || e.key === 'F') && !e.shiftKey;
-    const isAltKey    = (e.key === 'k' || e.key === 'K') && e.shiftKey;
+    // D29-09-03: both are the defaults of actions a person can change (shortcuts/keymap.ts).
+    const isSearchKey = shortcutMatches('search', e);
+    const isAltKey    = shortcutMatches('searchAlt', e);
     if ((!isSearchKey && !isAltKey) || signInShown()) return;
 
     e.preventDefault();

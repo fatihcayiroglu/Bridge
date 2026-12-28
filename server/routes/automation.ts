@@ -228,8 +228,8 @@ router.get('/:sid/automation/workflows', authMiddleware, async (req: Request, re
   res.json({ workflows: list.map(view), limit: MAX_WORKFLOWS });
 });
 
-async function requireManagerToCreate(req: Request, res: Response, input: { name: string | null; definition: unknown }): Promise<void> {
-  const who = await requireAutomationManager(req, res);
+async function requireManagerToCreate(req: Request, res: Response, input: { name: string | null; definition: unknown }, manager?: { userId: string; serverId: string }): Promise<void> {
+  const who = manager ?? await requireAutomationManager(req, res);
   if (!who) return;
   if (!input.name) { res.status(400).json({ error: 'NAME_INVALID' }); return; }
   const valid = validate(input.definition);
@@ -248,9 +248,12 @@ router.post('/:sid/automation/workflows', authMiddleware, write, async (req: Req
 });
 
 router.post('/:sid/automation/import', authMiddleware, write, async (req: Request, res: Response) => {
+  // Who may is asked first: someone who may not manage workflows here learns nothing about what they sent.
+  const who = await requireAutomationManager(req, res);
+  if (!who) return;
   const doc = importDocument((req.body ?? {}) as Record<string, unknown>);
   if (!doc.ok) { res.status(400).json({ error: doc.error, at: doc.at }); return; }
-  await requireManagerToCreate(req, res, { name: doc.name, definition: doc.definition });
+  await requireManagerToCreate(req, res, { name: doc.name, definition: doc.definition }, who);
 });
 
 async function requireWorkflow(req: Request, res: Response): Promise<{ who: { userId: string; serverId: string }; workflow: Workflow } | null> {

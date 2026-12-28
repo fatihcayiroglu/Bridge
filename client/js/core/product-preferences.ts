@@ -65,6 +65,32 @@ export function setColourVision(value: ColourVision): ColourVision {
   return next;
 }
 
+/**
+ * D10-34-16: one-handed use of a phone. Off, or the hand that holds it: Bridge then puts the controls that sit at the
+ * top of the screen within reach of that thumb (core/ui/ReachBar.svelte) and keeps menus and sheets at the bottom.
+ */
+export const ONE_HANDED_MODES = ['off', 'left', 'right'] as const;
+export type OneHandedMode = (typeof ONE_HANDED_MODES)[number];
+const ONE_HANDED_KEY = 'bridge_one_handed';
+
+export function getOneHanded(): OneHandedMode {
+  const stored = storage()?.getItem(ONE_HANDED_KEY);
+  return (ONE_HANDED_MODES as readonly string[]).includes(stored ?? '') ? stored as OneHandedMode : 'off';
+}
+
+function showOneHanded(value: OneHandedMode): void {
+  if (value === 'off') delete document.documentElement.dataset.oneHanded;
+  else document.documentElement.dataset.oneHanded = value;
+}
+
+export function setOneHanded(value: OneHandedMode): OneHandedMode {
+  const next: OneHandedMode = (ONE_HANDED_MODES as readonly string[]).includes(value) ? value : 'off';
+  if (next === 'off') storage()?.removeItem(ONE_HANDED_KEY); else storage()?.setItem(ONE_HANDED_KEY, next);
+  showOneHanded(next);
+  document.dispatchEvent(new CustomEvent('bridge:one-handed-changed', { detail: { oneHanded: next } }));
+  return next;
+}
+
 export function getAiAssistanceEnabled(): boolean {
   // Privacy-first: absence is OFF. No AI request is permitted merely because a
   // server happens to have an AI provider configured.
@@ -84,6 +110,7 @@ export function initProductPreferences(): void {
   document.documentElement.dataset.textSize = getTextSize();
   document.documentElement.dataset.aiAssistance = getAiAssistanceEnabled() ? 'enabled' : 'disabled';
   showColourVision(getColourVision());
+  showOneHanded(getOneHanded());
 
   BridgeRegistry.register('getUiDensity', getUiDensity);
   BridgeRegistry.register('setUiDensity', setUiDensity);
@@ -91,6 +118,8 @@ export function initProductPreferences(): void {
   BridgeRegistry.register('setTextSize', setTextSize);
   BridgeRegistry.register('getColourVision', getColourVision);
   BridgeRegistry.register('setColourVision', setColourVision);
+  BridgeRegistry.register('getOneHanded', getOneHanded);
+  BridgeRegistry.register('setOneHanded', setOneHanded);
   BridgeRegistry.register('getAiAssistanceEnabled', getAiAssistanceEnabled);
   BridgeRegistry.register('setAiAssistanceEnabled', setAiAssistanceEnabled);
 }

@@ -61,6 +61,10 @@ function readLocale(lang) {
         buffer += ch;
         continue;
       }
+      // A comment is not part of the table: an apostrophe in it ("one's own devices") must not open a string,
+      // or every key after it is read out of step.
+      if (ch === '/' && literal[i + 1] === '/') { const eol = literal.indexOf('\n', i); i = eol < 0 ? literal.length : eol; continue; }
+      if (ch === '/' && literal[i + 1] === '*') { const close = literal.indexOf('*/', i + 2); i = close < 0 ? literal.length : close + 1; continue; }
       if (ch === "'" || ch === '"' || ch === '`') { inString = ch; buffer = ''; continue; }
       if (ch === ':' && lastString !== null) {
         if (seenKeys.has(lastString)) duplicateKeys.add(lastString);

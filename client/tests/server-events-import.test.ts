@@ -96,3 +96,22 @@ it.each([
   await waitFor(() => expect(document.querySelector('.events-error')?.textContent).toBe(text));
   expect(document.querySelector('[data-testid="event-import-result"]')).toBeNull();
 });
+
+it('names every reason an event was left out, and reads an answer that lists none', async () => {
+  const reasons = ['ALREADY_HERE', 'RECURRENCE_UNSUPPORTED', 'CANCELLED', 'CHANGED_OCCURRENCE', 'TIMEZONE_UNKNOWN', 'TOO_MANY'];
+  importReply = () => response({ created: 0, skipped: reasons.map((reason, i) => ({ title: `E${i}`, reason })) });
+  await open();
+  await choose(ics());
+  const result = await waitFor(() => { const el = document.querySelector('[data-testid="event-import-result"]'); expect(el).not.toBeNull(); return el!; });
+  for (const words of ['already here (same name and start)', 'Bridge does not have this repetition', 'cancelled', 'a changed single date of a series', 'time zone not known', 'at most 50 events are taken from one file']) {
+    expect(result.textContent).toContain(words);
+  }
+  (result.querySelector('button') as HTMLButtonElement).click();
+  importReply = () => response({ created: 'x', skipped: 'none' });
+  await choose(ics());
+  await waitFor(() => expect(document.querySelector('[data-testid="event-import-result"]')?.textContent).toContain('No new events were made.'));
+  importReply = () => response({ created: 0, skipped: [{ title: 5 }] });
+  await choose(ics());
+  await waitFor(() => expect(document.querySelector('[data-testid="event-import-result"]')?.textContent).toContain('Untitled event: could not be read'));
+});
+

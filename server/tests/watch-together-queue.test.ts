@@ -248,6 +248,38 @@ describe('the queue', () => {
   });
 });
 
+describe('requests that do not fit', () => {
+  beforeEach(async () => { await ensureConnected(clientA); await ensureConnected(clientB); });
+
+  it('a malformed request, one from outside the watch room or one after the session ended changes nothing and gets no answer', async () => {
+    const { ch } = await bothWatching();
+    const heard = waitFor(clientA, 'wt:queue');
+    clientA.emit('wt:queue-add', { channelId: ch, videoId: V(1) });
+    const itemId = ((await heard) as Queue).queue[0]!.id;
+    const before = JSON.stringify(watchSessions.get(ch)!.queue);
+
+    // Not an object at all.
+    for (const event of ['wt:queue-remove', 'wt:queue-move', 'wt:next', 'wt:handover']) {
+      clientA.emit(event, null);
+      clientA.emit(event, 'x');
+    }
+    // A well-formed request from someone who left the watch room.
+    serverSocketFor(clientB).leave(`wt:${ch}`);
+    clientB.emit('wt:queue-move', { channelId: ch, itemId, toIndex: 0 });
+    clientB.emit('wt:next', { channelId: ch });
+    clientB.emit('wt:handover', { channelId: ch, toUserId: 'userA' });
+    await Promise.all([expectNoEvent(clientA, 'wt:queue'), expectNoEvent(clientB, 'wt:error'), expectNoEvent(clientA, 'wt:host-changed')]);
+    expect(JSON.stringify(watchSessions.get(ch)!.queue)).toBe(before);
+
+    // The session ended while the host is still in the room: nothing is answered.
+    watchSessions.delete(ch);
+    clientA.emit('wt:queue-add', { channelId: ch, videoId: V(2) });
+    clientA.emit('wt:handover', { channelId: ch, toUserId: 'userB' });
+    await Promise.all([expectNoEvent(clientA, 'wt:queue'), expectNoEvent(clientA, 'wt:error'), expectNoEvent(clientB, 'wt:host-changed')]);
+    expect(watchSessions.has(ch)).toBe(false);
+  });
+});
+
 describe('handing control over', () => {
   beforeEach(async () => { await ensureConnected(clientA); await ensureConnected(clientB); });
 

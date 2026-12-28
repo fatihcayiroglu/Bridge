@@ -258,7 +258,7 @@
   "119_channel_pages_tasks": {
     "classification": "EXPECTED_DEPENDENCY",
     "kind": "cross-migration-dependency",
-    "expectedDifference": "channel_pages.links, channel_pages.tags, channel_tasks.status, channel_tasks_status_check, idx_channel_pages_links and idx_channel_pages_tags (created by 131) are lost when 119 drops channel_pages and channel_tasks, and are not recreated by 119's re-up",
+    "expectedDifference": "channel_pages.links, channel_pages.tags, channel_tasks.status, channel_tasks_status_check, idx_channel_pages_links and idx_channel_pages_tags (created by 131), with the NOT NULL constraint rows of those three columns where PostgreSQL keeps them (channel_pages_links_not_null, channel_pages_tags_not_null, channel_tasks_status_not_null), are lost when 119 drops channel_pages and channel_tasks, and are not recreated by 119's re-up",
     "dependsOn": [
       "131_workspace_knowledge"
     ],
