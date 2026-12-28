@@ -92,7 +92,6 @@
     <string name="cue_somebody" formatted="false">誰か</string>
     <string name="friends" formatted="false">友達</string>
     <string name="friends_none" formatted="false">まだ友達がいません。</string>
-    <string name="friends_failed" formatted="false">フレンド一覧を読み込めませんでした。</string>
     <string name="friends_pending">保留中（%1$s）</string>
     <string name="friends_pending_none" formatted="false">保留中のリクエストはありません。</string>
     <string name="add_friend" formatted="false">フレンド追加</string>

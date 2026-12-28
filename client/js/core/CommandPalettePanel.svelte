@@ -456,6 +456,12 @@
         available: () => BridgeRegistry.has('openChannelPages') && Boolean(BridgeRegistry.call<{ _id?: string } | null>('getCurrentChannel')?._id),
       },
       {
+        id: 'open-handoff', label: t('ho_title', 'Başka cihazda devam et'), description: t('ho_show', 'Bu sohbeti, görüşmeyi, oyunu ya da bir bağlantıyı kendi başka cihazına gönder'),
+        icon: 'people', category: t('cp_category_app'), keywords: ['handoff', 'continuity', 'device', 'cihaz', 'devam', 'telefon', 'phone', 'aktar'],
+        action: () => BridgeRegistry.call('openHandoff'),
+        available: () => BridgeRegistry.has('openHandoff'),
+      },
+      {
         id: 'open-notes', label: t('nt_title', 'Notlarım'), description: t('nt_show', 'Yalnız senin gördüğün notlar, etiketler ve bağlantılar'),
         icon: 'saved', category: t('cp_category_app'), keywords: ['not', 'note', 'notes', 'notlarım', 'bilgi', 'knowledge'],
         action: () => BridgeRegistry.call('openNotes'),

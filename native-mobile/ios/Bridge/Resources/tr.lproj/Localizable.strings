@@ -90,7 +90,6 @@
 "cue_somebody" = "Biri";
 "friends" = "Arkadaşlar";
 "friends_none" = "Henüz arkadaşınız yok.";
-"friends_failed" = "Arkadaş listesi yüklenemedi.";
 "friends_pending" = "Bekleyen (%1$@)";
 "friends_pending_none" = "Bekleyen istek yok.";
 "add_friend" = "Arkadaş ekle";

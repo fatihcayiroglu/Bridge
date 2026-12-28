@@ -901,7 +901,7 @@ describe('VoicePanel — deep canonical control lifecycle', () => {
     expect(mockRtc.setDeafened).not.toHaveBeenCalled();
     expect(mockRtc.enableVideo).not.toHaveBeenCalled();
     expect((mockRegistry['voicePanel:getControlState'] as Function)()).toEqual({
-      inVoice: false, muted: false, deafened: false,
+      inVoice: false, muted: false, deafened: false, videoOn: false,
     });
   });
 
@@ -922,7 +922,7 @@ describe('VoicePanel — deep canonical control lifecycle', () => {
     await domTick();
 
     expect((mockRegistry['voicePanel:getControlState'] as Function)()).toEqual({
-      inVoice: true, muted: true, deafened: true,
+      inVoice: true, muted: true, deafened: true, videoOn: false,
     });
     expect(container.textContent).toContain('Incident Room');
 

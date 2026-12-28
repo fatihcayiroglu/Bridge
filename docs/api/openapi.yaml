@@ -4773,6 +4773,113 @@ paths:
         '401':
           description: Not signed in
       operationId: put_server_member_facet
+  /account/handoff/devices:
+    get:
+      tags:
+      - Account
+      summary: The caller's other open sessions, which may be offered something
+      responses:
+        '200':
+          description: Sessions with their client label and whether one is connected now, and whether clipboard text may go
+        '401':
+          description: Not signed in
+        '409':
+          description: This device has no session; sign in again
+      operationId: get_account_handoff_devices
+  /account/handoff/settings:
+    put:
+      tags:
+      - Account
+      summary: Allow or stop clipboard text between the caller's devices (off by default)
+      responses:
+        '200':
+          description: The choice kept
+        '400':
+          description: Not a choice
+        '401':
+          description: Not signed in
+        '409':
+          description: This device has no session; sign in again
+      operationId: put_account_handoff_settings
+  /account/handoff:
+    post:
+      tags:
+      - Account
+      summary: Offer a conversation, a message, a link, a call, a game or clipboard text to another session of the caller
+      description: The other session is told the kind and the device only; what the offer carries is given once, to that session, when it accepts.
+      responses:
+        '201':
+          description: The offer and when it ends (one minute)
+        '400':
+          description: Not something that can be handed over
+        '403':
+          description: Clipboard text is not allowed
+        '404':
+          description: No such open session of the caller
+        '401':
+          description: Not signed in
+        '409':
+          description: This device has no session; sign in again
+      operationId: post_account_handoff
+  /account/handoff/pending:
+    get:
+      tags:
+      - Account
+      summary: Offers that wait for this session, without what they carry
+      responses:
+        '200':
+          description: Offers
+        '401':
+          description: Not signed in
+        '409':
+          description: This device has no session; sign in again
+      operationId: get_account_handoff_pending
+  /account/handoff/{id}/accept:
+    post:
+      tags:
+      - Account
+      summary: Accept an offer; what it carries is given once
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: What was handed over
+        '403':
+          description: Clipboard text is not allowed any more
+        '404':
+          description: Gone, taken or not for this session
+        '410':
+          description: The session that offered it ended
+        '401':
+          description: Not signed in
+        '409':
+          description: This device has no session; sign in again
+      operationId: post_account_handoff_accept
+  /account/handoff/{id}/decline:
+    post:
+      tags:
+      - Account
+      summary: Decline an offer, or take one back
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Removed
+        '404':
+          description: Gone
+        '401':
+          description: Not signed in
+        '409':
+          description: This device has no session; sign in again
+      operationId: post_account_handoff_decline
   /account/spaces:
     get:
       tags:

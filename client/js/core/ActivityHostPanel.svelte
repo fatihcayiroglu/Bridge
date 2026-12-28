@@ -573,6 +573,8 @@ KASITLI SINIRLAR (ürün kararı — Round 8):
   refreshLauncher();
   resyncList();
   BridgeRegistry.register('requestScheduledActivity', requestScheduledActivity);
+  // D10-17-06: which game runs here, so that it can be carried to another device (the call is joined there anew).
+  BridgeRegistry.register('getActivityState', () => (phase === 'active' && kind !== 'none' ? { activity: kind, channelId: activeChannelId } : null));
 
   window.addEventListener('message', onWindowMessage);
   document.addEventListener('bridge:channel-selected', onChannelSelected);
@@ -585,6 +587,7 @@ KASITLI SINIRLAR (ürün kararı — Round 8):
 
   onDestroy(() => { // AH-S8
     BridgeRegistry.unregister('requestScheduledActivity');
+    BridgeRegistry.unregister('getActivityState');
     disposeBridge();
     unbindSocketEvents();
     destroyed = true;

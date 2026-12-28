@@ -813,8 +813,8 @@
     deafened = Boolean(rtc()?.deafened);
   }
 
-  function getControlState(): { inVoice: boolean; muted: boolean; deafened: boolean } {
-    return { inVoice, muted, deafened };
+  function getControlState(): { inVoice: boolean; muted: boolean; deafened: boolean; videoOn: boolean } {
+    return { inVoice, muted, deafened, videoOn };
   }
 
   /** Engine-originated state changes (device lost, session recovered). */

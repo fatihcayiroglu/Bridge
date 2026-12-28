@@ -92,7 +92,6 @@
     <string name="cue_somebody" formatted="false">有人</string>
     <string name="friends" formatted="false">好友</string>
     <string name="friends_none" formatted="false">你还没有好友。</string>
-    <string name="friends_failed" formatted="false">无法加载好友列表。</string>
     <string name="friends_pending">待处理（%1$s）</string>
     <string name="friends_pending_none" formatted="false">没有待处理的请求。</string>
     <string name="add_friend" formatted="false">添加好友</string>

@@ -92,7 +92,6 @@
     <string name="cue_somebody" formatted="false">Somebody</string>
     <string name="friends" formatted="false">Friends</string>
     <string name="friends_none" formatted="false">You have no friends yet.</string>
-    <string name="friends_failed" formatted="false">Friends list could not be loaded.</string>
     <string name="friends_pending">Pending (%1$s)</string>
     <string name="friends_pending_none" formatted="false">No pending requests.</string>
     <string name="add_friend" formatted="false">Add friend</string>

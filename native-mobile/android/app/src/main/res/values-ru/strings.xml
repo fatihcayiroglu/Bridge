@@ -92,7 +92,6 @@
     <string name="cue_somebody" formatted="false">Кто-то</string>
     <string name="friends" formatted="false">Друзья</string>
     <string name="friends_none" formatted="false">У вас пока нет друзей.</string>
-    <string name="friends_failed" formatted="false">Не удалось загрузить список друзей.</string>
     <string name="friends_pending">Ожидают (%1$s)</string>
     <string name="friends_pending_none" formatted="false">Нет ожидающих запросов.</string>
     <string name="add_friend" formatted="false">Добавить в друзья</string>

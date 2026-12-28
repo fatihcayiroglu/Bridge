@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS users (
   labs JSONB,
   facets JSONB,
   "profileAudience" JSONB,
+  continuity JSONB,
   -- Migration 123: the age policy (lib/ageAssurance.ts). Not the birth date: the day the person becomes an adult
   -- (NULL once they are one), how the age is known, and when it was declared. NULL: not declared.
   "adultOn" DATE,

@@ -90,7 +90,6 @@
 "cue_somebody" = "Кто-то";
 "friends" = "Друзья";
 "friends_none" = "У вас пока нет друзей.";
-"friends_failed" = "Не удалось загрузить список друзей.";
 "friends_pending" = "Ожидают (%1$@)";
 "friends_pending_none" = "Нет ожидающих запросов.";
 "add_friend" = "Добавить в друзья";

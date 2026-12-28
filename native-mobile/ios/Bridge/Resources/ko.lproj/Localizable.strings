@@ -90,7 +90,6 @@
 "cue_somebody" = "누군가";
 "friends" = "친구";
 "friends_none" = "아직 친구가 없습니다.";
-"friends_failed" = "친구 목록을 불러오지 못했습니다.";
 "friends_pending" = "대기 중 (%1$@)";
 "friends_pending_none" = "대기 중인 요청이 없습니다.";
 "add_friend" = "친구 추가";

@@ -45,6 +45,7 @@ import personalDataRequestsRouter from './personalDataRequests';
 import accountLookRouter from './accountLook';
 import accountSpacesRouter from './accountSpaces';
 import accountProfileRouter from './accountProfile';
+import accountHandoffRouter from './accountHandoff';
 import accountAgeRouter from './accountAge';
 import { buildPortableIdentityExport, PortableIdentityValidationError, validatePortableIdentityV1, previewPortableIdentity, validatePortableImportExpectedFields, portableImportProposedFields } from '../lib/portableIdentity';
 import { evaluateStepUp, factorsOf, requiredLevel, requireStepUp } from '../lib/stepUp';
@@ -91,6 +92,8 @@ const PROFILE_FIELDS = [
   'labs',
   // Migration 132: the other faces of the profile and who may see its fields.
   'facets', 'profileAudience',
+  // Migration 133: whether clipboard text may go to another device.
+  'continuity',
 ] as const;
 
 type PollRow = Record<string, unknown> & { _id: string; options?: unknown };
@@ -179,6 +182,9 @@ const EXPORT_SOURCES: Array<{ key: string; table: string; column: string; column
   // Migration 131: the person's own notes, whole.
   { key: 'personalNotes',      table: 'personal_notes',     column: 'ownerId',
     columns: ['_id', 'title', 'body', 'tags', 'version', 'createdAt', 'updatedAt'] },
+  // Migration 133: offers between the person's own devices that still wait (each lasts a minute).
+  { key: 'handoffs',           table: 'handoffs',           column: 'userId',
+    columns: ['_id', 'kind', 'fromClient', 'payload', 'createdAt', 'expiresAt'] },
   { key: 'gameResults',        table: 'game_result_players', column: 'userId' },
   { key: 'gameTournaments',    table: 'game_tournament_players', column: 'userId' },
   { key: 'gameTournamentWins', table: 'game_tournament_wins', column: 'winnerId' },
@@ -568,6 +574,7 @@ router.use('/data-requests', personalDataRequestsRouter);
 router.use('/look', accountLookRouter);
 router.use('/spaces', accountSpacesRouter);
 router.use('/profile-faces', accountProfileRouter);
+router.use('/handoff', accountHandoffRouter);
 router.use('/age', accountAgeRouter);
 
 export default router;

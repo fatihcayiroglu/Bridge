@@ -12,6 +12,7 @@ const JSONB_COLS = new Set([
   'savedSpaces', // users (migration 128)
   'labs', // users (migration 130)
   'facets', 'profileAudience', // users (migration 132)
+  'continuity', // users (migration 133)
   'capabilities', // platform_roles (migration 112)
   'diagnostics', // feedback (migration 125): what the person agreed to send with their feedback
   'definition', 'context', 'log', 'state', // automation (migration 127): read and written by db/repositories/AutomationRepository.ts
@@ -222,6 +223,8 @@ const ALLOWED_COLUMNS = new Set([
   'labs',
   // Migration 132 (users): the other faces of a profile and who may see its fields.
   'facets', 'profileAudience',
+  // Migration 133 (users): whether clipboard text may go to another device of the account.
+  'continuity',
   // Migration 123 (users): the age policy.
   'adultOn', 'ageAssurance', 'ageDeclaredAt',
 

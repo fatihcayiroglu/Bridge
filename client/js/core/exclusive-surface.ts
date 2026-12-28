@@ -15,7 +15,7 @@ import { BridgeRegistry } from './bridge-registry.ts';
 
 export type ExclusiveSurfaceId =
   | 'inbox' | 'saved' | 'search' | 'server-search' | 'pins' | 'command'
-  | 'dm' | 'friends' | 'gdm' | 'discover' | 'marketplace' | 'polls' | 'pages' | 'notes';
+  | 'dm' | 'friends' | 'gdm' | 'discover' | 'marketplace' | 'polls' | 'pages' | 'notes' | 'handoff';
 
 const CLOSE_OWNER: Record<ExclusiveSurfaceId, string> = {
   inbox: 'closeInbox',
@@ -32,6 +32,7 @@ const CLOSE_OWNER: Record<ExclusiveSurfaceId, string> = {
   polls: 'closePolls',
   pages: 'closeChannelPages',
   notes: 'closeNotes',
+  handoff: 'closeHandoff',
 };
 
 export function closeExclusivePeers(owner: ExclusiveSurfaceId): void {

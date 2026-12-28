@@ -90,7 +90,6 @@
 "cue_somebody" = "Somebody";
 "friends" = "Friends";
 "friends_none" = "You have no friends yet.";
-"friends_failed" = "Friends list could not be loaded.";
 "friends_pending" = "Pending (%1$@)";
 "friends_pending_none" = "No pending requests.";
 "add_friend" = "Add friend";

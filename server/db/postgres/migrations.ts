@@ -1377,6 +1377,21 @@ const EXTRA_TABLES: string[] = [
   // Migration 132 — the other faces of a profile and who may see its fields (lib/profileFacets.ts).
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS facets JSONB`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS "profileAudience" JSONB`,
+  // Migration 133 — Bridge Continuity: offers between the sessions of an account, and the clipboard choice (lib/handoff.ts).
+  `CREATE TABLE IF NOT EXISTS handoffs (
+  _id TEXT PRIMARY KEY,
+  "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+  "fromSession" TEXT NOT NULL,
+  "fromClient" TEXT,
+  "toSession" TEXT NOT NULL,
+  kind TEXT NOT NULL CONSTRAINT handoffs_kind_check CHECK (kind IN ('conversation', 'message', 'link', 'call', 'game', 'clipboard')),
+  payload JSONB NOT NULL,
+  "createdAt" BIGINT NOT NULL,
+  "expiresAt" BIGINT NOT NULL
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_handoffs_to ON handoffs("toSession", "expiresAt")`,
+  `CREATE INDEX IF NOT EXISTS idx_handoffs_user ON handoffs("userId", "expiresAt")`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS continuity JSONB`,
   // Migration 074 — storage format of channel message text (0 legacy sanitized, 1 raw).
   // Mirrored here so a booting instance never writes `contentFormat` into a table without it.
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS "contentFormat" SMALLINT NOT NULL DEFAULT 0`,

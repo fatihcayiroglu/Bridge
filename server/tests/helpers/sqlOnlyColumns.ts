@@ -3,6 +3,10 @@
 
 /** Columns that exist in SOME schema source but must never be reachable through pgCollection. */
 export const DELIBERATELY_UNREACHABLE: Record<string, string> = {
+  // handoffs (migration 133): read and written only by db/repositories/HandoffRepository.ts, in SQL.
+  fromSession: 'handoffs (migration 133), SQL only in HandoffRepository',
+  fromClient: 'handoffs (migration 133), SQL only in HandoffRepository',
+  toSession: 'handoffs (migration 133), SQL only in HandoffRepository',
   reserved: '091 upload_release_keys: deletion fence, dedicated parameterized SQL and database triggers only; no generic PgCollection writes (lib/uploadReleaseFence.ts)',
   // P7 D2 migration 089: never written through the generic PgCollection.
   enqueuedAt: '089 channel_object_release_outbox: the expiry worker\'s own queue, raw parameterized SQL only (lib/channelExpiryWorker.ts)',

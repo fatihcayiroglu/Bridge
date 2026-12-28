@@ -92,7 +92,6 @@
     <string name="cue_somebody" formatted="false">누군가</string>
     <string name="friends" formatted="false">친구</string>
     <string name="friends_none" formatted="false">아직 친구가 없습니다.</string>
-    <string name="friends_failed" formatted="false">친구 목록을 불러오지 못했습니다.</string>
     <string name="friends_pending">대기 중 (%1$s)</string>
     <string name="friends_pending_none" formatted="false">대기 중인 요청이 없습니다.</string>
     <string name="add_friend" formatted="false">친구 추가</string>

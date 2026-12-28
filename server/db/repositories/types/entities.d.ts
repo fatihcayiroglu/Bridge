@@ -60,6 +60,7 @@ export interface User {
   labs?: unknown;
   facets?: unknown;
   profileAudience?: unknown;
+  continuity?: unknown;
   status?: UserStatus;
   presenceVisibility?: 'visible' | 'hidden';
   activity?: Record<string, unknown> | string | null;

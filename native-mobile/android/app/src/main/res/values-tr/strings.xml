@@ -92,7 +92,6 @@
     <string name="cue_somebody" formatted="false">Biri</string>
     <string name="friends" formatted="false">Arkadaşlar</string>
     <string name="friends_none" formatted="false">Henüz arkadaşınız yok.</string>
-    <string name="friends_failed" formatted="false">Arkadaş listesi yüklenemedi.</string>
     <string name="friends_pending">Bekleyen (%1$s)</string>
     <string name="friends_pending_none" formatted="false">Bekleyen istek yok.</string>
     <string name="add_friend" formatted="false">Arkadaş ekle</string>

@@ -227,6 +227,7 @@ import './core/pinned-messages-svelte.ts';
 import './core/polls-svelte.ts';                                            // v1.125: safe reachable channel polls                                  // Faz 1: kanal sabitlenmiş mesajları
 import './core/channel-pages-svelte.ts';
 import './core/workspace/notes-svelte.ts';
+import './core/continuity/handoff-listen.ts';
 // FAZ K/4 — COMPOSER EMOJI SECICI BAGLANDI.
 // Composer'da emoji eklemenin HICBIR yolu yoktu: kabukta yalnizca dosya
 // ekle, textarea ve gonder vardi. Tepki seti (MessageRenderer) mesaja

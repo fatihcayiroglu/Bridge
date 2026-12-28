@@ -90,7 +90,6 @@
 "cue_somebody" = "Jemand";
 "friends" = "Freunde";
 "friends_none" = "Du hast noch keine Freunde.";
-"friends_failed" = "Freundesliste konnte nicht geladen werden.";
 "friends_pending" = "Ausstehend (%1$@)";
 "friends_pending_none" = "Keine ausstehenden Anfragen.";
 "add_friend" = "Freund hinzufügen";

@@ -90,7 +90,6 @@
 "cue_somebody" = "誰か";
 "friends" = "友達";
 "friends_none" = "まだ友達がいません。";
-"friends_failed" = "フレンド一覧を読み込めませんでした。";
 "friends_pending" = "保留中（%1$@）";
 "friends_pending_none" = "保留中のリクエストはありません。";
 "add_friend" = "フレンド追加";

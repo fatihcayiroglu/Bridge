@@ -92,7 +92,6 @@ cue_connect_back CueConnectBack
 cue_somebody CueSomebody
 friends Friends
 friends_none FriendsNone
-friends_failed FriendsLoadFailed
 friends_pending FriendsPending
 friends_pending_none FriendsPendingNone
 add_friend AddFriend

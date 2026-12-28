@@ -90,7 +90,6 @@
 "cue_somebody" = "有人";
 "friends" = "好友";
 "friends_none" = "你还没有好友。";
-"friends_failed" = "无法加载好友列表。";
 "friends_pending" = "待处理（%1$@）";
 "friends_pending_none" = "没有待处理的请求。";
 "add_friend" = "添加好友";
