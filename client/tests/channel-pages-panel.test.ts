@@ -197,6 +197,29 @@ describe('ChannelPagesPanel', () => {
     kept.mockRestore();
   });
 
+  it('D10-11-11: typing together says when the text is too long, there is no connection, the title is taken or the page is gone', async () => {
+    const kept = keepFakeFetch();
+    try {
+      const shared = docFromText(PAGE.body, 'bridge-server');
+      replies['GET pages/p1/live'] = () => [200, { seq: 0, version: 2, title: 'Rules', tags: [], state: encodeDoc(shared), may: MAY }];
+      await open(); await press(/^Rules/); await press('Edit');
+      await screen.findByRole('button', { name: 'Done' });
+      const area = screen.getByLabelText('Text') as HTMLTextAreaElement;
+      replies['POST pages/p1/changes'] = [413, { code: 'TOO_LONG' }];
+      await fireEvent.input(area, { target: { value: `${PAGE.body} more` } });
+      await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('The page cannot be this long; the last words were not saved'));
+      replies['POST pages/p1/changes'] = [503, {}];
+      await fireEvent.input(area, { target: { value: `${PAGE.body} again` } });
+      await waitFor(() => expect(screen.getByTestId('page-live').textContent).toContain('No connection; what you type is sent once it is back'));
+      replies['POST pages/p1/changes'] = [409, { code: 'TITLE_TAKEN' }];
+      await fireEvent.input(screen.getByLabelText('Title'), { target: { value: 'Taken' } });
+      await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('There is already a page with this title.'));
+      replies['POST pages/p1/changes'] = [404, {}];
+      await fireEvent.input(area, { target: { value: `${PAGE.body} once more` } });
+      await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('This does not exist any more.'));
+    } finally { kept.mockRestore(); }
+  });
+
   it('D10-11-10: without a connection the list and the pages read here before are shown as they were, and say so', async () => {
     await open(); await press(/^Rules/);
     expect(await screen.findByRole('heading', { name: 'Be kind' })).toBeTruthy();

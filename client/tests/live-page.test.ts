@@ -227,6 +227,43 @@ describe('live page', () => {
     expect(statuses.at(-1)).toBe('error');
   });
 
+  it('a session name is made even without a random source, and a server that says little keeps what was known', async () => {
+    const crypto = globalThis.crypto;
+    Object.defineProperty(globalThis, 'crypto', { configurable: true, value: undefined });
+    try { expect(newReplica()).toMatch(/^[A-Za-z0-9_-]{4,32}$/); } finally { Object.defineProperty(globalThis, 'crypto', { configurable: true, value: crypto }); }
+    const metas: LiveMeta[] = [];
+    let body: Record<string, unknown> = { seq: 0, state: encodeDoc(docFromText('a', 'bridge-server')), version: 3, title: 'Notes', tags: ['x'] };
+    // No session name and no timers given: the page makes its own and uses the real clock.
+    const one = createLivePage({
+      pageId: 'p/1', delay: 0, ask: async () => ({ status: 200, body }), onText: () => undefined, onStatus: () => undefined,
+      onMeta: (m) => metas.push(m),
+    });
+    expect(one.replica).toMatch(/^[A-Za-z0-9_-]{4,32}$/);
+    expect(await one.start()).toBe(true);
+    expect(metas.at(-1)).toEqual({ version: 3, title: 'Notes', tags: ['x'] });
+    // A later answer without a version, a title or tags that are lists changes nothing that was known.
+    body = { seq: 1, changes: [{ replica: 'other', ops: 'not a list' }, 'nothing'], version: 'x', title: 5, tags: 'y' };
+    await one.heard(1);
+    expect(metas).toHaveLength(1);
+    body = { seq: 2, changes: 'nothing', version: 4, tags: ['x', 7, 'z'] };
+    await one.heard(2);
+    expect(metas.at(-1)).toEqual({ version: 4, title: 'Notes', tags: ['x', 'z'] });
+    one.stop();
+  });
+
+  it('putting waiting changes back on a reloaded text: deletes of letters the server no longer has are left out', () => {
+    const local = docFromText('abc', 'aaaa');
+    const loaded = docFromText('abc', 'aaaa');
+    localInsert(local, 'mine', 3, 'X');
+    const delMine = localDelete(local, 3, 1);
+    const delServer = localDelete(local, 0, 1);
+    // The server's text never had the letter this device typed, so its delete goes; the delete of a letter the server
+    // has stays; an insert after a letter the server never had lands at the start.
+    const kept = rebase(local, loaded, [...delMine, ...delServer, { t: 'ins', r: 'mine', c: 9, o: ['ghost', 1], s: 'Y' } as CrdtOp]);
+    expect(kept.filter((op) => op.t === 'del')).toHaveLength(1);
+    expect(textOf(loaded)).toBe('Ybc');
+  });
+
   it('a page that goes away or may no longer be read while it is open says so, on sending and on hearing', async () => {
     const server = new Server('a');
     const statuses: LiveStatus[] = [];

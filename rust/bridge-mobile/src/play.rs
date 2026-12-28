@@ -226,9 +226,10 @@ impl From<GamePress> for Press {
     }
 }
 
-/// A name and where it goes, 0..1 from the top left of the picture.
+/// A name and where it goes, 0..1 from the top left of the picture. Not called `Label`: the generated Swift type
+/// would hide SwiftUI's `Label` in the whole iOS app.
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
-pub struct Label {
+pub struct NameTag {
     pub text: String,
     pub x: f32,
     pub y: f32,
@@ -240,7 +241,7 @@ pub struct Frame {
     pub width: u32,
     pub height: u32,
     pub rgba: Vec<u8>,
-    pub labels: Vec<Label>,
+    pub labels: Vec<NameTag>,
     /// The game's own lines (score, clock, events), in the language chosen.
     pub lines: Vec<String>,
 }
@@ -377,7 +378,7 @@ impl Painter {
         scene: &bridge_game_core::scene::Scene,
         labels: &[(String, [f64; 3])],
         size: (u32, u32),
-    ) -> (Vec<u8>, Vec<Label>) {
+    ) -> (Vec<u8>, Vec<NameTag>) {
         let meshes = self.meshes.get_or_insert_with(|| Meshes::new(12, 14));
         let fits = self
             .buffer
@@ -396,7 +397,7 @@ impl Painter {
             let w = row(3);
             let (x, y) = (0.5 + row(0) / w / 2.0, 0.5 - row(1) / w / 2.0);
             let inside = w > 0.1 && (0.0..=1.0).contains(&x) && (0.0..=1.0).contains(&y);
-            inside.then(|| Label {
+            inside.then(|| NameTag {
                 text: text.clone(),
                 x,
                 y,
@@ -909,7 +910,7 @@ mod tests {
         ];
         let (with, placed) = painter.paint(&scene, &labels, (320, 180));
         assert_eq!(with.len(), 320 * 180 * 4);
-        let [Label { text, x, y }] = &placed[..] else {
+        let [NameTag { text, x, y }] = &placed[..] else {
             panic!("{placed:?}")
         };
         assert_eq!(text, "Ayşe");

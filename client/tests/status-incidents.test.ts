@@ -111,7 +111,7 @@ describe('the notices at the top of the app', () => {
 });
 
 describe('hearing of incidents', () => {
-  it('reads and changes the setting through the server, and says when it cannot', async () => {
+  it('reads and changes the setting through the server, and says when it cannot', { timeout: 30_000 }, async () => {
     const calls: string[] = [];
     let on = false;
     const api = vi.fn(async (url: string, init?: RequestInit) => {
@@ -126,7 +126,10 @@ describe('hearing of incidents', () => {
     expect(calls).toEqual(['GET /api/status/subscription', 'PUT /api/status/subscription', 'DELETE /api/status/subscription']);
     await expect(readIncidentSubscription(async () => json({}, 500))).rejects.toThrow('HTTP 500');
 
-    // The whole suite with coverage runs these files side by side: an answer can take longer than vi.waitFor's 1 s.
+    // api-fetch.ts registers the real apiFetch when it is first loaded, and something the panel imports loads it later,
+    // on a slow run after this test has put its own in: then the panel asked the real one and never got an answer.
+    // Loading it first makes the order fixed. The waits stay generous for a run of every file side by side.
+    await import('../js/core/api-fetch.ts');
     const WAIT = { timeout: 10_000 };
     BridgeRegistry.register('apiFetch', api as unknown as AnyFn);
     const { getByTestId } = render(IncidentSubscription);

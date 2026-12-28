@@ -57,8 +57,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bridge.core.GameControl
 import com.bridge.core.GameInfo
 import com.bridge.core.GamePress
-import com.bridge.core.Label
 import com.bridge.core.MatchView
+import com.bridge.core.NameTag
 import com.bridge.core.PlayNotice
 import com.bridge.core.RoundPhase
 import com.bridge.core.Stage
@@ -79,7 +79,7 @@ private const val FRAME_MS = 33L
 private const val STEP_MS = 300L
 
 /** One drawn picture with the names in it and the game's own lines. */
-private class Drawn(val image: ImageBitmap, val labels: List<Label>, val lines: List<String>)
+private class Drawn(val image: ImageBitmap, val labels: List<NameTag>, val lines: List<String>)
 
 /**
  * The 3D world of a voice channel and its ten games (D47-01-09). The shared core (rust/bridge-mobile/src/play.rs)

@@ -17,6 +17,11 @@
 FROM rust:1.100.1-slim-bookworm AS game-rules
 WORKDIR /src
 COPY rust ./rust
+# The workspace also names the phones' software renderer, which lives with the desktop arcade; cargo reads every
+# member's manifest, so it has to be there (with the manifest of its own workspace, which it inherits from) even
+# though the game rules do not use it.
+COPY prototypes/gpui-arcade/Cargo.toml ./prototypes/gpui-arcade/Cargo.toml
+COPY prototypes/gpui-arcade/soft3d ./prototypes/gpui-arcade/soft3d
 RUN rustup target add wasm32-unknown-unknown \
  && cd rust && cargo build --locked -p bridge-game-rules --release --target wasm32-unknown-unknown
 
