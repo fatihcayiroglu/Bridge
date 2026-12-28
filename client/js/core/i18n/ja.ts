@@ -4127,6 +4127,21 @@ const translations: Record<string, string> = {
   "pgf_too_long": "このファイルのテキストは1ページに収まりません（最大50,000文字）。",
   "pgf_empty": "ファイルが空です。",
   "pgf_unreadable": "ファイルを読み取れませんでした。",
+  // D10-19-03 contacts file
+  "ci_title": "連絡先ファイルから探す",
+  "ci_help": "ファイルはこの端末で読み取られ、どこにも送られません。ファイルに書かれたBridgeのアドレスだけを使い、電話番号やメールで人を探すことはありません。",
+  "ci_choose": "連絡先ファイルを選ぶ（.vcf または .csv）",
+  "ci_unreadable": "ファイルを読み取れませんでした。",
+  "ci_too_large": "連絡先ファイルは2 MBまでです。",
+  "ci_not_contacts": "連絡先ファイル（.vcf または .csv）ではありません。",
+  "ci_found": "Bridgeのアドレスがある連絡先: {count}",
+  "ci_found_none": "ファイル内の連絡先に、このBridgeのアドレスはありません。",
+  "ci_without": "Bridgeのアドレスがない連絡先: {count}。",
+  "ci_sent": "リクエストを送りました。",
+  "ci_exists": "すでに友だちか、リクエストが届いています。",
+  "ci_missing": "このBridgeにそのユーザー名はありません。",
+  "ci_failed": "リクエストを送れませんでした。",
+  "ci_send_to": "{name} にリクエストを送る",
 };
 
 export default translations;

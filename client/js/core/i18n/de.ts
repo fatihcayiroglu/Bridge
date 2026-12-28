@@ -4127,6 +4127,21 @@ const translations: Record<string, string> = {
   "pgf_too_long": "Der Text dieser Datei passt nicht auf eine Seite (höchstens 50.000 Zeichen).",
   "pgf_empty": "Die Datei ist leer.",
   "pgf_unreadable": "Die Datei konnte nicht gelesen werden.",
+  // D10-19-03 contacts file
+  "ci_title": "Leute aus einer Kontaktdatei finden",
+  "ci_help": "Die Datei wird auf diesem Gerät gelesen und nirgendwohin geschickt. Nur Bridge-Adressen, die darin stehen, werden genutzt; niemand wird über Telefonnummer oder E-Mail gesucht.",
+  "ci_choose": "Kontaktdatei wählen (.vcf oder .csv)",
+  "ci_unreadable": "Die Datei konnte nicht gelesen werden.",
+  "ci_too_large": "Eine Kontaktdatei darf höchstens 2 MB groß sein.",
+  "ci_not_contacts": "Das ist keine Kontaktdatei (.vcf oder .csv).",
+  "ci_found": "Kontakte mit Bridge-Adresse: {count}",
+  "ci_found_none": "Keiner der Kontakte in der Datei hat eine Adresse auf dieser Bridge.",
+  "ci_without": "Kontakte ohne Bridge-Adresse: {count}.",
+  "ci_sent": "Anfrage gesendet.",
+  "ci_exists": "Ihr seid schon befreundet, oder eine Anfrage wartet.",
+  "ci_missing": "Diesen Benutzernamen gibt es auf dieser Bridge nicht.",
+  "ci_failed": "Die Anfrage konnte nicht gesendet werden.",
+  "ci_send_to": "Anfrage an {name} senden",
 };
 
 export default translations;

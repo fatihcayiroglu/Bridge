@@ -4127,6 +4127,21 @@ const translations: Record<string, string> = {
   "pgf_too_long": "이 파일의 텍스트는 한 페이지에 들어가지 않습니다(최대 50,000자).",
   "pgf_empty": "파일이 비어 있습니다.",
   "pgf_unreadable": "파일을 읽을 수 없습니다.",
+  // D10-19-03 contacts file
+  "ci_title": "연락처 파일에서 찾기",
+  "ci_help": "파일은 이 기기에서 읽히며 어디에도 보내지지 않습니다. 파일에 적힌 Bridge 주소만 사용하고, 전화번호나 이메일로 사람을 찾지 않습니다.",
+  "ci_choose": "연락처 파일 선택(.vcf 또는 .csv)",
+  "ci_unreadable": "파일을 읽을 수 없습니다.",
+  "ci_too_large": "연락처 파일은 최대 2MB입니다.",
+  "ci_not_contacts": "연락처 파일(.vcf 또는 .csv)이 아닙니다.",
+  "ci_found": "Bridge 주소가 있는 연락처: {count}",
+  "ci_found_none": "파일의 연락처 중 이 Bridge 주소가 있는 사람이 없습니다.",
+  "ci_without": "Bridge 주소가 없는 연락처: {count}.",
+  "ci_sent": "요청을 보냈습니다.",
+  "ci_exists": "이미 친구이거나 요청이 기다리고 있습니다.",
+  "ci_missing": "이 Bridge에 그런 사용자 이름이 없습니다.",
+  "ci_failed": "요청을 보낼 수 없습니다.",
+  "ci_send_to": "{name}에게 요청 보내기",
 };
 
 export default translations;

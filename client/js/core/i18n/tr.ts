@@ -4098,5 +4098,20 @@ const translations: Record<string, string> = {
   "pgf_too_long": "Bu dosyanın metni bir sayfaya sığmıyor (en fazla 50.000 karakter).",
   "pgf_empty": "Dosya boş.",
   "pgf_unreadable": "Dosya okunamadı.",
+  // D10-19-03 contacts file
+  "ci_title": "Kişiler dosyasından bul",
+  "ci_help": "Dosya bu cihazda okunur ve hiçbir yere gönderilmez. Yalnızca dosyada yazan Bridge adresleri kullanılır; kimse telefon numarası ya da e-postayla aranmaz.",
+  "ci_choose": "Kişiler dosyası seç (.vcf ya da .csv)",
+  "ci_unreadable": "Dosya okunamadı.",
+  "ci_too_large": "Kişiler dosyası en fazla 2 MB olabilir.",
+  "ci_not_contacts": "Bu bir kişiler dosyası (.vcf ya da .csv) değil.",
+  "ci_found": "Bridge adresi olan kişi: {count}",
+  "ci_found_none": "Dosyadaki kişilerin hiçbirinde bu Bridge’in adresi yok.",
+  "ci_without": "Bridge adresi olmayan kişi: {count}.",
+  "ci_sent": "İstek gönderildi.",
+  "ci_exists": "Zaten arkadaşsınız ya da bir istek bekliyor.",
+  "ci_missing": "Bu Bridge’de bu kullanıcı adı yok.",
+  "ci_failed": "İstek gönderilemedi.",
+  "ci_send_to": "{name} için istek gönder",
 };
 export default translations;

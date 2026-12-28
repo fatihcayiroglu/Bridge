@@ -4127,6 +4127,21 @@ const translations: Record<string, string> = {
   "pgf_too_long": "此文件的文字超出一页（最多 50,000 个字符）。",
   "pgf_empty": "文件为空。",
   "pgf_unreadable": "无法读取文件。",
+  // D10-19-03 contacts file
+  "ci_title": "从联系人文件中查找",
+  "ci_help": "文件在此设备上读取，不会发送到任何地方。只使用文件中写明的 Bridge 地址；不会按电话号码或电子邮件查找任何人。",
+  "ci_choose": "选择联系人文件（.vcf 或 .csv）",
+  "ci_unreadable": "无法读取文件。",
+  "ci_too_large": "联系人文件最大为 2 MB。",
+  "ci_not_contacts": "这不是联系人文件（.vcf 或 .csv）。",
+  "ci_found": "有 Bridge 地址的联系人：{count}",
+  "ci_found_none": "文件中的联系人都没有此 Bridge 的地址。",
+  "ci_without": "没有 Bridge 地址的联系人：{count}。",
+  "ci_sent": "已发送请求。",
+  "ci_exists": "你们已经是好友，或有请求正在等待。",
+  "ci_missing": "此 Bridge 上没有这个用户名。",
+  "ci_failed": "无法发送请求。",
+  "ci_send_to": "向 {name} 发送请求",
 };
 
 export default translations;
