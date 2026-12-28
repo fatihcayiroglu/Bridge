@@ -15,6 +15,7 @@
   import MembersTab    from './tabs/MembersTab.svelte';
   import HealthTab    from './tabs/HealthTab.svelte';
   import AnalyticsTab from './tabs/AnalyticsTab.svelte';
+  import DashboardsTab from './tabs/DashboardsTab.svelte';
   import BoostTab     from './tabs/BoostTab.svelte';
   import AutomationTab from './tabs/AutomationTab.svelte';
   import WorkflowsTab from './tabs/WorkflowsTab.svelte';
@@ -24,7 +25,7 @@
   import { createServerSettingsStore, getCurrentServerFromRegistry } from './stores/serverSettingsStore';
   import { BridgeRegistry } from '../bridge-registry.js';
 
-  type TabId = 'general' | 'members' | 'roles' | 'media' | 'emoji' | 'webhooks' | 'audit' | 'moderation' | 'analytics' | 'boost' | 'automation' | 'workflows' | 'health' | 'sso' | 'plugins' | 'portable' | 'onboarding';
+  type TabId = 'general' | 'members' | 'roles' | 'media' | 'emoji' | 'webhooks' | 'audit' | 'moderation' | 'analytics' | 'dashboards' | 'boost' | 'automation' | 'workflows' | 'health' | 'sso' | 'plugins' | 'portable' | 'onboarding';
 
   interface Props {
     initialTab?: TabId;
@@ -81,6 +82,7 @@
     // görünür; içeride yetki kanıtlanamazsa eylem DEĞİL, gerekçe gösterilir.
     { id: 'moderation', label: t('srv_tab_moderation', 'Moderasyon'), icon: 'M10 3l5.5 2.2v4.3c0 3.2-2.2 6-5.5 7-3.3-1-5.5-3.8-5.5-7V5.2z'  },
     { id: 'analytics',  label: t('srv_tab_analytics',  'Analitik'),    icon: 'M4.5 16V10M8.5 16V5.5M12.5 16V8M16.5 16v-4M3 16.5h14'   },
+    { id: 'dashboards', label: t('dash_title'),   icon: 'M3.5 3.5h5.5v6h-5.5zM11 3.5h5.5v3.5H11zM11 9h5.5v7.5H11zM3.5 11.5h5.5v5h-5.5z' },
     { id: 'boost',      label: t('srv_tab_boost',      'Boost'),       icon: 'M10 3l1.8 4.2L16 9l-4.2 1.8L10 15l-1.8-4.2L4 9l4.2-1.8z'   },
     { id: 'automation', label: t('srv_tab_automation', 'Otomasyon'),   icon: 'M11 2.5 5 11h4.5l-1 6.5L15 9h-4.5z'  },
     { id: 'workflows', label: t('wf_title'),   icon: 'M4 4.5h5v4H4zM11 11.5h5v4h-5zM6.5 8.5v3.5H11'  },
@@ -98,7 +100,7 @@
     { id: 'server',       label: t('ssm_group_server', 'Sunucu'),               tabs: ['general', 'media', 'emoji', 'portable'] },
     { id: 'people',       label: t('ssm_group_people', 'Üyeler ve güvenlik'),    tabs: ['members', 'roles', 'moderation', 'audit'] },
     { id: 'integrations', label: t('ssm_group_integrations', 'Entegrasyonlar'), tabs: ['webhooks', 'automation', 'workflows', 'plugins', 'sso'] },
-    { id: 'status',       label: t('ssm_group_status', 'Durum'),                 tabs: ['analytics', 'boost', 'health'] },
+    { id: 'status',       label: t('ssm_group_status', 'Durum'),                 tabs: ['analytics', 'dashboards', 'boost', 'health'] },
   ]);
 
   // activeTab starts from the prop; user clicks update it independently.
@@ -208,6 +210,8 @@
             <ModerationTab />
           {:else if activeTab === 'analytics'}
             <AnalyticsTab {store} />
+          {:else if activeTab === 'dashboards'}
+            <DashboardsTab {store} />
           {:else if activeTab === 'boost'}
             <BoostTab />
           {:else if activeTab === 'automation'}

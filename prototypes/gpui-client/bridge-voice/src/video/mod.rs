@@ -27,6 +27,7 @@ pub mod pattern;
 pub mod pipewire;
 #[cfg(target_os = "linux")]
 pub mod portal;
+pub mod processing;
 #[cfg(vp8_codec)]
 pub(crate) mod rtc;
 mod speeds;
@@ -47,6 +48,7 @@ pub const VIDEO_CODEC_BUILT: bool = cfg!(vp8_codec);
 pub use codec::{EncodedFrame, EncoderConfig, Vp8Decoder, Vp8Encoder, libvpx_version};
 pub use frame::I420Frame;
 pub use pattern::{PatternSource, read_marker};
+pub use processing::Processing;
 pub use speeds::Speeds;
 
 /// A way to write pictures that the server passes on and this client knows.
@@ -86,11 +88,15 @@ impl Codec {
         self == Codec::H264
     }
 
-    /// Whether this client can show it.
+    /// Whether this client can show it: H.264 only by a chip, and not where the person chose the
+    /// processor (D15-05-10).
     pub fn read(self) -> bool {
         match self {
             Codec::Vp8 => VIDEO_CODEC_BUILT,
-            Codec::H264 => cfg!(all(vp8_codec, target_os = "macos")),
+            Codec::H264 => {
+                cfg!(all(vp8_codec, target_os = "macos"))
+                    && Processing::chosen() != Processing::Processor
+            }
         }
     }
 
@@ -132,9 +138,11 @@ impl Codec {
         }
     }
 
-    /// The one to send with, among those that everybody in the room can show.
+    /// The one to send with, among those that everybody in the room can show, as the person chose
+    /// who writes them (D15-05-10).
     pub fn best(common: &[Codec]) -> Self {
-        match common.contains(&Codec::H264) && Codec::H264.by_chip() {
+        let chip = common.contains(&Codec::H264) && Codec::H264.by_chip();
+        match chip && Processing::chosen().uses_chip(Speeds::processor_faster()) {
             true => Codec::H264,
             false => Codec::Vp8,
         }

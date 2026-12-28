@@ -66,6 +66,7 @@ import accountRouter                        from '../routes/account';
 import guardianRouter                       from '../routes/guardian';
 import feedbackRouter                       from '../routes/feedback';
 import automationRouter                     from '../routes/automation';
+import dashboardsRouter                     from '../routes/dashboards';
 import { securityTxt }                      from '../lib/securityTxt';
 import { adminPersonalDataRequestsRouter }  from '../routes/personalDataRequests';
 import interactionsRouter                   from '../routes/interactions';
@@ -235,6 +236,7 @@ export function setupRoutes(app: Application): void {
   mountApi('/servers', outgoingWebhooksRouter);
   mountApi('/servers', onboardingRouter);
   mountApi('/servers', automationRouter);    // D10-15: workflows of a community
+  mountApi('/servers', dashboardsRouter);    // D10-20-07: dashboards of a community
   mountApi('/servers', boostsRouter);        // Sprint 93: Boost ekonomisi + vanity URL
   mountApi('/oauth',   spotifyOAuthRouter);   // Sprint 93: Spotify OAuth
   mountApi('/channels', announcementRouter);    // Sprint 94: Announcement crosspost/follow

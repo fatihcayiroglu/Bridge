@@ -71,6 +71,13 @@ The whole server suite in one process runs out of memory with 8 GB: `npx jest --
   `WorldScreen.kt`, `WorldViews.swift`. Two phones play a round against a real server in `live_server.rs`; the native
   job's test server opens its world (`SOCIAL_WORLD_ENABLED`, test only). The games' lines in ten languages are written
   by `native-mobile/tools/strings.mjs` into `rust/bridge-play/src/hud_texts.rs`.
+- **Rust SDK for bots** (D10-40-02, `rust/bridge-bot`): `Bot` for the REST calls (commands, replies; waits out 429 up to
+  three times), `events::connect` for commands and button presses over the socket, `webhook::Verifier` for signed
+  webhooks (vectors computed by `server/lib/webhookSignature.ts`). `examples/dice.rs`; a live test against a real server
+  runs in the native job. The developer portal shows it beside the JavaScript example.
+- **Asking the pages** (D10-13-12, `POST /api/servers/:sid/workspace/ask`, `server/lib/knowledgeAsk.ts`): the five pages that
+  fit best in channels the person may read go to the AI provider as numbered data and the answer names them; without AI,
+  with AI off for the community or with a failing provider the same pages come back. Pages > Ask the pages.
 - **Defects found and fixed**: erasing an account failed when a column with a foreign key to users was anonymized with the
   tombstone id (feedback, tournaments, workflows, Labs switches): such a column now becomes NULL. The media pool never
   exported `getWorkerStats`, so a node with `REQUIRE_SFU` was never ready. Staff announcements were never shown in the web app.

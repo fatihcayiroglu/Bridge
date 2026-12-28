@@ -5067,6 +5067,23 @@ mod presses {
         for name in ["1080p", "4320p", "Kaynak boyutu", "240", "Otomatik"] {
             assert!(h.button(name).is_some(), "{name}");
         }
+        // D15-05-10: who writes the pictures, kept as chosen; a chip that is not there cannot be chosen.
+        use bridge_voice::video::Processing;
+        let processor = h.button("İşlemci").expect("the processor");
+        h.ask(processor, Action::Click);
+        assert_eq!(Processing::chosen(), Processing::Processor);
+        if !bridge_voice::video::Codec::H264.by_chip() {
+            let chip = h.button("Ekran kartı").expect("the chip");
+            let (nodes, _) = h.nodes();
+            let (_, node) = nodes.iter().find(|(id, _)| *id == chip).unwrap();
+            assert!(
+                node.is_disabled() && node.description().is_some(),
+                "says why"
+            );
+        }
+        let decides = h.button("Bridge seçsin").expect("Bridge decides");
+        h.ask(decides, Action::Click);
+        assert_eq!(Processing::chosen(), Processing::Automatic);
         let kbps = |h: &Harness| {
             let v = h.view.clone();
             v.read_with(h.cx, |v, _| v.state.share_how.screen.kbps)

@@ -320,6 +320,15 @@ impl ClientView {
         self.close_overlay(window, cx);
     }
 
+    fn choose_processing(
+        &mut self,
+        processing: bridge_voice::video::Processing,
+        cx: &mut Context<Self>,
+    ) {
+        self.state.choose_processing(processing);
+        cx.notify();
+    }
+
     fn share_like(&mut self, change: impl FnOnce(&mut How), cx: &mut Context<Self>) {
         let before = self.state.share_how;
         self.state.share_like(change);

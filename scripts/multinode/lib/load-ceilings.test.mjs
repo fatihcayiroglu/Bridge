@@ -2,7 +2,7 @@
 // Run with `npm run test:recovered` (scripts/multinode/lib/*.test.mjs) from the repository root.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { percentile, summarize, stepPasses, ceilingOf, parseSteps, combineSummaries, summarizeSoak, checkpointDocument, parseCheckpoint, completedScenarios, parseRunOptions, OBJECTIVES, DEFAULT_STEPS, MIXED_STEPS } from '../load-ceilings.mjs';
+import { percentile, summarize, stepPasses, ceilingOf, parseSteps, combineSummaries, summarizeSoak, checkpointDocument, parseCheckpoint, completedScenarios, parseRunOptions, rssMiB, memoryDrift, OBJECTIVES, DEFAULT_STEPS, MIXED_STEPS } from '../load-ceilings.mjs';
 
 test('percentile uses nearest-rank on sorted samples', () => {
   const s = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -110,9 +110,9 @@ test('checkpointDocument and parseCheckpoint round-trip and reject unsupported i
 });
 
 test('parseRunOptions reads soak/checkpoint options and rejects bad values', () => {
-  assert.deepEqual(parseRunOptions(['--steps=realtime:2']), { checkpoint: null, resume: null, soakMinutes: null, soakWindowSeconds: 60, soakSenders: null });
+  assert.deepEqual(parseRunOptions(['--steps=realtime:2']), { checkpoint: null, resume: null, soakMinutes: null, soakWindowSeconds: 60, soakSenders: null, noS3: false });
   assert.deepEqual(parseRunOptions(['--soak-minutes=0.5', '--soak-window-seconds=30', '--soak-senders=12', '--checkpoint=ck.json', '--resume=prev.json']), {
-    checkpoint: 'ck.json', resume: 'prev.json', soakMinutes: 0.5, soakWindowSeconds: 30, soakSenders: 12,
+    checkpoint: 'ck.json', resume: 'prev.json', soakMinutes: 0.5, soakWindowSeconds: 30, soakSenders: 12, noS3: false,
   });
   assert.throws(() => parseRunOptions(['--soak-minutes=0']), RangeError);
   assert.throws(() => parseRunOptions(['--soak-window-seconds=0']), RangeError);
@@ -126,4 +126,25 @@ test('parseSteps accepts mixed steps and validates them like the other scenarios
   assert.throws(() => parseSteps(['--steps=mixed:0'], DEFAULT_STEPS), RangeError);
   assert.deepEqual(parseSteps(['--steps=bogus:1'], DEFAULT_STEPS), DEFAULT_STEPS);
   assert.deepEqual(MIXED_STEPS, { mixed: [10, 20, 40, 80] });
+});
+
+test('resident memory is read from /proc in MiB, and nothing when it cannot be read', () => {
+  const status = 'Name:\tnode\nVmPeak:\t  900000 kB\nVmRSS:\t  204800 kB\nThreads:\t11\n';
+  assert.equal(rssMiB(42, (path) => { assert.equal(path, '/proc/42/status'); return status; }), 200);
+  assert.equal(rssMiB(42, () => 'Name:\tnode\n'), null);
+  assert.equal(rssMiB(42, () => { throw new Error('gone'); }), null);
+});
+
+test('a soak tells how memory moved after the first window', () => {
+  assert.equal(memoryDrift([]), null);
+  assert.equal(memoryDrift([{ rssMiB: 300 }]), null, 'warm-up alone says nothing');
+  const steady = memoryDrift([{ rssMiB: 150 }, { rssMiB: 300 }, { rssMiB: 310 }, { rssMiB: 302 }]);
+  assert.deepEqual(steady, { firstMiB: 300, lastMiB: 302, peakMiB: 310, growthMiB: 2, perHourMiB: null });
+  const unread = memoryDrift([{ rssMiB: 100 }, { rssMiB: null }, { rssMiB: 120 }, { rssMiB: 140 }]);
+  assert.equal(unread.growthMiB, 20);
+});
+
+test('--no-s3 is read as an option of its own', () => {
+  assert.equal(parseRunOptions(['--no-s3']).noS3, true);
+  assert.equal(parseRunOptions([]).noS3, false);
 });
