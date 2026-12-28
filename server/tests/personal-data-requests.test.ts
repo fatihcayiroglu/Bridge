@@ -23,7 +23,7 @@ jest.mock('../middleware/auth', () => ({
   authMiddleware: (req: any, _res: any, next: () => void) => { req.user = { id: req.get('x-test-user') ?? 'me' }; next(); },
   _invalidateTokenCache: () => undefined,
 }));
-jest.mock('../middleware/rateLimit', () => ({ limits: { write: () => (_req: any, _res: any, next: () => void) => next() } }));
+jest.mock('../middleware/rateLimit', () => ({ limits: { write: () => (_req: any, _res: any, next: () => void) => next(), api: () => (_req: any, _res: any, next: () => void) => next() } }));
 
 import accountRouter from '../routes/account';
 import { adminPersonalDataRequestsRouter, parseCategories, ACCESS_REQUEST_DUE_MS } from '../routes/personalDataRequests';

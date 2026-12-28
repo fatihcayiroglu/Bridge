@@ -162,4 +162,22 @@ RUN('the media library', () => {
     await eraseAccountData(db._pool, db._transaction as TransactionRunner, BEN);
     for (const table of ['media_collections', 'media_settings', 'media_history']) expect(await q(`SELECT 1 FROM ${table} WHERE "userId" = $1`, [BEN])).toEqual([]);
   });
+
+  // Last, because it deletes the community: a playlist shared there is kept by its owner, only unshared; the
+  // community's own automations, their runs and its forms go with it.
+  test('when the community is deleted, a shared playlist stays its owner\'s and its automations and forms go', async () => {
+    const list = await make(ANNA);
+    await as(ANNA, 'put', `/channels/${OPEN}/playlists/${list.id}`).expect(200);
+    await q(`INSERT INTO automation_workflows (_id, "serverId", name, definition, "triggerType", "createdAt", "updatedAt")
+             VALUES ($1, $2, 'w', '{}'::jsonb, 'manual', 1, 1)`, [`${P}flow`, S]);
+    await q(`INSERT INTO automation_runs (_id, "workflowId", "serverId", version, "triggerType", status, state, context, "startedAt")
+             VALUES ($1, $2, $3, 1, 'manual', 'waiting', '{}'::jsonb, '{}'::jsonb, 1)`, [`${P}run`, `${P}flow`, S]);
+    await q(`INSERT INTO channel_forms (_id, "serverId", "channelId", title, questions, "createdAt", "updatedAt")
+             VALUES ($1, $2, $3, 'f', '[]'::jsonb, 1, 1)`, [`${P}form`, S, OPEN]);
+    expect(await require('../../db/repositories').Servers.deleteGraphAtomic(S)).toBe('deleted');
+    expect(await q('SELECT "userId", "channelId" FROM media_collections WHERE _id = $1', [list.id])).toEqual([{ userId: ANNA, channelId: null }]);
+    expect(await q('SELECT 1 FROM automation_workflows WHERE "serverId" = $1', [S])).toEqual([]);
+    expect(await q('SELECT 1 FROM automation_runs WHERE "serverId" = $1', [S])).toEqual([]);
+    expect(await q('SELECT 1 FROM channel_forms WHERE "serverId" = $1', [S])).toEqual([]);
+  });
 });

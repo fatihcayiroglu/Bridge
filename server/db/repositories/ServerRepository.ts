@@ -305,6 +305,21 @@ class ServerRepository {
         }
         if (has('server_events', 'server_id'))
           await del('server_events', 'DELETE FROM server_events WHERE server_id=$1');
+        // Automation (migration 127): runs first, then workflows; their
+        // versions go with the workflow by FK CASCADE. automation_runs has no
+        // FK to servers, so it must be removed here by its own "serverId".
+        if (has('automation_runs', 'serverId'))
+          await del('automation_runs', 'DELETE FROM automation_runs WHERE "serverId"=$1');
+        if (has('automation_workflows', 'serverId'))
+          await del('automation_workflows', 'DELETE FROM automation_workflows WHERE "serverId"=$1');
+        // Channel forms (migration 135): the answers go with the form by FK CASCADE.
+        if (has('channel_forms', 'serverId'))
+          await del('channel_forms', 'DELETE FROM channel_forms WHERE "serverId"=$1');
+        // Media library (migration 136): a playlist shared to one of this
+        // server's channels belongs to its owner, so it is kept and only
+        // unshared, as the channel FK's ON DELETE SET NULL would also do.
+        if (channelIds.length && has('media_collections', 'channelId'))
+          await del('media_collections', 'UPDATE media_collections SET "channelId" = NULL WHERE "channelId" = ANY($1::text[])', [channelIds]);
         // Numbered migration 011 owns this table and already has ON DELETE
         // CASCADE, but an explicit delete keeps the graph complete before the
         // final server row and is harmless if the migration is present.
