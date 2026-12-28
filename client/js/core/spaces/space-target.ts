@@ -12,6 +12,7 @@ import { loadNotificationDevicePolicy, saveNotificationDevicePolicy } from '../n
 import { BridgeRegistry } from '../bridge-registry.ts';
 import { getCurrentUser } from '../state.ts';
 import type { ApplyTarget, Snapshot } from './space-store.ts';
+import { saveSpaceView } from './space-view.ts';
 
 interface SocketLike {
   connected?: boolean;
@@ -83,9 +84,11 @@ export const appTarget: ApplyTarget = {
   performance(profile) {
     const root = document.documentElement;
     if (profile) root.dataset.perf = profile; else delete root.dataset.perf;
+    saveSpaceView({ perf: root.dataset.perf ?? null, off: root.dataset.spaceOff?.split(' ') ?? [] });
   },
   modules(off) {
     const root = document.documentElement;
     if (off.length) root.dataset.spaceOff = off.join(' '); else delete root.dataset.spaceOff;
+    saveSpaceView({ perf: root.dataset.perf ?? null, off });
   },
 };

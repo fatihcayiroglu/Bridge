@@ -80,6 +80,23 @@ export interface CueSituation {
   inChannel?: boolean;
   /** The window is in front and the person is looking at the conversation this is about. */
   seen?: boolean;
+  /** Who it comes from (an account id): a priority contact gets through do not disturb and quiet hours (D10-23-04). */
+  from?: string;
+  /** The name the screen shows for them, kept for the summary after a quiet time (D10-23-03). Never message text. */
+  who?: string;
+}
+
+const NOBODY: ReadonlySet<string> = new Set();
+
+/** Whether this device keeps quiet now for a cue from `from`: do not disturb or quiet hours, unless a priority contact. */
+export function silencedFor(
+  device: NotificationDevicePolicy,
+  from: string | undefined,
+  priority: ReadonlySet<string> = NOBODY,
+  clock: Date = new Date(),
+): boolean {
+  if (!(device.dnd || isQuietHoursActive(device, clock))) return false;
+  return !(from && priority.has(from));
 }
 
 export interface CueOutcome {
@@ -113,13 +130,14 @@ export class CueGate {
     device: NotificationDevicePolicy,
     now: number,
     clock: Date = new Date(now),
+    priority: ReadonlySet<string> = NOBODY,
   ): CueOutcome {
     const { kind } = situation;
     // What the person is looking at needs no cue at all.
     if (situation.seen && (kind === 'message' || kind === 'mention')) return NOTHING;
     if (situation.inChannel && kind === 'message' && !prefs.channelMessages) return NOTHING;
 
-    const silenced = device.dnd || isQuietHoursActive(device, clock);
+    const silenced = silencedFor(device, situation.from, priority, clock);
     let sound = prefs.sound[kind] && prefs.volume > 0 && !silenced;
     if (sound && kind !== 'call') {
       const before = this.last.get(kind);

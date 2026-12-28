@@ -31,6 +31,8 @@ const NOTIFICATION_POLICY_DB = 'bridge-notification-policy';
 const NOTIFICATION_POLICY_STORE = 'settings';
 const NOTIFICATION_POLICY_KEY = 'policy';
 const NOTIFICATION_LOCALE_KEY = 'locale';
+/** Priority contacts of this device (D10-23-04): their pushes come through do not disturb and quiet hours. */
+const PRIORITY_KEY = 'priority';
 
 // ── Tipler ────────────────────────────────────────────────────
 
@@ -66,6 +68,8 @@ interface SWMessage {
   url?:        string;
   notificationPolicy?: NotificationDevicePolicy;
   locale?: WorkerLocale;
+  callerId?: string;
+  ids?: unknown;
 }
 
 
@@ -209,10 +213,55 @@ function quietHoursActive(policy: NotificationDevicePolicy, now: Date = new Date
   return start < end ? current >= start && current < end : current >= start || current < end;
 }
 
+function normalizePriority(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((v): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(v)).slice(0, 50)
+    : [];
+}
+
+async function readPriority(): Promise<string[]> {
+  try {
+    const db = await openNotificationPolicyDb();
+    return await new Promise<string[]>((resolve) => {
+      const tx = db.transaction(NOTIFICATION_POLICY_STORE, 'readonly');
+      const req = tx.objectStore(NOTIFICATION_POLICY_STORE).get(PRIORITY_KEY);
+      req.onsuccess = (): void => resolve(normalizePriority(req.result));
+      req.onerror = (): void => resolve([]);
+    });
+  } catch {
+    return [];
+  }
+}
+
+async function writePriority(value: unknown): Promise<void> {
+  const ids = normalizePriority(value);
+  const db = await openNotificationPolicyDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(NOTIFICATION_POLICY_STORE, 'readwrite');
+    tx.objectStore(NOTIFICATION_POLICY_STORE).put(ids, PRIORITY_KEY);
+    tx.oncomplete = (): void => resolve();
+    tx.onerror = (): void => reject(tx.error);
+  });
+}
+
+/** Who a push says it comes from: one id, or a few for a batch of mentions. */
+function sendersOf(data: Record<string, unknown> | undefined): string[] {
+  const one = typeof data?.fromUserId === 'string' ? [data.fromUserId] : [];
+  const many = Array.isArray(data?.fromUserIds) ? data.fromUserIds.filter((v): v is string => typeof v === 'string') : [];
+  return [...one, ...many];
+}
+
 async function shouldSuppressNotification(isCall: boolean): Promise<boolean> {
   const policy = await readNotificationPolicy();
   if (policy.dnd) return true;
   return !isCall && quietHoursActive(policy);
+}
+
+/** A push from a priority contact comes through do not disturb and quiet hours (D10-23-04). */
+async function fromPriorityContact(senders: string[]): Promise<boolean> {
+  if (!senders.length) return false;
+  const priority = await readPriority();
+  return senders.some((id) => priority.includes(id));
 }
 
 // ── Install: asset-manifest.json'dan varlık listesini al ─────
@@ -380,7 +429,7 @@ worker.addEventListener('push', (event: PushEvent) => {
   event.waitUntil((async (): Promise<void> => {
     const pushType = String(data.data?.type ?? '').toLowerCase();
     const isCall = pushType.includes('call');
-    if (await shouldSuppressNotification(isCall)) return;
+    if (await shouldSuppressNotification(isCall) && !await fromPriorityContact(sendersOf(data.data))) return;
 
     const locale = await readNotificationLocale();
     const existing = await worker.registration.getNotifications({ tag });
@@ -436,7 +485,7 @@ worker.addEventListener('message', (event: ExtendableMessageEvent) => {
 
   if (data.type === 'DM_CALL_INCOMING') {
     event.waitUntil((async (): Promise<void> => {
-      if (await shouldSuppressNotification(true)) return;
+      if (await shouldSuppressNotification(true) && !await fromPriorityContact(typeof data.callerId === 'string' ? [data.callerId] : [])) return;
       const locale = await readNotificationLocale();
       const caller = data.callerName ?? workerText(locale, 'sw_someone');
       await worker.registration.showNotification(
@@ -455,6 +504,10 @@ worker.addEventListener('message', (event: ExtendableMessageEvent) => {
         } as NotificationOptions & { renotify: boolean },
       );
     })());
+  }
+
+  if (data.type === 'SET_PRIORITY_CONTACTS') {
+    event.waitUntil(writePriority(data.ids).catch(() => {}));
   }
 
   if (data.type === 'SET_NOTIFICATION_POLICY' && data.notificationPolicy) {

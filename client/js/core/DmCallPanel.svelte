@@ -195,7 +195,7 @@
     callStatus = 'ringing';
     BridgeRegistry.call('toast', t('call_incoming_from', '{name} sizi arıyor…', { name: callerName }), 'info');
     // The ring itself (core/cues): only for a call this panel took, never for one it refused as busy.
-    document.dispatchEvent(new CustomEvent('bridge:cue-ring', { detail: { id: call.callId, name: callerName, shown: true } }));
+    document.dispatchEvent(new CustomEvent('bridge:cue-ring', { detail: { id: call.callId, name: callerName, from: call.callerId, shown: true } }));
   }
 
   /** Sunucunun urettigi KANONIK `callId` — istemcininki degil. */

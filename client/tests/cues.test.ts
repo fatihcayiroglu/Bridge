@@ -327,7 +327,7 @@ describe('the events that make cues', () => {
     handlers.get('dm:message')!({ dmId: 'dm-2', userId: 'me', displayName: 'Me' });
     expect(player.cue).toHaveBeenCalledTimes(1);
     const [situation, text] = player.cue.mock.calls[0];
-    expect(situation).toEqual({ kind: 'message', seen: false });
+    expect(situation).toEqual({ kind: 'message', from: 'ada', who: 'Ada', seen: false });
     expect(text).toContain('Ada');
     expect(text).not.toContain('secret');
   });
@@ -336,12 +336,12 @@ describe('the events that make cues', () => {
     handlers.get('dm:message')!({ dmId: 'dm-open', userId: 'ada', displayName: 'Ada' });
     expect(player.cue.mock.calls[0][0].seen).toBe(true);
     handlers.get('message:new')!({ channelId: 'c-open', userId: 'ada', displayName: 'Ada' });
-    expect(player.cue.mock.calls[1][0]).toEqual({ kind: 'message', inChannel: true, seen: true });
+    expect(player.cue.mock.calls[1][0]).toEqual({ kind: 'message', inChannel: true, from: 'ada', who: 'Ada', seen: true });
     handlers.get('notification:mention')!({ channelId: 'c-other', fromUser: 'Ada' });
-    expect(player.cue.mock.calls[2][0]).toEqual({ kind: 'mention', seen: false });
+    expect(player.cue.mock.calls[2][0]).toEqual({ kind: 'mention', from: undefined, who: 'Ada', seen: false });
     vi.spyOn(document, 'hasFocus').mockReturnValue(false);
     handlers.get('notification:reply')!({ channelId: 'c-open', fromUser: 'Ada' });
-    expect(player.cue.mock.calls[3][0]).toEqual({ kind: 'mention', seen: false });
+    expect(player.cue.mock.calls[3][0]).toEqual({ kind: 'mention', from: undefined, who: 'Ada', seen: false });
   });
 
   it('says that the connection went away only when it stays away, and that it came back', () => {
@@ -362,7 +362,7 @@ describe('the events that make cues', () => {
 
   it('rings for a call the panel took, and stops for an answer here or elsewhere', () => {
     document.dispatchEvent(new CustomEvent('bridge:cue-ring', { detail: { id: 'call-1', name: 'Ada', shown: true } }));
-    expect(player.startRing).toHaveBeenCalledWith('call-1', expect.stringContaining('Ada'), { shown: true });
+    expect(player.startRing).toHaveBeenCalledWith('call-1', expect.stringContaining('Ada'), { shown: true, from: undefined, who: 'Ada' });
     handlers.get('dm:call:ended')!({ callId: 'call-1', reason: 'answered_elsewhere' });
     handlers.get('dm:call:missed')!({ callId: 'call-1' });
     handlers.get('gdm:call:over')!({ groupId: 'g-1' });
@@ -386,7 +386,7 @@ describe('the events that make cues', () => {
     expect(player.cue.mock.calls[1][1]).not.toContain('undefined');
     document.dispatchEvent(new CustomEvent('bridge:cue-ring', { detail: { name: 'No id' } }));
     document.dispatchEvent(new CustomEvent('bridge:cue-ring', { detail: { id: 'c-9' } }));
-    expect(player.startRing.mock.calls).toEqual([['c-9', expect.any(String), { shown: false }]]);
+    expect(player.startRing.mock.calls).toEqual([['c-9', expect.any(String), { shown: false, from: undefined, who: expect.any(String) }]]);
     document.dispatchEvent(new CustomEvent('bridge:cue-ring-stop', {}));
     expect(player.stopRing).toHaveBeenLastCalledWith('');
   });

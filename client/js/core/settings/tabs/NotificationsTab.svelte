@@ -16,6 +16,7 @@
 
   import { loadCuePrefs, saveCuePrefs, type CuePrefs } from '../../cues/cue-policy.ts';
   import { CUE_KINDS, type CueKind } from '../../cues/cue-tones.ts';
+  import WellbeingPart from './WellbeingPart.svelte';
 
   let { store: _store }: { store: SettingsStore } = $props();
 
@@ -347,6 +348,8 @@
       </div>
     {/if}
   </div>
+
+  <WellbeingPart />
 
   {#if pushError}<p class="status error" role="alert">{pushError}</p>{/if}
   {#if pushStatus}<p class="status" role="status" aria-live="polite">{pushStatus}</p>{/if}

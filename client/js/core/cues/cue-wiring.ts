@@ -120,7 +120,7 @@ export class CueWiring {
       : (BridgeRegistry.has('groupDmPanel:getCurrentGroup')
         ? (BridgeRegistry.call<{ _id?: string } | null>('groupDmPanel:getCurrentGroup')?._id ?? null) : null);
     const name = text(p, 'displayName', 'username') || t('cue_somebody', 'Somebody');
-    this.player.cue({ kind: 'message', seen: Boolean(id && open === id && inFront(this.doc)) },
+    this.player.cue({ kind: 'message', from, who: name, seen: Boolean(id && open === id && inFront(this.doc)) },
       t('cue_message', 'Message from {name}', { name }));
   }
 
@@ -131,7 +131,7 @@ export class CueWiring {
     const current = BridgeRegistry.has('getCurrentChannel')
       ? String(BridgeRegistry.call<{ _id?: string } | null>('getCurrentChannel')?._id ?? '') : '';
     const name = text(p, 'displayName', 'username') || t('cue_somebody', 'Somebody');
-    this.player.cue({ kind: 'message', inChannel: true, seen: Boolean(channelId && channelId === current && inFront(this.doc)) },
+    this.player.cue({ kind: 'message', inChannel: true, from, who: name, seen: Boolean(channelId && channelId === current && inFront(this.doc)) },
       t('cue_message', 'Message from {name}', { name }));
   }
 
@@ -140,7 +140,8 @@ export class CueWiring {
     const current = BridgeRegistry.has('getCurrentChannel')
       ? String(BridgeRegistry.call<{ _id?: string } | null>('getCurrentChannel')?._id ?? '') : '';
     const name = text(p, 'fromUser', 'displayName', 'username') || t('cue_somebody', 'Somebody');
-    this.player.cue({ kind: 'mention', seen: Boolean(channelId && channelId === current && inFront(this.doc)) },
+    const from = text(p, 'fromUserId', 'userId') || undefined;
+    this.player.cue({ kind: 'mention', from, who: name, seen: Boolean(channelId && channelId === current && inFront(this.doc)) },
       t('cue_mention', '{name} mentioned you', { name }));
   }
 
@@ -153,7 +154,7 @@ export class CueWiring {
     const id = text(p, 'id');
     if (!id) return;
     const name = text(p, 'name') || t('cue_somebody', 'Somebody');
-    this.player.startRing(id, t('cue_call', '{name} is calling', { name }), { shown: p?.shown === true });
+    this.player.startRing(id, t('cue_call', '{name} is calling', { name }), { shown: p?.shown === true, from: text(p, 'from') || undefined, who: name });
   }
 
   private onLost(): void {

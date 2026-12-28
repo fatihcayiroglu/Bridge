@@ -462,7 +462,9 @@ export async function deliverPushBatched(
         title, body,
         icon:  '/icon-192.png',
         badge: '/badge-72.png',
-        data:  { type: 'mention', reason: [...pending!.reasons][0] ?? 'mention', channelId: String(msg.channelId), serverId: String(msg.serverId) },
+        // Who wrote them: the device lets its priority contacts through quiet hours (D10-23-04). Ids only.
+        data:  { type: 'mention', reason: [...pending!.reasons][0] ?? 'mention', channelId: String(msg.channelId), serverId: String(msg.serverId),
+          fromUserIds: [...new Set(msgs.map(m => String(m.userId ?? '')).filter(Boolean))].slice(0, 10) },
       };
       await sendPushToUser(userId, payload);
     } catch {}

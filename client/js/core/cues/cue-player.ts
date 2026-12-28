@@ -7,7 +7,8 @@
 // then a cue that should sound is still shown and said, and the sound is not
 // saved up for later.
 
-import { CueGate, loadCuePrefs, type CueOutcome, type CuePrefs, type CueSituation } from './cue-policy.ts';
+import { CueGate, loadCuePrefs, silencedFor, type CueOutcome, type CuePrefs, type CueSituation } from './cue-policy.ts';
+import { loadPriority, recordHeld, type Held, type HeldKind } from '../wellbeing/wellbeing-store.ts';
 import { cueScore, playScore, scoreLength, type AudioContextLike, type CueKind } from './cue-tones.ts';
 import { loadNotificationDevicePolicy, type NotificationDevicePolicy } from '../notifications/notification-device-policy.ts';
 
@@ -32,6 +33,10 @@ export interface CuePlayerDeps {
   now?: () => number;
   doc?: Document;
   vibrate?: (pattern: number[]) => void;
+  /** Priority contacts of this device (wellbeing-store.ts). */
+  priority?: () => ReadonlySet<string>;
+  /** Keeps what was held back during a quiet time, for the summary afterwards (wellbeing-store.ts). */
+  hold?: (held: Held) => void;
 }
 
 export class CuePlayer {
@@ -47,6 +52,8 @@ export class CuePlayer {
       prefs: deps.prefs ?? (() => loadCuePrefs()),
       device: deps.device ?? (() => loadNotificationDevicePolicy()),
       now: deps.now ?? (() => Date.now()),
+      priority: deps.priority ?? (() => new Set(loadPriority())),
+      hold: deps.hold ?? recordHeld,
       doc: deps.doc ?? (typeof document === 'undefined' ? undefined : document),
       vibrate: deps.vibrate ?? (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function'
         ? (pattern: number[]) => { try { navigator.vibrate(pattern); } catch { /* not allowed now */ } }
@@ -69,7 +76,14 @@ export class CuePlayer {
   /** One cue. `text` is what is shown and said; it never holds what somebody wrote. */
   cue(situation: CueSituation, text: string): CueOutcome {
     const prefs = this.deps.prefs();
-    const outcome = this.gate.decide(situation, prefs, this.deps.device(), this.deps.now());
+    const now = this.deps.now();
+    const device = this.deps.device();
+    const priority = this.deps.priority();
+    const outcome = this.gate.decide(situation, prefs, device, now, new Date(now), priority);
+    const worthKeeping = situation.kind === 'mention' || (situation.kind === 'message' && !situation.inChannel);
+    if (worthKeeping && !situation.seen && silencedFor(device, situation.from, priority, new Date(now))) {
+      this.deps.hold({ kind: situation.kind as HeldKind, name: situation.who ?? '', at: now });
+    }
     if (outcome.sound) {
       const ctx = this.audio();
       if (ctx) playScore(ctx, cueScore(situation.kind), prefs.volume);
@@ -80,11 +94,15 @@ export class CuePlayer {
   }
 
   /** A call rings until `stopRing(id)`, or for at most RING_MAX_MS. The same call twice rings once. */
-  startRing(id: string, text: string, opts: { shown?: boolean } = {}): CueOutcome {
+  startRing(id: string, text: string, opts: { shown?: boolean; from?: string; who?: string } = {}): CueOutcome {
     if (this.ring?.id === id) return { sound: true, show: false, announce: false, vibrate: false };
     this.stopRing();
     const prefs = this.deps.prefs();
-    const decided = this.gate.decide({ kind: 'call' }, prefs, this.deps.device(), this.deps.now());
+    const now = this.deps.now();
+    const device = this.deps.device();
+    const priority = this.deps.priority();
+    const decided = this.gate.decide({ kind: 'call', from: opts.from }, prefs, device, now, new Date(now), priority);
+    if (silencedFor(device, opts.from, priority, new Date(now))) this.deps.hold({ kind: 'call', name: opts.who ?? '', at: now });
     // The call panel already shows who calls; only the screen reader still needs telling.
     const outcome = opts.shown ? { ...decided, show: false } : decided;
     if (outcome.show || outcome.announce) this.line(text, 'call', outcome);

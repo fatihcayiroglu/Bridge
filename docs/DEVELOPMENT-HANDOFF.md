@@ -53,6 +53,13 @@ The whole server suite in one process runs out of memory with 8 GB: `npx jest --
   every call already writes out as its fallback (`givenByCalls` in `scripts/i18n-short-keys.js`, used only for
   `tr.ts` by `scripts/i18n-compact.js`): `t()` gives that same text, so nothing a Turkish reader sees changes; the
   other nine tables stay whole. 53 KB less; the build is about 3,560 KB of the owner's 3,800 KB.
+- **Digital wellbeing** (D10-23, `client/js/core/wellbeing/`, Settings > Notifications > Digital wellbeing), all on
+  the device: priority contacts (friends whose direct messages, mentions and direct calls come through do not disturb
+  and quiet hours, in the app and in pushes: the service worker keeps the list, mention pushes now carry
+  `fromUserIds`); a summary once a quiet time ends (counts and names, never message text); usage minutes per day
+  (off by default, deleted when turned off); break reminders (off by default, wait during a call).
+- Spaces and wellbeing load after the first paint; `space-view.ts` puts back what a space hides before it. The first
+  download is about 1,128 KB of 1,200 KB, so new boot-time code should stay lazy.
 - The workflow runtime's system messages used a colour that `release-integrity` forbids; they now use Bridge's own.
 - The Android emulator job failed once on 6f15948 (FontsProvider still connected) and passed on rerun unchanged.
 

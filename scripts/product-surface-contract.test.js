@@ -538,6 +538,10 @@ test('web push settings use real VAPID subscription with false-success rollback 
   assert.match(sw, /return !isCall && quietHoursActive\(policy\)/,
     'quiet hours suppress normal notifications while leaving calls available');
   assert.match(sw, /SET_NOTIFICATION_POLICY/);
+  // D10-23-04: only a priority contact named by the push itself comes through; the list is the device's own.
+  assert.match(sw, /if \(await shouldSuppressNotification\(isCall\) && !await fromPriorityContact\(sendersOf\(data\.data\)\)\) return;/);
+  assert.match(sw, /if \(!senders\.length\) return false;/);
+  assert.match(sw, /SET_PRIORITY_CONTACTS/);
 
   assert.match(route, /findPushSubscriptionForUserEndpoint\(_u\.id, endpoint\)/);
   assert.match(route, /sameSubscription[\s\S]{0,100}persistedKeys\?\.p256dh === keys\.p256dh/);
