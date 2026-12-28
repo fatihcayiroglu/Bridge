@@ -79,6 +79,46 @@ describe('what is here', () => {
     expect((here[2] as { draft: string }).draft).toHaveLength(2000);
   });
 
+  it('a call without the camera state, a game elsewhere, a channel known by its community, and no draft', () => {
+    BridgeRegistry.register('rtc', { isInVoice: () => true, currentChannelId: 'v1', currentServerId: 's1' } as never);
+    BridgeRegistry.register('getActivityState', () => ({ activity: 'chess', channelId: 'v9' }));
+    BridgeRegistry.register('getCurrentChannel', () => ({ _id: 'c1', serverId: 's2' }));
+    BridgeRegistry.register('getDraft', () => undefined as never);
+    expect(handoff.whatIsHere()).toEqual([
+      { kind: 'call', serverId: 's1', channelId: 'v1', camera: false },
+      { kind: 'conversation', place: 'channel', serverId: 's2', channelId: 'c1', draft: '' },
+    ]);
+    BridgeRegistry.register('rtc', { isInVoice: () => true, currentChannelId: null, currentServerId: 's1' } as never);
+    BridgeRegistry.register('getCurrentChannel', () => ({ _id: 'c1' }));
+    expect(handoff.whatIsHere()).toEqual([]);
+    BridgeRegistry.register('rtc', {} as never);
+    BridgeRegistry.unregister('getCurrentChannel');
+    expect(handoff.whatIsHere()).toEqual([]);
+  });
+
+  it('devices come online first, then the most recently used; what the server refuses is said', async () => {
+    replies['GET /devices'] = [200, { devices: [{ id: 'a', online: false, usedAt: 5 }, { id: 'b', online: true }, { id: 'c', online: false }], continuity: { clipboard: true } }];
+    expect(await handoff.listDevices()).toEqual({ devices: [{ id: 'b', online: true }, { id: 'a', online: false, usedAt: 5 }, { id: 'c', online: false }], clipboard: true });
+    replies['GET /devices'] = [200, {}];
+    expect(await handoff.listDevices()).toEqual({ devices: [], clipboard: false });
+    replies['GET /devices'] = [409, { code: 'NO_SESSION' }];
+    expect(await handoff.listDevices()).toEqual({ error: handoff.refusalWords('NO_SESSION') });
+    apiFetch.mockRejectedValueOnce(new Error('offline'));
+    expect('error' in await handoff.listDevices()).toBe(true);
+    replies['PUT /settings'] = [400, { code: 'X' }];
+    expect(await handoff.setClipboard(true)).toBe(handoff.refusalWords('X'));
+    replies['POST '] = [409, { code: 'TOO_MANY_OFFERS' }];
+    expect(await handoff.offer('b', { kind: 'link', url: 'https://x.example' })).toEqual({ error: handoff.refusalWords('TOO_MANY_OFFERS') });
+    apiFetch.mockRejectedValueOnce(new Error('offline'));
+    expect('error' in await handoff.offer('b', { kind: 'link', url: 'https://x.example' })).toBe(true);
+    replies['GET /pending'] = [200, {}];
+    expect(await handoff.pending()).toEqual([]);
+    replies['GET /pending'] = [500, {}];
+    expect(await handoff.pending()).toEqual([]);
+    apiFetch.mockResolvedValueOnce({ status: 200, ok: true, json: async () => { throw new Error('not json'); } });
+    expect(await handoff.pending()).toEqual([]);
+  });
+
   it('nothing to offer outside a call and a text channel', () => {
     BridgeRegistry.register('getCurrentChannel', () => ({ _id: 'v1', type: 'voice', serverId: 's1' }));
     expect(handoff.whatIsHere()).toEqual([]);
