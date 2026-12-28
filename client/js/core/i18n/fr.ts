@@ -4595,6 +4595,8 @@ const translations: Record<string, string> = {
   "wr_err_off": "Le monde est désactivé sur ce serveur.",
   "wr_err_forbidden": "Seule une personne qui peut gérer le salon peut modifier sa salle.",
   "wr_err_failed": "La salle n'a pas pu être enregistrée. Réessaie.",
+  // D10-11-10: pages read without a connection
+  "pg_kept_at": "Pas de connexion : tel que lu le {date}",
 };
 
 export default translations;

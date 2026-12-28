@@ -4595,6 +4595,8 @@ const translations: Record<string, string> = {
   "wr_err_off": "На этом сервере мир выключен.",
   "wr_err_forbidden": "Менять комнату может только тот, кто управляет каналом.",
   "wr_err_failed": "Не удалось сохранить комнату. Попробуйте ещё раз.",
+  // D10-11-10: pages read without a connection
+  "pg_kept_at": "Нет соединения: как было прочитано {date}",
 };
 
 export default translations;

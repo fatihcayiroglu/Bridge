@@ -5,6 +5,7 @@ import { tick } from 'svelte';
 import ChannelPagesPanel from '../js/core/ChannelPagesPanel.svelte';
 import { BridgeRegistry } from '../js/core/bridge-registry.ts';
 import { dropPageDraft, readPageDraft } from '../js/core/local-first/page-drafts.ts';
+import { dropChannelPages } from '../js/core/local-first/page-cache.ts';
 import { localeReady, setLocale } from '../js/core/i18n/index.ts';
 import { applyOp, docFromText, encodeDoc, localInsert, textOf, type CrdtOp } from '../js/core/workspace/page-crdt.ts';
 
@@ -65,6 +66,7 @@ describe('ChannelPagesPanel', () => {
   afterEach(async () => {
     cleanup();
     await dropPageDraft('me', 'c/1');
+    await dropChannelPages('me', 'c/1');
     for (const key of ['getMe', 'getCurrentChannel', 'getCurrentServerMembers', 'toast', 'socket', 'apiFetch']) BridgeRegistry.unregister(key);
   });
 
@@ -193,6 +195,32 @@ describe('ChannelPagesPanel', () => {
     expect((await screen.findByRole('alert')).textContent).toBeTruthy();
     await waitFor(() => expect(area.value).toBe(PAGE.body));
     kept.mockRestore();
+  });
+
+  it('D10-11-10: without a connection the list and the pages read here before are shown as they were, and say so', async () => {
+    await open(); await press(/^Rules/);
+    expect(await screen.findByRole('heading', { name: 'Be kind' })).toBeTruthy();
+    // The connection is gone: what the server says is that there is none.
+    for (const key of Object.keys(replies)) replies[key] = [503, {}];
+    cleanup();
+    await open();
+    expect((await screen.findByTestId('pages-kept')).textContent).toContain('No connection');
+    await press(/^Rules/);
+    expect(await screen.findByRole('heading', { name: 'Be kind' })).toBeTruthy();
+    expect(screen.getByTestId('page-kept').textContent).toContain('No connection');
+    await press('← Pages');
+    // Never opened here: not there.
+    await press(/^Plan/);
+    expect(screen.queryByText('first this')).toBeNull();
+    // Refused: nothing of the channel stays on this device.
+    for (const key of Object.keys(replies)) replies[key] = [403, {}];
+    cleanup(); await open();
+    await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
+    for (const key of Object.keys(replies)) replies[key] = [503, {}];
+    cleanup(); await open();
+    await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
+    expect(screen.queryByTestId('pages-kept')).toBeNull();
+    expect(screen.queryByText('Rules')).toBeNull();
   });
 
   it('what is written is not thrown away without a question', async () => {

@@ -12,6 +12,7 @@
   import { formatMessage, type FormatNode } from './messages/message-format.ts';
   import { confirmProductAction } from './product-dialog.ts';
   import { dropPageDraft, keepPageDraft, readPageDraft, type PageDraft } from './local-first/page-drafts.ts';
+  import { dropChannelPages, keepPage, keepPageList, readCachedPage, readPageList } from './local-first/page-cache.ts';
   import LinkGraph from './workspace/LinkGraph.svelte';
   import { parseTags, showTags } from './workspace/tags.ts';
   import { pageFromFile, pageToMarkdown } from './workspace/page-files.ts';
@@ -73,6 +74,8 @@
   // others type comes in. Without it (an older server, no connection when it opened) the page is saved whole.
   let live: LivePage | null = null;
   let liveStatus = $state<LiveStatus | null>(null);
+  // D10-11-10, D10-11-13: what is shown was kept on this device, as it was then; null: as the server says now.
+  let keptAt = $state<number | null>(null);
   let bodyArea = $state<HTMLTextAreaElement | null>(null);
   let titleField = $state<HTMLInputElement | null>(null);
   let tagsField = $state<HTMLInputElement | null>(null);
@@ -137,12 +140,18 @@
     loading = false;
     if (!ok(a)) {
       error = why(a, true);
-      // Nothing is left on the screen of what one may no longer see. One's own words stay.
-      if (a.status === 403 || a.status === 404) shut();
+      // Nothing is left on the screen of what one may no longer see, nor on this device. One's own words stay.
+      if (a.status === 403 || a.status === 404) { shut(); void dropChannelPages(owner, channelId); }
+      // Without a connection the list is the one read last here, and says so.
+      if (a.status === 0 && what === 'pages') {
+        const channel = channelId;
+        const kept = await readPageList(owner, channel);
+        if (kept && asked === loads && visible && channel === channelId) { pages = kept.list as Head[]; keptAt = kept.at; }
+      }
       return;
     }
     may = a.body.may as typeof may;
-    if (what === 'pages') pages = a.body.pages as Head[];
+    if (what === 'pages') { pages = a.body.pages as Head[]; keptAt = null; void keepPageList(owner, serverId, channelId, pages); }
     else tasks = a.body.tasks as Task[];
   }
   async function show(id: string, again = false): Promise<void> {
@@ -152,8 +161,13 @@
     const a = await ask('GET', `pages/${encodeURIComponent(id)}`);
     if (channel !== channelId || (again && (draft || page?.id !== id))) return;
     if (again && a.status === 0) return;
-    if (ok(a)) { page = a.body as unknown as Page; if (!again) void loadBacklinks(id); }
-    else { error = why(a); page = null; void load(); }
+    if (ok(a)) { page = a.body as unknown as Page; keptAt = null; void keepPage(owner, serverId, channel, page); if (!again) void loadBacklinks(id); return; }
+    if (a.status === 0) {
+      // Read here before: shown as it was then.
+      const kept = await readCachedPage(owner, channel, id);
+      if (kept && channel === channelId && !draft) { page = kept.page as Page; keptAt = kept.at; error = ''; return; }
+    }
+    error = why(a); page = null; void load();
   }
   /** Whether what is written may go: nothing changed, or the person says so. */
   async function leaveDraft(): Promise<boolean> {
@@ -540,6 +554,7 @@
           <article>
             <button type="button" onclick={() => { page = null; versions = null; error = ''; }}>← {t('pg_pages')}</button>
             <h3>{page.title}</h3>
+            {#if keptAt}<p class="pg-muted" role="status" data-testid="page-kept">{t('pg_kept_at', undefined, { date: when(keptAt) })}</p>{/if}
             <p class="pg-muted">{t('pg_version', undefined, { version: page.version, date: when(page.updatedAt) })}</p>
             {#if page.tags?.length}<p class="pg-tags">{#each page.tags as tag (tag)}<button type="button" class="pg-tag" onclick={() => { page = null; query = `#${tag}`; void search(); }}>#{tag}</button>{/each}</p>{/if}
             <div class="pg-text">
@@ -582,6 +597,7 @@
               {:else}<span class="pg-hit">{hit.title} <small>#{hit.channelName} · {hit.snippet}</small></span>{/if}</li>
             {/each}</ul>
           {/if}
+          {#if keptAt}<p class="pg-muted" role="status" data-testid="pages-kept">{t('pg_kept_at', undefined, { date: when(keptAt) })}</p>{/if}
           {#if loading && !pages.length}<p class="pg-muted" role="status">{t('loading')}</p>
           {:else if !pages.length && !error}<p class="pg-muted">{t('pg_none')}</p>{/if}
           {#if !hits}<ul>{#each pages as one (one.id)}<li><button type="button" class="pg-open" onclick={() => void show(one.id)}>{one.title}<small>{when(one.updatedAt)}{#if one.tags?.length} · {one.tags.map((x) => `#${x}`).join(' ')}{/if}</small></button></li>{/each}</ul>{/if}

@@ -4595,6 +4595,8 @@ const translations: Record<string, string> = {
   "wr_err_off": "このサーバーではワールドがオフです。",
   "wr_err_forbidden": "部屋を変更できるのはチャンネルを管理できる人だけです。",
   "wr_err_failed": "部屋を保存できませんでした。もう一度お試しください。",
+  // D10-11-10: pages read without a connection
+  "pg_kept_at": "接続なし: {date} に読んだときの内容",
 };
 
 export default translations;

@@ -4595,6 +4595,8 @@ const translations: Record<string, string> = {
   "wr_err_off": "O mundo está desligado neste servidor.",
   "wr_err_forbidden": "Só quem pode gerir o canal pode mudar a sua sala.",
   "wr_err_failed": "Não foi possível guardar a sala. Tente de novo.",
+  // D10-11-10: pages read without a connection
+  "pg_kept_at": "Sem ligação: tal como foi lido em {date}",
 };
 
 export default translations;

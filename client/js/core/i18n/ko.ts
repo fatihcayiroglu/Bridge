@@ -4595,6 +4595,8 @@ const translations: Record<string, string> = {
   "wr_err_off": "이 서버에서는 월드가 꺼져 있습니다.",
   "wr_err_forbidden": "채널을 관리할 수 있는 사람만 방을 바꿀 수 있습니다.",
   "wr_err_failed": "방을 저장하지 못했습니다. 다시 시도하세요.",
+  // D10-11-10: pages read without a connection
+  "pg_kept_at": "연결 없음: {date}에 읽었을 때의 내용",
 };
 
 export default translations;

@@ -4595,6 +4595,8 @@ const translations: Record<string, string> = {
   "wr_err_off": "Die Welt ist auf diesem Server aus.",
   "wr_err_forbidden": "Nur wer den Kanal verwalten darf, kann seinen Raum ändern.",
   "wr_err_failed": "Der Raum konnte nicht gespeichert werden. Versuche es noch einmal.",
+  // D10-11-10: pages read without a connection
+  "pg_kept_at": "Keine Verbindung: so, wie es am {date} gelesen wurde",
 };
 
 export default translations;

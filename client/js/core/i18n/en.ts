@@ -4561,5 +4561,7 @@ const translations: Record<string, string> = {
   "wr_err_off": "The world is off on this server.",
   "wr_err_forbidden": "Only someone who may manage the channel can change its room.",
   "wr_err_failed": "The room could not be kept. Try again.",
+  // D10-11-10: pages read without a connection
+  "pg_kept_at": "No connection: as it was read on {date}",
 };
 export default translations;

@@ -4595,6 +4595,8 @@ const translations: Record<string, string> = {
   "wr_err_off": "此服务器上的世界已关闭。",
   "wr_err_forbidden": "只有能管理该频道的人才能修改房间。",
   "wr_err_failed": "无法保存房间。请重试。",
+  // D10-11-10: pages read without a connection
+  "pg_kept_at": "无连接：{date} 读取时的内容",
 };
 
 export default translations;

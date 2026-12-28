@@ -24,7 +24,8 @@ export type LocalFirstNamespace =
   | 'search-meta'
   | 'session'
   | 'navigation'
-  | 'page-draft';
+  | 'page-draft'
+  | 'page-cache';
 
 export interface EncryptedLocalRecord {
   id: string;

@@ -4566,5 +4566,7 @@ const translations: Record<string, string> = {
   "wr_err_off": "Bu sunucuda dünya kapalı.",
   "wr_err_forbidden": "Odayı yalnızca kanalı yönetebilen biri değiştirebilir.",
   "wr_err_failed": "Oda kaydedilemedi. Yeniden deneyin.",
+  // D10-11-10: pages read without a connection
+  "pg_kept_at": "Bağlantı yok: {date} tarihinde okunduğu gibi",
 };
 export default translations;
