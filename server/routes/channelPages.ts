@@ -16,7 +16,8 @@ import express, { type Request, type Response } from 'express';
 import { authMiddleware } from '../middleware/auth';
 import { limits } from '../middleware/rateLimit';
 import { ChannelPages, Channels, Members, Users } from '../db/repositories';
-import type { TaskChange, Written } from '../db/repositories/ChannelPageRepository';
+import { TASK_STATUSES, type TaskChange, type TaskStatus, type Written } from '../db/repositories/ChannelPageRepository';
+import { graphOf, linksOf, tagsOf } from '../lib/pageLinks';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 import { getChannelKeyPackage } from '../lib/channelE2EE';
 import { isMemberTimedOut, parseMemberTimeoutUntil } from '../lib/memberTimeout';
@@ -100,10 +101,27 @@ const lineOf = (value: unknown, max: number): string | null => {
   return text && text.length <= max ? text : null;
 };
 const versionOf = (value: unknown): number | null => (Number.isSafeInteger(value) && (value as number) > 0 ? value as number : null);
-const textsOf = (body: Record<string, unknown>): { title: string; text: string } | null => {
+const textsOf = (body: Record<string, unknown>): { title: string; text: string; tags: string[] | undefined; links: string[] } | null => {
   const title = lineOf(body.title, TITLE_MAX);
-  return title && typeof body.body === 'string' && body.body.length <= BODY_MAX && !body.body.includes('\u0000') ? { title, text: body.body } : null;
+  if (!title || typeof body.body !== 'string' || body.body.length > BODY_MAX || body.body.includes('\u0000')) return null;
+  // D10-12-06: tags from the list given; none given keeps them on a change.
+  const tags = body.tags === undefined ? undefined : tagsOf(body.tags);
+  if (tags === null) return null;
+  return { title, text: body.body, tags, links: linksOf(body.body) };
 };
+const SEARCH_MAX = 50;
+/** `q` and `tag` of a search, or null when either cannot be one. */
+export function searchOf(query: Record<string, unknown>): { q: string | null; tag: string | null } | null {
+  const q = typeof query.q === 'string' ? query.q.trim() : '';
+  if (query.q !== undefined && (typeof query.q !== 'string' || q.length > 100)) return null;
+  let tag: string | null = null;
+  if (query.tag !== undefined) {
+    const t = tagsOf([query.tag]);
+    if (!t || t.length !== 1) return null;
+    tag = t[0] ?? null;
+  }
+  return { q: q || null, tag };
+}
 
 /**
  * @openapi
@@ -219,13 +237,28 @@ router.get('/:cid/pages', authMiddleware, async (req, res) => {
   if (at) res.json({ pages: await ChannelPages.listPages(at.channelId), may: await mayOf(at) });
 });
 
+/** D10-12-08: which pages link to which, and the links to titles nobody wrote yet. */
+router.get('/:cid/pages/graph', authMiddleware, async (req, res) => {
+  const at = await placeOf(req, res, 'read');
+  if (at) res.json(graphOf(await ChannelPages.linkMap(at.channelId)));
+});
+
+/** D10-11-15, D10-12-13: pages of this channel by words and tag. */
+router.get('/:cid/pages/search', authMiddleware, limits.search(), async (req, res) => {
+  const at = await placeOf(req, res, 'read');
+  if (!at) return;
+  const asked = searchOf(req.query as Record<string, unknown>);
+  if (!asked) return res.status(400).json({ error: 'q of up to 100 characters and one tag' });
+  res.json({ pages: await ChannelPages.search([at.channelId], asked.q, asked.tag, SEARCH_MAX) });
+});
+
 router.post('/:cid/pages', authMiddleware, limits.write(), async (req, res) => {
   const at = await placeOf(req, res, 'write');
   if (!at) return;
   const written = textsOf(bodyOf(req));
   if (!written) return res.status(400).json({ error: `A title of up to ${TITLE_MAX} and a text of up to ${BODY_MAX} characters` });
   if (!await wordsAllowed(req, res, at, `${written.title}\n${written.text}`, true)) return;
-  const made = await ChannelPages.createPage(at, at.userId, written.title, written.text);
+  const made = await ChannelPages.createPage(at, at.userId, written.title, written.text, written.tags ?? [], written.links);
   if (made.ok) announce(req, at, 'page', made.value.id);
   return answer(res, made, 201);
 });
@@ -244,7 +277,7 @@ router.put('/:cid/pages/:id', authMiddleware, limits.write(), async (req, res) =
   const from = versionOf(bodyOf(req).version);
   if (!written || !from) return res.status(400).json({ error: 'title, body and the version it was made from required' });
   if (!await wordsAllowed(req, res, at, `${written.title}\n${written.text}`, false)) return;
-  const changed = await ChannelPages.changePage(at.channelId, String(req.params.id), at.userId, from, written.title, written.text);
+  const changed = await ChannelPages.changePage(at.channelId, String(req.params.id), at.userId, from, written.title, written.text, written.tags, written.links);
   if (changed.ok) announce(req, at, 'page', changed.value.id);
   return answer(res, changed);
 });
@@ -259,6 +292,15 @@ router.delete('/:cid/pages/:id', authMiddleware, limits.write(), async (req, res
   await ChannelPages.deletePage(at.channelId, id);
   announce(req, at, 'page', id);
   return res.json({ ok: true });
+});
+
+/** D10-12-07: the pages of the channel that link to this one. */
+router.get('/:cid/pages/:id/backlinks', authMiddleware, async (req, res) => {
+  const at = await placeOf(req, res, 'read');
+  if (!at) return;
+  const page = await ChannelPages.findPage(at.channelId, String(req.params.id));
+  if (!page) return res.status(404).json({ error: 'Not found' });
+  res.json({ pages: (await ChannelPages.backlinks(at.channelId, page.title)).filter((p) => p.id !== page.id) });
 });
 
 router.get('/:cid/pages/:id/versions', authMiddleware, async (req, res) => {
@@ -285,6 +327,11 @@ async function taskOf(at: Place, body: Record<string, unknown>): Promise<TaskCha
   if (body.done !== undefined) {
     if (typeof body.done !== 'boolean') return null;
     change.done = body.done;
+  }
+  // D10-11-04: the column of the board.
+  if (body.status !== undefined) {
+    if (!(TASK_STATUSES as readonly unknown[]).includes(body.status)) return null;
+    change.status = body.status as TaskStatus;
   }
   if (body.dueAt !== undefined) {
     if (body.dueAt !== null && !versionOf(body.dueAt)) return null;

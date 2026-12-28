@@ -13,10 +13,13 @@ const paused: Array<[string, string, string]> = [];
 
 jest.mock('../lib/redisAdapter', () => ({ cache }));
 let automationOn = true;
+const tasks: any[] = [];
+let encrypted = false;
+jest.mock('../lib/channelE2EE', () => ({ getChannelKeyPackage: async () => (encrypted ? {} : null) }));
 jest.mock('../lib/labs/switches', () => ({ featureOn: async (id: string) => (id === 'automation' ? automationOn : true) }));
 jest.mock('../lib/logger', () => ({ __esModule: true, default: { info: jest.fn(), warn: jest.fn(), error: jest.fn() } }));
 jest.mock('../lib/permissions', () => {
-  const PERMS = { VIEW_CHANNELS: 1, SEND_MESSAGES: 2, ADD_REACTIONS: 4, MANAGE_SERVER: 8, MANAGE_ROLES: 16, ADMINISTRATOR: 1024 };
+  const PERMS = { VIEW_CHANNELS: 1, SEND_MESSAGES: 2, ADD_REACTIONS: 4, MANAGE_SERVER: 8, MANAGE_ROLES: 16, READ_HISTORY: 64, ADMINISTRATOR: 1024 };
   return {
     PERMS,
     hasPermission: (p: number, bit: number) => (p & bit) === bit,
@@ -41,6 +44,7 @@ jest.mock('../db/repositories', () => ({
   Users: { findById: async (id: string) => ({ _id: id, username: id }) },
   Channels: { findByIdAndServer: async (id: string) => (id.startsWith('c') ? { _id: id, type: 'text' } : null) },
   Roles: { findByIdAndServer: async (id: string) => ({ _id: id, permissions: id === 'mod-role' ? 16 : id === 'big-role' ? 32 : 0 }) },
+  ChannelPages: { createTask: jest.fn(async (at: any, by: string, t: any) => { tasks.push({ ...at, by, ...t }); return tasks.length > 3 ? { ok: false, why: 'full' } : { ok: true, value: { id: `t${tasks.length}` } }; }) },
   Messages: {
     create: jest.fn(async (m: any) => { posted.push(m); return m; }),
     setReactionStateAtomic: jest.fn(async () => ({ '👍': ['system'] })),
@@ -73,7 +77,7 @@ const send = (id: string, text: string, channelId = 'c1') => ({ id, type: 'actio
 beforeEach(() => {
   counters.clear(); rights.clear(); members.clear(); posted.length = 0; runs.length = 0; workflows.length = 0; outcomes.length = 0; paused.length = 0;
   members.set('maker', { roles: [] }); members.set('ada', { roles: [] }); members.set('boss', { roles: [] });
-  rights.set('maker:*', 8 | 16 | 1 | 2 | 4); // manages the community, gives roles, sends and reacts
+  rights.set('maker:*', 8 | 16 | 1 | 2 | 4 | 64); // manages the community, gives roles, sends, reacts and reads back
 });
 
 describe('who a workflow acts as', () => {
@@ -149,6 +153,26 @@ describe('limits and loops', () => {
       expect(paused).toEqual([]);
     } finally { automationOn = true; }
     expect(await start({ workflow: w, triggerType: 'manual', trigger: {}, memberId: 'ada' })).toMatchObject({ status: 'done' });
+  });
+
+  it('adds a task to a channel as its maker, checked like a message, and only where the maker may write (D10-11-16)', async () => {
+    tasks.length = 0;
+    const step = (text: string, channelId = 'c1') => ({ id: 'k', type: 'action', action: 'add_task', channelId, text });
+    expect(await start({ workflow: workflow([step('Welcome {{member.name}}')]), triggerType: 'manual', trigger: { 'member.name': 'Ada' }, memberId: 'ada' })).toMatchObject({ status: 'done' });
+    expect(tasks).toEqual([{ serverId: 's1', channelId: 'c1', by: 'maker', title: 'Welcome Ada', assigneeId: null, dueAt: null }]);
+    expect(await start({ workflow: workflow([step('badword here')]), triggerType: 'manual', trigger: {}, memberId: 'ada' })).toMatchObject({ code: 'CONTENT_REFUSED' });
+    expect(await start({ workflow: workflow([step('x', 'nope')]), triggerType: 'manual', trigger: {}, memberId: 'ada' })).toMatchObject({ code: 'CHANNEL_NOT_FOUND' });
+    rights.set('maker:c9', 1 | 2);
+    expect(await start({ workflow: workflow([step('x', 'c9')]), triggerType: 'manual', trigger: {}, memberId: 'ada' })).toMatchObject({ code: 'NO_PERMISSION' });
+    encrypted = true;
+    try { expect(await start({ workflow: workflow([step('x')]), triggerType: 'manual', trigger: {}, memberId: 'ada' })).toMatchObject({ code: 'CHANNEL_ENCRYPTED' }); }
+    finally { encrypted = false; }
+    // A few a minute, like messages.
+    for (let i = 0; i < SENDS_PER_MINUTE; i++) await start({ workflow: workflow([step(`t${i}`)]), triggerType: 'manual', trigger: {}, memberId: 'ada' });
+    expect(await start({ workflow: workflow([step('too fast')]), triggerType: 'manual', trigger: {}, memberId: 'ada' })).toMatchObject({ code: 'SPAM_LIMIT' });
+    counters.clear();
+    expect(await start({ workflow: workflow([step('one more')]), triggerType: 'manual', trigger: {}, memberId: 'ada' })).toMatchObject({ code: 'TASKS_FULL' });
+    expect(tasks.filter((t) => t.title === 'badword here')).toEqual([]);
   });
 
   it('a failed run is counted, so failures in a row can pause the workflow', async () => {

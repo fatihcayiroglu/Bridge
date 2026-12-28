@@ -33,6 +33,10 @@ RUN('pages and tasks of a channel', () => {
     await q('DELETE FROM automod_rules WHERE "serverId" = $1', [S]);
     await q('DELETE FROM channel_overrides WHERE "channelId" LIKE $1', [`${P}%`]);
     await q('DELETE FROM members WHERE "serverId" = $1', [S]);
+    // Channels too: a run cut off before its end leaves them, and the next would not start.
+    await q('DELETE FROM channel_pages WHERE "serverId" = $1', [S]);
+    await q('DELETE FROM channel_tasks WHERE "serverId" = $1', [S]);
+    await q('DELETE FROM channels WHERE "serverId" = $1', [S]);
     await q('DELETE FROM servers WHERE _id = $1', [S]);
     await q('DELETE FROM users WHERE _id LIKE $1', [`${P}%`]);
   };
@@ -63,7 +67,7 @@ RUN('pages and tasks of a channel', () => {
     const changed = await as(BEN, 'put', `/${OPEN}/pages/${made.id}`, { title: 'Our rules', body: 'be kind, always', version: 1 }).expect(200);
     expect(changed.body).toMatchObject({ version: 2, createdBy: ANNA, updatedBy: BEN });
     const { body: list } = await as(ANNA, 'get', `/${OPEN}/pages`).expect(200);
-    expect(list.pages).toEqual([{ id: made.id, title: 'Our rules', version: 2, updatedBy: BEN, updatedAt: expect.any(Number) }]);
+    expect(list.pages).toEqual([{ id: made.id, title: 'Our rules', version: 2, updatedBy: BEN, updatedAt: expect.any(Number), tags: [] }]);
     expect(list.may).toEqual({ write: true, moderate: false });
     expect((await as(OWNER, 'get', `/${OPEN}/tasks`).expect(200)).body.may).toEqual({ write: true, moderate: true });
     expect((await as(ANNA, 'get', `/${OPEN}/pages/${made.id}/versions`).expect(200)).body.versions).toEqual([{ version: 1, title: 'Rules', savedBy: ANNA, savedAt: made.updatedAt }]);

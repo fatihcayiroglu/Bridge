@@ -54,6 +54,8 @@ export const LIFECYCLE: LifecycleRule[] = [
     why: 'Kişinin kazandığı eşleşmeler; hesapla birlikte gider.' },
   { table: 'game_tournaments',      columns: ['createdBy', 'winnerId'], disposition: 'ANONYMIZE',
     why: 'Turnuva topluluğundur ve öteki oyuncular için kalır; kimin açtığı ve kazandığı silinir.' },
+  { table: 'personal_notes',        columns: ['ownerId'], disposition: 'DELETE',
+    why: 'Kişinin kendi notları; yalnız o okur, hesapla birlikte gider (FK CASCADE, migration 131). Sürümleri notla gider.' },
   { table: 'lab_switches',          columns: ['updatedBy'], disposition: 'ANONYMIZE',
     why: 'Bir Labs anahtarı kurulumundur ve kalır; kimin çevirdiği silinir.' },
   { table: 'lab_switch_history',    columns: ['changedBy'], disposition: 'ANONYMIZE',

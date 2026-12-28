@@ -1078,6 +1078,37 @@ const EXTRA_TABLES: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_channel_tasks_server ON channel_tasks("serverId")`,
   `CREATE INDEX IF NOT EXISTS idx_channel_tasks_assignee ON channel_tasks("assigneeId")`,
   `CREATE INDEX IF NOT EXISTS idx_channel_tasks_created_by ON channel_tasks("createdBy")`,
+  // Migration 131 — Bridge Workspace and Knowledge: board columns, tags and links of pages, a person's own notes.
+  `ALTER TABLE channel_tasks ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'todo'`,
+  `UPDATE channel_tasks SET status = 'done' WHERE done AND status <> 'done'`,
+  `ALTER TABLE channel_tasks DROP CONSTRAINT IF EXISTS channel_tasks_status_check`,
+  `ALTER TABLE channel_tasks ADD CONSTRAINT channel_tasks_status_check CHECK (status IN ('todo', 'doing', 'done'))`,
+  `ALTER TABLE channel_pages ADD COLUMN IF NOT EXISTS tags JSONB NOT NULL DEFAULT '[]'`,
+  `ALTER TABLE channel_pages ADD COLUMN IF NOT EXISTS links JSONB NOT NULL DEFAULT '[]'`,
+  `CREATE INDEX IF NOT EXISTS idx_channel_pages_links ON channel_pages USING GIN (links)`,
+  `CREATE INDEX IF NOT EXISTS idx_channel_pages_tags ON channel_pages USING GIN (tags)`,
+  `CREATE TABLE IF NOT EXISTS personal_notes (
+    _id TEXT PRIMARY KEY,
+    "ownerId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    tags JSONB NOT NULL DEFAULT '[]',
+    links JSONB NOT NULL DEFAULT '[]',
+    version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+    "createdAt" BIGINT NOT NULL,
+    "updatedAt" BIGINT NOT NULL
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS uq_personal_notes_title ON personal_notes("ownerId", lower(title))`,
+  `CREATE INDEX IF NOT EXISTS idx_personal_notes_owner ON personal_notes("ownerId", "updatedAt" DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_personal_notes_links ON personal_notes USING GIN (links)`,
+  `CREATE TABLE IF NOT EXISTS personal_note_versions (
+    "noteId" TEXT NOT NULL REFERENCES personal_notes(_id) ON DELETE CASCADE,
+    version INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    "savedAt" BIGINT NOT NULL,
+    PRIMARY KEY ("noteId", version)
+  )`,
   // Migration 120 — how the rounds of the games ended.
   `CREATE TABLE IF NOT EXISTS game_results (
     _id TEXT PRIMARY KEY,

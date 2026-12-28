@@ -17,6 +17,7 @@ const CHECKS = [
   ['mayManageCommunity', /mayManageCommunity\s*\(/], // routes/marketplace.ts: member, and MANAGE_SERVER or ADMIN
   ['placeOf', /\bplaceOf\s*\(/], // routes/channelPages.ts: Members.findOne, resolvePermissions of the channel, VIEW_CHANNELS and READ_HISTORY (SEND_MESSAGES to write)
   ['memberOf', /\bmemberOf\s*\(/], // routes/serverTournaments.ts: Members.findOne, and MANAGE_SERVER for what managers do
+  ['readable', /\breadable\s*\(req,/], // routes/workspace.ts: Members.findOne, then liveReadableChannelIds (VIEW_CHANNELS + READ_HISTORY, live), no encrypted channel
   ['resolvePermissions', /resolvePermissions\s*\(/],
   ['requireMember*', /require(Server)?Member\w*/],
   ['canView*', /canView\w*\s*\(/],

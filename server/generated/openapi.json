@@ -29,6 +29,10 @@
       "description": "Notes, wiki pages and tasks of a channel"
     },
     {
+      "name": "Notes",
+      "description": "A person's own notes, with links, tags and versions (D10-12)"
+    },
+    {
       "name": "Marketplace",
       "description": "İmzalı paketler — temalar, eklentiler, oyunlar ve topluluk şablonları"
     },
@@ -15352,6 +15356,477 @@
           }
         },
         "operationId": "get_games_me"
+      }
+    },
+    "/channels/{cid}/pages/graph": {
+      "get": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "Which pages of a channel link to which",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Nodes, edges, and links to titles nobody wrote"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not a member, or may not read the channel"
+          }
+        },
+        "operationId": "get_channel_pages_graph"
+      }
+    },
+    "/channels/{cid}/pages/search": {
+      "get": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "Pages of a channel by words and tag",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pages with a snippet"
+          },
+          "400": {
+            "description": "q of up to 100 characters and one tag"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not a member, or may not read the channel"
+          }
+        },
+        "operationId": "get_channel_pages_search"
+      }
+    },
+    "/channels/{cid}/pages/{id}/backlinks": {
+      "get": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "Pages of the channel that link to this one",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pages"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not a member, or may not read the channel"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "operationId": "get_channel_page_backlinks"
+      }
+    },
+    "/servers/{sid}/workspace/search": {
+      "get": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "Pages of a community by words and tag, in the channels the caller may read",
+        "description": "Only live channels that the caller may view and read back, whose messages are not encrypted.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pages with the channel and a snippet"
+          },
+          "400": {
+            "description": "A search that cannot be"
+          },
+          "403": {
+            "description": "Not a member"
+          },
+          "503": {
+            "description": "Which channels may be read cannot be checked now"
+          }
+        },
+        "operationId": "get_server_workspace_search"
+      }
+    },
+    "/servers/{sid}/workspace/files": {
+      "get": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "Files sent in the channels of a community that the caller may read, the newest first",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Files"
+          },
+          "403": {
+            "description": "Not a member"
+          },
+          "503": {
+            "description": "Which channels may be read cannot be checked now"
+          }
+        },
+        "operationId": "get_server_workspace_files"
+      }
+    },
+    "/notes": {
+      "get": {
+        "tags": [
+          "Notes"
+        ],
+        "summary": "The caller's own notes without their texts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notes with a snippet"
+          },
+          "400": {
+            "description": "A search that cannot be"
+          },
+          "401": {
+            "description": "Not signed in"
+          }
+        },
+        "operationId": "get_notes"
+      },
+      "post": {
+        "tags": [
+          "Notes"
+        ],
+        "summary": "Write a new note",
+        "responses": {
+          "201": {
+            "description": "The note"
+          },
+          "400": {
+            "description": "Title, text or tags cannot be used"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "409": {
+            "description": "The title is taken, or there is no room for more"
+          }
+        },
+        "operationId": "post_notes"
+      }
+    },
+    "/notes/graph": {
+      "get": {
+        "tags": [
+          "Notes"
+        ],
+        "summary": "Which of the caller's notes link to which",
+        "responses": {
+          "200": {
+            "description": "Nodes, edges and missing links"
+          },
+          "401": {
+            "description": "Not signed in"
+          }
+        },
+        "operationId": "get_notes_graph"
+      }
+    },
+    "/notes/{id}": {
+      "get": {
+        "tags": [
+          "Notes"
+        ],
+        "summary": "One note",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The note"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "operationId": "get_notes_id"
+      },
+      "put": {
+        "tags": [
+          "Notes"
+        ],
+        "summary": "Change a note made from a known version",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The note"
+          },
+          "400": {
+            "description": "Title, text, tags or version cannot be used"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Changed meanwhile, or the title is taken"
+          }
+        },
+        "operationId": "put_notes_id"
+      },
+      "delete": {
+        "tags": [
+          "Notes"
+        ],
+        "summary": "Remove a note",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "operationId": "delete_notes_id"
+      }
+    },
+    "/notes/{id}/backlinks": {
+      "get": {
+        "tags": [
+          "Notes"
+        ],
+        "summary": "The notes that link to this one",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notes"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "operationId": "get_notes_id_backlinks"
+      }
+    },
+    "/notes/{id}/versions": {
+      "get": {
+        "tags": [
+          "Notes"
+        ],
+        "summary": "Earlier versions of a note",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Versions"
+          },
+          "401": {
+            "description": "Not signed in"
+          }
+        },
+        "operationId": "get_notes_id_versions"
+      }
+    },
+    "/notes/{id}/versions/{version}": {
+      "get": {
+        "tags": [
+          "Notes"
+        ],
+        "summary": "One earlier version of a note",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Its title and text"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "operationId": "get_notes_id_versions_version"
       }
     },
     "/channels/{cid}/pages": {

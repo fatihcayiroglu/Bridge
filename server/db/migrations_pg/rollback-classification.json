@@ -254,5 +254,14 @@
       "126_feedback_replies"
     ],
     "rationale": "126 makes feedback_replies, whose \"feedbackId\" references feedback(_id). Reversing 125 alone, with 126 still applied, cannot drop feedback while that foreign key stands. 126's own down drops feedback_replies first (rollback/126_feedback_replies.down.sql line 2), so an ORDERED rollback (126 -> 125) succeeds, as the --ordered chain run shows. Dropping with CASCADE would delete the answers silently instead, so the down script stays as written."
+  },
+  "119_channel_pages_tasks": {
+    "classification": "EXPECTED_DEPENDENCY",
+    "kind": "cross-migration-dependency",
+    "expectedDifference": "channel_pages.links, channel_pages.tags, channel_tasks.status, channel_tasks_status_check, idx_channel_pages_links and idx_channel_pages_tags (created by 131) are lost when 119 drops channel_pages and channel_tasks, and are not recreated by 119's re-up",
+    "dependsOn": [
+      "131_workspace_knowledge"
+    ],
+    "rationale": "131 adds status to channel_tasks and tags and links (with their indexes and the status check) to channel_pages, tables that 119 owns. Isolated reversal of 119 drops both tables, and re-applying 119 alone cannot recreate what belongs to 131. Ordered rollback unwinds 131 first, and 131's own isolated cycle is lossless (proven by the gate)."
   }
 }

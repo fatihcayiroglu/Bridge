@@ -9,7 +9,7 @@ let mockLive = true;
 let mockRefusal: object | null = null;
 const mockPerms = new Map<string, number>();
 const mockPages = {
-  listPages: jest.fn(), createPage: jest.fn(), findPage: jest.fn(), changePage: jest.fn(), deletePage: jest.fn(), listVersions: jest.fn(),
+  listPages: jest.fn(), linkMap: jest.fn(), search: jest.fn(), backlinks: jest.fn(), createPage: jest.fn(), findPage: jest.fn(), changePage: jest.fn(), deletePage: jest.fn(), listVersions: jest.fn(),
   findVersion: jest.fn(), listTasks: jest.fn(), createTask: jest.fn(), findTask: jest.fn(), changeTask: jest.fn(), deleteTask: jest.fn(),
 };
 const mockCheck = jest.fn();
@@ -20,7 +20,7 @@ jest.mock('../middleware/auth', () => ({
     next();
   },
 }));
-jest.mock('../middleware/rateLimit', () => ({ limits: { write: () => (_q: unknown, _s: unknown, next: () => void) => next() } }));
+jest.mock('../middleware/rateLimit', () => ({ limits: { write: () => (_q: unknown, _s: unknown, next: () => void) => next(), search: () => (_q: unknown, _s: unknown, next: () => void) => next() } }));
 jest.mock('../db/repositories', () => ({
   get ChannelPages() { return mockPages; },
   Channels: { findById: async (id: string) => (id === 'c' ? { _id: 'c', serverId: 's' } : null) },
@@ -136,7 +136,7 @@ describe('pages', () => {
       expect((await call('put', '/c/pages/p', { ...PAGE, version: 3 }, who)).status).toBe(200);
       expect(mockCheck).toHaveBeenLastCalledWith('edit', expect.objectContaining({ displayName: name }));
     }
-    expect(mockPages.changePage).toHaveBeenLastCalledWith('c', 'p', 'gone', 3, 'Rules', 'Be kind');
+    expect(mockPages.changePage).toHaveBeenLastCalledWith('c', 'p', 'gone', 3, 'Rules', 'Be kind', undefined, []);
     mockRefusal = {};
     said.mockClear(); mockPages.createPage.mockClear(); mockPages.changePage.mockClear();
     for (const r of [await call('post', '/c/pages', PAGE), await call('put', '/c/pages/p', { ...PAGE, version: 1 })]) expect([r.status, r.body.code]).toEqual([422, 'AUTOMOD_BLOCKED']);
@@ -210,5 +210,48 @@ describe('tasks', () => {
     mockPages.createTask.mockResolvedValue({ ok: false, why: 'full' });
     expect((await call('post', '/c/tasks', { title: 'x' })).body.code).toBe('FULL');
     expect(said).not.toHaveBeenCalled();
+  });
+});
+
+describe('Workspace and Knowledge (D10-11-04, D10-11-15, D10-12-06…08)', () => {
+  it('keeps tags made plain and the titles a page links to; refuses tags that cannot be', async () => {
+    mockPages.createPage.mockResolvedValue({ ok: true, value: { id: 'p' } });
+    mockPages.changePage.mockResolvedValue({ ok: true, value: { id: 'p' } });
+    const body = 'See [[Rules]], [[ rules ]] and [[Code of conduct]]. Not [[a|b]] nor [[]].';
+    expect((await call('post', '/c/pages', { title: 'Home', body, tags: ['#Wiki', 'wiki', 'how-to'] })).status).toBe(201);
+    expect(mockPages.createPage).toHaveBeenLastCalledWith(expect.anything(), 'anna', 'Home', body, ['wiki', 'how-to'], ['rules', 'code of conduct']);
+    for (const tags of ['x', [7], ['a b'], ['x'.repeat(33)], Array.from({ length: 11 }, (_, i) => `t${i}`)]) {
+      expect((await call('post', '/c/pages', { title: 'T', body: '', tags })).status).toBe(400);
+    }
+    expect((await call('put', '/c/pages/p', { title: 'Home', body: 'x', tags: [], version: 2 })).status).toBe(200);
+    expect(mockPages.changePage).toHaveBeenLastCalledWith('c', 'p', 'anna', 2, 'Home', 'x', [], []);
+  });
+
+  it('gives the graph, a search and the backlinks only to those who may read the channel', async () => {
+    mockPages.linkMap.mockResolvedValue([{ id: 'a', title: 'Home', tags: [], links: ['rules', 'nowhere'] }, { id: 'b', title: 'Rules', tags: ['wiki'], links: ['home'] }]);
+    const graph = await call('get', '/c/pages/graph');
+    expect(graph.body).toEqual({
+      nodes: [{ id: 'a', title: 'Home', tags: [] }, { id: 'b', title: 'Rules', tags: ['wiki'] }],
+      edges: [{ from: 'a', to: 'b' }, { from: 'b', to: 'a' }], missing: [{ from: 'a', title: 'nowhere' }],
+    });
+    mockPages.search.mockResolvedValue([{ id: 'b', title: 'Rules', snippet: 'kind' }]);
+    expect((await call('get', '/c/pages/search?q=kind&tag=Wiki')).body.pages).toHaveLength(1);
+    expect(mockPages.search).toHaveBeenLastCalledWith(['c'], 'kind', 'wiki', 50);
+    for (const q of [`q=${'x'.repeat(101)}`, 'tag=a%20b', 'q=a&q=b']) expect((await call('get', `/c/pages/search?${q}`)).status).toBe(400);
+    mockPages.findPage.mockResolvedValue({ id: 'b', title: 'Rules' });
+    mockPages.backlinks.mockResolvedValue([{ id: 'a', title: 'Home' }, { id: 'b', title: 'Rules' }]);
+    expect((await call('get', '/c/pages/b/backlinks')).body.pages).toEqual([{ id: 'a', title: 'Home' }]);
+    expect(mockPages.backlinks).toHaveBeenLastCalledWith('c', 'Rules');
+    mockPages.findPage.mockResolvedValue(null);
+    expect((await call('get', '/c/pages/x/backlinks')).status).toBe(404);
+    mockPerms.set('blind', PERMS.SEND_MESSAGES);
+    for (const path of ['/c/pages/graph', '/c/pages/search?q=a', '/c/pages/b/backlinks']) expect((await call('get', path, undefined, 'blind')).status).toBe(403);
+  });
+
+  it('moves a task between the columns of the board, and refuses a column there is not', async () => {
+    mockPages.changeTask.mockResolvedValue({ ok: true, value: { id: 't' } });
+    expect((await call('patch', '/c/tasks/t', { status: 'doing', version: 1 })).status).toBe(200);
+    expect(mockPages.changeTask).toHaveBeenLastCalledWith('c', 't', 1, { status: 'doing' });
+    expect((await call('patch', '/c/tasks/t', { status: 'later', version: 1 })).status).toBe(400);
   });
 });

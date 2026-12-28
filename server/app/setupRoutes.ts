@@ -4,6 +4,8 @@ import { errorHandler, notFoundHandler } from '../middleware/errorHandler';
 import { router as authRouter }             from '../routes/auth';
 import serversRouter                        from '../routes/servers';
 import { labsRouter }                       from '../routes/labs';
+import workspaceRouter                      from '../routes/workspace';
+import notesRouter                          from '../routes/notes';
 import messagesRouter, { messageItemRouter } from '../routes/messages';
 import uploadRouter                         from '../routes/upload';
 import { router as rolesRouter }            from '../routes/roles';
@@ -110,6 +112,8 @@ export function setupRoutes(app: Application): void {
   mountApi('', authRouter);
   mountApi('/servers', serversRouter);
   mountApi('/labs', labsRouter); // D10-24 Bridge Labs
+  mountApi('/servers', workspaceRouter); // D10-11 Workspace across a community
+  mountApi('/notes', notesRouter); // D10-12 a person's own notes
   mountApi('/channels', messagesRouter);
   mountApi('/messages', messageItemRouter);
   mountApi('/upload', uploadRouter);

@@ -16,6 +16,7 @@
       case 'add_role': return t('wf_act_add_role');
       case 'remove_role': return t('wf_act_remove_role');
       case 'react': return t('wf_act_react');
+      case 'add_task': return t('wf_act_add_task', 'Kanala görev ekle');
       default: return t('wf_act_log');
     }
   }
@@ -48,11 +49,13 @@
       {#if step.type === 'action'}
         <div class="fields">
           <select bind:value={step.action} aria-label={t('wf_step_action')}>{#each ACTIONS as a}<option value={a}>{actionName(a)}</option>{/each}</select>
-          {#if step.action === 'send_message'}
+          {#if step.action === 'send_message' || step.action === 'add_task'}
             <select bind:value={step.channelId} aria-label={t('channel')}><option value="">{t('wf_pick_channel')}</option>{#each channels as c (c._id)}<option value={c._id}>#{c.name ?? c._id}</option>{/each}</select>
           {/if}
           {#if step.action === 'send_message' || step.action === 'log'}
             <textarea bind:value={step.text} maxlength="2000" rows="2" aria-label={t('message')} placeholder={t('wf_text_hint')}></textarea>
+          {:else if step.action === 'add_task'}
+            <input bind:value={step.text} maxlength="300" aria-label={t('wf_task_title', 'Görevin adı')} placeholder={t('wf_text_hint')} />
           {:else if step.action === 'add_role' || step.action === 'remove_role'}
             <select bind:value={step.roleId} aria-label={t('roles')}><option value="">{t('wf_pick_role')}</option>{#each roles as r (r._id)}<option value={r._id}>{r.name ?? r._id}</option>{/each}</select>
           {:else if step.action === 'react'}

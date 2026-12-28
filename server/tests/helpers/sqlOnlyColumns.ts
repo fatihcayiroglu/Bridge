@@ -12,6 +12,8 @@ export const DELIBERATELY_UNREACHABLE: Record<string, string> = {
   // P9-D migration 097: the durable fence is written only by lib/pgFencing.ts (raw parameterized SQL).
   resource: '097 job_fences: raw parameterized SQL in lib/pgFencing.ts only; no generic PgCollection writes',
   owner: '097 job_fences: raw parameterized SQL in lib/pgFencing.ts only; no generic PgCollection writes',
+  // Migration 131: personal note versions are written only by their repository (raw parameterized SQL).
+  links: '131 channel_pages/personal_notes: computed from the text by lib/pageLinks.ts, raw parameterized SQL only',
   // Migration 130: Labs switches are signed, and written only by db/repositories/LabsRepository.ts.
   killed: '130 lab_switches/lab_switch_history: signed rows, raw parameterized SQL in db/repositories/LabsRepository.ts only',
   featureId: '130 lab_switch_history: raw parameterized SQL in db/repositories/LabsRepository.ts only',

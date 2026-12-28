@@ -15,7 +15,9 @@
 export const TRIGGERS = ['message.created', 'member.joined', 'reaction.added', 'schedule', 'manual'] as const;
 export type TriggerType = typeof TRIGGERS[number];
 
-export const ACTIONS = ['send_message', 'add_role', 'remove_role', 'react', 'log'] as const;
+export const ACTIONS = ['send_message', 'add_role', 'remove_role', 'react', 'log', 'add_task'] as const;
+/** The longest title of a task a workflow adds (routes/channelPages.ts TASK_MAX). */
+export const TASK_TITLE_MAX = 300;
 export type ActionType = typeof ACTIONS[number];
 
 export const OPERATORS = ['equals', 'not_equals', 'contains', 'starts_with', 'contains_any', 'greater', 'less', 'has_role', 'is_empty'] as const;
@@ -113,11 +115,11 @@ function readSteps(raw: unknown, depth: number, seen: Set<string>, count: { n: n
       case 'action': {
         if (!ACTIONS.includes(s.action as ActionType)) return bad('ACTION_INVALID');
         const step: Step & { type: 'action' } = { id, type: 'action', action: s.action as ActionType };
-        if (s.action === 'send_message' || s.action === 'log') {
-          const text = str(s.text, MAX_TEXT);
+        if (s.action === 'send_message' || s.action === 'log' || s.action === 'add_task') {
+          const text = str(s.text, s.action === 'add_task' ? TASK_TITLE_MAX : MAX_TEXT);
           if (!text || !text.trim()) return bad('TEXT_INVALID');
           step.text = text;
-          if (s.action === 'send_message') {
+          if (s.action === 'send_message' || s.action === 'add_task') {
             const channelId = str(s.channelId, 64);
             if (!channelId || !/^[\w-]+$/.test(channelId)) return bad('CHANNEL_INVALID');
             step.channelId = channelId;

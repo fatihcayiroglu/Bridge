@@ -19,7 +19,8 @@ import { v4 as uuidv4 } from 'uuid';
 import type { Server as SocketServer } from 'socket.io';
 import logger from '../logger';
 import { cache } from '../redisAdapter';
-import { Channels, Members, Messages, Roles, Servers, Users } from '../../db/repositories';
+import { ChannelPages, Channels, Members, Messages, Roles, Servers, Users } from '../../db/repositories';
+import { getChannelKeyPackage } from '../channelE2EE';
 import { Automations, type Run, type Workflow } from '../../db/repositories/AutomationRepository';
 import { hasPermission, PERMS, resolvePermissions, canActOn, canManageRole } from '../permissions';
 import { invalidatePerms } from '../permCache';
@@ -28,7 +29,7 @@ import { publishPersistedMessage } from '../channelActivity';
 import { invalidateChannelMessages } from '../messageCache';
 import { checkMessageContent } from '../messageContentPolicy';
 import { normalizeMessageText } from '../storedText';
-import { compile, nextScheduled, run, startState, type Context, type Effects, type Outcome, type TriggerType } from './engine';
+import { TASK_TITLE_MAX, compile, nextScheduled, run, startState, type Context, type Effects, type Outcome, type TriggerType } from './engine';
 
 export const RUNS_PER_HOUR = 120;
 export const STARTS_PER_MINUTE = 20;
@@ -92,6 +93,31 @@ export function effectsFor(workflow: Workflow, target: { memberId: string | null
         });
         await publishPersistedMessage(io, msg);
         return { ok: true, detail: 'send_message' };
+      }
+      case 'add_task': {
+        // D10-11-16: a task in a channel, as if the maker had written it there now.
+        const channelId = step.channelId!;
+        const channel = await Channels.findByIdAndServer(channelId, serverId) as { type?: string } | null;
+        if (!channel || !['text', 'announcement'].includes(String(channel.type || 'text'))) return { ok: false, code: 'CHANNEL_NOT_FOUND' };
+        const perms = await resolvePermissions(author, serverId, channelId);
+        if (!hasPermission(perms, PERMS.VIEW_CHANNELS) || !hasPermission(perms, PERMS.READ_HISTORY) || !hasPermission(perms, PERMS.SEND_MESSAGES)) {
+          return { ok: false, code: 'NO_PERMISSION' };
+        }
+        if (await getChannelKeyPackage(channelId)) return { ok: false, code: 'CHANNEL_ENCRYPTED' };
+        const title = normalizeMessageText((text ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim()).slice(0, TASK_TITLE_MAX);
+        if (!title) return { ok: false, code: 'TEXT_EMPTY' };
+        if (await cache.increment(`automation:task:${serverId}:${channelId}`, 60) > SENDS_PER_MINUTE) return { ok: false, code: 'SPAM_LIMIT' };
+        const member = await Members.findOne(author, serverId);
+        const user = await Users.findById(author);
+        const refusal = await checkMessageContent({
+          userId: author, serverId, channelId, content: title, senderPerms: perms,
+          memberRoles: (member as { roles?: unknown } | null)?.roles, displayName: user?.displayName || user?.username || workflow.name,
+        }, io);
+        if (refusal) return { ok: false, code: 'CONTENT_REFUSED' };
+        const made = await ChannelPages.createTask({ serverId, channelId }, author, { title, assigneeId: null, dueAt: null });
+        if (!made.ok) return { ok: false, code: made.why === 'full' ? 'TASKS_FULL' : 'TASK_FAILED' };
+        io?.to(`channel:${channelId}`).emit('channel:pages', { channelId, kind: 'task', id: made.value.id });
+        return { ok: true, detail: 'add_task' };
       }
       case 'add_role':
       case 'remove_role': {

@@ -169,10 +169,13 @@ const EXPORT_SOURCES: Array<{ key: string; table: string; column: string; column
               'reasonCode', 'answer'] },
   // Of the pages of channels what the person wrote last: the words that are there now, and earlier versions.
   { key: 'channelPages',       table: 'channel_pages',      column: 'updatedBy',
-    columns: ['_id', 'serverId', 'channelId', 'title', 'body', 'version', 'updatedAt'] },
+    columns: ['_id', 'serverId', 'channelId', 'title', 'body', 'tags', 'version', 'updatedAt'] },
   { key: 'channelPageVersions', table: 'channel_page_versions', column: 'savedBy' },
   { key: 'channelTasks',       table: 'channel_tasks',      column: 'createdBy',
-    columns: ['_id', 'serverId', 'channelId', 'title', 'done', 'dueAt', 'createdAt', 'updatedAt'] },
+    columns: ['_id', 'serverId', 'channelId', 'title', 'done', 'status', 'dueAt', 'createdAt', 'updatedAt'] },
+  // Migration 131: the person's own notes, whole.
+  { key: 'personalNotes',      table: 'personal_notes',     column: 'ownerId',
+    columns: ['_id', 'title', 'body', 'tags', 'version', 'createdAt', 'updatedAt'] },
   { key: 'gameResults',        table: 'game_result_players', column: 'userId' },
   { key: 'gameTournaments',    table: 'game_tournament_players', column: 'userId' },
   { key: 'gameTournamentWins', table: 'game_tournament_wins', column: 'winnerId' },

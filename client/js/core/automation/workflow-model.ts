@@ -2,7 +2,7 @@
 // Nothing here talks to the server; WorkflowsPanel.svelte does. What the editor makes is checked again there.
 
 export type TriggerType = 'message.created' | 'member.joined' | 'reaction.added' | 'schedule' | 'manual';
-export type ActionType = 'send_message' | 'add_role' | 'remove_role' | 'react' | 'log';
+export type ActionType = 'send_message' | 'add_role' | 'remove_role' | 'react' | 'log' | 'add_task';
 export type Operator = 'equals' | 'not_equals' | 'contains' | 'starts_with' | 'contains_any' | 'greater' | 'less' | 'has_role' | 'is_empty';
 
 export interface Trigger { type: TriggerType; channelIds?: string[]; emoji?: string; everyMinutes?: number; dailyAt?: string }
@@ -22,7 +22,7 @@ export interface LogEntry { stepId: string; kind: string; ok: boolean; detail: s
 export interface RunView { id: string; status: string; code: string | null; log: LogEntry[]; test: boolean; startedAt?: number; resumeAt: number | null }
 
 export const TRIGGERS: TriggerType[] = ['message.created', 'member.joined', 'reaction.added', 'schedule', 'manual'];
-export const ACTIONS: ActionType[] = ['send_message', 'add_role', 'remove_role', 'react', 'log'];
+export const ACTIONS: ActionType[] = ['send_message', 'add_task', 'add_role', 'remove_role', 'react', 'log'];
 export const OPERATORS: Operator[] = ['contains', 'contains_any', 'starts_with', 'equals', 'not_equals', 'greater', 'less', 'has_role', 'is_empty'];
 /** What a text may use; the server fills in nothing else. */
 export const FIELDS = ['message.content', 'member.name', 'member.id', 'channel.id', 'reaction.emoji', 'server.name', 'now'];
