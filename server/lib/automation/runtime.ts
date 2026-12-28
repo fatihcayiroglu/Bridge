@@ -87,7 +87,7 @@ export function effectsFor(workflow: Workflow, target: { memberId: string | null
         if (refusal) return { ok: false, code: 'CONTENT_REFUSED' };
         const msg = await Messages.create({
           _id: uuidv4(), channelId, serverId, userId: 'system', username: 'automation', displayName: workflow.name.slice(0, 80),
-          avatarColor: '#5865f2', avatarUrl: null, content, type: 'system', reactions: {}, createdAt: Date.now(),
+          avatarColor: '#2d9cdb', avatarUrl: null, content, type: 'system', reactions: {}, createdAt: Date.now(),
         });
         await publishPersistedMessage(io, msg);
         return { ok: true, detail: 'send_message' };

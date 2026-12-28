@@ -49,8 +49,12 @@ The whole server suite in one process runs out of memory with 8 GB: `npx jest --
   for itself. Keeping spaces the same on every device is opt-in: `users."savedSpaces"` (migration 128,
   `routes/accountSpaces.ts`, `/api/account/spaces`, socket `account:spaces`), merged per space by time with
   removals kept. Open: drag-and-drop, resizing and snapping of a layout exist only in the desktop prototype.
-- Size: the build is about 3,611 KB of the owner's 3,800 KB; most of what each module adds is its texts in ten
-  languages.
+- Size: most of what a module adds is its texts in ten languages. The Turkish table no longer ships a text that
+  every call already writes out as its fallback (`givenByCalls` in `scripts/i18n-short-keys.js`, used only for
+  `tr.ts` by `scripts/i18n-compact.js`): `t()` gives that same text, so nothing a Turkish reader sees changes; the
+  other nine tables stay whole. 53 KB less; the build is about 3,560 KB of the owner's 3,800 KB.
+- The workflow runtime's system messages used a colour that `release-integrity` forbids; they now use Bridge's own.
+- The Android emulator job failed once on 6f15948 (FontsProvider still connected) and passed on rerun unchanged.
 
 ## Batch of 2026-12-28 (cloud): the bundle budget kept at 3,500 KB (owner)
 

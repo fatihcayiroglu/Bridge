@@ -544,6 +544,40 @@ test('short names of translation keys: only for a key that is always written out
   assert.equal(new Set(real.map((key) => all.get(key) ?? key)).size, real.length);
 });
 
+test('Turkish texts that every call writes out are not shipped twice, and nothing a Turkish reader sees changes', () => {
+  const { givenByCalls } = require('./i18n-short-keys.js');
+  const text = [
+    "t('k1', 'Bir'); t('k1','Bir', {x:1});",
+    "t('k2', 'İki'); t('k2');",
+    't(\'k3\', "Üç \\"tırnak\\"");',
+    "t('k4', 'Dört\\'ü');",
+    "t('k5', 'Beş', x);",
+    "t('k6', `Altı`);",
+    "t('k7', 'Ye' + 'di');",
+    "t('k8', 'Sekiz\\u0131');",
+    "t('k9', 'Başka');",
+    "t('k10', 'On'); const list = ['k10'];",
+  ].join('\n');
+  const table = { k1: 'Bir', k2: 'İki', k3: 'Üç "tırnak"', k4: "Dört'ü", k5: 'Beş', k6: 'Altı', k7: 'Yedi', k8: 'Sekizı', k9: 'Dokuz', k10: 'On' };
+  // Kept: a call without text (k2), a template or joined text (k6, k7), an escape not read (k8), another text (k9),
+  // a key also named elsewhere (k10).
+  assert.deepEqual([...givenByCalls(Object.keys(table), [{ name: 'a.ts', text }], table)].sort(), ['k1', 'k3', 'k4', 'k5']);
+  // The real client: what is left out is exactly what t() would give from the call, so the result is the same text.
+  const c = require('./i18n-compact.js');
+  const dir = path.join(__dirname, '..', 'client', 'js', 'core', 'i18n');
+  const keys = c.canonicalKeys(dir);
+  const tr = c.readTable(path.join(dir, 'tr.ts'));
+  const { sourcesOf } = require('./i18n-short-keys.js');
+  const sources = sourcesOf(path.join(__dirname, '..', 'client')).map((file) => ({ name: file, text: fs.readFileSync(file, 'utf8') }));
+  const omit = givenByCalls(keys, sources, tr);
+  assert.ok(omit.size > 500, `only ${omit.size}`);
+  const body = c.compactLocaleModule(tr, keys, omit).replace(/^import[^\n]*\n/, '').replace('export default translations;', 'return translations;');
+  const shipped = new Function('I18N_KEYS', body)(keys);
+  for (const key of Object.keys(tr)) assert.equal(shipped[key] ?? (omit.has(key) ? tr[key] : undefined), tr[key], key);
+  // Only Turkish is left out; the other languages keep their whole tables.
+  assert.match(fs.readFileSync(path.join(__dirname, 'i18n-compact.js'), 'utf8'), /\/\[\\\\\/\]tr\\\.ts\$\/\.test\(file\) \? givenByCalls/);
+});
+
 test('i18n compaction negative controls: a non-string value or code outside the table is refused', () => {
   const c = require('./i18n-compact.js');
   const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'i18n-compact-'));

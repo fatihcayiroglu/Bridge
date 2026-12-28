@@ -37,8 +37,8 @@ function pieces(source) {
   return { before, after };
 }
 
-/** key -> short name, for the keys that may have one. `sources`: [{ name, text }]. */
-function shortKeys(keys, sources) {
+/** The keys that are only ever the written-out first argument of `t(` (and not put together). `sources`: [{ name, text }]. */
+function calledOnly(keys, sources) {
   const known = new Set(keys);
   const all = new Map();
   const called = new Map();
@@ -53,13 +53,62 @@ function shortKeys(keys, sources) {
     for (const word of found.after) after.add(word);
   }
   const composed = (key) => [...before].some((b) => key.startsWith(b)) || [...after].some((a) => key.includes(a));
+  return new Set(keys.filter((key) => called.get(key) && called.get(key) === all.get(key) && !composed(key)));
+}
+
+/** key -> short name, for the keys that may have one. `sources`: [{ name, text }]. */
+function shortKeys(keys, sources) {
+  const known = new Set(keys);
+  const only = calledOnly(keys, sources);
   const out = new Map();
   let n = 0;
   for (const key of keys) {
-    if (!called.get(key) || called.get(key) !== all.get(key) || composed(key)) continue;
+    if (!only.has(key)) continue;
     let short = `$${(n++).toString(36)}`;
     while (known.has(short)) short = `$${(n++).toString(36)}`;
     if (short.length < key.length) out.set(key, short);
+  }
+  return out;
+}
+
+/** `t('key', 'text'` with its written-out second argument; a call with anything else there has none. */
+const CALL_WITH_TEXT = /(?<![\w$.])(?:t|rawT)\(\s*(['"`])([A-Za-z0-9_]+)\1\s*(?:,\s*(?:'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)")\s*(?=[,)]))?/g;
+const ESCAPES = { n: '\n', t: '\t', r: '\r', '\\': '\\', "'": "'", '"': '"', '`': '`' };
+
+/** The text of a quoted literal, or null when it has an escape this does not read (then the key is kept). */
+function literal(body) {
+  let bad = false;
+  const text = body.replace(/\\(.)/g, (_, c) => {
+    if (Object.prototype.hasOwnProperty.call(ESCAPES, c)) return ESCAPES[c];
+    bad = true;
+    return '';
+  });
+  return bad ? null : text;
+}
+
+/**
+ * The keys of `table` (the Turkish one) that the build need not ship: each is only ever the written-out first argument
+ * of `t(`, and every such call carries, written out, exactly the text of the table. `t()` gives that text when the
+ * table lacks the key, so for a person reading Turkish nothing changes; the other languages keep their tables whole.
+ */
+function givenByCalls(keys, sources, table) {
+  const only = calledOnly(keys, sources);
+  const texts = new Map();
+  for (const { name, text } of sources) {
+    if (RUNE_MODULE.test(name) || name.endsWith('.html')) continue;
+    for (const m of text.matchAll(CALL_WITH_TEXT)) {
+      const key = m[2];
+      if (!only.has(key)) continue;
+      const body = m[3] ?? m[4];
+      const list = texts.get(key) ?? [];
+      list.push(body === undefined ? null : literal(body));
+      texts.set(key, list);
+    }
+  }
+  const out = new Set();
+  for (const key of only) {
+    const list = texts.get(key) ?? [];
+    if (Object.prototype.hasOwnProperty.call(table, key) && list.length && list.every((said) => said === table[key])) out.add(key);
   }
   return out;
 }
@@ -69,4 +118,4 @@ function shorten(source, short) {
   return source.replace(CALL, (whole, call, quote, key) => (short.has(key) ? call + quote + short.get(key) + quote : whole));
 }
 
-module.exports = { shortKeys, shorten, sourcesOf, pieces };
+module.exports = { shortKeys, shorten, sourcesOf, pieces, calledOnly, givenByCalls };
