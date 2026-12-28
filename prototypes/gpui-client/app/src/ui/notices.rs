@@ -275,6 +275,71 @@ impl ClientView {
         })
     }
 
+    /// Quiet hours of this computer (D10-23-02): no notice and no sound from one hour until another.
+    pub(super) fn quiet_hours(&self, cx: &Context<Self>) -> gpui::Div {
+        let quiet = self.state.alerts.quiet;
+        let label = i18n::t(Msg::QuietHours);
+        let press = Press::new("quiet-hours", label).on(quiet.is_some());
+        let tick = self.press(kit::tick(label, quiet.is_some()), press, cx, |v, _, cx| {
+            v.state.toggle_quiet_hours();
+            cx.notify();
+        });
+        let mut part = div().flex().flex_col().gap_1().child(tick);
+        if let Some((from, to)) = quiet {
+            let step = |key: &'static str, words: &'static str, first: bool, later: bool| {
+                let press = Press::new(key, words);
+                self.press(
+                    kit::button(if later { "+" } else { "−" }, kit::Look::Soft),
+                    press,
+                    cx,
+                    move |v, _, cx| {
+                        v.state.shift_quiet_hours(first, later);
+                        cx.notify();
+                    },
+                )
+            };
+            let hour = |h: u8| format!("{h:02}:00");
+            let row = div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(i18n::t(Msg::QuietFrom))
+                .child(step(
+                    "quiet-from-earlier",
+                    i18n::t(Msg::QuietFromEarlier),
+                    true,
+                    false,
+                ))
+                .child(hour(from))
+                .child(step(
+                    "quiet-from-later",
+                    i18n::t(Msg::QuietFromLater),
+                    true,
+                    true,
+                ))
+                .child(i18n::t(Msg::QuietTo))
+                .child(step(
+                    "quiet-to-earlier",
+                    i18n::t(Msg::QuietToEarlier),
+                    false,
+                    false,
+                ))
+                .child(hour(to))
+                .child(step(
+                    "quiet-to-later",
+                    i18n::t(Msg::QuietToLater),
+                    false,
+                    true,
+                ));
+            let note = i18n::tf(
+                Msg::QuietHoursNote,
+                &[("from", &hour(from)), ("to", &hour(to))],
+            );
+            part = part.child(row).child(kit::quiet(note));
+        }
+        part
+    }
+
     pub(super) fn notification_prefs_panel(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let notices = self.state.notifications.as_ref()?;
         let t = i18n::t;
@@ -285,7 +350,7 @@ impl ClientView {
                 .then(|| line(t(Msg::Loading), theme::MUTED)),
         };
         let panel = page("notification-prefs-panel")
-            .child(card().child(system))
+            .child(card().child(system).child(self.quiet_hours(cx)))
             .child(self.cues_card(cx))
             .children(state);
         let Some(prefs) = &notices.prefs else {

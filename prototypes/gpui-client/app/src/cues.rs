@@ -292,7 +292,8 @@ impl AppState {
 
     /// The sounds to play now. `front`: the window is in front and not hidden in the tray.
     pub fn take_cues(&mut self, now: Instant, front: bool) -> Vec<Command> {
-        let quiet = self.own_presence() == "dnd";
+        let quiet =
+            self.own_presence() == "dnd" || self.alerts.quiet_at(crate::alerts::local_hour());
         let mut cmds = vec![];
         let waiting = std::mem::take(&mut self.cues.waiting);
         for (kind, about, words) in waiting {
