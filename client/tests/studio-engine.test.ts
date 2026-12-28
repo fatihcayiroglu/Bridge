@@ -262,6 +262,42 @@ describe('the recorder', () => {
     expect(await trimTake(take, 0, 1000, { doc, Recorder: null })).toBeNull();
   });
 
+  it('trims a voice take as sound, through mozCaptureStream, ends at the end of the take, and cannot trim with no capture', async () => {
+    const take: Take = { id: 'v', part: 'voice', blob: new Blob(['x']), mimeType: 'audio/webm', startedAt: 0, durationMs: 4000 };
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:take');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const make = (capture: 'moz' | 'none') => {
+      const doc = document.implementation.createHTMLDocument('t');
+      const real = doc.createElement.bind(doc);
+      vi.spyOn(doc, 'createElement').mockImplementation(((tag: string) => {
+        const el = real(tag) as HTMLVideoElement & Record<string, unknown>;
+        if (tag === 'video') {
+          let time = 0;
+          Object.defineProperty(el, 'currentTime', { configurable: true, get: () => time, set: (v: number) => { time = v; queueMicrotask(() => el.onseeked?.(new Event('seeked'))); } });
+          Object.defineProperty(el, 'ended', { configurable: true, get: () => true });
+          if (capture === 'moz') el.mozCaptureStream = () => ({ getTracks: () => [{ stop: vi.fn() }] });
+          el.play = async () => { setTimeout(() => el.onended?.(new Event('ended')), 0); };
+          el.pause = () => undefined;
+          queueMicrotask(() => el.onloadedmetadata?.(new Event('loadedmetadata')));
+        }
+        return el;
+      }) as typeof doc.createElement);
+      return doc;
+    };
+    const copy = await trimTake(take, 1000, 4000, { doc: make('moz'), Recorder: FakeRecorder as never });
+    expect(copy).toMatchObject({ part: 'voice' });
+    expect(FakeRecorder.made.at(-1)!.mimeType).toBe('audio/webm;codecs=opus');
+    expect(await trimTake(take, 1000, 4000, { doc: make('none'), Recorder: FakeRecorder as never })).toBeNull();
+  });
+
+  it('a recorder that never started still finishes its take, and one with no type names the kind of the part', async () => {
+    class Plain extends FakeRecorder { static isTypeSupported = () => false; start() { /* never starts */ } }
+    const program = { getAudioTracks: () => [], getVideoTracks: () => [{}], getTracks: () => [] } as unknown as MediaStream;
+    const session = startRecording(program, null, { Recorder: Plain as never, now: () => 0 })!;
+    const takes = await session.stop();
+    expect(takes.map((x) => x.mimeType)).toEqual(['video/webm']);
+  });
+
   it('gives up on a take it cannot read', async () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:bad');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);

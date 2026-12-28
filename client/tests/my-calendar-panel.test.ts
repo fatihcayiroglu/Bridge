@@ -8,11 +8,13 @@ import { BridgeRegistry } from '../js/core/bridge-registry.ts';
 
 let asked: string[];
 let reply: (url: string) => { status: number; body: unknown; text?: string };
+let gate: Promise<void> | null = null;
 vi.mock('../js/core/globals.ts', () => ({ getAPI: () => 'https://bridge.test' }));
 vi.mock('../js/core/api-fetch.ts', () => ({
   apiFetch: async (url: string) => {
     asked.push(url.replace('https://bridge.test/api', ''));
     const r = reply(url);
+    if (gate) await gate;
     if (r.status === 0) throw new Error('offline');
     return { ok: r.status < 300, status: r.status, json: async () => r.body, text: async () => r.text ?? '' } as Response;
   },
@@ -29,7 +31,7 @@ const EVENTS = [
 
 describe('MyCalendarPanel', () => {
   beforeAll(async () => { await localeReady; await setLocale('en'); }, 60_000);
-  beforeEach(() => { asked = []; reply = () => ({ status: 200, body: { events: EVENTS.slice(0, 2), max: 300 } }); });
+  beforeEach(() => { gate = null; asked = []; reply = () => ({ status: 200, body: { events: EVENTS.slice(0, 2), max: 300 } }); });
   afterEach(() => cleanup());
 
   const openIt = async () => {
@@ -93,6 +95,29 @@ describe('MyCalendarPanel', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Download .ics' }));
     expect((await screen.findByRole('alert')).textContent).toBe('The calendar file could not be downloaded.');
     click.mockRestore();
+  });
+
+  it('only the newest read is shown when one changes what to show quickly, and a daily event says so', async () => {
+    reply = () => ({ status: 200, body: { events: [EVENTS[1]] } });
+    await openIt();
+    await screen.findByText('Blitz night');
+    // A slow read of every event, then at once a read of one's own: the slow answer, when it comes, shows nothing.
+    let release!: () => void;
+    gate = new Promise<void>((r) => { release = r; });
+    reply = () => ({ status: 200, body: { events: [EVENTS[2]] } });
+    await fireEvent.click(screen.getByLabelText('All events of my communities'));
+    const daily = { ...EVENTS[0]!, id: 'd', title: 'Standup', repeats: 'daily' };
+    reply = () => ({ status: 200, body: { events: [daily] } });
+    await fireEvent.click(screen.getByLabelText("What I'm going to"));
+    gate = null;
+    release();
+    expect(await screen.findByText(/Repeats every day/)).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText('Swap')).toBeNull();
+    // An answer that is not a list shows no events.
+    reply = () => ({ status: 200, body: { events: 'not a list' } });
+    await fireEvent.click(screen.getByLabelText('All events of my communities'));
+    expect(await screen.findByText('Your communities have no events in this time.')).toBeTruthy();
   });
 
   it('closes with its button and with Escape', async () => {

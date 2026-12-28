@@ -66,4 +66,18 @@ describe('page cache', () => {
     expect(await readPageList('me', 'c2')).toBeNull();
     expect(await readPageList('me', 'c3')).not.toBeNull();
   });
+
+  it('keeps and reads nothing without a person or a channel, and keeps tags and who wrote a page only as they are', async () => {
+    await keepPageList('', 's', 'c1', [head('a')], 1);
+    await keepPage('me', 's', '', page('a'), 1);
+    expect(await readPageList('', 'c1')).toBeNull();
+    expect(await readCachedPage('', 'c1', 'a')).toBeNull();
+    await dropChannelPages('', 'c1');
+    await dropPageCacheOutside('', 's', []);
+    expect(await readPageList('me', 'c1')).toBeNull();
+    await keepPageList('me', 's', 'c1', [{ id: 'x', title: 'X', version: 1, updatedAt: 5 }], 10);
+    await keepPage('me', 's', 'c1', { id: 'x', title: 'X', version: 1, updatedAt: 5, body: 'b', createdBy: 7 as unknown as string }, 20);
+    expect(await readCachedPage('me', 'c1', 'x')).toEqual({ page: { id: 'x', title: 'X', version: 1, updatedAt: 5, body: 'b', createdBy: null }, at: 20 });
+    expect((await readPageList('me', 'c1'))!.list[0]).not.toHaveProperty('tags');
+  });
 });
