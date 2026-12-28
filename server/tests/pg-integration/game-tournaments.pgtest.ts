@@ -35,7 +35,8 @@ RUN('tournaments', () => {
   };
   const call = (who: string, method: 'get' | 'post' | 'delete', path = '', body: object = {}) => request(app)[method](`/servers/${S}/tournaments${path}`).set('x-as', P + who).send(body);
   const make = async (body: object = {}) => (await call('owner', 'post', '', { name: 'Cup', game: 'mini-golf', places: 4, ...body }).expect(201)).body as Tournament;
-  const seen = async (id: string) => ((await call('anna', 'get').expect(200)).body.tournaments as Tournament[]).find((t) => t.id === id) as Tournament;
+  // Read as the owner, who stays in the community whatever happens to the players (a player may be deleted below).
+  const seen = async (id: string) => ((await call('owner', 'get').expect(200)).body.tournaments as Tournament[]).find((t) => t.id === id) as Tournament;
   const begun = async (...who: string[]) => {
     const { id } = await make();
     for (const w of who) await call(w, 'post', `/${id}/players`).expect(200);

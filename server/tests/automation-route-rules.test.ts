@@ -100,6 +100,11 @@ describe('what a workflow names', () => {
   });
 
   it('imports a document of a workflow, checked like a new one', async () => {
+    // Who may is asked first: someone who may not manage workflows learns nothing about what they sent.
+    for (const doc of [{ format: 'other' }, { format: FORMAT, name: 'W', definition: manual }]) {
+      expect((await request(app).post(`${B}/import`).set('x-user', 'ada').send(doc)).status).toBe(403);
+    }
+    expect(mockAuto.create).not.toHaveBeenCalled();
     expect((await request(app).post(`${B}/import`).send({ format: 'other' })).body.error).toBe('FORMAT_INVALID');
     expect((await request(app).post(`${B}/import`)).body.error).toBe('FORMAT_INVALID');
     mockAuto.create.mockResolvedValue(W({ name: 'Imported' }));
