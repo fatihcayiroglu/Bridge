@@ -126,15 +126,17 @@ describe('hearing of incidents', () => {
     expect(calls).toEqual(['GET /api/status/subscription', 'PUT /api/status/subscription', 'DELETE /api/status/subscription']);
     await expect(readIncidentSubscription(async () => json({}, 500))).rejects.toThrow('HTTP 500');
 
+    // The whole suite with coverage runs these files side by side: an answer can take longer than vi.waitFor's 1 s.
+    const WAIT = { timeout: 10_000 };
     BridgeRegistry.register('apiFetch', api as unknown as AnyFn);
     const { getByTestId } = render(IncidentSubscription);
     const toggle = getByTestId('incident-sub-toggle');
-    await vi.waitFor(() => expect((toggle as HTMLButtonElement).disabled).toBe(false));
+    await vi.waitFor(() => expect((toggle as HTMLButtonElement).disabled).toBe(false), WAIT);
     await fireEvent.click(toggle);
-    await vi.waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'));
+    await vi.waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'), WAIT);
     api.mockImplementationOnce(async () => json({}, 500));
     await fireEvent.click(toggle);
-    await vi.waitFor(() => expect(document.querySelector('[role="alert"]')?.textContent).toMatch(/could not be read or saved/));
+    await vi.waitFor(() => expect(document.querySelector('[role="alert"]')?.textContent).toMatch(/could not be read or saved/), WAIT);
     expect(toggle.getAttribute('aria-checked')).toBe('true');
   });
 
