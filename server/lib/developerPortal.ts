@@ -148,7 +148,7 @@ a conflict with the state, <code>503</code> a part that is not available right n
 
 <h2 id="bots">Bots</h2>
 <p>The <code>bridge-bot-sdk</code> package (in the repository's <code>bot-sdk/</code>) connects, receives events and answers commands:</p>
-<pre><code>const { BridgeBot } = require('bridge-bot-sdk');
+<pre><code>const { BridgeBot } = require(&#39;bridge-bot-sdk&#39;);
 const bot = new BridgeBot({ token: process.env.BRIDGE_BOT_TOKEN, serverUrl: '${b}' });
 bot.command('ping', { description: 'Answers pong', handler: async (ctx) =&gt; ctx.reply('pong') });
 await bot.connect();</code></pre>

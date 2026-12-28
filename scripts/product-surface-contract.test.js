@@ -2202,7 +2202,11 @@ test('P3 screen-share system audio is opt-in, separately owned and never claimed
   assert.match(p2p, /startScreenShare\(quality: ScreenQuality = '1080p60', includeAudio = false\)/,
     'P2P system audio must remain explicit opt-in');
   const screenStart = rtcMethodBody(p2p, 'startScreenShare');
-  assert.match(screenStart, /captured = await navigator\.mediaDevices\.getDisplayMedia\(/);
+  // D10-18-02: the share asks through core/media/screen-source.ts, which hands the same constraints to getDisplayMedia
+  // unless Bridge Studio offered its program for this one share.
+  assert.match(screenStart, /captured = await acquireScreen\(/);
+  const screenSource = read('client/js/core/media/screen-source.ts');
+  assert.match(screenSource, /return navigator\.mediaDevices\.getDisplayMedia\(constraints\)/);
   assert.match(screenStart, /this\.screenStream = captured[\s\S]*this\._screenAudioTrack = includeAudio \? \(captured\.getAudioTracks\(\)\[0\] \?\? null\) : null/,
     'P2P must own the actually captured display audio track');
   assert.match(screenStart, /this\.screenAudioActive = Boolean\(this\._screenAudioTrack\)/);
