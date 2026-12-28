@@ -290,6 +290,24 @@ fn draw_activity_event(
     })
 }
 
+/// The `queue` of a `wt:*` payload; items that are not whole are left out.
+fn watch_queue(payload: &serde_json::Value) -> Option<Vec<crate::state::WatchQueued>> {
+    let items = payload.get("queue")?.as_array()?;
+    Some(
+        items
+            .iter()
+            .filter_map(|q| {
+                Some(crate::state::WatchQueued {
+                    id: json_str(q, "id")?.to_string(),
+                    video_id: json_str(q, "videoId")?.to_string(),
+                    added_by: json_str(q, "addedBy")?.to_string(),
+                    added_by_name: json_str(q, "addedByName").unwrap_or_default().to_string(),
+                })
+            })
+            .collect(),
+    )
+}
+
 /// Translate one `wt:*` Watch Together payload.
 fn watch_event(event: &str, payload: &serde_json::Value) -> Option<crate::state::WatchEvent> {
     use crate::state::WatchEvent as E;
@@ -317,10 +335,29 @@ fn watch_event(event: &str, payload: &serde_json::Value) -> Option<crate::state:
                         .collect()
                 })
                 .unwrap_or_default(),
+            names: payload
+                .get("participants")
+                .and_then(|v| v.as_array())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|p| {
+                            let id = p.get("userId")?.as_str()?;
+                            let name = p.get("displayName")?.as_str()?;
+                            Some((id.to_string(), name.to_string()))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
             host_user_id: json_str(payload, "hostUserId").map(str::to_string),
+            queue: watch_queue(payload).unwrap_or_default(),
         },
         "wt:load" => E::Load {
             video_id: json_str(payload, "videoId")?.to_string(),
+            revision: json_u64(payload, "revision")?,
+            queue: watch_queue(payload),
+        },
+        "wt:queue" => E::Queue {
+            queue: watch_queue(payload)?,
             revision: json_u64(payload, "revision")?,
         },
         "wt:play" => E::Play {
@@ -340,6 +377,7 @@ fn watch_event(event: &str, payload: &serde_json::Value) -> Option<crate::state:
         },
         "wt:participant-joined" => E::ParticipantJoined {
             user_id: json_str(payload, "userId")?.to_string(),
+            display_name: json_str(payload, "displayName").map(str::to_string),
         },
         "wt:participant-left" => E::ParticipantLeft {
             user_id: json_str(payload, "userId")?.to_string(),
@@ -1925,6 +1963,71 @@ async fn session(
                     )
                     .await;
             }
+            Command::WatchQueueAdd {
+                channel_id,
+                video_id,
+            } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                let _ = rt
+                    .emit(
+                        "wt:queue-add",
+                        serde_json::json!({ "channelId": channel_id, "videoId": video_id }),
+                    )
+                    .await;
+            }
+            Command::WatchQueueRemove {
+                channel_id,
+                item_id,
+            } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                let _ = rt
+                    .emit(
+                        "wt:queue-remove",
+                        serde_json::json!({ "channelId": channel_id, "itemId": item_id }),
+                    )
+                    .await;
+            }
+            Command::WatchQueueMove {
+                channel_id,
+                item_id,
+                to_index,
+            } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                let _ = rt
+                    .emit(
+                        "wt:queue-move",
+                        serde_json::json!({ "channelId": channel_id, "itemId": item_id, "toIndex": to_index }),
+                    )
+                    .await;
+            }
+            Command::WatchNext { channel_id } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                let _ = rt
+                    .emit("wt:next", serde_json::json!({ "channelId": channel_id }))
+                    .await;
+            }
+            Command::WatchHandover {
+                channel_id,
+                to_user_id,
+            } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                let _ = rt
+                    .emit(
+                        "wt:handover",
+                        serde_json::json!({ "channelId": channel_id, "toUserId": to_user_id }),
+                    )
+                    .await;
+            }
             Command::WatchSyncRequest { channel_id } => {
                 if admitted_voice(&voice_control, &channel_id).is_none() {
                     continue;
@@ -2382,7 +2485,12 @@ async fn exec(api: &Api, rt: &Realtime, token: &str, cmd: Command) -> Option<Net
             | Command::WatchPlay { .. }
             | Command::WatchPause { .. }
             | Command::WatchSeek { .. }
-            | Command::WatchSyncRequest { .. } => {
+            | Command::WatchSyncRequest { .. }
+            | Command::WatchQueueAdd { .. }
+            | Command::WatchQueueRemove { .. }
+            | Command::WatchQueueMove { .. }
+            | Command::WatchNext { .. }
+            | Command::WatchHandover { .. } => {
                 unreachable!("handled by the caller")
             }
         }))
@@ -5196,6 +5304,7 @@ mod tests {
     use super::{
         ApiError, CONNECT_ATTEMPTS, ChessPromotion, Duration, chess_move_payload,
         chess_session_scope, connect_pause, err_text, patiently, save_path, sign_in_error,
+        watch_event,
     };
     use crate::i18n::{Msg, tf};
 
@@ -5222,6 +5331,63 @@ mod tests {
         for told in [r#"{"retryAfter":60}"#, "{}"] {
             assert!(patiently(busy(told, 99)).await.is_err());
             assert_eq!(asked.replace(0), 1);
+        }
+    }
+
+    #[test]
+    fn watch_queue_and_names_are_read_from_the_wire() {
+        use crate::state::WatchEvent as E;
+        let item = serde_json::json!({ "id": "q1", "videoId": "dQw4w9WgXcQ", "addedBy": "u2", "addedByName": "Ben" });
+        let broken = serde_json::json!({ "id": "q2" });
+        match watch_event(
+            "wt:queue",
+            &serde_json::json!({ "queue": [item, broken], "revision": 7 }),
+        ) {
+            Some(E::Queue { queue, revision }) => {
+                assert_eq!(revision, 7);
+                assert_eq!(queue.len(), 1, "an item that is not whole is left out");
+                assert_eq!(
+                    (queue[0].video_id.as_str(), queue[0].added_by_name.as_str()),
+                    ("dQw4w9WgXcQ", "Ben")
+                );
+            }
+            other => panic!("{other:?}"),
+        }
+        assert!(watch_event("wt:queue", &serde_json::json!({ "revision": 1 })).is_none());
+        match watch_event(
+            "wt:load",
+            &serde_json::json!({ "videoId": "dQw4w9WgXcQ", "revision": 2 }),
+        ) {
+            Some(E::Load { queue, .. }) => {
+                assert!(queue.is_none(), "a plain load leaves the queue")
+            }
+            other => panic!("{other:?}"),
+        }
+        let state = serde_json::json!({
+            "sessionId": "s", "positionMs": 0, "participants": [{ "userId": "u1", "displayName": "Ada" }, "u3"],
+            "queue": [{ "id": "q1", "videoId": "dQw4w9WgXcQ", "addedBy": "u1" }],
+        });
+        match watch_event("wt:state", &state) {
+            Some(E::State {
+                participants,
+                names,
+                queue,
+                ..
+            }) => {
+                assert_eq!(participants, vec!["u1".to_string(), "u3".to_string()]);
+                assert_eq!(names, vec![("u1".to_string(), "Ada".to_string())]);
+                assert_eq!(queue[0].added_by_name, "");
+            }
+            other => panic!("{other:?}"),
+        }
+        match watch_event(
+            "wt:participant-joined",
+            &serde_json::json!({ "userId": "u4", "displayName": "Cem" }),
+        ) {
+            Some(E::ParticipantJoined { display_name, .. }) => {
+                assert_eq!(display_name.as_deref(), Some("Cem"))
+            }
+            other => panic!("{other:?}"),
         }
     }
 

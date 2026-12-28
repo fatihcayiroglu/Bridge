@@ -1160,6 +1160,24 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
             tx(Msg::DrawParticipants),
             panel.participants.len(),
         ));
+        // What plays next and who controls it, so that a screen reader hears what the panel shows.
+        let queue = if panel.queue.is_empty() {
+            tx(Msg::WatchQueueEmpty).to_string()
+        } else {
+            format!("{}: {}", tx(Msg::WatchQueue), panel.queue.len())
+        };
+        let me = s.me_id().unwrap_or_default();
+        let control = match panel.host_user_id.as_deref() {
+            Some(host) if host == me => tx(Msg::WatchHostBadge).to_string(),
+            Some(host) => crate::i18n::textf(
+                crate::i18n::locale(),
+                Msg::WatchControlOf,
+                &[("name", &panel.name_of(host))],
+            ),
+            None => String::new(),
+        };
+        let label = format!("{} · {queue} · {control}", node.label().unwrap_or_default());
+        node.set_label(label.trim_end_matches(" · ").to_string());
         if let Some(r) = b(WATCH_PANEL_STATUS.0) {
             node.set_bounds(r)
         }

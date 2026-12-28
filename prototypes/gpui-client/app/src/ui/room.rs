@@ -566,28 +566,196 @@ impl ClientView {
         let leave = button("watch-leave-btn", Msg::Leave, soft, |s| s.leave_watch());
         let title = i18n::t(Msg::WatchTogetherActivity);
         let leave = Some(leave.into_any_element());
-        let film = host.then(|| {
-            let load = i18n::t(Msg::WatchLoad);
-            let look = kit::button(load, soft).min_h(px(34.));
-            let load = self.press(look, Press::new("watch-load-btn", load), cx, |v, _, cx| {
-                v.submit_watch(cx)
+        // Everyone may queue a video; the host may also load it at once (D10-21-09).
+        let film = {
+            let add = i18n::t(Msg::WatchQueueAdd);
+            let look = kit::button(add, if host { soft } else { first }).min_h(px(34.));
+            let add = self.press(
+                look,
+                Press::new("watch-queue-add-btn", add),
+                cx,
+                |v, _, cx| v.submit_watch_queue(cx),
+            );
+            let load = host.then(|| {
+                let load = i18n::t(Msg::WatchLoad);
+                let look = kit::button(load, soft).min_h(px(34.));
+                self.press(look, Press::new("watch-load-btn", load), cx, |v, _, cx| {
+                    v.submit_watch(cx)
+                })
             });
             let field = self.apart(forms::Field::WatchVideo).flex_1();
-            let row = div().flex().items_center().gap_2().child(field).child(load);
+            let row = div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(field)
+                .children(load)
+                .child(add);
             div().child(quiet(i18n::t(Msg::WatchLink))).child(row)
-        });
+        };
+        let queue = self.watch_queue(watch, host, cx);
+        let control = self.watch_control(watch, host, cx);
         let notice = watch.notice.clone();
         let panel = kit::scene("watch-panel", Icon::Play, title, leave)
             .child(status)
             .child(row)
-            .children(film)
+            .child(film)
+            .child(queue)
+            .children(control)
             .children(notice.map(|n| quiet(n).text_color(theme::rgb(theme::WARN))));
         Some(panel.into_any_element())
     }
 
+    /// What plays next: each item with who added it; the host moves or removes any, others their own.
+    fn watch_queue(
+        &self,
+        watch: &crate::state::WatchUi,
+        host: bool,
+        cx: &Context<Self>,
+    ) -> gpui::Div {
+        let me = self.state.me_id().unwrap_or_default().to_string();
+        let mut list = div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(kit::strong(i18n::t(Msg::WatchQueue)));
+        if watch.queue.is_empty() {
+            return list.child(quiet(i18n::t(Msg::WatchQueueEmpty)));
+        }
+        if host {
+            let next = i18n::t(Msg::WatchQueueNext);
+            let look = kit::button(next, kit::Look::Primary);
+            list = list.child(div().flex().child(self.press(
+                look,
+                Press::new("watch-next-btn", next),
+                cx,
+                |v, _, cx| {
+                    v.act(|s| s.watch_next(), cx);
+                    cx.notify();
+                },
+            )));
+        }
+        for (at, item) in watch.queue.iter().enumerate() {
+            let by = i18n::textf(
+                i18n::locale(),
+                Msg::WatchQueuedBy,
+                &[("name", &item.added_by_name)],
+            );
+            let mut line = div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(format!("{}. {}", at + 1, item.video_id))
+                .child(quiet(by));
+            if host && at > 0 {
+                let id = item.id.clone();
+                let up = i18n::t(Msg::WatchQueueUp);
+                line = line.child(self.press(
+                    kit::button(up, kit::Look::Soft),
+                    Press::new(
+                        format!("watch-queue-up-{}", item.id),
+                        format!("{up}: {}", item.video_id),
+                    ),
+                    cx,
+                    move |v, _, cx| {
+                        let id = id.clone();
+                        v.act(move |s| s.watch_queue_up(&id), cx);
+                        cx.notify();
+                    },
+                ));
+            }
+            if host || item.added_by == me {
+                let id = item.id.clone();
+                let remove = i18n::t(Msg::WatchQueueRemove);
+                line = line.child(self.press(
+                    kit::button(remove, kit::Look::Soft),
+                    Press::new(
+                        format!("watch-queue-remove-{}", item.id),
+                        format!("{remove}: {}", item.video_id),
+                    ),
+                    cx,
+                    move |v, _, cx| {
+                        let id = id.clone();
+                        v.act(move |s| s.watch_queue_remove(&id), cx);
+                        cx.notify();
+                    },
+                ));
+            }
+            list = list.child(line);
+        }
+        list
+    }
+
+    /// Who controls playback; the host may hand control to someone else watching (D10-21-12).
+    fn watch_control(
+        &self,
+        watch: &crate::state::WatchUi,
+        host: bool,
+        cx: &Context<Self>,
+    ) -> Option<gpui::Div> {
+        let me = self.state.me_id().unwrap_or_default().to_string();
+        if !host {
+            let who = watch.host_user_id.as_deref()?;
+            let name = watch.name_of(who);
+            return Some(div().child(quiet(i18n::textf(
+                i18n::locale(),
+                Msg::WatchControlOf,
+                &[("name", &name)],
+            ))));
+        }
+        let others: Vec<String> = watch
+            .participants
+            .iter()
+            .filter(|id| **id != me)
+            .cloned()
+            .collect();
+        if others.is_empty() {
+            return None;
+        }
+        let mut row = div().flex().flex_wrap().gap_1();
+        for user in others {
+            let name = watch.name_of(&user);
+            let label = i18n::textf(i18n::locale(), Msg::WatchGiveControl, &[("name", &name)]);
+            row = row.child(self.press(
+                kit::button(label.clone(), kit::Look::Soft),
+                Press::new(format!("watch-handover-{user}"), label),
+                cx,
+                move |v, _, cx| {
+                    let user = user.clone();
+                    v.act(move |s| s.watch_handover(&user), cx);
+                    cx.notify();
+                },
+            ));
+        }
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(kit::strong(i18n::t(Msg::WatchHandover)))
+                .child(row),
+        )
+    }
+
+    /// Adds what was typed to the queue (anyone watching).
+    pub(crate) fn submit_watch_queue(&mut self, cx: &mut Context<Self>) {
+        let words = self.watch_video.read(cx).text().to_string();
+        let commands = self.state.watch_queue_add(video_of(&words));
+        self.after_watch_field(commands, cx);
+    }
+
+    /// Enter in the field: the host loads the video, anyone else queues it.
     pub(crate) fn submit_watch(&mut self, cx: &mut Context<Self>) {
+        let me = self.state.me_id().unwrap_or_default().to_string();
+        if self.state.watch.as_ref().is_some_and(|w| !w.is_host(&me)) {
+            return self.submit_watch_queue(cx);
+        }
         let words = self.watch_video.read(cx).text().to_string();
         let commands = self.state.watch_load(video_of(&words));
+        self.after_watch_field(commands, cx);
+    }
+
+    fn after_watch_field(&mut self, commands: Vec<Command>, cx: &mut Context<Self>) {
         let refused = commands.is_empty();
         if let Some(watch) = &mut self.state.watch {
             watch.notice = refused.then(|| i18n::t(Msg::WatchBadLink).to_string());

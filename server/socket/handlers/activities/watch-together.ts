@@ -16,6 +16,12 @@
 //   C→S  wt:pause          {channelId, positionMs} — HOST: duraklat
 //   C→S  wt:seek           {channelId, positionMs} — HOST: atla
 //   C→S  wt:sync-request   {channelId}            — herkes; otoriter durum iste
+//   C→S  wt:queue-add      {channelId, videoId}   — herkes: sıraya ekle (D10-21-09)
+//   C→S  wt:queue-remove   {channelId, itemId}    — host her öğeyi, diğerleri kendi eklediğini
+//   C→S  wt:queue-move     {channelId, itemId, toIndex} — HOST: sırayı değiştir
+//   C→S  wt:next           {channelId}            — HOST: sıradaki videoyu yükle
+//   C→S  wt:handover       {channelId, toUserId}  — HOST: denetimi başka katılımcıya ver (D10-21-12)
+//   S→C  wt:queue          {queue, revision}      — sıra değişti
 //   S→C  wt:state          otoriter anlık görüntü (join / sync-response)
 //   S→C  wt:load/play/pause/seek  host eylemi yayını (revision sıralı)
 //   S→C  wt:participant-joined / wt:participant-left / wt:host-changed
@@ -39,6 +45,7 @@ import { Channels } from '../../../db/repositories';
 import { isolateSocketHandler } from '../../handlerIsolation';
 import { watchStore } from './watch-store';
 import { activityStore } from '../activity-store';
+import { randomUUID } from 'node:crypto';
 
 // ── Sabitler ──────────────────────────────────────────────────────────────────
 const MAX_ID_LEN          = 128;          // channelId / sessionId üst sınırı
@@ -46,6 +53,8 @@ const MAX_VIDEO_ID_LEN    = 16;
 const VIDEO_ID_RE         = /^[a-zA-Z0-9_-]{11}$/;
 const MAX_POSITION_MS     = 86_400_000;   // 24 saat — tek video üst sınırı
 const MAX_PARTICIPANTS    = 50;           // tek oturum katılımcı üst sınırı
+export const QUEUE_MAX    = 50;           // sıradaki video üst sınırı
+export const QUEUE_PER_PERSON = 10;       // bir kişinin sıraya koyabileceği
 
 // ── Tipler ────────────────────────────────────────────────────────────────────
 
@@ -62,7 +71,13 @@ export interface WatchSession {
   participants: Map<string, { userId: string; displayName: string }>; // socketId → katılımcı
   hostSocketId: string;
   createdAt:    number;
+  /** What plays next, in order (D10-21-09). */
+  queue:        WatchQueueItem[];
+  /** The host handed control over: the activity host does not take it back by rejoining (D10-21-12). */
+  handedOver:   boolean;
 }
+
+export interface WatchQueueItem { id: string; videoId: string; addedBy: string; addedByName: string }
 
 interface WatchUser { _id: string; displayName: string; avatarColor: string }
 
@@ -82,8 +97,11 @@ function serializeSession(s: WatchSession) {
     participants: [...s.participants.values()],
     hostUserId,
     createdAt:    s.createdAt,
+    queue:        s.queue,
   };
 }
+
+const validVideoId = (v: unknown): v is string => typeof v === 'string' && v.length <= MAX_VIDEO_ID_LEN && VIDEO_ID_RE.test(v);
 
 function validId(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= MAX_ID_LEN;
@@ -301,6 +319,7 @@ export function registerWatchTogetherHandlers(
           participants: new Map(),
           hostSocketId: socket.id,
           createdAt: Date.now(),
+          queue: [], handedOver: false,
         };
         logger.info(`[watch-together] session created — channel:${channelId}`);
       } else if (session.sessionId !== sessionId) {
@@ -313,9 +332,9 @@ export function registerWatchTogetherHandlers(
       session.participants.set(socket.id, { userId: user._id, displayName: user.displayName });
       // The playback host is the activity host, not whoever joined first.
       const previousHostUserId = session.participants.get(session.hostSocketId)?.userId;
-      if (isActivityHost) session.hostSocketId = socket.id;
+      if (isActivityHost && !session.handedOver) session.hostSocketId = socket.id;
       await watchStore.set(channelId, session);
-      return isActivityHost && previousHostUserId !== user._id;
+      return isActivityHost && !session.handedOver && previousHostUserId !== user._id;
     });
 
     joinedWatchChannels.add(channelId);
@@ -435,6 +454,109 @@ export function registerWatchTogetherHandlers(
     const session = await watchStore.get(channelId);
     if (!session || !session.participants.has(socket.id)) return;
     socket.emit('wt:state', serializeSession(session));
+  }));
+
+  /** A change of the queue under the lock; `null` means nothing to say, a string is a refusal. */
+  async function queueMutation(
+    channelId: string,
+    apply: (session: WatchSession, isHost: boolean) => string | null,
+  ): Promise<void> {
+    if (!inWatchRoom(socket, channelId)) return;
+    const outcome = await watchStore.withLock(channelId, async () => {
+      const session = await watchStore.get(channelId);
+      if (!session || !session.participants.has(socket.id)) return null;
+      const error = apply(session, session.hostSocketId === socket.id);
+      if (error) return { error };
+      session.revision += 1;
+      await watchStore.set(channelId, session);
+      return { payload: { queue: session.queue, revision: session.revision } };
+    });
+    if (!outcome) return;
+    if ('error' in outcome && typeof outcome.error === 'string') { emitError(outcome.error); return; }
+    io.to(`wt:${channelId}`).emit('wt:queue', outcome.payload);
+  }
+
+  // ── wt:queue-add — sıraya ekle (herkes) ─────────────────────────────────────
+  socket.on('wt:queue-add', isolateSocketHandler(socket, 'wt:queue-add', async (payload: unknown) => {
+    if (!payload || typeof payload !== 'object') return;
+    const { channelId, videoId } = payload as { channelId?: unknown; videoId?: unknown };
+    if (!validId(channelId)) return;
+    if (!validVideoId(videoId)) { if (inWatchRoom(socket, channelId)) emitError('Geçersiz video kimliği.'); return; }
+    await queueMutation(channelId, (session) => {
+      if (session.queue.length >= QUEUE_MAX) return 'Sıra dolu.';
+      if (session.queue.filter((q) => q.addedBy === user._id).length >= QUEUE_PER_PERSON) return 'Sıraya en fazla 10 video ekleyebilirsin.';
+      session.queue.push({ id: randomUUID(), videoId, addedBy: user._id, addedByName: user.displayName });
+      return null;
+    });
+  }));
+
+  // ── wt:queue-remove — host her öğeyi, diğerleri kendi eklediğini ────────────
+  socket.on('wt:queue-remove', isolateSocketHandler(socket, 'wt:queue-remove', async (payload: unknown) => {
+    if (!payload || typeof payload !== 'object') return;
+    const { channelId, itemId } = payload as { channelId?: unknown; itemId?: unknown };
+    if (!validId(channelId) || !validId(itemId) || !inWatchRoom(socket, channelId)) return;
+    await queueMutation(channelId, (session, isHost) => {
+      const at = session.queue.findIndex((q) => q.id === itemId);
+      if (at < 0) return 'Bu video artık sırada değil.';
+      if (!isHost && session.queue[at]!.addedBy !== user._id) return 'Yalnız kendi eklediğini çıkarabilirsin.';
+      session.queue.splice(at, 1);
+      return null;
+    });
+  }));
+
+  // ── wt:queue-move — sırayı değiştir (HOST) ──────────────────────────────────
+  socket.on('wt:queue-move', isolateSocketHandler(socket, 'wt:queue-move', async (payload: unknown) => {
+    if (!payload || typeof payload !== 'object') return;
+    const { channelId, itemId, toIndex } = payload as { channelId?: unknown; itemId?: unknown; toIndex?: unknown };
+    if (!validId(channelId) || !validId(itemId) || !Number.isSafeInteger(toIndex) || (toIndex as number) < 0) return;
+    if (!inWatchRoom(socket, channelId)) return;
+    await queueMutation(channelId, (session, isHost) => {
+      if (!isHost) return 'Bu eylem için host yetkisi gerekli.';
+      const at = session.queue.findIndex((q) => q.id === itemId);
+      if (at < 0) return 'Bu video artık sırada değil.';
+      const [item] = session.queue.splice(at, 1);
+      session.queue.splice(Math.min(toIndex as number, session.queue.length), 0, item!);
+      return null;
+    });
+  }));
+
+  // ── wt:next — sıradakini yükle (HOST) ───────────────────────────────────────
+  socket.on('wt:next', isolateSocketHandler(socket, 'wt:next', async (payload: unknown) => {
+    if (!payload || typeof payload !== 'object') return;
+    const { channelId } = payload as { channelId?: unknown };
+    if (!validId(channelId) || !inWatchRoom(socket, channelId)) return;
+    await hostMutation(channelId, 'wt:load', (session) => {
+      const next = session.queue.shift();
+      if (!next) return 'Sırada video yok.';
+      session.videoId = next.videoId;
+      session.playing = false;
+      session.positionMs = 0;
+      return null;
+    }, (session) => ({ videoId: session.videoId, revision: session.revision, byUserId: user._id, queue: session.queue }));
+  }));
+
+  // ── wt:handover — denetimi başka bir katılımcıya ver (HOST) ─────────────────
+  socket.on('wt:handover', isolateSocketHandler(socket, 'wt:handover', async (payload: unknown) => {
+    if (!payload || typeof payload !== 'object') return;
+    const { channelId, toUserId } = payload as { channelId?: unknown; toUserId?: unknown };
+    if (!validId(channelId) || !validId(toUserId)) return;
+    if (!inWatchRoom(socket, channelId)) return;
+    const outcome = await watchStore.withLock(channelId, async () => {
+      const session = await watchStore.get(channelId);
+      if (!session || !session.participants.has(socket.id)) return null;
+      if (session.hostSocketId !== socket.id) return { error: 'Bu eylem için host yetkisi gerekli.' };
+      if (toUserId === user._id) return { error: 'Denetim zaten sende.' };
+      const target = [...session.participants.entries()].find(([, p]) => p.userId === toUserId);
+      if (!target) return { error: 'Bu kişi izlemiyor.' };
+      session.hostSocketId = target[0];
+      session.handedOver = true;
+      session.revision += 1;
+      await watchStore.set(channelId, session);
+      return { newHostUserId: toUserId };
+    });
+    if (!outcome) return;
+    if ('error' in outcome && typeof outcome.error === 'string') { emitError(outcome.error); return; }
+    io.to(`wt:${channelId}`).emit('wt:host-changed', { newHostUserId: outcome.newHostUserId, byUserId: user._id });
   }));
 
   // ── disconnect ─────────────────────────────────────────────────────────────

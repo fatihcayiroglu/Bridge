@@ -101,7 +101,7 @@ function seededSession(channelId: string, sessionId: string): WatchSession {
     sessionId, channelId, videoId: 'dQw4w9WgXcQ', playing: false,
     positionMs: 0, updatedAt: 1, revision: 3,
     participants: new Map([['stale-socket', { userId: 'stale-user', displayName: 'Eski' }]]),
-    hostSocketId: 'stale-socket', createdAt: 1,
+    hostSocketId: 'stale-socket', createdAt: 1, queue: [], handedOver: false,
   };
 }
 

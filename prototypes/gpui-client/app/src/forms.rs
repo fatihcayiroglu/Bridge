@@ -1581,12 +1581,12 @@ pub enum Intent {
 
 /// Fields on screen that belong to no form.
 pub fn loose(state: &AppState) -> Vec<Field> {
-    let me = state.me_id().unwrap_or_default();
-    let host = state.watch.as_ref().is_some_and(|w| w.is_host(me));
+    // Everyone watching may queue a video (D10-21-09), so the link field is there for all of them.
+    let watching = state.watch.is_some();
     let signed_in = state.sign_in == SignIn::SignedIn;
     let prefs = state.notifications.as_ref().and_then(|n| n.prefs.as_ref());
     let words = state.is_panel_open(Panel::NotificationPrefs) && prefs.is_some();
-    let film = (host && signed_in).then_some(Field::WatchVideo);
+    let film = (watching && signed_in).then_some(Field::WatchVideo);
     let words = (words && signed_in && !covered(state)).then_some(Field::WatchWords);
     let sounds = signed_in && !covered(state) && state.is_panel_open(Panel::Sounds);
     let sounds = sounds.then_some(Field::SoundSearch);

@@ -4214,6 +4214,8 @@ mod presses {
                 revision: 1,
                 participants: vec!["u1".into()],
                 host_user_id: Some("u1".into()),
+                names: vec![],
+                queue: vec![],
             },
         };
         h.feed(state(None));
@@ -4238,6 +4240,102 @@ mod presses {
         let play = h.button("Oynat").unwrap();
         h.ask(play, Action::Click);
         assert!(matches!(&h.drain()[..], [Command::WatchPlay { .. }]));
+    }
+
+    #[gpui::test]
+    fn a_film_is_queued_played_next_and_control_handed_over(cx: &mut TestAppContext) {
+        use bridge_gpui_client::state::{WatchEvent, WatchQueued};
+        let film = bridge_net::ActivitySession {
+            activity_id: "watch-together".into(),
+            channel_id: "v1".into(),
+            server_id: "s1".into(),
+            session_id: "film".into(),
+            host_user_id: "u2".into(),
+            participants: vec!["u2".into()],
+        };
+        let (mut h, attempt) = in_a_room(cx, Some(film));
+        let join = h.button("Birlikte İzle'ye katıl").unwrap();
+        h.ask(join, Action::Click);
+        let item = |id: &str, by: &str| WatchQueued {
+            id: id.into(),
+            video_id: format!("{id}{}", "x".repeat(10)),
+            added_by: by.into(),
+            added_by_name: if by == "u1" {
+                "Ben".into()
+            } else {
+                "Ada".into()
+            },
+        };
+        let watch = |event| NetEvent::Watch {
+            attempt,
+            channel_id: "v1".into(),
+            session_id: Some("film".into()),
+            event,
+        };
+        h.feed(watch(WatchEvent::State {
+            session_id: "film".into(),
+            video_id: None,
+            playing: false,
+            position_ms: 0,
+            updated_at: 1,
+            revision: 1,
+            participants: vec!["u1".into(), "u2".into()],
+            host_user_id: Some("u2".into()),
+            names: vec![("u2".into(), "Ada".into())],
+            queue: vec![],
+        }));
+        h.drain();
+        let shown = |h: &mut Harness<'_>, what: &str| {
+            h.nodes()
+                .0
+                .iter()
+                .any(|(_, n)| format!("{n:?}").contains(what))
+        };
+        assert!(shown(&mut h, "Sırada video yok."));
+        assert!(
+            shown(&mut h, "Denetim Ada kişisinde"),
+            "who controls it is told by name"
+        );
+        assert!(h.button("Yükle").is_none(), "only the host loads");
+        // Anyone may queue; Enter queues too when someone else controls it.
+        let link = field(&mut h, "YouTube bağlantısı ya da video kimliği").expect("in the tree");
+        h.ask(link, Action::Focus);
+        h.cx.simulate_input("https://youtu.be/dQw4w9WgXcQ");
+        h.keys("enter");
+        assert!(matches!(&h.drain()[..],
+            [Command::WatchQueueAdd { video_id, .. }] if video_id == "dQw4w9WgXcQ"));
+        h.feed(watch(WatchEvent::Queue {
+            queue: vec![item("a", "u2"), item("b", "u1")],
+            revision: 2,
+        }));
+        assert!(h.button("Sıradan çıkar: axxxxxxxxxx").is_none(), "not mine");
+        let mine = h.button("Sıradan çıkar: bxxxxxxxxxx").expect("mine");
+        h.ask(mine, Action::Click);
+        assert!(
+            matches!(&h.drain()[..], [Command::WatchQueueRemove { item_id, .. }] if item_id == "b")
+        );
+        assert!(h.button("Sıradakini aç").is_none() && h.button("Öne al: bxxxxxxxxxx").is_none());
+
+        h.feed(watch(WatchEvent::HostChanged {
+            new_host_user_id: Some("u1".into()),
+        }));
+        let up = h.button("Öne al: bxxxxxxxxxx").expect("the host moves");
+        h.ask(up, Action::Click);
+        assert!(
+            matches!(&h.drain()[..], [Command::WatchQueueMove { item_id, to_index: 0, .. }] if item_id == "b")
+        );
+        let next = h
+            .button("Sıradakini aç")
+            .expect("the host loads the next one");
+        h.ask(next, Action::Click);
+        assert!(matches!(&h.drain()[..], [Command::WatchNext { .. }]));
+        let give = h
+            .button("Denetimi Ada kişisine ver")
+            .expect("hand over to someone watching");
+        h.ask(give, Action::Click);
+        assert!(
+            matches!(&h.drain()[..], [Command::WatchHandover { to_user_id, .. }] if to_user_id == "u2")
+        );
     }
 
     #[gpui::test]

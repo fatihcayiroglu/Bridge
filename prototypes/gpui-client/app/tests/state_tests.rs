@@ -3051,6 +3051,8 @@ fn watch_stale_snapshot_never_rewinds_revision() {
             revision: 3,
             participants: vec!["u1".into()],
             host_user_id: Some("u1".into()),
+            names: vec![],
+            queue: vec![],
         },
     ));
     let panel = s.watch.as_ref().unwrap();
@@ -3070,6 +3072,8 @@ fn watch_stale_snapshot_never_rewinds_revision() {
             revision: 6,
             participants: vec!["u1".into()],
             host_user_id: Some("u1".into()),
+            names: vec![],
+            queue: vec![],
         },
     ));
     let panel = s.watch.as_ref().unwrap();
@@ -3160,6 +3164,8 @@ fn draw_and_watch_reconnect_recovery_via_listing_and_rejoin() {
             revision: 0,
             participants: vec!["u1".into()],
             host_user_id: Some("u1".into()),
+            names: vec![],
+            queue: vec![],
         },
     ));
     assert!(
@@ -3706,6 +3712,8 @@ fn joined_watch(host: &str) -> (AppState, u64) {
             revision: 3,
             participants: vec![host.into()],
             host_user_id: Some(host.into()),
+            names: vec![],
+            queue: vec![],
         },
     ));
     assert!(s.watch.is_some());
@@ -3763,6 +3771,7 @@ fn watch_revision_guard_and_position_extrapolation() {
         WatchEvent::Load {
             video_id: "abcdefghijk".into(),
             revision: 5,
+            queue: None,
         },
     ));
     s.apply(watch_ev(
@@ -3771,6 +3780,7 @@ fn watch_revision_guard_and_position_extrapolation() {
         WatchEvent::Load {
             video_id: "dQw4w9WgXcQ".into(),
             revision: 5,
+            queue: None,
         },
     ));
     let panel = s.watch.as_ref().unwrap();
@@ -3872,6 +3882,8 @@ fn watch_start_autojoins_and_foreign_session_is_ignored() {
             revision: 0,
             participants: vec![],
             host_user_id: None,
+            names: vec![],
+            queue: vec![],
         },
     ));
     assert_eq!(s.watch.as_ref().unwrap().session_id, "sess-w2");
@@ -4017,4 +4029,147 @@ fn a_failed_sign_in_stays_explained_when_the_form_is_asked_for_again() {
     assert_eq!(s.sign_in, SignIn::Pending);
     s.apply(NetEvent::SignInNeeded);
     assert_eq!(s.sign_in, SignIn::Credentials { error: None });
+}
+
+fn queued(id: &str, video: &str, by: &str) -> bridge_gpui_client::state::WatchQueued {
+    bridge_gpui_client::state::WatchQueued {
+        id: id.into(),
+        video_id: video.into(),
+        added_by: by.into(),
+        added_by_name: format!("Name {by}"),
+    }
+}
+
+#[test]
+fn watch_queue_is_open_to_everyone_watching_and_ordered_by_the_host() {
+    // u1 is this device's person; u2 hosts.
+    let (mut s, attempt) = joined_watch("u2");
+    assert_eq!(s.watch_queue_add("short"), vec![], "not a video id");
+    assert_eq!(
+        s.watch_queue_add("dQw4w9WgXcQ"),
+        vec![Command::WatchQueueAdd {
+            channel_id: "v1".into(),
+            video_id: "dQw4w9WgXcQ".into()
+        }],
+        "anyone watching may queue"
+    );
+    s.apply(watch_ev(
+        attempt,
+        None,
+        WatchEvent::Queue {
+            queue: vec![
+                queued("a", "aaaaaaaaaaa", "u2"),
+                queued("b", "bbbbbbbbbbb", "u1"),
+            ],
+            revision: 4,
+        },
+    ));
+    assert_eq!(s.watch.as_ref().unwrap().queue.len(), 2);
+    // A late queue that is older is dropped.
+    s.apply(watch_ev(
+        attempt,
+        None,
+        WatchEvent::Queue {
+            queue: vec![],
+            revision: 4,
+        },
+    ));
+    assert_eq!(s.watch.as_ref().unwrap().queue.len(), 2);
+
+    assert_eq!(
+        s.watch_queue_remove("a"),
+        vec![],
+        "not mine and not the host"
+    );
+    assert_eq!(
+        s.watch_queue_remove("b"),
+        vec![Command::WatchQueueRemove {
+            channel_id: "v1".into(),
+            item_id: "b".into()
+        }]
+    );
+    assert_eq!(s.watch_queue_remove("gone"), vec![]);
+    assert_eq!(s.watch_queue_up("b"), vec![], "only the host moves");
+    assert_eq!(s.watch_next(), vec![], "only the host loads the next one");
+    assert_eq!(s.watch_handover("u2"), vec![], "only the host hands over");
+
+    s.apply(watch_ev(
+        attempt,
+        None,
+        WatchEvent::HostChanged {
+            new_host_user_id: Some("u1".into()),
+        },
+    ));
+    assert_eq!(s.watch_queue_remove("a").len(), 1, "the host removes any");
+    assert_eq!(s.watch_queue_up("a"), vec![], "already first");
+    assert_eq!(
+        s.watch_queue_up("b"),
+        vec![Command::WatchQueueMove {
+            channel_id: "v1".into(),
+            item_id: "b".into(),
+            to_index: 0
+        }]
+    );
+    assert_eq!(
+        s.watch_next(),
+        vec![Command::WatchNext {
+            channel_id: "v1".into()
+        }]
+    );
+
+    // Loading from the queue leaves the rest.
+    s.apply(watch_ev(
+        attempt,
+        None,
+        WatchEvent::Load {
+            video_id: "aaaaaaaaaaa".into(),
+            revision: 5,
+            queue: Some(vec![queued("b", "bbbbbbbbbbb", "u1")]),
+        },
+    ));
+    let panel = s.watch.as_ref().unwrap();
+    assert_eq!(panel.video_id.as_deref(), Some("aaaaaaaaaaa"));
+    assert_eq!(panel.queue, vec![queued("b", "bbbbbbbbbbb", "u1")]);
+    s.apply(watch_ev(
+        attempt,
+        None,
+        WatchEvent::Queue {
+            queue: vec![],
+            revision: 6,
+        },
+    ));
+    assert_eq!(s.watch_next(), vec![], "nothing queued");
+}
+
+#[test]
+fn watch_control_is_handed_only_to_someone_watching_with_their_name() {
+    let (mut s, attempt) = joined_watch("u1");
+    assert_eq!(s.watch_handover("u3"), vec![], "not watching");
+    s.apply(watch_ev(
+        attempt,
+        None,
+        WatchEvent::ParticipantJoined {
+            user_id: "u3".into(),
+            display_name: Some("Ada".into()),
+        },
+    ));
+    assert_eq!(s.watch.as_ref().unwrap().name_of("u3"), "Ada");
+    assert_eq!(s.watch.as_ref().unwrap().name_of("u9"), "u9");
+    assert_eq!(s.watch_handover("u1"), vec![], "already mine");
+    assert_eq!(
+        s.watch_handover("u3"),
+        vec![Command::WatchHandover {
+            channel_id: "v1".into(),
+            to_user_id: "u3".into()
+        }]
+    );
+    s.apply(watch_ev(
+        attempt,
+        None,
+        WatchEvent::HostChanged {
+            new_host_user_id: Some("u3".into()),
+        },
+    ));
+    assert_eq!(s.watch_load("dQw4w9WgXcQ"), vec![], "control went to Ada");
+    assert_eq!(s.watch_handover("u1"), vec![]);
 }

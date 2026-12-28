@@ -378,6 +378,31 @@ pub enum Command {
     WatchSyncRequest {
         channel_id: String,
     },
+    /// Anyone watching: add a video to the queue.
+    WatchQueueAdd {
+        channel_id: String,
+        video_id: String,
+    },
+    /// The host any item, others their own.
+    WatchQueueRemove {
+        channel_id: String,
+        item_id: String,
+    },
+    /// Host only: move an item to `to_index`.
+    WatchQueueMove {
+        channel_id: String,
+        item_id: String,
+        to_index: usize,
+    },
+    /// Host only: load the first item of the queue.
+    WatchNext {
+        channel_id: String,
+    },
+    /// Host only: hand control to another person watching.
+    WatchHandover {
+        channel_id: String,
+        to_user_id: String,
+    },
     Shutdown,
     /// End this session, here and on the server.
     SignOut,
@@ -623,10 +648,20 @@ pub enum WatchEvent {
         updated_at: u64,
         revision: u64,
         participants: Vec<String>,
+        /// Who is watching, by name (user id, display name).
+        names: Vec<(String, String)>,
         host_user_id: Option<String>,
+        queue: Vec<WatchQueued>,
     },
     Load {
         video_id: String,
+        revision: u64,
+        /// What is left in the queue when this was loaded from it.
+        queue: Option<Vec<WatchQueued>>,
+    },
+    /// What plays next changed (D10-21-09).
+    Queue {
+        queue: Vec<WatchQueued>,
         revision: u64,
     },
     Play {
@@ -646,6 +681,7 @@ pub enum WatchEvent {
     },
     ParticipantJoined {
         user_id: String,
+        display_name: Option<String>,
     },
     ParticipantLeft {
         user_id: String,
@@ -671,8 +707,21 @@ pub struct WatchUi {
     pub updated_at: u64,
     pub revision: u64,
     pub participants: Vec<String>,
+    /// Display names of who is watching, by user id.
+    pub names: std::collections::BTreeMap<String, String>,
     pub host_user_id: Option<String>,
     pub notice: Option<String>,
+    /// What plays next, in order (D10-21-09).
+    pub queue: Vec<WatchQueued>,
+}
+
+/// One video waiting in the Watch Together queue.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WatchQueued {
+    pub id: String,
+    pub video_id: String,
+    pub added_by: String,
+    pub added_by_name: String,
 }
 
 pub const WATCH_MAX_POSITION_MS: u64 = 86_400_000;
@@ -680,6 +729,14 @@ pub const WATCH_MAX_POSITION_MS: u64 = 86_400_000;
 impl WatchUi {
     pub fn is_host(&self, me: &str) -> bool {
         self.host_user_id.as_deref() == Some(me)
+    }
+
+    /// A name to show for someone watching: their display name, or their id when none was given.
+    pub fn name_of(&self, user_id: &str) -> String {
+        self.names
+            .get(user_id)
+            .cloned()
+            .unwrap_or_else(|| user_id.to_string())
     }
 
     /// Extrapolated authoritative position at `now_ms` (server clock):
@@ -2030,6 +2087,8 @@ impl AppState {
             participants: Vec::new(),
             host_user_id: Some(host_user_id),
             notice: None,
+            names: Default::default(),
+            queue: Vec::new(),
         });
         self.watch_join_pending = true;
         vec![
@@ -2366,6 +2425,93 @@ impl AppState {
         };
         vec![Command::WatchSyncRequest {
             channel_id: panel.channel_id.clone(),
+        }]
+    }
+
+    /// Anyone watching may add a video (11-character id) to the queue; the server keeps the limits.
+    pub fn watch_queue_add(&mut self, video_id: &str) -> Vec<Command> {
+        let valid = video_id.len() == 11
+            && video_id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+        let Some(panel) = self
+            .watch
+            .as_ref()
+            .filter(|p| valid && !p.session_id.is_empty())
+        else {
+            return vec![];
+        };
+        vec![Command::WatchQueueAdd {
+            channel_id: panel.channel_id.clone(),
+            video_id: video_id.to_string(),
+        }]
+    }
+
+    /// The host removes any item; anyone else only what they added.
+    pub fn watch_queue_remove(&mut self, item_id: &str) -> Vec<Command> {
+        let Some(me) = self.my_id() else {
+            return vec![];
+        };
+        let Some(panel) = self.watch.as_ref() else {
+            return vec![];
+        };
+        let Some(item) = panel.queue.iter().find(|q| q.id == item_id) else {
+            return vec![];
+        };
+        if !panel.is_host(&me) && item.added_by != me {
+            return vec![];
+        }
+        vec![Command::WatchQueueRemove {
+            channel_id: panel.channel_id.clone(),
+            item_id: item_id.to_string(),
+        }]
+    }
+
+    /// Host only: move an item one place earlier.
+    pub fn watch_queue_up(&mut self, item_id: &str) -> Vec<Command> {
+        let Some(channel_id) = self.watch_host_command(None) else {
+            return vec![];
+        };
+        let at = self
+            .watch
+            .as_ref()
+            .and_then(|p| p.queue.iter().position(|q| q.id == item_id));
+        match at {
+            Some(at) if at > 0 => vec![Command::WatchQueueMove {
+                channel_id,
+                item_id: item_id.to_string(),
+                to_index: at - 1,
+            }],
+            _ => vec![],
+        }
+    }
+
+    /// Host only: load the first video of the queue.
+    pub fn watch_next(&mut self) -> Vec<Command> {
+        let Some(channel_id) = self.watch_host_command(None) else {
+            return vec![];
+        };
+        if self.watch.as_ref().is_none_or(|p| p.queue.is_empty()) {
+            return vec![];
+        }
+        vec![Command::WatchNext { channel_id }]
+    }
+
+    /// Host only: hand control to someone else watching.
+    pub fn watch_handover(&mut self, to_user_id: &str) -> Vec<Command> {
+        let Some(channel_id) = self.watch_host_command(None) else {
+            return vec![];
+        };
+        let watching = self
+            .watch
+            .as_ref()
+            .is_some_and(|p| p.participants.iter().any(|id| id == to_user_id));
+        if !watching || self.my_id().as_deref() == Some(to_user_id) {
+            return vec![];
+        }
+        vec![Command::WatchHandover {
+            channel_id,
+            to_user_id: to_user_id.to_string(),
         }]
     }
 
@@ -2799,7 +2945,9 @@ impl AppState {
                 updated_at,
                 revision,
                 participants,
+                names,
                 host_user_id,
+                queue,
             } => {
                 let bound = self.watch.as_ref().is_some_and(|panel| {
                     panel.channel_id == channel_id && panel.session_id == session_id
@@ -2828,8 +2976,10 @@ impl AppState {
                         updated_at: 0,
                         revision: 0,
                         participants: Vec::new(),
+                        names: Default::default(),
                         host_user_id: None,
                         notice: None,
+                        queue: Vec::new(),
                     });
                 }
                 if let Some(panel) = self.watch.as_mut() {
@@ -2839,6 +2989,8 @@ impl AppState {
                     panel.updated_at = updated_at;
                     panel.revision = revision;
                     panel.participants = participants;
+                    panel.names = names.into_iter().collect();
+                    panel.queue = queue;
                     if host_user_id.is_some() {
                         panel.host_user_id = host_user_id;
                     }
@@ -2847,7 +2999,11 @@ impl AppState {
                 self.watch_join_pending = false;
                 vec![]
             }
-            WatchEvent::Load { video_id, revision } => {
+            WatchEvent::Load {
+                video_id,
+                revision,
+                queue,
+            } => {
                 if let Some(panel) = self
                     .watch
                     .as_mut()
@@ -2859,6 +3015,22 @@ impl AppState {
                     panel.playing = false;
                     panel.position_ms = 0;
                     panel.revision = revision;
+                    if let Some(queue) = queue {
+                        panel.queue = queue;
+                    }
+                }
+                vec![]
+            }
+            WatchEvent::Queue { queue, revision } => {
+                if let Some(panel) = self
+                    .watch
+                    .as_mut()
+                    .filter(|panel| panel.channel_id == channel_id)
+                    && revision > panel.revision
+                {
+                    panel.queue = queue;
+                    panel.revision = revision;
+                    panel.notice = None;
                 }
                 vec![]
             }
@@ -2903,14 +3075,21 @@ impl AppState {
                 }
                 vec![]
             }
-            WatchEvent::ParticipantJoined { user_id } => {
+            WatchEvent::ParticipantJoined {
+                user_id,
+                display_name,
+            } => {
                 if let Some(panel) = self
                     .watch
                     .as_mut()
                     .filter(|panel| panel.channel_id == channel_id)
-                    && !panel.participants.contains(&user_id)
                 {
-                    panel.participants.push(user_id);
+                    if let Some(name) = display_name {
+                        panel.names.insert(user_id.clone(), name);
+                    }
+                    if !panel.participants.contains(&user_id) {
+                        panel.participants.push(user_id);
+                    }
                 }
                 vec![]
             }
@@ -3064,6 +3243,8 @@ impl AppState {
                                 participants: Vec::new(),
                                 host_user_id: Some(host_user_id.clone()),
                                 notice: None,
+                                names: Default::default(),
+                                queue: Vec::new(),
                             });
                             self.watch_join_pending = true;
                             return vec![

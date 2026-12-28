@@ -2007,6 +2007,16 @@ pub enum Msg {
     CueAnnounce,
     CueVoiceJoinSelf,
     CueVoiceLeaveSelf,
+    WatchQueue,
+    WatchQueueEmpty,
+    WatchQueueAdd,
+    WatchQueueNext,
+    WatchQueueRemove,
+    WatchQueueUp,
+    WatchQueuedBy,
+    WatchHandover,
+    WatchGiveControl,
+    WatchControlOf,
 }
 
 pub struct Entry {
@@ -2022,7 +2032,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 1992] = [
+pub static CATALOG: [Entry; 2002] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -33757,6 +33767,166 @@ pub static CATALOG: [Entry; 1992] = [
             "Vous avez quitté le salon vocal",
         ],
     ),
+    e(
+        Msg::WatchQueue,
+        None,
+        [
+            "Sıradakiler",
+            "Up next",
+            "A continuación",
+            "Далее",
+            "次に再生",
+            "다음 순서",
+            "接下来",
+            "A seguir",
+            "Als Nächstes",
+            "À suivre",
+        ],
+    ),
+    e(
+        Msg::WatchQueueEmpty,
+        None,
+        [
+            "Sırada video yok.",
+            "Nothing is queued.",
+            "No hay nada en la cola.",
+            "В очереди ничего нет.",
+            "キューは空です。",
+            "대기열이 비어 있습니다.",
+            "队列中没有视频。",
+            "Não há nada na fila.",
+            "Nichts in der Warteschlange.",
+            "Rien dans la file.",
+        ],
+    ),
+    e(
+        Msg::WatchQueueAdd,
+        None,
+        [
+            "Sıraya ekle",
+            "Add to the queue",
+            "Añadir a la cola",
+            "Добавить в очередь",
+            "キューに追加",
+            "대기열에 추가",
+            "加入队列",
+            "Adicionar à fila",
+            "Zur Warteschlange",
+            "Ajouter à la file",
+        ],
+    ),
+    e(
+        Msg::WatchQueueNext,
+        None,
+        [
+            "Sıradakini aç",
+            "Load the next one",
+            "Cargar el siguiente",
+            "Открыть следующее",
+            "次を読み込む",
+            "다음 영상 열기",
+            "打开下一个",
+            "Abrir o seguinte",
+            "Nächstes laden",
+            "Charger la suivante",
+        ],
+    ),
+    e(
+        Msg::WatchQueueRemove,
+        None,
+        [
+            "Sıradan çıkar",
+            "Remove from the queue",
+            "Quitar de la cola",
+            "Убрать из очереди",
+            "キューから外す",
+            "대기열에서 빼기",
+            "从队列移除",
+            "Tirar da fila",
+            "Aus der Warteschlange",
+            "Retirer de la file",
+        ],
+    ),
+    e(
+        Msg::WatchQueueUp,
+        None,
+        [
+            "Öne al",
+            "Move up",
+            "Subir",
+            "Выше",
+            "上へ",
+            "위로",
+            "上移",
+            "Subir",
+            "Nach oben",
+            "Monter",
+        ],
+    ),
+    e(
+        Msg::WatchQueuedBy,
+        None,
+        [
+            "{name} ekledi",
+            "added by {name}",
+            "añadido por {name}",
+            "добавил(а) {name}",
+            "{name} が追加",
+            "{name} 님이 추가",
+            "{name} 添加",
+            "adicionado por {name}",
+            "von {name} hinzugefügt",
+            "ajoutée par {name}",
+        ],
+    ),
+    e(
+        Msg::WatchHandover,
+        None,
+        [
+            "Denetimi başkasına ver",
+            "Hand over control",
+            "Ceder el control",
+            "Передать управление",
+            "操作を渡す",
+            "제어권 넘기기",
+            "移交控制权",
+            "Passar o controlo",
+            "Steuerung übergeben",
+            "Céder le contrôle",
+        ],
+    ),
+    e(
+        Msg::WatchGiveControl,
+        None,
+        [
+            "Denetimi {name} kişisine ver",
+            "Give control to {name}",
+            "Dar el control a {name}",
+            "Передать управление: {name}",
+            "{name} に操作を渡す",
+            "{name} 님에게 제어권 넘기기",
+            "把控制权交给 {name}",
+            "Dar o controlo a {name}",
+            "Steuerung an {name} geben",
+            "Donner le contrôle à {name}",
+        ],
+    ),
+    e(
+        Msg::WatchControlOf,
+        None,
+        [
+            "Denetim {name} kişisinde",
+            "{name} has control",
+            "{name} tiene el control",
+            "Управляет {name}",
+            "{name} が操作中",
+            "{name} 님이 제어 중",
+            "{name} 正在控制",
+            "{name} tem o controlo",
+            "{name} steuert",
+            "{name} a le contrôle",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -33783,7 +33953,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::CueVoiceLeaveSelf as usize + 1,
+            Msg::WatchControlOf as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

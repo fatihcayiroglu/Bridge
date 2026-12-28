@@ -246,7 +246,7 @@ Static evidence only: a listed check proves the code calls it, not that it is co
 
 ## Socket.IO events
 
-128 socket events read a community/channel id from the payload (commented-out code excluded): 108 show a recognised gate (named authoriser, room or session-peer test, self-only comparison), 20 were read by hand and carry a written reason (own-state cleanup or a call into an authorising service), **0 are open**.
+133 socket events read a community/channel id from the payload (commented-out code excluded): 113 show a recognised gate (named authoriser, room or session-peer test, self-only comparison), 20 were read by hand and carry a written reason (own-state cleanup or a call into an authorising service), **0 are open**.
 
 | File | Event | Gate found |
 |---|---|---|
@@ -276,6 +276,11 @@ Static evidence only: a listed check proves the code calls it, not that it is co
 | handlers/activities/watch-together.ts | `wt:pause` | inWatchRoom |
 | handlers/activities/watch-together.ts | `wt:seek` | inWatchRoom |
 | handlers/activities/watch-together.ts | `wt:sync-request` | inWatchRoom |
+| handlers/activities/watch-together.ts | `wt:queue-add` | inWatchRoom, === user._id |
+| handlers/activities/watch-together.ts | `wt:queue-remove` | inWatchRoom, !== user._id |
+| handlers/activities/watch-together.ts | `wt:queue-move` | inWatchRoom |
+| handlers/activities/watch-together.ts | `wt:next` | inWatchRoom |
+| handlers/activities/watch-together.ts | `wt:handover` | inWatchRoom, === user._id |
 | handlers/activities/watch-together.ts | `disconnect` | reviewed: leaves only this socket's joinedWatchChannels |
 | handlers/canvas.ts | `canvas:join` | Members.findOne, resolvePermissions, hasPermission, hasCanvasAccess, socket.rooms.has |
 | handlers/canvas.ts | `canvas:leave` | reviewed: socket.leave of its own canvas room; no read, no broadcast |
