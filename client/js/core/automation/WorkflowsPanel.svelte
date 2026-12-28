@@ -1,7 +1,7 @@
 <script lang="ts">
   // Workflows of a community (D10-15): list, block editor, test, history, versions, templates, import and export.
   // The server checks everything again (routes/automation.ts); this panel only helps to make something it accepts.
-  import { t } from '../i18n/reactive.svelte.ts';
+  import { t, localeTag } from '../i18n/reactive.svelte.ts';
   import { onMount } from 'svelte';
   import { apiFetch } from '../api-fetch.js';
   import { getAPI } from '../globals.js';
@@ -17,7 +17,10 @@
   let templates = $state<Array<{ key: string; name: string; definition: Definition }>>([]);
   let error = $state(''); let notice = $state(''); let busy = $state(false);
   // The workflow being edited: null id is a new one.
-  let editing = $state<{ id: string | null; name: string; version: number; definition: Definition } | null>(null);
+  // The workflow being edited (a null id is a new one). It stays set when the editor closes, so that nothing in the
+  // closing editor reads a workflow that is gone; `editorOpen` says whether it is shown.
+  let editing = $state<{ id: string | null; name: string; version: number; definition: Definition }>({ id: null, name: '', version: 0, definition: blankDefinition() });
+  let editorOpen = $state(false);
   let vars = $state<Array<{ k: string; v: string }>>([]);
   let runs = $state<RunView[] | null>(null); let runsOf = $state('');
   let versions = $state<Array<{ version: number; name: string; savedAt: number }> | null>(null);
@@ -77,8 +80,8 @@
     finally { busy = false; }
   }
 
+  // Only the first load shows the loading line; a reload after a change keeps the list or the editor in view.
   async function load(): Promise<void> {
-    loading = true;
     const [w, tp] = await Promise.all([
       call<{ workflows: Workflow[]; limit: number }>(`${base()}/workflows`),
       call<{ templates: typeof templates }>(`${base()}/templates`),
@@ -92,17 +95,16 @@
     const d = structuredClone($state.snapshot(w.definition)) as Definition;
     editing = { id: w.id, name: w.name, version: w.version ?? 0, definition: { ...d, steps: w.id ? d.steps : freshIds(d.steps) } };
     vars = Object.entries(d.variables ?? {}).map(([k, v]) => ({ k, v }));
-    result = null; versions = null; notice = '';
+    result = null; versions = null; notice = ''; editorOpen = true;
   }
 
-  function definitionOf(e: NonNullable<typeof editing>): Definition {
+  function definitionOf(e: typeof editing): Definition {
     const variables: Record<string, string> = {};
     for (const { k, v } of vars) if (k.trim()) variables[k.trim()] = v;
     return { trigger: cleanTrigger(e.definition.trigger), variables, steps: $state.snapshot(e.definition.steps) as Definition['steps'] };
   }
 
   async function save(): Promise<void> {
-    if (!editing) return;
     const body = { name: editing.name.trim(), definition: definitionOf(editing), version: editing.version || undefined };
     const out = editing.id
       ? await call<{ workflow: Workflow }>(`${base()}/workflows/${encodeURIComponent(editing.id)}`, json('PUT', body))
@@ -114,7 +116,7 @@
   }
 
   async function test(): Promise<void> {
-    if (!editing?.id) return;
+    if (!editing.id) return;
     const out = await call<{ run: RunView }>(`${base()}/workflows/${encodeURIComponent(editing.id)}/run`,
       json('POST', { test: true, sample: { 'message.content': sampleText, 'member.name': sampleName } }));
     if (out) result = out.run;
@@ -131,7 +133,7 @@
 
   async function remove(w: Workflow): Promise<void> {
     if (!await confirmProductAction({ title: t('wf_delete_title'), message: t('wf_delete_body', undefined, { name: w.name }), confirmLabel: t('delete'), tone: 'danger' })) return;
-    if (await call(`${base()}/workflows/${encodeURIComponent(w.id)}`, json('DELETE'))) { if (editing?.id === w.id) editing = null; await load(); }
+    if (await call(`${base()}/workflows/${encodeURIComponent(w.id)}`, json('DELETE'))) { if (editing.id === w.id) editorOpen = false; await load(); }
   }
 
   async function showRuns(w: Workflow): Promise<void> {
@@ -146,13 +148,13 @@
   }
 
   async function showVersions(): Promise<void> {
-    if (!editing?.id) return;
+    if (!editing.id) return;
     const out = await call<{ versions: Array<{ version: number; name: string; savedAt: number }> }>(`${base()}/workflows/${encodeURIComponent(editing.id)}/versions`);
     if (out) versions = out.versions;
   }
 
   async function restore(version: number): Promise<void> {
-    if (!editing?.id) return;
+    if (!editing.id) return;
     const out = await call<{ workflow: Workflow }>(`${base()}/workflows/${encodeURIComponent(editing.id)}/restore`, json('POST', { version }));
     if (out) { open(out.workflow); notice = t('wf_saved_version', undefined, { version: out.workflow.version }); await load(); }
   }
@@ -173,7 +175,6 @@
   }
 
   function toggleChannel(id: string, on: boolean): void {
-    if (!editing) return;
     const set = new Set(editing.definition.trigger.channelIds ?? []);
     if (on) set.add(id); else set.delete(id);
     editing.definition.trigger.channelIds = [...set];
@@ -187,7 +188,7 @@
   <p class="state">{t('wf_about')}</p>
   {#if error}<p class="state error" role="alert">{error}</p>{/if}
   {#if notice}<p class="state success" role="status">{notice}</p>{/if}
-  {#if loading}<p class="state" aria-live="polite">{t('sp_loading')}</p>{:else if !editing}
+  {#if loading}<p class="state" aria-live="polite">{t('sp_loading')}</p>{:else if !editorOpen}
     <div class="list">
       {#each list as w (w.id)}
         <div class="item">
@@ -203,7 +204,7 @@
           {#if runs && runsOf === w.id}
             <ol class="runs" aria-label={t('wf_history')}>
               {#each runs as r (r.id)}
-                <li><strong>{statusName(r.status)}</strong>{#if r.test} · {t('wf_test')}{/if}{#if r.startedAt} · {new Date(r.startedAt).toLocaleString()}{/if}{#if r.code} · {errorText(r.code)}{/if}
+                <li><strong>{statusName(r.status)}</strong>{#if r.test}{' · '}{t('wf_test')}{/if}{#if r.startedAt}{' · '}{new Date(r.startedAt).toLocaleString(localeTag())}{/if}{#if r.code}{' · '}{errorText(r.code)}{/if}
                   {#if r.status === 'waiting'}<button disabled={busy} onclick={() => void cancelRun(r.id)}>{t('cancel')}</button>{/if}
                   <small>{r.log.map((l) => `${l.stepId}:${l.detail}`).join(' → ')}</small></li>
               {:else}<li>{t('wf_no_runs')}</li>{/each}
@@ -230,8 +231,8 @@
         {#if editing.definition.trigger.type === 'reaction.added'}<input bind:value={editing.definition.trigger.emoji} maxlength="32" aria-label={t('emoji')} placeholder={t('wf_any_emoji')} />{/if}
         {#if editing.definition.trigger.type === 'schedule'}
           <div class="form row">
-            <label>{t('wf_every_minutes')}<input type="number" min="15" max="10080" bind:value={editing.definition.trigger.everyMinutes} oninput={() => { if (editing) editing.definition.trigger.dailyAt = undefined; }} /></label>
-            <label>{t('wf_daily_utc')}<input type="time" bind:value={editing.definition.trigger.dailyAt} oninput={() => { if (editing) editing.definition.trigger.everyMinutes = undefined; }} /></label>
+            <label>{t('wf_every_minutes')}<input type="number" min="15" max="10080" bind:value={editing.definition.trigger.everyMinutes} oninput={() => { editing.definition.trigger.dailyAt = undefined; }} /></label>
+            <label>{t('wf_daily_utc')}<input type="time" bind:value={editing.definition.trigger.dailyAt} oninput={() => { editing.definition.trigger.everyMinutes = undefined; }} /></label>
           </div>
         {/if}
       </fieldset>
@@ -245,17 +246,17 @@
       </fieldset>
       <div class="actions">
         <button class="primary" disabled={busy || !editing.name.trim()} onclick={() => void save()}>{t('save')}</button>
-        <button disabled={busy} onclick={() => { editing = null; versions = null; }}>{t('back')}</button>
+        <button disabled={busy} onclick={() => { editorOpen = false; versions = null; }}>{t('back')}</button>
         {#if editing.id}<button disabled={busy} onclick={() => void showVersions()}>{t('wf_versions')}</button>{/if}
       </div>
       {#if editing.id}
         <fieldset><legend>{t('wf_test')}</legend>
           <p class="state">{t('wf_test_about')}</p>
           <div class="form row"><input bind:value={sampleText} maxlength="2000" aria-label={t('message')} placeholder={t('message')} /><input bind:value={sampleName} maxlength="80" aria-label={t('wf_sample_name')} placeholder={t('wf_sample_name')} /><button disabled={busy} onclick={() => void test()}>{t('wf_test')}</button></div>
-          {#if result}<ol class="runs" aria-live="polite">{#each result.log as l, i (i)}<li class:fail={!l.ok}>{l.stepId} · {l.kind} · {l.ok ? l.detail : errorText(l.detail)}</li>{/each}<li><strong>{statusName(result.status)}</strong>{#if result.code} · {errorText(result.code)}{/if}</li></ol>{/if}
+          {#if result}<ol class="runs" aria-live="polite">{#each result.log as l, i (i)}<li class:fail={!l.ok}>{l.stepId} · {l.kind} · {l.ok ? l.detail : errorText(l.detail)}</li>{/each}<li><strong>{statusName(result.status)}</strong>{#if result.code}{' · '}{errorText(result.code)}{/if}</li></ol>{/if}
         </fieldset>
       {/if}
-      {#if versions}<ol class="runs" aria-label={t('wf_versions')}>{#each versions as v (v.version)}<li>v{v.version} · {v.name} · {new Date(v.savedAt).toLocaleString()} {#if v.version !== editing.version}<button disabled={busy} onclick={() => void restore(v.version)}>{t('wf_restore')}</button>{/if}</li>{/each}</ol>{/if}
+      {#if versions}<ol class="runs" aria-label={t('wf_versions')}>{#each versions as v (v.version)}<li>v{v.version} · {v.name} · {new Date(v.savedAt).toLocaleString(localeTag())} {#if v.version !== editing.version}<button disabled={busy} onclick={() => void restore(v.version)}>{t('wf_restore')}</button>{/if}</li>{/each}</ol>{/if}
     </div>
   {/if}
 </article>

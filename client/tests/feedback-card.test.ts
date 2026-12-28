@@ -110,3 +110,34 @@ describe('FeedbackCard', () => {
     expect(JSON.parse(call![1].body)).toEqual({ text: 'home wifi' });
   });
 });
+
+describe('FeedbackCard diagnostics on other devices', () => {
+  const cases: Array<[string, number, boolean, string[]]> = [
+    ['Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/120.0 Safari/537.36 Edg/120.0', 500, true, ['Edge 120', 'Windows', 'small']],
+    ['Mozilla/5.0 (X11; Linux x86_64; rv:121.0) Gecko/20100101 Firefox/121.0', 900, true, ['Firefox 121', 'Linux', 'medium']],
+    ['Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/119.0 Mobile Safari/537.36', 1400, false, ['Chrome 119', 'Android', 'large', 'offline']],
+    ['Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1', 390, true, ['Safari 17', 'iOS']],
+    ['Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 Chrome/118.0 Electron/30.0 Safari/537.36', 1300, true, ['desktop', 'Chrome 118', 'macOS']],
+    ['Bridge-Test-Agent', 800, true, ['web']],
+  ];
+  for (const [ua, width, online, expected] of cases) {
+    it(`names what it can read of ${ua.slice(0, 40)}`, async () => {
+      if (instance) void unmount(instance);
+      document.body.innerHTML = '';
+      const uaSpy = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(ua);
+      const onlineSpy = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online);
+      const before = window.innerWidth;
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+      try {
+        instance = mount(FeedbackCard, { target: document.body });
+        await settle();
+        const text = $('[data-testid="feedback-diagnostics"]').textContent ?? '';
+        for (const part of expected) expect(text).toContain(part);
+        if (ua === 'Bridge-Test-Agent') expect(text).not.toMatch(/Chrome|Firefox|Safari|Edge|Windows|Linux|macOS/);
+      } finally {
+        uaSpy.mockRestore(); onlineSpy.mockRestore();
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: before });
+      }
+    });
+  }
+});

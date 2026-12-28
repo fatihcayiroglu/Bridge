@@ -370,6 +370,52 @@ describe('the events that make cues', () => {
     expect(player.stopRing.mock.calls.map(([id]) => id)).toEqual(['call-1', 'call-1', 'g-1', 'call-1']);
   });
 
+  it('cues group messages, names somebody it cannot name, and takes no payload as a cue', () => {
+    BridgeRegistry.register('groupDmPanel:getCurrentGroup', () => ({ _id: 'g-open' }));
+    try {
+      handlers.get('gdm:message')!({ groupId: 'g-open', senderId: 'ada', username: 'ada' });
+      handlers.get('gdm:message')!({ groupId: 'g-2', authorId: 'bo' });
+      handlers.get('gdm:message')!(null);
+      handlers.get('dm:message')!({ userId: '   ', dmId: 'x' });
+      handlers.get('message:new')!({ userId: 'bo' });
+      handlers.get('message:new')!({ userId: 'me', channelId: 'c-open' });
+      handlers.get('notification:mention')!({});
+    } finally { BridgeRegistry.unregister('groupDmPanel:getCurrentGroup'); }
+    handlers.get('gdm:message')!({ groupId: 'g-open', userId: 'cy', displayName: 'Cy' });
+    expect(player.cue.mock.calls.map(([s]) => s.seen)).toEqual([true, false, false, false, false]);
+    expect(player.cue.mock.calls[1][1]).not.toContain('undefined');
+    document.dispatchEvent(new CustomEvent('bridge:cue-ring', { detail: { name: 'No id' } }));
+    document.dispatchEvent(new CustomEvent('bridge:cue-ring', { detail: { id: 'c-9' } }));
+    expect(player.startRing.mock.calls).toEqual([['c-9', expect.any(String), { shown: false }]]);
+    document.dispatchEvent(new CustomEvent('bridge:cue-ring-stop', {}));
+    expect(player.stopRing).toHaveBeenLastCalledWith('');
+  });
+
+  it('a person who leaves the voice channel unseen is somebody, and leaving is said for oneself too', () => {
+    document.dispatchEvent(new CustomEvent('bridge:voice-peer', { detail: { joined: true } }));
+    document.dispatchEvent(new CustomEvent('bridge:voice-peer', { detail: { socketId: 's9', joined: false } }));
+    document.dispatchEvent(new CustomEvent('bridge:voice-peer', { detail: { displayName: 'Dee', joined: false } }));
+    document.dispatchEvent(new Event('bridge:voice-left'));
+    expect(kinds()).toEqual(['voiceJoin', 'voiceLeave', 'voiceLeave', 'voiceLeave']);
+    expect(player.cue.mock.calls[2][1]).toContain('Dee');
+  });
+
+  it('follows the socket when it is replaced, and lets go of it when stopped', () => {
+    const second = new Map<string, Handler>();
+    BridgeRegistry.register('socket', { on: (e: string, h: Handler) => second.set(e, h), off: (e: string) => second.delete(e) } as never);
+    document.dispatchEvent(new Event('bridge:socket-ready'));
+    expect(handlers.size).toBe(0);
+    expect(second.has('dm:message')).toBe(true);
+    document.dispatchEvent(new Event('bridge:socket-ready'));
+    wiring.stop();
+    expect(second.size).toBe(0);
+    BridgeRegistry.unregister('getMe');
+    BridgeRegistry.register('getMe', () => null);
+    wiring.start();
+    second.get('dm:message')!({ dmId: 'd', userId: 'ada' });
+    expect(kinds()).toEqual(['message']);
+  });
+
   it('cues people coming into and leaving the voice channel, with their names', () => {
     document.dispatchEvent(new CustomEvent('bridge:voice-peer', { detail: { socketId: 's1', userId: 'ada', displayName: 'Ada', joined: true } }));
     document.dispatchEvent(new CustomEvent('bridge:voice-peer', { detail: { socketId: 's1', userId: 'ada', joined: false } }));

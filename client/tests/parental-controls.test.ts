@@ -95,4 +95,56 @@ describe('ParentalControls', () => {
     await settle();
     expect(apiFetch).toHaveBeenCalledWith('/api/guardian/L1/locks', expect.objectContaining({ method: 'PUT', body: JSON.stringify({ dmFriends: true, suggestionsOff: false }) }));
   });
+
+  it('says each state of a link in words, for the teen and for the guardian', async () => {
+    const links = [
+      link({ id: 'a', state: 'invited', guardian: { id: 'x', username: 'quinn', displayName: '' } }),
+      link({ id: 'b', state: 'ended' }),
+      link({ id: 'c', role: 'guardian', state: 'ended' }),
+      link({ id: 'd', role: 'guardian', state: 'active', teenIsAdult: true }),
+      link({ id: 'e', role: 'guardian', state: 'active', settings: { dmPrivacy: 'none', friendSuggestions: true } }),
+      link({ id: 'f', role: 'guardian', state: 'active', settings: { dmPrivacy: 'everyone', friendSuggestions: true }, teen: null }),
+    ];
+    apiFetch.mockResolvedValueOnce(answer(200, { links }));
+    await open({ ageBand: 'teen' });
+    const parts = [...document.querySelectorAll('.guardian-link')].map((el) => el.textContent ?? '');
+    expect(parts[0]).toContain('quinn');
+    expect(parts[1]).toContain('Pat');
+    expect(parts[1]).not.toMatch(/Bağı sonlandır|Geri çek/);
+    expect(parts[2]).toContain('Tess');
+    expect(parts[3]).toContain('18');
+    expect(document.querySelectorAll('.guardian-link')[0]!.querySelector('button')!.textContent).toMatch(/Geri çek/);
+    expect(parts.join(' ')).toMatch(/kimse/);
+    expect(parts.join(' ')).toMatch(/herkes/);
+  });
+
+  it('says when it cannot be reached, and every refusal of an ask in its own words', async () => {
+    apiFetch.mockResolvedValueOnce(answer(500, {}));
+    await open({ ageBand: 'teen' });
+    expect(document.querySelector('[role="status"]')).not.toBeNull();
+    if (instance) void unmount(instance);
+    apiFetch.mockRejectedValueOnce(new Error('offline'));
+    await open({ ageBand: 'teen' });
+    expect(document.querySelector('[role="status"]')).not.toBeNull();
+    if (instance) void unmount(instance);
+    apiFetch.mockResolvedValueOnce(answer(401, {}));
+    await open({ ageBand: 'teen' });
+    expect(document.querySelector('[role="status"]')).toBeNull();
+    const ask = async (name: string) => {
+      const input = document.querySelector<HTMLInputElement>('#guardian-username')!;
+      input.value = name; input.dispatchEvent(new Event('input', { bubbles: true }));
+      document.querySelector<HTMLFormElement>('.guardian-invite')!.requestSubmit();
+      await settle();
+      return document.querySelector('[role="alert"]')?.textContent ?? '';
+    };
+    expect(await ask('   ')).toMatch(/kullanıcı adını gir/);
+    const said: string[] = [];
+    for (const error of ['USER_NOT_FOUND', 'SELF', 'GUARDIAN_ASKED_OR_FULL', 'SOMETHING_ELSE']) {
+      apiFetch.mockResolvedValueOnce(answer(409, { error }));
+      said.push(await ask('pat'));
+    }
+    expect(new Set(said).size).toBe(4);
+    apiFetch.mockRejectedValueOnce(new Error('offline'));
+    expect(await ask('pat')).toBe(said[3]);
+  });
 });

@@ -42,6 +42,8 @@ The whole server suite in one process runs out of memory with 8 GB: `npx jest --
   `--text-*` tokens (15 KB), and `scripts/css-dedupe.js` keeps one copy of a component rule that esbuild wrote into
   both `app-*.css` and a chunk's CSS (130 KB of 456 KB). Every page links every component CSS file and the last
   copy stays, so the cascade is unchanged. Total now about 3,463 KB.
+- Later the same day the owner raised the total budget to 3,800 KB (his choice over requiring 2023 browsers), so
+  that the screens of the D10 modules fit with their texts in ten languages. Browser targets are unchanged.
 - `requireVoiceTarget` (renamed) lets `scripts/tenant-isolation-inventory.mjs` see the voice moderation checks.
 - The two iOS simulator jobs failed once on 18c6e7c (database timeouts on the macOS runner, a WebDriver reset) and
   passed on rerun with no change.

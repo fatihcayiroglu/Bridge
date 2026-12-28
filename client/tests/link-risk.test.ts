@@ -20,6 +20,15 @@ describe('linkRisk', () => {
     expect(linkRisk(new URL('https://pаypal.com/').href, 'https://pаypal.com/')).toBe('lookalike');
   });
 
+  it('reads the letters of the host as shown: another script, or two scripts in one name', () => {
+    expect(linkRisk(new URL('https://пример.рф/').href, 'https://пример.рф/')).toBe('lookalike');
+    // An ASCII address shown with letters of two scripts (Latin and Greek, Latin and Han) is not what it seems.
+    expect(linkRisk('https://example.com/', 'https://αpple.com/')).toBe('lookalike');
+    expect(linkRisk('https://example.com/', 'https://例子example.com/')).toBe('lookalike');
+    expect(linkRisk('https://example.com/', 'https://пример.com/')).toBe('lookalike');
+    expect(linkRisk('https://example.com/', 'example.com')).toBeNull();
+  });
+
   it('says when the link is an IP address or not encrypted', () => {
     expect(linkRisk('https://192.168.1.10/')).toBe('address');
     expect(linkRisk('https://[2001:db8::1]/')).toBe('address');

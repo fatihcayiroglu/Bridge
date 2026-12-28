@@ -108,4 +108,46 @@ describe('AgePrompt', () => {
     flushSync();
     expect(dialog()).toBeNull();
   });
+
+  it('stays closed when the age cannot be read, and answers each refusal of the date in words', async () => {
+    apiFetch.mockResolvedValueOnce(answer(500, {}));
+    await open();
+    expect(dialog()).toBeNull();
+    if (instance) void unmount(instance);
+    apiFetch.mockRejectedValueOnce(new Error('offline'));
+    await open();
+    expect(dialog()).toBeNull();
+    if (instance) void unmount(instance);
+    apiFetch.mockResolvedValueOnce(answer(200, { band: 'undeclared' }));
+    await open();
+    apiFetch.mockResolvedValueOnce(answer(400, { error: 'BIRTH_DATE_INVALID' }));
+    submit('2000-02-04');
+    await settle();
+    expect(alertText()).toBe(t('auth_birth_required'));
+    apiFetch.mockResolvedValueOnce(answer(500, {}));
+    submit('2000-02-03');
+    await settle();
+    expect(alertText()).toBe(t('age_prompt_failed'));
+    apiFetch.mockRejectedValueOnce(new Error('offline'));
+    submit('2000-02-03');
+    await settle();
+    expect(alertText()).toBe(t('age_prompt_failed'));
+    apiFetch.mockResolvedValueOnce(answer(403, {}));
+    submit('2015-02-03');
+    await settle();
+    expect(alertText()).toContain('13');
+  });
+
+  it('an age already declared on another device closes it too', async () => {
+    apiFetch.mockResolvedValueOnce(answer(200, { band: 'undeclared', minimumAge: 13 }));
+    await open();
+    const declared = vi.fn();
+    document.addEventListener('bridge:age-declared', declared);
+    apiFetch.mockResolvedValueOnce(answer(409, { error: 'AGE_ALREADY_DECLARED' }));
+    submit('1990-01-01');
+    await settle();
+    document.removeEventListener('bridge:age-declared', declared);
+    expect(dialog()).toBeNull();
+    expect(declared).toHaveBeenCalledTimes(1);
+  });
 });

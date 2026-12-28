@@ -27,9 +27,8 @@ export function linkRisk(href: string, shown = href): LinkRisk | null {
   try { url = new URL(href); } catch { return null; }
   if (url.username || url.password) return 'userinfo';
   const host = url.hostname.replace(/^\[|\]$/g, '');
-  // The URL parser turns a host in another script into punycode; what was typed may still show the letters.
-  let typed = host;
-  try { typed = new URL(shown).hostname; } catch { /* the address itself */ }
+  // The URL parser turns a host in another script into punycode, so the letters are read from what is shown as typed.
+  const typed = /^[a-z][a-z0-9+.-]*:\/\/(?:[^@/?#]*@)?([^/?#:]+)/i.exec(shown)?.[1] ?? host;
   if (host.split('.').some((label) => label.startsWith('xn--')) || scripts(typed).size > 1) return 'lookalike';
   if (IPV4.test(host) || host.includes(':')) return 'address';
   if (url.protocol === 'http:' && host !== 'localhost') return 'plain';

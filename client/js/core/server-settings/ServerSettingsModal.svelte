@@ -17,13 +17,14 @@
   import AnalyticsTab from './tabs/AnalyticsTab.svelte';
   import BoostTab     from './tabs/BoostTab.svelte';
   import AutomationTab from './tabs/AutomationTab.svelte';
+  import WorkflowsTab from './tabs/WorkflowsTab.svelte';
   import SsoTab       from './tabs/SsoTab.svelte';
   import PluginTab    from './tabs/PluginTab.svelte';
   import PortableTab  from './tabs/PortableTab.svelte';
   import { createServerSettingsStore, getCurrentServerFromRegistry } from './stores/serverSettingsStore';
   import { BridgeRegistry } from '../bridge-registry.js';
 
-  type TabId = 'general' | 'members' | 'roles' | 'media' | 'emoji' | 'webhooks' | 'audit' | 'moderation' | 'analytics' | 'boost' | 'automation' | 'health' | 'sso' | 'plugins' | 'portable' | 'onboarding';
+  type TabId = 'general' | 'members' | 'roles' | 'media' | 'emoji' | 'webhooks' | 'audit' | 'moderation' | 'analytics' | 'boost' | 'automation' | 'workflows' | 'health' | 'sso' | 'plugins' | 'portable' | 'onboarding';
 
   interface Props {
     initialTab?: TabId;
@@ -82,6 +83,7 @@
     { id: 'analytics',  label: t('srv_tab_analytics',  'Analitik'),    icon: 'M4.5 16V10M8.5 16V5.5M12.5 16V8M16.5 16v-4M3 16.5h14'   },
     { id: 'boost',      label: t('srv_tab_boost',      'Boost'),       icon: 'M10 3l1.8 4.2L16 9l-4.2 1.8L10 15l-1.8-4.2L4 9l4.2-1.8z'   },
     { id: 'automation', label: t('srv_tab_automation', 'Otomasyon'),   icon: 'M11 2.5 5 11h4.5l-1 6.5L15 9h-4.5z'  },
+    { id: 'workflows', label: t('wf_title'),   icon: 'M4 4.5h5v4H4zM11 11.5h5v4h-5zM6.5 8.5v3.5H11'  },
     { id: 'health',     label: t('srv_tab_health',     'Sistem'),     icon: 'M3 10.5h3l2-4.5 3 8.5 2-4h4'   },
     { id: 'sso',        label: t('srv_tab_sso',        'SSO'),        icon: 'M3.5 10a3 3 0 1 0 6 0a3 3 0 1 0-6 0M9.5 10h7M14 10v2.5M16.5 10v2'  },
     { id: 'plugins',    label: t('srv_tab_plugins',    'Pluginler'),  icon: 'M4 7h3a1.5 1.5 0 1 1 3 0h3v3a1.5 1.5 0 1 1 0 3v3H4z'  },
@@ -95,7 +97,7 @@
   const GROUPS: NavGroup[] = $derived([
     { id: 'server',       label: t('ssm_group_server', 'Sunucu'),               tabs: ['general', 'media', 'emoji', 'portable'] },
     { id: 'people',       label: t('ssm_group_people', 'Üyeler ve güvenlik'),    tabs: ['members', 'roles', 'moderation', 'audit'] },
-    { id: 'integrations', label: t('ssm_group_integrations', 'Entegrasyonlar'), tabs: ['webhooks', 'automation', 'plugins', 'sso'] },
+    { id: 'integrations', label: t('ssm_group_integrations', 'Entegrasyonlar'), tabs: ['webhooks', 'automation', 'workflows', 'plugins', 'sso'] },
     { id: 'status',       label: t('ssm_group_status', 'Durum'),                 tabs: ['analytics', 'boost', 'health'] },
   ]);
 
@@ -210,6 +212,8 @@
             <BoostTab />
           {:else if activeTab === 'automation'}
             <AutomationTab />
+          {:else if activeTab === 'workflows'}
+            <WorkflowsTab />
           {:else if activeTab === 'health'}
             <HealthTab />
           {:else if activeTab === 'sso'}
