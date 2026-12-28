@@ -4321,5 +4321,17 @@ const translations: Record<string, string> = {
   "help_tour_text": "The short tour shows where things are. It is optional, and you can see it again here.",
   "help_tour_show": "Show the tour",
   "help_shortcuts_change": "Change the shortcuts",
+  "aprof_title": "Sound profile",
+  "aprof_custom": "My own settings",
+  "aprof_speech": "Speaking",
+  "aprof_gaming": "Gaming",
+  "aprof_music": "Music",
+  "aprof_custom_desc": "The switches below decide, as you set them.",
+  "aprof_speech_desc": "Every filter on and a small stream: a clear voice that uses little data.",
+  "aprof_gaming_desc": "Every filter on and the shortest delay: sound goes out in shorter packets and pauses are sent too.",
+  "aprof_music_desc": "No filter, which would change music, and stereo sound at a high bitrate.",
+  "aprof_next_call": "The filters change at once; how the sound is sent changes from your next call.",
+  "aprof_gain": "Automatic volume",
+  "aprof_gain_desc": "Keep your voice at an even volume",
 };
 export default translations;

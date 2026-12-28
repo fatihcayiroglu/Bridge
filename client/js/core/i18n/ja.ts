@@ -4355,6 +4355,18 @@ const translations: Record<string, string> = {
   "help_tour_text": "短いツアーでどこに何があるかを紹介します。任意で、ここからいつでも見直せます。",
   "help_tour_show": "ツアーを表示",
   "help_shortcuts_change": "ショートカットを変更",
+  "aprof_title": "サウンドプロファイル",
+  "aprof_custom": "自分の設定",
+  "aprof_speech": "会話",
+  "aprof_gaming": "ゲーム",
+  "aprof_music": "音楽",
+  "aprof_custom_desc": "下のスイッチの設定どおりに動作します。",
+  "aprof_speech_desc": "すべてのフィルターをオンにし、少ないデータで聞き取りやすい声にします。",
+  "aprof_gaming_desc": "すべてのフィルターをオンにし、遅延を最小にします。音を短いパケットで送り、無音の間も送ります。",
+  "aprof_music_desc": "音楽を変えてしまうフィルターを使わず、高いビットレートのステレオで送ります。",
+  "aprof_next_call": "フィルターはすぐに変わります。音の送り方は次の通話から変わります。",
+  "aprof_gain": "自動音量調整",
+  "aprof_gain_desc": "声の大きさを一定に保つ",
 };
 
 export default translations;

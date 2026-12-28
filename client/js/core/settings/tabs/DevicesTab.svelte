@@ -3,6 +3,7 @@
 <!-- Sprint 54: DevicesTab tamamlandı.                 -->
 
 <script lang="ts">
+  import { isProfile, processingOf, readProfile, saveProfile, type AudioProfile } from '../../voice/audio-profiles.ts';
   import { t } from '../../i18n/reactive.svelte.ts';
   import { createLogger } from '../../logger.ts';
   import { BridgeRegistry } from '../../bridge-registry.ts';
@@ -36,6 +37,17 @@
   let outputVolume:  number = $state(storedVolume('bridge:device:outputVol'));
   let noiseSuppression = $state(localStorage.getItem('bridge:device:noise') !== 'false');
   let echoCancellation = $state(localStorage.getItem('bridge:device:echo')  !== 'false');
+  let autoGainControl  = $state(localStorage.getItem('bridge:device:gain')  !== 'false');
+  // D15-04-11: a sound profile sets the switches below; changing a switch makes them the person's own again.
+  let audioProfile = $state<AudioProfile>(readProfile());
+  function chooseProfile(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    if (!isProfile(value)) return;
+    audioProfile = value;
+    const processing = processingOf(value);
+    if (processing) ({ noiseSuppression, echoCancellation, autoGainControl } = processing);
+  }
+  function ownSwitch(): void { audioProfile = 'custom'; }
 
   // Test
   let testing = $state(false);
@@ -139,11 +151,13 @@
         ['bridge:device:outputVol', 'outputVolume', outputVolume],
         ['bridge:device:noise', 'noiseSuppression', noiseSuppression],
         ['bridge:device:echo', 'echoCancellation', echoCancellation],
+        ['bridge:device:gain', 'autoGainControl', autoGainControl],
       ];
       for (const [storageKey, storeKey, value] of preferences) {
         localStorage.setItem(storageKey, String(value));
         store.setDevicePreference(storeKey, value);
       }
+      saveProfile(audioProfile);
 
       // Aktif ses oturumuna KANONIK registry modülü üzerinden bildir. Eskiden
       // `window.BridgeRegistry` okunuyordu; üretimde o global HİÇ atanmaz, bu
@@ -154,6 +168,7 @@
         speakerDeviceId: selSpeakerId,
         noiseSuppression,
         echoCancellation,
+        autoGainControl,
         inputVolume,
         outputVolume,
       });
@@ -276,6 +291,20 @@
     <div class="advanced-section">
       <p class="field-label">{t('dev_advanced_audio', 'Gelişmiş Ses İşleme')}</p>
 
+      <label class="profile-row">
+        <span class="toggle-title">{t('aprof_title')}</span>
+        <select class="profile-select" value={audioProfile} onchange={chooseProfile} data-testid="audio-profile">
+          <option value="custom">{t('aprof_custom')}</option>
+          <option value="speech">{t('aprof_speech')}</option>
+          <option value="gaming">{t('aprof_gaming')}</option>
+          <option value="music">{t('aprof_music')}</option>
+        </select>
+      </label>
+      <p class="toggle-desc profile-desc" data-testid="audio-profile-desc">
+        {#if audioProfile === 'speech'}{t('aprof_speech_desc')}{:else if audioProfile === 'gaming'}{t('aprof_gaming_desc')}{:else if audioProfile === 'music'}{t('aprof_music_desc')}{:else}{t('aprof_custom_desc')}{/if}
+        {#if audioProfile !== 'custom'} {t('aprof_next_call')}{/if}
+      </p>
+
       <div class="toggle-row">
         <div class="toggle-info">
           <span class="toggle-title">{t('dev_noise_suppress', 'Gürültü Bastırma')}</span>
@@ -286,7 +315,7 @@
           class:on={noiseSuppression}
           role="switch" aria-checked={noiseSuppression}
           aria-label={t('dev_noise_suppress', 'Gürültü Bastırma')}
-          onclick={() => { noiseSuppression = !noiseSuppression; }}
+          onclick={() => { noiseSuppression = !noiseSuppression; ownSwitch(); }}
         >
           <span class="toggle-knob"></span>
         </button>
@@ -302,7 +331,24 @@
           class:on={echoCancellation}
           role="switch" aria-checked={echoCancellation}
           aria-label={t('markup_eko_giderme_29af580', "Eko Giderme")}
-          onclick={() => { echoCancellation = !echoCancellation; }}
+          onclick={() => { echoCancellation = !echoCancellation; ownSwitch(); }}
+        >
+          <span class="toggle-knob"></span>
+        </button>
+      </div>
+
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <span class="toggle-title">{t('aprof_gain')}</span>
+          <span class="toggle-desc">{t('aprof_gain_desc')}</span>
+        </div>
+        <button
+          class="toggle-btn"
+          class:on={autoGainControl}
+          role="switch" aria-checked={autoGainControl}
+          aria-label={t('aprof_gain')}
+          data-testid="audio-gain"
+          onclick={() => { autoGainControl = !autoGainControl; ownSwitch(); }}
         >
           <span class="toggle-knob"></span>
         </button>
@@ -337,6 +383,9 @@
 </section>
 
 <style>
+  .profile-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0 4px; }
+  .profile-select { min-width: 160px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border, rgba(255,255,255,0.12)); background: var(--bg-input); color: var(--text-primary); font: inherit; }
+  .profile-desc { display: block; margin: 0 0 8px; }
   .section-title {
     font-size: var(--text-xl); font-weight: 700;
     margin: 0 0 24px;

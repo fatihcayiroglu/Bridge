@@ -4355,6 +4355,18 @@ const translations: Record<string, string> = {
   "help_tour_text": "O tour curto mostra onde fica cada coisa. É opcional, e você pode vê-lo de novo aqui.",
   "help_tour_show": "Mostrar o tour",
   "help_shortcuts_change": "Mudar os atalhos",
+  "aprof_title": "Perfil de som",
+  "aprof_custom": "Minhas configurações",
+  "aprof_speech": "Falar",
+  "aprof_gaming": "Jogos",
+  "aprof_music": "Música",
+  "aprof_custom_desc": "Os interruptores abaixo decidem, como você os deixou.",
+  "aprof_speech_desc": "Todos os filtros ligados e um fluxo pequeno: uma voz clara com poucos dados.",
+  "aprof_gaming_desc": "Todos os filtros ligados e o menor atraso: o som sai em pacotes mais curtos e as pausas também são enviadas.",
+  "aprof_music_desc": "Nenhum filtro que mudaria a música, e som estéreo com taxa de bits alta.",
+  "aprof_next_call": "Os filtros mudam na hora; o jeito de enviar o som muda a partir da sua próxima chamada.",
+  "aprof_gain": "Volume automático",
+  "aprof_gain_desc": "Manter sua voz num volume constante",
 };
 
 export default translations;

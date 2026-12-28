@@ -4355,6 +4355,18 @@ const translations: Record<string, string> = {
   "help_tour_text": "짧은 둘러보기로 무엇이 어디 있는지 보여 줍니다. 선택 사항이며 여기서 다시 볼 수 있습니다.",
   "help_tour_show": "둘러보기 보기",
   "help_shortcuts_change": "단축키 바꾸기",
+  "aprof_title": "사운드 프로필",
+  "aprof_custom": "내 설정",
+  "aprof_speech": "대화",
+  "aprof_gaming": "게임",
+  "aprof_music": "음악",
+  "aprof_custom_desc": "아래 스위치를 설정한 대로 적용합니다.",
+  "aprof_speech_desc": "모든 필터를 켜고 적은 데이터로 또렷한 목소리를 보냅니다.",
+  "aprof_gaming_desc": "모든 필터를 켜고 지연을 가장 짧게 합니다. 소리를 더 짧은 패킷으로 보내고 조용한 순간도 보냅니다.",
+  "aprof_music_desc": "음악을 바꾸는 필터 없이 높은 비트레이트의 스테레오로 보냅니다.",
+  "aprof_next_call": "필터는 바로 바뀌고, 소리를 보내는 방식은 다음 통화부터 바뀝니다.",
+  "aprof_gain": "자동 볼륨",
+  "aprof_gain_desc": "목소리 크기를 일정하게 유지",
 };
 
 export default translations;

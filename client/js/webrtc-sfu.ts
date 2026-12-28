@@ -26,6 +26,7 @@ import { browserEncodeProbe, codecNegotiationEnabled, deviceVideoCodecs, planVid
 import { isConnectionAuthorityError } from './core/socket-authority.ts';
 
 import { createLogger } from './core/logger.ts';
+import { captureOf, readProfile, sfuCodecOptions } from './core/voice/audio-profiles.ts';
 const log = createLogger('SFU');
 
 
@@ -584,6 +585,7 @@ class BridgeRTC {
       noiseSuppression: this.noiseSuppression,
       autoGainControl: this.autoGainControl,
       sampleRate: 48_000,
+      ...captureOf(readProfile()),
     };
   }
 
@@ -875,10 +877,8 @@ class BridgeRTC {
         // stop the microphone whenever its producer or transport closes, so a
         // session recovery had nothing left to publish (P2 media lab).
         stopTracks: false,
-        codecOptions: {
-          opusStereo: true, opusDtx: true, opusFec: true,
-          opusPtime: 20, opusMaxPlaybackRate: 48000,
-        },
+        // D15-04-11: the sound profile decides how Opus sends; "own settings" sends as before.
+        codecOptions: sfuCodecOptions(readProfile()),
       });
       if ((sessionGeneration !== undefined && sessionGeneration !== this._sessionGeneration) ||
           sendTransport !== this.sendTransport || localStream !== this.localStream) {

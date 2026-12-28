@@ -4326,5 +4326,17 @@ const translations: Record<string, string> = {
   "help_tour_text": "Kısa tur her şeyin nerede olduğunu gösterir. İsteğe bağlıdır; buradan yeniden izleyebilirsiniz.",
   "help_tour_show": "Turu göster",
   "help_shortcuts_change": "Kısayolları değiştir",
+  "aprof_title": "Ses profili",
+  "aprof_custom": "Kendi ayarlarım",
+  "aprof_speech": "Konuşma",
+  "aprof_gaming": "Oyun",
+  "aprof_music": "Müzik",
+  "aprof_custom_desc": "Aşağıdaki anahtarlar, senin ayarladığın gibi karar verir.",
+  "aprof_speech_desc": "Bütün filtreler açık ve akış küçük: az veriyle net bir ses.",
+  "aprof_gaming_desc": "Bütün filtreler açık ve gecikme en kısa: ses daha kısa paketlerle gider, sessiz anlar da gönderilir.",
+  "aprof_music_desc": "Müziği değiştirecek filtre yok; stereo ve yüksek bit hızında ses.",
+  "aprof_next_call": "Filtreler hemen değişir; sesin nasıl gönderildiği bir sonraki görüşmende değişir.",
+  "aprof_gain": "Otomatik ses seviyesi",
+  "aprof_gain_desc": "Sesini eşit seviyede tut",
 };
 export default translations;

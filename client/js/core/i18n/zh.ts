@@ -4355,6 +4355,18 @@ const translations: Record<string, string> = {
   "help_tour_text": "简短导览会展示各项功能的位置。它是可选的，你可以在这里再次查看。",
   "help_tour_show": "显示导览",
   "help_shortcuts_change": "更改快捷键",
+  "aprof_title": "声音配置",
+  "aprof_custom": "我的设置",
+  "aprof_speech": "说话",
+  "aprof_gaming": "游戏",
+  "aprof_music": "音乐",
+  "aprof_custom_desc": "按你在下方开关中的设置执行。",
+  "aprof_speech_desc": "开启所有滤波，数据流较小：用很少的流量传出清晰的声音。",
+  "aprof_gaming_desc": "开启所有滤波，延迟最短：声音以更短的数据包发出，停顿也会发送。",
+  "aprof_music_desc": "不使用会改变音乐的滤波，以高码率发送立体声。",
+  "aprof_next_call": "滤波立即生效；声音的发送方式从你的下一次通话开始改变。",
+  "aprof_gain": "自动音量",
+  "aprof_gain_desc": "让你的声音保持稳定的音量",
 };
 
 export default translations;

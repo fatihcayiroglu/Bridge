@@ -4355,6 +4355,18 @@ const translations: Record<string, string> = {
   "help_tour_text": "Die kurze Tour zeigt, wo was ist. Sie ist freiwillig, und du kannst sie hier noch einmal ansehen.",
   "help_tour_show": "Tour zeigen",
   "help_shortcuts_change": "Kürzel ändern",
+  "aprof_title": "Klangprofil",
+  "aprof_custom": "Eigene Einstellungen",
+  "aprof_speech": "Sprechen",
+  "aprof_gaming": "Spielen",
+  "aprof_music": "Musik",
+  "aprof_custom_desc": "Die Schalter unten entscheiden, wie du sie gestellt hast.",
+  "aprof_speech_desc": "Alle Filter an und ein kleiner Datenstrom: eine klare Stimme mit wenig Daten.",
+  "aprof_gaming_desc": "Alle Filter an und die kürzeste Verzögerung: Ton geht in kürzeren Paketen raus, auch Pausen werden gesendet.",
+  "aprof_music_desc": "Kein Filter, der Musik verändern würde, und Stereoton mit hoher Bitrate.",
+  "aprof_next_call": "Die Filter ändern sich sofort; wie der Ton gesendet wird, ändert sich ab deinem nächsten Anruf.",
+  "aprof_gain": "Automatische Lautstärke",
+  "aprof_gain_desc": "Deine Stimme gleichmäßig laut halten",
 };
 
 export default translations;

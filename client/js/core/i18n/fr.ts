@@ -4355,6 +4355,18 @@ const translations: Record<string, string> = {
   "help_tour_text": "La courte visite montre où sont les choses. Elle est facultative, et vous pouvez la revoir ici.",
   "help_tour_show": "Afficher la visite",
   "help_shortcuts_change": "Modifier les raccourcis",
+  "aprof_title": "Profil sonore",
+  "aprof_custom": "Mes propres réglages",
+  "aprof_speech": "Parole",
+  "aprof_gaming": "Jeu",
+  "aprof_music": "Musique",
+  "aprof_custom_desc": "Les interrupteurs ci-dessous décident, comme tu les as réglés.",
+  "aprof_speech_desc": "Tous les filtres activés et un petit flux : une voix claire avec peu de données.",
+  "aprof_gaming_desc": "Tous les filtres activés et le délai le plus court : le son part en paquets plus courts et les pauses sont aussi envoyées.",
+  "aprof_music_desc": "Aucun filtre qui changerait la musique, et un son stéréo à haut débit.",
+  "aprof_next_call": "Les filtres changent tout de suite ; la façon d’envoyer le son change à ton prochain appel.",
+  "aprof_gain": "Volume automatique",
+  "aprof_gain_desc": "Garder ta voix à un volume régulier",
 };
 
 export default translations;
