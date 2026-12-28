@@ -58,6 +58,9 @@
   let canManage   = $state(false);
   let canSetExpiry = $state(false);
   let expiryOpen = $state(false);
+  /** The channel is a voice channel, whose world may have a room (D10-09-03). */
+  let ctxVoice = $state(false);
+  let roomOpen = $state(false);
 
   // Açılışta YAKALANAN bağlam. Sonradan yeniden çözülmez.
   let ctxServerId   = $state('');
@@ -96,7 +99,7 @@
   let openSeq = 0;
 
   // ── Menü açma (registry sahibi) ────────────────────────────────────────────
-  async function openMenu(channelId: string, name: string, event: MouseEvent): Promise<void> {
+  async function openMenu(channelId: string, name: string, event: MouseEvent, type?: string): Promise<void> {
     const server = BridgeRegistry.call<CurrentServer | null>('getCurrentServer') ?? null;
     const sid = String(server?._id ?? server?.id ?? '');
     const cid = String(channelId ?? '');
@@ -125,6 +128,7 @@
     ctxChannelId   = cid;
     ctxChannelName = String(name ?? '');
     canSetExpiry   = isServerOwner(server);
+    ctxVoice       = type === 'voice';
 
     menuX = Math.round(event.clientX);
     menuY = Math.round(event.clientY);
@@ -192,6 +196,11 @@
     expiryOpen = true;
   }
   function closeExpiry(): void { expiryOpen = false; }
+  function openRoom(): void {
+    if (!ctxChannelId || !ctxVoice) return;
+    menuOpen = false;
+    roomOpen = true;
+  }
   function onExpirySaved(): void {
     // The server also announces channels:changed; refetch now for this device without waiting.
     BridgeRegistry.call('loadChannels', ctxServerId);
@@ -250,6 +259,8 @@
     if (editorOpen) closeEditor();
     expiryOpen = false;
   };
+  /** Another account, or none: the room of the one before is not shown. A reload of the channels keeps it open. */
+  const onAccountChange = () => { roomOpen = false; };
 
   function onDocPointer(e: MouseEvent): void {
     if (!menuOpen) return;
@@ -268,6 +279,8 @@
     document.addEventListener('bridge:load-channels', onContextChange);
     document.addEventListener('bridge:auth-success', onContextChange);
     document.addEventListener('bridge:auth-logout', onContextChange);
+    document.addEventListener('bridge:auth-success', onAccountChange);
+    document.addEventListener('bridge:auth-logout', onAccountChange);
     log.info('Kanal eylem menüsü bağlandı');
   });
 
@@ -279,6 +292,8 @@
     document.removeEventListener('bridge:load-channels', onContextChange);
     document.removeEventListener('bridge:auth-success', onContextChange);
     document.removeEventListener('bridge:auth-logout', onContextChange);
+    document.removeEventListener('bridge:auth-success', onAccountChange);
+    document.removeEventListener('bridge:auth-logout', onAccountChange);
   });
 </script>
 
@@ -304,7 +319,23 @@
         <span>{t('cam_channel_expiry', 'Kanal süresi…')}</span>
       </button>
     {/if}
+    {#if ctxVoice}
+      <button type="button" class="cam-item" role="menuitem" data-testid="world-room-open" onclick={openRoom}>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 10.5 12 4l9 6.5V20H3z"/>
+          <path d="M9 20v-5h6v5"/>
+        </svg>
+        <span>{t('wr_open')}</span>
+      </button>
+    {/if}
   </div>
+{/if}
+
+{#if roomOpen}
+  {#await import('../world-room/WorldRoomEditor.svelte') then part}
+    <part.default channelId={ctxChannelId} channelName={ctxChannelName} onClose={() => { roomOpen = false; }} />
+  {/await}
 {/if}
 
 {#if expiryOpen}

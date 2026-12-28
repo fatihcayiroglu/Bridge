@@ -186,7 +186,7 @@
       // Faz 9 yalnız çalışan eylemleri gösterir. Bu registry sahipleri henüz
       // taşınmadıysa view callback almaz ve ilgili ölü kontrolleri render etmez.
       onOpenMenu: BridgeRegistry.has('openChannelMenu')
-        ? (channelId, name, event) => BridgeRegistry.call('openChannelMenu', channelId, name, event)
+        ? (channelId, name, event, type) => BridgeRegistry.call('openChannelMenu', channelId, name, event, type)
         : undefined,
       onCreateChannel: BridgeRegistry.has('createChannel')
         ? () => BridgeRegistry.call('createChannel')

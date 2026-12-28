@@ -78,6 +78,12 @@ The whole server suite in one process runs out of memory with 8 GB: `npx jest --
 - **Asking the pages** (D10-13-12, `POST /api/servers/:sid/workspace/ask`, `server/lib/knowledgeAsk.ts`): the five pages that
   fit best in channels the person may read go to the AI provider as numbered data and the answer names them; without AI,
   with AI off for the community or with a failing provider the same pages come back. Pages > Ask the pages.
+- **The room of a voice channel's world** (D10-09-03, D10-20-04, migration 142, `server/lib/social-world/room-decor.ts`,
+  `rust/bridge-game-core/src/room.rs`): whoever may manage the channel picks the square's look and up to 24 things
+  (channel menu > World room, web). The server refuses a thing outside, on a spawn place, on a prop or another thing,
+  and any room that shuts a place in (flood fill on a quarter-metre grid); a change reaches the world at once and moves
+  whoever stands there. Phones and desktop draw it with the shared core (`world::scene_in`, `Room::step`/`route`).
+  Off with the world.
 - **Defects found and fixed**: erasing an account failed when a column with a foreign key to users was anonymized with the
   tombstone id (feedback, tournaments, workflows, Labs switches): such a column now becomes NULL. The media pool never
   exported `getWorkerStats`, so a node with `REQUIRE_SFU` was never ready. Staff announcements were never shown in the web app.

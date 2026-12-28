@@ -15,7 +15,7 @@
     channel: ChannelData;
     active?: boolean;
     onSelect: (channel: ChannelData) => void;
-    onOpenMenu?: (channelId: string, name: string, event: MouseEvent) => void;
+    onOpenMenu?: (channelId: string, name: string, event: MouseEvent, type?: string) => void;
   }
 
   let { channel, active = false, onSelect, onOpenMenu }: Props = $props();
@@ -89,7 +89,7 @@
       class="ch-settings-btn"
       title={t('cli_channel_actions', 'Kanal işlemleri')}
       aria-label={t('channel_actions_named_aria', undefined, { channel: channel.name })}
-      onclick={(e) => onOpenMenu(channel._id, channel.name, e)}
+      onclick={(e) => onOpenMenu(channel._id, channel.name, e, channel.type)}
     ><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
   {/if}
 </div>

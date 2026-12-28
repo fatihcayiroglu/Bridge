@@ -26,6 +26,17 @@ jest.mock('../db/repositories', () => ({
   Members: { findOne: async (userId: string) => (userId === 'stranger' ? null : { userId }) },
   Social: { findBlock: async (a: string, b: string) => (mockBlocks.has(`${a}>${b}`) ? {} : null) },
 }));
+/** The kept room of each channel (lib/social-world/room-decor.ts); a plain square for the others. */
+const mockRooms = new Map<string, Record<string, unknown>>();
+let mockRoomsDown = false;
+jest.mock('../db/repositories/WorldRoomRepository', () => ({
+  WorldRooms: {
+    of: async (channelId: string) => {
+      if (mockRoomsDown) throw new Error('down');
+      return mockRooms.get(channelId) ?? { theme: 'classic', items: [], version: 0, updatedAt: null };
+    },
+  },
+}));
 /** The voice channels of the community, and who blocked whom. */
 let mockVoice: string[] = [];
 const mockBlocks = new Set<string>();
@@ -51,7 +62,7 @@ import { PERMS } from '../lib/permissions';
 import { cache } from '../lib/redisAdapter';
 import { detachActivitiesForVoiceChannel } from '../socket/activityDetach';
 import { announceExperimentalFeatures } from '../socket/experimentalFeatures';
-import { LEASE_MS, MAX_OCCUPANTS, REMOVED_MS, registerSocialWorldHandlers } from '../socket/handlers/social-world';
+import { LEASE_MS, MAX_OCCUPANTS, REMOVED_MS, registerSocialWorldHandlers, roomChanged } from '../socket/handlers/social-world';
 
 type Payload = Record<string, unknown>;
 const LOOK = { skin: 1, hair: 2, hairColor: 3, top: 4, bottom: 5, hat: 0 };
@@ -105,7 +116,7 @@ function world() {
     await s.send('join', { appearance: LOOK });
     return s;
   };
-  return { channelId, connect, enter };
+  return { channelId, connect, enter, io };
 }
 
 beforeEach(() => {
@@ -114,6 +125,8 @@ beforeEach(() => {
   mockAudit.mockReset();
   mockAccounts.clear();
   mockAccountsDown = false;
+  mockRooms.clear();
+  mockRoomsDown = false;
   now += 10_000_000;
   clockSet = 0;
   jest.spyOn(Date, 'now').mockImplementation(() => now + clockSet);
@@ -341,6 +354,49 @@ describe('movement', () => {
     expect(alice.last('refused')).toBeUndefined();
     await walk(-4, -11);
     expect(alice.last('refused')).toMatchObject({ code: 'BLOCKED', x: -4.5, z: -11 });
+  });
+
+  it('comes with the room of the channel, whose things are walls too', async () => {
+    const w = world();
+    mockRooms.set(w.channelId, { theme: 'garden', items: [{ kind: 'crate', x: -8, z: -12, turned: false }, { kind: 'rug', x: -8, z: -4, turned: false }], version: 3, updatedAt: 1 });
+    const alice = await w.enter('alice');
+    expect(alice.last('state')!.room).toEqual({ theme: 'garden', items: [{ kind: 'crate', x: -8, z: -12, turned: false }, { kind: 'rug', x: -8, z: -4, turned: false }], version: 3 });
+    now += 1_000;
+    let sequence = 0;
+    const walk = async (x: number, z: number) => { now += 250; await alice.send('move', { sequence: ++sequence, x, z }); };
+    // A rug is walked on.
+    await walk(-8, -7.5);
+    // The crate is at z -12.5..-11.5: with the avatar's size, -11 is the last place before it.
+    for (let z = -8.5; z >= -11; z -= 0.5) await walk(-8, z);
+    expect(alice.last('refused')).toBeUndefined();
+    await walk(-8, -11.5);
+    expect(alice.last('refused')).toMatchObject({ code: 'BLOCKED', x: -8, z: -11 });
+  });
+
+  it('a room that cannot be read leaves the square plain and lets everyone in', async () => {
+    const w = world();
+    mockRoomsDown = true;
+    const alice = await w.enter('alice');
+    expect(alice.last('state')!.room).toEqual({ theme: 'classic', items: [], version: 0 });
+  });
+
+  it('a changed room is shown at once, and whoever stands where a thing now is is moved beside it', async () => {
+    const w = world();
+    const [alice, bob] = [await w.enter('alice'), await w.enter('bob')];
+    await roomChanged(w.io as never, w.channelId, { theme: 'night', items: [{ kind: 'table', x: -4, z: -8, turned: false }], version: 1 });
+    expect(alice.last('room')).toMatchObject({ channelId: w.channelId, room: { theme: 'night', version: 1 } });
+    const moved = alice.told('world:avatar').at(-1)!.avatar as Payload;
+    expect(moved.userId).toBe('bob');
+    // Out of the table (x -4.8..-3.2, z -8.8..-7.2) with the avatar's size.
+    const [x, z] = [moved.x as number, moved.z as number];
+    expect(x <= -5.25 || x >= -2.75 || z <= -9.25 || z >= -6.75).toBe(true);
+    expect(bob.last('room')).toMatchObject({ room: { theme: 'night' } });
+    // An older change that comes late changes nothing.
+    await roomChanged(w.io as never, w.channelId, { theme: 'winter', items: [], version: 1 });
+    expect(alice.last('room')).toMatchObject({ room: { theme: 'night' } });
+    // A world nobody is in keeps nothing: the next one in reads the kept room.
+    process.env.SOCIAL_WORLD_ENABLED = 'false';
+    await roomChanged(w.io as never, 'ch-empty', { theme: 'winter', items: [], version: 2 });
   });
 });
 

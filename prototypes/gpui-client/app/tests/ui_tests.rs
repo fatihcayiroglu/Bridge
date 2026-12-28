@@ -1955,6 +1955,7 @@ mod world {
                 revision: 1,
                 can_remove,
                 avatars: vec![avatar("me", -14.0), avatar("user-u2ab", 0.0)],
+                room: Default::default(),
             });
             self.world_sent();
             attempt
@@ -2229,6 +2230,7 @@ mod world {
             revision: 1,
             can_remove: false,
             avatars: vec![avatar("me", 0.0)],
+            room: Default::default(),
         });
         assert_eq!(h.world_sent(), [WorldCommand::Portal("mini-golf")]);
 
@@ -2343,6 +2345,7 @@ mod world {
             revision: 9,
             can_remove: false,
             avatars: vec![avatar("me", 0.0)],
+            room: Default::default(),
         };
         let voice = |phase| NetEvent::Voice {
             attempt,

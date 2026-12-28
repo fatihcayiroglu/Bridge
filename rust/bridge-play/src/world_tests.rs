@@ -55,7 +55,7 @@ fn at(x: f64, z: f64) -> Vec2 {
 fn world_with(others: &[&str], start: Vec2) -> WorldUi {
     let mut avatars = vec![person("me", start, 0)];
     avatars.extend(others.iter().map(|id| person(id, at(0.0, 0.0), 0)));
-    WorldUi::new("c1".into(), "me".into(), 1, false, avatars).unwrap()
+    WorldUi::new("c1".into(), "me".into(), 1, false, avatars, Room::default()).unwrap()
 }
 
 /// Walks for `seconds` with a delay per direction from `delay`; returns the client and the server.
@@ -407,4 +407,97 @@ fn a_person_who_stands_still_stays_and_costs_no_drawing() {
         .collect();
     assert_eq!(beats, 2, "well within the server's 30 seconds");
     assert!(scenes[60..].windows(2).all(|w| w[0] == w[1]));
+}
+
+#[test]
+fn the_room_comes_with_the_state_and_changes_only_forward() {
+    let look = look_json(&Appearance::default());
+    let me = json!({ "userId": "me", "name": "Me", "appearance": look, "emote": "none", "x": -8, "z": -8, "sequence": 0 });
+    let room = json!({ "theme": "night", "items": [{ "kind": "crate", "x": -8, "z": -12, "turned": false }], "version": 2 });
+    let state = json!({ "channelId": "c1", "you": "me", "revision": 1, "canRemove": false, "avatars": [me], "room": room });
+    let (_, WorldEvent::State { room, avatars, .. }) =
+        WorldEvent::from_json("world:state", &state).unwrap()
+    else {
+        panic!()
+    };
+    assert_eq!(
+        (room.theme, room.items.len(), room.version),
+        (room::Theme::Night, 1, 2)
+    );
+    // From a server without rooms, and with a room that cannot be: the plain square.
+    let mut old = state.clone();
+    old.as_object_mut().unwrap().remove("room");
+    let mut odd = state.clone();
+    *odd.pointer_mut("/room/items/0/kind").unwrap() = json!("sofa");
+    for payload in [old, odd] {
+        let (_, WorldEvent::State { room, .. }) =
+            WorldEvent::from_json("world:state", &payload).unwrap()
+        else {
+            panic!()
+        };
+        assert_eq!(room, Room::default());
+    }
+    assert_eq!(
+        WorldEvent::from_json(
+            "world:room",
+            &json!({ "channelId": "c1", "revision": 3, "room": { "theme": "pink", "items": [] } })
+        ),
+        None
+    );
+
+    let mut ui = WorldUi::new("c1".into(), "me".into(), 1, false, avatars, room).unwrap();
+    let change = |revision, theme: &str, version| {
+        WorldEvent::from_json("world:room", &json!({ "channelId": "c1", "revision": revision, "room": { "theme": theme, "items": [], "version": version } })).unwrap().1
+    };
+    ui.apply(change(5, "winter", 3));
+    assert_eq!(ui.room.theme, room::Theme::Winter);
+    // A late message of an older room changes nothing.
+    ui.apply(change(4, "garden", 2));
+    ui.apply(change(6, "garden", 2));
+    assert_eq!(ui.room.theme, room::Theme::Winter);
+}
+
+#[test]
+fn steps_go_around_the_things_of_the_room_and_the_server_may_move_this_person() {
+    let crate_at = room::Item {
+        kind: room::Kind::Crate,
+        x: -8.0,
+        z: -12.0,
+        turned: false,
+    };
+    let room = Room {
+        items: vec![crate_at],
+        ..Room::default()
+    };
+    let mut ui = WorldUi::new(
+        "c1".into(),
+        "me".into(),
+        1,
+        false,
+        vec![person("me", at(-8.0, -8.0), 0)],
+        room,
+    )
+    .unwrap();
+    // Straight down into the crate: the avatar stops in front of it or slides past it, never enters it.
+    let mut now = 0.0;
+    for _ in 0..200 {
+        now += 0.05;
+        let _ = ui.tick(now, Vec2::new(0.0, -1.0));
+        assert!(
+            ui.room.allows(ui.position(), ui.position()),
+            "{:?}",
+            ui.position()
+        );
+    }
+    // A way to the other side leads around it.
+    ui.walk_to(at(-8.0, -14.0));
+    assert!(ui.walks_to().is_some());
+
+    // Put where a thing now is, the server moves this person: they are drawn there.
+    let mut ui = world_with(&[], at(0.0, 0.0));
+    ui.apply(WorldEvent::Avatar {
+        revision: 2,
+        avatar: person("me", at(1.5, 0.0), 0),
+    });
+    assert_eq!(ui.position(), at(1.5, 0.0));
 }

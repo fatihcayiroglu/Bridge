@@ -17,7 +17,7 @@
     collapsedCategoryKeys?: Set<string>;
     activeChannelId?: string | null;
     onSelect: (channel: ChannelData) => void;
-    onOpenMenu?: (channelId: string, name: string, event: MouseEvent) => void;
+    onOpenMenu?: (channelId: string, name: string, event: MouseEvent, type?: string) => void;
     onCreateChannel?: () => void;
     onCreateInCategory?: (categoryId: string, event: MouseEvent) => void;
     onToggleCategory?: (categoryKey: string) => void;

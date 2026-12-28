@@ -1725,12 +1725,13 @@ impl AppState {
                 revision,
                 can_remove,
                 avatars,
+                room,
             } => {
                 // An answer that comes after this person changed their mind.
                 if !self.world_joining {
                     return vec![];
                 }
-                let world = WorldUi::new(channel_id, you, revision, can_remove, avatars);
+                let world = WorldUi::new(channel_id, you, revision, can_remove, avatars, room);
                 let notice = world.is_none().then_some(WorldNotice::Failed);
                 self.close_world(notice);
                 self.world = world;
