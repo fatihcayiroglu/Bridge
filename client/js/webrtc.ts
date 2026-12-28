@@ -2,6 +2,7 @@
 // Bridge WebRTC Manager — P2P Voice, Video, Screen Share
 // Sprint 33: window.* temizliği — BridgeRegistry + typed imports
 
+import { acquireScreen } from './core/media/screen-source.ts';
 import type { BridgeSocket } from './webrtc-base';
 import { BridgeRegistry } from './core/bridge-registry.ts';
 import { t } from './core/i18n/index';
@@ -888,7 +889,8 @@ class BridgeRTC {
     let captured: MediaStream | null = null;
     let claimed = false;
     try {
-      captured = await navigator.mediaDevices.getDisplayMedia({
+      // D10-18-02: Bridge Studio may have offered its own program for this share (core/media/screen-source.ts).
+      captured = await acquireScreen({
         video: preset as MediaTrackConstraints,
         audio: includeAudio
           ? { echoCancellation: false, noiseSuppression: false, sampleRate: 48000 } as MediaTrackConstraints

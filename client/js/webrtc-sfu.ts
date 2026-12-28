@@ -7,6 +7,7 @@
 
 'use strict';
 
+import { acquireScreen } from './core/media/screen-source.ts';
 import type { BridgeSocket } from './webrtc-base';
 // mediasoup-client is loaded on demand; the loader also unwraps the CommonJS
 // namespace shape the production bundle produces (see the loader module).
@@ -1596,7 +1597,8 @@ class BridgeRTC {
     let producer: MediasoupProducer | null = null;
     let audioProducer: MediasoupProducer | null = null;
     try {
-      stream = await navigator.mediaDevices.getDisplayMedia({
+      // D10-18-02: Bridge Studio may have offered its own program for this share (core/media/screen-source.ts).
+      stream = await acquireScreen({
         video: { ...preset, cursor: 'always' } as MediaTrackConstraints,
         audio: includeAudio
           ? { echoCancellation: false, noiseSuppression: false } as MediaTrackConstraints

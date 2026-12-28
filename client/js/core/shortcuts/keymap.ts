@@ -8,7 +8,7 @@
 // Either key counts as Mod on every system, as the fixed shortcuts before did (Ctrl+K on a Mac opened the palette too).
 // The key is the event's `key` for letters, digits and punctuation, and its name for the rest (ArrowLeft, Escape…).
 
-export const SHORTCUT_ACTIONS = ['palette', 'settings', 'search', 'searchAlt', 'back', 'forward'] as const;
+export const SHORTCUT_ACTIONS = ['palette', 'settings', 'search', 'searchAlt', 'back', 'forward', 'mute', 'deafen'] as const;
 export type ShortcutAction = (typeof SHORTCUT_ACTIONS)[number];
 
 /** What each action does by default. These were the fixed shortcuts before they could be changed. */
@@ -19,6 +19,8 @@ export const DEFAULT_SHORTCUTS: Readonly<Record<ShortcutAction, string>> = Objec
   searchAlt: 'Mod+Shift+K',
   back: 'Alt+ArrowLeft',
   forward: 'Alt+ArrowRight',
+  mute: 'Mod+Shift+M',
+  deafen: 'Mod+Shift+D',
 });
 
 /** Where the words for each action are, in the i18n tables. */
@@ -29,6 +31,8 @@ export const SHORTCUT_LABEL_KEYS: Readonly<Record<ShortcutAction, string>> = {
   searchAlt: 'kb_action_search_alt',
   back: 'kb_action_back',
   forward: 'kb_action_forward',
+  mute: 'kb_action_mute',
+  deafen: 'kb_action_deafen',
 };
 
 const STORAGE_KEY = 'bridge_shortcuts_v1';

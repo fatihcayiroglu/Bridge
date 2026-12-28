@@ -27,6 +27,7 @@
   import { flushVoicePanelBuffer } from './voice-panel-adapter.ts';
   import { closePictureInPictureOf, pictureInPictureAvailable, togglePictureInPicture, watchPictureInPicture } from './media/picture-in-picture.ts';
   import { participantMatches } from './voice/participant-search.ts';
+  import { shortcutMatches } from './shortcuts/keymap.ts';
 
 
   // ── Tipler ────────────────────────────────────────────────────────────────
@@ -919,12 +920,14 @@
   }
 
   // ── Klavye kısayolları (a11y — B1) ──────────────────────────────────────
+  // D29-09-03: Ctrl+Shift+M and Ctrl+Shift+D by default, changed under Settings > Controls (shortcuts/keymap.ts).
   function _handleVoiceKeys(e: KeyboardEvent): void {
-    if (!e.ctrlKey || !e.shiftKey) return;
+    const mute = shortcutMatches('mute', e);
+    if (!mute && !shortcutMatches('deafen', e)) return;
     const tag = (document.activeElement as HTMLElement)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-    if (e.key === 'M' || e.key === 'm') { e.preventDefault(); toggleMute(); }
-    if (e.key === 'D' || e.key === 'd') { e.preventDefault(); toggleDeafen(); }
+    e.preventDefault();
+    if (mute) toggleMute(); else toggleDeafen();
   }
 
   function closeQualityModal(): void {
@@ -1415,6 +1418,19 @@
     >
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="13" rx="2"/><path d="M8 21h8M12 16.5V21"/>{#if screenSharing}<path d="m9 10 2 2 4-4"/>{/if}</svg>
       <span class="vc-label">{t('voice_share', 'Paylaş')}</span>
+    </button>
+
+    <!-- D10-18: Bridge Studio composes what a share sends (scenes, overlays, a sound mix) and records it. -->
+    <button
+      id="vc-studio"
+      class="vc-btn"
+      onclick={() => BridgeRegistry.call('openStudio')}
+      title={t('st_open')}
+      aria-label={t('st_open')}
+      data-testid="vc-studio"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><circle cx="8" cy="11" r="2"/><path d="M13 9h5M13 13h3M8 21h8"/></svg>
+      <span class="vc-label">{t('st_title')}</span>
     </button>
 
     <button

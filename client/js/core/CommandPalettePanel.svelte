@@ -1,7 +1,9 @@
 <!-- client/js/core/CommandPalettePanel.svelte -->
 <!-- Sprint 115 — command-palette.ts (548 satır) → Svelte 5 Runes (ADR-0008 Faz 2) -->
 <script lang="ts">
-  import { shortcutMatches } from './shortcuts/keymap.ts';
+  import { currentShortcuts, formatCombo, shortcutMatches, type ShortcutAction } from './shortcuts/keymap.ts';
+  // The hint beside a command is the key a person set for it now, or none when they turned it off.
+  const keysFor = (action: ShortcutAction): string | undefined => formatCombo(currentShortcuts()[action]) || undefined;
   import { t } from './i18n/reactive.svelte.ts';
   import { focusTrap } from './a11y/focusTrap.ts';
   import { onMount, onDestroy } from 'svelte';
@@ -379,13 +381,13 @@
     voice.push(
       {
         id: 'mute-toggle', label: t("ui_mikrofonu_ac_kapat", "Mikrofonu Aç/Kapat"), category: t('cp_category_voice', 'Ses'), icon: 'microphone',
-        shortcut: 'Ctrl+Shift+M', keywords: ['mute', 'mikrofon', 'ses', 'audio'],
+        shortcut: keysFor('mute'), keywords: ['mute', 'mikrofon', 'ses', 'audio'],
         action: () => BridgeRegistry.call('voicePanel:toggleMute'),
         available: () => voiceReady('voicePanel:toggleMute'),
       },
       {
         id: 'deafen-toggle', label: t("ui_hoparloru_ac_kapat", "Hoparlörü Aç/Kapat"), category: t('cp_category_voice', 'Ses'), icon: 'headphones',
-        shortcut: 'Ctrl+Shift+D', keywords: ['deafen', 'hoparlör', 'kulaklık', 'speaker'],
+        shortcut: keysFor('deafen'), keywords: ['deafen', 'hoparlör', 'kulaklık', 'speaker'],
         action: () => BridgeRegistry.call('voicePanel:toggleDeafen'),
         available: () => voiceReady('voicePanel:toggleDeafen'),
       },
@@ -427,7 +429,7 @@
         // konu yanitlari); sunucu secili olmasa da calisir.
         id: 'open-global-search', label: t("ui_tum_mesajlarda_ara", "Tüm Mesajlarda Ara"),
         description: t("ui_kanallar_dmler_grup_mesajlari_ve_konu_yanitlari", "Kanallar, DM’ler, grup mesajları ve konu yanıtları"),
-        icon: 'search', category: t('cp_category_app'), shortcut: 'Ctrl+F',
+        icon: 'search', category: t('cp_category_app'), shortcut: keysFor('search'),
         keywords: ['search', 'ara', 'bul', 'find', 'global', 'dm', 'mesaj'],
         action: () => BridgeRegistry.call('openGlobalSearch'),
         available: () => BridgeRegistry.has('openGlobalSearch'),
@@ -493,7 +495,7 @@
       },
       {
         id: 'open-settings', label: t("ui_ayarlari_ac", "Ayarları Aç"), description: t("ui_kullanici_ayarlari_panelini_ac", "Kullanıcı ayarları panelini aç"),
-        icon: 'settings', category: t('cp_category_app'), shortcut: 'Ctrl+,',
+        icon: 'settings', category: t('cp_category_app'), shortcut: keysFor('settings'),
         keywords: ['settings', 'preferences', 'ayar', 'tercih', 'profil'],
         action: () => BridgeRegistry.call('openSettingsModal'),
         available: () => BridgeRegistry.has('openSettingsModal'),
