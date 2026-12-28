@@ -28,6 +28,12 @@ const overlap = (a, b) => a === b || a.startsWith(`${b}-`) || b.startsWith(`${a}
 const current = (claims, now) => claims.filter((c) => Date.parse(c.until) > now);
 
 /** The claims afterwards, or why it cannot be. */
+// A claim changes one file of notes and nothing that is built or tested, so it starts no CI run: GitHub leaves out
+// push and pull request runs for a head commit that says [skip ci]. The next commit with code runs the whole matrix.
+function claimMessage(verb, { by, ids }) {
+  return `chore(claims): ${by} ${verb === 'take' ? 'takes' : 'is done with'} ${ids.join(' ')} [skip ci]`;
+}
+
 function take(claims, { ids, by, what, hours }, now) {
   const open = current(claims, now);
   const held = open.find((c) => c.by !== by && c.ids.some((one) => ids.some((id) => overlap(one, id))));
@@ -86,7 +92,7 @@ function run(argv, { cwd = path.join(__dirname, '..'), now = Date.now(), say = c
       git(['read-tree', head], { env });
       const blob = git(['hash-object', '-w', '--stdin'], { input: print(result.claims) });
       git(['update-index', '--add', '--cacheinfo', `100644,${blob},${FILE}`], { env });
-      const commit = git(['commit-tree', git(['write-tree'], { env }), '-p', head, '-m', `chore(claims): ${asked.by} ${verb === 'take' ? 'takes' : 'is done with'} ${asked.ids.join(' ')}`]);
+      const commit = git(['commit-tree', git(['write-tree'], { env }), '-p', head, '-m', claimMessage(verb, asked)]);
       try { git(['push', '--quiet', 'origin', `${commit}:refs/heads/${branch}`]); } catch (err) {
         if (/rejected|fetch first|non-fast-forward|cannot lock ref|failed to update ref/i.test(String(err.stderr))) continue; // Somebody pushed meanwhile: look again.
         throw err;
@@ -101,7 +107,7 @@ function run(argv, { cwd = path.join(__dirname, '..'), now = Date.now(), say = c
   return 1;
 }
 
-module.exports = { run, take, done, parse, print, overlap };
+module.exports = { run, take, done, parse, print, overlap, claimMessage };
 if (require.main === module) {
   try { process.exitCode = run(process.argv.slice(2)); } catch (err) { console.error(String(err.stderr || err.message).trim()); process.exitCode = 1; }
 }

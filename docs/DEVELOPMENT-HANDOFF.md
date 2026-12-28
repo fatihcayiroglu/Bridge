@@ -21,6 +21,15 @@ node scripts/claim-work.js done D28-01-09 --by mac
 The claim is pushed at once ([`requirements/CLAIMS.tsv`](requirements/CLAIMS.tsv)); one that is refused means that somebody else has it: take something else. It ends by itself after
 24 hours (`--hours`, 72 at most). Work that is only on one computer is seen by nobody: push it at the end of each batch.
 
+A claim commit says `[skip ci]`, so it starts no CI run. **The owner's order of 2026-12-28 for PR #770:** two sessions
+build at the same time, so neither merges until both are done with everything they can build. Until then, push
+batches of code to `backup/p7-p10-continuation` (no PR, its pushes run no CI) or, on this branch, with `[skip ci]` in
+the head commit; claims go here as usual. Once both are done, the work is put together here, the whole CI matrix runs on
+that head, every failure is fixed, and only then is it merged, after which CI on `main` is checked. A session that is
+done with all it can build writes one dated line under **Sessions done** here, with its name and last commit.
+
+**Sessions done:** (none yet)
+
 ## Start on a new computer
 
 ```bash

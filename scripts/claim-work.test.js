@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { after, before, test } = require('node:test');
-const { overlap, parse, run } = require('./claim-work.js');
+const { claimMessage, overlap, parse, run } = require('./claim-work.js');
 
 let folder, one, two;
 const git = (cwd, ...args) => execFileSync('git', ['-c', 'init.defaultBranch=work', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -71,4 +71,9 @@ test('refuses what cannot be read by the others', () => {
   for (const line of ['take --by mac --what x', 'take pairing --by mac --what x', 'take D28 --by Some.One@mail --what x', 'take D28 --by mac', 'take D28 --by mac --what x --hours 900', 'steal D28']) {
     assert.throws(() => claim(one, line));
   }
+});
+
+test('a claim starts no CI run: its commit says [skip ci], and a commit with code after it runs the whole matrix', () => {
+  assert.equal(claimMessage('take', { by: 'mac', ids: ['D28-01-09'] }), 'chore(claims): mac takes D28-01-09 [skip ci]');
+  assert.equal(claimMessage('done', { by: 'cloud', ids: ['D1', 'D2'] }), 'chore(claims): cloud is done with D1 D2 [skip ci]');
 });
