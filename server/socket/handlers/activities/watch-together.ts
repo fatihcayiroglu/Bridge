@@ -44,6 +44,8 @@ import { canViewChannel } from '../../../lib/permissions';
 import { Channels } from '../../../db/repositories';
 import { isolateSocketHandler } from '../../handlerIsolation';
 import { watchStore } from './watch-store';
+import { MediaLibrary } from '../../../db/repositories/MediaLibraryRepository';
+import { historyRef } from '../../../lib/mediaLibrary';
 import { activityStore } from '../activity-store';
 import { randomUUID } from 'node:crypto';
 
@@ -283,12 +285,18 @@ export function registerWatchTogetherHandlers(
       session.updatedAt = Date.now();
       session.revision += 1;
       await watchStore.set(channelId, session);
-      return { payload: broadcastPayload(session) };
+      return { payload: broadcastPayload(session), watchers: [...new Set([...session.participants.values()].map((p) => p.userId))], videoId: session.videoId };
     });
     if (!outcome) return;
     if ('hostDenied' in outcome) { emitError('Bu eylem için host yetkisi gerekli.'); return; }
     if ('error' in outcome && typeof outcome.error === 'string') { emitError(outcome.error); return; }
     io.to(`wt:${channelId}`).emit(event, outcome.payload);
+    // D10-21-08: a video that starts goes into the play history of those watching who keep one (off by default).
+    const watched = event === 'wt:load' && 'watchers' in outcome && outcome.videoId ? historyRef('watch', outcome.videoId) : null;
+    if (watched && 'watchers' in outcome) {
+      void MediaLibrary.record(outcome.watchers, 'watch', watched, null)
+        .catch((err: unknown) => logger.warn({ err, event: 'media.history.record_failed' }, 'A play history line could not be kept'));
+    }
   }
 
   /** Bu soketi oturumdan çıkarır; host devri ve oturum sonu duyurur. */

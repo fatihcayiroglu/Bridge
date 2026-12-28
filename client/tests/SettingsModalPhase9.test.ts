@@ -198,15 +198,15 @@ describe('SettingsModal keyboard and visual semantics', () => {
 
   it('uses inline SVG navigation/close icons without emoji product icons', async () => {
     await openSettingsModal('profile');
-    // Guvenlik (2FA) tabi eklendiginde 5 -> 6, Yardim ile 7, Alanlar (D10-16) ile 8, Labs (D10-24) ile 9. Sayi tek basina zayif bir
+    // Guvenlik (2FA) tabi eklendiginde 5 -> 6, Yardim ile 7, Alanlar (D10-16) ile 8, Labs (D10-24) ile 9, Medya (D10-21) ile 10. Sayi tek basina zayif bir
     // iddiadir: her tab ayni ikonu gosterse de gecerdi. Bu yuzden ikonlarin
     // BIRBIRINDEN FARKLI oldugu da dogrulanir — `security` kendi ikonu
     // olmadan eklendiginde `{:else}` dali yuzunden CIHAZLAR ikonunu
     // gosteriyordu ve iki tab ayirt edilemiyordu.
     const ikonlar = [...container.querySelectorAll('.settings-tab-btn .tab-icon svg')];
-    expect(ikonlar).toHaveLength(9);
+    expect(ikonlar).toHaveLength(10);
     const imzalar = new Set(ikonlar.map((i) => i.innerHTML.trim()));
-    expect(imzalar.size).toBe(9);
+    expect(imzalar.size).toBe(10);
     expect(container.querySelector('.settings-close svg')).toBeInTheDocument();
     expect(container.querySelector('nav')?.textContent).not.toMatch(/[👤🎨🔔🔒🎙️]/u);
   });

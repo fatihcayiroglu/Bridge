@@ -10,6 +10,12 @@ export const DELIBERATELY_UNREACHABLE: Record<string, string> = {
   // channel_forms and channel_form_responses (migration 135): read and written only by ChannelFormRepository, in SQL.
   anonymous: 'channel_forms (migration 135), SQL only in ChannelFormRepository',
   formId: 'channel_form_responses (migration 135), SQL only in ChannelFormRepository',
+  // media_collections, media_settings and media_history (migration 136): read and written only by MediaLibraryRepository, in SQL.
+  items: 'media_collections (migration 136), SQL only in MediaLibraryRepository',
+  revision: 'media_collections (migration 136), SQL only in MediaLibraryRepository',
+  history: 'media_settings (migration 136), SQL only in MediaLibraryRepository',
+  ref: 'media_history (migration 136), SQL only in MediaLibraryRepository',
+  at: 'media_history (migration 136), SQL only in MediaLibraryRepository',
   reserved: '091 upload_release_keys: deletion fence, dedicated parameterized SQL and database triggers only; no generic PgCollection writes (lib/uploadReleaseFence.ts)',
   // P7 D2 migration 089: never written through the generic PgCollection.
   enqueuedAt: '089 channel_object_release_outbox: the expiry worker\'s own queue, raw parameterized SQL only (lib/channelExpiryWorker.ts)',

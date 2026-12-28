@@ -5149,6 +5149,198 @@ paths:
         '403':
           description: Not allowed in this channel
       operationId: get_channel_form_results_csv
+  /account/media/collections:
+    get:
+      tags:
+      - Account
+      summary: The caller's playlists and albums
+      responses:
+        '200':
+          description: Collections
+        '401':
+          description: Not signed in
+      operationId: get_account_media_collections
+    post:
+      tags:
+      - Account
+      summary: Make a playlist or an album
+      description: Links only, http(s) or a file of Bridge; nothing is downloaded or played around a provider player.
+      responses:
+        '201':
+          description: The collection
+        '400':
+          description: A part that cannot be
+        '409':
+          description: Too many collections
+        '401':
+          description: Not signed in
+      operationId: post_account_media_collections
+  /account/media/collections/{id}:
+    get:
+      tags:
+      - Account
+      summary: One of the caller's collections
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The collection
+        '404':
+          description: Not found
+        '401':
+          description: Not signed in
+      operationId: get_account_media_collection
+    put:
+      tags:
+      - Account
+      summary: Rename a collection or change its items, from the revision read
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The collection
+        '400':
+          description: A part that cannot be
+        '404':
+          description: Not found
+        '409':
+          description: Changed on another device
+        '422':
+          description: Refused by the rules of the channel it is shared to
+        '401':
+          description: Not signed in
+      operationId: put_account_media_collection
+    delete:
+      tags:
+      - Account
+      summary: Remove a collection
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Removed
+        '404':
+          description: Not found
+        '401':
+          description: Not signed in
+      operationId: delete_account_media_collection
+  /account/media/history:
+    get:
+      tags:
+      - Account
+      summary: Whether the caller keeps a play history, and what it holds
+      responses:
+        '200':
+          description: The setting and the lines
+        '401':
+          description: Not signed in
+      operationId: get_account_media_history
+    put:
+      tags:
+      - Account
+      summary: Turn the play history on or off; off clears it
+      responses:
+        '200':
+          description: The setting
+        '400':
+          description: Not true or false
+        '401':
+          description: Not signed in
+      operationId: put_account_media_history
+    delete:
+      tags:
+      - Account
+      summary: Clear the play history
+      responses:
+        '204':
+          description: Cleared
+        '401':
+          description: Not signed in
+      operationId: delete_account_media_history
+  /channels/{cid}/playlists:
+    get:
+      tags:
+      - Channels
+      summary: Playlists shared to a channel by people of its community
+      parameters:
+      - in: path
+        name: cid
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Playlists and whether the caller moderates
+        '403':
+          description: Not allowed in this channel
+        '401':
+          description: Not signed in
+      operationId: get_channel_playlists
+  /channels/{cid}/playlists/{id}:
+    put:
+      tags:
+      - Channels
+      summary: Share one of the caller's playlists to the channel
+      parameters:
+      - in: path
+        name: cid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Shared
+        '403':
+          description: Not allowed in this channel
+        '404':
+          description: Not found
+        '422':
+          description: Refused by the rules of the channel
+        '401':
+          description: Not signed in
+      operationId: put_channel_playlist
+    delete:
+      tags:
+      - Channels
+      summary: Take a playlist out of the channel (its owner or a moderator)
+      parameters:
+      - in: path
+        name: cid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Taken out
+        '403':
+          description: Only its owner or a moderator
+        '404':
+          description: Not found
+        '401':
+          description: Not signed in
+      operationId: delete_channel_playlist
   /account/spaces:
     get:
       tags:

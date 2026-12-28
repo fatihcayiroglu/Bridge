@@ -1420,6 +1420,33 @@ const EXTRA_TABLES: string[] = [
   PRIMARY KEY ("formId", "userId")
 )`,
   `CREATE INDEX IF NOT EXISTS idx_channel_form_responses_user ON channel_form_responses("userId")`,
+  // Migration 136 — a person's own playlists, albums and play history (lib/mediaLibrary.ts).
+  `CREATE TABLE IF NOT EXISTS media_collections (
+  _id TEXT PRIMARY KEY,
+  "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('playlist', 'album')),
+  name TEXT NOT NULL,
+  items JSONB NOT NULL DEFAULT '[]'::jsonb,
+  "channelId" TEXT REFERENCES channels(_id) ON DELETE SET NULL,
+  revision INTEGER NOT NULL DEFAULT 1,
+  "createdAt" BIGINT NOT NULL,
+  "updatedAt" BIGINT NOT NULL
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_media_collections_user ON media_collections("userId", "updatedAt" DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_media_collections_channel ON media_collections("channelId") WHERE "channelId" IS NOT NULL`,
+  `CREATE TABLE IF NOT EXISTS media_settings (
+  "userId" TEXT PRIMARY KEY REFERENCES users(_id) ON DELETE CASCADE,
+  history BOOLEAN NOT NULL DEFAULT FALSE
+)`,
+  `CREATE TABLE IF NOT EXISTS media_history (
+  id BIGSERIAL PRIMARY KEY,
+  "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+  source TEXT NOT NULL,
+  ref TEXT NOT NULL,
+  title TEXT,
+  at BIGINT NOT NULL
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_media_history_user ON media_history("userId", at DESC)`,
   // Migration 074 — storage format of channel message text (0 legacy sanitized, 1 raw).
   // Mirrored here so a booting instance never writes `contentFormat` into a table without it.
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS "contentFormat" SMALLINT NOT NULL DEFAULT 0`,

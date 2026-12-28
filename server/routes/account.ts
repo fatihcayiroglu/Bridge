@@ -189,6 +189,11 @@ const EXPORT_SOURCES: Array<{ key: string; table: string; column: string; column
     columns: ['_id', 'serverId', 'channelId', 'title', 'description', 'questions', 'anonymous', 'closed', 'createdAt', 'updatedAt'] },
   { key: 'channelFormResponses', table: 'channel_form_responses', column: 'userId',
     columns: ['formId', 'answers', 'createdAt', 'updatedAt'] },
+  // Migration 136: the person's own playlists and albums, their play history setting and the history itself.
+  { key: 'mediaCollections',   table: 'media_collections',  column: 'userId',
+    columns: ['_id', 'kind', 'name', 'items', 'channelId', 'createdAt', 'updatedAt'] },
+  { key: 'mediaSettings',      table: 'media_settings',     column: 'userId', columns: ['history'] },
+  { key: 'mediaHistory',       table: 'media_history',      column: 'userId', columns: ['source', 'ref', 'title', 'at'] },
   // Migration 133: offers between the person's own devices that still wait (each lasts a minute).
   { key: 'handoffs',           table: 'handoffs',           column: 'userId',
     columns: ['_id', 'kind', 'fromClient', 'payload', 'createdAt', 'expiresAt'] },

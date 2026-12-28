@@ -37,6 +37,8 @@ import webhooksRouter                       from '../routes/webhooks';
 import pollsRouter                          from '../routes/polls';
 import channelPagesRouter                   from '../routes/channelPages';
 import channelFormsRouter                   from '../routes/channelForms';
+import accountMediaRouter                   from '../routes/mediaLibrary';
+import channelPlaylistsRouter               from '../routes/channelPlaylists';
 import gamesRouter                          from '../routes/games';
 import serverGamesRouter                    from '../routes/serverGames';
 import serverTournamentsRouter              from '../routes/serverTournaments';
@@ -183,6 +185,8 @@ export function setupRoutes(app: Application): void {
   mountApi('/channels', pollsRouter);
   mountApi('/channels', channelPagesRouter);
   mountApi('/channels', channelFormsRouter); // D10-20-06 forms of a channel
+  mountApi('/channels', channelPlaylistsRouter); // D10-21-04 playlists shared to a channel
+  mountApi('/account/media', accountMediaRouter); // D10-21-05/06/08 a person's own media library
   mountApi('/servers', serverGamesRouter);
   mountApi('/servers', serverTournamentsRouter);
   mountApi('/games', gamesRouter);

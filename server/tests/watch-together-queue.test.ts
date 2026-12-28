@@ -280,3 +280,31 @@ describe('handing control over', () => {
     expect(((await state) as { hostUserId: string }).hostUserId).toBe('userB');
   });
 });
+
+describe('the play history (D10-21-08)', () => {
+  beforeEach(async () => { await ensureConnected(clientA); await ensureConnected(clientB); });
+
+  it('a video that starts is offered to the history of everyone watching, once each; a refused load is not', async () => {
+    const { MediaLibrary } = jest.requireActual('../db/repositories/MediaLibraryRepository') as typeof import('../db/repositories/MediaLibraryRepository');
+    const record = jest.spyOn(MediaLibrary, 'record').mockResolvedValue(2);
+    try {
+      const { ch } = await bothWatching();
+      const loaded = waitFor(clientB, 'wt:load');
+      clientA.emit('wt:load', { channelId: ch, videoId: V(5) });
+      await loaded;
+      await new Promise((r) => setTimeout(r, 20));
+      expect(record).toHaveBeenCalledTimes(1);
+      expect(record.mock.calls[0]!.slice(1)).toEqual(['watch', V(5), null]);
+      expect([...record.mock.calls[0]![0]].sort()).toEqual(['userA', 'userB']);
+      const err = waitFor(clientB, 'wt:error');
+      clientB.emit('wt:load', { channelId: ch, videoId: V(6) });
+      await err;
+      record.mockRejectedValueOnce(new Error('down'));
+      const next = waitFor(clientB, 'wt:load');
+      clientA.emit('wt:load', { channelId: ch, videoId: V(7) });
+      await next;
+      await new Promise((r) => setTimeout(r, 20));
+      expect(record).toHaveBeenCalledTimes(2);
+    } finally { record.mockRestore(); }
+  });
+});
