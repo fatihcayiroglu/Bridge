@@ -32,6 +32,15 @@ describe('reading a contacts file', () => {
     expect(csvRows('a,"b\nc",d\r\n\r\ne')).toEqual([['a', 'b\nc', 'd'], ['e']]);
   });
 
+  it('reads escapes, folded lines, the N field, and skips what is not a property or is outside a card', () => {
+    const vcf = ['stray line without a colon', 'FN:Before any card', 'BEGIN:VCARD', 'N:Lee;Kim;;;', 'FN:Kim Lee', 'NOTE:at @kim_l@bridge.example\\, ok\\nnext',
+      'no colon here', 'END:VCARD', 'BEGIN:VCARD', 'FN:', 'X-BRIDGE:@nameless', 'END:VCARD', 'BEGIN:VCARD', 'N:Solo;;;;', 'URL:https://bridge.example/@solo_1', 'END:VCARD'].join('\n');
+    expect(readContacts('c.vcf', 10, vcf, HOST)).toEqual({ found: [{ name: 'Kim Lee', username: 'kim_l' }, { name: 'nameless', username: 'nameless' }, { name: 'Solo', username: 'solo_1' }], without: 0 });
+    expect(readContacts('c.csv', 10, 'Display Name,Bridge\nShort', HOST)).toEqual({ found: [], without: 1 });
+    expect(readContacts('c.csv', 10, 'First Name,Bridge\n,@only_handle', HOST)).toEqual({ found: [{ name: 'only_handle', username: 'only_handle' }], without: 0 });
+    expect(readContacts('c.csv', 10, 'Ad Soyad\nAyşe https://bridge.example/profile/ayse', HOST)).toMatchObject({ found: [{ username: 'ayse' }] });
+  });
+
   it('refuses what is not a contacts file or is too large', () => {
     expect(readContacts('a.txt', 10, 'hello', HOST)).toEqual({ refused: 'not_contacts' });
     expect(readContacts('a.csv', 10, '', HOST)).toEqual({ refused: 'not_contacts' });
@@ -87,6 +96,26 @@ describe('the contacts part', () => {
       ['https://bridge.example/api/friends/request', 'grace'], ['https://bridge.example/api/friends/request', 'ghopper'],
     ]);
     expect(onSent).toHaveBeenCalledTimes(1);
+  });
+
+  it('works without an API, with an address it cannot read, and ignores a second press while sending', async () => {
+    BridgeRegistry.unregister('getMe');
+    (globalThis as { BRIDGE_API?: string }).BRIDGE_API = 'not an address';
+    let release: (r: Response) => void = () => undefined;
+    BridgeRegistry.register('apiFetch', (() => new Promise<Response>((resolve) => { release = resolve; })) as never);
+    render(ContactsPart);
+    await choose(new File([`BEGIN:VCARD\nFN:Here\nURL:http://${location.host}/profile/here_1\nEND:VCARD`], 'c.vcf'));
+    const send = await screen.findByRole('button', { name: 'Send a request to Here' });
+    await fireEvent.click(send);
+    await fireEvent.click(send);
+    release({ ok: true, status: 200, json: async () => ({}) } as Response);
+    expect(await screen.findByText('Request sent.')).toBeTruthy();
+    cleanup();
+    BridgeRegistry.unregister('apiFetch');
+    render(ContactsPart);
+    await choose(new File([`BEGIN:VCARD\nFN:Here\nURL:http://${location.host}/profile/here_1\nEND:VCARD`], 'c.vcf'));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Send a request to Here' }));
+    expect(screen.getByRole('button', { name: 'Send a request to Here' })).toBeTruthy();
   });
 
   it('says when nobody was found, and refuses a file it cannot use', async () => {
