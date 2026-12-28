@@ -281,9 +281,18 @@ export async function pitr({ newInstance, record, workDir }) {
   sh([tool, base, wal, '2199-01-01 00:00:00+00', beyond]);
   fs.renameSync(dataDir(inst), path.join(inst.pgDir, 'data-moment'));
   fs.renameSync(beyond, dataDir(inst));
+  // `pg_ctl -w start` can come back while PostgreSQL still replays the archive and already takes read-only
+  // connections (hot standby); it stops only once the archive runs out short of the moment. So what is checked is
+  // whether it ever comes out of recovery as a database to work with, not whether it answered once on the way.
   let up = true;
   try { await inst.startPg(); } catch { up = false; }
-  say('SH-PITR-04', 'a moment the archive does not reach is refused, not answered with less', !up, up ? 'it started' : 'PostgreSQL did not start');
+  if (up) {
+    up = await waitFor(() => inst.psql('bridge', 'SELECT pg_is_in_recovery()') === 'f', { timeoutMs: 30_000, label: 'out of recovery' })
+      .then(() => true, () => false);
+  }
+  const pgLog = (() => { try { return fs.readFileSync(path.join(inst.pgDir, 'postgres.log'), 'utf8'); } catch { return ''; } })();
+  const why = /recovery ended before configured recovery target was reached/.test(pgLog) ? 'PostgreSQL stopped: the archive ends before that moment' : 'PostgreSQL did not start';
+  say('SH-PITR-04', 'a moment the archive does not reach is refused, not answered with less', !up, up ? 'it came out of recovery' : why);
   await inst.destroy();
 }
 
