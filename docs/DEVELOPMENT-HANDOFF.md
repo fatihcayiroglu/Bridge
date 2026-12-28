@@ -75,6 +75,8 @@ The whole server suite in one process runs out of memory with 8 GB: `npx jest --
 - `requireVoiceTarget` (renamed) lets `scripts/tenant-isolation-inventory.mjs` see the voice moderation checks.
 - The two iOS simulator jobs failed once on 18c6e7c (database timeouts on the macOS runner, a WebDriver reset) and
   passed on rerun with no change.
+- At 09:23Z the owner raised the total budget again, to 4,500 KB, after Labs left 15 KB and the measurement showed the
+  language tables already compacted and no package bundled twice. First-download (1,200 KB) and CSS (250 KB) budgets stay.
 
 ## Batch of 2026-12-27, late night (cloud): the owner's age policy, parental controls and regions
 

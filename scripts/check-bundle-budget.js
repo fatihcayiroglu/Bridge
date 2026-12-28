@@ -46,8 +46,11 @@ const metaFile = path.join(distDir, 'meta.json');
 const JS_BUDGET    = Number(process.env.BRIDGE_BUNDLE_JS_BUDGET    || 1200 * 1024);
 // 3500 -> 3800 KB by the owner's decision of 2026-12-28 (docs/DEVELOPMENT-HANDOFF.md): the screens of the modules of
 // directive D10 (workflows, spaces and the others) ship their texts in all ten languages, and the owner chose a higher
-// ceiling over dropping browsers older than 2023. The ceiling still counts every shipped byte, lazy chunks included.
-const TOTAL_BUDGET = Number(process.env.BRIDGE_BUNDLE_TOTAL_BUDGET || 3800 * 1024);
+// ceiling over dropping browsers older than 2023. 3800 -> 4500 KB by the owner's second decision the same day, once the
+// language tables were found already compacted and no package bundled twice, for the screens still to come (Workspace,
+// Knowledge, Studio, creator tools, media, profiles, games). The ceiling still counts every shipped byte, lazy chunks
+// included; the first-download budget (JS_BUDGET) and the CSS budget are unchanged.
+const TOTAL_BUDGET = Number(process.env.BRIDGE_BUNDLE_TOTAL_BUDGET || 4500 * 1024);
 // P8-07: the on-device transcription worker is a SEPARATE build (not in meta.json, never in the app graph) and is
 // downloaded only after a user opts in. It gets its own ceiling so it cannot grow unnoticed. Measured 2026-11-25:
 // 491 KB (Transformers.js 4.3.2 + ONNX Runtime WASM loader); the model and .wasm come from the server, not here.
