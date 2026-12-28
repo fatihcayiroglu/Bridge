@@ -14,6 +14,9 @@ export interface PageDraft {
   version: number;
   /** What it was when the writing began. */
   was: string;
+  /** Its tags as typed, separated by commas (D10-12-06), and as they were when the writing began. */
+  tags?: string;
+  tagsWas?: string;
 }
 interface Kept extends PageDraft { serverId: string }
 
@@ -29,11 +32,11 @@ const valid = (value: Kept | null): value is Kept => !!value && (value.id === nu
   && [value.title, value.body, value.was].every((text) => typeof text === 'string') && Number.isSafeInteger(value.version);
 
 export function keepPageDraft(userId: string, serverId: string, channelId: string, draft: PageDraft): Promise<unknown> {
-  const { id, title, body, version, was } = draft;
+  const { id, title, body, version, was, tags, tagsWas } = draft;
   return next(async () => {
     if (!userId || !channelId || isLocalAccountErased(userId)) return;
     const { store, durable } = await createBrowserLocalFirstStore(userId);
-    try { if (durable) await store.putJson(NAMESPACE, channelId, { id, title, body, version, was, serverId }); } finally { store.close(); }
+    try { if (durable) await store.putJson(NAMESPACE, channelId, { id, title, body, version, was, serverId, ...(typeof tags === 'string' ? { tags } : {}), ...(typeof tagsWas === 'string' ? { tagsWas } : {}) }); } finally { store.close(); }
   });
 }
 
@@ -46,7 +49,10 @@ async function existing<T>(userId: string, run: (store: NonNullable<Awaited<Retu
 export function readPageDraft(userId: string, channelId: string): Promise<PageDraft | null> {
   return next(() => existing(userId, async (store) => {
     const kept = await store.getJson<Kept>(NAMESPACE, channelId);
-    return valid(kept) ? { id: kept.id, title: kept.title, body: kept.body, version: kept.version, was: kept.was } : null;
+    return valid(kept)
+      ? { id: kept.id, title: kept.title, body: kept.body, version: kept.version, was: kept.was, ...(typeof kept.tags === 'string' ? { tags: kept.tags } : {}),
+        ...(typeof kept.tagsWas === 'string' ? { tagsWas: kept.tagsWas } : {}) }
+      : null;
   }));
 }
 

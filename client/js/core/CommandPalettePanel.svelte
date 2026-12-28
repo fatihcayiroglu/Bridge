@@ -456,6 +456,12 @@
         available: () => BridgeRegistry.has('openChannelPages') && Boolean(BridgeRegistry.call<{ _id?: string } | null>('getCurrentChannel')?._id),
       },
       {
+        id: 'open-notes', label: t('nt_title', 'Notlarım'), description: t('nt_show', 'Yalnız senin gördüğün notlar, etiketler ve bağlantılar'),
+        icon: 'saved', category: t('cp_category_app'), keywords: ['not', 'note', 'notes', 'notlarım', 'bilgi', 'knowledge'],
+        action: () => BridgeRegistry.call('openNotes'),
+        available: () => BridgeRegistry.has('openNotes'),
+      },
+      {
         // FAZ K/5 — bildirim tercihleri artik GERCEK bir panel; acilis yolu da olmali.
         id: 'open-notification-prefs', label: t("ui_bildirim_ayarlari", "Bildirim Ayarları"),
         description: t("ui_sunucu_ve_kanal_bazli_bildirim_duzeyi_sessize_alma", "Sunucu ve kanal bazlı bildirim düzeyi, sessize alma"),

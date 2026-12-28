@@ -110,6 +110,12 @@ describe('WorkflowsPanel', () => {
       await type(action.querySelector('select') as HTMLSelectElement, value);
       expect(action.querySelector(`.fields ${field}${field === 'select' ? ':nth-of-type(2)' : ''}`)).toBeTruthy();
     }
+    // A task in a channel (D10-11-15): the channel and the title of the task, nothing else.
+    await type(action.querySelector('select') as HTMLSelectElement, 'add_task');
+    expect(action.querySelector('[aria-label="Görevin adı"]')).toBeTruthy();
+    expect(action.querySelectorAll('.fields select')).toHaveLength(2);
+    expect(action.querySelector('textarea')).toBeNull();
+    await type(action.querySelector('select') as HTMLSelectElement, 'log');
     routes[`PUT ${base}/workflows/w1`] = () => answer(200, { workflow: wf({ version: 3 }) });
     await click(button('Kaydet'));
     const sent = bodyOf('PUT', `${base}/workflows/w1`);
