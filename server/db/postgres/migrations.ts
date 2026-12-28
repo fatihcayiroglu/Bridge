@@ -1510,6 +1510,16 @@ const EXTRA_TABLES: string[] = [
   "updatedAt" BIGINT NOT NULL
 )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_community_dashboards_name ON community_dashboards ("serverId", lower(name))`,
+  // Migration 142 — the room of a voice channel's world (D10-09-03), SQL only (WorldRoomRepository).
+  `CREATE TABLE IF NOT EXISTS world_rooms (
+  "channelId" TEXT PRIMARY KEY REFERENCES channels(_id) ON DELETE CASCADE,
+  theme TEXT NOT NULL CHECK (theme IN ('classic', 'night', 'garden', 'festival', 'winter')),
+  decor JSONB NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(decor) = 'array' AND jsonb_array_length(decor) <= 24),
+  version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+  "updatedBy" TEXT REFERENCES users(_id) ON DELETE SET NULL,
+  "updatedAt" BIGINT NOT NULL
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_world_rooms_updated_by ON world_rooms("updatedBy")`,
   // Migration 074 — storage format of channel message text (0 legacy sanitized, 1 raw).
   // Mirrored here so a booting instance never writes `contentFormat` into a table without it.
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS "contentFormat" SMALLINT NOT NULL DEFAULT 0`,

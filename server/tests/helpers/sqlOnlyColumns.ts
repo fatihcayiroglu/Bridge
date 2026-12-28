@@ -37,6 +37,9 @@ export const DELIBERATELY_UNREACHABLE: Record<string, string> = {
   replica: 'channel_page_ops (migration 140), SQL only in ChannelPageRepository',
   ops: 'channel_page_ops (migration 140), SQL only in ChannelPageRepository',
   tiles: 'community_dashboards (migration 141), SQL only in DashboardRepository',
+  // world_rooms (migration 142): read and written only by WorldRoomRepository, in SQL.
+  theme: 'world_rooms (migration 142), SQL only in WorldRoomRepository',
+  decor: 'world_rooms (migration 142), SQL only in WorldRoomRepository',
   reserved: '091 upload_release_keys: deletion fence, dedicated parameterized SQL and database triggers only; no generic PgCollection writes (lib/uploadReleaseFence.ts)',
   // P7 D2 migration 089: never written through the generic PgCollection.
   enqueuedAt: '089 channel_object_release_outbox: the expiry worker\'s own queue, raw parameterized SQL only (lib/channelExpiryWorker.ts)',

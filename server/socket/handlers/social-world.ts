@@ -30,6 +30,8 @@ import { isWalkableWorldSegment, isWorldPosition, nearbyWorldPortal, type WorldP
 import { GameRefusal, disconnectGame, enterGame, holdsSeat, isGame, leaveGame, onTournamentMoved, playGame, startGame, tournamentsChanged, watchGame } from '../../lib/social-world/game-host';
 import { broughtHere, invite, seek, stopSeeking } from '../../lib/social-world/matchmaking';
 import { parseAppearance, parseEmote, type Appearance, type Emote } from '../../lib/social-world/avatar';
+import { ROOM_SPAWNS, nearestClear, roomAllows, roomSolids, standsInside, type Room } from '../../lib/social-world/room-decor';
+import { WorldRooms } from '../../db/repositories/WorldRoomRepository';
 
 export const MAX_OCCUPANTS = 16;
 export const LEASE_MS = 30_000;
@@ -42,14 +44,48 @@ const RECORD_TTL_S = 60 * 60;
 const MAX_REPORT_DETAIL = 500;
 const REPORT_REASONS = ['harassment', 'offensive_name', 'disruption', 'other'] as const;
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
-const SPAWNS: readonly WorldPoint[] = [-8, -4, 0, 4].flatMap(z => [-8, -4, 0, 4, 8].map(x => ({ x, z }))).slice(0, MAX_OCCUPANTS);
+const SPAWNS: readonly WorldPoint[] = ROOM_SPAWNS.slice(0, MAX_OCCUPANTS);
 
 interface Avatar {
   userId: string; socketId: string; name: string; appearance: Appearance; emote: Emote;
   x: number; z: number; sequence: number; movedAt: number; seenAt: number;
 }
-interface World { revision: number; avatars: Avatar[]; removed: { userId: string; until: number }[] }
+/** The room of the channel (lib/social-world/room-decor.ts), as it was when somebody came in or it was changed. */
+interface WorldRoom extends Room { version: number }
+interface World { revision: number; avatars: Avatar[]; removed: { userId: string; until: number }[]; room?: WorldRoom }
 type LeaveReason = 'left' | 'timeout' | 'removed' | 'replaced';
+
+const publicRoom = (r: WorldRoom | undefined) => ({ theme: r?.theme ?? 'classic', items: r?.items ?? [], version: r?.version ?? 0 });
+
+/** The kept room of a channel; the plain square when it cannot be read, which is no reason to keep anybody out. */
+async function keptRoom(channelId: string): Promise<WorldRoom> {
+  try {
+    const { theme, items, version } = await WorldRooms.of(channelId);
+    return { theme, items, version };
+  } catch (err) {
+    logger.warn({ event: 'socialworld.room_unread', channelId, err }, '[socialworld] the room could not be read; the square is plain');
+    return { theme: 'classic', items: [], version: 0 };
+  }
+}
+
+/**
+ * A room that was just kept reaches the world of the channel, if anybody is in it: whoever stands where a thing now is
+ * is moved to the nearest clear place, and everyone is told.
+ */
+export async function roomChanged(io: HandlerServer, channelId: string, changed: WorldRoom): Promise<void> {
+  if (!socialWorldEnabled()) return;
+  await mutate(channelId, (world) => {
+    if (!world.avatars.length || (world.room && world.room.version >= changed.version)) return;
+    world.room = changed;
+    const solids = roomSolids(changed);
+    for (const a of world.avatars) {
+      if (!standsInside(solids, a)) continue;
+      Object.assign(a, nearestClear(solids, a));
+      io.to(room(channelId)).emit('world:avatar', { channelId, revision: ++world.revision, avatar: publicAvatar(a) });
+    }
+    io.to(room(channelId)).emit('world:room', { channelId, revision: ++world.revision, room: publicRoom(changed) });
+  }, DOOR_WAIT_MS);
+}
 
 export function socialWorldEnabled(): boolean {
   return process.env.SOCIAL_WORLD_ENABLED === 'true';
@@ -76,7 +112,7 @@ async function mutate<T>(channelId: string, fn: (world: World, now: number) => T
   return cache.withKeyLock(`socialworld:${channelId}`, async () => {
     const now = Date.now();
     const stored = await cache.getAuthoritative<World>(key);
-    const world: World = { revision: stored?.revision ?? 0, avatars: stored?.avatars ?? [], removed: (stored?.removed ?? []).filter(r => r.until > now) };
+    const world: World = { revision: stored?.revision ?? 0, avatars: stored?.avatars ?? [], removed: (stored?.removed ?? []).filter(r => r.until > now), room: stored?.room };
     const result = await fn(world, now);
     if (world.avatars.length || world.removed.length) await cache.setAuthoritative(key, world, RECORD_TTL_S);
     else if (stored) await cache.delAuthoritative(key);
@@ -177,6 +213,7 @@ export function registerSocialWorldHandlers(
     }
     // A client that does not know about kept looks is shown as it asks.
     const appearance = payload.account === true ? await accountLook(chosen) : chosen;
+    const kept = await keptRoom(channelId);
     await mutate(channelId, async (world, now) => {
       prune(channelId, world, now);
       if (world.removed.some(r => r.userId === me)) return refuse(channelId, 'join', 'REMOVED');
@@ -184,6 +221,7 @@ export function registerSocialWorldHandlers(
       if (!socket.rooms.has(`voice:${channelId}`)) return refuse(channelId, 'join', 'NOT_IN_VOICE');
       const previous = world.avatars.find(a => a.userId === me);
       if (!previous && world.avatars.length >= MAX_OCCUPANTS) return refuse(channelId, 'join', 'FULL');
+      if (!world.room || world.room.version < kept.version) world.room = kept;
       if (previous && previous.socketId !== socket.id) {
         io.to(previous.socketId).emit('world:left', { channelId, revision: world.revision, userId: me, reason: 'replaced' });
         io.in?.(previous.socketId)?.socketsLeave?.(room(channelId));
@@ -199,6 +237,7 @@ export function registerSocialWorldHandlers(
       await socket.join(room(channelId));
       socket.emit('world:state', {
         channelId, you: me, revision: world.revision, canRemove: mayRemove(access.perms), avatars: world.avatars.map(publicAvatar),
+        room: publicRoom(world.room),
       });
     }, DOOR_WAIT_MS);
   });
@@ -216,7 +255,7 @@ export function registerSocialWorldHandlers(
       if (elapsed < MIN_MOVE_INTERVAL_MS) return no('TOO_FAST');
       const step = Math.hypot(to.x - mine.x, to.z - mine.z);
       if (step > MAX_STEP + 1e-9 || step > MAX_SPEED * elapsed / 1000 + 1e-9) return no('TOO_FAST');
-      if (!isWalkableWorldSegment(mine, to)) return no('BLOCKED');
+      if (!isWalkableWorldSegment(mine, to) || !roomAllows(roomSolids(world.room), mine, to)) return no('BLOCKED');
       Object.assign(mine, { x: to.x, z: to.z, sequence, movedAt: now, emote: 'none' });
       showAvatar(channelId, world, mine);
     });

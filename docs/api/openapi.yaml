@@ -10776,6 +10776,78 @@ paths:
         '503':
           description: Which channels may be read cannot be checked now
       operationId: post_server_workspace_ask
+  /channels/{cid}/world-room:
+    get:
+      tags:
+      - Channels
+      summary: The look of the central square of a voice channel's world and the things put in it
+      parameters:
+      - in: path
+        name: cid
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 'The room, its version (0: never made) and whether the caller may change it'
+        '403':
+          description: Not a member, or the channel may not be seen
+        '404':
+          description: No such voice channel, or the world is off
+      operationId: get_channel_world_room
+    put:
+      tags:
+      - Channels
+      summary: Change the room (whoever may manage the channel); the world of the channel shows it at once
+      description: 'The theme is one of classic, night, garden, festival, winter; at most 24 things (bench, table,
+        plant, lamp, crate, tree, rug, flowers) on a half-metre grid, at least two metres inside the square, never on a
+        place where people appear, on a fixed prop or on one another, and never so that a place is shut in.'
+      parameters:
+      - in: path
+        name: cid
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [theme, items, version]
+              properties:
+                theme:
+                  type: string
+                  enum: [classic, night, garden, festival, winter]
+                items:
+                  type: array
+                  maxItems: 24
+                  items:
+                    type: object
+                    required: [kind, x, z]
+                    properties:
+                      kind:
+                        type: string
+                        enum: [bench, table, plant, lamp, crate, tree, rug, flowers]
+                      x:
+                        type: number
+                      z:
+                        type: number
+                      turned:
+                        type: boolean
+                version:
+                  type: integer
+                  minimum: 0
+      responses:
+        '200':
+          description: The room as kept
+        '400':
+          description: 'A room that cannot be: INVALID, TOO_MANY, OUTSIDE, ON_SPAWN, OVERLAP or SHUTS_IN'
+        '403':
+          description: May not manage the channel
+        '409':
+          description: Somebody changed the room meanwhile; the current one is sent
+      operationId: put_channel_world_room
   /servers/{sid}/workspace/files:
     get:
       tags:

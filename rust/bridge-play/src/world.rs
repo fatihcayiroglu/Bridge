@@ -14,6 +14,7 @@ use bridge_game_core::{
     games,
     kit::Vec2,
     protocol::Intent,
+    room::{self, Room},
     scene::Scene,
     world::{self, District},
 };
@@ -194,6 +195,13 @@ pub enum WorldEvent {
         revision: u64,
         can_remove: bool,
         avatars: Vec<AvatarState>,
+        /// The square as the channel's room has it; plain from a server that has no rooms.
+        room: Room,
+    },
+    /// The channel's room was changed.
+    Room {
+        revision: u64,
+        room: Room,
     },
     Avatar {
         revision: u64,
@@ -234,6 +242,14 @@ impl WorldEvent {
                     .iter()
                     .map(AvatarState::from_json)
                     .collect::<Option<_>>()?,
+                room: payload
+                    .get("room")
+                    .and_then(room_from_json)
+                    .unwrap_or_default(),
+            },
+            "world:room" => Self::Room {
+                revision: revision()?,
+                room: room_from_json(payload.get("room")?)?,
             },
             "world:avatar" => Self::Avatar {
                 revision: revision()?,
@@ -265,6 +281,33 @@ impl WorldEvent {
         };
         Some((text("channelId")?, parsed))
     }
+}
+
+/// A room as the server sends it; `None` when any part of it is unknown or out of the square.
+pub fn room_from_json(v: &Value) -> Option<Room> {
+    let theme = room::Theme::from_name(v.get("theme")?.as_str()?)?;
+    let items = v.get("items")?.as_array()?;
+    if items.len() > room::MAX_ITEMS {
+        return None;
+    }
+    let items = items
+        .iter()
+        .map(|i| {
+            let at = Vec2::new(i.get("x")?.as_f64()?, i.get("z")?.as_f64()?);
+            world::in_world(at).then_some(())?;
+            Some(room::Item {
+                kind: room::Kind::from_name(i.get("kind")?.as_str()?)?,
+                x: at.x,
+                z: at.z,
+                turned: i.get("turned").and_then(Value::as_bool).unwrap_or(false),
+            })
+        })
+        .collect::<Option<Vec<_>>>()?;
+    Some(Room {
+        theme,
+        items,
+        version: v.get("version").and_then(Value::as_u64).unwrap_or(0),
+    })
 }
 
 /// Somebody in the world, with how they are drawn right now.
@@ -353,6 +396,9 @@ pub struct WorldUi {
     last_send: f64,
     /// When the server last heard from this client.
     heard: f64,
+    /// The channel's room: its look, and things that stop steps.
+    pub room: Room,
+    room_revision: u64,
 }
 
 /// What the server's answer means for the world as a whole.
@@ -371,6 +417,7 @@ impl WorldUi {
         revision: u64,
         can_remove: bool,
         avatars: Vec<AvatarState>,
+        room: Room,
     ) -> Option<Self> {
         let people: BTreeMap<_, _> = avatars
             .into_iter()
@@ -393,6 +440,8 @@ impl WorldUi {
             pending: None,
             last_send: 0.0,
             heard: 0.0,
+            room,
+            room_revision: revision,
         })
     }
 
@@ -424,7 +473,7 @@ impl WorldUi {
 
     /// Walks there without a key held; any direction key ends it.
     pub fn walk_to(&mut self, to: Vec2) {
-        self.way = world::route(self.position(), to).into();
+        self.way = self.room.route(self.position(), to).into();
     }
 
     pub fn walks_to(&self) -> Option<Vec2> {
@@ -450,6 +499,14 @@ impl WorldUi {
     pub fn apply(&mut self, event: WorldEvent) -> Outcome {
         match event {
             WorldEvent::State { .. } => {}
+            WorldEvent::Room { revision, room } => {
+                if revision > self.room_revision && room.version >= self.room.version {
+                    self.room_revision = revision;
+                    self.room = room;
+                    // A way around the old things may lead through a new one.
+                    self.way.clear();
+                }
+            }
             WorldEvent::Avatar { revision, avatar } => self.update(revision, avatar),
             WorldEvent::Left {
                 revision,
@@ -505,6 +562,10 @@ impl WorldUi {
         self.gone.remove(&id);
         if self.is_me(&id) && avatar.sequence == self.sequence {
             self.pending = None;
+            // Moved by the server, as when a thing was put where this person stood.
+            if self.trail.is_empty() {
+                self.base = avatar.at;
+            }
         }
         let now = self.now;
         match self.people.get_mut(&id) {
@@ -609,7 +670,7 @@ impl WorldUi {
         let here = self.position();
         let ahead = (here.x - self.base.x).hypot(here.z - self.base.z);
         if ahead < MAX_AHEAD && dt > 0.0 {
-            match world::step(here, dir, SPEED * dt) {
+            match self.room.step(here, dir, SPEED * dt) {
                 Some(to) => self.trail.push_back(to),
                 // The server put this person somewhere else: a new way from there.
                 None => {
@@ -656,7 +717,7 @@ impl WorldUi {
         let reach = (SEND_SPEED * waited).min(world::MAX_STEP);
         let fits = |to: &Vec2| {
             (to.x - self.base.x).hypot(to.z - self.base.z) <= reach
-                && world::walkable(self.base, *to)
+                && self.room.walkable(self.base, *to)
         };
         let Some(index) = self.trail.iter().rposition(fits) else {
             // Nothing on the way can be reached from there any more: go on from where the server is.
@@ -697,7 +758,7 @@ impl WorldUi {
                 (pose, p.state.look, *id == self.me)
             })
             .collect();
-        world::scene(self.position(), &people)
+        world::scene_in(self.position(), &people, &self.room)
     }
 
     /// Names and where their owners' heads are, for the labels over the picture.

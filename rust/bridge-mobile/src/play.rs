@@ -449,10 +449,11 @@ impl Inner {
                     revision,
                     can_remove,
                     avatars,
+                    room,
                 },
                 None,
             ) if play.entering => {
-                play.world = WorldUi::new(channel, you, revision, can_remove, avatars);
+                play.world = WorldUi::new(channel, you, revision, can_remove, avatars, room);
                 play.entering = false;
                 if play.world.is_none() {
                     leave = Some(play.out(Some(PlayNotice::Failed)));
