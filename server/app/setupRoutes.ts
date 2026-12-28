@@ -102,7 +102,10 @@ import pkg                                 from '../../package.json';
 
 export function setupRoutes(app: Application): void {
   // Sprint D: /api/v1 canonical, /api versionless deprecated
-  const deprecationMiddleware = (_req: Request, res: Response, next: NextFunction): void => {
+  const deprecationMiddleware = (req: Request, res: Response, next: NextFunction): void => {
+    // The versionless mount of the auth router sits at `/api` itself, so it also sees every `/api/v1/...` request on
+    // its way to the canonical router: those are not deprecated (tests/api-versioning-contract.test.ts).
+    if (/^\/v1(\/|$)/.test(req.path)) { next(); return; }
     res.setHeader('Deprecation', 'true');
     res.setHeader('Link', '</api/v1>; rel="successor-version"');
     next();
