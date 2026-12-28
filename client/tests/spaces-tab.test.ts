@@ -261,7 +261,7 @@ describe('SpacesTab', () => {
     ] }));
     button(/Düzenle/).click();
     await settle();
-    expect(apiFetch).toHaveBeenLastCalledWith('/servers/s1/automation/workflows');
+    expect(apiFetch).toHaveBeenLastCalledWith('/api/servers/s1/automation/workflows');
     button(/Raid mode ekle/).click();
     await settle();
     expect(qa('.pinned-row').map((r) => r.textContent)).toEqual([expect.stringContaining('Raid mode')]);

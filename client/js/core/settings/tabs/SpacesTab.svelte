@@ -255,7 +255,7 @@
     if (!server?._id) { workflowsNote = t('sp_wf_open_server', 'Bir topluluğun el ile çalışan iş akışlarını eklemek için önce o topluluğu aç.'); return; }
     try {
       const res = await apiFetch<{ workflows: Array<{ id: string; name: string; triggerType: string; paused: boolean }> }>(
-        `/servers/${encodeURIComponent(server._id)}/automation/workflows`);
+        `/api/servers/${encodeURIComponent(server._id)}/automation/workflows`);
       if (!res.ok) { workflowsNote = t('sp_wf_not_manager', 'Bu topluluğun iş akışlarını yalnızca yönetenler çalıştırabilir.'); return; }
       const sid = server._id;
       manualWorkflows = (await res.typed()).workflows.filter((w) => w.triggerType === 'manual' && !w.paused).map((w) => ({ id: w.id, name: w.name }));

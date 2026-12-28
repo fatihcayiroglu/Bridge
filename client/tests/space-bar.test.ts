@@ -182,7 +182,7 @@ describe('SpaceBar', () => {
     const run = () => button(/Raid mode/)!.click();
     apiFetch.mockResolvedValueOnce(answer(200, { run: { status: 'done' } }));
     run(); await settle();
-    expect(apiFetch).toHaveBeenLastCalledWith('/servers/s1/automation/workflows/w1/run', expect.objectContaining({ method: 'POST' }));
+    expect(apiFetch).toHaveBeenLastCalledWith('/api/servers/s1/automation/workflows/w1/run', expect.objectContaining({ method: 'POST' }));
     expect(document.body.textContent).toMatch(/Raid mode başladı/);
     apiFetch.mockResolvedValueOnce(answer(409, { error: 'PAUSED' }));
     run(); await settle();

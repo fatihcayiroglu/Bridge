@@ -98,7 +98,7 @@
     said = '';
     try {
       const res = await apiFetch<{ run?: { status?: string } }>(
-        `/servers/${encodeURIComponent(w.serverId)}/automation/workflows/${encodeURIComponent(w.workflowId)}/run`,
+        `/api/servers/${encodeURIComponent(w.serverId)}/automation/workflows/${encodeURIComponent(w.workflowId)}/run`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       if (res.ok) { said = t('sp_wf_started', '{name} başladı.', { name: w.label }); return; }
       const body = await res.json().catch(() => ({})) as { error?: string };
