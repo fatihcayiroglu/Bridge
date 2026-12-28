@@ -18,7 +18,8 @@ const { eraseAccountData } = require('../../lib/accountDeletion');
 const { TOMBSTONE_USER_ID } = require('../../lib/accountLifecycle');
 const { PERMS } = require('../../lib/permissions');
 const { setChannelKeyPackage } = require('../../lib/channelE2EE');
-const { VERSIONS_KEPT } = require('../../db/repositories/ChannelPageRepository');
+const { VERSIONS_KEPT, OPS_KEPT, default: ChannelPages } = require('../../db/repositories/ChannelPageRepository');
+const { decodeDoc, opsToText, textOf, applyOp } = require('../../lib/pageCrdt');
 
 const RUN = process.env.PG_TEST_URL ? describe : describe.skip;
 const P = 'pgt-pages-';
@@ -231,6 +232,85 @@ RUN('pages and tasks of a channel', () => {
     await as(ANNA, 'post', `/${SECRET}/tasks`, { title: 'after' }).expect(409);
     expect((await as(ANNA, 'get', `/${SECRET}/pages`).expect(200)).body.may.write).toBe(false);
     await as(ANNA, 'delete', `/${SECRET}/pages/${made.id}`).expect(200);
+  });
+
+  // D10-11-11, D10-12-11: typing together (migration 140).
+  const device = async (who: string, id: string, replica: string) => {
+    const live = (await as(who, 'get', `/${OPEN}/pages/${id}/live`).expect(200)).body;
+    return { replica, seq: live.seq as number, doc: decodeDoc(live.state), who };
+  };
+  type Device = Awaited<ReturnType<typeof device>>;
+  const post = async (d: Device, id: string, next: string, extra: object = {}) => {
+    const ops = opsToText(d.doc, d.replica, next);
+    const res = await as(d.who, 'post', `/${OPEN}/pages/${id}/changes`, { replica: d.replica, since: d.seq, ops, ...extra });
+    if (res.status === 200) {
+      for (const change of res.body.missed) for (const op of change.ops) applyOp(d.doc, op);
+      d.seq = res.body.seq;
+    }
+    return res;
+  };
+
+  test('two people type in a page at once and the page and both of them end with the same text', async () => {
+    const made = await page('Together', 'Shopping list');
+    const ann = await device(ANNA, made.id, 'annann');
+    const ben = await device(BEN, made.id, 'benben');
+    expect(ann.seq).toBe(0);
+    // Sent at once: one waits for the page's lock, and its answer brings the other's change along.
+    const [a, b] = await Promise.all([post(ann, made.id, 'Shopping list: milk'), post(ben, made.id, 'Our Shopping list')]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    const after = (await as(ANNA, 'get', `/${OPEN}/pages/${made.id}`).expect(200)).body;
+    expect(after.body).toBe('Our Shopping list: milk');
+    expect(after.version).toBe(3);
+    // Whichever was second already has the other's; the first asks for what it missed.
+    for (const d of [ann, ben]) {
+      const missed = (await as(d.who, 'get', `/${OPEN}/pages/${made.id}/changes?since=${d.seq}`).expect(200)).body;
+      for (const change of missed.changes) if (change.replica !== d.replica) for (const op of change.ops) applyOp(d.doc, op);
+      expect(textOf(d.doc)).toBe('Our Shopping list: milk');
+    }
+    // The room hears the number, never the words.
+    const heard = told.filter((t) => t.event === 'channel:pages' && (t.payload as { seq?: number }).seq);
+    expect(heard.map((t) => (t.payload as { seq: number }).seq).sort()).toEqual([1, 2]);
+    expect(JSON.stringify(heard)).not.toContain('milk');
+    // Who may only read may look, not type.
+    await q('INSERT INTO channel_overrides (_id, "channelId", "targetId", "targetType", deny) VALUES ($1, $2, $3, \'user\', $4)', [`${P}ro`, OPEN, BEN, PERMS.SEND_MESSAGES]);
+    try {
+      await as(BEN, 'get', `/${OPEN}/pages/${made.id}/live`).expect(200);
+      expect((await post(ben, made.id, 'x')).status).toBe(403);
+    } finally { await q('DELETE FROM channel_overrides WHERE _id = $1', [`${P}ro`]); }
+    await as(OUTSIDE, 'get', `/${OPEN}/pages/${made.id}/live`).expect(403);
+  });
+
+  test('a page saved whole is followed by the shared text, the title and tags change with it, and old changes go', async () => {
+    const made = await page('Followed', 'Be kind');
+    const ann = await device(ANNA, made.id, 'annann');
+    await as(BEN, 'put', `/${OPEN}/pages/${made.id}`, { title: 'Followed', body: 'Be very kind', version: 1 }).expect(200);
+    const missed = (await as(ANNA, 'get', `/${OPEN}/pages/${made.id}/changes?since=0`).expect(200)).body;
+    expect(missed.changes).toEqual([expect.objectContaining({ seq: 1, replica: 'bridge-server' })]);
+    expect((await post(ann, made.id, 'Be kind!', { title: 'Kindness', tags: ['home'] })).status).toBe(200);
+    const now = (await as(ANNA, 'get', `/${OPEN}/pages/${made.id}`).expect(200)).body;
+    expect(now).toMatchObject({ title: 'Kindness', tags: ['home'], body: 'Be very kind!' });
+    // A title that another page has is refused, and nothing of that change is kept.
+    await page('Taken');
+    const taken = await post(ann, made.id, 'Be very kind!!', { title: 'Taken' });
+    expect(taken.body.code).toBe('TITLE_TAKEN');
+    expect((await as(ANNA, 'get', `/${OPEN}/pages/${made.id}`).expect(200)).body.body).toBe('Be very kind!');
+    // Past so many changes the oldest go; a device that had only those loads the text again.
+    let text = 'Be very kind!';
+    for (let i = 0; i <= OPS_KEPT; i += 1) {
+      text += 'x';
+      const live = await ChannelPages.liveOf(OPEN, made.id);
+      const doc = decodeDoc(live.state);
+      expect((await ChannelPages.applyLive(OPEN, made.id, ANNA, 'annann', live.seq, opsToText(doc, 'annann', text), 50_000, async () => true)).ok).toBe(true);
+    }
+    expect((await as(ANNA, 'get', `/${OPEN}/pages/${made.id}/changes?since=1`)).body.code).toBe('RESYNC');
+    expect((await post(ann, made.id, 'late')).body.code).toBe('RESYNC');
+    const [row] = await q('SELECT seq, "compactedSeq" FROM channel_page_live WHERE "pageId" = $1', [made.id]);
+    expect(Number(row!.seq) - Number(row!.compactedSeq)).toBeLessThanOrEqual(OPS_KEPT);
+    expect(Number((await q('SELECT count(*) AS n FROM channel_page_ops WHERE "pageId" = $1', [made.id]))[0]!.n)).toBeLessThanOrEqual(OPS_KEPT);
+    expect((await as(ANNA, 'get', `/${OPEN}/pages/${made.id}`).expect(200)).body.body).toBe(text);
+    // Gone with the page.
+    await as(ANNA, 'delete', `/${OPEN}/pages/${made.id}`).expect(200);
+    expect(await q('SELECT 1 FROM channel_page_live WHERE "pageId" = $1 UNION ALL SELECT 1 FROM channel_page_ops WHERE "pageId" = $1', [made.id])).toEqual([]);
   });
 
   test('the words of a person who leaves for good stay without their name; those of a channel go with it', async () => {

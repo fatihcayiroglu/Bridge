@@ -11005,6 +11005,198 @@ paths:
         404:
           description: Not found
       operationId: delete_channels_cid_pages_id
+  /channels/{cid}/pages/{id}/live:
+    get:
+      tags:
+      - Pages
+      summary: The shared text of a page typed together (D10-11-11), as of a number of changes
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: cid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        200:
+          description: The number of changes, the version, the title and the shared text (lib/pageCrdt.ts encodeDoc)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  seq:
+                    type: integer
+                  version:
+                    type: integer
+                  title:
+                    type: string
+                  tags:
+                    type: array
+                    items:
+                      type: string
+                  state:
+                    type: string
+                  may:
+                    type: object
+        401:
+          description: Not signed in
+        403:
+          description: Not a member, timed out, or without the permission for it here
+        404:
+          description: Not found
+      operationId: get_channels_cid_pages_id_live
+  /channels/{cid}/pages/{id}/changes:
+    get:
+      tags:
+      - Pages
+      summary: The changes typed together after a number of changes
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: cid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: since
+        required: true
+        schema:
+          type: integer
+          minimum: 0
+      responses:
+        200:
+          description: The changes, each with its number and its editing session (never a person)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  seq:
+                    type: integer
+                  changes:
+                    type: array
+                    items:
+                      type: object
+                  version:
+                    type: integer
+                  title:
+                    type: string
+                  tags:
+                    type: array
+                    items:
+                      type: string
+        400:
+          description: since missing
+        401:
+          description: Not signed in
+        403:
+          description: Not a member, timed out, or without the permission for it here
+        404:
+          description: Not found
+        409:
+          description: RESYNC — the changes were compacted away; load the shared text again
+      operationId: get_channels_cid_pages_id_changes
+    post:
+      tags:
+      - Pages
+      summary: Changes typed on a device, taken in in the server's order; the rules of the channel hold for the text that comes out
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: cid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - replica
+              - since
+              - ops
+              properties:
+                replica:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{4,32}$
+                since:
+                  type: integer
+                  minimum: 0
+                ops:
+                  type: array
+                  description: At least one, unless title or tags are sent
+                  minItems: 0
+                  maxItems: 200
+                  items:
+                    type: object
+                title:
+                  type: string
+                  maxLength: 120
+                tags:
+                  type: array
+                  maxItems: 10
+                  items:
+                    type: string
+      responses:
+        200:
+          description: The new number of changes and version, and the changes the device missed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  seq:
+                    type: integer
+                  version:
+                    type: integer
+                  title:
+                    type: string
+                  tags:
+                    type: array
+                    items:
+                      type: string
+                  missed:
+                    type: array
+                    items:
+                      type: object
+        400:
+          description: replica, since and ops of that replica required
+        401:
+          description: Not signed in
+        403:
+          description: Not a member, timed out, or without the permission for it here
+        404:
+          description: Not found
+        409:
+          description: RESYNC (load again), TITLE_TAKEN, or CHANNEL_ENCRYPTED
+        413:
+          description: TOO_LONG — the text would be over 50 000 characters
+        422:
+          description: AUTOMOD_BLOCKED — the rules of the server refuse the text
+        429:
+          description: Too many changes
+      operationId: post_channels_cid_pages_id_changes
   /channels/{cid}/pages/{id}/versions:
     get:
       tags:

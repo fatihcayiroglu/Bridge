@@ -4494,6 +4494,15 @@ const translations: Record<string, string> = {
   "st_takes_hint": "録画は保存か削除するまでここに残り、Bridge を閉じると消えます。",
   "st_file_recording": "録画",
   "st_file_voice": "マイク",
+  // D10-11-11: typing together in channel pages
+  "pg_live_together": "共同で編集中",
+  "pg_live_loading": "読み込み中…",
+  "pg_live_saved": "すべて保存済み",
+  "pg_live_sending": "送信中…",
+  "pg_live_offline": "接続がありません。入力内容は接続が戻ると送信されます",
+  "pg_live_too_long": "ページが長すぎます。最後の入力は保存されませんでした",
+  "pg_live_error": "最後の変更を保存できませんでした",
+  "pg_live_done": "完了",
 };
 
 export default translations;

@@ -103,6 +103,8 @@ const DEFAULTS: Record<string, LimitConfig> = {
   voiceState:     { max: envSafeInt('RL_VOICE_STATE_MAX', 30),  windowMs: envSafeInt('RL_VOICE_STATE_WIN', 10_000)   },
   // Sprint 121 FIX 25: serverEvents.ts'de limits.api kullanılıyor — eksik tanım eklendi
   api:            { max: envSafeInt('RL_API_MAX', 60),  windowMs: envSafeInt('RL_API_WIN', 60_000)  },
+  // D10-11-11: changes typed together in a page come in small batches, a few a second while somebody types.
+  pageChanges:    { max: envSafeInt('RL_PAGE_CHANGES_MAX', 240), windowMs: envSafeInt('RL_PAGE_CHANGES_WIN', 60_000) },
   serverEvents:   { max: envSafeInt('RL_SERVER_EVENTS_MAX', 20), windowMs: envSafeInt('RL_SERVER_EVENTS_WIN', 60_000) },
 };
 
@@ -603,6 +605,7 @@ export const limits = {
   ai:             _uip('ai'),
   'ai.stream':    _uip('ai.stream'),
   write:          _u('write'),
+  pageChanges:    _u('pageChanges'),
   search:         _c('search'),
 
   // Combined: hem IP hem user-ID izlenir — ikisi de aşılınca 429

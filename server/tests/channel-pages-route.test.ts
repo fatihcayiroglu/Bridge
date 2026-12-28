@@ -10,7 +10,7 @@ let mockRefusal: object | null = null;
 const mockPerms = new Map<string, number>();
 const mockPages = {
   listPages: jest.fn(), linkMap: jest.fn(), search: jest.fn(), backlinks: jest.fn(), createPage: jest.fn(), findPage: jest.fn(), changePage: jest.fn(), deletePage: jest.fn(), listVersions: jest.fn(),
-  findVersion: jest.fn(), listTasks: jest.fn(), createTask: jest.fn(), findTask: jest.fn(), changeTask: jest.fn(), deleteTask: jest.fn(),
+  findVersion: jest.fn(), liveOf: jest.fn(), changesSince: jest.fn(), applyLive: jest.fn(), listTasks: jest.fn(), createTask: jest.fn(), findTask: jest.fn(), changeTask: jest.fn(), deleteTask: jest.fn(),
 };
 const mockCheck = jest.fn();
 
@@ -20,7 +20,7 @@ jest.mock('../middleware/auth', () => ({
     next();
   },
 }));
-jest.mock('../middleware/rateLimit', () => ({ limits: { write: () => (_q: unknown, _s: unknown, next: () => void) => next(), search: () => (_q: unknown, _s: unknown, next: () => void) => next() } }));
+jest.mock('../middleware/rateLimit', () => ({ limits: { write: () => (_q: unknown, _s: unknown, next: () => void) => next(), search: () => (_q: unknown, _s: unknown, next: () => void) => next(), pageChanges: () => (_q: unknown, _s: unknown, next: () => void) => next() } }));
 jest.mock('../db/repositories', () => ({
   get ChannelPages() { return mockPages; },
   Channels: { findById: async (id: string) => (id === 'c' ? { _id: 'c', serverId: 's' } : null) },
@@ -255,3 +255,84 @@ describe('Workspace and Knowledge (D10-11-04, D10-11-15, D10-12-06…08)', () =>
     expect((await call('patch', '/c/tasks/t', { status: 'later', version: 1 })).status).toBe(400);
   });
 });
+
+describe('typing together (D10-11-11)', () => {
+  const OPS = [{ t: 'ins', r: 'annann', c: 1, o: null, s: 'Hi' }];
+  const SENT = { replica: 'annann', since: 0, ops: OPS };
+  const LIVE_PAGE = { id: 'p', title: 'Rules', body: 'Hi', version: 2, tags: ['a'] };
+
+  it('reads, asks for changes and sends them only with the right to, in a channel that is there and not ended', async () => {
+    mockPerms.set('blind', PERMS.SEND_MESSAGES).set('reader', PERMS.VIEW_CHANNELS | PERMS.READ_HISTORY);
+    for (const who of ['stranger', 'blind']) {
+      expect((await call('get', '/c/pages/p/live', undefined, who)).status).toBe(403);
+      expect((await call('get', '/c/pages/p/changes?since=0', undefined, who)).status).toBe(403);
+    }
+    expect((await call('post', '/c/pages/p/changes', SENT, 'reader')).status).toBe(403);
+    mockTimeout = Date.now() + 60_000;
+    expect((await call('post', '/c/pages/p/changes', SENT)).body).toMatchObject({ error: 'You are timed out' });
+    mockTimeout = null; mockEncrypted = true;
+    expect((await call('post', '/c/pages/p/changes', SENT)).body.code).toBe('CHANNEL_ENCRYPTED');
+    mockEncrypted = false; mockLive = false;
+    expect((await call('get', '/c/pages/p/live')).status).toBe(410);
+    for (const f of [mockPages.liveOf, mockPages.changesSince, mockPages.applyLive]) expect(f).not.toHaveBeenCalled();
+  });
+
+  it('gives the shared text with what one may do, and says when the page is gone', async () => {
+    mockPages.liveOf.mockResolvedValueOnce({ seq: 3, compactedSeq: 0, state: '{}', version: 4, title: 'Rules', tags: ['a'] }).mockResolvedValueOnce(null);
+    expect((await call('get', '/c/pages/p/live')).body).toEqual({ seq: 3, version: 4, title: 'Rules', tags: ['a'], state: '{}', may: { write: true, moderate: false } });
+    expect(mockPages.liveOf).toHaveBeenCalledWith('c', 'p');
+    expect((await call('get', '/c/pages/p/live')).status).toBe(404);
+  });
+
+  it('gives the changes after a number, or says to load the text again', async () => {
+    mockPages.changesSince.mockResolvedValueOnce({ seq: 2, changes: [], version: 3, title: 'R', tags: [] }).mockResolvedValueOnce(null).mockResolvedValueOnce('not_found');
+    expect((await call('get', '/c/pages/p/changes?since=1')).body).toEqual({ seq: 2, changes: [], version: 3, title: 'R', tags: [] });
+    expect(mockPages.changesSince).toHaveBeenCalledWith('c', 'p', 1);
+    expect((await call('get', '/c/pages/p/changes?since=1')).body.code).toBe('RESYNC');
+    expect((await call('get', '/c/pages/p/changes?since=1')).status).toBe(404);
+    for (const bad of ['', '?since=-1', '?since=x', '?since=1.5']) expect((await call('get', `/c/pages/p/changes${bad}`)).status).toBe(400);
+  });
+
+  it('refuses changes that are not of the session that sends them, or not changes at all, before anything is read', async () => {
+    const bad = [
+      {}, { ...SENT, replica: 'no' }, { ...SENT, replica: 'bridge-server', ops: [{ ...OPS[0], r: 'bridge-server' }] }, { ...SENT, since: -1 },
+      { ...SENT, ops: [] }, { ...SENT, ops: [{ t: 'ins', r: 'someone', c: 1, o: null, s: 'x' }] }, { ...SENT, ops: [{ t: 'move' }] },
+      { ...SENT, title: '' }, { ...SENT, tags: 'nope' }, { ...SENT, ops: Array.from({ length: 201 }, (_, i) => ({ ...OPS[0], c: i + 1 })) },
+    ];
+    for (const body of bad) expect((await call('post', '/c/pages/p/changes', body)).status).toBe(400);
+    expect(mockPages.applyLive).not.toHaveBeenCalled();
+  });
+
+  it('takes changes in, says to the room only the number, and answers with what was missed', async () => {
+    mockPages.applyLive.mockResolvedValue({ ok: true, page: LIVE_PAGE, seq: 5, missed: [{ seq: 4, replica: 'benben', ops: [] }] });
+    const res = await call('post', '/c/pages/p/changes', { ...SENT, title: ' House ', tags: ['home'] });
+    expect(res.body).toEqual({ seq: 5, version: 2, title: 'Rules', tags: ['a'], missed: [{ seq: 4, replica: 'benben', ops: [] }] });
+    expect(mockPages.applyLive).toHaveBeenCalledWith('c', 'p', 'anna', 'annann', 0, OPS, BODY_MAX, expect.any(Function), 'House', ['home']);
+    expect(said).toHaveBeenCalledWith('channel:c', 'channel:pages', { channelId: 'c', kind: 'page', id: 'p', seq: 5 });
+    // A change of the title alone.
+    await call('post', '/c/pages/p/changes', { ...SENT, ops: [], title: 'Only' });
+    expect(mockPages.applyLive).toHaveBeenLastCalledWith('c', 'p', 'anna', 'annann', 0, [], BODY_MAX, expect.any(Function), 'Only', undefined);
+    // The rules of the channel see the title and the text that would come out.
+    const check = mockPages.applyLive.mock.calls[0][7] as (text: string, title: string) => Promise<boolean>;
+    expect(await check('Hi there', 'House')).toBe(true);
+    expect(mockCheck).toHaveBeenCalledWith('edit', expect.objectContaining({ content: 'House\nHi there', channelId: 'c', displayName: 'Anna' }));
+  });
+
+  it('says why a change was not kept', async () => {
+    mockRefusal = { code: 'AUTOMOD_BLOCKED' };
+    mockPages.applyLive.mockImplementationOnce(async (...args: unknown[]) => {
+      const check = args[7] as (text: string, title: string) => Promise<boolean>;
+      return (await check('bad', 'Rules')) ? { ok: true } : { ok: false, why: 'refused' };
+    });
+    expect((await call('post', '/c/pages/p/changes', SENT)).body.code).toBe('AUTOMOD_BLOCKED');
+    mockRefusal = null;
+    for (const [why, status, code] of [['resync', 409, 'RESYNC'], ['too_long', 413, 'TOO_LONG'], ['title_taken', 409, 'TITLE_TAKEN'], ['not_found', 404, undefined], ['refused', 404, undefined]] as const) {
+      mockPages.applyLive.mockResolvedValueOnce({ ok: false, why });
+      const res = await call('post', '/c/pages/p/changes', SENT);
+      expect(res.status).toBe(status);
+      expect(res.body.code).toBe(code);
+    }
+    expect(said).not.toHaveBeenCalled();
+  });
+});
+

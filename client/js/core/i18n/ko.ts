@@ -4494,6 +4494,15 @@ const translations: Record<string, string> = {
   "st_takes_hint": "녹화본은 저장하거나 삭제할 때까지 여기에 있고, Bridge를 닫으면 사라집니다.",
   "st_file_recording": "녹화",
   "st_file_voice": "마이크",
+  // D10-11-11: typing together in channel pages
+  "pg_live_together": "함께 편집 중",
+  "pg_live_loading": "불러오는 중…",
+  "pg_live_saved": "모두 저장됨",
+  "pg_live_sending": "보내는 중…",
+  "pg_live_offline": "연결 없음. 입력한 내용은 연결되면 보내집니다",
+  "pg_live_too_long": "페이지가 너무 깁니다. 마지막 입력은 저장되지 않았습니다",
+  "pg_live_error": "마지막 변경을 저장할 수 없습니다",
+  "pg_live_done": "완료",
 };
 
 export default translations;

@@ -7,7 +7,8 @@
 import { v4 as uuidv4 } from 'uuid';
 import { withTransaction } from '../postgres/transaction';
 import { pool } from '../postgres/pool';
-import { likePattern } from '../../lib/pageLinks';
+import { likePattern, linksOf } from '../../lib/pageLinks';
+import { CrdtError, applyOp, compact, decodeDoc, docFromText, encodeDoc, opsToText, textOf, type CrdtDoc, type CrdtOp } from '../../lib/pageCrdt';
 
 export const PAGES_MAX = 500;
 export const TASKS_MAX = 1000;
@@ -25,6 +26,20 @@ export interface Task {
 }
 export interface TaskChange { title?: string; done?: boolean; status?: TaskStatus; assigneeId?: string | null; dueAt?: number | null }
 export interface PageHit extends PageHead { snippet: string }
+
+// ── Typing together (D10-11-11, D10-12-11; migration 140, lib/pageCrdt.ts) ──
+/** The editing session of the server, for changes it makes itself (a whole page saved the old way). */
+export const SERVER_REPLICA = 'bridge-server';
+/** Changes kept for devices that catch up; older ones are compacted into the shared text. */
+export const OPS_KEPT = 400;
+/** How often a page typed together keeps an earlier version, at most. */
+export const LIVE_HISTORY_EVERY_MS = 10 * 60_000;
+export interface LiveState { seq: number; compactedSeq: number; state: string; version: number; title: string; tags: string[] }
+export interface LiveChange { seq: number; replica: string; ops: CrdtOp[] }
+export interface LiveChanges { seq: number; changes: LiveChange[]; version: number; title: string; tags: string[] }
+export type LiveWritten =
+  | { ok: true; page: Page; seq: number; missed: LiveChange[] }
+  | { ok: false; why: 'not_found' | 'resync' | 'too_long' | 'refused' | 'title_taken' };
 export type Written<T> = { ok: true; value: T } | { ok: false; why: 'not_found' | 'full' | 'title_taken' } | { ok: false; why: 'changed'; value: T };
 
 type Row = Record<string, unknown>;
@@ -46,6 +61,47 @@ const taskOf = (row: Row): Task => ({
   createdAt: Number(row.createdAt), updatedAt: Number(row.updatedAt),
 });
 const isTaken = (err: unknown): boolean => (err as { code?: string }).code === '23505';
+
+type Client = { query(sql: string, params?: unknown[]): Promise<{ rows: Row[]; rowCount?: number | null }> };
+interface LiveRow { seq: number; compactedSeq: number; state: string; historyAt: number }
+
+const changeOf = (row: Row): LiveChange => ({ seq: Number(row.seq), replica: String(row.replica), ops: JSON.parse(String(row.ops)) as CrdtOp[] });
+
+/** The live row of a page (the page is locked by the caller), made from its text when there is none yet. */
+async function liveRow(client: Client, id: string, body: string): Promise<LiveRow> {
+  const { rows: [found] } = await client.query('SELECT seq, "compactedSeq", state, "historyAt" FROM channel_page_live WHERE "pageId" = $1 FOR UPDATE', [id]);
+  if (found) return { seq: Number(found.seq), compactedSeq: Number(found.compactedSeq), state: String(found.state), historyAt: Number(found.historyAt) };
+  const state = encodeDoc(docFromText(body, SERVER_REPLICA));
+  const now = Date.now();
+  await client.query('INSERT INTO channel_page_live ("pageId", seq, "compactedSeq", state, "historyAt", "updatedAt") VALUES ($1, 0, 0, $2, $3, $3)', [id, state, now]);
+  return { seq: 0, compactedSeq: 0, state, historyAt: now };
+}
+
+/** Keeps the shared text; past OPS_KEPT changes, the oldest are dropped and the text is compacted to that point. */
+async function saveLive(client: Client, id: string, doc: CrdtDoc, seq: number, compactedSeq: number, historyAt: number, now: number): Promise<void> {
+  let state = doc;
+  let compactedTo = compactedSeq;
+  if (seq - compactedSeq > OPS_KEPT) {
+    compactedTo = seq;
+    state = compact(doc);
+    await client.query('DELETE FROM channel_page_ops WHERE "pageId" = $1 AND seq <= $2', [id, compactedTo]);
+  }
+  await client.query('UPDATE channel_page_live SET seq = $2, "compactedSeq" = $3, state = $4, "historyAt" = $5, "updatedAt" = $6 WHERE "pageId" = $1',
+    [id, seq, compactedTo, encodeDoc(state), historyAt, now]);
+}
+
+/** A page saved whole: if it is being typed together, its shared text becomes the saved text by a change of the server's. */
+async function followLive(client: Client, id: string, body: string): Promise<void> {
+  const { rows: [found] } = await client.query('SELECT seq, "compactedSeq", state, "historyAt" FROM channel_page_live WHERE "pageId" = $1 FOR UPDATE', [id]);
+  if (!found) return;
+  const doc = decodeDoc(String(found.state)) ?? docFromText('', SERVER_REPLICA);
+  const ops = opsToText(doc, SERVER_REPLICA, body);
+  if (!ops.length) return;
+  const seq = Number(found.seq) + 1;
+  const now = Date.now();
+  await client.query('INSERT INTO channel_page_ops ("pageId", seq, replica, ops, "createdAt") VALUES ($1, $2, $3, $4, $5)', [id, seq, SERVER_REPLICA, JSON.stringify(ops), now]);
+  await saveLive(client, id, doc, seq, Number(found.compactedSeq), Number(found.historyAt), now);
+}
 
 /** One at a time for a channel, so that the limits hold for people who write at once. */
 const LOCK = 'SELECT pg_advisory_xact_lock(hashtextextended($1, 119))';
@@ -103,7 +159,84 @@ class ChannelPageRepository {
           `UPDATE channel_pages SET title = $2, body = $3, "updatedBy" = $4, "updatedAt" = $5, version = version + 1, tags = $6::jsonb, links = $7::jsonb
            WHERE _id = $1 RETURNING *`,
           [id, title, body, by, Date.now(), JSON.stringify(nextTags), JSON.stringify(links)]);
+        // A page saved whole (an older client, a device that was offline) while others type in it: the shared text
+        // follows, as a change of the server's own, so that nobody typing loses it or writes it over.
+        await followLive(client, id, body);
         return { ok: true, value: pageOf(rows[0]) };
+      });
+    } catch (err) {
+      if (isTaken(err)) return { ok: false, why: 'title_taken' };
+      throw err;
+    }
+  }
+
+  /** The shared text of a page, started from its text the first time anybody types in it together. */
+  async liveOf(channelId: string, id: string): Promise<LiveState | null> {
+    return withTransaction(async (client) => {
+      const { rows: [row] } = await client.query('SELECT * FROM channel_pages WHERE _id = $1 AND "channelId" = $2 FOR UPDATE', [id, channelId]);
+      if (!row) return null;
+      const page = pageOf(row);
+      const live = await liveRow(client, id, page.body);
+      return { seq: live.seq, compactedSeq: live.compactedSeq, state: live.state, version: page.version, title: page.title, tags: page.tags };
+    });
+  }
+
+  /** The changes after `since`, or null when they were compacted away (the device loads the shared text again). */
+  async changesSince(channelId: string, id: string, since: number): Promise<LiveChanges | null | 'not_found'> {
+    const { rows: [live] } = await pool.query(
+      `SELECT l.seq, l."compactedSeq", p.version, p.title, p.tags FROM channel_pages p LEFT JOIN channel_page_live l ON l."pageId" = p._id
+       WHERE p._id = $1 AND p."channelId" = $2`, [id, channelId]);
+    if (!live) return 'not_found';
+    // The title and the tags as they are now come along: they are not changes of the text.
+    const now = { version: Number(live.version), title: String(live.title), tags: list(live.tags) };
+    if (live.seq === null || live.seq === undefined) return { seq: 0, changes: [], ...now };
+    if (since < Number(live.compactedSeq) || since > Number(live.seq)) return null;
+    const { rows } = await pool.query('SELECT seq, replica, ops FROM channel_page_ops WHERE "pageId" = $1 AND seq > $2 ORDER BY seq', [id, since]);
+    return { seq: Number(live.seq), changes: rows.map(changeOf), ...now };
+  }
+
+  /**
+   * Takes in changes typed on a device that had the shared text as of `since`. One at a time for a page: the server's
+   * order is everybody's. The text that comes out passes `check` (the rules of the channel) before anything is kept;
+   * a title, when given, changes with it. Answers with what the device missed meanwhile.
+   */
+  async applyLive(channelId: string, id: string, by: string, replica: string, since: number, ops: CrdtOp[], limit: number,
+    check: (text: string, title: string) => Promise<boolean>, title?: string, tags?: string[]): Promise<LiveWritten> {
+    try {
+      return await withTransaction(async (client) => {
+        const { rows: [row] } = await client.query('SELECT * FROM channel_pages WHERE _id = $1 AND "channelId" = $2 FOR UPDATE', [id, channelId]);
+        if (!row) return { ok: false, why: 'not_found' };
+        const before = pageOf(row);
+        const live = await liveRow(client, id, before.body);
+        if (since < live.compactedSeq || since > live.seq) return { ok: false, why: 'resync' };
+        const doc = decodeDoc(live.state) ?? docFromText(before.body, SERVER_REPLICA);
+        try { for (const op of ops) applyOp(doc, op); } catch (err) {
+          if (err instanceof CrdtError) return { ok: false, why: err.code === 'too_big' ? 'too_long' : 'resync' };
+          throw err;
+        }
+        const text = textOf(doc);
+        if (text.length > limit) return { ok: false, why: 'too_long' };
+        const nextTitle = title ?? before.title;
+        const nextTags = tags ?? before.tags;
+        if (!await check(text, nextTitle)) return { ok: false, why: 'refused' };
+        const now = Date.now();
+        const seq = live.seq + 1;
+        await client.query('INSERT INTO channel_page_ops ("pageId", seq, replica, ops, "createdAt") VALUES ($1, $2, $3, $4, $5)', [id, seq, replica, JSON.stringify(ops), now]);
+        let historyAt = live.historyAt;
+        if (now - live.historyAt >= LIVE_HISTORY_EVERY_MS && (text !== before.body || nextTitle !== before.title)) {
+          // Typed together, a page keeps an earlier version every few minutes instead of at every key.
+          await client.query(
+            'INSERT INTO channel_page_versions ("pageId", version, title, body, "savedBy", "savedAt") VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING',
+            [id, before.version, before.title, before.body, before.updatedBy, before.updatedAt]);
+          await client.query('DELETE FROM channel_page_versions WHERE "pageId" = $1 AND version <= $2', [id, before.version - VERSIONS_KEPT]);
+          historyAt = now;
+        }
+        const { rows: [page] } = await client.query(
+          `UPDATE channel_pages SET title = $2, body = $3, "updatedBy" = $4, "updatedAt" = $5, version = version + 1, links = $6::jsonb, tags = $7::jsonb
+           WHERE _id = $1 RETURNING *`, [id, nextTitle, text, by, now, JSON.stringify(linksOf(text)), JSON.stringify(nextTags)]);
+        await saveLive(client, id, doc, seq, live.compactedSeq, historyAt, now);
+        const { rows } = await client.query('SELECT seq, replica, ops FROM channel_page_ops WHERE "pageId" = $1 AND seq > $2 AND seq < $3 ORDER BY seq', [id, since, seq]);
+        return { ok: true, page: pageOf(page), seq, missed: rows.map(changeOf) };
       });
     } catch (err) {
       if (isTaken(err)) return { ok: false, why: 'title_taken' };

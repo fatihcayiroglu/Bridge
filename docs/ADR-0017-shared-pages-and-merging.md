@@ -24,8 +24,8 @@ read and every change.
 
 ## Not decided here
 
-- **CRDT**: typing in the same paragraph at the same moment. The version check is a sound base for it, but it needs a
-  log of operations, its compaction and its deletion with an account. Until then two people take turns, and are told so.
+- **CRDT**: typing in the same paragraph at the same moment. Decided later in ADR-0020 (pages typed together): a log of
+  operations kept short, sessions instead of people in it, and whole-page saves followed by the shared text.
 - Pages in encrypted channels, personal spaces, tags, backlinks, a graph, boards, and pages in the search.
 
 ## Consequences

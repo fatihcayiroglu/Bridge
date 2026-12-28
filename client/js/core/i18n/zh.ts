@@ -4494,6 +4494,15 @@ const translations: Record<string, string> = {
   "st_takes_hint": "录制内容会留在这里，直到你保存或删除；关闭 Bridge 后会消失。",
   "st_file_recording": "录制",
   "st_file_voice": "麦克风",
+  // D10-11-11: typing together in channel pages
+  "pg_live_together": "共同编辑中",
+  "pg_live_loading": "正在加载…",
+  "pg_live_saved": "已全部保存",
+  "pg_live_sending": "正在发送…",
+  "pg_live_offline": "无连接；输入的内容将在恢复连接后发送",
+  "pg_live_too_long": "页面不能这么长；最后输入的内容未保存",
+  "pg_live_error": "无法保存最后的更改",
+  "pg_live_done": "完成",
 };
 
 export default translations;
