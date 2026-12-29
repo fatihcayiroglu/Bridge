@@ -46,12 +46,15 @@ async function enter(page: Page, who: Person, locale: string, theme: string): Pr
     localStorage.setItem('bridge_onboarding_v3:anon', 'done'); localStorage.setItem(`bridge_onboarding_v3:${own}`, 'done');
     localStorage.setItem('bridge_locale', language!); localStorage.setItem('bridge_theme', look!);
     // What sounds at the moment, to see that one's own sounds do not run over each other.
-    const running = new Set<HTMLMediaElement>(); Object.assign(window, { running, most: 0, why: [] as string[] });
+    const running = new Set<HTMLMediaElement>(); const why: string[] = []; Object.assign(window, { running, most: 0, why });
+    // What else can end a sound: the voice channel left, or the browser unable to read the file.
+    document.addEventListener('bridge:voice-left', () => why.push('voice channel left'));
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
       running.add(this); for (const over of ['pause', 'ended']) this.addEventListener(over, () => { running.delete(this); (window as unknown as { why: string[] }).why.push(`${over} at ${this.currentTime.toFixed(2)} s`); });
       for (const one of running) if (one.paused && one !== this) running.delete(one);
       const w = window as unknown as { most: number }; w.most = Math.max(w.most, running.size);
+      this.addEventListener('error', () => why.push(`error ${this.error?.code ?? ''} ${this.error?.message ?? ''}`.trim()));
       // Why a sound stopped, so that a failure says it.
       const asked = play.call(this);
       asked.catch((error: Error) => (window as unknown as { why: string[] }).why.push(`refused: ${error.name}`));

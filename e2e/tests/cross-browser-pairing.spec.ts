@@ -208,7 +208,9 @@ async function settled(page: Page): Promise<void> {
 const inView = (page: Page, selector: string) => page.locator(selector).evaluate((n) => { const b = n.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight + 0.5 && b.width > 0; });
 
 test('the code in ten languages, every theme and size: whole, readable and to be left without scrolling', async ({ browser }) => {
-  test.setTimeout(300_000);
+  // WebKit takes 4.8 to 5.0 minutes for all of it; the colours of every theme are compared across the languages, so it
+  // stays one test, with time to spare.
+  test.setTimeout(480_000);
   const page = await blank(browser);
   const themes = await page.locator('#auth-theme option').evaluateAll((all) => all.map((o) => (o as HTMLOptionElement).value));
   await askForCode(page);

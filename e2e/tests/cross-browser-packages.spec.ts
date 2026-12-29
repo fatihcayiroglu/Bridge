@@ -7,7 +7,7 @@
 
 import crypto from 'node:crypto';
 import type { APIRequestContext, Browser, Page } from '@playwright/test';
-import { test, expect } from '../helpers/apiTest';
+import { test, expect, settleFirefoxCoopSwap } from '../helpers/apiTest';
 import { apiRequest, loginViaUI, registerFreshUser, reloadPage } from '../helpers/bridge';
 import tr from '../../client/js/core/i18n/tr';
 import en from '../../client/js/core/i18n/en';
@@ -78,6 +78,7 @@ async function open(browser: Browser, locale = 'en', theme = 'light', size = { w
     if (!localStorage.getItem('pw-ready')) { localStorage.setItem('pw-ready', '1'); localStorage.setItem('bridge_locale', lang!); localStorage.setItem('bridge:theme:v1', look!); }
   }, [locale, theme]);
   const page = await context.newPage();
+  await settleFirefoxCoopSwap(page);
   await page.goto('/');
   await loginViaUI(page, shelf.reader.username, shelf.reader.password);
   await expect(page.locator('#app')).toBeVisible({ timeout: 25_000 });

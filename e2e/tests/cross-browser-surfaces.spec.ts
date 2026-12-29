@@ -7,6 +7,7 @@
 import fs from 'fs';
 import path from 'path';
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { settleFirefoxCoopSwap } from '../helpers/apiTest';
 import { AxeBuilder } from '@axe-core/playwright';
 import { registerFreshUser, loginViaUI, createTestServer, createTestChannel, sendApiMessage, reloadPage } from '../helpers/bridge';
 
@@ -21,6 +22,8 @@ const ALL = ['openSettingsModal', 'openServerSettings', 'openServerMenu', 'showD
 const SURFACES = ONLY ?? ALL;
 
 test.use({ storageState: { cookies: [], origins: [] }, reducedMotion: 'reduce', serviceWorkers: 'block' } as Parameters<typeof test.use>[0]);
+// Firefox can lose the main world of a new page on its first load of Bridge (see the helper).
+test.beforeEach(async ({ page }) => { await settleFirefoxCoopSwap(page); });
 
 type Words = Record<string, string>;
 const words = (locale: string): Words => {

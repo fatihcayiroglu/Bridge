@@ -8,6 +8,7 @@
 // Chromium, Firefox and WebKit alike. Playwright's WebKit is not Safari on a real device.
 
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { settleFirefoxCoopSwap } from '../helpers/apiTest';
 import { registerFreshUser, loginViaUI, createTestServer } from '../helpers/bridge';
 const AxeBuilder = require('@axe-core/playwright').default;
 
@@ -21,6 +22,8 @@ const stranger = (rv: number, system = 'X11; Linux x86_64') => ({
 });
 
 test.use({ storageState: { cookies: [], origins: [] }, reducedMotion: 'reduce' } as Parameters<typeof test.use>[0]);
+// Firefox can lose the main world of a new page on its first load of Bridge (see the helper).
+test.beforeEach(async ({ page }) => { await settleFirefoxCoopSwap(page); });
 
 const payloadOf = (token: string) =>
   JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')) as { id: string; sid: string };
