@@ -49,7 +49,8 @@ export function validSpaces(spaces: unknown, removed: unknown): boolean {
 }
 
 const router = express.Router();
-router.use(authMiddleware, limits.write());
+// Reading is not writing: only the changes below count against the write limit (see accountLook.ts).
+router.use(authMiddleware);
 
 const failed = (res: Response, err: unknown, userId: string, what: string) => {
   logger.error({ err, userId, event: 'account.spaces.failed' }, `[account] the spaces could not be ${what}`);
@@ -69,7 +70,7 @@ router.get('/', async (req: Request, res: Response) => {
   }
 });
 
-router.put('/', async (req: Request, res: Response) => {
+router.put('/', limits.write(), async (req: Request, res: Response) => {
   const { id } = castAuthed(req).user;
   const { spaces, removed = [], version } = (req.body ?? {}) as { spaces?: unknown; removed?: unknown; version?: unknown };
   if (!Number.isSafeInteger(version) || (version as number) < 0 || !validSpaces(spaces, removed)) {
@@ -89,7 +90,7 @@ router.put('/', async (req: Request, res: Response) => {
   }
 });
 
-router.delete('/', async (req: Request, res: Response) => {
+router.delete('/', limits.write(), async (req: Request, res: Response) => {
   const { id } = castAuthed(req).user;
   try {
     await Users.update(id, { savedSpaces: null });

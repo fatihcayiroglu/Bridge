@@ -25,7 +25,8 @@ import { ageBand, type AgeFields } from '../lib/ageAssurance';
 import logger from '../lib/logger';
 
 const router = express.Router();
-router.use(authMiddleware, limits.write());
+// Reading is not writing: only the changes below count against the write limit (see accountLook.ts).
+router.use(authMiddleware);
 
 type Account = AgeFields & { _id: string; username?: string; displayName?: string; dmPrivacy?: unknown; friendSuggestions?: unknown };
 
@@ -73,7 +74,7 @@ router.get('/', async (req: Request, res: Response) => {
   } catch (err) { return failed(res, err, id); }
 });
 
-router.post('/invite', async (req: Request, res: Response) => {
+router.post('/invite', limits.write(), async (req: Request, res: Response) => {
   const { id } = castAuthed(req).user;
   const username = (req.body as { username?: unknown } | undefined)?.username;
   if (typeof username !== 'string' || !username.trim()) return res.status(400).json({ error: 'USERNAME_REQUIRED' });
@@ -92,7 +93,7 @@ router.post('/invite', async (req: Request, res: Response) => {
   } catch (err) { return failed(res, err, id); }
 });
 
-router.post('/:id/accept', async (req: Request, res: Response) => {
+router.post('/:id/accept', limits.write(), async (req: Request, res: Response) => {
   const { id } = castAuthed(req).user;
   try {
     const me = await Users.findById(id) as Account | null;
@@ -104,7 +105,7 @@ router.post('/:id/accept', async (req: Request, res: Response) => {
   } catch (err) { return failed(res, err, id); }
 });
 
-router.put('/:id/locks', async (req: Request, res: Response) => {
+router.put('/:id/locks', limits.write(), async (req: Request, res: Response) => {
   const { id } = castAuthed(req).user;
   const locks = parseLocks(req.body);
   if (!locks) return res.status(400).json({ error: 'LOCKS_INVALID' });
@@ -115,7 +116,7 @@ router.put('/:id/locks', async (req: Request, res: Response) => {
   } catch (err) { return failed(res, err, id); }
 });
 
-router.delete('/:id', async (req: Request, res: Response) => {
+router.delete('/:id', limits.write(), async (req: Request, res: Response) => {
   const { id } = castAuthed(req).user;
   const linkId = String(req.params.id);
   try {

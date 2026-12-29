@@ -99,7 +99,7 @@
   .vlp-help, .vlp-steps { color: var(--text-secondary); font-size: var(--text-sm); margin: 0; }
   .vlp-steps { display: grid; gap: 6px; padding-left: 20px; }
   code { display: block; overflow-wrap: anywhere; padding: 4px 6px; background: var(--bg-3); border-radius: var(--radius-control); user-select: all; }
-  .vlp-add { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
+  .vlp-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
   label { display: grid; gap: 4px; color: var(--text-secondary); font-size: var(--text-sm); }
   input, button { font: inherit; color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-control); }
   input { padding: 6px 8px; background: var(--bg-input); min-width: 0; }
@@ -108,7 +108,7 @@
   .main { color: var(--text-on-solid); background: var(--brand-ink); border-color: transparent; font-weight: 700; }
   .danger { color: var(--danger-text); background: var(--danger-bg); }
   .vlp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-  .vlp-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .vlp-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
   small { color: var(--text-muted); }
   .vlp-said, .vlp-problem { margin: 0; font-size: var(--text-sm); }
   .vlp-said:empty { display: none; }

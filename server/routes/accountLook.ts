@@ -33,7 +33,9 @@ export function parseSavedLook(value: unknown): { revision: number; look: Record
 }
 
 const router = express.Router();
-router.use(authMiddleware, limits.write());
+// Reading is not writing: the write limit (30 a minute) is for changes, and a page that reads this on every
+// start would otherwise count every reload as a change, and an address that reloads often would be banned.
+router.use(authMiddleware);
 
 const failed = (res: Response, err: unknown, userId: string, what: string) => {
   logger.error({ err, userId, event: 'account.look.failed' }, `[account] the look could not be ${what}`);
@@ -52,7 +54,7 @@ router.get('/', async (req: Request, res: Response) => {
   }
 });
 
-router.put('/', async (req: Request, res: Response) => {
+router.put('/', limits.write(), async (req: Request, res: Response) => {
   const { id } = castAuthed(req).user;
   const { look, revision } = (req.body ?? {}) as { look?: unknown; revision?: unknown };
   if (!isObject(look) || look.format !== FORMAT || !Number.isSafeInteger(revision) || (revision as number) < 0) {
@@ -72,7 +74,7 @@ router.put('/', async (req: Request, res: Response) => {
   }
 });
 
-router.delete('/', async (req: Request, res: Response) => {
+router.delete('/', limits.write(), async (req: Request, res: Response) => {
   const { id } = castAuthed(req).user;
   try {
     await Users.update(id, { savedLook: null });

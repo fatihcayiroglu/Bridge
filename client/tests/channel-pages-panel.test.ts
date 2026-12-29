@@ -220,6 +220,57 @@ describe('ChannelPagesPanel', () => {
     } finally { kept.mockRestore(); }
   });
 
+  it('D10-11-11: Done without a connection says the words wait and ends once it is back; a reload goes on writing, closing ends it', async () => {
+    const kept = keepFakeFetch();
+    try {
+      const shared = docFromText(PAGE.body, 'bridge-server');
+      let seq = 0;
+      replies['GET pages/p1/live'] = () => [200, { seq, version: 2, title: 'Rules', tags: [], state: encodeDoc(shared), may: MAY }];
+      const answer = (body: Record<string, unknown>): Reply => {
+        for (const op of body.ops as CrdtOp[]) applyOp(shared, op);
+        seq += 1;
+        return [200, { seq, version: 2 + seq, title: 'Rules', tags: [], missed: [] }];
+      };
+      await open(); await press(/^Rules/); await press('Edit');
+      await screen.findByRole('button', { name: 'Done' });
+      let area = screen.getByLabelText('Text') as HTMLTextAreaElement;
+      // Sent as it is typed, and kept here as a page being written: a reload goes on writing it.
+      replies['POST pages/p1/changes'] = answer;
+      await fireEvent.input(area, { target: { value: 'half a thought' } });
+      await waitFor(() => expect(textOf(shared)).toBe('half a thought'));
+      await waitFor(async () => expect((await readPageDraft('me', 'c/1'))?.body).toBe('half a thought'));
+      cleanup();
+      // Somebody else went on meanwhile: what is kept here has nothing of its own and takes their text.
+      applyOp(shared, localInsert(shared, 'other1', textOf(shared).length, ', and more')!);
+      seq += 1;
+      await open();
+      area = await screen.findByLabelText('Text') as HTMLTextAreaElement;
+      await waitFor(() => expect(area.value).toBe('half a thought, and more'));
+      expect(textOf(shared)).toBe('half a thought, and more');
+      // No connection: Done says so, and the page closes by itself once there is one.
+      replies['POST pages/p1/changes'] = [0, {}];
+      await fireEvent.input(area, { target: { value: 'written on a train' } });
+      await press('Done');
+      expect((await screen.findByRole('alert')).textContent).toContain('when the connection returns');
+      expect(area.value).toBe('written on a train');
+      replies['POST pages/p1/changes'] = answer;
+      replies['GET pages/p1'] = () => [200, { ...PAGE, body: textOf(shared), version: 2 + seq }];
+      heard.connect!(undefined);
+      expect(await screen.findByText('written on a train')).toBeTruthy();
+      expect(screen.queryByLabelText('Text')).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+      await waitFor(async () => expect(await readPageDraft('me', 'c/1')).toBeNull());
+      // Closed on purpose with nothing left to send: not opened again as being written.
+      await press('Edit');
+      await screen.findByRole('button', { name: 'Done' });
+      await waitFor(() => expect(screen.getByTestId('page-live').textContent).toContain('Everything is saved'));
+      await waitFor(async () => expect(await readPageDraft('me', 'c/1')).not.toBeNull());
+      BridgeRegistry.call('closeChannelPages');
+      await tick();
+      await waitFor(async () => expect(await readPageDraft('me', 'c/1')).toBeNull());
+    } finally { kept.mockRestore(); }
+  });
+
   it('D10-11-10: without a connection the list and the pages read here before are shown as they were, and say so', async () => {
     await open(); await press(/^Rules/);
     expect(await screen.findByRole('heading', { name: 'Be kind' })).toBeTruthy();

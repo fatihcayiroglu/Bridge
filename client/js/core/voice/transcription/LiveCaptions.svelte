@@ -109,5 +109,10 @@
   .cap-note { margin: 4px 0; font-size: .875rem; }
   @media (max-width: 720px) { .captions { padding: 4px 8px; } .cap-row select { min-height: 40px; } }
   /* A phone on its side has room for the people or for old lines, not for both. */
-  @media (max-height: 480px) { .cap-lines { max-height: 3.4rem; font-size: .9375rem; } }
+  /* Low as it is, the controls stand beside the lines and not above them, so that the people keep their room. */
+  @media (max-height: 480px) {
+    .captions { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 2px 10px; padding: 2px 8px; }
+    .cap-lines { margin-top: 0; max-height: 3.4rem; padding: 4px 10px; font-size: .9375rem; }
+    .captions > .cap-note { grid-column: 1 / -1; margin: 0; }
+  }
 </style>

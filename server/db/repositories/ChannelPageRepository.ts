@@ -73,8 +73,19 @@ async function liveRow(client: Client, id: string, body: string): Promise<LiveRo
   if (found) return { seq: Number(found.seq), compactedSeq: Number(found.compactedSeq), state: String(found.state), historyAt: Number(found.historyAt) };
   const state = encodeDoc(docFromText(body, SERVER_REPLICA));
   const now = Date.now();
-  await client.query('INSERT INTO channel_page_live ("pageId", seq, "compactedSeq", state, "historyAt", "updatedAt") VALUES ($1, 0, 0, $2, $3, $3)', [id, state, now]);
-  return { seq: 0, compactedSeq: 0, state, historyAt: now };
+  // No version kept yet: the first change typed together keeps the text as it was before (historyAt 0).
+  await client.query('INSERT INTO channel_page_live ("pageId", seq, "compactedSeq", state, "historyAt", "updatedAt") VALUES ($1, 0, 0, $2, 0, $3)', [id, state, now]);
+  return { seq: 0, compactedSeq: 0, state, historyAt: 0 };
+}
+
+/**
+ * Keeps the newest VERSIONS_KEPT earlier versions. Counted by rows, not by number: typed together, the number of a page
+ * grows with every batch of keys, and a limit by number would throw away the versions kept a few minutes before.
+ */
+async function pruneVersions(client: Client, id: string): Promise<void> {
+  await client.query(
+    `DELETE FROM channel_page_versions WHERE "pageId" = $1 AND version NOT IN
+       (SELECT version FROM channel_page_versions WHERE "pageId" = $1 ORDER BY version DESC LIMIT $2)`, [id, VERSIONS_KEPT]);
 }
 
 /** Keeps the shared text; past OPS_KEPT changes, the oldest are dropped and the text is compacted to that point. */
@@ -154,7 +165,7 @@ class ChannelPageRepository {
         await client.query(
           'INSERT INTO channel_page_versions ("pageId", version, title, body, "savedBy", "savedAt") VALUES ($1, $2, $3, $4, $5, $6)',
           [id, before.version, before.title, before.body, before.updatedBy, before.updatedAt]);
-        await client.query('DELETE FROM channel_page_versions WHERE "pageId" = $1 AND version <= $2', [id, before.version - VERSIONS_KEPT]);
+        await pruneVersions(client, id);
         const { rows } = await client.query(
           `UPDATE channel_pages SET title = $2, body = $3, "updatedBy" = $4, "updatedAt" = $5, version = version + 1, tags = $6::jsonb, links = $7::jsonb
            WHERE _id = $1 RETURNING *`,
@@ -223,12 +234,14 @@ class ChannelPageRepository {
         const seq = live.seq + 1;
         await client.query('INSERT INTO channel_page_ops ("pageId", seq, replica, ops, "createdAt") VALUES ($1, $2, $3, $4, $5)', [id, seq, replica, JSON.stringify(ops), now]);
         let historyAt = live.historyAt;
-        if (now - live.historyAt >= LIVE_HISTORY_EVERY_MS && (text !== before.body || nextTitle !== before.title)) {
-          // Typed together, a page keeps an earlier version every few minutes instead of at every key.
+        // Typed together, a page keeps an earlier version every few minutes instead of at every key, and whenever
+        // somebody else begins to change it: what one person wrote is never lost in another's typing.
+        const another = before.updatedBy !== null && before.updatedBy !== by;
+        if ((another || now - live.historyAt >= LIVE_HISTORY_EVERY_MS) && (text !== before.body || nextTitle !== before.title)) {
           await client.query(
             'INSERT INTO channel_page_versions ("pageId", version, title, body, "savedBy", "savedAt") VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING',
             [id, before.version, before.title, before.body, before.updatedBy, before.updatedAt]);
-          await client.query('DELETE FROM channel_page_versions WHERE "pageId" = $1 AND version <= $2', [id, before.version - VERSIONS_KEPT]);
+          await pruneVersions(client, id);
           historyAt = now;
         }
         const { rows: [page] } = await client.query(

@@ -343,6 +343,41 @@ describe('live page', () => {
     expect(server.posts.length).toBe(before);
   });
 
+  it('Done while a batch is on its way waits for it and sends what was typed since, so nothing is left behind', async () => {
+    const server = new Server('a');
+    const ann = device(server, 'annann');
+    await ann.page.start();
+    let open!: () => void;
+    server.hold = new Promise((resolve) => { open = resolve; });
+    ann.page.edit('ab');
+    const typing = ann.page.flush();
+    // Typed while the first batch is still on its way, then Done.
+    ann.page.edit('abcd');
+    const done = ann.page.flush();
+    server.hold = null; open();
+    await done;
+    await typing;
+    expect(ann.page.pending).toBe(0);
+    expect(textOf(server.doc)).toBe('abcd');
+    expect(server.posts).toHaveLength(2);
+    expect(ann.seen.statuses.at(-1)).toBe('saved');
+  });
+
+  it('Done without a connection answers with what is still waiting, and the status says it is offline', async () => {
+    const server = new Server('a');
+    const ann = device(server, 'annann');
+    await ann.page.start();
+    server.down = true;
+    ann.page.edit('ab');
+    await ann.page.flush();
+    expect(ann.page.pending).toBeGreaterThan(0);
+    expect(ann.seen.statuses.at(-1)).toBe('offline');
+    server.down = false;
+    await ann.page.flush();
+    expect(ann.page.pending).toBe(0);
+    expect(textOf(server.doc)).toBe('ab');
+  });
+
   it('what was typed next to a letter somebody else deleted, after the server cleared it out, stays where it was', () => {
     const server = docFromText('abcd', 'bridge-server');
     const mine: CrdtDoc = JSON.parse(JSON.stringify(server));
