@@ -214,6 +214,8 @@
   function stopLive(): void { live?.stop(); live = null; liveStatus = null; }
   async function goLive(id: string): Promise<void> {
     stopLive();
+    // Until the shared text is there and what was typed meanwhile is on top of it, "saved" says nothing about this draft.
+    let begun = false;
     const made = createLivePage({
       pageId: id,
       ask: (method, path, body) => ask(method, path, body),
@@ -221,7 +223,7 @@
         if (live !== made) return;
         liveStatus = status;
         // Sent: kept here as a page being written, so that a reload goes on writing it, with nothing of its own left.
-        if (status === 'saved' && draft) { draft.was = written(draft); keep(); }
+        if (status === 'saved' && draft && begun) { draft.was = written(draft); keep(); }
         if (status === 'refused') error = t('pg_refused');
         else if (status === 'too_long') error = t('pg_live_too_long');
         else if (status === 'title_taken') error = t('pg_taken');
@@ -230,6 +232,9 @@
       },
       onText: (text, caret) => {
         if (live !== made || !draft) return;
+        // While the shared text is still on its way, what the person types here is kept: it goes on top of it once it
+        // is there (below), and is not put out of the field by it.
+        if (liveStatus === 'loading' && written(draft) !== draft.was) return;
         draft.body = text;
         if (caret !== null && bodyArea && document.activeElement === bodyArea) {
           const at = caret;
@@ -255,6 +260,8 @@
       if (written(draft) !== draft.was) made.edit(draft.body, bodyArea?.selectionStart ?? null);
       else { draft.body = made.text; draft.was = written(draft); }
     }
+    begun = true;
+    if (draft && !made.pending) { draft.was = written(draft); keep(); }
   }
   // Read from the fields themselves: the binding may not have written the draft yet when these run.
   function typed(e: Event): void {

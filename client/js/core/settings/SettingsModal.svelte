@@ -444,7 +444,8 @@
 
   @media (max-width: 480px) {
     .settings-overlay { padding: 0; }
-    .settings-sidebar li { flex: 1 1 0; }
+    /* At least one tab's width each, so that the row goes on below instead of squeezing the tabs out of it. */
+    .settings-sidebar li { flex: 1 0 40px; }
     .settings-tab-btn { width: 100%; min-width: 36px; min-height: 44px; padding-inline: 0; }
     .settings-tab-btn.active .tab-name { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
     .settings-modal { height: var(--bridge-visual-viewport-height, 100dvh); border: 0; border-radius: 0; }
