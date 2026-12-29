@@ -504,8 +504,10 @@ async function main() {
       const expectedWindows = Math.max(1, Math.ceil(budgetMs / windowMs));
       const started = Date.now();
       const windows = [];
-      while (windows.length < expectedWindows && Date.now() - started < budgetMs) {
-        const remainingMs = budgetMs - (Date.now() - started);
+      // Counted in windows of load, not in time: each window has a moment of its own before and after the load, and a
+      // time budget ended the run short of its windows (96 of 100 in 100 minutes, 2026-12-29), which read as unstable.
+      while (windows.length < expectedWindows) {
+        const remainingMs = budgetMs - windows.reduce((sum, one) => sum + one.seconds * 1000, 0);
         const seconds = Math.max(1, Math.min(opts.soakWindowSeconds, Math.ceil(remainingMs / 1000)));
         let s;
         try { s = await scenarioRealtime(origin, owner, pool, room, senders, seconds); }

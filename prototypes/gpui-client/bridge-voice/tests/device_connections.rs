@@ -43,12 +43,17 @@ fn joining_again_leaves_no_connections_behind() {
     for _ in 0..8 {
         join_and_leave();
     }
-    // One connection stays open for the next time.
+    // One connection stays open for the next time. The threads of the audio client close theirs a
+    // moment after leaving, one after another, so the count is read until it has stayed the same
+    // for a while (or five seconds have passed): a single look can fall between two of them.
     let deadline = Instant::now() + Duration::from_secs(5);
-    while sockets().len() > before + 1 && Instant::now() < deadline {
+    let (mut left, mut same) = (sockets().len().saturating_sub(before), 0);
+    while Instant::now() < deadline && !(left <= 1 && same >= 5) {
         std::thread::sleep(Duration::from_millis(50));
+        let now = sockets().len().saturating_sub(before);
+        same = if now == left { same + 1 } else { 0 };
+        left = now;
     }
-    let left = sockets().len() - before;
     assert!(left <= 1, "{left} connections are left after leaving");
 
     // The audio server goes away and comes back: the next call finds the new one.

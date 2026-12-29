@@ -75,7 +75,19 @@ test.describe('dil yolculukları', () => {
     // Final21 Faz 19: ü/ö/Ü/Ö EKSİKTİ — "Üyeler" (üye paneli başlığı) İngilizce arayüzde
     // görünürken bu iddia yeşildi.
     const turkishChars = (text.match(/[çğışöüÇŞĞİÖÜ]/g) ?? []).length;
-    expect({ turkishChars }).toEqual({ turkishChars: 0 });
+    // What is Turkish, and where it stands, so that a failure says what to fix.
+    const where = await page.evaluate(() => {
+      const out: string[] = [];
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+        const words = node.textContent ?? '';
+        if (!/[çğışöüÇŞĞİÖÜ]/.test(words) || !node.parentElement?.checkVisibility?.()) continue;
+        const at = node.parentElement.closest('[id], [class]');
+        out.push(`${words.trim().slice(0, 60)} @ ${at?.id ? `#${at.id}` : `.${String(at?.className ?? '').split(' ')[0]}`}`);
+      }
+      return out;
+    });
+    expect({ turkishChars, where: turkishChars ? where : [] }).toEqual({ turkishChars: 0, where: [] });
   });
 
   test('İNGİLİZCE: AÇILIŞTA monte edilen bileşenler ve kabuk erişilebilir adları İngilizce', async ({ page }) => {

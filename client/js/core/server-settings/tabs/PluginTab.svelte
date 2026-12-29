@@ -103,7 +103,7 @@
   .plugin-info  { flex: 1; min-width: 0; }
   .plugin-name  { font-weight: 700; font-size: var(--text-base); }
   .plugin-meta  { font-size: var(--text-xs); color: var(--text-muted); margin-bottom: 4px; }
-  .plugin-desc  { font-size: var(--text-sm); color: var(--text-muted); }
+  .plugin-desc  { font-size: var(--text-sm); color: var(--text-muted); min-width: 0; overflow-wrap: anywhere; }
   .plugin-badge {
     background: var(--green, #3ba55c);
     color: var(--text-on-solid);

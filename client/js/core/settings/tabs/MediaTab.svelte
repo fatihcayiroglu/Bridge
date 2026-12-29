@@ -191,7 +191,7 @@
 .ml-row label{display:grid;gap:4px;flex:1;min-width:160px;font-size:var(--text-sm);color:var(--text-muted)}
 .ml-end{justify-content:flex-end}
 .ml input,.ml select{box-sizing:border-box;width:100%;padding:8px 9px;border:1px solid var(--border);border-radius:var(--radius-control);background:var(--bg-input);color:var(--text-primary);font:inherit}
-.ml-check{display:flex;align-items:center;gap:8px}
+.ml-check{display:flex;align-items:center;gap:8px;min-height:32px}
 .ml-check input{width:auto}
 .ml button{padding:7px 10px;border:1px solid var(--border);border-radius:var(--radius-control);background:var(--bg-3);color:var(--text-secondary);font:inherit;cursor:pointer}
 .ml button.main{border:0;background:var(--brand-ink);color:var(--text-on-solid);font-weight:700}

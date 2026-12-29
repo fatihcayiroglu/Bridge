@@ -335,13 +335,16 @@
   /* Six themes are two rows of three or three rows of two: none is left over. */
   @media (max-width: 1040px) { .theme-options { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   @media (max-width: 820px) {
-    .layout-options, .density-options, .colour-vision-options { grid-template-columns: minmax(0, 1fr); }
+    /* Lying cards, one under the other: the text sizes too, whose words would be cut in a column a quarter wide. */
+    .layout-options, .density-options, .colour-vision-options, .text-size-options { grid-template-columns: minmax(0, 1fr); }
     .layout-btn { flex-direction: row; align-items: center; gap: 12px; padding: 8px; }
     .layout-btn .look-preview, .layout-options .look-preview { flex: none; width: 112px; height: 64px; }
+    .text-size-options .look-preview { width: 64px; height: 48px; }
   }
   @media (max-width: 380px) {
     .theme-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .layout-btn .look-preview, .layout-options .look-preview { width: 88px; }
+    .text-size-options .look-preview { width: 56px; }
   }
   @media (forced-colors: active) { .look-btn.selected { outline: 2px solid Highlight; } }
   @media (prefers-reduced-motion: reduce) { .look-btn { transition: none; } }

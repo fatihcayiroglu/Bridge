@@ -364,7 +364,7 @@
   .settings-card h3 { margin: 0 0 8px; font-size: var(--text-md); color: var(--text-primary, #e4e6eb); }
   .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; }
   .toggle-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-  .toggle-title { font-size: var(--text-base); font-weight: 600; color: var(--text-primary, #e4e6eb); }
+  .toggle-title { font-size: var(--text-base); font-weight: 600; color: var(--text-primary, #e4e6eb); overflow-wrap: anywhere; hyphens: auto; }
   .toggle-desc { font-size: var(--text-sm); line-height: 1.45; color: var(--text-muted, #6d6f78); }
   .toggle-btn { position: relative; width: 44px; height: 24px; border: 0; border-radius: 999px; background: var(--bg-input); cursor: pointer; transition: background 0.18s ease; flex: 0 0 auto; }
   .toggle-btn.on { background: var(--brand, #2d9cdb); }

@@ -288,9 +288,11 @@
   .ss-close:hover { background: var(--bg-3); color: var(--text-primary); }
 
   /* ── Body (sidebar + content) ──────────────────────────────── */
+  /* min-height 0: a long page scrolls inside the window instead of making the window taller than the screen. */
   .ss-body {
     display: flex;
     flex: 1;
+    min-height: 0;
     overflow: hidden;
   }
 
@@ -338,6 +340,8 @@
   /* ── Tab content ───────────────────────────────────────────── */
   .ss-content {
     flex: 1;
+    min-width: 0;
+    min-height: 0;
     overflow-y: auto;
     padding: 20px;
   }

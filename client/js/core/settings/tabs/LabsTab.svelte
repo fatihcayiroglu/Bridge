@@ -163,7 +163,7 @@
   .channel.is-selected { border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }
   .channel-name { font-weight: 600; }
   .channel-hint { font-size: var(--text-sm); color: var(--text-muted); }
-  .badge { font-size: var(--text-xs); padding: 1px 6px; border-radius: 999px; background: var(--danger-soft, var(--bg-input)); color: var(--danger, var(--text-primary)); }
+  .badge { font-size: var(--text-xs); padding: 1px 6px; border-radius: 999px; background: var(--danger-bg, var(--bg-input)); color: var(--danger-text, var(--text-primary)); }
   .features { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
   .feature { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border-subtle); }
   .feature-copy { display: grid; gap: 2px; min-width: 0; }

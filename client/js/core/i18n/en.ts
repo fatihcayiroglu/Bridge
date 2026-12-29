@@ -3544,7 +3544,7 @@ const translations: Record<string, string> = {
   "wf_run_waiting": "Waiting",
   "wf_sample_name": "Member name",
   "wf_saved_version": "Saved as version {version}.",
-  "wf_step_action": "Do",
+  "wf_step_action": "Do this",
   "wf_step_if": "If",
   "wf_step_set": "Remember",
   "wf_step_stop": "Stop",

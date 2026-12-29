@@ -429,8 +429,9 @@
     .settings-modal { flex-direction: column; width: 100%; height: calc(var(--bridge-visual-viewport-height, 100dvh) - (var(--space-3) * 2)); min-height: 0; }
     .settings-sidebar { width: 100%; flex: none; padding: max(var(--space-3), env(safe-area-inset-top)) 64px var(--space-2) var(--space-3); border-right: 0; border-bottom: 1px solid var(--border); overflow: hidden; }
     .settings-brand, .settings-sidebar-title { display: none; }
-    /* Every page is within reach without pushing the row sideways: the open one says its name, the others show their sign. */
-    .settings-sidebar ul { display: flex; gap: 2px; }
+    /* Every page is within reach without pushing the row sideways: the open one says its name, the others show their sign.
+       Eleven pages do not fit in one row of a phone; the row goes on below instead of out of the window. */
+    .settings-sidebar ul { display: flex; flex-wrap: wrap; gap: 2px; }
     .settings-sidebar li { flex: 0 1 auto; min-width: 0; }
     .settings-tab-btn:not(.active) .tab-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .settings-tab-btn.active .tab-name { overflow: hidden; text-overflow: ellipsis; }

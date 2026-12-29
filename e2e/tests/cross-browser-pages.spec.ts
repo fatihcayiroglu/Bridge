@@ -58,12 +58,12 @@ test('two people write the pages and tasks of a channel', async ({ request, brow
     await da.getByRole('button', { name: T.pg_edit, exact: true }).click();
     for (const d of [da, db]) await expect(d.getByTestId('page-live')).toContainText(T.pg_live_saved!);
     await da.getByLabel(T.pg_text!, { exact: true }).fill('from Anna');
-    await da.getByRole('button', { name: T.save, exact: true }).click();
+    await da.getByRole('button', { name: T.pg_live_done, exact: true }).click();
     await expect(da.getByText('from Anna')).toBeVisible();
     // What Anna wrote is in Ben's text while he is still writing: nothing of hers is lost to his.
     await expect(db.getByLabel(T.pg_text!, { exact: true })).toHaveValue('from Anna');
     await db.getByLabel(T.pg_text!, { exact: true }).fill('from Ben');
-    await db.getByRole('button', { name: T.save, exact: true }).click();
+    await db.getByRole('button', { name: T.pg_live_done, exact: true }).click();
     await expect(db.getByText('from Ben')).toBeVisible();
     await expect(da.getByText('from Ben')).toBeVisible();
     // What was there first and what Anna wrote are earlier versions now.
@@ -119,7 +119,7 @@ test('what is written outlives a reload and a lost connection, and nothing stays
     // No way to the server: the words wait, and go by themselves once there is one.
     await context.setOffline(true);
     await text().fill('written on a train');
-    await dialog.getByRole('button', { name: T.save, exact: true }).click();
+    await dialog.getByRole('button', { name: T.pg_live_done, exact: true }).click();
     await expect(dialog.getByRole('alert')).toHaveText(T.ui_offline_waiting!, { timeout: 30_000 });
     await expect(text()).toHaveValue('written on a train');
     await context.setOffline(false);
@@ -198,7 +198,7 @@ test('as much as fits in a page or a task, in every window, and what is written 
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height });
     await expect(text()).toHaveValue(words);
-    for (const name of [T.save!, T.cancel!]) {
+    for (const name of [T.pg_live_done!, T.cancel!]) {
       await button(name).focus();
       await expect(button(name), `${name} ${width}`).toBeInViewport({ ratio: 1 });
     }
@@ -220,15 +220,16 @@ test('as much as fits in a page or a task, in every window, and what is written 
   dialog = page.getByRole('dialog', { name: new RegExp(D.pg_title!) });
   await expect(text()).toHaveValue(words);
 
-  // With the keyboard alone: from the text over Cancel to Save.
+  // With the keyboard alone: from the text over Cancel to Done.
   await text().focus();
   await page.keyboard.press('Tab');
   await expect(button(D.cancel!)).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(button(D.save!)).toBeFocused();
+  await expect(button(D.pg_live_done!)).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(text()).toHaveCount(0);
-  await expect.poll(async () => (await (await apiRequest(request, 'GET', `${at}/pages`, undefined, anna.token)).json() as { pages: Array<{ version: number }> }).pages[0]!.version).toBe(2);
+  const pageId = (await (await apiRequest(request, 'GET', `${at}/pages`, undefined, anna.token)).json() as { pages: Array<{ id: string }> }).pages[0]!.id;
+  await expect.poll(async () => (await (await apiRequest(request, 'GET', `${at}/pages/${pageId}`, undefined, anna.token)).json() as { body: string }).body).toContain('THE END');
 
   await button(D.pg_tasks!).click();
   await dialog.getByPlaceholder(D.pg_task!).fill('half a task');

@@ -474,9 +474,9 @@
     if (kept.id) void goLive(kept.id);
   }
   function close(restore = true): void {
-    // Closed on purpose, a page typed together with nothing left to send is not opened again as being written.
-    if (visible && draft && live && written(draft) === draft.was) void dropPageDraft(owner, channelId);
-    else if (visible) keep();
+    // A page being written, typed together or not, is opened again as being written: a look at the settings and back
+    // goes on where it was. Cancel and Done end it.
+    if (visible) keep();
     // A title that was being changed is saved as when one leaves its field.
     const at = document.activeElement;
     if (visible && at instanceof HTMLElement && at.matches('.pg-task-title')) at.blur();

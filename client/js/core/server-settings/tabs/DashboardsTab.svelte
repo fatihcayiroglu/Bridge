@@ -287,7 +287,14 @@
   .dash-notice { color: var(--success, #30a46c); margin: 0; }
   .dash-list, .dash-tiles { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
   .dash-list li, .dash-tiles li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 8px; border: 1px solid var(--border-subtle, rgba(127,127,127,.25)); border-radius: 8px; }
-  .dash-open { background: none; border: 0; color: var(--text-link, inherit); cursor: pointer; font: inherit; padding: 0; }
+  /* Buttons and fields as large as the rest of the settings, so that each can be hit (WCAG 2.5.8). */
+  .dash button, .dash input, .dash select, .dash textarea { min-height: 32px; font: inherit; color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--bg-input); }
+  .dash input, .dash select, .dash textarea { padding: 5px 8px; min-width: 0; max-width: 100%; }
+  .dash button { padding: 5px 12px; background: var(--bg-3); cursor: pointer; }
+  .dash button:disabled { opacity: .55; cursor: not-allowed; }
+  .dash button.primary { color: var(--text-on-solid); background: var(--brand-ink); border-color: transparent; font-weight: 700; }
+  .dash button.danger { color: var(--danger-text); background: var(--danger-bg); }
+  .dash .dash-open { background: none; border: 0; color: var(--text-link, inherit); cursor: pointer; font: inherit; padding: 0 2px; text-align: start; overflow-wrap: anywhere; }
   .dash-edit { display: flex; flex-direction: column; gap: 10px; }
   .dash-edit label { display: flex; flex-direction: column; gap: 4px; }
   .dash-foot { justify-content: flex-end; }

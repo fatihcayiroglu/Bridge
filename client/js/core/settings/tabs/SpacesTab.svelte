@@ -493,6 +493,18 @@
 </section>
 
 <style>
+  /* The switch of this tab: drawn here, since the one of the privacy tab is that tab's own. */
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; }
+  .toggle-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+  .toggle-title { font-size: var(--text-base); font-weight: 500; color: var(--text-primary); }
+  .toggle-desc { font-size: var(--text-sm); color: var(--text-muted); }
+  .toggle-btn { position: relative; flex-shrink: 0; width: 44px; height: 24px; border: none; border-radius: 12px; background: var(--bg-input); cursor: pointer; transition: background .2s; }
+  .toggle-btn.on { background: var(--brand-ink); }
+  .toggle-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  .toggle-knob { position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--text-on-solid); transition: transform .2s; }
+  .toggle-btn.on .toggle-knob { transform: translateX(20px); }
+  @media (prefers-reduced-motion: reduce) { .toggle-btn, .toggle-knob { transition: none; } }
+  .check { min-height: 32px; }
   .space-list { list-style: none; padding: 0; margin: var(--space-3) 0; display: grid; gap: var(--space-2); }
   .space-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--r-md); }
   .space-row[data-active='true'] { border-color: var(--accent); }
