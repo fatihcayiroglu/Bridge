@@ -21,7 +21,7 @@ vi.mock('../js/core/local-first/indexeddb.ts', async (original) => {
 });
 
 type Reply = [number, unknown];
-let replies: Record<string, Reply | ((body: Record<string, unknown>) => Reply)>;
+let replies: Record<string, Reply | ((body: Record<string, unknown>) => Reply | Promise<Reply>)>;
 let sent: Array<{ what: string; body: unknown }>;
 let heard: Record<string, (payload: unknown) => void>;
 const PAGE = { id: 'p1', title: 'Rules', body: '# Be kind\nsee [[Plan]] and [[Nothing yet]] **always**', version: 2, updatedAt: 5, createdBy: 'me' };
@@ -59,7 +59,7 @@ describe('ChannelPagesPanel', () => {
       const body = init?.body ? JSON.parse(String(init.body)) : undefined;
       sent.push({ what, body });
       const reply = replies[what] ?? [500, {}];
-      const [status, answer] = typeof reply === 'function' ? reply(body) : reply;
+      const [status, answer] = typeof reply === 'function' ? await reply(body) : reply;
       return { ok: status < 300, status, json: async () => answer } as Response;
     }) as never);
   });
@@ -180,6 +180,25 @@ describe('ChannelPagesPanel', () => {
     await waitFor(() => expect(sent.filter((s) => s.what === 'POST pages/p1/changes').at(-1)!.body).toMatchObject({ title: 'House rules', ops: [] }));
     expect(await screen.findByRole('heading', { name: 'House rules' })).toBeTruthy();
     expect(sent.some((s) => s.what === 'PUT pages/p1')).toBe(false);
+    kept.mockRestore();
+  });
+
+  it('D10-11-11: what is typed while the shared text is still on its way is kept and sent on top of it', async () => {
+    const kept = keepFakeFetch();
+    const shared = docFromText(PAGE.body, 'bridge-server');
+    let arrive: () => void = () => undefined;
+    const later = new Promise<void>((done) => { arrive = done; });
+    replies['GET pages/p1/live'] = async () => { await later; return [200, { seq: 0, version: 2, title: 'Rules', tags: [], state: encodeDoc(shared), may: MAY }]; };
+    replies['POST pages/p1/changes'] = (body) => {
+      for (const op of body.ops as CrdtOp[]) applyOp(shared, op);
+      return [200, { seq: 1, version: 3, title: 'Rules', tags: [], missed: [] }];
+    };
+    await open(); await press(/^Rules/); await press('Edit');
+    const area = screen.getByLabelText('Text') as HTMLTextAreaElement;
+    await fireEvent.input(area, { target: { value: 'half a thought' } });
+    arrive();
+    await waitFor(() => expect(textOf(shared)).toBe('half a thought'));
+    expect(area.value).toBe('half a thought');
     kept.mockRestore();
   });
 

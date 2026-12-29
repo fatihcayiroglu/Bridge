@@ -220,8 +220,10 @@ test('as much as fits in a page or a task, in every window, and what is written 
   dialog = page.getByRole('dialog', { name: new RegExp(D.pg_title!) });
   await expect(text()).toHaveValue(words);
 
-  // With the keyboard alone: from the text over Cancel to Done.
+  // With the keyboard alone: from the text over the tags and Cancel to Done.
   await text().focus();
+  await page.keyboard.press('Tab');
+  await expect(dialog.locator('.pg-body form input').nth(1)).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(button(D.cancel!)).toBeFocused();
   await page.keyboard.press('Tab');

@@ -70,7 +70,9 @@ const faults = (page: Page, safe = [0, 0, 0, 0]) => page.evaluate((unsafe) => {
   if (!front) return ['gone'];
   const name = (one: Element) => `${one.tagName.toLowerCase()}.${(one.getAttribute('class') ?? one.id).replace(/\b_\w{4}\b/g, '').trim().slice(0, 40)} "${(one.textContent || one.getAttribute('aria-label') || '').trim().slice(0, 24)}"`;
   if (document.documentElement.scrollWidth > innerWidth + 1) out.add('the window scrolls sideways');
-  const visible = (one: Element) => { const s = getComputedStyle(one); const r = one.getBoundingClientRect(); return s.visibility !== 'hidden' && s.display !== 'none' && r.width > 1 && r.height > 1 && !one.closest('.sr-only, .visually-hidden, [aria-hidden="true"]'); };
+  // In a closed <details> only the summary is shown; Chromium still gives the rest a place, beyond what can be scrolled to.
+  const folded = (one: Element) => { const shut = one.closest('details:not([open])'); return !!shut && !one.closest('summary')?.parentElement?.isSameNode(shut); };
+  const visible = (one: Element) => { const s = getComputedStyle(one); const r = one.getBoundingClientRect(); return s.visibility !== 'hidden' && s.display !== 'none' && r.width > 1 && r.height > 1 && !one.closest('.sr-only, .visually-hidden, [aria-hidden="true"]') && !folded(one); };
   const moves = (one: Element, way: 'X' | 'Y'): boolean => { for (let up: Element | null = one.parentElement; up; up = up.parentElement) { const s = getComputedStyle(up); if (/auto|scroll/.test(way === 'X' ? s.overflowX : s.overflowY) && (way === 'X' ? up.scrollWidth > up.clientWidth + 1 : up.scrollHeight > up.clientHeight + 1)) return true; } return false; };
   for (const one of front.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [role="tab"], [role="switch"], [role="menuitem"]')) {
     if (!visible(one)) continue;
