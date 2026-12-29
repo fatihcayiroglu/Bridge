@@ -52,21 +52,21 @@ test('two people write the pages and tasks of a channel', async ({ request, brow
     await expect(da.getByRole('heading', { name: 'First' })).toBeVisible();
     await expect(da.getByText('<img src=x onerror=alert(1)>')).toBeVisible();
 
-    // Ben sees it without asking, and both start to change the same version.
+    // Ben sees it without asking, and both change the same page at once: they type together (D10-11-11).
     await db.getByRole('button', { name: /^House rules/ }).click();
     await db.getByRole('button', { name: T.pg_edit, exact: true }).click();
     await da.getByRole('button', { name: T.pg_edit, exact: true }).click();
+    for (const d of [da, db]) await expect(d.getByTestId('page-live')).toContainText(T.pg_live_saved!);
     await da.getByLabel(T.pg_text!, { exact: true }).fill('from Anna');
     await da.getByRole('button', { name: T.save, exact: true }).click();
     await expect(da.getByText('from Anna')).toBeVisible();
+    // What Anna wrote is in Ben's text while he is still writing: nothing of hers is lost to his.
+    await expect(db.getByLabel(T.pg_text!, { exact: true })).toHaveValue('from Anna');
     await db.getByLabel(T.pg_text!, { exact: true }).fill('from Ben');
     await db.getByRole('button', { name: T.save, exact: true }).click();
-    await expect(db.getByRole('alert')).toHaveText(T.pg_changed!);
-    await expect(db.getByText('from Anna')).toBeVisible();
-    await db.getByRole('button', { name: T.pg_keep }).click();
     await expect(db.getByText('from Ben')).toBeVisible();
     await expect(da.getByText('from Ben')).toBeVisible();
-    // What Anna wrote is an earlier version now.
+    // What was there first and what Anna wrote are earlier versions now.
     await da.getByRole('button', { name: T.pg_versions }).click();
     await expect(da.getByRole('button', { name: T.pg_bring_back })).toHaveCount(2);
 
@@ -106,10 +106,9 @@ test('what is written outlives a reload and a lost connection, and nothing stays
     await dialog.getByRole('button', { name: /^Trip/ }).click();
     await dialog.getByRole('button', { name: T.pg_edit, exact: true }).click();
     await text().fill('half a thought');
-    await page.waitForTimeout(600);
-    // Readable on the server or in the plain storage of the browser: nowhere.
+    // Typed together, the words go to the page at once; in the plain storage of the browser they are nowhere.
+    await expect.poll(async () => (await apiRequest(request, 'GET', `${at}/pages/${made.id}`, undefined, anna.token)).text(), { timeout: 15_000 }).toContain('half a thought');
     expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain('half a thought');
-    expect(await (await apiRequest(request, 'GET', `${at}/pages/${made.id}`, undefined, anna.token)).text()).toContain('first');
 
     await reloadPage(page);
     await page.locator(`.server-icon[data-id="${serverId}"]`).first().click({ timeout: 25_000 });
@@ -127,7 +126,7 @@ test('what is written outlives a reload and a lost connection, and nothing stays
     await expect(dialog.getByRole('alert')).toHaveCount(0, { timeout: 60_000 });
     await expect(text()).toHaveCount(0);
     await expect(dialog.getByText('written on a train')).toBeVisible();
-    await expect.poll(async () => (await (await apiRequest(request, 'GET', `${at}/pages/${made.id}`, undefined, anna.token)).json() as { version: number }).version).toBe(2);
+    await expect.poll(async () => (await (await apiRequest(request, 'GET', `${at}/pages/${made.id}`, undefined, anna.token)).json() as { body: string }).body).toBe('written on a train');
 
     // The channel is closed to Ben while the page is open.
     const closed = await apiRequest(request, 'PUT', `${BASE}/api/servers/${serverId}/channels/${channelId}/permissions/__everyone__`, { allow: 0, deny: 1 }, anna.token);

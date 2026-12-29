@@ -22,7 +22,7 @@ pub use cues::{CUE_RATE, Cue, cue_sound};
 pub use pairing::{PairAsk, PairOffer, Paired};
 pub use people::{AskRow, BlockedRow, FriendRow, PeopleView, Presence};
 pub use play::{
-    Frame, GameControl, GameInfo, GamePress, Label, MatchView, PlayNotice, PlayView, PlayerRow,
+    Frame, GameControl, GameInfo, GamePress, MatchView, NameTag, PlayNotice, PlayView, PlayerRow,
     RoundPhase, Stage,
 };
 pub use trouble::Trouble;

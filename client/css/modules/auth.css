@@ -166,7 +166,7 @@
 .auth-prefs { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; }
 .auth-pref { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: var(--text-sm); }
 /* The arrow is drawn here: every engine has one of its own, in another place. */
-.auth-screen .auth-pref select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%); background-repeat: no-repeat; background-position: right 15px center, right 10px center; background-size: 5px 5px; text-overflow: ellipsis; height: 36px; max-width: 160px; padding: 0 28px 0 10px; background-color: var(--bg-3); color: var(--text-primary); border: 1px solid var(--border-strong, var(--border)); border-radius: var(--r-sm-p); font: inherit; font-size: var(--text-sm-p); cursor: pointer; }
+.auth-screen .auth-pref select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%); background-repeat: no-repeat; background-position: right 15px center, right 10px center; background-size: 5px 5px; text-overflow: ellipsis; height: 36px; max-width: min(15rem, 100%); padding: 0 28px 0 10px; background-color: var(--bg-3); color: var(--text-primary); border: 1px solid var(--border-strong, var(--border)); border-radius: var(--r-sm-p); font: inherit; font-size: var(--text-sm-p); cursor: pointer; }
 
 /* P1 responsive polish — authentication must remain usable on narrow phones,
    landscape keyboards and reduced-motion environments without a horizontal

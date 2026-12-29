@@ -227,6 +227,43 @@ describe('live page', () => {
     expect(statuses.at(-1)).toBe('error');
   });
 
+  it('a session name is made even without a random source, and a server that says little keeps what was known', async () => {
+    const crypto = globalThis.crypto;
+    Object.defineProperty(globalThis, 'crypto', { configurable: true, value: undefined });
+    try { expect(newReplica()).toMatch(/^[A-Za-z0-9_-]{4,32}$/); } finally { Object.defineProperty(globalThis, 'crypto', { configurable: true, value: crypto }); }
+    const metas: LiveMeta[] = [];
+    let body: Record<string, unknown> = { seq: 0, state: encodeDoc(docFromText('a', 'bridge-server')), version: 3, title: 'Notes', tags: ['x'] };
+    // No session name and no timers given: the page makes its own and uses the real clock.
+    const one = createLivePage({
+      pageId: 'p/1', delay: 0, ask: async () => ({ status: 200, body }), onText: () => undefined, onStatus: () => undefined,
+      onMeta: (m) => metas.push(m),
+    });
+    expect(one.replica).toMatch(/^[A-Za-z0-9_-]{4,32}$/);
+    expect(await one.start()).toBe(true);
+    expect(metas.at(-1)).toEqual({ version: 3, title: 'Notes', tags: ['x'] });
+    // A later answer without a version, a title or tags that are lists changes nothing that was known.
+    body = { seq: 1, changes: [{ replica: 'other', ops: 'not a list' }, 'nothing'], version: 'x', title: 5, tags: 'y' };
+    await one.heard(1);
+    expect(metas).toHaveLength(1);
+    body = { seq: 2, changes: 'nothing', version: 4, tags: ['x', 7, 'z'] };
+    await one.heard(2);
+    expect(metas.at(-1)).toEqual({ version: 4, title: 'Notes', tags: ['x', 'z'] });
+    one.stop();
+  });
+
+  it('putting waiting changes back on a reloaded text: deletes of letters the server no longer has are left out', () => {
+    const local = docFromText('abc', 'aaaa');
+    const loaded = docFromText('abc', 'aaaa');
+    localInsert(local, 'mine', 3, 'X');
+    const delMine = localDelete(local, 3, 1);
+    const delServer = localDelete(local, 0, 1);
+    // The server's text never had the letter this device typed, so its delete goes; the delete of a letter the server
+    // has stays; an insert after a letter the server never had lands at the start.
+    const kept = rebase(local, loaded, [...delMine, ...delServer, { t: 'ins', r: 'mine', c: 9, o: ['ghost', 1], s: 'Y' } as CrdtOp]);
+    expect(kept.filter((op) => op.t === 'del')).toHaveLength(1);
+    expect(textOf(loaded)).toBe('Ybc');
+  });
+
   it('a page that goes away or may no longer be read while it is open says so, on sending and on hearing', async () => {
     const server = new Server('a');
     const statuses: LiveStatus[] = [];
@@ -304,6 +341,41 @@ describe('live page', () => {
     await ann.page.flush();
     await ann.page.heard(99);
     expect(server.posts.length).toBe(before);
+  });
+
+  it('Done while a batch is on its way waits for it and sends what was typed since, so nothing is left behind', async () => {
+    const server = new Server('a');
+    const ann = device(server, 'annann');
+    await ann.page.start();
+    let open!: () => void;
+    server.hold = new Promise((resolve) => { open = resolve; });
+    ann.page.edit('ab');
+    const typing = ann.page.flush();
+    // Typed while the first batch is still on its way, then Done.
+    ann.page.edit('abcd');
+    const done = ann.page.flush();
+    server.hold = null; open();
+    await done;
+    await typing;
+    expect(ann.page.pending).toBe(0);
+    expect(textOf(server.doc)).toBe('abcd');
+    expect(server.posts).toHaveLength(2);
+    expect(ann.seen.statuses.at(-1)).toBe('saved');
+  });
+
+  it('Done without a connection answers with what is still waiting, and the status says it is offline', async () => {
+    const server = new Server('a');
+    const ann = device(server, 'annann');
+    await ann.page.start();
+    server.down = true;
+    ann.page.edit('ab');
+    await ann.page.flush();
+    expect(ann.page.pending).toBeGreaterThan(0);
+    expect(ann.seen.statuses.at(-1)).toBe('offline');
+    server.down = false;
+    await ann.page.flush();
+    expect(ann.page.pending).toBe(0);
+    expect(textOf(server.doc)).toBe('ab');
   });
 
   it('what was typed next to a letter somebody else deleted, after the server cleared it out, stays where it was', () => {

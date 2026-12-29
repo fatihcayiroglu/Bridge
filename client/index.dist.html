@@ -124,26 +124,34 @@
 </script>
   <link rel="stylesheet" href="/dist/js/chunk-Z4KKIB2K.css">
   <link rel="stylesheet" href="/dist/js/chunk-2HC7AVTO.css">
-  <link rel="stylesheet" href="/dist/js/chunk-O5UK4TML.css">
-  <link rel="stylesheet" href="/dist/js/chunk-KDUCAL6P.css">
-  <link rel="stylesheet" href="/dist/js/chunk-PMR6DMKZ.css">
+  <link rel="stylesheet" href="/dist/js/chunk-LLPDI6OJ.css">
+  <link rel="stylesheet" href="/dist/js/chunk-JPZHPLPM.css">
+  <link rel="stylesheet" href="/dist/js/chunk-VQZW53AC.css">
+  <link rel="stylesheet" href="/dist/js/chunk-BS7TMNAN.css">
   <link rel="stylesheet" href="/dist/js/chunk-ZXBPQYCE.css">
-  <link rel="stylesheet" href="/dist/js/chunk-YM2C2GTY.css">
-  <link rel="stylesheet" href="/dist/js/chunk-XFWI4F2J.css">
-  <link rel="stylesheet" href="/dist/js/chunk-UJOPZBHM.css">
-  <link rel="stylesheet" href="/dist/js/chunk-OZCVNFEG.css">
-  <link rel="stylesheet" href="/dist/js/chunk-LL6ETVY3.css">
-  <link rel="stylesheet" href="/dist/js/chunk-5GYT4VHC.css">
+  <link rel="stylesheet" href="/dist/js/chunk-TDHE72ZS.css">
   <link rel="stylesheet" href="/dist/js/chunk-ME72VLTF.css">
   <link rel="stylesheet" href="/dist/js/chunk-MT5SZJUZ.css">
-  <link rel="stylesheet" href="/dist/js/chunk-APDQ75BE.css">
-  <link rel="stylesheet" href="/dist/js/chunk-B6CYJHED.css">
-  <link rel="stylesheet" href="/dist/js/chunk-X5GCPNXC.css">
+  <link rel="stylesheet" href="/dist/js/chunk-OKMOZAAT.css">
+  <link rel="stylesheet" href="/dist/js/chunk-OEX7PEAE.css">
+  <link rel="stylesheet" href="/dist/js/chunk-O5UK4TML.css">
+  <link rel="stylesheet" href="/dist/js/chunk-KDUCAL6P.css">
+  <link rel="stylesheet" href="/dist/js/chunk-VVHDOWJM.css">
+  <link rel="stylesheet" href="/dist/js/chunk-HLAQMWBV.css">
   <link rel="stylesheet" href="/dist/js/chunk-F7A3C547.css">
   <link rel="stylesheet" href="/dist/js/chunk-OHDFRSY6.css">
-  <link rel="stylesheet" href="/dist/js/app-25YWYZLH.css">
-<link rel="modulepreload" href="/dist/js/app-PEO4TLS6.js">
-  <link rel="modulepreload" href="/dist/js/plugin-marketplace-page-ZF72EFNM.js">
+  <link rel="stylesheet" href="/dist/js/chunk-XFWI4F2J.css">
+  <link rel="stylesheet" href="/dist/js/chunk-UJOPZBHM.css">
+  <link rel="stylesheet" href="/dist/js/chunk-LTGKFZKX.css">
+  <link rel="stylesheet" href="/dist/js/chunk-LL6ETVY3.css">
+  <link rel="stylesheet" href="/dist/js/chunk-5GYT4VHC.css">
+  <link rel="stylesheet" href="/dist/js/chunk-UFGSFAZ4.css">
+  <link rel="stylesheet" href="/dist/js/chunk-5IN22ZFM.css">
+  <link rel="stylesheet" href="/dist/js/chunk-QNRWYGJ7.css">
+  <link rel="stylesheet" href="/dist/js/chunk-X5GCPNXC.css">
+  <link rel="stylesheet" href="/dist/js/app-ZHFX7JQZ.css">
+<link rel="modulepreload" href="/dist/js/app-QQAMBAUB.js">
+  <link rel="modulepreload" href="/dist/js/plugin-marketplace-page-BXN62HLG.js">
 </head>
 <body>
 
@@ -365,6 +373,14 @@
   <!-- MAIN CONTENT -->
   <div class="main-content">
     <div class="channel-header" id="channel-header">
+      <!-- D29-09-05: back and forward through the places opened in this visit (core/navigation-history.ts), the same as
+           Alt+← / Alt+→ and a mouse's side buttons. Disabled while there is nowhere to go. -->
+      <button type="button" class="h-btn h-nav-btn tooltip" id="btn-nav-back" data-tip-i18n="nav_back" data-tip="Geri" data-i18n-aria-label="nav_back" aria-label="Geri" data-bridge-action="navigateBack" disabled aria-disabled="true">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg>
+      </button>
+      <button type="button" class="h-btn h-nav-btn tooltip" id="btn-nav-forward" data-tip-i18n="nav_forward" data-tip="İleri" data-i18n-aria-label="nav_forward" aria-label="İleri" data-bridge-action="navigateForward" disabled aria-disabled="true">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+      </button>
       <span class="ch-h-icon" id="ch-h-icon" data-channel-type="text" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <g data-icon-kind="text"><path d="M9 3 7 21M17 3l-2 18M4 9h16M3 15h16"/></g>
@@ -639,7 +655,7 @@
     // PWA — Service Worker kaydı
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=82ec076ef0dc')
+        navigator.serviceWorker.register('/sw.js?v=fc0ab2325f87')
           .then(reg => {
             console.log('[Bridge SW] Registered:', reg.scope);
             // Güncelleme varsa kullanıcıya bildir
@@ -700,7 +716,7 @@
                     (otomatik defer + paralel chunk fetch)
     ─────────────────────────────────────────────────────────
   -->
-  <script type="module" src="/dist/js/app-PEO4TLS6.js"></script>
+  <script type="module" src="/dist/js/app-QQAMBAUB.js"></script>
 
   <script>
     // Sprint 33 — data-bridge-action tek dispatcher (bridge-registry.ts'de KOPYA YOK).

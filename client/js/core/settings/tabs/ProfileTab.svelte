@@ -229,7 +229,8 @@
 </section>
 
 <style>
-  .profile { display: grid; gap: 16px; max-width: 720px; }
+  /* One column that is never wider than the window: a card takes the width it is given, not the width of its longest word. */
+  .profile { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 720px; }
   .profile-title { margin: 0 0 4px; color: var(--text-primary); font-size: var(--text-xl); font-weight: 700; }
 
   .presence-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 8px; }

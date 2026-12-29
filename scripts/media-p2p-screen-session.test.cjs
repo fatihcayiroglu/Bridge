@@ -57,6 +57,19 @@ function loadBrowserRTC() {
     getItem: key => storage.get(key) ?? null,
     setItem: (key, value) => storage.set(key, String(value)),
   };
+  // The real module a share asks for its screen through (D10-18-02), bound to this harness's navigator: without an
+  // offer from Bridge Studio it hands the same constraints to getDisplayMedia.
+  const screenSource = { exports: {} };
+  vm.runInNewContext(compile(fs.readFileSync(path.join(ROOT, 'client/js/core/media/screen-source.ts'), 'utf8')), {
+    module: screenSource, exports: screenSource.exports, navigator, MediaStream: class MediaStream { constructor(tracks) { this.tracks = tracks; } },
+  }, { filename: 'screen-source.ts' });
+  stubs['./core/media/screen-source.ts'] = screenSource.exports;
+  // The real sound profiles (D15-04-11), bound to this harness's storage: the default profile sends what it did.
+  const audioProfiles = { exports: {} };
+  vm.runInNewContext(compile(fs.readFileSync(path.join(ROOT, 'client/js/core/voice/audio-profiles.ts'), 'utf8')), {
+    module: audioProfiles, exports: audioProfiles.exports, localStorage,
+  }, { filename: 'audio-profiles.ts' });
+  stubs['./core/voice/audio-profiles.ts'] = audioProfiles.exports;
   // The real speaker-routing module, bound to this harness's storage and document.
   const voiceActions = { exports: {} };
   vm.runInNewContext(compile(fs.readFileSync(path.join(ROOT, 'client/js/core/voice-actions.ts'), 'utf8')), {

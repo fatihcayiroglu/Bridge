@@ -23,3 +23,15 @@ describe('world room refusals', () => {
     expect(new Set(Object.keys(said).map(refusalText)).size).toBe(Object.keys(said).length);
   });
 });
+
+describe('a room as the server sent it', () => {
+  it('reads what is a room and leaves out what is not one', async () => {
+    const { roomOf, problemOf } = await import('../js/core/world-room/world-room.ts');
+    expect(roomOf({})).toEqual({ theme: 'classic', items: [], version: 0 });
+    expect(roomOf({ theme: 'nowhere', items: 'many', version: '3' })).toEqual({ theme: 'classic', items: [], version: 0 });
+    const room = roomOf({ theme: 'winter', version: 4, items: [null, { kind: 'rug', x: 1, z: 2, turned: true }, { kind: 'rocket', x: 0, z: 0 }, { kind: 'rug', x: '1', z: 2 }] });
+    expect(room).toEqual({ theme: 'winter', version: 4, items: [{ kind: 'rug', x: 1, z: 2, turned: true }] });
+    expect(problemOf(room.items, 5)).toBeNull();
+  });
+});
+

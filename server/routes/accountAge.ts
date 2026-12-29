@@ -19,7 +19,9 @@ import logger from '../lib/logger';
 import { ageBand, assuranceOf, declare, minimumAge, type AgeFields } from '../lib/ageAssurance';
 
 const router = express.Router();
-router.use(authMiddleware, limits.write());
+// Reading is not writing: the write limit (30 a minute) is for changes, and a page that reads this on every
+// start would otherwise count every reload as a change, and an address that reloads often would be banned.
+router.use(authMiddleware);
 
 export function ageView(row: AgeFields | null | undefined) {
   return { band: ageBand(row), assurance: assuranceOf(row), minimumAge: minimumAge() };
@@ -35,7 +37,7 @@ router.get('/', async (req: Request, res: Response) => {
   }
 });
 
-router.post('/', async (req: Request, res: Response) => {
+router.post('/', limits.write(), async (req: Request, res: Response) => {
   const { id } = castAuthed(req).user;
   const age = declare((req.body as Record<string, unknown> | undefined)?.birthDate);
   if (!age.ok) {

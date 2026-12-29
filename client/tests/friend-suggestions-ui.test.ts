@@ -137,3 +137,30 @@ describe('FriendSuggestions', () => {
     expect(ui.queryByTestId('friend-suggestions-toggle')).toBeNull();
   });
 });
+
+describe('FriendSuggestions when the server says no', () => {
+  it('says so when the setting, the list, a change or a request cannot be had, and shows an empty list as empty', async () => {
+    install({ settingsStatus: 500 });
+    let ui = render(FriendSuggestions);
+    await waitFor(() => expect(ui.getByRole('alert').textContent).toBeTruthy());
+    cleanup();
+
+    install({ enabled: true, listStatus: 503 });
+    ui = render(FriendSuggestions);
+    await waitFor(() => expect(ui.getByRole('alert').textContent).toBe(t('fs_failed', 'Öneriler yüklenemedi.')));
+    cleanup();
+
+    install({ enabled: false, putStatus: 500 });
+    ui = render(FriendSuggestions);
+    await waitFor(() => expect(ui.getByTestId('friend-suggestions-toggle').getAttribute('aria-pressed')).toBe('false'));
+    await fireEvent.click(ui.getByTestId('friend-suggestions-toggle'));
+    await waitFor(() => expect(ui.getByRole('alert').textContent).toBe(t('fs_save_failed', 'Ayar kaydedilemedi.')));
+    cleanup();
+
+    install({ enabled: true, requestStatus: 500 });
+    ui = render(FriendSuggestions);
+    const first = (await ui.findAllByTestId('friend-suggestion'))[0]!;
+    await fireEvent.click(first.querySelector('button')!);
+    await waitFor(() => expect(ui.getByRole('alert').textContent).toBe(t('ui_istek_gonderilemedi', 'İstek gönderilemedi.')));
+  });
+});

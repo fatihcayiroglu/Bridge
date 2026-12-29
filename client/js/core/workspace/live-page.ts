@@ -176,8 +176,24 @@ export function createLivePage(opts: LivePageOptions): LivePage {
     timer = timers.set(() => { timer = null; void flush(); }, ms);
   }
 
+  /** The batch on its way, if one is: true when it was taken, so that what is left may follow at once. */
+  let inflight: Promise<boolean> | null = null;
+  /**
+   * Sends what is waiting and answers once all of it was taken, or once it cannot be sent now (the status says why).
+   * Asked while a batch is on its way, it waits for that one and then sends the rest: Done and leaving a page rely on it.
+   */
   async function flush(): Promise<void> {
-    if (sending || stopped || !ready || (queue.length === 0 && !wanted)) return;
+    for (;;) {
+      if (inflight) { if (!await inflight) return; continue; }
+      if (stopped || !ready || (queue.length === 0 && !wanted)) return;
+      inflight = sendOnce();
+      const taken = await inflight;
+      inflight = null;
+      if (!taken) return;
+    }
+  }
+
+  async function sendOnce(): Promise<boolean> {
     // Sent now: a later try waits as long as this one says.
     if (timer !== null) { timers.clear(timer); timer = null; }
     sending = true;
@@ -187,7 +203,7 @@ export function createLivePage(opts: LivePageOptions): LivePage {
     status('sending');
     const a = await opts.ask('POST', `${base}/changes`, { replica, since: seq, ops: batch, ...(along ?? {}) });
     sending = false;
-    if (stopped) return;
+    if (stopped) return false;
     if (a.status >= 200 && a.status < 300) {
       retry = 0;
       queue = queue.slice(batch.length);
@@ -195,27 +211,27 @@ export function createLivePage(opts: LivePageOptions): LivePage {
       takeIn(a.body.missed);
       seq = Number(a.body.seq);
       took(a.body);
-      if (queue.length || wanted) schedule(0); else status('saved');
+      if (!queue.length && !wanted) status('saved');
       if (heardAhead) { heardAhead = false; void heard(seq + 1); }
-      return;
+      return true;
     }
     if (a.status === 0 || a.status === 429 || a.status >= 500) {
       // Kept and sent again: later, and later still, while there is no connection.
       retry = Math.min(retry + 1, 6);
       status('offline');
       schedule(Math.min(30_000, 500 * 2 ** retry));
-      return;
+      return false;
     }
     if (a.status === 409 && a.body.code === 'RESYNC') {
-      if (await reload(doc)) { if (queue.length || wanted) schedule(0); else status('saved'); }
-      return;
+      if (await reload(doc)) { if (!queue.length && !wanted) status('saved'); return true; }
+      return false;
     }
     if (a.status === 422 || a.status === 413) {
       // The server keeps nothing of a refused batch: the text goes back to what it has, and the person is told.
       wanted = null;
       await reload(null);
       status(a.status === 422 ? 'refused' : 'too_long');
-      return;
+      return false;
     }
     if (a.status === 409 && a.body.code === 'TITLE_TAKEN') {
       // The text that came with the title was not kept either: it is sent again, without the title.
@@ -223,10 +239,11 @@ export function createLivePage(opts: LivePageOptions): LivePage {
       status('title_taken');
       if (queue.length) schedule(0);
       opts.onMeta?.({ ...meta });
-      return;
+      return false;
     }
-    if (a.status === 403 || a.status === 404) { status('gone'); return; }
+    if (a.status === 403 || a.status === 404) { status('gone'); return false; }
     status('error');
+    return false;
   }
 
   async function heard(at: number): Promise<void> {

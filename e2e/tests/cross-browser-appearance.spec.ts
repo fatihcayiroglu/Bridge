@@ -97,7 +97,11 @@ test('a theme, an arrangement and a density change the window and are still chos
     await theme(page, id).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', id);
     await expect(theme(page, id)).toHaveAttribute('aria-pressed', 'true');
-    await expect(pressed(page)).toHaveCount(3);
+    // One choice in each group: theme, arrangement, density, text size and colours for colour blindness.
+    await expect(pressed(page)).toHaveCount(5);
+    for (const group of ['.theme-options', '.layout-options', '.density-options', '.text-size-options', '.colour-vision-options']) {
+      await expect(page.locator(`${group} .look-btn[aria-pressed="true"]`)).toHaveCount(1);
+    }
     await expect(theme(page, id).locator('.look-mark')).toBeVisible();
     // The small window wears the colours of its theme.
     const same = await page.evaluate((to) => {
@@ -251,9 +255,14 @@ test('it lies well and reads well in every size, theme and language', async ({ p
   await open(page);
   const found: string[] = [];
   const shot = async (name: string) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${browserName}-${name}.png`) }); };
-  // On a usual laptop everything is seen at once.
+  // On a usual laptop the theme, the arrangement and the density, which change the window at once, are seen at once;
+  // text size and colours for colour blindness, added since, follow below them in the page, never in the window.
   await page.setViewportSize({ width: 1366, height: 768 });
-  expect(await page.locator('.settings-content').evaluate((one) => one.scrollHeight - one.clientHeight)).toBeLessThanOrEqual(0);
+  expect(await page.locator('.settings-content').evaluate((one) => {
+    one.scrollTop = 0;
+    return one.querySelector('.density-group')!.getBoundingClientRect().bottom - one.getBoundingClientRect().bottom;
+  })).toBeLessThanOrEqual(0);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
   for (const id of THEMES) {
     await page.setViewportSize({ width: 1366, height: 768 });
     await theme(page, id).click();

@@ -4,7 +4,7 @@
 // tests/pg-integration/channel-pages-live.pgtest.ts; here a small stand-in keeps the rows so that every outcome is reached.
 type Row = Record<string, unknown>;
 type Result = { rows: Row[]; rowCount?: number | null };
-const mockDb = { pages: new Map<string, Row>(), live: new Map<string, Row>(), ops: [] as Row[], versions: [] as Row[], fail: null as null | ((sql: string) => void) };
+const mockDb = { pages: new Map<string, Row>(), live: new Map<string, Row>(), ops: [] as Row[], versions: [] as Row[], pruned: [] as unknown[][], fail: null as null | ((sql: string) => void) };
 const mockQuery = jest.fn(async (sql: string, params: unknown[] = []): Promise<Result> => {
   const s = sql.replace(/\s+/g, ' ').trim();
   mockDb.fail?.(s);
@@ -22,7 +22,7 @@ const mockQuery = jest.fn(async (sql: string, params: unknown[] = []): Promise<R
   if (/^SELECT seq, replica, ops FROM channel_page_ops .* seq < \$3/.test(s)) return out(mockDb.ops.filter((o) => o.pageId === id && Number(o.seq) > Number(params[1]) && Number(o.seq) < Number(params[2])));
   if (/^SELECT seq, replica, ops FROM channel_page_ops/.test(s)) return out(mockDb.ops.filter((o) => o.pageId === id && Number(o.seq) > Number(params[1])));
   if (/^INSERT INTO channel_page_versions/.test(s)) { mockDb.versions.push({ pageId: id, version: params[1], body: params[3] }); return out([]); }
-  if (/^DELETE FROM channel_page_versions/.test(s)) return out([]);
+  if (/^DELETE FROM channel_page_versions/.test(s)) { mockDb.pruned.push(params); return out([]); }
   if (/^SELECT l.seq, l."compactedSeq", p.version, p.title, p.tags FROM channel_pages p LEFT JOIN/.test(s)) {
     const page = mockDb.pages.get(id);
     if (!page || page.channelId !== params[1]) return out([]);
@@ -42,7 +42,7 @@ const mockClient = { query: mockQuery, release: jest.fn() };
 jest.mock('../db/postgres/pool', () => ({ pool: { query: mockQuery, connect: jest.fn(async () => mockClient) } }));
 jest.mock('../db/postgres/transaction', () => ({ withTransaction: async (fn: (c: unknown) => unknown) => fn(mockClient) }));
 
-import ChannelPages, { OPS_KEPT, SERVER_REPLICA, LIVE_HISTORY_EVERY_MS } from '../db/repositories/ChannelPageRepository';
+import ChannelPages, { OPS_KEPT, SERVER_REPLICA, LIVE_HISTORY_EVERY_MS, VERSIONS_KEPT } from '../db/repositories/ChannelPageRepository';
 import { applyOp, decodeDoc, localInsert, opsToText, textOf, type CrdtOp } from '../lib/pageCrdt';
 
 const yes = async () => true;
@@ -57,7 +57,7 @@ const typed = async (replica: string, next: string) => {
 };
 
 beforeEach(() => {
-  mockDb.pages.clear(); mockDb.live.clear(); mockDb.ops = []; mockDb.versions = []; mockDb.fail = null;
+  mockDb.pages.clear(); mockDb.live.clear(); mockDb.ops = []; mockDb.versions = []; mockDb.pruned = []; mockDb.fail = null;
   jest.clearAllMocks();
 });
 
@@ -119,20 +119,36 @@ describe('the shared text of a page', () => {
     await expect(ChannelPages.applyLive('c', 'p', 'ann', 'annann', since, ops, 1000, yes)).rejects.toThrow('down');
   });
 
-  it('keeps an earlier version every few minutes while typed together, not at every key', async () => {
+  it('keeps the text from before typing together, then a version every few minutes and when somebody else begins', async () => {
     const now = jest.spyOn(Date, 'now');
     try {
       now.mockReturnValue(1_000);
       page('a');
       let text = 'a';
-      const type = async (more: string) => { text += more; const { since, ops } = await typed('annann', text); return ChannelPages.applyLive('c', 'p', 'ann', 'annann', since, ops, 1000, yes); };
-      await type('b'); await type('c');
-      expect(mockDb.versions).toHaveLength(0);
+      const type = async (more: string, who = 'ann', replica = 'annann') => {
+        text += more;
+        const { since, ops } = await typed(replica, text);
+        return ChannelPages.applyLive('c', 'p', who, replica, since, ops, 1000, yes);
+      };
+      await type('b');
+      // What was there before anybody typed together is kept at once.
+      expect(mockDb.versions).toEqual([expect.objectContaining({ body: 'a' })]);
+      await type('c');
+      expect(mockDb.versions).toHaveLength(1);
       now.mockReturnValue(1_000 + LIVE_HISTORY_EVERY_MS);
       await type('d');
-      expect(mockDb.versions).toEqual([expect.objectContaining({ body: 'abc' })]);
+      expect(mockDb.versions).toHaveLength(2);
+      expect(mockDb.versions[1]).toMatchObject({ body: 'abc' });
       await type('e');
-      expect(mockDb.versions).toHaveLength(1);
+      expect(mockDb.versions).toHaveLength(2);
+      // Somebody else begins: what Ann wrote is kept as it was.
+      await type('f', 'ben', 'benben');
+      expect(mockDb.versions).toHaveLength(3);
+      expect(mockDb.versions[2]).toMatchObject({ body: 'abcde' });
+      await type('g', 'ben', 'benben');
+      expect(mockDb.versions).toHaveLength(3);
+      expect(mockDb.pruned.length).toBe(3);
+      expect(mockDb.pruned.every((params) => params[1] === VERSIONS_KEPT)).toBe(true);
     } finally { now.mockRestore(); }
   });
 

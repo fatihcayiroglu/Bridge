@@ -189,7 +189,7 @@
   function keep(): void {
     clearTimeout(keepTimer);
     if (!draft) return;
-    if (written(draft) === draft.was) void dropPageDraft(owner, channelId);
+    if (written(draft) === draft.was && !(live && draft.id)) void dropPageDraft(owner, channelId);
     else void keepPageDraft(owner, serverId, channelId, $state.snapshot(draft));
   }
   const keepSoon = (): void => { clearTimeout(keepTimer); keepTimer = setTimeout(keep, 300); };
@@ -220,6 +220,7 @@
       onStatus: (status) => {
         if (live !== made) return;
         liveStatus = status;
+        // Sent: kept here as a page being written, so that a reload goes on writing it, with nothing of its own left.
         if (status === 'saved' && draft) { draft.was = written(draft); keep(); }
         if (status === 'refused') error = t('pg_refused');
         else if (status === 'too_long') error = t('pg_live_too_long');
@@ -248,7 +249,12 @@
     if (live !== made) return;
     if (!started) { stopLive(); return; }
     // What was typed while it was loading goes on top of the shared text.
-    if (draft && draft.id === id && draft.body !== made.text) made.edit(draft.body, bodyArea?.selectionStart ?? null);
+    // A draft kept from before a reload has nothing of its own when all of it was sent: it takes the shared text, which
+    // others may have changed since, and never puts an older text over theirs.
+    if (draft && draft.id === id && draft.body !== made.text) {
+      if (written(draft) !== draft.was) made.edit(draft.body, bodyArea?.selectionStart ?? null);
+      else { draft.body = made.text; draft.was = written(draft); }
+    }
   }
   // Read from the fields themselves: the binding may not have written the draft yet when these run.
   function typed(e: Event): void {
@@ -269,7 +275,12 @@
     if (!draft.title.trim()) { error = t('pg_needs_title'); return; }
     const id = draft.id;
     await live.flush();
-    if (!live || live.pending) return;
+    if (!live || !draft) return;
+    if (live.pending) {
+      // Without a connection the words stay here and go, and the page closes, once there is one again.
+      if (liveStatus === 'offline') { waiting = true; error = t('ui_offline_waiting'); }
+      return;
+    }
     draft.was = written(draft);
     endWriting();
     if (id) void show(id);
@@ -459,9 +470,13 @@
     if (!kept || !visible || channel !== channelId || draft) return;
     tab = 'pages'; draft = kept;
     void load();
+    // Typed together: back in the shared text, where what was not sent yet goes on top of it.
+    if (kept.id) void goLive(kept.id);
   }
   function close(restore = true): void {
-    if (visible) keep();
+    // Closed on purpose, a page typed together with nothing left to send is not opened again as being written.
+    if (visible && draft && live && written(draft) === draft.was) void dropPageDraft(owner, channelId);
+    else if (visible) keep();
     // A title that was being changed is saved as when one leaves its field.
     const at = document.activeElement;
     if (visible && at instanceof HTMLElement && at.matches('.pg-task-title')) at.blur();
@@ -667,7 +682,7 @@
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px}
 h2{margin:0;font-size:var(--text-lg);overflow-wrap:anywhere}
 h2 span,small,.pg-muted{color:var(--text-muted);font-size:var(--text-sm);font-weight:400}
-.pg-tabs{display:flex;gap:6px;padding:0 18px 12px;border-bottom:1px solid var(--border)}
+.pg-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:0 18px 12px;border-bottom:1px solid var(--border)}
 .pg-body{flex:1;padding:16px 18px 20px;overflow:auto;scroll-padding-bottom:72px}
 button,input,select,textarea{font:inherit;color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-control)}
 button{min-height:32px;padding:6px 11px;background:var(--bg-3);cursor:pointer}

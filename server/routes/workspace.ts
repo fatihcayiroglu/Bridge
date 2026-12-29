@@ -62,10 +62,11 @@ router.get('/:sid/workspace/search', authMiddleware, limits.search(), async (req
 
 // D10-13-12: a question answered from the pages that may be read; the pages without an answer where there is no AI.
 router.post('/:sid/workspace/ask', authMiddleware, limits.ai(), async (req: Request, res: Response) => {
-  const question = questionOf((req.body as { question?: unknown } | undefined)?.question);
-  if (!question) return res.status(400).json({ error: 'A question of 3 to 300 characters' });
+  // Who asks is checked before what is asked, so that somebody outside learns nothing from the answer to a bad body.
   const place = await readable(req, res);
   if (!place) return;
+  const question = questionOf((req.body as { question?: unknown } | undefined)?.question);
+  if (!question) return res.status(400).json({ error: 'A question of 3 to 300 characters' });
   const found = await ChannelPages.forQuestion(place.ids, questionWords(question), SOURCES_MAX, SOURCE_CHARS);
   const sources: KnowledgeSource[] = found.map((p, i) => ({
     n: i + 1, pageId: p.id, channelId: p.channelId, channelName: place.names.get(p.channelId) ?? '', title: p.title, text: p.text,

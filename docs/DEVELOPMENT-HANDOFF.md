@@ -38,6 +38,12 @@ done with all it can build writes one dated line under **Sessions done** here, w
   Bridge alone from now on: it finishes what is left, runs the whole CI matrix on one head and merges PR #770 only
   after that is verified, without waiting for its claims to run out. What duet left is in the line above and in
   the PR comment of 19:25Z on the three failed checks of `cb30f72b`.
+- **The owner's correction of 2026-12-28 19:46Z, which replaces the order above:** duet is the one and only Bridge
+  session from now on. It resumes from `6e43139e`, finishes the remaining rows, runs the whole CI matrix and merges
+  PR #770 only after that. **Any other session that reads this: stop, push nothing more, and hand your work over by
+  writing it here.** Its four open claims (native phones, the game core, the Rust bot SDK, encryption on the phones)
+  were taken out of `requirements/CLAIMS.tsv` by this order; duet looks at what of them is on the branch and goes on
+  from there, without waiting for them to run out.
 
 ## Start on a new computer
 

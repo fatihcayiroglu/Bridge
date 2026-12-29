@@ -426,7 +426,8 @@ describe('the channel pages store', () => {
     expect(mockSeen).toHaveLength(1);
     mockAnswer = when([[/FOR UPDATE/, rows(PAGE)], [/^UPDATE channel_pages/, rows({ ...PAGE, version: 4 })]]);
     expect(await ChannelPages.changePage('c', 'p', 'u', 3, 'Rules', 'Be kind', ['b'])).toEqual({ ok: true, value: expect.objectContaining({ version: 4 }) });
-    expect(sqlOf(/^DELETE FROM channel_page_versions/)[0]![1]).toEqual(['p', 3 - VERSIONS_KEPT]);
+    // Only so many are kept, counted by rows: the page number of a page typed together grows with every batch.
+    expect(sqlOf(/^DELETE FROM channel_page_versions/)[0]![1]).toEqual(['p', VERSIONS_KEPT]);
     mockAnswer = (sql) => { if (/^UPDATE/.test(sql)) throw Object.assign(new Error('dup'), { code: '23505' }); return /FOR UPDATE/.test(sql) ? rows(PAGE) : undefined; };
     expect(await ChannelPages.changePage('c', 'p', 'u', 3, 'Taken', 'b')).toEqual({ ok: false, why: 'title_taken' });
     mockAnswer = (sql) => { if (/^UPDATE/.test(sql)) throw new Error('down'); return /FOR UPDATE/.test(sql) ? rows(PAGE) : undefined; };
