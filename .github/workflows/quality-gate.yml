@@ -782,6 +782,19 @@ jobs:
       - name: Tear down isolated S3 test service
         if: ${{ always() }}
         run: docker rm -f bridge-ci-s3 || true
+      - name: Give Firefox a silent sound device
+        if: ${{ !cancelled() }}
+        run: |
+          # The runner has no sound card. Firefox ends every sound there with OnMediaSinkAudioError, while Chromium and
+          # WebKit bring a silent device of their own. A PulseAudio sink that plays into nothing gives Firefox one too;
+          # no test and no check changes.
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq pulseaudio
+          pulseaudio --check || pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=ci_silent sink_properties=device.description=CI-silent
+          pactl set-default-sink ci_silent
+          pactl info | grep -E 'Server String|Default Sink'
+          echo "PULSE_SERVER=unix:$(pactl info | sed -n 's/^Server String: //p')" >> "$GITHUB_ENV"
       - name: Firefox compatibility suite
         if: ${{ !cancelled() }}
         run: cd e2e && npx playwright test --project=firefox --retries=0 --output=test-results/firefox --reporter=list
