@@ -6,6 +6,7 @@
 
 import { test, expect, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { registerFreshUser, loginViaUI, createTestServer, reloadPage } from '../helpers/bridge';
+import { settleFirefoxCoopSwap } from '../helpers/apiTest';
 const AxeBuilder = require('@axe-core/playwright').default;
 
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:3000';
@@ -13,6 +14,8 @@ const THEMES = ['dark', 'light', 'amoled', 'aurora', 'midnight'];
 const SIZES = [{ width: 1280, height: 800 }, { width: 900, height: 520 }, { width: 390, height: 780 }, { width: 320, height: 568 }];
 
 test.use({ storageState: { cookies: [], origins: [] }, reducedMotion: 'reduce' } as Parameters<typeof test.use>[0]);
+// Firefox can lose the main world of a new page on its first load of Bridge (see the helper).
+test.beforeEach(async ({ page }) => { await settleFirefoxCoopSwap(page); });
 
 const idOf = (token: string) => (JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')) as { id: string }).id;
 
@@ -45,6 +48,7 @@ async function openProfile(page: Page): Promise<void> {
 async function device(browser: Browser, who: Person): Promise<Page> {
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, reducedMotion: 'reduce', baseURL: BASE });
   const page = await context.newPage();
+  await settleFirefoxCoopSwap(page);
   await signIn(page, who, false);
   return page;
 }

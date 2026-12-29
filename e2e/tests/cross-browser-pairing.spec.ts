@@ -7,6 +7,7 @@
 
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { registerFreshUser, loginViaUI, reloadPage } from '../helpers/bridge';
+import { settleFirefoxCoopSwap } from '../helpers/apiTest';
 import tr from '../../client/js/core/i18n/tr';
 import en from '../../client/js/core/i18n/en';
 import de from '../../client/js/core/i18n/de';
@@ -31,6 +32,8 @@ async function blank(browser: Browser, size = { width: 1280, height: 800 }): Pro
     Storage.prototype.getItem = function (key: string) { return key.startsWith('bridge_onboarding_v3:') ? 'done' : real.call(this, key); };
   });
   const page = await context.newPage();
+  // Firefox can lose the main world of a new page on its first load of Bridge (see the helper).
+  await settleFirefoxCoopSwap(page);
   await page.goto('/');
   return page;
 }
