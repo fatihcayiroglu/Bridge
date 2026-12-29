@@ -154,6 +154,20 @@ describe('when the call, the server or the account is left', () => {
     expect(apiFetch).toHaveBeenCalledTimes(1);
   });
 
+  it('plays one sound at a time even when a browser keeps an overtaken one, and an overtaken one is no failure', async () => {
+    apiFetch.mockResolvedValue(answer([sound(1), sound(2)]));
+    await openSoundboard();
+    let refuse: (why: Error) => void = () => undefined;
+    const first = new Promise<undefined>((_, no) => { refuse = no; });
+    vi.stubGlobal('Audio', class extends AudioStub { constructor(src = '') { super(src); if (AudioStub.all.length === 1) this.play = vi.fn(() => first); } });
+    playSound('snd-1'); playSound('snd-2'); await flush();
+    expect(AudioStub.all[0]!.pause).toHaveBeenCalled();
+    refuse(Object.assign(new Error('The play() request was interrupted'), { name: 'AbortError' })); await flush();
+    expect(toast).not.toHaveBeenCalledWith(expect.anything(), 'error');
+    playSound('snd-1'); await flush();
+    expect(AudioStub.all.slice(0, -1).every((one) => one.pause.mock.calls.length >= 1)).toBe(true);
+  });
+
   it('closes when another server is opened, and stays for another channel of the same', async () => {
     apiFetch.mockResolvedValue(answer([sound(1)]));
     await openSoundboard();

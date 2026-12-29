@@ -125,6 +125,8 @@ interface ActivePlayback { audio: HTMLAudioElement; soundId: string; cleanup(): 
 let _soundboardServerId: string | null = null;
 let _soundboardSounds: SoundboardSound[] = [];
 let _soundboardAudio: ActivePlayback | null = null;
+/** Every sound of this person still in a browser's hands: one that failed or was overtaken may still sound in some engines. */
+const _localPlaybacks = new Set<ActivePlayback>();
 let _soundPreviewUrl: string | null = null;
 let _soundboardCategory: SoundboardCategory = 'all';
 let _soundboardQuery = '';
@@ -348,7 +350,11 @@ function handleRateLimitNotice(payloadValue: unknown): void {
 }
 function stopLocalPlayback(): void {
   _soundboardPlayGeneration += 1;
-  if (_soundboardAudio) { _soundboardAudio.audio.pause(); _soundboardAudio.cleanup(); _soundboardAudio = null; }
+  // All of them, not only the newest: one at a time also in an engine that keeps a failed or overtaken sound going.
+  if (_soundboardAudio) _localPlaybacks.add(_soundboardAudio);
+  _soundboardAudio = null;
+  for (const playback of _localPlaybacks) { playback.audio.pause(); playback.cleanup(); }
+  _localPlaybacks.clear();
   document.querySelectorAll('.sound-btn.playing').forEach(button => { button.classList.remove('playing'); button.setAttribute('aria-pressed', 'false'); });
 }
 
@@ -765,9 +771,9 @@ export function playSound(soundId: string): void {
   }
   stopLocalPlayback(); const playback = createPlayback(sound);
   if (!playback) { toast(t('snd_play_failed', 'Ses oynatılamadı'), 'error'); return; }
-  const generation = ++_soundboardPlayGeneration; _soundboardAudio = playback; playback.audio.volume = _settings.muted ? 0 : _settings.volume;
+  const generation = ++_soundboardPlayGeneration; _soundboardAudio = playback; _localPlaybacks.add(playback); playback.audio.volume = _settings.muted ? 0 : _settings.volume;
   const button = Array.from(document.querySelectorAll<HTMLButtonElement>('.sound-btn')).find(candidate => candidate.dataset.soundId === soundId);
-  const finishLocal = () => { playback.cleanup(); if (_soundboardAudio !== playback) return; _soundboardAudio = null; button?.classList.remove('playing'); button?.setAttribute('aria-pressed', 'false'); };
+  const finishLocal = () => { playback.audio.pause(); playback.cleanup(); _localPlaybacks.delete(playback); if (_soundboardAudio !== playback) return; _soundboardAudio = null; button?.classList.remove('playing'); button?.setAttribute('aria-pressed', 'false'); };
   playback.audio.onended = finishLocal;
   playback.audio.onerror = () => finishLocal();
   playback.audio.play().then(() => {
@@ -775,7 +781,13 @@ export function playSound(soundId: string): void {
     button?.classList.add('playing'); button?.setAttribute('aria-pressed', 'true'); recordLocalUsage(soundId);
     const rtcApi = BridgeRegistry.get<{ isInVoice(): boolean; currentChannelId?: string | null }>('rtc'); const socketApi = BridgeRegistry.get<SocketLike>('socket');
     if (rtcApi?.isInVoice() && rtcApi.currentChannelId && socketApi) socketApi.emit('soundboard:play', { channelId: rtcApi.currentChannelId, soundId: sound._id });
-  }).catch(() => { if (_soundboardAudio === playback) _soundboardAudio = null; playback.cleanup(); button?.classList.remove('playing'); button?.setAttribute('aria-pressed', 'false'); toast(t('snd_play_failed', 'Ses oynatılamadı'), 'error'); });
+  }).catch(() => {
+    playback.audio.pause(); playback.cleanup(); _localPlaybacks.delete(playback);
+    // Overtaken by the next sound before it began: nothing failed, and the button belongs to the next one now.
+    if (generation !== _soundboardPlayGeneration) return;
+    if (_soundboardAudio === playback) _soundboardAudio = null;
+    button?.classList.remove('playing'); button?.setAttribute('aria-pressed', 'false'); toast(t('snd_play_failed', 'Ses oynatılamadı'), 'error');
+  });
 }
 export function stopSoundboard(): void {
   stopLocalPlayback(); while (_remotePlaybacks.length) { const playback = _remotePlaybacks.pop(); playback?.audio.pause(); playback?.cleanup(); }
