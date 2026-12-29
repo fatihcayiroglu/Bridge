@@ -202,6 +202,30 @@ describe('ChannelPagesPanel', () => {
     kept.mockRestore();
   });
 
+  it('D10-11-11: Done says the words wait when the server gives no answer, and ends once they are taken', async () => {
+    const kept = keepFakeFetch();
+    const shared = docFromText(PAGE.body, 'bridge-server');
+    replies['GET pages/p1/live'] = () => [200, { seq: 0, version: 2, title: 'Rules', tags: [], state: encodeDoc(shared), may: MAY }];
+    let answer: () => void = () => undefined;
+    const later = new Promise<void>((done) => { answer = done; });
+    replies['POST pages/p1/changes'] = async (body) => {
+      await later;
+      for (const op of body.ops as CrdtOp[]) applyOp(shared, op);
+      return [200, { seq: 1, version: 3, title: 'Rules', tags: [], missed: [] }];
+    };
+    await open(); await press(/^Rules/); await press('Edit');
+    expect(await screen.findByRole('button', { name: 'Done' })).toBeTruthy();
+    await fireEvent.input(screen.getByLabelText('Text'), { target: { value: 'on a slow train' } });
+    await press('Done');
+    expect((await screen.findByRole('alert', {}, { timeout: 6000 })).textContent).toBe('No internet connection. We’ll continue when the connection returns.');
+    expect((screen.getByLabelText('Text') as HTMLTextAreaElement).value).toBe('on a slow train');
+    replies['GET pages/p1'] = () => [200, { ...PAGE, body: 'on a slow train', version: 3 }];
+    answer();
+    await waitFor(() => expect(screen.queryByLabelText('Text')).toBeNull(), { timeout: 3000 });
+    expect(textOf(shared)).toBe('on a slow train');
+    kept.mockRestore();
+  }, 15_000);
+
   it('D10-11-11: words the rules refuse go away while typing together, and the person is told', async () => {
     const kept = keepFakeFetch();
     const shared = docFromText(PAGE.body, 'bridge-server');
