@@ -204,7 +204,7 @@
 
 <style>
 .feedback-form { display: flex; flex-direction: column; gap: 6px; }
-.feedback-check { display: flex; gap: 8px; align-items: center; }
+.feedback-check { display: flex; gap: 8px; align-items: center; min-height: 32px; }
 .feedback-diag { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0 0 4px 26px; font-size: 0.9em; }
 .feedback-diag dt { color: var(--text-muted, inherit); }
 .feedback-diag dd { margin: 0; }

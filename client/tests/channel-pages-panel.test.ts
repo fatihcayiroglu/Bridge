@@ -260,13 +260,17 @@ describe('ChannelPagesPanel', () => {
       expect(screen.queryByLabelText('Text')).toBeNull();
       expect(screen.queryByRole('alert')).toBeNull();
       await waitFor(async () => expect(await readPageDraft('me', 'c/1')).toBeNull());
-      // Closed on purpose with nothing left to send: not opened again as being written.
+      // Closed for a look at the settings: opened again as being written, at the shared text; Cancel ends it.
       await press('Edit');
       await screen.findByRole('button', { name: 'Done' });
       await waitFor(() => expect(screen.getByTestId('page-live').textContent).toContain('Everything is saved'));
       await waitFor(async () => expect(await readPageDraft('me', 'c/1')).not.toBeNull());
       BridgeRegistry.call('closeChannelPages');
       await tick();
+      BridgeRegistry.call('openChannelPages');
+      area = await screen.findByLabelText('Text') as HTMLTextAreaElement;
+      await waitFor(() => expect(area.value).toBe('written on a train'));
+      await press('Cancel');
       await waitFor(async () => expect(await readPageDraft('me', 'c/1')).toBeNull());
     } finally { kept.mockRestore(); }
   });
