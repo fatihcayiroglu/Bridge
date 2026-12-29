@@ -64,6 +64,8 @@
   const columnName = (c: TaskStatus): string => c === 'todo' ? t('ws_todo', 'Yapılacak') : c === 'doing' ? t('ws_doing', 'Sürüyor') : t('ws_done', 'Bitti');
   /** What is written is sent once the connection is back. */
   let waiting = $state(false);
+  /** How long Done waits for an answer before it says that the words wait for a connection. */
+  const DONE_WAIT_MS = 4000;
   let owner = '';
   let serverId = $state('');
   let loads = 0;
@@ -223,7 +225,7 @@
         if (live !== made) return;
         liveStatus = status;
         // Sent: kept here as a page being written, so that a reload goes on writing it, with nothing of its own left.
-        if (status === 'saved' && draft && begun) { draft.was = written(draft); keep(); }
+        if (status === 'saved' && draft && begun) { draft.was = written(draft); keep(); if (waiting) void done(); }
         if (status === 'refused') error = t('pg_refused');
         else if (status === 'too_long') error = t('pg_live_too_long');
         else if (status === 'title_taken') error = t('pg_taken');
@@ -281,11 +283,18 @@
     if (!draft || !live) return;
     if (!draft.title.trim()) { error = t('pg_needs_title'); return; }
     const id = draft.id;
-    await live.flush();
+    // A request that gets no answer at all (a connection that is gone without saying so) does not keep Done waiting.
+    let clock: ReturnType<typeof setTimeout> | undefined;
+    const answered = await Promise.race([
+      live.flush().then(() => true),
+      new Promise<boolean>((done) => { clock = setTimeout(() => done(false), DONE_WAIT_MS); }),
+    ]);
+    clearTimeout(clock);
     if (!live || !draft) return;
     if (live.pending) {
       // Without a connection the words stay here and go, and the page closes, once there is one again.
-      if (liveStatus === 'offline') { waiting = true; error = t('ui_offline_waiting'); }
+      if (liveStatus === 'offline' || !answered) { waiting = true; error = t('ui_offline_waiting'); }
+      else if (liveStatus === 'error') error = t('pg_failed');
       return;
     }
     draft.was = written(draft);

@@ -111,7 +111,7 @@
   /* A phone on its side has room for the people or for old lines, not for both. */
   /* Low as it is, the controls stand beside the lines and not above them, so that the people keep their room. */
   @media (max-height: 480px) {
-    .captions { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 2px 10px; padding: 2px 8px; }
+    .captions { display: grid; grid-template-columns: minmax(0, max-content) minmax(12rem, 1fr); align-items: start; gap: 2px 10px; padding: 2px 8px; }
     .cap-lines { margin-top: 0; max-height: 3.4rem; padding: 4px 10px; font-size: .9375rem; }
     .captions > .cap-note { grid-column: 1 / -1; margin: 0; }
   }

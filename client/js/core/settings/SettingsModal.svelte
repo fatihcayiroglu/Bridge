@@ -287,7 +287,11 @@
 
   .settings-sidebar {
     position: relative;
-    width: 224px;
+    /* As wide as the longest tab name in the chosen language (Russian "Privacy", German "Notifications"), within reason;
+       a name longer still breaks inside the word instead of being cut. */
+    width: max-content;
+    min-width: 224px;
+    max-width: 288px;
     flex-shrink: 0;
     border-right: 1px solid var(--border);
     background: var(--bg-1);
@@ -325,6 +329,7 @@
     text-align: left;
     transition: background var(--duration-fast), color var(--duration-fast), transform var(--duration-fast);
   }
+  .settings-tab-btn .tab-name { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
 
   .settings-tab-btn:hover {
     background: var(--bg-4);
@@ -427,7 +432,7 @@
   @media (max-width: 720px) {
     .settings-overlay { padding: var(--space-3); align-items: stretch; }
     .settings-modal { flex-direction: column; width: 100%; height: calc(var(--bridge-visual-viewport-height, 100dvh) - (var(--space-3) * 2)); min-height: 0; }
-    .settings-sidebar { width: 100%; flex: none; padding: max(var(--space-3), env(safe-area-inset-top)) 64px var(--space-2) var(--space-3); border-right: 0; border-bottom: 1px solid var(--border); overflow: hidden; }
+    .settings-sidebar { width: 100%; min-width: 0; max-width: none; flex: none; padding: max(var(--space-3), env(safe-area-inset-top)) 64px var(--space-2) var(--space-3); border-right: 0; border-bottom: 1px solid var(--border); overflow: hidden; }
     .settings-brand, .settings-sidebar-title { display: none; }
     /* Every page is within reach without pushing the row sideways: the open one says its name, the others show their sign.
        Eleven pages do not fit in one row of a phone; the row goes on below instead of out of the window. */

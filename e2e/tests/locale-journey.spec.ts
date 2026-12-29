@@ -71,22 +71,19 @@ test.describe('dil yolculukları', () => {
     // tutulur: fikstur kullanicilarinin adlari (ornegin "Alice E2E") Turkce
     // harf tasimaz, ama sunucu/kanal adlari testler arasinda degisebilir.
     await loadWithLocale(page, 'en');
-    const text = await page.evaluate(() => document.body.innerText);
+    // The language lists name each language in itself ("Türkçe", "Français"), as people look for their own: those
+    // names are left out. Chromium counts every entry of a list as text, also while the list is closed.
+    const text = await page.evaluate(() => {
+      const own = [...document.querySelectorAll<HTMLOptionElement>('#auth-language option, #locale-select option')].map((one) => one.text);
+      let all = document.body.innerText;
+      for (const name of own) all = all.replace(name, '');
+      return all;
+    });
     // Final21 Faz 19: ü/ö/Ü/Ö EKSİKTİ — "Üyeler" (üye paneli başlığı) İngilizce arayüzde
     // görünürken bu iddia yeşildi.
     const turkishChars = (text.match(/[çğışöüÇŞĞİÖÜ]/g) ?? []).length;
-    // What is Turkish, and where it stands, so that a failure says what to fix.
-    const where = await page.evaluate(() => {
-      const out: string[] = [];
-      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      for (let node = walk.nextNode(); node; node = walk.nextNode()) {
-        const words = node.textContent ?? '';
-        if (!/[çğışöüÇŞĞİÖÜ]/.test(words) || !node.parentElement?.checkVisibility?.()) continue;
-        const at = node.parentElement.closest('[id], [class]');
-        out.push(`${words.trim().slice(0, 60)} @ ${at?.id ? `#${at.id}` : `.${String(at?.className ?? '').split(' ')[0]}`}`);
-      }
-      return out;
-    });
+    // What is Turkish, read from the same text at the same moment, so that a failure says what to fix.
+    const where = text.split('\n').filter((line) => /[çğışöüÇŞĞİÖÜ]/.test(line)).map((line) => line.trim().slice(0, 80));
     expect({ turkishChars, where: turkishChars ? where : [] }).toEqual({ turkishChars: 0, where: [] });
   });
 
