@@ -5,6 +5,7 @@
 // and sizes. With ACCOUNT_SHOTS=<folder> pictures are kept.
 
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { settleFirefoxCoopSwap } from '../helpers/apiTest';
 import { createTestChannel, createTestServer, registerFreshUser, loginViaUI, reloadPage } from '../helpers/bridge';
 import { closeSockets, joinChannelConfirmed, openSocket } from '../helpers/socket';
 import tr from '../../client/js/core/i18n/tr';
@@ -29,6 +30,8 @@ async function open(browser: Browser): Promise<{ context: BrowserContext; page: 
     Storage.prototype.getItem = function (key: string) { return key.startsWith('bridge_onboarding_v3:') ? 'done' : real.call(this, key); };
   });
   const page = await context.newPage();
+  // Firefox can lose the main world of a new page on its first load of Bridge (see the helper).
+  await settleFirefoxCoopSwap(page);
   await page.goto('/');
   return { context, page };
 }
@@ -108,6 +111,7 @@ test('signing out leaves the other one to go on with, from the sign-in screen', 
 test('a second tab follows, and nothing of one account goes out as the other', async ({ browser, request }) => {
   const { context, page, one, other } = await two(browser, request);
   const tab = await context.newPage();
+  await settleFirefoxCoopSwap(tab);
   await tab.goto('/');
   await shows(tab, other.username);
   const crossed: string[] = [];

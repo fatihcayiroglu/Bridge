@@ -6,6 +6,7 @@
 // With STRENGTH_SHOTS=<folder> pictures are kept.
 
 import { test, expect, type Page } from '@playwright/test';
+import { settleFirefoxCoopSwap } from '../helpers/apiTest';
 import { registerFreshUser, loginViaUI } from '../helpers/bridge';
 import tr from '../../client/js/core/i18n/tr';
 import en from '../../client/js/core/i18n/en';
@@ -25,6 +26,8 @@ const SIZES = [[320, 568], [390, 780], [568, 320], [768, 1024], [1280, 800], [19
 /** From the weakest to the strongest: what is typed, and how much of the bar it fills. */
 const LEVELS = [['weak', 'abc', 0.25], ['fair', 'kestane7', 0.5], ['good', 'kestane duv7', 0.75], ['strong', 'mavi kapı yağmur 42 kestane', 1]] as const;
 test.use({ ignoreHTTPSErrors: BASE.startsWith('https://localhost'), storageState: { cookies: [], origins: [] } });
+// Firefox can lose the main world of a new page on its first load of Bridge (see the helper).
+test.beforeEach(async ({ page }) => { await settleFirefoxCoopSwap(page); });
 
 /** Types and measures without giving a transition time to end. */
 const typed = (page: Page, input: string, bar: string, value: string) => page.evaluate(async ([input, bar, value]) => {

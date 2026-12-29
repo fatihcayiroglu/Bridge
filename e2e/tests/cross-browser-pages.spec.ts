@@ -1,6 +1,6 @@
 // Notes, wiki and tasks of a channel with two people at once: one sees what the other does, two changes of the same page do not
 // lose anything, and who does not see the channel gets nothing.
-import { test, expect } from '../helpers/apiTest';
+import { test, expect, settleFirefoxCoopSwap } from '../helpers/apiTest';
 import type { Page } from '@playwright/test';
 import { apiRequest, createTestChannel, createTestServer, joinServer, loginViaUI, registerFreshUser, reloadPage } from '../helpers/bridge';
 import de from '../../client/js/core/i18n/de';
@@ -41,6 +41,7 @@ test('two people write the pages and tasks of a channel', async ({ request, brow
   const [one, two] = [await browser.newContext(), await browser.newContext()];
   try {
     const [a, b] = [await one.newPage(), await two.newPage()];
+    for (const p of [a, b]) await settleFirefoxCoopSwap(p);
     await enter(a, anna, serverId, 'planning');
     await enter(b, ben, serverId, 'planning');
     const [da, db] = [await openPages(a), await openPages(b)];
@@ -100,6 +101,7 @@ test('what is written outlives a reload and a lost connection, and nothing stays
   const context = await browser.newContext({ serviceWorkers: 'block' });
   try {
     const page = await context.newPage();
+    await settleFirefoxCoopSwap(page);
     await enter(page, ben, serverId, 'planning');
     let dialog = await openPages(page);
     const text = () => dialog.getByLabel(T.pg_text!, { exact: true });

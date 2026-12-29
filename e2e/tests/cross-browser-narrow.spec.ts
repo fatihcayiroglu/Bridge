@@ -6,6 +6,7 @@
 // matter for a real device. Playwright's WebKit is not Safari on a real device either.
 
 import { test, expect, type Page } from '@playwright/test';
+import { settleFirefoxCoopSwap } from '../helpers/apiTest';
 import { registerFreshUser, loginViaUI, createTestServer } from '../helpers/bridge';
 
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:3000';
@@ -13,6 +14,8 @@ const PHONE = { width: 390, height: 844 };
 const SIZES = [PHONE, { width: 320, height: 568 }, { width: 844, height: 390 }, { width: 600, height: 800 }, { width: 768, height: 1024 }, { width: 700, height: 520 }];
 
 test.use({ storageState: { cookies: [], origins: [] }, reducedMotion: 'reduce', serviceWorkers: 'block' } as Parameters<typeof test.use>[0]);
+// Firefox can lose the main world of a new page on its first load of Bridge (see the helper).
+test.beforeEach(async ({ page }) => { await settleFirefoxCoopSwap(page); });
 
 /** Runs before the page: a visual viewport whose lower part can be taken away like a keyboard does. */
 function pretendKeyboard(): void {
