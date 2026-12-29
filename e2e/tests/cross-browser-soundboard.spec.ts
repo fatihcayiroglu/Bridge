@@ -204,8 +204,8 @@ Object.keys(TEXTS).forEach((locale, at) => test(`soundboard: lies right in ${loc
   expect(await page.locator('.soundboard-category > span:last-child').allTextContents()).toEqual(['all', 'snd_favorites', 'snd_recent', 'snd_frequent', 'snd_server'].map((key) => TEXTS[locale]![key]!).concat('Bridge'));
   for (const [width, height] of [[320, 568], [390, 844], [568, 320], [844, 390], [768, 1024], [1366, 768]] as const) {
     await page.setViewportSize({ width, height });
-    await page.waitForTimeout(250);
-    const lies = await page.evaluate(() => {
+    // The panel finds its place once the window has said its new size, which a slow engine says later: asked again until then.
+    const look = () => page.evaluate(() => {
       const box = (what: string) => { const r = document.querySelector(what)?.getBoundingClientRect(); return r && r.height > 0 ? r : null; };
       const panel = box('#soundboard-panel')!; const composer = box('#msg-input-wrap'); const nav = box('.mobile-nav');
       const cut = [...document.querySelectorAll<HTMLElement>('.soundboard-category, .soundboard-category > span:last-child, .soundboard-header h2, .soundboard-pagination .btn, .soundboard-upload')].filter((one) => one.scrollWidth > one.clientWidth + 1 && getComputedStyle(one).display !== 'inline').map((one) => one.textContent);
@@ -215,12 +215,14 @@ Object.keys(TEXTS).forEach((locale, at) => test(`soundboard: lies right in ${loc
         sideways: document.documentElement.scrollWidth > innerWidth + 1,
       };
     });
-    expect(lies, `${width}x${height}`).toEqual({ inside: true, tall: expect.any(Number), composer: true, nav: true, cut: [], sideways: false });
+    await expect.poll(look, { message: `${width}x${height}`, timeout: 5000 }).toEqual({ inside: true, tall: expect.any(Number), composer: true, nav: true, cut: [], sideways: false });
+    const lies = await look();
     expect(lies.tall, `${width}x${height}`).toBeGreaterThan(120);
     // Every collection can be brought into view, and nothing lies on it there.
     for (const tab of await page.locator('.soundboard-category').all()) {
       await tab.focus(); await tab.evaluate((one) => one.scrollIntoView({ block: 'nearest', inline: 'center' }));
-      expect(await tab.evaluate((one) => { const r = one.getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.left >= 0 && r.right <= innerWidth && (top === one || one.contains(top)); }), `${width}x${height} ${await tab.textContent()}`).toBe(true);
+      // The marks that say more collections lie on a side follow the scroll a moment later.
+      await expect.poll(() => tab.evaluate((one) => { const r = one.getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.left >= 0 && r.right <= innerWidth && (top === one || one.contains(top)); }), { message: `${width}x${height} ${await tab.textContent()}`, timeout: 3000 }).toBe(true);
     }
     await page.locator('.soundboard-category').first().evaluate((one) => one.scrollIntoView({ inline: 'start', block: 'nearest' }));
     await page.waitForTimeout(80);
