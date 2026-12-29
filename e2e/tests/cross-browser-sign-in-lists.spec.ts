@@ -3,12 +3,15 @@
 // LANGUAGE AND THEME BEFORE SIGNING IN: both lists say what is chosen, from the first picture on, also while the app is
 // still on its way or cannot come at all; and in every language, theme and size the whole word is there and can be read.
 import { test, expect, type Page } from '@playwright/test';
+import { settleFirefoxCoopSwap } from '../helpers/apiTest';
 
 const THEMES = ['system', 'dark', 'light', 'amoled', 'aurora', 'midnight'] as const;
 const LOCALES = ['tr', 'en', 'es', 'ru', 'ja', 'ko', 'zh', 'pt', 'de', 'fr'] as const;
 const SIZES = [[320, 568], [390, 844], [568, 320], [768, 1024], [1280, 800], [2560, 1440]] as const;
 const SHOTS = process.env.LISTS_SHOTS;
 test.use({ storageState: { cookies: [], origins: [] }, reducedMotion: 'reduce', serviceWorkers: 'block', locale: 'en-GB' } as Parameters<typeof test.use>[0]);
+// Firefox can lose the main world of a new page on its first load of Bridge (see the helper).
+test.beforeEach(async ({ page }) => { await settleFirefoxCoopSwap(page); });
 
 /** What is wrong with the two lists as they are painted now. */
 const faults = (page: Page) => page.evaluate(() => ['auth-language', 'auth-theme'].flatMap((id) => {
