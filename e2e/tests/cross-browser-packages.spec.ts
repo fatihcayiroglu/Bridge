@@ -239,9 +239,11 @@ test('is used with the keys alone, and goes back to where it was opened from', a
 
 const SIZES = [[320, 568], [390, 844], [568, 320], [844, 390], [768, 1024], [1366, 768], [3440, 1440], [3840, 2160], [7680, 4320]].map(([width, height]) => ({ width: width!, height: height! }));
 const THEMES = ['dark', 'light', 'amoled', 'midnight', 'aurora'];
-test('is whole in every language, theme and size', async ({ browser }) => {
-  test.setTimeout(480_000);
-  for (const [n, locale] of Object.keys(TEXTS).entries()) {
+// One test for each language, each with its own time: WebKit needs about eight minutes for all ten, which was the
+// limit of one test for all of them. What is checked is the same.
+for (const [n, locale] of Object.keys(TEXTS).entries()) test(`is whole in every theme and size: ${locale}`, async ({ browser }) => {
+  test.setTimeout(240_000);
+  {
     const theme = THEMES[n % THEMES.length]!;
     const words = TEXTS[locale]!;
     const page = await open(browser, locale, theme, SIZES[0]!);

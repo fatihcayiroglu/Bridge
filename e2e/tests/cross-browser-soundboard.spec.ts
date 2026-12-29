@@ -46,13 +46,16 @@ async function enter(page: Page, who: Person, locale: string, theme: string): Pr
     localStorage.setItem('bridge_onboarding_v3:anon', 'done'); localStorage.setItem(`bridge_onboarding_v3:${own}`, 'done');
     localStorage.setItem('bridge_locale', language!); localStorage.setItem('bridge_theme', look!);
     // What sounds at the moment, to see that one's own sounds do not run over each other.
-    const running = new Set<HTMLMediaElement>(); Object.assign(window, { running, most: 0 });
+    const running = new Set<HTMLMediaElement>(); Object.assign(window, { running, most: 0, why: [] as string[] });
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
-      running.add(this); for (const over of ['pause', 'ended']) this.addEventListener(over, () => running.delete(this));
+      running.add(this); for (const over of ['pause', 'ended']) this.addEventListener(over, () => { running.delete(this); (window as unknown as { why: string[] }).why.push(`${over} at ${this.currentTime.toFixed(2)} s`); });
       for (const one of running) if (one.paused && one !== this) running.delete(one);
       const w = window as unknown as { most: number }; w.most = Math.max(w.most, running.size);
-      return play.call(this);
+      // Why a sound stopped, so that a failure says it.
+      const asked = play.call(this);
+      asked.catch((error: Error) => (window as unknown as { why: string[] }).why.push(`refused: ${error.name}`));
+      return asked;
     };
   }, [id, locale, theme]);
   await loginViaUI(page, who.username, who.password);
@@ -144,7 +147,7 @@ test('soundboard: add, find, star, play one at a time, and see what was played',
   await page.locator('.sound-btn', { hasText: 'Fanfare' }).click();
   await expect.poll(loud).toEqual([0.3]);
   await page.locator('[data-soundboard-action="mute"]').click();
-  expect(await loud()).toEqual([0]);
+  expect(await loud(), await page.evaluate(() => (window as unknown as { why: string[] }).why.join('; '))).toEqual([0]);
   await page.getByRole('button', { name: T.close!, exact: true }).last().click();
   await expect(page.locator('#soundboard-panel')).toHaveCount(0);
 
