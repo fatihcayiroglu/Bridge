@@ -123,6 +123,7 @@ RUN('P7 D2 voice, Stage and SFU admission follow channel expiry — real Postgre
      VALUES ($1,$2,$3,1,$3,'pending')`, [id, SERVER, Date.now()]);
 
   beforeAll(async () => {
+    await db._initSchema(); // this suite may be the first on an empty database
     await cleanup();
     await q('INSERT INTO users (_id,username,"displayName",password,"createdAt") VALUES ($1,$1,$1,$3,1),($2,$2,$2,$3,1)',
       [OWNER, PEER, 'irrelevant']);

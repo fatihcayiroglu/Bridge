@@ -187,16 +187,34 @@ pub fn acquire(dir: &Path, app_id: &str, args: &[String]) -> io::Result<Instance
 #[cfg(unix)]
 mod sys {
     use super::*;
+    use sha2::{Digest, Sha256};
     use std::io::Write;
     use std::os::unix::net::{UnixListener, UnixStream};
     use std::time::Instant;
 
-    fn socket_path(dir: &Path, app_id: &str) -> PathBuf {
-        dir.join(format!("{app_id}.sock"))
+    /// The longest address of a socket on every system: 104 bytes on macOS, 108 on Linux, both with
+    /// a zero at the end.
+    const ADDRESS_MAX: usize = 103;
+
+    /// Beside the lock. A folder too deep for an address of a socket gets one in a folder of this
+    /// user among the temporary files, named after the folder it stands for.
+    pub(super) fn socket_path(dir: &Path, app_id: &str) -> io::Result<PathBuf> {
+        use std::os::unix::{ffi::OsStrExt, fs::MetadataExt};
+        let beside = dir.join(format!("{app_id}.sock"));
+        if beside.as_os_str().len() <= ADDRESS_MAX {
+            return Ok(beside);
+        }
+        let digest = Sha256::digest(beside.as_os_str().as_bytes());
+        let name: String = digest[..12].iter().map(|b| format!("{b:02x}")).collect();
+        // The folder of the lock is this user's; elsewhere the temporary files are everybody's.
+        let user = std::fs::metadata(dir)?.uid();
+        let short = std::env::temp_dir().join(format!("bridge-instances-{user}"));
+        private_dir(&short)?;
+        Ok(short.join(format!("{name}.sock")))
     }
 
     pub(super) fn listen(dir: &Path, app_id: &str, lock: std::fs::File) -> io::Result<Instance> {
-        let socket = socket_path(dir, app_id);
+        let socket = socket_path(dir, app_id)?;
         // We hold the lock, so any socket file is a leftover of a crashed primary.
         match std::fs::remove_file(&socket) {
             Ok(()) => {}
@@ -233,7 +251,9 @@ mod sys {
     }
 
     pub(super) fn forward(dir: &Path, app_id: &str, message: &[u8]) -> bool {
-        let socket = socket_path(dir, app_id);
+        let Ok(socket) = socket_path(dir, app_id) else {
+            return false;
+        };
         let deadline = Instant::now() + CONNECT_PATIENCE;
         loop {
             if let Ok(mut stream) = UnixStream::connect(&socket) {
@@ -511,6 +531,27 @@ mod tests {
             acquire(&rt, "bridge-test", &[]).unwrap(),
             Instance::Primary(_)
         ));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_too_deep_for_a_socket_still_has_one_instance() {
+        let root = tempfile::tempdir().unwrap();
+        let deep = root.path().join("d".repeat(120)).join("instance");
+        let Instance::Primary(primary) = acquire(&deep, "bridge-test", &[]).unwrap() else {
+            panic!("the first is the primary");
+        };
+        let link = args(&["bridge://servers/s1"]);
+        let second = acquire(&deep, "bridge-test", &link).unwrap();
+        assert!(matches!(second, Instance::Secondary { delivered: true }));
+        let got = primary.incoming.recv_timeout(IO_TIMEOUT).unwrap();
+        assert_eq!(got.args, link);
+        let elsewhere = root.path().join("e".repeat(120));
+        std::fs::create_dir(&elsewhere).unwrap();
+        let other = sys::socket_path(&elsewhere, "bridge-test").unwrap();
+        assert_ne!(other, sys::socket_path(&deep, "bridge-test").unwrap());
+        drop(primary);
+        assert!(!sys::socket_path(&deep, "bridge-test").unwrap().exists());
     }
 
     #[cfg(unix)]

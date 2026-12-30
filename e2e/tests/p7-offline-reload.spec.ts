@@ -132,7 +132,7 @@ async function logoutViaSecurityTab(page: Page): Promise<void> {
   await page.evaluate(() => document.querySelector('[data-bridge-action="openSettingsModal"]')
     ?.dispatchEvent(new MouseEvent('click', { bubbles: true })));
   await page.locator('#tab-security').click();
-  await page.getByTestId('sec-logout').click();
+  await page.getByTestId('settings-logout').click();
   await expectSignIn(page);
 }
 

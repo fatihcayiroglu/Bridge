@@ -256,7 +256,7 @@ export const socketSchemas = {
   reactMessage: {
     messageId: { type: 'string' as const, required: true, min: 1, max: 64 },
     channelId: { type: 'string' as const, required: true, min: 1, max: 64 },
-    emoji:     { type: 'string' as const, required: true, min: 1, max: 10 },
+    emoji:     { type: 'string' as const, required: true, min: 1, max: 32 },
     active:    { type: 'boolean' as const },
     clientNonce: { type: 'string' as const, min: 1, max: 64 },
   } satisfies Schema,
@@ -544,6 +544,7 @@ export const socketSchemas = {
     status:      { type: 'string' as const, required: true, enum: ['online', 'idle', 'dnd', 'offline'] },
     statusText:  { type: 'string' as const, max: 128 },
     statusEmoji: { type: 'string' as const, max: 10 },
+    intent:      { type: 'string' as const, enum: ['', 'chat', 'play', 'voice', 'help', 'quiet'] },
   } satisfies Schema,
 
   /** notif:pref */

@@ -1,5 +1,6 @@
 import { BridgeRegistry } from './core/bridge-registry.ts';
-import { t } from './core/i18n/index';
+import { ownKey } from './core/account-storage.ts';
+import { localeTag, t } from './core/i18n/index';
 import { resolveLocalAssetUrl } from './core/local-asset-url.ts';
 import { getAPI } from './core/globals.ts';
 import { createLogger } from './core/logger.ts';
@@ -124,6 +125,8 @@ interface ActivePlayback { audio: HTMLAudioElement; soundId: string; cleanup(): 
 let _soundboardServerId: string | null = null;
 let _soundboardSounds: SoundboardSound[] = [];
 let _soundboardAudio: ActivePlayback | null = null;
+/** Every sound of this person still in a browser's hands: one that failed or was overtaken may still sound in some engines. */
+const _localPlaybacks = new Set<ActivePlayback>();
 let _soundPreviewUrl: string | null = null;
 let _soundboardCategory: SoundboardCategory = 'all';
 let _soundboardQuery = '';
@@ -146,6 +149,7 @@ let _cooldownTimer: ReturnType<typeof setInterval> | null = null;
 const _remotePlaybacks: ActivePlayback[] = [];
 const _recentRemotePlays = new Map<string, number>();
 const _localPlayTimestamps: number[] = [];
+const _favoritesInFlight = new Set<string>();
 let _soundboardRenderedWindowStart = 0;
 
 function clampVolume(value: unknown): number {
@@ -155,7 +159,7 @@ function clampVolume(value: unknown): number {
 
 function loadSettings(): SoundboardSettings {
   try {
-    const parsed = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null') as Partial<SoundboardSettings> | null;
+    const parsed = JSON.parse(localStorage.getItem(ownKey(SETTINGS_KEY)) || 'null') as Partial<SoundboardSettings> | null;
     return {
       volume: clampVolume(parsed?.volume ?? 0.8), muted: parsed?.muted === true,
       suppressedUserIds: Array.isArray(parsed?.suppressedUserIds)
@@ -164,8 +168,10 @@ function loadSettings(): SoundboardSettings {
   } catch { return { volume: 0.8, muted: false, suppressedUserIds: [] }; }
 }
 let _settings = loadSettings();
+// Whom somebody does not want to hear is known only once it is known who they are.
+document.addEventListener('bridge:auth-success', () => { _settings = loadSettings(); });
 function saveSettings(): void {
-  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(_settings)); } catch { /* storage may be disabled */ }
+  try { localStorage.setItem(ownKey(SETTINGS_KEY), JSON.stringify(_settings)); } catch { /* storage may be disabled */ }
 }
 export function setSoundboardVolume(value: number): void {
   _settings = { ..._settings, volume: clampVolume(value) }; saveSettings();
@@ -198,12 +204,12 @@ function syncSettingsControls(): void {
     mute.setAttribute('aria-label', mute.title);
   }
   const volume = document.getElementById('soundboard-volume') as HTMLInputElement | null;
-  if (volume) { volume.value = String(Math.round(_settings.volume * 100)); volume.setAttribute('aria-valuetext', `${Math.round(_settings.volume * 100)}%`); }
+  if (volume) { volume.value = String(Math.round(_settings.volume * 100)); volume.setAttribute('aria-valuetext', new Intl.NumberFormat(localeTag(), { style: 'percent' }).format(Math.round(_settings.volume * 100) / 100)); }
 }
 
 function loadUsage(serverId: string): Record<string, UsageEntry> {
   try {
-    const parsed = JSON.parse(localStorage.getItem(`${USAGE_KEY_PREFIX}${serverId}`) || '{}') as Record<string, UsageEntry>;
+    const parsed = JSON.parse(localStorage.getItem(ownKey(`${USAGE_KEY_PREFIX}${serverId}`)) || '{}') as Record<string, UsageEntry>;
     return parsed && typeof parsed === 'object' ? parsed : {};
   } catch { return {}; }
 }
@@ -213,7 +219,7 @@ function recordLocalUsage(soundId: string): void {
     const usage = loadUsage(_soundboardServerId); const previous = usage[soundId];
     usage[soundId] = { count: Math.max(0, Number(previous?.count) || 0) + 1, lastPlayedAt: Date.now() };
     const bounded = Object.fromEntries(Object.entries(usage).sort(([, a], [, b]) => Number(b.lastPlayedAt) - Number(a.lastPlayedAt)).slice(0, 500));
-    localStorage.setItem(`${USAGE_KEY_PREFIX}${_soundboardServerId}`, JSON.stringify(bounded));
+    localStorage.setItem(ownKey(`${USAGE_KEY_PREFIX}${_soundboardServerId}`), JSON.stringify(bounded));
     const sound = _soundboardSounds.find(item => item._id === soundId);
     if (sound) { sound.playCount = Math.max(sound.playCount, usage[soundId].count); sound.lastPlayedAt = usage[soundId].lastPlayedAt; }
   } catch { /* usage history is a non-authoritative enhancement */ }
@@ -241,6 +247,7 @@ export function closeSoundboardPanel(): void {
   const panel = document.getElementById('soundboard-panel');
   panel?.removeEventListener('keydown', handlePanelKeydown); panel?.remove(); closeSoundUploadModal(); closeManageModal();
   window.removeEventListener('resize', handleSoundboardResize);
+  _placeObserver?.disconnect(); _placeObserver = null;
   // Panel kapandığında kütüphane sahipliği de biter. Aksi hâlde kapalı panel
   // üzerinden gelen geç bir `playSound` çağrısı, kullanıcının artık bakmadığı
   // (ve ayrılmış olabileceği) sunucunun ses kimliğini yayınlayabilirdi.
@@ -343,7 +350,11 @@ function handleRateLimitNotice(payloadValue: unknown): void {
 }
 function stopLocalPlayback(): void {
   _soundboardPlayGeneration += 1;
-  if (_soundboardAudio) { _soundboardAudio.audio.pause(); _soundboardAudio.cleanup(); _soundboardAudio = null; }
+  // All of them, not only the newest: one at a time also in an engine that keeps a failed or overtaken sound going.
+  if (_soundboardAudio) _localPlaybacks.add(_soundboardAudio);
+  _soundboardAudio = null;
+  for (const playback of _localPlaybacks) { playback.audio.pause(); playback.cleanup(); }
+  _localPlaybacks.clear();
   document.querySelectorAll('.sound-btn.playing').forEach(button => { button.classList.remove('playing'); button.setAttribute('aria-pressed', 'false'); });
 }
 
@@ -418,6 +429,8 @@ function categoryEmptyMessage(): string {
   if (_soundboardCategory === 'global') return t('snd_global_empty', 'Bridge varsayılan sesleri kullanılamıyor.');
   return t('snd_empty', 'Bu sunucuda henüz ses yok.');
 }
+/** 'Server' is what a sound without a category of its own is stored with, not a word somebody chose. */
+function categoryName(sound: SoundboardSound): string { return sound.scope === 'server' && sound.category === 'Server' ? t('snd_server', 'Sunucu') : sound.category; }
 function createIconButton(action: string, label: string, text: string): HTMLButtonElement {
   const button = document.createElement('button'); button.type = 'button'; button.className = 'sound-icon-btn';
   button.dataset.soundboardAction = action; button.setAttribute('aria-label', label); button.title = label; button.textContent = text; return button;
@@ -476,6 +489,9 @@ function syncPaginationControls(): void {
 function renderSoundboard(): void {
   const grid = document.getElementById('soundboard-grid'); const status = document.getElementById('soundboard-status'); if (!grid || !status) return;
   const scrollTop = grid.scrollTop;
+  // The cells are made anew: whoever is on one of them with the keyboard stays on it.
+  const held = grid.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
+  const heldAt = held ? { id: held.dataset.soundId, action: held.dataset.soundboardAction, index: Number(held.closest('.sound-cell')?.querySelector<HTMLElement>('.sound-btn')?.dataset.soundIndex) || 0 } : null;
   const visible = virtualSoundWindow(grid);
   grid.replaceChildren(); status.hidden = true; status.textContent = '';
   const upload = document.querySelector<HTMLButtonElement>('[data-soundboard-action="open-upload"]'); if (upload) upload.hidden = !_soundboardCanManage;
@@ -486,7 +502,7 @@ function renderSoundboard(): void {
   document.getElementById('soundboard-library')?.setAttribute('aria-labelledby', `soundboard-tab-${_soundboardCategory}`);
   if (!_soundboardSounds.length) setSoundboardStatus(_soundboardQuery ? 'search-empty' : 'empty', categoryEmptyMessage());
   else visible.items.forEach((sound, offset) => {
-    const cell = document.createElement('div'); cell.className = 'sound-cell'; cell.setAttribute('role', 'gridcell'); cell.dataset.soundId = sound._id;
+    const cell = document.createElement('div'); cell.className = 'sound-cell'; cell.dataset.soundId = sound._id;
     const button = document.createElement('button'); button.type = 'button'; button.className = 'sound-btn'; button.dataset.soundboardAction = 'play'; button.dataset.soundId = sound._id;
     button.dataset.soundIndex = String(visible.start + offset);
     button.dataset.soundLocked = String(sound.locked);
@@ -499,7 +515,7 @@ function renderSoundboard(): void {
     const emoji = document.createElement('span'); emoji.className = 'sound-emoji'; emoji.setAttribute('aria-hidden', 'true'); emoji.textContent = sound.emoji;
     const name = document.createElement('span'); name.className = 'sound-name'; name.textContent = sound.name;
     const meta = document.createElement('span'); meta.className = 'sound-meta';
-    meta.textContent = sound.playCount > 0 ? `${sound.category} · ${sound.playCount}×` : sound.category;
+    meta.textContent = sound.playCount > 0 ? `${categoryName(sound)} · ${sound.playCount.toLocaleString(localeTag())}×` : categoryName(sound);
     button.append(emoji, name, meta);
     if (sound.locked) { const lock = document.createElement('span'); lock.className = 'sound-lock'; lock.setAttribute('aria-hidden', 'true'); lock.textContent = '🔒'; button.append(lock); }
     const actions = document.createElement('div'); actions.className = 'sound-cell-actions';
@@ -511,6 +527,12 @@ function renderSoundboard(): void {
     cell.append(button, actions); grid.append(cell);
   });
   grid.scrollTop = scrollTop;
+  if (heldAt) {
+    const cells = [...grid.querySelectorAll<HTMLElement>('.sound-cell')];
+    const cell = cells.find(one => one.dataset.soundId === heldAt.id) ?? cells[Math.min(cells.length - 1, Math.max(0, heldAt.index - visible.start))];
+    const next = cell?.querySelector<HTMLElement>(`[data-soundboard-action="${heldAt.action}"]`) ?? document.getElementById(`soundboard-tab-${_soundboardCategory}`);
+    next?.focus({ preventScroll: true });
+  }
   syncPaginationControls(); syncSearchClearControl(); syncCooldownControls();
 }
 function buildPageUrl(cursor: string | null): string {
@@ -594,12 +616,37 @@ function handleSoundboardGridScroll(event: Event): void {
   if (_soundboardNextCursor && remaining <= rowHeight * 2) void loadMoreSoundboard();
 }
 
+/** The panel stands on the message composer, or on the controls of the call, and never over them or over the navigation below: how high that is changes with replies, files and longer drafts. */
+let _placeObserver: ResizeObserver | null = null;
+function placeAboveComposer(): void {
+  const panel = document.getElementById('soundboard-panel'); const chat = panel?.closest('.main-content'); if (!panel || !chat) return;
+  const tops = [...chat.querySelectorAll('#msg-input-wrap, .composer-context, .vc-dock-wrap')].map(part => part.getBoundingClientRect()).filter(box => box.height > 0).map(box => box.top);
+  const composer = tops.length ? Math.max(0, Math.round(chat.getBoundingClientRect().bottom - Math.min(...tops))) : 0;
+  panel.style.setProperty('--soundboard-composer', `${composer}px`);
+}
+function watchComposer(panel: HTMLElement): void {
+  placeAboveComposer();
+  const chat = panel.closest('.main-content'); if (!chat || typeof ResizeObserver === 'undefined') return;
+  _placeObserver = new ResizeObserver(() => placeAboveComposer());
+  _placeObserver.observe(chat); for (const part of chat.querySelectorAll('#msg-input-wrap, .vc-dock-wrap')) _placeObserver.observe(part);
+}
+/** Says on which side there are more collections than fit. */
+function syncCategoryOverflow(): void {
+  const strip = document.querySelector<HTMLElement>('.soundboard-categories'); const frame = strip?.parentElement; if (!strip || !frame) return;
+  const more = strip.scrollWidth - strip.clientWidth;
+  frame.toggleAttribute('data-more-before', more > 1 && strip.scrollLeft > 1);
+  frame.toggleAttribute('data-more-after', more > 1 && strip.scrollLeft < more - 1);
+}
+function showCategory(button: HTMLElement | null | undefined): void { button?.scrollIntoView?.({ block: 'nearest', inline: 'center' }); }
+
 function handleSoundboardResize(): void {
+  placeAboveComposer(); syncCategoryOverflow();
   if (_soundboardSounds.length > SOUNDBOARD_DOM_WINDOW_SIZE && document.getElementById('soundboard-panel')) renderSoundboard();
 }
 
 async function changeCategory(category: SoundboardCategory): Promise<void> {
-  if (_soundboardCategory === category) return; _soundboardCategory = category; _soundboardCursor = null; _soundboardCursorHistory = []; _soundboardRenderedWindowStart = 0; renderSoundboard(); await refreshSoundboard(null);
+  if (_soundboardCategory === category) return; _soundboardCategory = category; _soundboardCursor = null; _soundboardCursorHistory = []; _soundboardRenderedWindowStart = 0; renderSoundboard();
+  showCategory(document.getElementById(`soundboard-tab-${category}`)); await refreshSoundboard(null);
 }
 export async function runSoundboardSearch(query: string): Promise<void> {
   const normalized = query.trim().slice(0, 64); if (_soundboardQuery === normalized) return;
@@ -614,12 +661,16 @@ async function goToPreviousPage(): Promise<void> {
   if (await refreshSoundboard(cursor)) _soundboardCursorHistory = history; renderSoundboard();
 }
 async function toggleFavorite(soundId: string): Promise<void> {
-  const sound = _soundboardSounds.find(item => item._id === soundId); if (!sound) return;
+  const sound = _soundboardSounds.find(item => item._id === soundId); if (!sound || _favoritesInFlight.has(soundId)) return;
+  // One at a time: two answers that overtake each other would leave the star on the wrong side.
+  _favoritesInFlight.add(soundId);
   const previous = sound.favorite; sound.favorite = !previous; renderSoundboard();
   try {
     const response = await apiFetch(soundboardApiPath(`/${encodeURIComponent(soundId)}/favorite`), { method: previous ? 'DELETE' : 'PUT' });
     if (!response.ok) throw userError(await errorMessage(response, t('snd_favorite_failed', 'Favori güncellenemedi')));
+    if (previous && _soundboardCategory === 'favorites') { _soundboardSounds = _soundboardSounds.filter(item => item._id !== soundId); renderSoundboard(); }
   } catch (error) { sound.favorite = previous; renderSoundboard(); toast(presentError(error, t('snd_favorite_failed', 'Favori güncellenemedi')), 'error'); }
+  finally { _favoritesInFlight.delete(soundId); }
 }
 function handleSoundboardPanelAction(event: Event): void {
   const target = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-soundboard-action], [data-soundboard-category]') : null; if (!target) return;
@@ -659,7 +710,7 @@ function handlePanelKeydown(event: KeyboardEvent): void {
     if (event.key === 'ArrowRight' || event.key === 'ArrowDown') nextIndex = (index + 1) % tabs.length;
     else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') nextIndex = (index - 1 + tabs.length) % tabs.length;
     else if (event.key === 'Home') nextIndex = 0; else if (event.key === 'End') nextIndex = tabs.length - 1; else return;
-    event.preventDefault(); tabs[nextIndex]?.focus(); return;
+    event.preventDefault(); tabs[nextIndex]?.focus(); showCategory(tabs[nextIndex]); return;
   }
   if (!target?.classList.contains('sound-btn')) return;
   const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.sound-btn:not(:disabled)')); const index = buttons.indexOf(target as HTMLButtonElement); if (index < 0) return;
@@ -683,28 +734,32 @@ export async function openSoundboard(): Promise<void> {
   const panel = document.createElement('section'); panel.id = 'soundboard-panel'; panel.className = 'soundboard-panel';
   panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'false'); panel.setAttribute('aria-labelledby', 'soundboard-title');
   panel.innerHTML = `
-    <header class="soundboard-header"><div><span class="soundboard-kicker">BRIDGE AUDIO</span><h2 id="soundboard-title">🎵 Soundboard</h2></div>
-      <div class="soundboard-header-actions"><button type="button" class="btn btn-secondary soundboard-upload" data-soundboard-action="open-upload" hidden>+ ${t('snd_add_sound', 'Ses ekle')}</button>
+    <header class="soundboard-header"><div><span class="soundboard-kicker">BRIDGE AUDIO</span><h2 id="soundboard-title"><span aria-hidden="true">🎵</span> ${t('soundboard', 'Ses Panosu')}</h2></div>
+      <div class="soundboard-header-actions"><button type="button" class="btn btn-secondary soundboard-upload" data-soundboard-action="open-upload" aria-label="${t('snd_add_sound', 'Ses ekle')}" title="${t('snd_add_sound', 'Ses ekle')}" hidden><span class="soundboard-upload-plus" aria-hidden="true">+</span><span class="soundboard-upload-words">${t('snd_add_sound', 'Ses ekle')}</span></button>
       <button type="button" class="icon-btn" data-soundboard-action="close" aria-label="${t('close', 'Kapat')}" title="${t('close', 'Kapat')}">✕</button></div></header>
-    <div class="soundboard-toolbar"><div class="soundboard-search-wrap"><span aria-hidden="true">⌕</span><label class="sr-only" for="soundboard-search">${t('snd_search', 'Ses ara')}</label>
+    <div class="soundboard-toolbar"><div class="soundboard-search-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><label class="sr-only" for="soundboard-search">${t('snd_search', 'Ses ara')}</label>
       <input id="soundboard-search" type="search" maxlength="64" autocomplete="off" placeholder="${t('snd_search', 'Ses ara')}" />
       <button type="button" class="soundboard-search-clear" data-soundboard-action="clear-search" aria-label="${t('snd_clear_search', 'Aramayı temizle')}" title="${t('snd_clear_search', 'Aramayı temizle')}" hidden>✕</button></div>
       <p id="soundboard-cooldown" class="soundboard-cooldown" role="status" aria-live="polite" hidden></p>
       <button type="button" class="soundboard-mute" data-soundboard-action="mute" aria-pressed="false"></button>
       <label class="soundboard-volume" for="soundboard-volume"><span class="sr-only">${t('snd_volume', 'Soundboard ses düzeyi')}</span><input id="soundboard-volume" type="range" min="0" max="100" step="5" /></label></div>
-    <div class="soundboard-body"><nav class="soundboard-categories" role="tablist" aria-label="${t('snd_collections', 'Ses koleksiyonları')}">
+    <div class="soundboard-body"><div class="soundboard-tabs"><div class="soundboard-categories" role="tablist" aria-label="${t('snd_collections', 'Ses koleksiyonları')}">
       ${categoryButton('all', '✦', t('all', 'Tümü'))}${categoryButton('favorites', '★', t('snd_favorites', 'Favoriler'))}${categoryButton('recent', '◷', t('snd_recent', 'Son'))}
-      ${categoryButton('frequent', '↻', t('snd_frequent', 'Sık'))}${categoryButton('server', '◉', t('snd_server', 'Sunucu'))}${categoryButton('global', 'B', 'Bridge')}</nav>
+      ${categoryButton('frequent', '↻', t('snd_frequent', 'Sık'))}${categoryButton('server', '◉', t('snd_server', 'Sunucu'))}${categoryButton('global', 'B', 'Bridge')}</div></div>
       <div class="soundboard-library" id="soundboard-library" role="tabpanel" aria-labelledby="soundboard-tab-all"><div id="soundboard-status" class="soundboard-state" role="status" aria-live="polite"></div>
-      <div id="soundboard-grid" class="soundboard-grid" role="grid" aria-label="${t('snd_sounds', 'Soundboard sesleri')}"></div>
-      <footer class="soundboard-pagination" aria-label="${t('snd_pages', 'Ses sayfaları')}"><button type="button" class="btn btn-secondary" data-soundboard-action="previous" disabled>‹ ${t('disc_prev', 'Önceki')}</button>
+      <div id="soundboard-grid" class="soundboard-grid" role="group" aria-label="${t('snd_sounds', 'Soundboard sesleri')}"></div>
+      <footer class="soundboard-pagination" aria-label="${t('snd_pages', 'Ses sayfaları')}"><button type="button" class="btn btn-secondary" data-soundboard-action="previous" disabled>${t('disc_prev', '‹ Önceki')}</button>
       <span id="soundboard-page-label" aria-live="polite">${t('snd_page_number', '{page}. sayfa', { page: 1 })}</span><span id="soundboard-load-more" role="status" aria-live="polite" hidden></span>
       <button type="button" class="btn btn-secondary" data-soundboard-action="next" disabled>${t('markup_sonraki_59807ab', 'Sonraki ›')}</button></footer></div></div>`;
   panel.addEventListener('click', handleSoundboardPanelAction); panel.addEventListener('input', handleSoundboardInput); panel.addEventListener('keydown', handlePanelKeydown);
   panel.querySelector('#soundboard-grid')?.addEventListener('scroll', handleSoundboardGridScroll);
+  panel.querySelector('.soundboard-categories')?.addEventListener('scroll', syncCategoryOverflow, { passive: true });
   window.addEventListener('resize', handleSoundboardResize);
-  document.querySelector('.chat-area')?.appendChild(panel) || document.body.appendChild(panel); syncSettingsControls();
-  queueMicrotask(() => document.getElementById('soundboard-search')?.focus()); await refreshSoundboard(null);
+  document.querySelector('.main-content')?.appendChild(panel) || document.body.appendChild(panel); syncSettingsControls();
+  watchComposer(panel); syncCategoryOverflow();
+  // On a touch screen the search field would bring up the keyboard, over the sounds that were asked for.
+  const touch = window.matchMedia?.('(pointer: coarse)').matches === true;
+  queueMicrotask(() => (touch ? panel.querySelector<HTMLElement>('[data-soundboard-action="close"]') : document.getElementById('soundboard-search'))?.focus()); await refreshSoundboard(null);
 }
 
 export function playSound(soundId: string): void {
@@ -716,9 +771,9 @@ export function playSound(soundId: string): void {
   }
   stopLocalPlayback(); const playback = createPlayback(sound);
   if (!playback) { toast(t('snd_play_failed', 'Ses oynatılamadı'), 'error'); return; }
-  const generation = ++_soundboardPlayGeneration; _soundboardAudio = playback; playback.audio.volume = _settings.muted ? 0 : _settings.volume;
+  const generation = ++_soundboardPlayGeneration; _soundboardAudio = playback; _localPlaybacks.add(playback); playback.audio.volume = _settings.muted ? 0 : _settings.volume;
   const button = Array.from(document.querySelectorAll<HTMLButtonElement>('.sound-btn')).find(candidate => candidate.dataset.soundId === soundId);
-  const finishLocal = () => { playback.cleanup(); if (_soundboardAudio !== playback) return; _soundboardAudio = null; button?.classList.remove('playing'); button?.setAttribute('aria-pressed', 'false'); };
+  const finishLocal = () => { playback.audio.pause(); playback.cleanup(); _localPlaybacks.delete(playback); if (_soundboardAudio !== playback) return; _soundboardAudio = null; button?.classList.remove('playing'); button?.setAttribute('aria-pressed', 'false'); };
   playback.audio.onended = finishLocal;
   playback.audio.onerror = () => finishLocal();
   playback.audio.play().then(() => {
@@ -726,7 +781,13 @@ export function playSound(soundId: string): void {
     button?.classList.add('playing'); button?.setAttribute('aria-pressed', 'true'); recordLocalUsage(soundId);
     const rtcApi = BridgeRegistry.get<{ isInVoice(): boolean; currentChannelId?: string | null }>('rtc'); const socketApi = BridgeRegistry.get<SocketLike>('socket');
     if (rtcApi?.isInVoice() && rtcApi.currentChannelId && socketApi) socketApi.emit('soundboard:play', { channelId: rtcApi.currentChannelId, soundId: sound._id });
-  }).catch(() => { if (_soundboardAudio === playback) _soundboardAudio = null; playback.cleanup(); button?.classList.remove('playing'); button?.setAttribute('aria-pressed', 'false'); toast(t('snd_play_failed', 'Ses oynatılamadı'), 'error'); });
+  }).catch(() => {
+    playback.audio.pause(); playback.cleanup(); _localPlaybacks.delete(playback);
+    // Overtaken by the next sound before it began: nothing failed, and the button belongs to the next one now.
+    if (generation !== _soundboardPlayGeneration) return;
+    if (_soundboardAudio === playback) _soundboardAudio = null;
+    button?.classList.remove('playing'); button?.setAttribute('aria-pressed', 'false'); toast(t('snd_play_failed', 'Ses oynatılamadı'), 'error');
+  });
 }
 export function stopSoundboard(): void {
   stopLocalPlayback(); while (_remotePlaybacks.length) { const playback = _remotePlaybacks.pop(); playback?.audio.pause(); playback?.cleanup(); }
@@ -901,6 +962,22 @@ export function initSoundboardSocket(socket: SocketLike): () => void {
   _soundboardSocket = socket; _soundboardSocketHandlers = handlers; for (const [event, handler] of handlers) socket.on(event, handler); return unbindSoundboardSocket;
 }
 function syncSoundboardSocket(): void { const socket = BridgeRegistry.get<SocketLike>('socket'); if (socket) initSoundboardSocket(socket); resyncOpenSoundboard(); }
+/** What was heard in a voice channel is not heard after it, and what may be played is asked about again. */
+function onVoiceLeft(): void { stopSoundboard(); resyncOpenSoundboard(); }
+function onVoiceJoined(): void { resyncOpenSoundboard(); }
+/** Nothing of an account goes on after it: neither its sounds nor its library. */
+function onSignedOut(): void { stopSoundboard(); closeSoundboardPanel(); _recentRemotePlays.clear(); _favoritesInFlight.clear(); }
+/** The panel is the library of the server that is open. */
+function onChannelSelected(): void {
+  if (!_soundboardServerId) return;
+  const open = BridgeRegistry.call<{ _id?: string } | null>('getCurrentServer');
+  if (open?._id && String(open._id) !== _soundboardServerId) closeSoundboardPanel(); else placeAboveComposer();
+}
+document.addEventListener('bridge:voice-left', onVoiceLeft);
+document.addEventListener('bridge:voice-joined', onVoiceJoined);
+document.addEventListener('bridge:auth-logout', onSignedOut);
+document.addEventListener('bridge:auth-transition', onSignedOut);
+document.addEventListener('bridge:channel-selected', onChannelSelected);
 BridgeRegistry.register('openSoundboard', openSoundboard);
 BridgeRegistry.register('setSoundboardUserSuppressed', setSoundboardUserSuppressed);
 BridgeRegistry.register('isSoundboardUserSuppressed', isSoundboardUserSuppressed);

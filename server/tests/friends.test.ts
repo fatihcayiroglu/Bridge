@@ -13,6 +13,8 @@ jest.mock('../db/loader', () => require('../db/index'));
 jest.mock('../db/repositories', () => ({
   Users: {
     findByUsername: async (username: string) => mockDb.users.findOne({ username }),
+    // The real repository has it; `/request` reads the sender's age band with it.
+    findById: async (id: string) => mockDb.users.findOne({ _id: id }),
     findByIds: async (ids: string[]) => {
       const users = [];
       for (const id of ids || []) {
@@ -114,6 +116,9 @@ beforeAll(async () => {
   await mockDb.users.insert(USER_A);
   await mockDb.users.insert(USER_B);
   await mockDb.users.insert(USER_C);
+  await mockDb.users.insert({ _id: 'ut', username: 'tess', displayName: 'Tess', adultOn: '2099-01-01', ageAssurance: 'self_declared' });
+  await mockDb.users.insert({ _id: 'ut2', username: 'theo', displayName: 'Theo', adultOn: '2099-01-01', ageAssurance: 'self_declared' });
+  await mockDb.users.insert({ _id: 'ug', username: 'gina', displayName: 'Gina', adultOn: null, ageAssurance: 'self_declared' });
 });
 
 afterEach(async () => {
@@ -126,6 +131,29 @@ afterEach(async () => {
   for (const row of await mockDb.blocks.find({})) {
     await mockDb.blocks.remove({ _id: row._id });
   }
+});
+
+describe('POST /api/friends/request — the age policy', () => {
+  const ask = (from: string, username: string) => request(app)
+    .post('/api/friends/request').set('Authorization', `Bearer ${token(from)}`).send({ username });
+
+  it('an adult cannot send a teen a friend request, and the answer does not say why', async () => {
+    const res = await ask('ug', 'tess');
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: 'Already friends or request pending' });
+    expect(await mockDb.friendships.find({})).toHaveLength(0);
+  });
+
+  it('neither can an account whose age is not known', async () => {
+    const res = await ask('ua', 'tess');
+    expect(res.status).toBe(409);
+    expect(await mockDb.friendships.find({})).toHaveLength(0);
+  });
+
+  it('a teen can ask another teen, and can ask an adult', async () => {
+    expect((await ask('ut2', 'tess')).status).toBe(200);
+    expect((await ask('ut', 'gina')).status).toBe(200);
+  });
 });
 
 describe('POST /api/friends/request', () => {

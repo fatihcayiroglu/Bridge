@@ -391,7 +391,7 @@ class MemberRepository {
     return this.update(userId, serverId, { roles: JSON.stringify(roles) });
   }
 
-  private normalizeStoredRoles(value: unknown): string[] {
+  normalizeStoredRoles(value: unknown): string[] {
     const clean = (items: unknown[]): string[] => [...new Set(items
       .filter((role): role is string => typeof role === 'string')
       .map(role => role.trim())

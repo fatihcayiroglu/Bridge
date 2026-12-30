@@ -51,8 +51,11 @@ describe('PollRepository durable mutation contracts', () => {
     await expect(Polls.findById('p1')).resolves.toEqual({ _id: 'p1' });
     expect(mockDb.polls.findOne).toHaveBeenCalledWith({ _id: 'p1' });
 
-    mockDb.polls.find.mockResolvedValue(undefined);
+    const sort = jest.fn().mockResolvedValue(undefined);
+    mockDb.polls.find.mockReturnValue({ sort });
     await expect(Polls.findByChannel('c1')).resolves.toEqual([]);
+    expect(mockDb.polls.find).toHaveBeenCalledWith({ channelId: 'c1' });
+    expect(sort).toHaveBeenCalledWith({ createdAt: -1 });
 
     mockDb.polls.insert.mockImplementation(async (row: any) => row);
     const inserted: any = await Polls.insert({ _id: 'caller', createdAt: 1, channelId: 'c1', question: 'Q' });

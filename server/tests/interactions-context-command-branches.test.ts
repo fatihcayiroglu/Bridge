@@ -387,3 +387,32 @@ describe('GET /context-commands', () => {
     expect(res.body).toEqual([{ name: 'gecerli', botId: 'b2', botName: 'b' }]);
   });
 });
+
+// ════════════════════════════════════════════════════════════════════════════
+describe('izin isteyen bağlam komutu', () => {
+  const ban = () => post({ type: 'user_command', customId: 'Yasakla', serverId: SRV, targetUserId: 'user-2' });
+  const list = async () => (await request(app).get('/api/interactions/context-commands').query({ serverId: SRV })).body as { name: string }[];
+
+  beforeEach(() => {
+    repos.Bots.findInstalledForServer.mockResolvedValue([{
+      _id: BOT, username: 'mod', webhookUrl: 'https://bot.example/hook',
+      contextCommands: [{ name: 'ozet', type: 'USER_COMMAND' }, { name: 'Yasakla', type: 'USER_COMMAND', permission: 'BAN_MEMBERS' }],
+    }]);
+  });
+
+  it('izni olmayanın çağrısı ne bota ne webhooka ulaşır, listede de görünmez', async () => {
+    const res = await ban();
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('COMMAND_PERMISSION');
+    expect(emitted).toHaveLength(0);
+    expect(fetchT).not.toHaveBeenCalled();
+    expect((await list()).map(c => c.name)).toEqual(['ozet']);
+  });
+
+  it('izni olan çağırabilir', async () => {
+    resolvePerms.mockResolvedValue(ALLOWED | PERMS.BAN_MEMBERS);
+    expect((await ban()).status).toBe(200);
+    expect(emitted.some(e => e.room === `bot:${BOT}`)).toBe(true);
+    expect((await list()).map(c => c.name)).toEqual(['ozet', 'Yasakla']);
+  });
+});

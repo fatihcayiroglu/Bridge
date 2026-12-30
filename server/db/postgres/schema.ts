@@ -7,8 +7,8 @@
 const SCHEMA = `
 CREATE OR REPLACE FUNCTION bridge_valid_totp_secret(value text)
 RETURNS boolean LANGUAGE sql IMMUTABLE STRICT AS $$
-  SELECT char_length(value) BETWEEN 16 AND 134
-     AND value ~ '^[A-Za-z2-7]{16,128}={0,6}$'
+  SELECT (char_length(value) BETWEEN 16 AND 134 AND value ~ '^[A-Za-z2-7]{16,128}={0,6}$')
+      OR (char_length(value) BETWEEN 62 AND 256 AND value ~ '^v1:[A-Za-z0-9_-]+$')
 $$;
 CREATE OR REPLACE FUNCTION bridge_valid_two_factor_backup(value jsonb)
 RETURNS boolean LANGUAGE plpgsql IMMUTABLE STRICT AS $$
@@ -48,6 +48,25 @@ CREATE TABLE IF NOT EXISTS users (
   "friendSuggestions" BOOLEAN NOT NULL DEFAULT FALSE,
   -- Migration 107: the avatar of the social world; NULL until the first visit.
   "worldAppearance" JSONB,
+  -- Migration 122: the look of the interface kept for the person's other devices; NULL until they ask for it.
+  "savedLook" JSONB,
+  "savedSpaces" JSONB,
+  intent TEXT,
+  "statusExpiresAt" BIGINT,
+  labs JSONB,
+  facets JSONB,
+  "profileAudience" JSONB,
+  continuity JSONB,
+  "verifiedLinks" JSONB,
+  -- Migration 123: the age policy (lib/ageAssurance.ts). Not the birth date: the day the person becomes an adult
+  -- (NULL once they are one), how the age is known, and when it was declared. NULL: not declared.
+  "adultOn" DATE,
+  "ageAssurance" TEXT CONSTRAINT "users_ageAssurance_check"
+    CHECK ("ageAssurance" IS NULL OR "ageAssurance" IN ('self_declared', 'guardian_confirmed', 'verified')),
+  "ageDeclaredAt" BIGINT,
+  -- Migration 138: creator discovery. Listed on the person's request (NULL: not listed); held by staff (NULL: not held).
+  "creatorListedAt" BIGINT,
+  "creatorHeldAt" BIGINT,
   bio TEXT NOT NULL DEFAULT '',
   website TEXT NOT NULL DEFAULT '',
   location TEXT NOT NULL DEFAULT '',
@@ -63,6 +82,7 @@ CREATE TABLE IF NOT EXISTS users (
   "emailVerified" BOOLEAN NOT NULL DEFAULT FALSE,
   "emailToken" TEXT,
   "emailTokenExp" BIGINT,
+  "emailPending" TEXT,
   "twoFactorSecret" TEXT,
   "twoFactorEnabled" BOOLEAN NOT NULL DEFAULT FALSE,
   "twoFactorBackup" JSONB NOT NULL DEFAULT '[]',
@@ -119,8 +139,78 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
   "usedAt" BIGINT,
   family TEXT,
   "tokenVersion" INTEGER NOT NULL
-    CONSTRAINT refresh_tokens_token_version_nonnegative CHECK ("tokenVersion" >= 0)
+    CONSTRAINT refresh_tokens_token_version_nonnegative CHECK ("tokenVersion" >= 0),
+  -- Migration 108: what the owner recognises the sign-in by, and when it was.
+  client TEXT,
+  "startedAt" BIGINT
 );
+CREATE TABLE IF NOT EXISTS account_activity (
+  _id TEXT PRIMARY KEY,
+  "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  client TEXT,
+  "createdAt" BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_account_activity_user ON account_activity("userId", "createdAt" DESC);
+CREATE INDEX IF NOT EXISTS idx_account_activity_age ON account_activity("createdAt");
+
+-- Migration 109: delivery of end-to-end encrypted conversations. Public keys and ciphertext only.
+CREATE TABLE IF NOT EXISTS e2ee_devices (
+  _id TEXT PRIMARY KEY,
+  "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+  "sessionId" TEXT NOT NULL,
+  client TEXT,
+  "createdAt" BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_e2ee_devices_user ON e2ee_devices("userId");
+CREATE TABLE IF NOT EXISTS e2ee_key_packages (
+  id BIGSERIAL PRIMARY KEY,
+  "deviceId" TEXT NOT NULL REFERENCES e2ee_devices(_id) ON DELETE CASCADE,
+  package TEXT NOT NULL,
+  "lastResort" BOOLEAN NOT NULL DEFAULT FALSE
+);
+CREATE INDEX IF NOT EXISTS idx_e2ee_key_packages_device ON e2ee_key_packages("deviceId", "lastResort", id);
+CREATE TABLE IF NOT EXISTS e2ee_conversations (
+  _id TEXT PRIMARY KEY,
+  "mlsGroup" TEXT NOT NULL,
+  epoch BIGINT NOT NULL,
+  head BIGINT NOT NULL,
+  since BIGINT NOT NULL,
+  "createdAt" BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS e2ee_log (
+  "conversationId" TEXT NOT NULL REFERENCES e2ee_conversations(_id) ON DELETE CASCADE,
+  position BIGINT NOT NULL,
+  "senderUser" TEXT,
+  "senderDevice" TEXT NOT NULL,
+  "messageId" TEXT NOT NULL,
+  change BOOLEAN NOT NULL,
+  bytes TEXT NOT NULL,
+  "createdAt" BIGINT NOT NULL,
+  PRIMARY KEY ("conversationId", position)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_e2ee_log_once ON e2ee_log("conversationId", "senderDevice", "messageId");
+CREATE INDEX IF NOT EXISTS idx_e2ee_log_age ON e2ee_log("createdAt");
+CREATE INDEX IF NOT EXISTS idx_e2ee_log_sender ON e2ee_log("senderUser");
+CREATE TABLE IF NOT EXISTS e2ee_welcomes (
+  "conversationId" TEXT NOT NULL REFERENCES e2ee_conversations(_id) ON DELETE CASCADE,
+  "deviceId" TEXT NOT NULL REFERENCES e2ee_devices(_id) ON DELETE CASCADE,
+  position BIGINT NOT NULL,
+  bytes TEXT NOT NULL,
+  "createdAt" BIGINT NOT NULL,
+  PRIMARY KEY ("conversationId", "deviceId")
+);
+CREATE INDEX IF NOT EXISTS idx_e2ee_welcomes_device ON e2ee_welcomes("deviceId");
+CREATE TABLE IF NOT EXISTS e2ee_files (
+  _id TEXT PRIMARY KEY,
+  "conversationId" TEXT NOT NULL REFERENCES e2ee_conversations(_id) ON DELETE CASCADE,
+  "senderUser" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+  bytes BYTEA NOT NULL,
+  "createdAt" BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_e2ee_files_conversation ON e2ee_files("conversationId");
+CREATE INDEX IF NOT EXISTS idx_e2ee_files_sender ON e2ee_files("senderUser");
+CREATE INDEX IF NOT EXISTS idx_e2ee_files_age ON e2ee_files("createdAt");
 CREATE INDEX IF NOT EXISTS idx_rt_userId  ON refresh_tokens("userId");
 CREATE INDEX IF NOT EXISTS idx_rt_expires ON refresh_tokens("expiresAt");
 -- Sprint 10: revokeByFamily. KISMI indeks -- migrations_pg/002 ve 016 ile AYNI.
@@ -496,6 +586,76 @@ CREATE TABLE IF NOT EXISTS game_sdk_grants (
   CONSTRAINT game_sdk_grants_lifetime_valid CHECK ("expiresAt" > "createdAt" AND "expiresAt" - "createdAt" <= 2592000000)
 );
 CREATE INDEX IF NOT EXISTS idx_game_sdk_grants_user ON game_sdk_grants("userId");
+CREATE TABLE IF NOT EXISTS marketplace_publishers (
+  _id TEXT PRIMARY KEY,
+  "userId" TEXT NOT NULL,
+  handle TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  "publicKey" TEXT NOT NULL,
+  domain TEXT,
+  "verifiedAt" BIGINT,
+  "suspendedAt" BIGINT,
+  reason TEXT,
+  "createdAt" BIGINT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_marketplace_publishers_user ON marketplace_publishers("userId") WHERE "userId" <> 'deleted-user';
+CREATE TABLE IF NOT EXISTS marketplace_packages (
+  _id TEXT PRIMARY KEY,
+  "publisherId" TEXT NOT NULL REFERENCES marketplace_publishers(_id),
+  kind TEXT NOT NULL CONSTRAINT marketplace_packages_kind_valid CHECK (kind IN ('theme', 'plugin', 'game', 'template')),
+  state TEXT NOT NULL DEFAULT 'listed' CONSTRAINT marketplace_packages_state_valid CHECK (state IN ('listed', 'withdrawn', 'revoked')),
+  featured BOOLEAN NOT NULL DEFAULT FALSE,
+  "latestVersionId" TEXT,
+  uses INTEGER NOT NULL DEFAULT 0,
+  reason TEXT,
+  "createdAt" BIGINT NOT NULL,
+  "updatedAt" BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_marketplace_packages_kind ON marketplace_packages(kind, state);
+CREATE TABLE IF NOT EXISTS marketplace_versions (
+  _id TEXT PRIMARY KEY,
+  "packageId" TEXT NOT NULL REFERENCES marketplace_packages(_id) ON DELETE CASCADE,
+  version TEXT NOT NULL,
+  state TEXT NOT NULL DEFAULT 'pending' CONSTRAINT marketplace_versions_state_valid CHECK (state IN ('pending', 'approved', 'rejected', 'revoked')),
+  digest TEXT NOT NULL,
+  signature TEXT NOT NULL,
+  "publicKey" TEXT NOT NULL,
+  manifest JSONB NOT NULL,
+  package TEXT NOT NULL,
+  "reviewedBy" TEXT,
+  "reviewedAt" BIGINT,
+  reason TEXT,
+  "createdAt" BIGINT NOT NULL,
+  UNIQUE ("packageId", version)
+);
+CREATE INDEX IF NOT EXISTS idx_marketplace_versions_state ON marketplace_versions(state, "createdAt");
+CREATE TABLE IF NOT EXISTS marketplace_installs (
+  _id TEXT PRIMARY KEY,
+  "packageId" TEXT NOT NULL REFERENCES marketplace_packages(_id) ON DELETE CASCADE,
+  "versionId" TEXT NOT NULL REFERENCES marketplace_versions(_id) ON DELETE CASCADE,
+  "userId" TEXT REFERENCES users(_id) ON DELETE CASCADE,
+  "serverId" TEXT REFERENCES servers(_id) ON DELETE CASCADE,
+  permissions JSONB NOT NULL DEFAULT '[]',
+  "publicKey" TEXT NOT NULL,
+  "createdAt" BIGINT NOT NULL,
+  "updatedAt" BIGINT NOT NULL,
+  CONSTRAINT marketplace_installs_one_holder CHECK (("userId" IS NULL) <> ("serverId" IS NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_marketplace_installs_user ON marketplace_installs("userId", "packageId") WHERE "userId" IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_marketplace_installs_server ON marketplace_installs("serverId", "packageId") WHERE "serverId" IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_marketplace_installs_package ON marketplace_installs("packageId");
+CREATE TABLE IF NOT EXISTS marketplace_reports (
+  _id TEXT PRIMARY KEY,
+  "packageId" TEXT NOT NULL REFERENCES marketplace_packages(_id) ON DELETE CASCADE,
+  version TEXT,
+  "reporterId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+  reason TEXT NOT NULL,
+  detail TEXT NOT NULL DEFAULT '',
+  "closedAt" BIGINT,
+  outcome TEXT,
+  "createdAt" BIGINT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_marketplace_reports_open ON marketplace_reports("packageId", "reporterId") WHERE "closedAt" IS NULL;
 
 CREATE TABLE IF NOT EXISTS personal_data_requests (
   _id TEXT PRIMARY KEY,
@@ -559,6 +719,37 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   "createdAt" BIGINT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_audit_server ON audit_logs("serverId");
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS seq BIGINT;
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS seal TEXT;
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS "sealKey" TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_audit_logs_seq ON audit_logs("serverId", seq) WHERE seq IS NOT NULL;
+CREATE TABLE IF NOT EXISTS audit_log_cuts (
+  "serverId" TEXT PRIMARY KEY,
+  seq BIGINT NOT NULL,
+  seal TEXT NOT NULL,
+  "cutSeal" TEXT NOT NULL,
+  "cutKey" TEXT NOT NULL,
+  "cutAt" BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS moderation_appeals (
+  _id TEXT PRIMARY KEY,
+  "serverId" TEXT NOT NULL REFERENCES servers(_id) ON DELETE CASCADE,
+  "decisionId" TEXT NOT NULL,
+  action TEXT NOT NULL,
+  "appellantId" TEXT NOT NULL,
+  "originalActorId" TEXT,
+  statement TEXT NOT NULL,
+  "appealState" TEXT NOT NULL,
+  "decidedAt" BIGINT NOT NULL,
+  "submittedAt" BIGINT NOT NULL,
+  "reviewerId" TEXT,
+  "resolvedAt" BIGINT,
+  "reasonCode" TEXT,
+  answer TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_moderation_appeals_once ON moderation_appeals("decisionId");
+CREATE INDEX IF NOT EXISTS idx_moderation_appeals_server ON moderation_appeals("serverId", "appealState", "submittedAt");
+CREATE INDEX IF NOT EXISTS idx_moderation_appeals_appellant ON moderation_appeals("appellantId");
 
 CREATE TABLE IF NOT EXISTS voice_messages (
   _id TEXT PRIMARY KEY,
@@ -691,7 +882,8 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
   endpoint TEXT UNIQUE NOT NULL,
   keys JSONB NOT NULL DEFAULT '{}',
   "createdAt" BIGINT NOT NULL,
-  "updatedAt" BIGINT
+  "updatedAt" BIGINT,
+  "sessionId" TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_push_user ON push_subscriptions("userId");
 
@@ -701,7 +893,8 @@ CREATE TABLE IF NOT EXISTS native_push_tokens (
   platform TEXT NOT NULL DEFAULT 'unknown',
   token TEXT UNIQUE NOT NULL,
   "createdAt" BIGINT NOT NULL,
-  "updatedAt" BIGINT
+  "updatedAt" BIGINT,
+  "sessionId" TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_nativepush_user ON native_push_tokens("userId");
 
@@ -724,6 +917,28 @@ CREATE TABLE IF NOT EXISTS admin_logs (
   "createdAt" BIGINT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_adminlogs_admin ON admin_logs("adminId");
+ALTER TABLE admin_logs ADD COLUMN IF NOT EXISTS seq BIGINT;
+ALTER TABLE admin_logs ADD COLUMN IF NOT EXISTS seal TEXT;
+ALTER TABLE admin_logs ADD COLUMN IF NOT EXISTS "sealKey" TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_admin_logs_seq ON admin_logs(seq) WHERE seq IS NOT NULL;
+CREATE TABLE IF NOT EXISTS platform_roles (
+  _id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  capabilities JSONB NOT NULL,
+  "createdBy" TEXT,
+  "createdAt" BIGINT NOT NULL,
+  "updatedAt" BIGINT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_platform_roles_name ON platform_roles(LOWER(name));
+CREATE TABLE IF NOT EXISTS platform_role_grants (
+  "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+  "roleId" TEXT NOT NULL,
+  "grantedBy" TEXT,
+  "grantedAt" BIGINT NOT NULL,
+  "expiresAt" BIGINT,
+  PRIMARY KEY ("userId", "roleId")
+);
+CREATE INDEX IF NOT EXISTS idx_platform_role_grants_role ON platform_role_grants("roleId");
 
 -- Full-Text Search (PostgreSQL native)
 CREATE EXTENSION IF NOT EXISTS unaccent;

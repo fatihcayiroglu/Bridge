@@ -44,6 +44,15 @@ pub struct ChannelOutbox {
     base_url: String,
 }
 
+/// What goes with a message that is queued.
+#[derive(Default, Clone, Copy)]
+pub struct More<'a> {
+    /// The draft it was written as.
+    pub draft: Option<&'a LocalDraftSnapshot>,
+    /// The message it answers.
+    pub reply_to: Option<&'a str>,
+}
+
 impl ChannelOutbox {
     /// Bind the outbox of `user_id` (as opened by the draft opener: same
     /// database, same key provider) to the backend at `base_url`.
@@ -96,6 +105,22 @@ impl ChannelOutbox {
         now_ms: f64,
         draft: Option<&LocalDraftSnapshot>,
     ) -> Result<(), String> {
+        let more = More {
+            draft,
+            reply_to: None,
+        };
+        self.queue_with(server_id, channel_id, content, ack_id, now_ms, more)
+    }
+
+    pub fn queue_with(
+        &self,
+        server_id: &str,
+        channel_id: &str,
+        content: &str,
+        ack_id: &str,
+        now_ms: f64,
+        more: More<'_>,
+    ) -> Result<(), String> {
         let mut entry = json!({
             "ackId": ack_id,
             "userId": self.user_id,
@@ -108,7 +133,10 @@ impl ChannelOutbox {
             "state": OutboxState::Queued.as_str(),
             "attempts": 0.0,
         });
-        if let Some(draft) = draft {
+        if let Some(id) = more.reply_to {
+            entry["replyToId"] = json!(id);
+        }
+        if let Some(draft) = more.draft {
             entry["gpuiDraftSavedAt"] = json!(draft.saved_at);
             entry["gpuiDraftDigest"] = json!(bridge_core::crypto::local_digest_hex(&draft.text));
         }
@@ -224,6 +252,12 @@ impl ChannelOutbox {
                     == Some(digest.as_str())
         })
     }
+}
+
+/// The message that an entry answers, if it answers one.
+pub fn reply_to(entry: &OutboxEntry) -> Option<&str> {
+    let id = entry.as_map().get("replyToId")?.as_str()?;
+    (!id.is_empty()).then_some(id)
 }
 
 /// Error text without entry content (queue size and kind only).

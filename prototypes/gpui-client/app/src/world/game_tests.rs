@@ -57,6 +57,67 @@ fn state(id: &str, view: Option<View>, phase: Phase) -> GameState {
         players: vec![player("a", "Ayşe"), player("ab", "Barış")],
         view,
         result: None,
+        watching: false,
+        watchers: 0,
+    }
+}
+
+/// The camera goes with one player after the other; nothing a watcher presses reaches the game.
+#[test]
+fn who_watches_follows_the_players_and_plays_nothing() {
+    let game = Game::new("parkour-party", &["a", "ab"], 1).unwrap();
+    let watched = |view| GameState {
+        you: "z".into(),
+        watching: true,
+        ..state("parkour-party", Some(view), Phase::Playing)
+    };
+    let mut ui = GameUi::new(watched(game.view("")), 10.0);
+    assert!(!ui.plays() && !ui.is_host() && !ui.can_join() && ui.can_follow());
+    let seen = |player: &str| game.view(player).scene().focus;
+    assert_eq!((ui.follows(), ui.scene().focus), (Some("Ayşe"), seen("a")));
+    ui.follow_next();
+    assert_eq!(
+        (ui.follows(), ui.scene().focus),
+        (Some("Barış"), seen("ab"))
+    );
+    ui.update(watched(game.view("")));
+    assert_eq!(ui.follows(), Some("Barış"), "who was chosen stays chosen");
+    assert!(ui.hud(Locale::En).contains(&"Spectating".to_owned()));
+    assert_eq!(ui.labels().len(), 2, "both have their names");
+    ui.press(Press::Main);
+    let run = Held {
+        dir: Vec2::new(1.0, 0.0),
+        jump: true,
+        action: true,
+    };
+    assert_eq!(ui.tick(11.0, run), None);
+    // Whom they followed is gone; then the round is over and a seat is free.
+    let mut alone = game.clone();
+    alone.remove("ab");
+    ui.update(watched(alone.view("")));
+    assert_eq!((ui.follows(), ui.can_follow()), (Some("Ayşe"), false));
+    ui.update(GameState {
+        phase: Phase::Finished,
+        ..watched(alone.view(""))
+    });
+    assert!(ui.can_join());
+
+    // Where the picture shows the whole table there is nobody to follow, and nothing is "yours".
+    for (id, own) in [
+        ("eight-ball-pool", "Your"),
+        ("tower-chaos", "your"),
+        ("mini-golf", "Your"),
+    ] {
+        let game = Game::new(id, &["a", "ab"], 1).unwrap();
+        let state = GameState {
+            watching: true,
+            ..state(id, Some(game.view("")), Phase::Playing)
+        };
+        let ui = GameUi::new(state, 10.0);
+        assert!(!ui.can_follow() && !ui.can_shoot() && !ui.can_place() && !ui.can_drop());
+        assert_eq!(ui.follows(), None);
+        let hud = ui.hud(Locale::En).join("\n");
+        assert!(!hud.contains(own) && !hud.contains("(you)"), "{hud}");
     }
 }
 
@@ -231,6 +292,11 @@ fn the_keypad_needs_three_digits() {
     }
     ui.press(Press::Action);
     assert_eq!((ui.tick(10.2, NONE), ui.digits.len()), (None, 2));
+    // A gamepad has no digits: one more, and higher.
+    ui.press(Press::NextDigit);
+    ui.press(Press::RaiseDigit);
+    assert_eq!(ui.digits.last(), Some(&1));
+    ui.digits.pop();
     ui.press(Press::Digit(0));
     ui.press(Press::Action);
     let (2, sent) = ui.tick(10.3, NONE).unwrap() else {
@@ -290,4 +356,20 @@ fn names_replace_ids() {
         panic!("{labels:?}")
     };
     assert_eq!(name, "Barış");
+}
+
+/// Every view after the first ten seconds of a fall used to be refused, so the round stood still on the screen.
+#[test]
+fn a_long_round_stays_drawable_for_who_fell() {
+    use bridge_game_core::lastone::LastOne;
+    let mut game = LastOne::new(&["a", "b", "c"], &mut Rng::new(13));
+    game.players[2].pos.x = 50.0;
+    for _ in 0..1200 {
+        for player in &mut game.players[..2] {
+            player.air = 1.0; // Still jumping.
+        }
+        game.tick(0.05);
+        assert!(drawable(&View::LastOne(game.view("c")).scene()));
+    }
+    assert!(!game.done && game.players[2].out_at.is_some());
 }

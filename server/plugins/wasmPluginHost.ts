@@ -69,8 +69,11 @@ export function isWasmManifest(meta: unknown): boolean {
 }
 
 export interface LoadOptions {
-  pluginDir: string;
-  meta: Record<string, unknown>;
+  /** Where plugin.json lies, for a plugin of the installation. */
+  pluginDir?: string;
+  meta?: Record<string, unknown>;
+  /** Or a plugin that was read and checked elsewhere (plugins/installedPlugins.ts). */
+  ready?: { manifest: WasmPluginManifest; bytes: Uint8Array };
   hooks: HookBus;
   logger: WasmLogger;
   limits?: Partial<WasmLimits>;
@@ -98,7 +101,8 @@ export function readWasmManifest(pluginDir: string, meta: Record<string, unknown
 }
 
 export function loadWasmPlugin(opts: LoadOptions): LoadedWasmPlugin | { error: string } {
-  const read = readWasmManifest(opts.pluginDir, opts.meta, opts.limits?.maxModuleBytes);
+  const read = opts.ready ? { ok: true as const, ...opts.ready }
+    : readWasmManifest(opts.pluginDir ?? '', opts.meta ?? {}, opts.limits?.maxModuleBytes);
   if (!read.ok) return { error: read.reason };
   const { manifest, bytes } = read;
   const run = opts.run ?? runWasmPlugin;

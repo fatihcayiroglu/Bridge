@@ -160,6 +160,7 @@
 </section>
 
 <style>
+.isc input[type='range'] { width: 100%; height: 28px; margin: 0; accent-color: var(--brand); }
 .isc { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; }
 .isc-head h4 { margin: 0 0 2px; font-size: var(--text-sm); }
 .isc-hint { margin: 0; font-size: var(--text-2xs); color: var(--text-muted); }

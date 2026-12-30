@@ -15,7 +15,10 @@
 //     storage). Bu bir arama hatasi DEGILDIR; sessizce yutulur ve arama
 //     calismaya devam eder.
 
-const STORAGE_KEY = 'bridge:recent-searches';
+import { ownKey } from '../account-storage.ts';
+
+/** What somebody looked for is theirs: the other accounts of this browser have lists of their own. */
+const storageKey = (): string => ownKey('bridge:recent-searches');
 
 /** Ustu asildiginda en eskisi dusurulur. Liste tarama listesi degil, kisayoldur. */
 export const MAX_RECENT = 8;
@@ -76,7 +79,7 @@ export function parseRecent(raw: unknown): string[] {
 export function loadRecent(storage: StorageLike | null = defaultStorage()): string[] {
   if (!storage) return [];
   try {
-    return parseRecent(storage.getItem(STORAGE_KEY));
+    return parseRecent(storage.getItem(storageKey()));
   } catch {
     return [];
   }
@@ -85,7 +88,7 @@ export function loadRecent(storage: StorageLike | null = defaultStorage()): stri
 export function saveRecent(list: readonly string[], storage: StorageLike | null = defaultStorage()): void {
   if (!storage) return;
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, MAX_RECENT)));
+    storage.setItem(storageKey(), JSON.stringify(list.slice(0, MAX_RECENT)));
   } catch {
     // Kota dolu / yazma engelli. Arama calismaya devam eder.
   }
@@ -94,7 +97,7 @@ export function saveRecent(list: readonly string[], storage: StorageLike | null 
 export function clearRecent(storage: StorageLike | null = defaultStorage()): void {
   if (!storage) return;
   try {
-    storage.removeItem(STORAGE_KEY);
+    storage.removeItem(storageKey());
   } catch {
     /* yoksayilir */
   }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from './i18n/reactive.svelte.ts';
+  import { localeTag, t } from './i18n/reactive.svelte.ts';
   import { onDestroy, onMount } from 'svelte';
   import { BridgeRegistry } from './bridge-registry.js';
   import { focusTrap } from './a11y/focusTrap.ts';
@@ -76,6 +76,10 @@
   let invitationEventId = $state('');
   let inviteUsername = $state('');
   let invitationNotice = $state('');
+  // D10-19-06: events made from a calendar file, and those left out with why.
+  let importing = $state(false);
+  let importInput = $state<HTMLInputElement | null>(null);
+  let importResult = $state<{ created: number; skipped: Array<{ title: string | null; reason: string }> } | null>(null);
   let canManage = $state(false);
   let createOpen = $state(false);
   let editingId = $state('');
@@ -188,7 +192,7 @@
     finally { mutationBusy = ''; }
   }
   function formatDate(epoch: number): string {
-    try { return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(epoch); } catch { return new Date(epoch).toLocaleString(); }
+    try { return new Intl.DateTimeFormat(localeTag(), { dateStyle: 'medium', timeStyle: 'short' }).format(epoch); } catch { return new Date(epoch).toLocaleString(localeTag()); }
   }
   function filterLabel(value: Filter): string {
     switch (value) {
@@ -314,6 +318,49 @@
     finally { mutationBusy = ''; }
   }
 
+  const IMPORT_MAX_BYTES = 512 * 1024;
+  function skipReason(reason: string): string {
+    switch (reason) {
+      case 'ALREADY_HERE': return t('ics_skip_already_here');
+      case 'IN_THE_PAST': return t('ics_skip_past');
+      case 'RECURRENCE_UNSUPPORTED': return t('ics_skip_recurrence');
+      case 'NO_TITLE': return t('ics_skip_no_title');
+      case 'CANCELLED': return t('ics_skip_cancelled');
+      case 'CHANGED_OCCURRENCE': return t('ics_skip_changed');
+      case 'TIMEZONE_UNKNOWN': return t('ics_skip_timezone');
+      case 'TOO_MANY': return t('ics_skip_too_many');
+      default: return t('ics_skip_unreadable');
+    }
+  }
+
+  async function importCalendar(file: File | undefined): Promise<void> {
+    const fetcher = api(); const sid = serverId;
+    if (importInput) importInput.value = '';
+    if (!file || !fetcher || !sid || !canManage || importing) return;
+    error = ''; importResult = null;
+    if (file.size > IMPORT_MAX_BYTES) { error = t('ics_too_large'); return; }
+    importing = true;
+    try {
+      const ics = await file.text();
+      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+      const response = await fetcher(`/api/servers/${encodeURIComponent(sid)}/events/import`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ics, timeZone }),
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => null) as { code?: string } | null;
+        error = body?.code === 'CALENDAR_INVALID' ? t('ics_not_calendar') : response.status === 403 ? t('ics_not_allowed') : t('ics_failed');
+        return;
+      }
+      const body = await response.json() as { created?: number; skipped?: Array<{ title?: string | null; reason?: string }> };
+      importResult = {
+        created: Number(body.created) || 0,
+        skipped: (Array.isArray(body.skipped) ? body.skipped : []).map((x) => ({ title: typeof x.title === 'string' ? x.title : null, reason: String(x.reason ?? '') })),
+      };
+      if (importResult.created) await load(true);
+    } catch (err) { log.error('event calendar import failed', err); error = t('ics_failed'); }
+    finally { importing = false; }
+  }
+
   function cancelChannelRequest(): void {
     channelRequest?.abort();
     channelRequest = null;
@@ -413,7 +460,8 @@
     try {
       const response = await fetcher(`/api/servers/${encodeURIComponent(sid)}/events/${encodeURIComponent(editingId)}`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: title.trim(), description: description.trim() || undefined, location: location.trim() || undefined, startsAt: startIso, endsAt: endIso || undefined, recurrence: recurrenceBody(), ...channelActivityBody(true) }),
+        // Empty texts are sent: what was removed from the form is removed from the event.
+        body: JSON.stringify({ title: title.trim(), description: description.trim(), location: location.trim(), startsAt: startIso, endsAt: endIso ?? '', recurrence: recurrenceBody(), ...channelActivityBody(true) }),
       });
       if (!response.ok && await needsVoiceChannel(response)) { error = NEEDS_VOICE_CHANNEL_MESSAGE(); await load(true, true); return; }
       if (!response.ok) { error = safeError(response.status, 'update'); await load(true, true); return; }
@@ -509,7 +557,7 @@
 {#if visible}
 <div class="events-overlay" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) close(); }}>
   <div class="events-panel" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="events-title" use:focusTrap={{ initialFocus: '.events-close' }} onkeydown={(e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
-    <header><div><small>{t('markup_sunucu_etkinlikleri_0b1faaa', "Sunucu etkinlikleri")}</small><h2 id="events-title">{serverName}</h2></div><div class="header-actions">{#if canManage && filter !== 'communities'}<button type="button" class="primary" onclick={() => { if (createOpen) resetEditor(); else { resetEditor(); loadChannelOptions(); createOpen = true; error = ''; } }}>{createOpen ? t("ccp_cancel") : t("surface_etkinlik_olustur_6a830b")}</button>{/if}<button type="button" class="events-close secondary" onclick={close} aria-label={t('attr_etkinlikleri_kapat_9860632', "Etkinlikleri kapat")}>✕</button></div></header>
+    <header><div><small>{t('markup_sunucu_etkinlikleri_0b1faaa', "Sunucu etkinlikleri")}</small><h2 id="events-title">{serverName}</h2></div><div class="header-actions">{#if canManage && filter !== 'communities'}<button type="button" class="secondary" data-testid="event-import" disabled={importing} onclick={() => importInput?.click()}>{importing ? t('ics_importing') : t('ics_import')}</button><input class="x-hidden-file" type="file" accept=".ics,text/calendar" bind:this={importInput} data-testid="event-import-file" tabindex="-1" aria-hidden="true" onchange={(e) => void importCalendar((e.currentTarget as HTMLInputElement).files?.[0])}/><button type="button" class="primary" onclick={() => { if (createOpen) resetEditor(); else { resetEditor(); loadChannelOptions(); createOpen = true; error = ''; } }}>{createOpen ? t("ccp_cancel") : t("surface_etkinlik_olustur_6a830b")}</button>{/if}<button type="button" class="events-close secondary" onclick={close} aria-label={t('attr_etkinlikleri_kapat_9860632', "Etkinlikleri kapat")}>✕</button></div></header>
     <div class="events-toolbar" aria-label={t('attr_etkinlik_filtresi_7f5640f', 'Etkinlik filtresi')}>
       {#each filters as value}
         <button type="button" data-testid={`event-filter-${value}`} class:active={filter === value} aria-pressed={filter === value} onclick={() => selectFilter(value)}>{filterLabel(value)}</button>
@@ -518,6 +566,7 @@
     <div class="events-body">
       {#if createOpen && canManage}<section class="create-box" aria-labelledby="event-create-title"><h3 id="event-create-title">{editingId ? t("surface_etkinligi_duzenle_e47555") : t("surface_yeni_etkinlik_3ab9c1")}</h3><input maxlength="100" bind:value={title} placeholder={t("event_name")} aria-label={t("event_name")}/><textarea maxlength="1000" rows="3" bind:value={description} placeholder={t("adm_description")} aria-label={t("adm_description")}></textarea><input maxlength="200" bind:value={location} placeholder={t("event_location_link")} aria-label={t("ui_location")}/><div class="date-row"><label>{t("audit_start")}<input type="datetime-local" bind:value={startsAt}/></label><label>{t("event_end_optional")}<input type="datetime-local" bind:value={endsAt}/></label></div><div class="date-row"><label>{t('event_repeat_label', 'Tekrar')}<select bind:value={repeatFreq} data-testid="event-repeat-freq"><option value="">{t('event_repeat_none', 'Tekrarlanmaz')}</option><option value="daily">{t('event_repeat_daily', 'Her gün')}</option><option value="weekly">{t('event_repeat_weekly', 'Her hafta')}</option><option value="monthly">{t('event_repeat_monthly', 'Her ay')}</option></select></label>{#if repeatFreq}<label>{t('event_repeat_count', 'Kaç kez (2–52)')}<input type="number" min="2" max="52" step="1" bind:value={repeatCount} data-testid="event-repeat-count"/></label>{/if}</div><div class="date-row"><label>{t('event_channel_label', 'Ses kanalı')}<select bind:value={eventChannel} onchange={onChannelChange} data-testid="event-channel">{#if !originalChannel}<option value="">{t('event_channel_none', 'Kanal yok')}</option>{:else if !channelOptions.some((option) => option.id === originalChannel)}<option value={originalChannel}>{t('event_channel_current', 'Mevcut kanal')}</option>{/if}{#each channelOptions as option (option.id)}<option value={option.id}>{option.name}</option>{/each}</select></label><label>{t('event_activity_label', 'Etkinlik türü')}<select bind:value={eventActivity} disabled={!activityAllowed} data-testid="event-activity-select"><option value="">{t('event_activity_none', 'Yok')}</option>{#each pickerActivities as activity (activity)}<option value={activity}>{activityOptionLabel(activity)}</option>{/each}</select></label></div><div class="create-actions"><button type="button" class="primary" disabled={creating} onclick={() => void (editingId ? updateEvent() : createEvent())}>{creating ? t("ui_saving") : editingId ? t("surface_degisiklikleri_kaydet_922350") : t("create")}</button></div></section>{/if}
       {#if error}<p class="events-error" role="alert">{error}</p>{/if}
+      {#if importResult}<section class="import-result" role="status" data-testid="event-import-result"><p>{importResult.created ? t('ics_created', undefined, { count: importResult.created }) : t('ics_created_none')}</p>{#if importResult.skipped.length}<p>{t('ics_left_out', undefined, { count: importResult.skipped.length })}</p><ul>{#each importResult.skipped as item, i (i)}<li><strong>{item.title ?? t('ics_untitled')}</strong>: {skipReason(item.reason)}</li>{/each}</ul>{/if}<button type="button" class="secondary" onclick={() => { importResult = null; }}>{t('ics_dismiss')}</button></section>{/if}
       <div class="event-list" aria-busy={loading}>
         {#if loading && events.length === 0}<p class="events-state" role="status">{t("events_loading")}</p>{:else if !loading && events.length === 0}<p class="events-state">{t('markup_bu_filtrede_etkinlik_yok_c0575a5', "Bu filtrede etkinlik yok.")}</p>{/if}
         {#each events as event (event.id)}
@@ -591,6 +640,8 @@
 {/if}
 
 <style>
-.events-overlay{position:fixed;inset:0;z-index:var(--layer-modal);display:grid;place-items:center;padding:24px;background:color-mix(in srgb,var(--bg-0) 82%,transparent);backdrop-filter:blur(8px)}.events-panel{display:flex;flex-direction:column;width:min(820px,100%);max-height:min(820px,calc(var(--bridge-visual-viewport-height,100dvh) - 48px));overflow:hidden;border:1px solid var(--border-strong);border-radius:var(--radius-modal);background:var(--bg-2);box-shadow:var(--shadow-xl);color:var(--text-primary)}header,.header-actions,.events-toolbar,.event-head,.rsvp-actions,.date-row{display:flex;align-items:center}header{justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--border)}header small{color:var(--text-muted);font-size:var(--text-xs);font-weight:700;letter-spacing:.06em;text-transform:uppercase}header h2{margin:2px 0 0;font-size:var(--type-title)}.header-actions,.rsvp-actions,.event-manage{gap:7px}.events-toolbar{gap:4px;padding:10px 18px;border-bottom:1px solid var(--border)}button,input,textarea,select{font:inherit}.events-toolbar button,.secondary,.rsvp-actions button{padding:7px 10px;border:1px solid var(--border);border-radius:var(--radius-control);background:var(--bg-3);color:var(--text-secondary);cursor:pointer}.events-toolbar button.active,.rsvp-actions button.active{border-color:var(--brand);background:var(--brand-muted);color:var(--text-primary)}.primary{padding:8px 12px;border:0;border-radius:var(--radius-control);background:var(--brand);color:var(--text-on-solid);font-weight:700;cursor:pointer}.events-body{padding:16px 18px max(20px,env(safe-area-inset-bottom));overflow:auto}.create-box{display:grid;gap:8px;padding:14px;margin-bottom:14px;border:1px solid var(--border);border-radius:var(--radius-surface);background:var(--bg-1)}.create-box h3{margin:0 0 2px;font-size:var(--text-base)}input,textarea,select{box-sizing:border-box;width:100%;padding:9px 10px;border:1px solid var(--border);border-radius:var(--radius-control);background:var(--bg-input);color:var(--text-primary)}.date-row{gap:10px}.date-row label{display:grid;flex:1;gap:5px;color:var(--text-muted);font-size:var(--text-sm)}.create-actions{display:flex;justify-content:flex-end}.events-error{padding:9px 11px;margin:0 0 12px;border-radius:var(--radius-control);background:var(--danger-bg);color:var(--danger)}.event-list{display:grid;gap:9px}.events-state{padding:30px;text-align:center;color:var(--text-muted)}.event-card{padding:13px;border:1px solid var(--border);border-radius:var(--radius-surface);background:var(--bg-1)}.event-head{justify-content:space-between;gap:12px}.event-head h3{margin:0;font-size:var(--text-base)}.event-head p,.description,.location,.recurrence{margin:5px 0 0;color:var(--text-secondary);font-size:var(--text-sm)}.event-count{flex:0 0 auto;color:var(--text-muted);font-size:var(--text-sm)}.rsvp-actions{flex-wrap:wrap;margin-top:11px}.event-manage{display:flex;justify-content:flex-end;margin-top:10px}.event-extra{display:flex;margin-top:8px}.cancelled-dates{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:5px 0 0;color:var(--text-muted);font-size:var(--text-sm)}.cancelled-date{display:inline-flex;align-items:center;gap:5px}.cancelled-date button{padding:3px 7px}.danger{color:var(--danger)}.load-more{display:block;margin:12px auto 0}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}button:disabled{opacity:.55;cursor:not-allowed}@media(max-width:640px){.events-overlay{padding:0}.events-panel{height:var(--bridge-visual-viewport-height,100dvh);max-height:none;border-radius:0}header{padding-top:max(16px,env(safe-area-inset-top))}.header-actions{align-items:flex-end;flex-direction:column}.date-row{align-items:stretch;flex-direction:column}.rsvp-actions{align-items:stretch;flex-direction:column}}
+.events-overlay{position:fixed;inset:0;z-index:var(--layer-modal);display:grid;place-items:center;padding:max(24px,var(--safe-top)) max(24px,var(--safe-right)) max(24px,var(--safe-bottom)) max(24px,var(--safe-left));background:color-mix(in srgb,var(--bg-0) 82%,transparent);backdrop-filter:blur(8px)}.events-panel{display:flex;flex-direction:column;width:min(820px,100%);max-height:min(820px,calc(var(--bridge-visual-viewport-height,100dvh) - 48px));overflow:hidden;border:1px solid var(--border-strong);border-radius:var(--radius-modal);background:var(--bg-2);box-shadow:var(--shadow-xl);color:var(--text-primary)}header,.header-actions,.events-toolbar,.event-head,.rsvp-actions,.date-row{display:flex;align-items:center}header{justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--border)}header small{color:var(--text-muted);font-size:var(--text-xs);font-weight:700;letter-spacing:.06em;text-transform:uppercase}header h2{margin:2px 0 0;font-size:var(--type-title)}.header-actions,.rsvp-actions,.event-manage{gap:7px}.events-toolbar{gap:4px;padding:10px 18px;border-bottom:1px solid var(--border)}button,input,textarea,select{font:inherit}.events-toolbar button,.secondary,.rsvp-actions button{padding:7px 10px;border:1px solid var(--border);border-radius:var(--radius-control);background:var(--bg-3);color:var(--text-secondary);cursor:pointer}.events-toolbar button.active,.rsvp-actions button.active{border-color:var(--brand);background:var(--brand-muted);color:var(--text-primary)}.primary{padding:8px 12px;border:0;border-radius:var(--radius-control);background:var(--brand-ink);color:var(--text-on-solid);font-weight:700;cursor:pointer}.events-body{padding:16px 18px max(20px,env(safe-area-inset-bottom));overflow:auto}.create-box{display:grid;gap:8px;padding:14px;margin-bottom:14px;border:1px solid var(--border);border-radius:var(--radius-surface);background:var(--bg-1)}.create-box h3{margin:0 0 2px;font-size:var(--text-base)}input,textarea,select{box-sizing:border-box;width:100%;padding:9px 10px;border:1px solid var(--border);border-radius:var(--radius-control);background:var(--bg-input);color:var(--text-primary)}.date-row{gap:10px}.date-row label{display:grid;flex:1;gap:5px;color:var(--text-muted);font-size:var(--text-sm)}.create-actions{display:flex;justify-content:flex-end}.x-hidden-file{display:none}.import-result{display:grid;gap:6px;padding:10px 12px;margin:0 0 12px;border:1px solid var(--border);border-radius:var(--radius-control);background:var(--bg-1);font-size:var(--text-sm)}.import-result p,.import-result ul{margin:0}.import-result ul{padding-left:18px;color:var(--text-secondary)}.import-result button{justify-self:end}.events-error{padding:9px 11px;margin:0 0 12px;border-radius:var(--radius-control);background:var(--danger-bg);color: var(--danger-text)}.event-list{display:grid;gap:9px}.events-state{padding:30px;text-align:center;color:var(--text-muted)}.event-card{padding:13px;border:1px solid var(--border);border-radius:var(--radius-surface);background:var(--bg-1)}.event-head{justify-content:space-between;gap:12px}.event-head h3{margin:0;font-size:var(--text-base)}.event-head p,.description,.location,.recurrence{margin:5px 0 0;color:var(--text-secondary);font-size:var(--text-sm)}.event-count{flex:0 0 auto;color:var(--text-muted);font-size:var(--text-sm)}.rsvp-actions{flex-wrap:wrap;margin-top:11px}.event-manage{display:flex;justify-content:flex-end;margin-top:10px}.event-extra{display:flex;margin-top:8px}.cancelled-dates{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:5px 0 0;color:var(--text-muted);font-size:var(--text-sm)}.cancelled-date{display:inline-flex;align-items:center;gap:5px}.cancelled-date button{padding:3px 7px}.danger{color:var(--danger)}.load-more{display:block;margin:12px auto 0}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}button:disabled{opacity:.55;cursor:not-allowed}@media(max-width:640px){.events-overlay{padding:0 var(--safe-right) 0 var(--safe-left)}.events-panel{height:var(--bridge-visual-viewport-height,100dvh);max-height:none;border-radius:0}header{padding-top:max(16px,env(safe-area-inset-top))}.header-actions{align-items:flex-end;flex-direction:column}.date-row{align-items:stretch;flex-direction:column}.rsvp-actions{align-items:stretch;flex-direction:column}}
+/* A low window (a phone on its side, or 400 % zoom): the whole panel scrolls, so that the tabs under a tall header stay in reach. */
+@media(max-height:480px){.events-panel{overflow-y:auto}.events-body{overflow:visible}.header-actions{flex-direction:row;flex-wrap:wrap;justify-content:flex-end}}
 .events-toolbar,.event-manage{flex-wrap:wrap}.event-extra{flex-wrap:wrap;gap:8px}.event-invitation{display:flex;align-items:end;flex-wrap:wrap;gap:8px;margin-top:10px}.event-invitation label{display:grid;gap:4px}
 </style>

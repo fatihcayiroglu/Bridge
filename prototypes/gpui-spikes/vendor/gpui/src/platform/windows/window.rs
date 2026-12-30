@@ -468,14 +468,12 @@ impl WindowsWindow {
             this.state.borrow().scale_factor,
             this.state.borrow().border_offset,
         )?;
-        if params.show {
-            unsafe { SetWindowPlacement(hwnd, &placement)? };
-        } else {
-            this.state.borrow_mut().initial_placement = Some(WindowOpenStatus {
-                placement,
-                state: WindowOpenState::Windowed,
-            });
-        }
+        // Bridge fork: never visible yet, see `PlatformWindow::show_first`.
+        this.state.borrow_mut().initial_placement = Some(WindowOpenStatus {
+            placement,
+            state: WindowOpenState::Windowed,
+            show: params.show,
+        });
 
         Ok(Self(this))
     }
@@ -775,6 +773,13 @@ impl PlatformWindow for WindowsWindow {
         }
     }
 
+    fn show_first(&self) {
+        let show = self.0.state.borrow().initial_placement.as_ref().is_some_and(|first| first.show);
+        if show {
+            self.0.set_window_placement().log_err();
+        }
+    }
+
     fn minimize(&self) {
         unsafe { ShowWindowAsync(self.0.hwnd, SW_MINIMIZE).ok().log_err() };
     }
@@ -876,6 +881,10 @@ impl PlatformWindow for WindowsWindow {
 
     fn gpu_specs(&self) -> Option<GpuSpecs> {
         self.0.state.borrow().renderer.gpu_specs().log_err()
+    }
+
+    fn graphics_memory(&self) -> Option<u64> {
+        self.0.state.borrow().renderer.graphics_memory()
     }
 
     fn update_ime_position(&self, _bounds: Bounds<Pixels>) {
@@ -1155,6 +1164,7 @@ impl WindowBorderOffset {
 }
 
 struct WindowOpenStatus {
+    show: bool,
     placement: WINDOWPLACEMENT,
     state: WindowOpenState,
 }

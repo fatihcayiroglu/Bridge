@@ -12,6 +12,13 @@ const { state, channels, toastMock } = vi.hoisted(() => ({
   toastMock: vi.fn(),
 }));
 
+// Whatever cannot be taken back is asked about first; `answer` is what the person says.
+let answer = true;
+const asked: string[] = [];
+vi.mock('../js/core/product-dialog.ts', () => ({
+  confirmProductAction: async (options: { message: string }) => { asked.push(options.message); return answer; },
+}));
+
 vi.mock('../js/core/server-settings/stores/serverSettingsStore', () => ({
   getCurrentServerFromRegistry: () => state.current,
   isStillCurrentServer: () => state.stillCurrent,
@@ -241,6 +248,11 @@ describe('WebhookTab behavior', () => {
     });
     expect(state.apiMock.mock.calls.some(c => String(c[0]).includes('/channels/c%2F1/webhooks'))).toBe(true);
 
+    answer = false;
+    await fireEvent.click(remove);
+    await waitFor(() => expect(asked.at(-1)).toContain('GitHub'));
+    expect(state.apiMock.mock.calls.some(c => (c[1] as RequestInit | undefined)?.method === 'DELETE')).toBe(false);
+    answer = true;
     await fireEvent.click(remove);
 
     await waitFor(() => expect(state.apiMock.mock.calls.some(c => String(c[0]).endsWith('/webhooks/w%2F1'))).toBe(true));

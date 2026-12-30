@@ -265,7 +265,7 @@
   }
 
   function onInputKeydown(e: KeyboardEvent): void {
-    if (e.key !== 'ArrowDown' || e.isComposing) return;
+    if (e.key !== 'ArrowDown') return;
     const first = resultButtons()[0];
     if (!first) return;
     e.preventDefault();
@@ -417,16 +417,18 @@
   padding: 12px 16px; border-bottom: 1px solid var(--bridge-border, #232636);
 }
 .search-input-wrap {
-  flex: 1; display: flex; align-items: center; gap: 8px;
+  /* A search field has a width of its own, which differs from system to system: without this it pushes the close button out. */
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;
   background: var(--bridge-surface2, #232636);
   border-radius: 8px; padding: 6px 12px;
 }
-.search-input {
-  flex: 1; background: none; border: none; outline: none;
+  .search-input {
+  flex: 1; min-width: 0; min-height: 28px; background: none; border: none; outline: none;
   color: var(--bridge-text, #fff); font-size: 1rem;
 }
 .search-clear, .search-close, .search-icon {
-  background: none; border: none; cursor: pointer; color: var(--bridge-muted, #8a91ad);
+  flex: none;
+  min-width: 28px; min-height: 28px; background: none; border: none; cursor: pointer; color: var(--bridge-muted, #8a91ad);
   font-size: .9rem;
 }
 .search-tabs {
@@ -474,12 +476,13 @@
 
 @media (max-width: 600px) {
   .search-overlay { padding: 0; align-items: stretch; background: var(--bridge-surface, var(--bg-2)); backdrop-filter: none; }
-  .search-panel { width: 100%; max-width: none; max-height: none; height: var(--bridge-visual-viewport-height, 100dvh); border-radius: 0; box-shadow: none; }
+  /* min-width 0: the tab row scrolls inside the panel instead of making the panel wider than the window. */
+  .search-panel { width: 100%; min-width: 0; max-width: none; max-height: none; height: var(--bridge-visual-viewport-height, 100dvh); border-radius: 0; box-shadow: none; }
   .search-header { padding: max(10px, env(safe-area-inset-top)) 12px 8px; min-height: 56px; }
   .search-close, .search-clear { min-width: 40px; min-height: 40px; }
   .search-tabs { scrollbar-width: none; }
   .search-tabs::-webkit-scrollbar { display: none; }
-  .search-tab { min-height: 44px; padding-inline: 14px; }
+  .search-tab { flex: 1 0 auto; min-height: 44px; padding-inline: 10px; }
   .search-results { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
   .result-meta { min-width: 0; flex-wrap: wrap; }
   .result-content { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }

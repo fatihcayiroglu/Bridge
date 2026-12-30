@@ -1,0 +1,176 @@
+import SwiftUI
+
+/// Initials on a colour; the name beside it is what VoiceOver reads.
+struct FaceView: View {
+    let face: Face
+    var size: CGFloat = 40
+    @Environment(\.palette) private var palette
+
+    private var colour: Color {
+        guard let hex = face.colour?.dropFirst(), let value = UInt32(hex, radix: 16) else { return palette.chosen }
+        return Color(rgb: value)
+    }
+
+    var body: some View {
+        Text(face.initials)
+            .font(.system(size: size * 0.4, weight: .semibold))
+            .foregroundStyle(palette.strong)
+            .frame(width: size, height: size)
+            .background(colour, in: Circle())
+            .accessibilityHidden(true)
+    }
+}
+
+/// Where the line stands, under a title; nothing when all is well.
+struct LinkLine: View {
+    let link: Link
+
+    var body: some View {
+        switch link {
+        case .connecting: Text(String(localized: "connecting")).font(.caption)
+        case .offline: Text(String(localized: "offline_waiting")).font(.caption)
+        case .online, .resting: EmptyView()
+        }
+    }
+}
+
+enum Route: Hashable {
+    case server(ServerRow)
+    case talk(Place, String)
+    /// The 3D world of a voice channel and its games.
+    case world(serverId: String, channelId: String, name: String)
+    case settings
+    case letIn
+}
+
+struct HomeView: View {
+    let me: Person
+    @Binding var look: Look
+    @EnvironmentObject private var session: Session
+    @State private var path: [Route] = []
+
+    var body: some View {
+        TabView {
+            NavigationStack(path: $path) {
+                List(session.servers, id: \.id) { server in
+                    NavigationLink(value: Route.server(server)) {
+                        Label { Text(server.name) } icon: { FaceView(face: server.face, size: 32) }
+                    }
+                }
+                .navigationTitle(String(localized: "servers"))
+                .toolbar { settings }
+                .safeAreaInset(edge: .top) { LinkLine(link: session.link) }
+                .navigationDestination(for: Route.self, destination: destination)
+            }
+            .tabItem { Label(String(localized: "servers"), systemImage: "house") }
+
+            NavigationStack {
+                List(session.directs, id: \.place.key) { direct in
+                    NavigationLink(value: Route.talk(direct.place, direct.name)) {
+                        HStack {
+                            Label { Text(direct.name) } icon: { FaceView(face: direct.face, size: 32) }
+                            Spacer()
+                            if direct.unread > 0 {
+                                Text(direct.unread > 99 ? "99+" : String(direct.unread))
+                                    .font(.caption.bold())
+                                    .padding(.horizontal, 6)
+                                    .background(.red, in: Capsule())
+                                    .foregroundStyle(.white)
+                            }
+                        }
+                    }
+                }
+                .navigationTitle(String(localized: "direct_messages"))
+                .navigationDestination(for: Route.self, destination: destination)
+            }
+            .tabItem { Label(String(localized: "direct_messages"), systemImage: "envelope") }
+
+            NavigationStack { FriendsScreen() }
+                .tabItem { Label(String(localized: "friends"), systemImage: "person.2") }
+        }
+        .task(id: me.id) { await session.loadHome() }
+        .refreshable { await session.loadHome() }
+    }
+
+    private var settings: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            NavigationLink(value: Route.settings) {
+                Image(systemName: "gearshape").accessibilityLabel(String(localized: "settings"))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func destination(_ route: Route) -> some View {
+        switch route {
+        case .server(let server): ServerView(server: server)
+        case .talk(let place, let title): TalkScreen(place: place, title: title)
+        case .world(let serverId, let channelId, let name): WorldView(serverId: serverId, channelId: channelId, name: name)
+        case .settings: SettingsView(look: $look)
+        case .letIn: LetInView()
+        }
+    }
+}
+
+struct ServerView: View {
+    let server: ServerRow
+    @EnvironmentObject private var session: Session
+
+    var body: some View {
+        List {
+            ForEach(session.channels[server.id] ?? [], id: \.heading) { section in
+                Section(section.heading) {
+                    ForEach(section.channels, id: \.id) { channel in
+                        // Only what can be written to opens, and the world of a voice channel; the rest is shown so
+                        // the list is whole.
+                        if channel.kind == "voice" {
+                            NavigationLink(value: Route.world(serverId: server.id, channelId: channel.id, name: channel.name)) {
+                                VStack(alignment: .leading) {
+                                    Text("🔊 " + channel.name)
+                                    Text(String(localized: "world_title")).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        } else if channel.writes {
+                            NavigationLink(value: Route.talk(.channel(serverId: server.id, channelId: channel.id), "# " + channel.name)) {
+                                ChannelLine(name: channel.name, topic: channel.topic)
+                            }
+                        } else {
+                            ChannelLine(name: channel.name, topic: channel.topic).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle(server.name)
+        .task(id: server.id) { await session.loadChannels(server.id) }
+    }
+}
+
+private struct ChannelLine: View {
+    let name: String
+    let topic: String?
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text("# " + name)
+            if let topic, !topic.isEmpty { Text(topic).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+        }
+    }
+}
+
+struct SettingsView: View {
+    @Binding var look: Look
+    @EnvironmentObject private var session: Session
+
+    var body: some View {
+        Form {
+            Picker(String(localized: "theme"), selection: $look) {
+                ForEach(Look.allCases) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.inline)
+            NavigationLink(String(localized: "pair_enter"), value: Route.letIn)
+            Button(String(localized: "sign_out"), role: .destructive) { Task { await session.signOut() } }
+        }
+        .navigationTitle(String(localized: "settings"))
+    }
+}

@@ -71,9 +71,11 @@ import {
   recordFinalizedChunkUpload,
 } from '../lib/chunkUploadSession';
 import { uploadRoot, uploadDir } from '../lib/runtimePaths';
+import { diskState, STORAGE_FULL } from '../lib/diskSpace';
+import { respondDiscardingBody } from '../lib/httpRequestDrain';
 import { afterDiscardingBody } from '../lib/httpRequestDrain';
 import { envSafeInt } from '../lib/envNumbers';
-import { isDatabaseAdmin } from '../lib/adminAuthority';
+import { hasCapability } from '../lib/adminAuthority';
 const router = express.Router();
 
 // ── WebP otomatik dönüşüm (sharp, opsiyonel) ─────────────────────────────────
@@ -209,6 +211,18 @@ const CHUNK_DIR  = uploadDir('_chunks');
 // `uploadDir()` creates `_chunks` recursively, which also guarantees that the
 // upload root exists.  A second existence/mkdir pass here was unreachable and
 // could only diverge from the canonical runtime-path helper.
+
+/** Refuses an upload before it is written when the disk is below its floor. */
+/** The body is read away first, so that the client sees the answer and not a reset connection. */
+export async function roomOnDisk(req: express.Request, res: express.Response, next: express.NextFunction): Promise<void> {
+  const disk = await diskState(UPLOAD_DIR);
+  if (disk?.low) {
+    res.setHeader('Retry-After', '300');
+    respondDiscardingBody(req, res, 507, STORAGE_FULL);
+    return;
+  }
+  next();
+}
 
 const diskStorage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, UPLOAD_DIR),
@@ -393,7 +407,7 @@ function handleUploadErrors(
   };
 }
 
-router.post('/', authMiddleware, limits.upload(), handleUploadErrors(smallUpload.single('file')), async (req, res) => {
+router.post('/', authMiddleware, limits.upload(), roomOnDisk, handleUploadErrors(smallUpload.single('file')), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
   const filePath = req.file.path;
 
@@ -598,7 +612,7 @@ router.get('/chunk/:uploadId', authMiddleware, async (req, res) => {
   });
 });
 
-router.post('/chunk', authMiddleware, limits.uploadChunk(), async (req, res) => {
+router.post('/chunk', authMiddleware, limits.uploadChunk(), roomOnDisk, async (req, res) => {
   const chunkAuthUser = castAuthed(req).user as { id: string };
   const metadata = validateChunkMetadata(
     req.headers as Record<string, string | string[] | undefined>,
@@ -831,6 +845,13 @@ router.post('/chunk', authMiddleware, limits.uploadChunk(), async (req, res) => 
       fs.rm(sessionDir, { recursive: true, force: true }, () => {});
       throw readError;
     }
+  }
+
+  // The client may have left during one of the waits above. `aborted` and `close` have then already fired, so nothing
+  // below would ever end the write stream: the file would stay, and stay open.
+  if (req.destroyed) {
+    refundLease();
+    return;
   }
 
   // Write into a unique temporary path first. Only a complete request body is
@@ -1349,7 +1370,7 @@ router.delete('/cdn', authMiddleware, async (req, res) => {
 
   // ── Sahiplik Kontrolü ─────────────────────────────────────────────────────
   // Admin kullanıcılar doğrudan silebilir.
-  const isAdmin = await isDatabaseAdmin(userId);
+  const isAdmin = await hasCapability(userId, 'content.remove');
 
   if (!isAdmin) {
     // Sprint 75: uploads tablosundan doğrudan key+userId kontrolü.

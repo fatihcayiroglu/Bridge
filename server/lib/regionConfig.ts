@@ -11,9 +11,10 @@
  *   - It validates WHO a node says it is and which regions it may exchange user
  *     data with. It fails closed: an unknown or malformed region is rejected,
  *     never mapped to a default.
- *   - It does NOT route traffic, replicate data or detect failures. Those need
- *     infrastructure and evidence that do not exist yet
- *     (docs/p7-p10-offline/P9-FAILURE-MODES.md).
+ *   - It does NOT route traffic, replicate data or detect failures. Which database
+ *     server takes the writes across regions is decided in
+ *     db/postgres/primaryFinder.ts (docs/MULTI-REGION.md); request routing
+ *     between regions is still not built.
  *
  * Configuration (all optional; absent = single-region mode):
  *   BRIDGE_REGION            this node's region id, e.g. "eu-central-1"

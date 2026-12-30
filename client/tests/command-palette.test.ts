@@ -101,6 +101,33 @@ describe('command palette (CommandPalettePanel)', () => {
     expect(ev.defaultPrevented).toBe(true); // tarayıcı arama çubuğuna gitmez
   });
 
+  it('opens nothing behind the sign-in screen', () => {
+    const screen = document.createElement('div');
+    screen.id = 'auth-screen';
+    document.body.append(screen);
+    expect(pressGlobal('k', { ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(panel()).toBeNull();
+    screen.style.display = 'none'; // signed in
+    pressGlobal('k', { ctrlKey: true });
+    expect(panel()).not.toBeNull();
+    screen.remove();
+  });
+
+  it('Ctrl+, ayarları açar ve altında açık panel bırakmaz', () => {
+    const [settings, pages] = [vi.fn(), vi.fn()];
+    BridgeRegistry.register('openSettingsModal', settings);
+    BridgeRegistry.register('closeChannelPages', pages);
+    try {
+      pressGlobal('k', { ctrlKey: true });
+      expect(pressGlobal(',', { ctrlKey: true }).defaultPrevented).toBe(true);
+      expect(settings).toHaveBeenCalledOnce();
+      expect(pages).toHaveBeenLastCalledWith(false);
+      expect(panel()).toBeNull();
+      pressGlobal(',');
+      expect(settings).toHaveBeenCalledOnce();
+    } finally { BridgeRegistry.unregister('openSettingsModal'); BridgeRegistry.unregister('closeChannelPages'); }
+  });
+
   it('Cmd+K (macOS) da paleti açar', () => {
     pressGlobal('k', { metaKey: true });
     expect(panel()).not.toBeNull();
@@ -849,6 +876,40 @@ describe('command palette (CommandPalettePanel)', () => {
   });
 });
 
+describe('command palette and Bridge Spaces (D10-16)', () => {
+  it('offers every other space to switch to, and leaving the one that is on', () => {
+    const activate = vi.fn();
+    const leave = vi.fn();
+    let active: string | null = 'sp_a';
+    BridgeRegistry.register('spaces:store', (() => ({ spaces: [{ id: 'sp_a', name: 'Work' }, { id: 'sp_b', name: 'Games' }], activeId: active })) as AnyFn);
+    BridgeRegistry.register('spaces:activate', activate as AnyFn);
+    BridgeRegistry.register('spaces:leave', leave as AnyFn);
+    try {
+      openAndSearch('Games');
+      const labels = items().map((i) => i.textContent ?? '');
+      expect(labels.some((l) => /Alana geç: Games/.test(l))).toBe(true);
+      (items().find((i) => /Alana geç: Games/.test(i.textContent ?? '')) as HTMLElement).click();
+      expect(activate).toHaveBeenCalledWith('sp_b');
+      openAndSearch('Work');
+      expect(items().some((i) => /Alana geç: Work/.test(i.textContent ?? ''))).toBe(false);
+      pressInPanel('Escape');
+      openAndSearch('Alanlardan');
+      (items().find((i) => /Alanlardan çık/.test(i.textContent ?? '')) as HTMLElement).click();
+      expect(leave).toHaveBeenCalled();
+      active = null;
+      openAndSearch('Alanlardan');
+      expect(items().some((i) => /Alanlardan çık/.test(i.textContent ?? ''))).toBe(false);
+      pressInPanel('Escape');
+      BridgeRegistry.unregister('spaces:store');
+      BridgeRegistry.register('spaces:store', (() => null) as AnyFn);
+      openAndSearch('Alan');
+      expect(items().some((i) => /Alana geç/.test(i.textContent ?? ''))).toBe(false);
+    } finally {
+      for (const k of ['spaces:store', 'spaces:activate', 'spaces:leave']) BridgeRegistry.unregister(k);
+    }
+  });
+});
+
 describe('command palette shim (tek örnek garantisi)', () => {
   it('shim tekrar tekrar çağrılsa da TEK panel mount eder', async () => {
     // beforeEach'in mount ettiği örnek bu testte olmamalı: shim kendi örneğini
@@ -880,5 +941,38 @@ describe('command palette shim (tek örnek garantisi)', () => {
     shim.unmountCommandPalette();
     flushSync();
     expect(document.querySelector('.cp-panel')).toBeNull();
+  });
+
+  it('somebody with a role on the installation finds the administration panel; others do not, and are asked about once', async () => {
+    let mine: { id: string; capabilities: string[] } = { id: 'plain', capabilities: [] };
+    const asked = vi.fn(async (_url: string) => new Response(JSON.stringify({ capabilities: mine.capabilities }), { status: 200 }));
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input instanceof Request ? input.url : input);
+      return url.endsWith('/api/admin/me') ? asked(url) : new Response('{}', { status: 200 });
+    }));
+    BridgeRegistry.register('openAdminDashboard', vi.fn());
+    BridgeRegistry.register('getMe', () => ({ _id: mine.id }));
+    instance ??= mount(CommandPalettePanel, { target: host });
+    const found = () => items().some((item) => item.textContent?.includes('Moderasyon / Yönetim'));
+
+    openAndSearch('moderasyon');
+    await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(1));
+    expect(found()).toBe(false);
+    pressInPanel('Escape');
+    openAndSearch('moderasyon');
+    expect(asked).toHaveBeenCalledTimes(1);
+    pressInPanel('Escape');
+
+    mine = { id: 'staff', capabilities: ['audit.read'] };
+    openAndSearch('moderasyon');
+    await vi.waitFor(() => expect(found()).toBe(true));
+
+    // The next account on this device does not inherit it.
+    mine = { id: 'plain-2', capabilities: [] };
+    pressInPanel('Escape');
+    openAndSearch('moderasyon');
+    expect(found()).toBe(false);
+    vi.unstubAllGlobals();
+    BridgeRegistry.unregister('openAdminDashboard');
   });
 });

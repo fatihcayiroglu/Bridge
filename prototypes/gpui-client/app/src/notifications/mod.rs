@@ -12,6 +12,7 @@
 
 use bridge_net::{InboxCounts, InboxDestination, InboxResponse, NotificationPrefs};
 
+use crate::i18n::{self, Msg};
 use crate::state::Command;
 
 static NEXT_NOTIFICATIONS_GENERATION: std::sync::atomic::AtomicU64 =
@@ -27,9 +28,14 @@ pub enum Cmd {
     /// `GET /api/v1/inbox?filter=` — re-authorized attention items.
     LoadInbox { filter: String, generation: u64 },
     /// `PATCH /api/v1/inbox/:id/read`.
-    MarkRead { id: String },
+    /// Afterwards the inbox is read again, through `filter`.
+    MarkRead {
+        id: String,
+        filter: String,
+        generation: u64,
+    },
     /// `PATCH /api/v1/inbox/read-all`.
-    MarkReadAll,
+    MarkReadAll { filter: String, generation: u64 },
     /// `GET /api/v1/notification-prefs?serverId=`.
     LoadPrefs { server_id: String, generation: u64 },
     /// `PUT /api/v1/notification-prefs` — per-channel level.
@@ -101,6 +107,8 @@ pub struct Notifications {
     pub counts: InboxCounts,
     pub filter: Option<String>,
     pub loading: bool,
+    /// Something came while the inbox was being read.
+    pub again: bool,
     pub error: Option<String>,
     pub prefs: Option<NotificationPrefs>,
     pub prefs_loading: bool,
@@ -118,10 +126,18 @@ pub struct Notifications {
     pub prefs_server_id: Option<String>,
 }
 
+/// So many words can be watched.
+pub const WATCH_WORDS: usize = 10;
+
 const VALID_LEVELS: &[&str] = &["all", "mentions", "mute", "default"];
 
 fn m(cmd: Cmd) -> Command {
     Command::Notifications(cmd)
+}
+
+fn told(about: Msg, error: &str) -> String {
+    let words = i18n::tf(Msg::LabeledError, &[("label", i18n::t(about))]);
+    format!("{words}: {error}")
 }
 
 impl crate::state::AppState {
@@ -140,14 +156,43 @@ impl crate::state::AppState {
         })]
     }
 
+    /// The inbox is on its way again, as it is shown now.
+    fn read_inbox_again(&mut self) -> (String, u64) {
+        let notices = self.notifications.get_or_insert_default();
+        notices.loading = true;
+        notices.error = None;
+        let filter = notices.filter.get_or_insert_with(|| "all".into()).clone();
+        (filter, next_generation())
+    }
+
+    /// Something came that belongs into the inbox, which may be on screen.
+    pub(crate) fn inbox_grew(&mut self) -> Vec<Command> {
+        if !self.is_panel_open(crate::state::Panel::Notifications) {
+            return vec![];
+        }
+        let notices = self.notifications.get_or_insert_default();
+        if notices.loading {
+            notices.again = true;
+            return vec![];
+        }
+        let (filter, generation) = self.read_inbox_again();
+        vec![m(Cmd::LoadInbox { filter, generation })]
+    }
+
     /// Mark one inbox item read.
     pub fn mark_inbox_read(&mut self, id: &str) -> Vec<Command> {
-        vec![m(Cmd::MarkRead { id: id.to_string() })]
+        let (filter, generation) = self.read_inbox_again();
+        vec![m(Cmd::MarkRead {
+            id: id.to_string(),
+            filter,
+            generation,
+        })]
     }
 
     /// Mark all inbox items read.
     pub fn mark_inbox_read_all(&mut self) -> Vec<Command> {
-        vec![m(Cmd::MarkReadAll)]
+        let (filter, generation) = self.read_inbox_again();
+        vec![m(Cmd::MarkReadAll { filter, generation })]
     }
 
     /// Load notification preferences for a server (403 for non-members).
@@ -190,7 +235,7 @@ impl crate::state::AppState {
     ) -> Vec<Command> {
         if !VALID_LEVELS.contains(&level) {
             if let Some(n) = self.notifications.as_mut() {
-                n.error = Some(format!("Geçersiz seviye: {level}"));
+                n.error = Some(i18n::t(Msg::ActionFailed).into());
             }
             return vec![];
         }
@@ -215,7 +260,7 @@ impl crate::state::AppState {
     ) -> Vec<Command> {
         if !VALID_LEVELS.contains(&level) {
             if let Some(n) = self.notifications.as_mut() {
-                n.error = Some(format!("Geçersiz seviye: {level}"));
+                n.error = Some(i18n::t(Msg::ActionFailed).into());
             }
             return vec![];
         }
@@ -238,9 +283,9 @@ impl crate::state::AppState {
         let mut deduped = keywords.clone();
         deduped.sort();
         deduped.dedup();
-        if deduped.len() > 10 {
+        if deduped.len() > WATCH_WORDS {
             if let Some(n) = self.notifications.as_mut() {
-                n.error = Some(crate::i18n::t(crate::i18n::Msg::WatchTooMany).into());
+                n.prefs_error = Some(i18n::t(Msg::WatchTooMany).into());
             }
             return (vec![], 0);
         }
@@ -253,6 +298,55 @@ impl crate::state::AppState {
             })],
             generation,
         )
+    }
+
+    /// Which word is being changed, if any; its letters.
+    pub fn edit_watch_word(&mut self, ix: Option<usize>) -> Option<String> {
+        let notices = self.notifications.as_mut()?;
+        let words = notices.prefs.as_ref().map(|p| p.watch_words.as_slice());
+        let word = ix.and_then(|ix| words?.get(ix).cloned());
+        notices.editing_watch_word_idx = ix.filter(|_| word.is_some());
+        notices.editing_watch_word_original = word.clone();
+        word
+    }
+
+    /// Watch these too; the first of them takes the place of the one being changed.
+    pub fn write_watch_words(&mut self, typed: &str) -> Vec<Command> {
+        let Some(server) = self.selected_server.clone() else {
+            return vec![];
+        };
+        let Some(notices) = self.notifications.as_ref() else {
+            return vec![];
+        };
+        // Written before they were read, the others would be lost.
+        let Some(prefs) = notices.prefs.as_ref() else {
+            return vec![];
+        };
+        let mut words = prefs.watch_words.clone();
+        let mut typed = typed.split_whitespace().map(str::to_string).peekable();
+        if typed.peek().is_none() {
+            return vec![];
+        }
+        let changed = notices.editing_watch_word_idx;
+        if let Some(word) = changed.and_then(|ix| words.get_mut(ix)) {
+            *word = typed.next().unwrap_or_default();
+        }
+        words.extend(typed);
+        self.put_watch_words(&server, words).0
+    }
+
+    pub fn drop_watch_word(&mut self, ix: usize) -> Vec<Command> {
+        let server = self.selected_server.clone();
+        let prefs = self.notifications.as_ref().and_then(|n| n.prefs.as_ref());
+        let (Some(server), Some(prefs)) = (server, prefs) else {
+            return vec![];
+        };
+        let mut words = prefs.watch_words.clone();
+        if ix >= words.len() {
+            return vec![];
+        }
+        words.remove(ix);
+        self.put_watch_words(&server, words).0
     }
 
     /// Delete the per-channel notification preference.
@@ -277,7 +371,13 @@ impl crate::state::AppState {
                 let Some(notifications) = self.notifications.as_mut() else {
                     return vec![];
                 };
+                // Another kind was chosen meanwhile.
+                if response.filter.is_some() && response.filter != notifications.filter {
+                    return vec![];
+                }
                 notifications.loading = false;
+                notifications.error = None;
+                let again = std::mem::take(&mut notifications.again);
                 notifications.items = response
                     .items
                     .into_iter()
@@ -291,9 +391,9 @@ impl crate::state::AppState {
                         destination: item.destination,
                     })
                     .collect();
+                self.inbox.mentions = u32::try_from(response.counts.mentions).unwrap_or(u32::MAX);
                 notifications.counts = response.counts;
-                notifications.filter = response.filter;
-                vec![]
+                if again { self.inbox_grew() } else { vec![] }
             }
             Event::InboxFailed {
                 generation: _,
@@ -303,7 +403,7 @@ impl crate::state::AppState {
                     n.loading = false;
                     n.error = Some(error.clone());
                 }
-                self.inbox.notice = Some(format!("Bildirimler: {error}"));
+                self.inbox.notice = Some(told(Msg::Notifications, &error));
                 vec![]
             }
             Event::Prefs { generation, prefs } => {
@@ -339,7 +439,7 @@ impl crate::state::AppState {
                 }
                 n.prefs_loading = false;
                 n.prefs_error = Some(error.clone());
-                self.inbox.notice = Some(format!("Bildirim tercihleri: {error}"));
+                self.inbox.notice = Some(told(Msg::NotificationSettings, &error));
                 // Do NOT clear editing state on failure - preserve input for retry
                 // User can cancel manually if needed
                 vec![]
@@ -378,8 +478,9 @@ mod tests {
         s.notifications = Some(Notifications {
             items: vec![],
             counts: InboxCounts::default(),
-            filter: Some("all".into()),
+            filter: Some("mentions".into()),
             loading: true,
+            again: false,
             error: None,
             prefs: None,
             prefs_loading: false,
@@ -436,7 +537,7 @@ mod tests {
         let cmds = s.put_watch_words("s1", words).0;
         assert!(cmds.is_empty());
         let n = s.notifications.as_ref().unwrap();
-        assert!(n.error.is_some());
+        assert!(n.prefs_error.is_some());
     }
 
     #[test]
@@ -622,7 +723,7 @@ mod tests {
         let words: Vec<String> = (0..11).map(|i| format!("word{i}")).collect();
         let cmds = s.put_watch_words("s1", words).0;
         assert!(cmds.is_empty());
-        assert!(s.notifications.as_ref().unwrap().error.is_some());
+        assert!(s.notifications.as_ref().unwrap().prefs_error.is_some());
     }
 
     #[test]

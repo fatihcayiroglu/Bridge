@@ -201,7 +201,7 @@
       return;
     }
     if (watchWords.length >= MAX_WATCH_WORDS) {
-      watchError = `En fazla ${MAX_WATCH_WORDS} kelime takip edilebilir.`;
+      watchError = t('watchword_limit', undefined, { count: MAX_WATCH_WORDS });
       return;
     }
     watchInput = '';
@@ -470,6 +470,7 @@
 }
 .np-header h2 { margin: 2px 0 0; font-size: var(--text-lg); }
 .np-close {
+  flex: none;
   padding: 4px 9px;
   font-size: var(--text-base);
   color: var(--text-muted);
@@ -591,7 +592,7 @@
 .np-tag {
   padding: 1px 7px;
   font-size: var(--text-2xs);
-  color: var(--brand);
+  color: var(--brand-ink);
   background: var(--brand-bg-low, var(--brand-bg));
   border-radius: 999px;
 }

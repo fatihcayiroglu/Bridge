@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { t } from '../js/core/i18n/index.ts';
 import type { AnyFn } from '../js/core/bridge-registry.ts';
 
 const { loadCatalogMock, fetchPluginsMock, injectStylesMock, errorLog } = vi.hoisted(() => ({
@@ -182,7 +183,7 @@ describe('bot marketplace shim chunk failure', () => {
 
     expect(root()).toBeNull();
     expect(errorLog).toHaveBeenCalledWith('Bot Marketplace yüklenemedi', expect.any(Error));
-    expect(toast).toHaveBeenCalledWith('Bot Marketplace yüklenemedi. Tekrar deneyin.', 'error');
+    expect(toast).toHaveBeenCalledWith(t('mkt_open_failed'), 'error');
   });
 
   it('a load failure for a superseded generation stays silent', async () => {

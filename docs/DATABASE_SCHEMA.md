@@ -48,7 +48,7 @@ Bu belge tüm tabloları, ilişkilerini ve kritik tasarım kararlarını açıkl
 | 18 | `friendships` | Arkadaşlık ilişkileri |
 | 19 | `channel_categories` | Kanal kategorileri |
 | 20 | `notification_prefs` | Bildirim tercihleri |
-| 21 | `audit_logs` | Admin audit log |
+| 21 | `audit_logs` | Toplulukların denetim günlüğü, topluluk başına mühürlü zincir |
 | 22 | `voice_messages` | Sesli mesaj metadata |
 | 23 | `threads` | Thread'ler |
 | 24 | `thread_messages` | Thread mesajları |

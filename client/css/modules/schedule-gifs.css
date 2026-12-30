@@ -6,12 +6,12 @@
 .schedule-form textarea {
   width: 100%; min-height: 80px; background: var(--bg-1); border: 1.5px solid var(--bg-5);
   border-radius: var(--r-md); padding: 10px 12px; color: var(--text-1);
-  font-size: 14px; font-family: inherit; resize: vertical; outline: none;
+  font-size: var(--text-base); font-family: inherit; resize: vertical; outline: none;
 }
 .schedule-form textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-glow); }
 .schedule-form input[type="datetime-local"] {
   background: var(--bg-1); border: 1.5px solid var(--bg-5); border-radius: var(--r-md);
-  padding: 8px 12px; color: var(--text-1); font-family: inherit; font-size: 13px; outline: none;
+  padding: 8px 12px; color: var(--text-1); font-family: inherit; font-size: var(--text-sm-p); outline: none;
   color-scheme: dark;
 }
 .schedule-form input[type="datetime-local"]:focus { border-color: var(--brand); }
@@ -21,25 +21,25 @@
   background: var(--bg-4); border-radius: var(--r-md); animation: msgIn 0.2s ease;
 }
 .scheduled-item-info { flex: 1; min-width: 0; }
-.scheduled-item-content { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.scheduled-item-time { font-size: 11px; color: var(--text-3); margin-top: 2px; }
+.scheduled-item-content { font-size: var(--text-sm-p); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scheduled-item-time { font-size: var(--text-xs); color: var(--text-3); margin-top: 2px; }
 .btn-cancel-scheduled {
   background: none; border: none; cursor: pointer; color: var(--text-3);
-  font-size: 14px; padding: 2px 6px; border-radius: var(--r-sm);
+  font-size: var(--text-base); padding: 2px 6px; border-radius: var(--r-sm);
   transition: color 0.1s; flex-shrink: 0;
 }
 .btn-cancel-scheduled:hover { color: var(--red); }
-.empty-list { text-align: center; color: var(--text-3); font-size: 13px; padding: 20px; }
+.empty-list { text-align: center; color: var(--text-3); font-size: var(--text-sm-p); padding: 20px; }
 
 /* ── SERVER GIF MODAL ────────────────────────────────── */
 #server-gif-modal .modal-card { max-width: 560px; width: 95%; max-height: 85vh; overflow-y: auto; }
 .server-gif-upload { display: flex; flex-direction: column; gap: 10px; padding: 14px; background: var(--bg-4); border-radius: var(--r-lg); margin-bottom: 16px; }
 .server-gif-upload input[type="text"] {
   background: var(--bg-1); border: 1.5px solid var(--bg-5); border-radius: var(--r-md);
-  padding: 8px 12px; color: var(--text-1); font-size: 13px; font-family: inherit; outline: none;
+  padding: 8px 12px; color: var(--text-1); font-size: var(--text-sm-p); font-family: inherit; outline: none;
 }
 .server-gif-upload input[type="text"]:focus { border-color: var(--brand); }
-.server-gif-upload input[type="file"] { font-size: 13px; color: var(--text-2); }
+.server-gif-upload input[type="file"] { font-size: var(--text-sm-p); color: var(--text-2); }
 .server-gif-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px;
   max-height: 280px; overflow-y: auto;
@@ -51,13 +51,13 @@
 .server-gif-item:hover { transform: scale(1.03); }
 .server-gif-item img { width: 100%; height: 80px; object-fit: cover; display: block; }
 .server-gif-name {
-  font-size: 11px; padding: 3px 6px; color: var(--text-2);
+  font-size: var(--text-xs); padding: 3px 6px; color: var(--text-2);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .server-gif-delete {
   position: absolute; top: 3px; right: 3px; background: rgba(0,0,0,0.6);
   border: none; border-radius: 50%; width: 20px; height: 20px; cursor: pointer;
-  font-size: 10px; display: none; align-items: center; justify-content: center; color: white;
+  font-size: var(--text-2xs); display: none; align-items: center; justify-content: center; color: white;
 }
 .server-gif-item:hover .server-gif-delete { display: flex; }
 
@@ -65,7 +65,7 @@
 #panel-server-gif { max-height: 280px; overflow-y: auto; }
 .server-gif-section { margin-bottom: 10px; }
 .server-gif-section-title {
-  font-size: 11px; font-weight: 700; color: var(--text-3); text-transform: uppercase;
+  font-size: var(--text-xs); font-weight: 700; color: var(--text-3); text-transform: uppercase;
   letter-spacing: 0.04em; padding: 4px 2px; margin-bottom: 4px;
 }
 .server-gif-section-grid {
@@ -75,7 +75,7 @@
 /* ── BRIDGE INFO BAR ──────────────────────────────────── */
 .bridge-info-bar {
   padding: 4px 14px; background: rgba(79,142,247,0.08); border-bottom: 1px solid rgba(79,142,247,0.2);
-  font-size: 12px; color: var(--text-2); display: flex; align-items: center; gap: 6px;
+  font-size: var(--text-sm); color: var(--text-2); display: flex; align-items: center; gap: 6px;
 }
 
 /* ── BRIDGE MODAL ────────────────────────────────────── */
@@ -83,12 +83,12 @@
 .bridge-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; max-height: 150px; overflow-y: auto; }
 .bridge-item {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 8px 12px; background: var(--bg-4); border-radius: var(--r-md); font-size: 13px;
+  padding: 8px 12px; background: var(--bg-4); border-radius: var(--r-md); font-size: var(--text-sm-p);
 }
 .bridge-form { display: flex; flex-direction: column; gap: 8px; }
 .bridge-form input {
   background: var(--bg-1); border: 1.5px solid var(--bg-5); border-radius: var(--r-md);
-  padding: 8px 12px; color: var(--text-1); font-size: 13px; font-family: inherit; outline: none;
+  padding: 8px 12px; color: var(--text-1); font-size: var(--text-sm-p); font-family: inherit; outline: none;
 }
 .bridge-form input:focus { border-color: var(--brand); }
 
@@ -104,16 +104,16 @@
 }
 .archive-card:hover { transform: scale(1.02); }
 .archive-thumb { width: 100%; height: 100px; object-fit: cover; display: block; }
-.archive-icon { width: 100%; height: 80px; display: flex; align-items: center; justify-content: center; font-size: 36px; background: var(--bg-3); }
+.archive-icon { width: 100%; height: 80px; display: flex; align-items: center; justify-content: center; font-size: calc(36px * var(--font-scale, 1)); background: var(--bg-3); }
 .archive-card-info { padding: 6px 8px; }
 .archive-card-name {
-  font-size: 12px; font-weight: 600; color: var(--text-1); display: block;
+  font-size: var(--text-sm); font-weight: 600; color: var(--text-1); display: block;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   text-decoration: none;
 }
-.archive-card-name:hover { color: var(--brand); }
-.archive-card-meta { font-size: 11px; color: var(--text-3); margin-top: 2px; display: block; }
-.archive-loading { text-align: center; color: var(--text-3); font-size: 13px; padding: 30px; grid-column: 1/-1; }
+.archive-card-name:hover { color: var(--brand-ink); }
+.archive-card-meta { font-size: var(--text-xs); color: var(--text-3); margin-top: 2px; display: block; }
+.archive-loading { text-align: center; color: var(--text-3); font-size: var(--text-sm-p); padding: 30px; grid-column: 1/-1; }
 
 /* ── MEMBER PROFILE POPUP ────────────────────────────── */
 .member-profile-popup {
@@ -123,19 +123,19 @@
 }
 .profile-avatar {
   width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center;
-  justify-content: center; font-size: 24px; font-weight: 800; color: white;
+  justify-content: center; font-size: var(--text-2xl); font-weight: 800; color: white;
   margin: 0 auto 10px;
 }
-.profile-name { font-size: 16px; font-weight: 800; margin-bottom: 6px; }
-.profile-bio { font-size: 12px; color: var(--text-3); line-height: 1.4; }
+.profile-name { font-size: var(--text-lg); font-weight: 800; margin-bottom: 6px; }
+.profile-bio { font-size: var(--text-sm); color: var(--text-3); line-height: 1.4; }
 
 /* ── SCHEDULE BUTTON (header) ────────────────────────── */
 #btn-schedule { position: relative; }
 
 /* ── EMOJI PICKER TABS — 3 tabs ──────────────────────── */
 .emoji-picker-tabs { display: flex; gap: 4px; margin-bottom: 8px; }
-.ep-tab { flex: 1; padding: 5px 4px; border-radius: var(--r-md); border: 1px solid var(--bg-5); background: var(--bg-3); color: var(--text-3); font-size: 11px; cursor: pointer; transition: background 0.1s; font-family: inherit; font-weight: 600; }
-.ep-tab.active { background: var(--brand); color: white; border-color: var(--brand); }
+.ep-tab { flex: 1; padding: 5px 4px; border-radius: var(--r-md); border: 1px solid var(--bg-5); background: var(--bg-3); color: var(--text-3); font-size: var(--text-xs); cursor: pointer; transition: background 0.1s; font-family: inherit; font-weight: 600; }
+.ep-tab.active { background: var(--brand-ink); color: var(--text-on-solid); border-color: var(--brand); }
 .ep-tab:hover:not(.active) { background: var(--bg-4); }
 
 /* ═══════════════════════════════════════════════════════════════

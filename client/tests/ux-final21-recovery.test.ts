@@ -117,7 +117,7 @@ describe('U-01 "Şifremi unuttum" — istek', () => {
     const auth = await freshModule();
     auth.openForgotPassword();
     (document.getElementById('f-email') as HTMLInputElement).value = 'ben@example.test';
-    fetchMock.mockResolvedValueOnce({ ok: false, status: 429, json: async () => ({ error: '<b>raw</b>' }) });
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 429, headers: new Headers(), json: async () => ({ error: '<b>raw</b>' }) });
     await auth.sendResetLink();
     expect(msg()).toMatch(/Çok fazla deneme/);
     expect(msg()).not.toContain('raw');
@@ -182,7 +182,9 @@ describe('U-01 doğrulama bağlantısı uygulamaya döner', () => {
     toastRegistered = true;
     await freshModule('/?email=verified');
     expect(window.location.search).toBe('');
-    expect(registryCalls.some((c) => c.ad === 'toast' && /doğrulandı/.test(String(c.args[0])))).toBe(true);
+    // Nobody is signed in: it stands in the form, where they go on, and not in a message that goes away.
+    expect(msg()).toMatch(/doğrulandı/);
+    expect(registryCalls.some((c) => c.ad === 'toast')).toBe(false);
   });
 });
 

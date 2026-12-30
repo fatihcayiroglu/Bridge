@@ -616,7 +616,12 @@ const S = {
     // Key rotation on A: B must learn the new key from A's signed announcement,
     // and A's next heartbeat (signed with the NEW key) must be accepted by B.
     const oldKeyAtB = sqlB(`SELECT "publicKey" FROM federation_peers WHERE url = '${ORIGIN.a}'`);
-    const rot = await mutate(lab.inst.a.base, 'POST', '/api/admin/federation/rotate-key', user('admina').token, {});
+    // An administrator's session alone is not enough for it: they prove once more who they are.
+    const rotateKey = (headers) => mutate(lab.inst.a.base, 'POST', '/api/admin/federation/rotate-key', user('admina').token, {}, headers);
+    const unproven = await rotateKey();
+    check('peers', 'F-PEER-08', 'without a fresh proof the key is not rotated', unproven.status === 403 && unproven.body?.error === 'STEP_UP_REQUIRED', `status ${unproven.status} ${unproven.body?.error}`);
+    const proof = await mutate(lab.inst.a.base, 'POST', '/api/step-up/password', user('admina').token, { password: user('admina').password, scope: 'destructive-admin' });
+    const rot = await rotateKey({ 'X-Bridge-Step-Up': proof.body?.stepUp?.token ?? '' });
     const announcedToB = (rot.body?.announced || []).find((x) => x.url === ORIGIN.b);
     const newKey = (await getTls(`${ORIGIN.a}/api/federation/key`, lab.pki.ca)).body?.publicKey?.publicKeyPem || '';
     const keyAtB = sqlB(`SELECT "publicKey" FROM federation_peers WHERE url = '${ORIGIN.a}'`);

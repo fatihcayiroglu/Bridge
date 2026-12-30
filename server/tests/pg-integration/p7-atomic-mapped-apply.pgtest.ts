@@ -84,7 +84,8 @@ beforeAll(async () => {
   await pool.query('CREATE TABLE channel_expiry_tombstones ("channelId" TEXT PRIMARY KEY)');
   await pool.query('CREATE TABLE channel_permissions ("channelId" TEXT NOT NULL, "serverId" TEXT NOT NULL, "roleId" TEXT NOT NULL, allow BIGINT NOT NULL, deny BIGINT NOT NULL)');
   await pool.query('CREATE TABLE channel_overrides ("channelId" TEXT NOT NULL)');
-  await pool.query('CREATE TABLE audit_logs (_id TEXT PRIMARY KEY, "serverId" TEXT NOT NULL, "actorId" TEXT NOT NULL, action TEXT NOT NULL, target TEXT, detail TEXT, "createdAt" BIGINT NOT NULL)');
+  await pool.query('CREATE TABLE audit_logs (_id TEXT PRIMARY KEY, "serverId" TEXT NOT NULL, "actorId" TEXT NOT NULL, action TEXT NOT NULL, target TEXT, detail TEXT, "createdAt" BIGINT NOT NULL, "channelId" TEXT, "actorName" TEXT, "targetId" TEXT, "targetName" TEXT, old JSONB, new JSONB, extra JSONB)');
+  await pool.query(readFileSync(join(__dirname, '../../db/migrations_pg/114_audit_log_seal.sql'), 'utf8'));
   await pool.query("INSERT INTO servers VALUES ('dest','owner')");
   await pool.query("INSERT INTO users VALUES ('owner',4,FALSE)");
   await pool.query("INSERT INTO channel_categories VALUES ('tc','dest','General',0,FALSE)");

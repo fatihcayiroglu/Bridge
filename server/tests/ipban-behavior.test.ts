@@ -47,6 +47,7 @@ function resMock() {
   const res:any = {};
   res.status = jest.fn(() => res);
   res.json = jest.fn(() => res);
+  res.setHeader = jest.fn();
   return res;
 }
 
@@ -142,6 +143,7 @@ describe('ipBan production behavior', () => {
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(403);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ reason:'burst', remainingSeconds:3 }));
+    expect(res.setHeader).toHaveBeenCalledWith('Retry-After', '3');
   });
 
   it('middleware omits remainingSeconds for permanent ban', async () => {

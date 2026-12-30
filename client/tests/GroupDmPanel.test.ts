@@ -209,6 +209,25 @@ describe('GroupDmPanel — grup açma', () => {
     expect(container.querySelector('#dm-input')).toBeTruthy();
   });
 
+  it('şifreli grupta yazma alanı yerine nedeni durur ve ad değişince de öyle kalır', async () => {
+    const handlers = new Map<string, (payload: unknown) => void>();
+    mockRegistry['socket'] = { emit: vi.fn(), on: (event: string, fn: (payload: unknown) => void) => handlers.set(event, fn) };
+    const { container } = renderOpen();
+    mockFetchMessages();
+    await new Promise(r => setTimeout(r, 20));
+    await fireEvent.click(container.querySelector('.gdm-item') as HTMLElement);
+    await new Promise(r => setTimeout(r, 20));
+    for (const other of [{ conversationId: 'başka grup' }, {}, null]) handlers.get('e2ee:log')!(other);
+    flushSync();
+    expect(container.querySelector('.gdm-encrypted')).toBeNull();
+    handlers.get('e2ee:log')!({ conversationId: 'g1', position: 1 });
+    handlers.get('gdm:updated')!({ ...mockGroups[0], name: 'Yeni ad' });
+    flushSync();
+    expect(container.innerHTML).toContain('Yeni ad');
+    expect(container.querySelector('#dm-input')).toBeNull();
+    expect(container.querySelector('.gdm-encrypted')).toBeTruthy();
+  });
+
   it('mesajlar render edilir', async () => {
     const { container } = renderOpen();
     mockFetchMessages();
@@ -661,7 +680,7 @@ describe('GroupDmPanel — deep create/member/settings/leave flows', () => {
     } });
     const { container } = await openRichGroup();
     await fireEvent.click(container.querySelector('[title="Grup Bilgisi"]') as HTMLElement);
-    expect(container.textContent).toContain('Sen sahipsin');
+    expect(container.textContent).toContain('Sahibi sensin');
     expect(container.querySelector('.gdm-owner-badge')).toBeTruthy();
 
     await fireEvent.input(container.querySelector('#gdm-add-member') as HTMLElement, { target: { value: 'stranger' } });
@@ -1224,6 +1243,6 @@ describe('GroupDmPanel — geçmiş zaman damgaları (Final21 Faz 19, 19-27)', (
     const times = [...rendered.container.querySelectorAll('.dm-msg-time')].map((el) => el.textContent?.trim() ?? '');
     expect(times).toHaveLength(2);
     expect(times.some((text) => /invalid/i.test(text))).toBe(false);
-    expect(times[0]).toBe(new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    expect(times[0]).toBe(new Date(ts).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }));
   });
 });

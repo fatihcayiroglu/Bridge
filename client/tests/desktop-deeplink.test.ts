@@ -1,4 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BridgeRegistry } from '../js/core/bridge-registry.ts';
+
+const apiFetch = vi.hoisted(() => vi.fn());
+vi.mock('../js/core/api-fetch.ts', () => ({ apiFetch }));
 import {
   CHANNEL_LOOKUP_SERVER_LIMIT,
   _resetDesktopDeepLinksForTest,
@@ -119,5 +123,73 @@ describe('initDesktopDeepLinks', () => {
     deliver!('bridge://servers/s1');
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(d.calls).toEqual(['select:s1']);
+  });
+});
+
+describe('routeDesktopDeepLink — a channel found elsewhere, and lookups that fail', () => {
+  it('opens a channel the current server has, and otherwise looks through the servers, passing over what cannot be read', async () => {
+    const here = deps({ navigateToChannel: vi.fn(async () => true) });
+    await expect(routeDesktopDeepLink({ kind: 'channel', id: 'c1' }, here, 10)).resolves.toBe(true);
+    expect(here.get).not.toHaveBeenCalled();
+
+    const elsewhere = deps({
+      servers: () => [{}, { _id: 's1' }, { _id: 's2' }, { _id: 's3' }, { _id: 's4' }] as Array<{ _id?: string }>,
+      get: vi.fn(async (url: string) => {
+        if (url.includes('s1')) throw new Error('offline');
+        if (url.includes('s2')) return json(false, []);
+        if (url.includes('s3')) return { ok: true, json: async () => { throw new Error('not json'); } };
+        return json(true, [null, { _id: 'c1' }]);
+      }),
+    });
+    await expect(routeDesktopDeepLink({ kind: 'channel', id: 'c1' }, elsewhere, 10)).resolves.toBe(true);
+    expect(elsewhere.calls).toContain('navigate:c1:s4');
+  });
+
+  it('says a channel that is nowhere, and a list that is not a list', async () => {
+    const nowhere = deps({ get: vi.fn(async () => json(true, { channels: [] })) });
+    await expect(routeDesktopDeepLink({ kind: 'channel', id: 'c1' }, nowhere, 10)).resolves.toBe(false);
+    expect(nowhere.calls).toContain('toast:warning');
+  });
+
+  it('joins by an invite whose answer cannot be read, and selects nothing then', async () => {
+    const odd = deps({ post: vi.fn(async () => ({ ok: true, json: async () => { throw new Error('not json'); } })) });
+    await expect(routeDesktopDeepLink({ kind: 'invite', code: 'X' }, odd, 10)).resolves.toBe(false);
+    expect(odd.selectServer).not.toHaveBeenCalled();
+    const thrown = deps({ post: vi.fn(async () => { throw new Error('offline'); }) });
+    await expect(routeDesktopDeepLink({ kind: 'invite', code: 'X' }, thrown, 10)).resolves.toBe(false);
+    expect(thrown.calls).toContain('toast:error');
+  });
+});
+
+describe('initDesktopDeepLinks with the app itself', () => {
+  afterEach(() => {
+    _resetDesktopDeepLinksForTest();
+    delete (window as unknown as { electronBridge?: unknown }).electronBridge;
+    for (const name of ['selectServer', 'navigateToChannel', 'getAvailableServers', 'loadServers', 'toast']) BridgeRegistry.unregister(name);
+  });
+
+  it('routes through what the app registered', async () => {
+    let deliver!: (url: string) => void;
+    (window as unknown as { electronBridge: unknown }).electronBridge = { onDeepLink: (cb: (url: string) => void) => { deliver = cb; } };
+    const select = vi.fn();
+    const toast = vi.fn();
+    BridgeRegistry.register('selectServer', select);
+    BridgeRegistry.register('navigateToChannel', vi.fn(() => undefined));
+    BridgeRegistry.register('getAvailableServers', () => [{ _id: 's1' }]);
+    BridgeRegistry.register('loadServers', vi.fn());
+    BridgeRegistry.register('toast', toast);
+    apiFetch.mockImplementation(async (url: string) => (url.endsWith('/use') ? json(true, { _id: 's1' }) : json(true, [{ _id: 'c1' }])));
+    initDesktopDeepLinks();
+    deliver('bridge://servers/s1');
+    await vi.waitFor(() => expect(select).toHaveBeenCalledWith({ _id: 's1' }));
+    deliver('bridge://invite/CODE');
+    await vi.waitFor(() => expect(apiFetch).toHaveBeenCalledWith(expect.stringContaining('/api/servers/invites/CODE/use'), expect.objectContaining({ method: 'POST' })));
+    deliver('bridge://channels/c1');
+    await vi.waitFor(() => expect(apiFetch).toHaveBeenCalledWith(expect.stringContaining('/api/servers/s1/channels')));
+    deliver('nonsense');
+    BridgeRegistry.unregister('getAvailableServers');
+    BridgeRegistry.register('getAvailableServers', () => undefined);
+    deliver('bridge://servers/s2');
+    await vi.waitFor(() => expect(toast).toHaveBeenCalled());
   });
 });

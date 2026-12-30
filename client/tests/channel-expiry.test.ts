@@ -33,8 +33,8 @@ describe('formatChannelExpiry', () => {
     expect(far.iso).toBe(new Date(NOW + 3 * DAY_MS).toISOString());
     expect(far.soon).toBe(false);
     expect(far.absolute).toMatch(/2026/);
-    expect(formatChannelExpiry(NOW + 2 * HOUR_MS, NOW)!.soon).toBe(true);
-    expect(formatChannelExpiry(null, NOW)).toBeNull();
+    expect(formatChannelExpiry(NOW + 2 * HOUR_MS, NOW, 'en')!.soon).toBe(true);
+    expect(formatChannelExpiry(null, NOW, 'en')).toBeNull();
   });
   it('falls back when the locale is unusable', () => {
     expect(formatChannelExpiry(NOW + DAY_MS * 2, NOW, 'not a locale!!')!.absolute.length).toBeGreaterThan(0);

@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { BridgeRegistry, type AnyFn } from '../js/core/bridge-registry.ts';
 import { createSettingsStore } from '../js/core/settings/stores/settingsStore.ts';
 import PrivacyTab from '../js/core/settings/tabs/PrivacyTab.svelte';
+import { t } from '../js/core/i18n/index.ts';
 import { updateUserPanel } from '../js/core/auth-compat.js';
 
 vi.mock('../js/core/auth-compat.js', () => ({ logout: vi.fn(), showAuthMsg: vi.fn(), updateUserPanel: vi.fn() }));
@@ -65,10 +66,19 @@ describe('P7 C3 portable profile preflight in the real PrivacyTab', () => {
     const input = v.getByTestId('portable-identity-preview-file') as HTMLInputElement;
     await fireEvent.change(input, { target: { files: [portableFile(JSON.stringify(document))] } });
     await waitFor(() => expect(v.getByTestId('portable-identity-preview-ok')).toBeTruthy());
-    expect(v.getByText(/displayName: Target/).textContent).toContain('Source');
+    expect(v.getByText(/Görünen ad: Target/).textContent).toContain('Source');
     expect(v.queryByText(/bio: Same/)).toBeNull(); // unchanged fields are not displayed
     expect(apiFetch).toHaveBeenCalledTimes(1);
     expect(apiFetch.mock.calls[0]?.[0]).toBe('/api/account/portable-import/preview');
+  });
+
+  it('names every field, and shows an empty one as empty instead of leaving a gap', async () => {
+    reply = async () => response(preview(sixFields.map((one) => ({ ...one, current: '', proposed: `new ${one.field}`, changed: true }))));
+    const v = view();
+    await fireEvent.change(v.getByTestId('portable-identity-preview-file'), { target: { files: [portableFile(JSON.stringify(source))] } });
+    await waitFor(() => expect(v.getByTestId('portable-identity-preview-ok')).toBeTruthy());
+    const names = { displayName: t('mkt_pub_name'), bio: t('privacy_field_bio'), website: t('privacy_field_website'), pronouns: t('privacy_field_pronouns'), avatarColor: t('privacy_field_avatar_color'), bannerColor: t('privacy_field_banner_color') };
+    for (const [field, name] of Object.entries(names)) expect(document.body.textContent).toContain(`${name}: — → new ${field}`);
   });
 
   it('rejects oversized files before any upload or request', async () => {

@@ -63,13 +63,9 @@ async function _loadLocale(loc: Locale): Promise<TranslationTable> {
     _cache.set(loc, mod.default);
     return mod.default;
   } catch {
-    // Dil dosyası yoksa EN fallback
-    if (loc !== 'en') {
-      const en = await _loadLocale('en');
-      _cache.set(loc, en);
-      return en;
-    }
-    return {};
+    // Dil dosyası yoksa EN fallback. It is not kept as the table of `loc`: after a moment without a network the next try gets
+    // the real one.
+    return loc === 'en' ? {} : _loadLocale('en');
   }
 }
 
@@ -112,10 +108,19 @@ async function _syncLocaleToServiceWorker(loc: Locale): Promise<void> {
 // koştuğuna göre değişen sonuçlar üretti — bazı iddialar `'ui_bridge_user'`,
 // bazıları `'Bridge user'` görüyordu. Söz artık DIŞA AÇILIR; böylece hem
 // testler hem de ilk boyamayı bekleyen çağıranlar tabloyu bekleyebilir.
+//
+// The language and its table always change together, and only the last choice counts: a table that arrives late (the first one,
+// or that of a language somebody has moved on from) must not be put under another language.
+let _choice = 0;
+function _use(loc: Locale, table: TranslationTable): void {
+  _current = loc;
+  _table = table;
+  document.documentElement.setAttribute('lang', loc);
+  void _syncLocaleToServiceWorker(loc);
+}
 export const localeReady: Promise<void> = _loadLocale(_current).then(tbl => {
-  _table = tbl;
-  document.documentElement.setAttribute('lang', _current);
-  void _syncLocaleToServiceWorker(_current);
+  if (_choice) return;
+  _use(_current, tbl);
   _listeners.forEach(fn => fn(_current));
 });
 
@@ -130,20 +135,20 @@ export const locale = {
 };
 
 export async function setLocale(loc: Locale): Promise<void> {
-  if (loc === _current) return;
+  // Going back to the language that shows also ends the loading of the one chosen in between.
+  if (loc === _current && !_loading) return;
+  const mine = ++_choice;
   _loading = true;
   try {
     const tbl = await _loadLocale(loc);
-    _current = loc;
-    _table   = tbl;
+    if (mine !== _choice) return;
+    _use(loc, tbl);
     try { localStorage.setItem('bridge_locale', loc); } catch { /* ignore */ }
-    document.documentElement.setAttribute('lang', loc);
-    void _syncLocaleToServiceWorker(loc);
     // Final21 Phase 16: the server writes push copy in the language this person reads.
     void import('./locale-sync.ts').then(m => m.reportLocaleToServer(loc)).catch(() => {});
     _listeners.forEach(fn => fn(loc));
   } finally {
-    _loading = false;
+    if (mine === _choice) _loading = false;
   }
 }
 

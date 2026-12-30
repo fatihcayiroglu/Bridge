@@ -10,7 +10,8 @@ describe('message input pure helpers', () => {
   it('validates scheduled rows fail-closed', () => {
     expect(safeScheduledRow(null)).toBeNull();
     expect(safeScheduledRow({ _id: 's1', channelId: 'c1', content: 'x', sendAt: '1000' }))
-      .toEqual({ _id: 's1', channelId: 'c1', content: 'x', sendAt: 1000 });
+      .toEqual({ _id: 's1', channelId: 'c1', content: 'x', sendAt: 1000, failed: false });
+    expect(safeScheduledRow({ _id: 's1', channelId: 'c1', content: 'x', sendAt: 1000, failedAt: 2000 })?.failed).toBe(true);
     expect(safeScheduledRow({ _id: 's1', channelId: '', content: 'x', sendAt: 1000 })).toBeNull();
   });
 

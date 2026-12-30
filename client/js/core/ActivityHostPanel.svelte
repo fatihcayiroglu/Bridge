@@ -573,6 +573,8 @@ KASITLI SINIRLAR (ürün kararı — Round 8):
   refreshLauncher();
   resyncList();
   BridgeRegistry.register('requestScheduledActivity', requestScheduledActivity);
+  // D10-17-06: which game runs here, so that it can be carried to another device (the call is joined there anew).
+  BridgeRegistry.register('getActivityState', () => (phase === 'active' && kind !== 'none' ? { activity: kind, channelId: activeChannelId } : null));
 
   window.addEventListener('message', onWindowMessage);
   document.addEventListener('bridge:channel-selected', onChannelSelected);
@@ -585,6 +587,7 @@ KASITLI SINIRLAR (ürün kararı — Round 8):
 
   onDestroy(() => { // AH-S8
     BridgeRegistry.unregister('requestScheduledActivity');
+    BridgeRegistry.unregister('getActivityState');
     disposeBridge();
     unbindSocketEvents();
     destroyed = true;
@@ -677,13 +680,21 @@ KASITLI SINIRLAR (ürün kararı — Round 8):
   .activity-host {
     display: flex;
     flex-direction: column;
+    /* As much room as an activity wants, but the people and the controls of the call keep theirs. */
+    flex: 0 1 460px;
     width: 100%;
-    min-height: 240px;
+    min-height: min(240px, 45vh);
     border: 1px solid var(--border);
     border-radius: var(--radius-surface);
     overflow: hidden;
     background: var(--surface-overlay);
     margin-top: var(--space-2);
+  }
+  /* Two buttons need the room of two buttons: this used to take a third of the window from the call. */
+  .activity-host--launcher { flex: none; min-height: 0; }
+  @media (max-height: 480px) {
+    .activity-host--launcher .activity-host-bar { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+    .activity-host--launcher .activity-host-actions { padding: 4px 8px; }
   }
   .activity-host-bar {
     display: flex;
@@ -716,7 +727,7 @@ KASITLI SINIRLAR (ürün kararı — Round 8):
   iframe {
     flex: 1;
     width: 100%;
-    min-height: 420px;
+    min-height: 0;
     border: 0;
     /* Gömülü sayfa kendi zeminini boyar; konak burada renk varsayımı yapmaz. */
     background: transparent;

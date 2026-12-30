@@ -133,6 +133,24 @@ describe('JSONB kolon sozlesmesi', () => {
   const HAM_SQL_MUAF = new Map<string, string>([
     ['link_preview_cache.data',
      'lib/linkPreview.ts:97 — ham INSERT, deger acikca JSON.stringify(value) ile yazilir'],
+    ['marketplace_versions.manifest',
+     'MarketplaceRepository.publish — ham INSERT, deger acikca JSON.stringify(manifest) ile yazilir'],
+    ['marketplace_installs.permissions',
+     'MarketplaceRepository.install — ham INSERT, deger acikca JSON.stringify(permissions) ile yazilir'],
+    ['personal_notes.links',
+     'PersonalNoteRepository.create/update — ham INSERT ve UPDATE, deger JSON.stringify(note.links) ile $::jsonb olarak yazilir'],
+    ['channel_pages.links',
+     'ChannelPageRepository.create/update — ham INSERT ve UPDATE, deger JSON.stringify(links) ile $::jsonb olarak yazilir'],
+    ['media_collections.items',
+     'MediaLibraryRepository.create/change — ham INSERT ve UPDATE, deger JSON.stringify(items) ile $5::jsonb olarak yazilir'],
+    ['world_rooms.decor',
+     'WorldRoomRepository.keep — ham INSERT ve UPDATE, deger JSON.stringify(room.items) ile $3::jsonb olarak yazilir (migration 142)'],
+    ['community_dashboards.tiles',
+     'DashboardRepository.create/change — ham INSERT ve UPDATE, deger JSON.stringify(tiles) ile $4::jsonb olarak yazilir (migration 141)'],
+    ['incidents.parts',
+     'IncidentsRepository.open — ham INSERT, deger JSON.stringify(o.parts) ile parametre olarak yazilir (migration 137)'],
+    ['incidents.updates',
+     'IncidentsRepository.open/addUpdate — ham INSERT ve UPDATE (updates || $2::jsonb), deger JSON.stringify ile yazilir'],
   ]);
 
   it('muafiyetlerin her biri gerekcelidir', () => {

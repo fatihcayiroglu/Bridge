@@ -102,7 +102,7 @@ jest.mock('../lib/captcha', () => ({
   progressiveCaptchaMiddleware: (_req: unknown, _res: unknown, next: () => void) => next(),
   captchaMiddleware:            (_req: unknown, _res: unknown, next: () => void) => next(),
   registrationThrottleMiddleware: (_req: unknown, _res: unknown, next: () => void) => next(),
-  recordFailedLogin:   jest.fn().mockResolvedValue(undefined),
+  takeLoginTry: jest.fn().mockResolvedValue(0), recordFailedLogin:   jest.fn().mockResolvedValue(undefined),
   recordSuccessfulLogin: jest.fn().mockResolvedValue(undefined),
   checkSuspiciousLogin: jest.fn().mockResolvedValue(undefined),
   recordRegistration:  jest.fn().mockResolvedValue(undefined),
@@ -138,7 +138,7 @@ app.use((err: Error & { status?: number }, _req: unknown, res: { status: (c: num
 let _accessToken: string;
 
 async function registerAndLogin(username = 'sprint9user', password = 'securepass123') {
-  await request(app).post('/api/register').send({ username, password });
+  await request(app).post('/api/register').send({ birthDate: '1990-01-01', username, password });
   const res = await request(app).post('/api/login').send({ username, password });
   _accessToken = res.body.token;
   return res;
@@ -149,7 +149,7 @@ async function registerAndLogin(username = 'sprint9user', password = 'securepass
 // ═══════════════════════════════════════════════════════════════════
 describe('Login rate limit davranışı', () => {
   beforeAll(async () => {
-    await request(app).post('/api/register').send({ username: 'ratelimituser', password: 'correctpass123' });
+    await request(app).post('/api/register').send({ birthDate: '1990-01-01', username: 'ratelimituser', password: 'correctpass123' });
   });
 
   it('geçersiz şifreyle 401 döner', async () => {
@@ -184,7 +184,7 @@ describe('httpOnly cookie — refresh token akışı', () => {
   let cookieJar = '';
 
   beforeAll(async () => {
-    await request(app).post('/api/register').send({ username: 'cookieuser', password: 'cookiepass123' });
+    await request(app).post('/api/register').send({ birthDate: '1990-01-01', username: 'cookieuser', password: 'cookiepass123' });
     const loginRes = await request(app).post('/api/login').send({ username: 'cookieuser', password: 'cookiepass123' });
     // Cookie başlığını yakala
     cookieJar = loginRes.headers['set-cookie']?.join('; ') || '';
@@ -205,7 +205,7 @@ describe('httpOnly cookie — refresh token akışı', () => {
   });
 
   it("register yanıtında httpOnly cookie set edilir", async () => {
-    const res = await request(app).post('/api/register').send({ username: 'cookieuser2', password: 'cookiepass123' });
+    const res = await request(app).post('/api/register').send({ birthDate: '1990-01-01', username: 'cookieuser2', password: 'cookiepass123' });
     expect(res.status).toBe(200);
     const cookies = res.headers['set-cookie'] || [];
     const hasCookie = cookies.some((c: string) => c.includes('bridge_refresh') && c.toLowerCase().includes('httponly'));
@@ -243,7 +243,7 @@ describe('Refresh token rotation — replay attack koruması', () => {
   let firstCookie: string;
 
   beforeAll(async () => {
-    await request(app).post('/api/register').send({ username: 'rotateuser', password: 'rotatepass123' });
+    await request(app).post('/api/register').send({ birthDate: '1990-01-01', username: 'rotateuser', password: 'rotatepass123' });
     const loginRes = await request(app).post('/api/login').send({ username: 'rotateuser', password: 'rotatepass123' });
     firstCookie = loginRes.headers['set-cookie']?.join('; ') || '';
   });
@@ -260,7 +260,7 @@ describe('Refresh token rotation — replay attack koruması', () => {
     // düşüyordu — ve daha kötüsü, bir gün ilk test kaldırılsa bu test "401" yerine 200
     // görür, yani tekrar-kullanım korumasının GERÇEKTEN çalıştığını kanıtlamaz olurdu.
     // Artık kendi oturumunu kurar: tüket, sonra tekrar dene.
-    await request(app).post('/api/register').send({ username: 'replayuser', password: 'replaypass123' });
+    await request(app).post('/api/register').send({ birthDate: '1990-01-01', username: 'replayuser', password: 'replaypass123' });
     const login = await request(app).post('/api/login').send({ username: 'replayuser', password: 'replaypass123' });
     const cookie = login.headers['set-cookie']?.join('; ') || '';
 
@@ -366,17 +366,17 @@ describe('File upload validasyonu', () => {
 describe('Genel auth güvenlik kontrolleri', () => {
   it('register — kullanıcı adı 128+ karakter reddedilir', async () => {
     const longName = 'a'.repeat(130);
-    const res = await request(app).post('/api/register').send({ username: longName, password: 'validpass123' });
+    const res = await request(app).post('/api/register').send({ birthDate: '1990-01-01', username: longName, password: 'validpass123' });
     expect(res.status).toBeGreaterThanOrEqual(400);
   });
 
   it('register — şifre 128+ karakter reddedilir', async () => {
-    const res = await request(app).post('/api/register').send({ username: 'longpassuser', password: 'p'.repeat(200) });
+    const res = await request(app).post('/api/register').send({ birthDate: '1990-01-01', username: 'longpassuser', password: 'p'.repeat(200) });
     expect(res.status).toBeGreaterThanOrEqual(400);
   });
 
   it('login yanıtında şifre hash bilgisi payload içinde dönmez', async () => {
-    await request(app).post('/api/register').send({ username: 'seccheckuser', password: 'securepass123' });
+    await request(app).post('/api/register').send({ birthDate: '1990-01-01', username: 'seccheckuser', password: 'securepass123' });
     const res = await request(app).post('/api/login').send({ username: 'seccheckuser', password: 'securepass123' });
     expect(res.status).toBe(200);
     const body = JSON.stringify(res.body);
@@ -391,7 +391,7 @@ describe('Genel auth güvenlik kontrolleri', () => {
   });
 
   it('register yanıtında apPrivateKey dönmez', async () => {
-    const res = await request(app).post('/api/register').send({ username: 'apkeyuser', password: 'apkeypass123' });
+    const res = await request(app).post('/api/register').send({ birthDate: '1990-01-01', username: 'apkeyuser', password: 'apkeypass123' });
     expect(res.status).toBe(200);
     expect(res.body.user).not.toHaveProperty('apPrivateKey');
     const body = JSON.stringify(res.body.user);

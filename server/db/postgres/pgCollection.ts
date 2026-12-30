@@ -8,6 +8,15 @@ import { v4 as uuidv4 } from 'uuid';
 const JSONB_COLS = new Set([
   // `worldAppearance` on users: the avatar of the social world (migration 107).
   'worldAppearance',
+  'savedLook', // users (migration 122)
+  'savedSpaces', // users (migration 128)
+  'labs', // users (migration 130)
+  'facets', 'profileAudience', // users (migration 132)
+  'continuity', // users (migration 133)
+  'verifiedLinks', // users (migration 134)
+  'capabilities', // platform_roles (migration 112)
+  'diagnostics', // feedback (migration 125): what the person agreed to send with their feedback
+  'definition', 'context', 'log', 'state', // automation (migration 127): read and written by db/repositories/AutomationRepository.ts
   // `readAt` dm_conversations üzerinde JSONB'dir (userId → zaman damgası
   // eşlemesi). Listede olmadığı için nesne olarak serialize EDİLMİYORDU.
   'readAt',
@@ -77,7 +86,7 @@ const ALLOWED_COLUMNS = new Set([
   'locale',
   'createdBy', 'displayName', 'avatarColor', 'avatarUrl', 'bannerColor', 'bannerUrl', 'serverProfile', 'nickname',
   'statusText', 'statusEmoji', 'tokenVersion', 'emailVerified', 'emailToken',
-  'emailTokenExp', 'twoFactorSecret', 'twoFactorEnabled', 'twoFactorBackup', 'twoFactorLastUsedStep',
+  'emailTokenExp', 'emailPending', 'twoFactorSecret', 'twoFactorEnabled', 'twoFactorBackup', 'twoFactorLastUsedStep',
   'isAdmin', 'ssoProvider', 'ssoIssuer', 'ssoId', 'e2ePublicKey', 'e2eKeyVersion', 'e2eAlgorithm', 'e2eKeyUpdatedAt',
   'x3dhIdentityKey', 'x3dhSignedPreKey', 'x3dhOneTimePreKeys', 'x3dhUpdatedAt',
   // ── Auth ──────────────────────────────────────────────────
@@ -200,8 +209,27 @@ const ALLOWED_COLUMNS = new Set([
   'supportUrl', 'targetActorUrl', 'targetUserId', 'text', 'title', 'tool', 'transports', 'ts',
   'updated_at', 'user_agent', 'user_id', 'vanityUrl', 'verificationChannelId', 'verificationLevel', 'verificationRoleId', 'webhookUrl',
   'welcomeChannelId', 'welcomeMessage',
+  // Migration 108 (sessions).
+  'client', 'startedAt', 'sessionId', 'kind',
+  // Migration 109 (encrypted conversations).
+  'mlsGroup', 'epoch', 'head', 'since', 'conversationId', 'senderUser', 'change',
+  'deviceId', 'package', 'lastResort', 'senderDevice', 'bytes',
   // Migration 107 (users).
-  'worldAppearance',
+  // admin_logs (111) and audit_logs (114): written by db/repositories/sealedAudit.ts only.
+  'seal', 'sealKey',
+  'worldAppearance', 'savedLook', 'savedSpaces',
+  // Migration 129 (users): intent and when the status goes.
+  'intent', 'statusExpiresAt',
+  // Migration 130 (users): what the person chose in Bridge Labs.
+  'labs',
+  // Migration 132 (users): the other faces of a profile and who may see its fields.
+  'facets', 'profileAudience',
+  // Migration 133 (users): whether clipboard text may go to another device of the account.
+  'continuity',
+  // Migration 134 (users): pages the person showed to be theirs.
+  'verifiedLinks',
+  // Migration 123 (users): the age policy.
+  'adultOn', 'ageAssurance', 'ageDeclaredAt',
 
   // -- Sema kaymasi duzeltmesi (v1.123) --------------------------
   // Asagidaki 6 ad `information_schema.columns` icinde GERCEKTEN vardir
@@ -233,6 +261,14 @@ const ALLOWED_COLUMNS = new Set([
   // P7 D2 x B5 migration 090: recorded visibility of a gone channel's reports
   // (written by raw SQL in lib/reportChannelVisibility.ts; read with the row).
   'channelVisibility',
+  // Migration 110: appeals against moderation (AppealRepository uses its own SQL).
+  // Migration 112: platform roles (PlatformRoleRepository uses its own SQL).
+  'capabilities', 'grantedBy', 'grantedAt',
+  // Migration 118: what a community asks for before a command of a bot.
+  'permission',
+  // Migration 113: reaction roles.
+  'exclusive', 'byPlatform',
+  'decisionId', 'appellantId', 'originalActorId', 'statement', 'appealState', 'decidedAt', 'submittedAt', 'reasonCode', 'answer',
 ]);
 
 /**

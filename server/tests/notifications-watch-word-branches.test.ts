@@ -23,7 +23,7 @@ import { ServerDouble, findEmitted, requireEmitted } from './helpers/socketDoubl
 process.env.NODE_ENV = 'test';
 
 const repos = {
-  Users: { findByUsernames: jest.fn(), findByIds: jest.fn() },
+  Users: { findByUsernames: jest.fn(), findByIds: jest.fn(), findById: jest.fn(async (): Promise<object | null> => null) },
   Channels: { findById: jest.fn() },
   Members: { findByServer: jest.fn() },
   Notifications: {
@@ -312,10 +312,8 @@ describe('tercih düzeyleri', () => {
 // ════════════════════════════════════════════════════════════════════════════
 describe('push başlıkları', () => {
   const flushTimer = async () => {
-    jest.advanceTimersByTime(__PUSH_DEBOUNCE_MS + 10);
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    // The timer and whatever it waits for, however many steps that takes.
+    await jest.advanceTimersByTimeAsync(__PUSH_DEBOUNCE_MS + 10);
   };
 
   beforeEach(() => { jest.useFakeTimers(); });
@@ -347,6 +345,19 @@ describe('push başlıkları', () => {
     expect(sendPushToUser).toHaveBeenCalledWith('u1', expect.objectContaining({
       title: 'yazar seni mention etti',
     }));
+  });
+
+  it('somebody who does not want to be disturbed at that moment gets no push', async () => {
+    await deliverPushBatched('u1', message()); // online when it was written, busy when it would ring
+    repos.Users.findById.mockResolvedValue({ _id: 'u1', presenceStatus: 'dnd' });
+    await flushTimer();
+    expect(sendPushToUser).not.toHaveBeenCalled();
+
+    repos.Users.findById.mockResolvedValue({ _id: 'u1', presenceStatus: 'online' });
+    await deliverPushBatched('u1', message());
+    await flushTimer();
+    expect(sendPushToUser).toHaveBeenCalledTimes(1);
+    repos.Users.findById.mockResolvedValue(null);
   });
 
   it('KARIŞIK nedenli toplu bildirim nötr başlık kullanır', async () => {
@@ -414,7 +425,7 @@ describe('push başlıkları', () => {
     // ALMAZDI. Azami bekleme penceresi bu açlığı kırar.
     await deliverPushBatched('u1', message({ _id: 'm-0' }));
     for (let i = 1; i <= 8; i += 1) {
-      jest.advanceTimersByTime(2_000);
+      await jest.advanceTimersByTimeAsync(2_000);
       await deliverPushBatched('u1', message({ _id: `m-${i}` }));
       await Promise.resolve(); await Promise.resolve();
     }

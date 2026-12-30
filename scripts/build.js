@@ -134,6 +134,8 @@ const mediasoupUnusedPlugin = {
 // ── Ana JS build (ESM splitting) ──────────────────────────────────────────────
 
 // X-P8-J: locale chunks share ONE key list instead of repeating 2,605 keys ten times (scripts/i18n-compact.js).
+const { shortScopes } = require('./svelte-scope.js');
+const cssDedupe = require('./css-dedupe.js');
 const { i18nCompactPlugin } = require('./i18n-compact.js');
 const i18nCompact = i18nCompactPlugin(path.join(__dirname, '../client/js/core/i18n'));
 
@@ -235,8 +237,8 @@ async function buildJS() {
     // dosyasi olarak baglanir; boylece katı politika oldugu gibi kalir.
     plugins: [
       mediasoupUnusedPlugin,
-      i18nCompact,
-      ...(esbuildSvelte ? [esbuildSvelte({ compilerOptions: { css: 'external', runes: true } })] : []),
+      i18nCompact.plugin,
+      ...(esbuildSvelte ? [esbuildSvelte({ preprocess: [i18nCompact.preprocess], compilerOptions: { css: 'external', runes: true, cssHash: shortScopes(path.join(__dirname, '..')) } })] : []),
     ],
   });
 
@@ -256,6 +258,15 @@ async function buildJS() {
       }
       console.log(`✅ Entry doğrulandı: ${required}`);
     }
+  }
+
+  // Every page links every component CSS output (patchHTML), in this same order; a rule written into two of
+  // them is kept only where it comes last (scripts/css-dedupe.js says why the cascade stays the same).
+  const cssOut = Object.keys(result.metafile.outputs).filter(f => f.endsWith('.css'));
+  if (cssOut.length > 1) {
+    const { sheets, removedBytes } = cssDedupe.dedupe(cssOut.map(f => fs.readFileSync(f, 'utf8')));
+    cssOut.forEach((f, i) => fs.writeFileSync(f, sheets[i]));
+    console.log(`✅ Bilesen CSS kopyalari ayiklandi: ${(removedBytes / 1024).toFixed(1)} KB`);
   }
 
   return result;

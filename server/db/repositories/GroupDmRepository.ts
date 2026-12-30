@@ -3,6 +3,7 @@
 
 import { v4 as uuidv4 } from 'uuid';
 import db from '../loader';
+import E2ee, { EncryptedConversationError } from './E2eeRepository';
 import { withTransaction } from '../postgres/transaction';
 
 class GroupDmRepository {
@@ -102,7 +103,7 @@ class GroupDmRepository {
   async countUnread(groupId: string, userId: string, after?: number): Promise<number> {
     const query: Record<string, unknown> = { groupId, userId: { $ne: userId }, type: { $ne: 'system' } };
     if (typeof after === 'number' && after > 0) query.createdAt = { $gt: after };
-    return db.groupDmMessages.count(query);
+    return await db.groupDmMessages.count(query) + await E2ee.countUnread(groupId, userId, after);
   }
 
   async findLatestUnread(groupId: string, userId: string, after?: number) {
@@ -194,7 +195,9 @@ class GroupDmRepository {
       .limit(Math.min(limit, 100));
   }
 
+  /** Every writer passes here. Once a group is encrypted, only notices of the server are readable. */
   async insertMessage(data: Record<string, unknown>) {
+    if (data.type !== 'system' && await E2ee.findState(String(data.groupId))) throw new EncryptedConversationError();
     return db.groupDmMessages.insert({ _id: uuidv4(), createdAt: Date.now(), ...data });
   }
 

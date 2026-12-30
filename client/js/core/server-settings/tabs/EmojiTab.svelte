@@ -2,6 +2,7 @@
 <!-- ADR-0008 Faz 2 — server-settings.ts openEmojiManager / refreshEmojiGrid /
      uploadServerEmoji / deleteServerEmoji → Svelte 5 Runes                   -->
 <script lang="ts">
+  import { confirmProductAction } from '../../product-dialog.ts';
   import { t } from '../../i18n/reactive.svelte.ts';
   import { getCurrentServerFromRegistry, isStillCurrentServer } from '../stores/serverSettingsStore';
   import { getAPI } from '../../globals.js';
@@ -97,8 +98,9 @@
   }
 
   // ── Delete ─────────────────────────────────────────────────────────────────
-  async function deleteEmoji(emojiId: string): Promise<void> {
+  async function deleteEmoji(emojiId: string, name: string): Promise<void> {
     if (!server) return;
+    if (!await confirmProductAction({ title: t('msg_action_delete'), message: t('webhook_delete_confirm_named', undefined, { name: `:${name}:` }), confirmLabel: t('msg_action_delete'), tone: 'danger' })) return;
     const sid = emojiServerId();
     if (!sid) return;
     const r = await apiFetch(`${API}/api/servers/${encodeURIComponent(sid)}/emojis/${encodeURIComponent(emojiId)}`, { method: 'DELETE' });
@@ -149,8 +151,8 @@
           <button
             type="button"
             class="emoji-del-btn"
-            aria-label={t('msg_action_delete')}
-            onclick={() => deleteEmoji(e._id)}
+            aria-label={`${t('msg_action_delete')}: :${e.name}:`}
+            onclick={() => void deleteEmoji(e._id, e.name)}
           >×</button>
         </div>
       {/each}
@@ -159,16 +161,16 @@
 </div>
 
 <style>
-  .emoji-tab-hint  { font-size: 13px; color: var(--text-muted); margin: 0 0 12px; }
+  .emoji-tab-hint  { font-size: var(--text-sm-p); color: var(--text-muted); margin: 0 0 12px; }
   .emoji-upload-row {
     display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;
   }
   .emoji-upload-row .input-field { flex: 1; min-width: 140px; }
   .emoji-upload-label { cursor: pointer; white-space: nowrap; }
   .emoji-upload-label.disabled { opacity: .5; pointer-events: none; }
-  .emoji-upload-hint { font-size: 11px; color: var(--text-muted); margin: 0 0 16px; }
+  .emoji-upload-hint { font-size: var(--text-xs); color: var(--text-muted); margin: 0 0 16px; }
   .emoji-loading, .emoji-empty {
-    color: var(--text-muted); font-size: 13px; padding: 16px 0; text-align: center;
+    color: var(--text-muted); font-size: var(--text-sm-p); padding: 16px 0; text-align: center;
   }
   .emoji-grid {
     display: grid;
@@ -185,12 +187,12 @@
     position: relative;
   }
   .emoji-img  { width: 40px; height: 40px; object-fit: contain; display: block; margin: 0 auto 4px; }
-  .emoji-name { font-size: 10px; color: var(--text-muted); word-break: break-all; }
+  .emoji-name { font-size: var(--text-2xs); color: var(--text-muted); word-break: break-all; }
   .emoji-del-btn {
     position: absolute; top: 2px; right: 2px;
     background: var(--danger, #e05260); border: none; color: var(--text-on-solid);
     border-radius: 50%; width: 16px; height: 16px;
-    font-size: 10px; cursor: pointer;
+    font-size: var(--text-2xs); cursor: pointer;
     display: flex; align-items: center; justify-content: center;
     line-height: 1;
   }

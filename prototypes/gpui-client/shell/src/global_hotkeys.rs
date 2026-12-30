@@ -85,10 +85,12 @@ impl HotkeyConfig {
         serde_json::from_slice(bytes).map_err(|_| PlanError::Unreadable)
     }
 
-    /// Read `path`; any failure is the "hotkeys off" default.
+    /// Read `path`; any failure is the "hotkeys off" default. Nobody has to have such a file.
     pub fn load(path: &std::path::Path) -> Result<HotkeyConfig, PlanError> {
-        let bytes =
-            crate::fsutil::read_limited(path, 16 * 1024).map_err(|_| PlanError::Unreadable)?;
+        let bytes = crate::fsutil::read_limited(path, 16 * 1024).map_err(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => PlanError::Disabled,
+            _ => PlanError::Unreadable,
+        })?;
         HotkeyConfig::parse(&bytes)
     }
 
@@ -666,6 +668,12 @@ mod tests {
     fn file_plan_reads_the_opt_in_file_fail_closed() {
         let dir = tempfile::tempdir().unwrap();
         let missing = dir.path().join(FILE_NAME);
+        assert_eq!(
+            plan_from_file(&missing, Platform::Windows),
+            Err(StartError::Plan(PlanError::Disabled)),
+            "nobody wrote one: off, and nothing to complain about"
+        );
+        std::fs::write(&missing, "{").unwrap();
         assert_eq!(
             plan_from_file(&missing, Platform::Windows),
             Err(StartError::Plan(PlanError::Unreadable))

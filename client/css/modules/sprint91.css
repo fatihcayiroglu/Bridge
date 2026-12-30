@@ -89,7 +89,7 @@
 
 /* Thread count badge in channel header */
 .thread-count-badge {
-  font-size: 11px;
+  font-size: var(--text-xs);
   background: var(--bg-hover);
   border-radius: 12px;
   padding: 1px 7px;
@@ -170,14 +170,6 @@
   @keyframes bottom-sheet-up {
     from { transform: translateY(100%); }
     to   { transform: translateY(0); }
-  }
-
-  #soundboard-panel {
-    bottom: 0;
-    right: 0;
-    left: 0;
-    width: 100%;
-    border-radius: 14px 14px 0 0;
   }
 
   #thread-list-panel {

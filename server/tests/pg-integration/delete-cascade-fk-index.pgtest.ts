@@ -122,6 +122,9 @@ RUN('gerçek PostgreSQL — cascade silmede başvuran sütun indeksli', () => {
   const measureCascade = async (child: string, parentDelete: string, params: unknown[]) => {
     const client = await db._pool.connect();
     try {
+      // Bu arka ucun hazırlıktan (cleanup, INSERT) kalan sayaçları önce yazılır; yoksa ölçülen silmeye eklenirler.
+      await client.query('SELECT pg_stat_force_next_flush()');
+      await client.query('SELECT 1');
       const before = await counters(client, child);
       const deleted = (await client.query(parentDelete, params)).rowCount ?? 0;
       // Bekleyen istatistikler bu arka uç boşa çıkınca paylaşılan belleğe yazılır.

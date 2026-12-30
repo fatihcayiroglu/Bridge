@@ -84,6 +84,11 @@
   let searchError   = $state('');
   let page         = $state(0);
   let joining      = $state<Set<string>>(new Set());
+  // D10-14-02/-03: communities, events across them, or creators. The other two load only when opened.
+  type DiscoverSection = 'communities' | 'events' | 'creators';
+  let section      = $state<DiscoverSection>('communities');
+  const loadEvents   = () => import('./discover/DiscoverEvents.svelte');
+  const loadCreators = () => import('./discover/DiscoverCreators.svelte');
   let requestSeq   = 0;
 
   // Socket abonelik takibi (reactive olmayan — sadece cleanup için)
@@ -335,20 +340,22 @@
 
   // ── Aksiyonlar ───────────────────────────────────────────────────────────────
 
-  async function joinServer(serverId: string): Promise<void> {
-    if (joining.has(serverId)) return;
+  async function joinServer(serverId: string): Promise<boolean> {
+    if (joining.has(serverId)) return false;
     joining = new Set(joining).add(serverId);
     const API = getAPI();
     try {
       const r = await apiFetch(`${API}/api/servers/${encodeURIComponent(serverId)}/join`, { method: 'POST' });
       if (!r.ok) {
         BridgeRegistry.call('toast', safeApiErrorMessage(r, t('discover_join_failed', 'Topluluğa katılınamadı. Tekrar dene.'), { report: true }), 'error');
-        return;
+        return false;
       }
       BridgeRegistry.call('toast', t("ui_topluluga_katildin", "✅ Topluluğa katıldın!"), 'success');
       BridgeRegistry.call('loadServers');
+      return true;
     } catch (e) {
       BridgeRegistry.call('toast', safeApiErrorMessage(e, t('discover_join_failed', 'Topluluğa katılınamadı. Tekrar dene.'), { report: true }), 'error');
+      return false;
     } finally {
       const next = new Set(joining);
       next.delete(serverId);
@@ -541,7 +548,8 @@
       <div class="discover-hero-bg"></div>
       <div class="discover-hero-content">
         <h1 class="discover-hero-title">{t('disc_title', '🌉 Toplulukları Keşfet')}</h1>
-        <p class="discover-hero-sub">{t('discover_community_waiting_count', undefined, { count: allServers.length.toLocaleString() })}</p>
+        <p class="discover-hero-sub">{t('discover_community_waiting_count', undefined, { count: allServers.length.toLocaleString(localeTag()) })}</p>
+        {#if section === 'communities'}
         <div class="discover-searchbar-wrap">
           <span class="discover-search-icon">🔍</span>
           <input
@@ -554,8 +562,19 @@
             oninput={onSearchInput}
           />
         </div>
+        {/if}
       </div>
     </div>
+
+    <!-- What to find: communities, events across them, creators -->
+    <div class="discover-sections" role="group" aria-label={t('dsec_label')}>
+      {#each ([['communities', t('dsec_communities')], ['events', t('dsec_events')], ['creators', t('dsec_creators')]] as const) as [id, label]}
+        <button type="button" class="discover-section-btn" class:active={section === id} aria-pressed={section === id}
+          data-testid={`discover-section-${id}`} onclick={() => { section = id; }}>{label}</button>
+      {/each}
+    </div>
+
+    {#if section === 'communities'}
 
     <!-- Tabs -->
     {#if !searching}
@@ -583,7 +602,10 @@
       </div>
     {/if}
 
-    <!-- Category chips -->
+    {/if}
+
+    <!-- Category chips (communities and events) -->
+    {#if section !== 'creators'}
     <div class="discover-categories">
       {#each DISCOVER_CATEGORIES as cat}
         <button
@@ -596,12 +618,27 @@
       {/each}
     </div>
 
+    {/if}
+
+    {#if section === 'events'}
+      {#await loadEvents() then m}
+        <m.default request={apiFetch} base={getAPI()} {category} {joining} onJoin={joinServer} onPreview={openServerPreview} {assetUrl} />
+      {:catch}
+        <p class="discover-empty" role="alert">{t('dsec_failed')}</p>
+      {/await}
+    {:else if section === 'creators'}
+      {#await loadCreators() then m}
+        <m.default request={apiFetch} base={getAPI()} {joining} onJoin={joinServer} onPreview={openServerPreview} {assetUrl} />
+      {:catch}
+        <p class="discover-empty" role="alert">{t('dsec_failed')}</p>
+      {/await}
+    {:else}
     <!-- Trending stats bar -->
     {#if tab === 'trending' && !searching}
       <div class="discover-stats-bar">
-        <span><span class="online-dot">●</span> <strong>{totalOnline.toLocaleString()}</strong> {t('disc_online', 'çevrimiçi')}</span>
-        <span>👥 <strong>{totalMembers.toLocaleString()}</strong> {t('disc_total_members', 'toplam üye')}</span>
-        <span>🌐 <strong>{allServers.length.toLocaleString()}</strong> {t('ui_discover_community')}</span>
+        <span><span class="online-dot">●</span> <strong>{totalOnline.toLocaleString(localeTag())}</strong> {t('disc_online', 'çevrimiçi')}</span>
+        <span>👥 <strong>{totalMembers.toLocaleString(localeTag())}</strong> {t('disc_total_members', 'toplam üye')}</span>
+        <span>🌐 <strong>{allServers.length.toLocaleString(localeTag())}</strong> {t('ui_discover_community')}</span>
       </div>
     {/if}
 
@@ -703,7 +740,7 @@
                     {/if}
                   </div>
                   <div class="discover-card-counts">
-                    <span>👥 {(s.memberCount ?? 0).toLocaleString()}</span>
+                    <span>👥 {(s.memberCount ?? 0).toLocaleString(localeTag())}</span>
                     <span class="online-count" class:none={!s.onlineCount}>{t("ui_online_count", undefined, { count: (s.onlineCount ?? 0).toLocaleString(localeTag()) })}</span>
                   </div>
                 </div>
@@ -757,6 +794,7 @@
         {/if}
       </div>
     {/if}
+    {/if}
   {/if}
 
 </div>
@@ -765,6 +803,11 @@
 <!-- ── Styles ─────────────────────────────────────────────────────────────────── -->
 
 <style>
+  .discover-sections { display: flex; gap: 6px; padding: 14px 24px 4px; flex-wrap: wrap; }
+  .discover-section-btn { border: 1px solid var(--border-subtle, rgba(255,255,255,0.12)); background: transparent; color: var(--text-secondary, #b5bac1); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 14px; cursor: pointer; }
+  .discover-section-btn.active { background: var(--brand, #2d9cdb); border-color: transparent; color: var(--text-on-solid, white); }
+  .discover-section-btn:focus-visible { outline: 2px solid var(--focus-ring, #00a8fc); outline-offset: 2px; }
+  @media (max-width: 600px) { .discover-sections { padding: 10px 12px 2px; } }
   /* Keşfet artık üst katman bir yüzeydir (rail'deki Keşfet düğmesiyle açılır).
      Daha önce sayfa içi bir blok olarak tasarlanmıştı ama hiç mount edilmiyordu. */
   .discover-root {
@@ -775,7 +818,7 @@
     max-width: none;
     min-height: var(--bridge-visual-viewport-height, 100dvh);
     margin: 0;
-    padding: 24px 20px 48px;
+    padding: max(24px, var(--safe-top)) max(20px, var(--safe-right)) calc(48px + var(--safe-bottom)) max(20px, var(--safe-left));
     background: var(--bg-1, #0f1117);
   }
 
@@ -783,15 +826,15 @@
 
   .discover-close {
     position: absolute;
-    top: 16px;
-    right: 20px;
+    top: max(16px, var(--safe-top));
+    right: max(20px, var(--safe-right));
     width: 36px;
     height: 36px;
     display: flex;
     align-items: center;
     justify-content: center;
     color: var(--text-secondary);
-    font-size: 18px;
+    font-size: var(--text-lg-p);
     cursor: pointer;
     background: var(--bg-3);
     border: 1px solid var(--border);
@@ -819,14 +862,14 @@
   }
   .discover-hero-content { position: relative; }
   .discover-hero-title {
-    font-size: 32px;
+    font-size: calc(32px * var(--font-scale, 1));
     font-weight: 800;
     color: var(--text-on-solid);
     margin: 0 0 8px;
   }
   .discover-hero-sub {
     color: color-mix(in srgb, var(--text-on-solid) 80%, transparent);
-    font-size: 15px;
+    font-size: var(--text-md);
     margin: 0 0 20px;
   }
   .discover-searchbar-wrap {
@@ -839,17 +882,16 @@
     left: 14px;
     top: 50%;
     transform: translateY(-50%);
-    font-size: 16px;
+    font-size: var(--text-lg);
   }
   .discover-search-input {
     width: 100%;
     padding: 12px 14px 12px 42px;
     border-radius: 10px;
-    border: none;
-    font-size: 15px;
-    outline: none;
-    background: var(--text-on-solid);
-    color: var(--bg-4);
+    border: 1px solid var(--border-strong);
+    font-size: var(--text-md);
+    background: var(--bg-2);
+    color: var(--text-primary);
     box-sizing: border-box;
   }
 
@@ -868,7 +910,7 @@
     border-radius: 8px;
     border: none;
     cursor: pointer;
-    font-size: 13px;
+    font-size: var(--text-sm-p);
     font-weight: 400;
     background: transparent;
     color: var(--text-3);
@@ -906,14 +948,14 @@
     border: none;
     cursor: pointer;
     white-space: nowrap;
-    font-size: 12px;
+    font-size: var(--text-sm);
     flex-shrink: 0;
     background: var(--bg-secondary);
     color: var(--text-2);
     transition: all .15s;
   }
   .cat-chip.active {
-    background: var(--accent);
+    background: var(--brand-ink, var(--brand));
     color: var(--text-on-solid);
     font-weight: 700;
   }
@@ -927,14 +969,14 @@
     border-radius: 10px;
     margin-bottom: 16px;
     flex-wrap: wrap;
-    font-size: 13px;
+    font-size: var(--text-sm-p);
   }
-  .online-dot { color: var(--success); font-size: 16px; }
+  .online-dot { color: var(--success); font-size: var(--text-lg); }
 
   /* Featured section */
   .discover-featured-section { margin-bottom: 28px; }
   .discover-section-title {
-    font-size: 16px;
+    font-size: var(--text-lg);
     font-weight: 700;
     margin: 0 0 12px;
     color: var(--text-1);
@@ -983,12 +1025,12 @@
     background: linear-gradient(135deg, var(--accent), #1bc8a8);
     color: var(--text-on-solid);
     font-weight: 800;
-    font-size: 18px;
+    font-size: var(--text-lg-p);
   }
   .featured-card-info { flex: 1; min-width: 0; }
-  .featured-card-name { font-weight: 700; font-size: 13px; }
-  .featured-card-desc { font-size: 11px; color: var(--text-2); margin: 2px 0; }
-  .featured-card-meta { display: flex; gap: 8px; font-size: 11px; color: var(--text-3); }
+  .featured-card-name { font-weight: 700; font-size: var(--text-sm-p); }
+  .featured-card-desc { font-size: var(--text-xs); color: var(--text-2); margin: 2px 0; }
+  .featured-card-meta { display: flex; gap: 8px; font-size: var(--text-xs); color: var(--text-3); }
   .discover-online-count { color: var(--success); }
 
   /* Grid */
@@ -1035,10 +1077,10 @@
     justify-content: center;
     /* Final21 UX: sabit açık gradyan (turuncu→turkuaz) + temaya göre dönen mürekkep, açık temada
        beyaz harfi ~1.9:1 bırakıyordu. Solid marka dolgusu + --text-on-solid her temada doğru eşleşmedir. */
-    background: var(--brand);
+    background: var(--brand-ink);
     color: var(--text-on-solid);
     font-weight: 800;
-    font-size: 24px;
+    font-size: var(--text-2xl);
   }
   .discover-card-meta-wrap { flex: 1; min-width: 0; }
   .discover-card-name-row {
@@ -1048,13 +1090,13 @@
     flex-wrap: wrap;
     margin-bottom: 2px;
   }
-  .discover-card-name { font-weight: 700; font-size: 14px; }
-  .discover-card-counts { display: flex; gap: 10px; font-size: 11px; color: var(--text-3); }
+  .discover-card-name { font-weight: 700; font-size: var(--text-base); }
+  .discover-card-counts { display: flex; gap: 10px; font-size: var(--text-xs); color: var(--text-3); }
   .online-count { color: var(--success); }
   /* Final21 UX: çeviri "●" ile başlıyor, işaretleme bir tane daha ekliyordu ("● ● 0 çevrimiçi"); sıfırda yeşil de yanıltıcıydı. */
   .online-count.none, .discover-online-count.none { color: var(--text-muted); }
   .discover-card-desc {
-    font-size: 12px;
+    font-size: var(--text-sm);
     color: var(--text-2);
     line-height: 1.5;
     margin-bottom: 10px;
@@ -1069,16 +1111,16 @@
     background: var(--bg-1);
     border-radius: 12px;
     padding: 2px 7px;
-    font-size: 10px;
+    font-size: var(--text-2xs);
     color: var(--text-3);
   }
-  .discover-join-btn { width: 100%; font-size: 13px; padding: 7px; }
+  .discover-join-btn { width: 100%; font-size: var(--text-sm-p); padding: 7px; }
 
   /* Badges */
-  .badge { font-size: 10px; border-radius: 4px; padding: 1px 5px; }
-  .badge-verified { background: var(--brand); color: var(--text-on-solid); }
+  .badge { font-size: var(--text-2xs); border-radius: 4px; padding: 1px 5px; }
+  .badge-verified { background: var(--brand-ink); color: var(--text-on-solid); }
   .badge-featured  { background: var(--accent); color: var(--text-on-solid); }
-  .badge-boost     { background: var(--brand); color: var(--text-on-solid); }
+  .badge-boost     { background: var(--brand-ink); color: var(--text-on-solid); }
 
   /* Empty state */
   .discover-empty {
@@ -1086,7 +1128,7 @@
     text-align: center;
     padding: 60px 20px;
     color: var(--text-3);
-    font-size: 15px;
+    font-size: var(--text-md);
   }
 
   /* Pagination */
@@ -1132,7 +1174,7 @@
     padding: 60px 20px;
     color: var(--text-2);
   }
-  .discover-error-icon { font-size: 48px; display: block; margin-bottom: 12px; }
+  .discover-error-icon { font-size: calc(48px * var(--font-scale, 1)); display: block; margin-bottom: 12px; }
 
   @media (max-width: 700px) {
     .discover-root {
@@ -1143,8 +1185,8 @@
     }
     .discover-close { position: sticky; top: 0; margin-left: auto; z-index: 2; width: 40px; height: 40px; }
     .discover-hero { padding: 24px 16px; margin-top: 4px; margin-bottom: 18px; border-radius: var(--radius-modal); }
-    .discover-hero-title { font-size: 26px; }
-    .discover-hero-sub { font-size: 14px; }
+    .discover-hero-title { font-size: calc(26px * var(--font-scale, 1)); }
+    .discover-hero-sub { font-size: var(--text-base); }
     .discover-search-input { min-height: 44px; }
     .discover-tabs { overflow-x: auto; scrollbar-width: none; }
     .discover-tabs::-webkit-scrollbar { display: none; }
@@ -1156,7 +1198,7 @@
   }
 
   @media (max-width: 420px) {
-    .discover-hero-title { font-size: 23px; }
+    .discover-hero-title { font-size: calc(23px * var(--font-scale, 1)); }
     .discover-hero { padding-inline: 14px; }
   }
 

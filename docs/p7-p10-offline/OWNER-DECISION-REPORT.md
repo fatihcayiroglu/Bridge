@@ -9,8 +9,9 @@ For approval. **Nothing in this report is implemented or assumed.** Each entry g
 | Unverified staged client modules stay isolated until compatibility and regression evidence is available. | N14, main question | Whether CI should typecheck/lint `client/staging`; whether the modules later move to `packages/bridge-core` (N10). |
 | All experimental flags stay disabled by default; activation needs verified evidence plus explicit authorisation. | N11, main question | Who authorises; whether the flags are documented in `.env.example` / `docs/CONFIGURATION.md`; whether flag-enabled CI jobs are added. |
 | **2026-12-10: "Rust + GPUI becomes the primary desktop development target. Electron becomes the temporary compatibility and rollback client."** Full feature parity, real end-to-end media, NVDA/Orca/VoiceOver, physical-GPU benchmarks and PRODUCT, NATIVE, RUST, AUDIO and MEDIA-11 acceptance are required before Electron is replaced. Web, mobile and server architectures are preserved; candidate 20261209b is preserved. Recorded in [ADR-0015](../ADR-0015-rust-gpui-desktop-target.md). | N2 | Removal of Electron (only after the acceptance above); changes to web, mobile or server architecture. |
+| **2026-12-27: "The owner explicitly approves starting Bridge's native mobile migration now."** Kotlin + Jetpack Compose, Swift + SwiftUI, shared Rust core with secure native bindings. Recorded in [ADR-0018](../ADR-0018-native-mobile-clients.md). | The React Native question of ADR-0014 D3 | Removal of the Capacitor apps (only after parity and real devices); publishing in a store. |
 
-No other approval is recorded or implied. In particular: P7 is open, MEDIA-11 is open, Abuse Lab B1 is untouched, ADR-0014 stands except D2, which ADR-0015 supersedes (Rust + GPUI target, Electron as rollback).
+No other approval is recorded or implied. In particular: P7 is open, MEDIA-11 is open, Abuse Lab B1 is untouched, ADR-0014 stands except D2, which ADR-0015 supersedes (Rust + GPUI target, Electron as rollback), and D3 with its consequences for phones, which ADR-0018 supersedes.
 
 ---
 

@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native-mobile/tools/strings.mjs from the catalogue of ten languages. Do not edit. -->
+<resources>
+    <string name="sign_in" formatted="false">ログイン</string>
+    <string name="username" formatted="false">ユーザー名</string>
+    <string name="password" formatted="false">パスワード</string>
+    <string name="show_password" formatted="false">パスワードを表示</string>
+    <string name="hide_password" formatted="false">パスワードを隠す</string>
+    <string name="server_address" formatted="false">サーバーのアドレス</string>
+    <string name="address_plain" formatted="false">このアドレスは暗号化されていません。https:// で始まるアドレスを使ってください。</string>
+    <string name="address_bad" formatted="false">これはサーバーのアドレスではありません。</string>
+    <string name="two_factor_code" formatted="false">2段階認証コード</string>
+    <string name="verify" formatted="false">確認</string>
+    <string name="back" formatted="false">戻る</string>
+    <string name="sign_out" formatted="false">サインアウト</string>
+    <string name="sign_in_missing" formatted="false">ユーザー名とパスワードが必要です。</string>
+    <string name="wrong_credentials" formatted="false">ユーザー名またはパスワードが正しくありません。</string>
+    <string name="wrong_code" formatted="false">そのコードは正しくありません。</string>
+    <string name="code_expired" formatted="false">このコードは期限切れです。もう一度サインインしてください。</string>
+    <string name="session_ended" formatted="false">セッションが終了しました。もう一度サインインしてください。</string>
+    <string name="server_unreachable" formatted="false">サーバーに接続できません。アドレスと接続を確認してください。</string>
+    <string name="too_many">試行回数が多すぎます。%1$s秒後にもう一度お試しください。</string>
+    <string name="vault_closed" formatted="false">スマートフォンがサインイン情報を安全に保存できませんでした。次回は再度サインインが必要です。</string>
+    <string name="unverified" formatted="false">まず、送信されたリンクでメールアドレスを確認してください。</string>
+    <string name="not_allowed" formatted="false">ここではその操作は許可されていません。</string>
+    <string name="gone" formatted="false">これはもう存在しません。</string>
+    <string name="too_long" formatted="false">メッセージが2000文字を超えています。</string>
+    <string name="refused">サーバーに拒否されました: %1$s</string>
+    <string name="unexpected" formatted="false">サーバーがこのアプリでは理解できない応答を返しました。</string>
+    <string name="keys_elsewhere" formatted="false">この会話はエンドツーエンドで暗号化されており、鍵はこのスマートフォンにありません。</string>
+    <string name="servers" formatted="false">サーバー</string>
+    <string name="direct_messages" formatted="false">ダイレクトメッセージ</string>
+    <string name="composer" formatted="false">メッセージ</string>
+    <string name="send" formatted="false">送信</string>
+    <string name="sending" formatted="false">送信中…</string>
+    <string name="failed" formatted="false">送信できませんでした</string>
+    <string name="waiting_for_line" formatted="false">接続を待っています。接続したら送信されます。</string>
+    <string name="retry" formatted="false">再試行</string>
+    <string name="discard" formatted="false">破棄</string>
+    <string name="edit" formatted="false">編集</string>
+    <string name="edited" formatted="false">（編集済み）</string>
+    <string name="delete" formatted="false">削除</string>
+    <string name="reply" formatted="false">返信</string>
+    <string name="replying" formatted="false">返信中</string>
+    <string name="cancel_reply" formatted="false">返信をキャンセル</string>
+    <string name="cancel" formatted="false">キャンセル</string>
+    <string name="save" formatted="false">保存</string>
+    <string name="copy_text" formatted="false">テキストをコピー</string>
+    <string name="loading" formatted="false">読み込み中…</string>
+    <string name="no_messages" formatted="false">まだメッセージはありません</string>
+    <string name="older" formatted="false">以前のメッセージ</string>
+    <string name="connecting" formatted="false">接続中…</string>
+    <string name="offline_waiting" formatted="false">インターネット接続がありません。接続が戻ると続行します。</string>
+    <string name="settings" formatted="false">設定</string>
+    <string name="theme" formatted="false">テーマ</string>
+    <string name="theme_system" formatted="false">システムに合わせる</string>
+    <string name="theme_light" formatted="false">ライト</string>
+    <string name="theme_dark" formatted="false">ダーク</string>
+    <string name="theme_midnight" formatted="false">ミッドナイト</string>
+    <string name="theme_aurora" formatted="false">オーロラ</string>
+    <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="second_factor" formatted="false">これには認証アプリのコードかバックアップコードが必要です。</string>
+    <string name="pair_code" formatted="false">もう一方のデバイスのコード</string>
+    <string name="pair_open" formatted="false">別のデバイスでログイン</string>
+    <string name="pair_help" formatted="false">ログイン済みのデバイスのカメラで読み取るか、「設定 › セキュリティ」でコードを入力し、そこで許可してください。</string>
+    <string name="pair_getting" formatted="false">コードを取得しています…</string>
+    <string name="pair_waiting" formatted="false">別のデバイスでの許可を待っています。</string>
+    <string name="pair_over" formatted="false">コードの有効期限が切れました。新しいコードを取得してください。</string>
+    <string name="pair_refused" formatted="false">別のデバイスで拒否されました。</string>
+    <string name="pair_again" formatted="false">新しいコード</string>
+    <string name="pair_enter" formatted="false">新しいデバイスを接続</string>
+    <string name="pair_enter_help" formatted="false">新しいデバイスのログイン画面で「別のデバイスでログイン」を選び、表示されたコードをここに入力してください。</string>
+    <string name="pair_ask_title" formatted="false">このデバイスのログインを許可しますか？</string>
+    <string name="pair_ask">%1$s があなたのアカウントにログインしようとしています。</string>
+    <string name="pair_allow" formatted="false">許可</string>
+    <string name="pair_refuse" formatted="false">拒否</string>
+    <string name="pair_allowed">許可しました: %1$s。まもなくログインします。</string>
+    <string name="pair_refused_here" formatted="false">拒否しました。そのコードはもう使えません。</string>
+    <string name="pair_unknown" formatted="false">そのコードは存在しないか、期限が切れています。別のデバイスで新しいコードを取得してください。</string>
+    <string name="pair_lost" formatted="false">サーバーに接続できません。再試行しています…</string>
+    <string name="pair_other_network" formatted="false">注意: そのデバイスはこのデバイスとは別のネットワークにあります。</string>
+    <string name="pair_ask_only">目の前にある自分のデバイスにコード %1$s が表示されている場合だけ許可してください。誰かから送られてきたコードなら拒否してください。アカウントの乗っ取りの可能性があります。</string>
+    <string name="pair_seen" formatted="false">もう一方のデバイスがコードを読み取りました。そちらで確認してください。</string>
+    <string name="pair_taken" formatted="false">このコードは別のデバイスで開かれています。承認できるのはそのデバイスだけです。</string>
+    <string name="pair_sign_in_again" formatted="false">新しいデバイスを承認するには、このデバイスで再度ログインしてください。</string>
+    <string name="session_desktop" formatted="false">Bridge デスクトップ</string>
+    <string name="session_mobile" formatted="false">Bridge モバイル</string>
+    <string name="session_unknown" formatted="false">不明なアプリ</string>
+    <string name="cue_message">%1$s からのメッセージ</string>
+    <string name="cue_connect_lost" formatted="false">接続が切れました。再接続しています…</string>
+    <string name="cue_connect_back" formatted="false">再接続しました</string>
+    <string name="cue_somebody" formatted="false">誰か</string>
+    <string name="friends" formatted="false">友達</string>
+    <string name="friends_none" formatted="false">まだ友達がいません。</string>
+    <string name="friends_pending">保留中（%1$s）</string>
+    <string name="friends_pending_none" formatted="false">保留中のリクエストはありません。</string>
+    <string name="add_friend" formatted="false">フレンド追加</string>
+    <string name="friend_name" formatted="false">ユーザー名</string>
+    <string name="friend_send" formatted="false">リクエストを送信</string>
+    <string name="friend_sent" formatted="false">フレンド申請を送信しました。</string>
+    <string name="friend_accept" formatted="false">承認</string>
+    <string name="friend_decline" formatted="false">拒否</string>
+    <string name="friend_remove" formatted="false">フレンド解除</string>
+    <string name="block_user" formatted="false">ユーザーをブロック</string>
+    <string name="blocked_users" formatted="false">ブロックしたユーザー</string>
+    <string name="unblock" formatted="false">ブロック解除</string>
+    <string name="presence_online" formatted="false">オンライン</string>
+    <string name="presence_idle" formatted="false">退席中</string>
+    <string name="presence_dnd" formatted="false">取り込み中</string>
+    <string name="presence_offline" formatted="false">オフライン</string>
+    <string name="world_title" formatted="false">3Dワールド</string>
+    <string name="world_enter" formatted="false">3Dワールドに入る</string>
+    <string name="world_entering" formatted="false">3Dワールドに入っています</string>
+    <string name="world_leave" formatted="false">ワールドを出る</string>
+    <string name="world_people">%1$s人がいます</string>
+    <string name="world_play">%1$sで遊ぶ</string>
+    <string name="world_watch" formatted="false">観戦する</string>
+    <string name="world_watch_stop" formatted="false">観戦をやめる</string>
+    <string name="world_watching" formatted="false">観戦中です</string>
+    <string name="world_watchers">%1$s人が観戦中</string>
+    <string name="world_follows">%1$sさんを追っています</string>
+    <string name="world_follow_next" formatted="false">次のプレイヤーを追う</string>
+    <string name="world_up" formatted="false">前へ</string>
+    <string name="world_down" formatted="false">後ろへ</string>
+    <string name="world_left" formatted="false">左へ</string>
+    <string name="world_right" formatted="false">右へ</string>
+    <string name="world_closed" formatted="false">このサーバーでは3Dワールドが開かれていません</string>
+    <string name="world_too_far" formatted="false">ゲームの入口にたどり着けませんでした。もう一度お試しください。</string>
+    <string name="world_err_full" formatted="false">ワールドは満員です（最大16人）</string>
+    <string name="world_err_removed" formatted="false">モデレーターによりワールドから退出させられました。後でもう一度お試しください。</string>
+    <string name="world_err_forbidden" formatted="false">このチャンネルのワールドに入る権限がありません</string>
+    <string name="world_err_replaced" formatted="false">別の端末でワールドを開きました</string>
+    <string name="world_err_lost" formatted="false">ワールドとの接続が切れました</string>
+    <string name="world_err_failed" formatted="false">操作できませんでした</string>
+    <string name="world_err_game_full" formatted="false">ゲームは始まっているか満員です</string>
+    <string name="world_err_game" formatted="false">今はゲームを開けません</string>
+    <string name="world_nobody_plays" formatted="false">今ここで遊んでいる人はいません</string>
+    <string name="world_watch_ended" formatted="false">観戦していたゲームは全員が抜けたため終了しました</string>
+    <string name="game_start" formatted="false">ゲームを始める</string>
+    <string name="game_again" formatted="false">もう一度遊ぶ</string>
+    <string name="game_leave" formatted="false">ゲームをやめる</string>
+    <string name="game_join" formatted="false">参加して遊ぶ</string>
+    <string name="game_main" formatted="false">プレイまたはジャンプ</string>
+    <string name="game_action" formatted="false">使う</string>
+    <string name="game_shoot" formatted="false">打つ</string>
+    <string name="game_drop" formatted="false">ブロックを落とす</string>
+    <string name="game_place" formatted="false">ボールを置く</string>
+    <string name="game_code">コード: %1$s</string>
+    <string name="game_seats">%2$s人中%1$s人、最低%3$s人必要</string>
+    <string name="game_host">%1$sさんがゲームを始めます</string>
+    <string name="game_winner">勝者: %1$s</string>
+    <string name="game_over" formatted="false">ゲーム終了</string>
+    <string name="games_title" formatted="false">ゲーム</string>
+    <string name="games_players">%1$s～%2$s人</string>
+    <string name="games_players_exactly">%1$s人</string>
+</resources>

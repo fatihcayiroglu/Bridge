@@ -65,9 +65,7 @@ function load(options: { redis?: boolean } = {}): Loaded {
   }));
   jest.doMock('../lib/logger', () => ({ __esModule: true, default: { debug: jest.fn(), warn, info: jest.fn(), error: jest.fn() }, debug: jest.fn(), warn, info: jest.fn(), error: jest.fn() }));
   jest.doMock('../db/repositories', () => ({ Users: { findById } }));
-  jest.doMock('../lib/userUtils', () => ({
-    normalizePresenceVisibility: (v: unknown) => (v === 'hidden' ? 'hidden' : 'visible'),
-  }));
+  jest.doMock('../lib/userUtils', () => jest.requireActual('../lib/userUtils'));
 
   const presence = require('../lib/presenceCache') as typeof import('../lib/presenceCache');
   return {
@@ -98,6 +96,11 @@ describe('görünürlük otoritesi kurtarma', () => {
     t.findById.mockResolvedValue({ _id: 'u2', presenceVisibility: 'visible' });
     expect(await t.presence.isPresenceVisible('u2')).toBe(true);
     expect(t.setAuthoritative).toHaveBeenCalledWith('presence:visibility:u2', 'visible', 0);
+
+    // After a restart of Redis: whoever chose to appear offline is not counted as here.
+    t.findById.mockResolvedValue({ _id: 'u3', presenceVisibility: 'visible', presenceStatus: 'offline' });
+    expect(await t.presence.isPresenceVisible('u3')).toBe(false);
+    expect(t.setAuthoritative).toHaveBeenCalledWith('presence:visibility:u3', 'hidden', 0);
   });
 
   it('kurtarma sırasında başka düğüm yazmışsa o değer kullanılır', async () => {

@@ -100,17 +100,6 @@
 .typing-dot:nth-child(3) { animation-delay: 0.4s; }
 .typing-indicator { display: flex; align-items: center; gap: 3px; padding: 4px 8px; }
 
-/* ── KULLANICI DURUMU NOKTALARI ──────────────────────── */
-.status-dot {
-  width: 10px; height: 10px; border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--bg-2);
-  transition: background 300ms;
-}
-.status-dot.online  { background: var(--status-online,  #3ba55c); }
-.status-dot.idle    { background: var(--status-idle,    #faa61a); }
-.status-dot.dnd     { background: var(--status-dnd,     #ed4245); }
-.status-dot.offline { background: var(--status-offline, #747f8d); }
-
 /* ── UNREAD BADGE PULSE ──────────────────────────────── */
 @keyframes badgePulse { 0%,100%{ box-shadow: 0 0 0 0 rgba(237,66,69,0.4); } 50%{ box-shadow: 0 0 0 5px rgba(237,66,69,0); } }
 .mention-badge { animation: badgePulse 2s ease-in-out infinite; }
@@ -167,7 +156,7 @@
 [data-tooltip]::before {
   content: attr(data-tooltip);
   position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%) translateY(4px);
-  background: var(--bg-5, #3a3b42); color: var(--text-1); font-size: 12px; font-weight: 600;
+  background: var(--bg-5, #3a3b42); color: var(--text-1); font-size: var(--text-sm); font-weight: 600;
   padding: 5px 10px; border-radius: var(--r-md, 8px); white-space: nowrap;
   opacity: 0; pointer-events: none; z-index: var(--z-tooltip, 500);
   transition: opacity 150ms, transform 150ms;
@@ -192,7 +181,7 @@ body.focus-mode .channel-sidebar:hover { opacity: 1; }
   flex: 1; min-width: 120px;
   background: var(--bg-3); border: 1px solid var(--bg-5);
   border-radius: 6px; padding: 5px 8px; color: var(--text-1);
-  font-size: 12px; outline: none; font-family: inherit;
+  font-size: var(--text-sm); outline: none; font-family: inherit;
 }
 .audit-filter-bar select:focus,
 .audit-filter-bar input:focus { border-color: var(--brand); }
@@ -202,39 +191,39 @@ body.focus-mode .channel-sidebar:hover { opacity: 1; }
   padding: 4px 0 6px; border-bottom: 1px solid var(--bg-5);
 }
 .btn-sm {
-  padding: 3px 10px; font-size: 11px; font-weight: 600;
+  min-width: 28px; min-height: 28px; padding: 3px 10px; font-size: var(--text-xs); font-weight: 600;
   border-radius: 5px; cursor: pointer; font-family: inherit;
   border: 1px solid var(--bg-5); background: var(--bg-3); color: var(--text-2);
   transition: all .15s;
 }
-.btn-sm:hover { background: var(--brand); color: #fff; border-color: var(--brand); }
+.btn-sm:hover { background: var(--brand-ink); color: var(--text-on-solid); border-color: var(--brand); }
 
 .audit-entry {
   display: flex; align-items: flex-start; gap: 10px;
   padding: 7px 8px; border-radius: 7px; transition: background .1s;
 }
 .audit-entry:hover { background: var(--bg-4); }
-.audit-icon   { font-size: 15px; flex-shrink: 0; margin-top: 1px; }
+.audit-icon   { font-size: var(--text-md); flex-shrink: 0; margin-top: 1px; }
 .audit-content { flex: 1; min-width: 0; }
-.audit-main   { font-size: 13px; line-height: 1.5; }
-.audit-actor  { color: var(--brand); }
+.audit-main   { font-size: var(--text-sm-p); line-height: 1.5; }
+.audit-actor  { color: var(--brand-ink); }
 .audit-action-label { color: var(--text-2); margin: 0 4px; }
 .audit-target { color: var(--text-1); }
-.audit-detail { color: var(--text-3); font-size: 11px; margin-left: 4px; }
-.audit-time   { font-size: 11px; color: var(--text-3); margin-top: 2px; }
+.audit-detail { color: var(--text-3); font-size: var(--text-xs); margin-left: 4px; }
+.audit-time   { font-size: var(--text-xs); color: var(--text-3); margin-top: 2px; }
 
 .audit-pagination {
   display: flex; align-items: center; justify-content: space-between;
   padding: 8px 0 0; border-top: 1px solid var(--bg-5);
-  font-size: 12px; color: var(--text-2);
+  font-size: var(--text-sm); color: var(--text-2);
 }
 .audit-pagination button {
   background: var(--bg-3); border: 1px solid var(--bg-5);
-  border-radius: 6px; padding: 3px 10px; font-size: 11px;
+  border-radius: 6px; padding: 3px 10px; font-size: var(--text-xs);
   cursor: pointer; color: var(--text-2); font-family: inherit;
   transition: all .15s;
 }
-.audit-pagination button:hover:not(:disabled) { background: var(--brand); color: #fff; border-color: var(--brand); }
+.audit-pagination button:hover:not(:disabled) { background: var(--brand-ink); color: var(--text-on-solid); border-color: var(--brand); }
 .audit-pagination button:disabled { opacity: .35; cursor: not-allowed; }
 
 
@@ -311,7 +300,7 @@ body.focus-mode .channel-sidebar:hover { opacity: 1; }
   position: absolute;
   top: -22px;
   right: 6px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--text-3);
   pointer-events: none;
   opacity: 0;

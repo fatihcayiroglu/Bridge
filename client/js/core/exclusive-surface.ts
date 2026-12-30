@@ -15,7 +15,7 @@ import { BridgeRegistry } from './bridge-registry.ts';
 
 export type ExclusiveSurfaceId =
   | 'inbox' | 'saved' | 'search' | 'server-search' | 'pins' | 'command'
-  | 'dm' | 'friends' | 'gdm' | 'discover' | 'marketplace' | 'polls';
+  | 'dm' | 'friends' | 'gdm' | 'discover' | 'marketplace' | 'polls' | 'pages' | 'notes' | 'handoff';
 
 const CLOSE_OWNER: Record<ExclusiveSurfaceId, string> = {
   inbox: 'closeInbox',
@@ -30,6 +30,9 @@ const CLOSE_OWNER: Record<ExclusiveSurfaceId, string> = {
   discover: 'hideDiscoverPanel',
   marketplace: 'closeBotMarketplace',
   polls: 'closePolls',
+  pages: 'closeChannelPages',
+  notes: 'closeNotes',
+  handoff: 'closeHandoff',
 };
 
 export function closeExclusivePeers(owner: ExclusiveSurfaceId): void {
@@ -37,4 +40,10 @@ export function closeExclusivePeers(owner: ExclusiveSurfaceId): void {
     if (id === owner || !BridgeRegistry.has(closeOwner)) continue;
     BridgeRegistry.call(closeOwner, false);
   }
+}
+
+/** While somebody signs in nothing of the app may open: it would lie behind the sign-in screen and its focus trap would take what is typed there. */
+export function signInShown(): boolean {
+  const screen = document.getElementById('auth-screen');
+  return Boolean(screen) && screen!.style.display !== 'none';
 }

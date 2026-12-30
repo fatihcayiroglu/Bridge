@@ -21,9 +21,12 @@
   import {
     THEME_ICONS, THEME_LABEL_KEYS,
     applyTheme, currentTheme, getAvailableThemes, isTheme,
-    nextTheme, resolveInitialTheme, writeStoredTheme, readStoredTheme,
+    nextTheme, resolveInitialTheme, writeStoredTheme, forgetStoredTheme, followsSystem, systemTheme,
     type ThemeId,
   } from './theme-store.js';
+
+  import { activeLook, showLook, takeOffLook } from './marketplace/look.ts';
+  import { checkLook } from './marketplace/look-watch.ts';
 
   const log = createLogger('ThemeManager');
 
@@ -50,11 +53,14 @@
     button.setAttribute('title', t('theme_switch_aria', undefined, { current: label, next: upcoming }));
   }
 
-  function setTheme(next: unknown): void {
+  /** `system`: nothing is kept, and the theme goes with the operating system. */
+  function setTheme(chosen: unknown): void {
+    const next = chosen === 'system' ? systemTheme() : chosen;
     if (!isTheme(next)) { log.warn('Geçersiz tema yok sayıldı', next); return; }
     theme = next;
+    takeOffLook(); // a theme from the marketplace ends when one of Bridge's is chosen
     applyTheme(next);
-    writeStoredTheme(next);
+    if (chosen === 'system') forgetStoredTheme(); else writeStoredTheme(next);
     syncButton();
     // Diğer katmanlar (canvas, harici gömülüler) tepki verebilsin.
     document.dispatchEvent(new CustomEvent('bridge:theme-changed', { detail: { theme: next } }));
@@ -70,18 +76,26 @@
    * Seçim yapıldığı anda bu dinleyici etkisiz kalır (readStoredTheme dolu).
    */
   function onSystemChange(): void {
-    if (readStoredTheme()) return;
-    const next = mediaQuery?.matches ? 'light' : 'dark';
-    theme = next;
-    applyTheme(next);
+    if (!followsSystem() || activeLook()) return;
+    theme = systemTheme();
+    applyTheme(theme);
     syncButton();
+    document.dispatchEvent(new CustomEvent('bridge:theme-changed', { detail: { theme } }));
   }
+
+  const onSignIn = (): void => { void checkLook(); };
+  /** A theme of the marketplace was put on: the button has to know what is below it. */
+  function onLook(): void { theme = currentTheme(); syncButton(); }
 
   onMount(() => {
     // İlk boyama script'i (index.html) temayı zaten uyguladı; buradaki okuma
     // yalnızca durumu senkronlar — yeniden uygulamak FOUC üretmez.
     theme = isTheme(currentTheme()) ? currentTheme() : resolveInitialTheme();
     applyTheme(theme);
+    const look = activeLook();
+    if (look) showLook(look);
+    document.addEventListener('bridge:auth-success', onSignIn);
+    document.addEventListener('bridge:look-changed', onLook);
 
     button = document.getElementById('btn-theme');
     button?.addEventListener('click', onButtonClick);
@@ -101,6 +115,8 @@
   });
 
   onDestroy(() => {
+    document.removeEventListener('bridge:auth-success', onSignIn);
+    document.removeEventListener('bridge:look-changed', onLook);
     button?.removeEventListener('click', onButtonClick);
     mediaQuery?.removeEventListener('change', onSystemChange);
     BridgeRegistry.unregister('getTheme');

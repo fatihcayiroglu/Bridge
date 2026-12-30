@@ -1,12 +1,13 @@
 //! The worker's network: signaling events and the input path through the media server.
 
-use std::{future::Future, sync::Arc, time::Instant};
+use std::{future::Future, time::Instant};
 
 use bridge_controller_pass::{GameInput, e2e::ViewerInput};
-use bridge_net::Realtime;
 use bridge_voice::control::{ControlReceiver, ControlSender};
 use serde_json::Value;
 use tokio::sync::{mpsc, oneshot};
+
+use crate::voice::MediaSocket;
 
 /// Runs until its input ends. Frames are encrypted end to end; there is no other path than the
 /// media server, and a refusal there is an error, not a reason to try something else.
@@ -35,12 +36,12 @@ pub(crate) trait ControlNet: Send + Sync + 'static {
     ) -> impl Future<Output = Result<(), String>> + Send;
 }
 
-pub(crate) struct SfuNet(pub Arc<Realtime>);
+pub(crate) struct SfuNet(pub MediaSocket);
 
 impl ControlNet for SfuNet {
     async fn emit(&self, event: &'static str, payload: Value) {
         // A lost connection ends the voice room, and with it control, on its own.
-        let _ = self.0.emit(event, payload).await;
+        let _ = self.0.now().emit(event, payload).await;
     }
 
     async fn run_sender(
@@ -53,7 +54,7 @@ impl ControlNet for SfuNet {
         mut inputs: mpsc::Receiver<GameInput>,
     ) -> Result<(), String> {
         // Not cancelled half way: the connection must be closed properly.
-        let sender = ControlSender::open(self.0.clone(), &channel_id, &grant_id)
+        let sender = ControlSender::open(self.0.now(), &channel_id, &grant_id)
             .await
             .map_err(|e| e.to_string())?;
         let _ = ready.send(());
@@ -77,7 +78,7 @@ impl ControlNet for SfuNet {
         consume: oneshot::Receiver<Value>,
         frames: mpsc::Sender<Vec<u8>>,
     ) -> Result<(), String> {
-        let mut receiver = ControlReceiver::open(self.0.clone(), &channel_id, &grant_id)
+        let mut receiver = ControlReceiver::open(self.0.now(), &channel_id, &grant_id)
             .await
             .map_err(|e| e.to_string())?;
         let result = match consume.await {

@@ -11,7 +11,11 @@ use std::{
     time::Duration,
 };
 
+/// For display; the same on every keyboard layout that has an S. A Mac calls the Alt key Option.
+#[cfg(target_os = "macos")]
+pub const STOP_KEY_LABEL: &str = "Ctrl+Option+S";
 /// For display; the same on every keyboard layout that has an S.
+#[cfg(not(target_os = "macos"))]
 pub const STOP_KEY_LABEL: &str = "Ctrl+Alt+S";
 /// Shorter than any key press by hand.
 const POLL: Duration = Duration::from_millis(10);
@@ -82,7 +86,13 @@ fn probe() -> Result<impl FnMut() -> Result<bool, String> + Send + 'static, Stri
     Ok(move || chord.held())
 }
 
-#[cfg(not(any(windows, target_os = "linux")))]
+#[cfg(target_os = "macos")]
+fn probe() -> Result<impl FnMut() -> Result<bool, String> + Send + 'static, String> {
+    let mut chord = crate::macos::StopChord::new()?;
+    Ok(move || Ok(chord.held()))
+}
+
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 fn probe() -> Result<fn() -> Result<bool, String>, String> {
     Err("No stop key on this system".into())
 }

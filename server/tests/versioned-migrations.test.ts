@@ -15,6 +15,7 @@ import {
   listMigrationFiles,
   migrationsDir,
   MigrationFailedError,
+  withoutOwnTransaction,
   _resetSchemaCompleteCache,
   type MigrationQueryable,
 } from '../db/postgres/versionedMigrations';
@@ -122,5 +123,37 @@ describe('versioned migration chain (P5 SH-01)', () => {
     expect(autoMigrateEnabled({ BRIDGE_AUTO_MIGRATE: 'true' })).toBe(true);
     expect(autoMigrateEnabled({ BRIDGE_AUTO_MIGRATE: ' FALSE ' })).toBe(false);
     expect(autoMigrateEnabled({ BRIDGE_AUTO_MIGRATE: 'false' })).toBe(false);
+  });
+
+  it('a file with a transaction of its own is recorded in the same one as its change', async () => {
+    const dir = tmpChain({ '001_a.sql': '-- why\nBEGIN;\nCREATE TABLE a (n INT);\nCOMMIT; -- done\n' });
+    const db = fakeDb();
+    await applyPendingMigrations(db, { dir });
+    const sqls = db.calls.map(c => c.sql);
+    const at = sqls.findIndex(q => q.includes('CREATE TABLE a'));
+    expect(sqls[at]).not.toMatch(/BEGIN|COMMIT/);
+    expect(sqls.slice(at - 1, at + 3).map(q => q.trim().split(/\s/)[0])).toEqual(['BEGIN', '--', 'INSERT', 'COMMIT']);
+  });
+
+  it.each([
+    ['work after it', 'BEGIN;\nSELECT 1;\nCOMMIT;\nSELECT 2;'], ['work before it', 'SELECT 1;\nBEGIN;\nSELECT 2;\nCOMMIT;'],
+    ['two of them', 'BEGIN;\nSELECT 1;\nCOMMIT;\nBEGIN;\nSELECT 2;\nCOMMIT;'], ['no beginning', 'SELECT 1;\nCOMMIT;'], ['no end', 'BEGIN;\nSELECT 1;'],
+  ])('a file that commits in the middle of its work is refused: %s', (_what, sql) => {
+    expect(() => withoutOwnTransaction('001_a.sql', sql)).toThrow('001_a.sql commits in the middle');
+  });
+
+  it('no file of the chain, up or down, ends our transaction', () => {
+    const down = path.join(migrationsDir(), 'rollback');
+    const files = [...listMigrationFiles().map(f => path.join(migrationsDir(), f)), ...fs.readdirSync(down).filter(f => f.endsWith('.sql')).map(f => path.join(down, f))];
+    let own = 0;
+    for (const file of files) {
+      const sql = fs.readFileSync(file, 'utf8');
+      const ours = withoutOwnTransaction(path.basename(file), sql);
+      if (ours !== sql) own += 1;
+      // Bodies of functions say BEGIN without a semicolon.
+      const code = ours.replace(/--.*$/gm, '').replace(/\$(\w*)\$[\s\S]*?\$\1\$/g, "''");
+      expect({ file: path.basename(file), ends: /(^|;)\s*(COMMIT\b|ROLLBACK\b|START\s+TRANSACTION|BEGIN\s*;)/im.test(code) }).toEqual({ file: path.basename(file), ends: false });
+    }
+    expect(own).toBeGreaterThan(40);
   });
 });

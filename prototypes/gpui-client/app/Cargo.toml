@@ -17,11 +17,17 @@ path = "src/main.rs"
 # (tests/keylog_config.rs enforces that it is not a default feature).
 default = []
 key-log = []
+# Pictures of the window for the documentation and for comparing (src/ui/shots.rs). Never in a release, like `key-log`.
+shots = ["gpui/shots"]
 windows-vp8 = ["bridge-voice/windows-vp8"]
+# The same on macOS (scripts/macos-vp8.sh).
+macos-vp8 = ["bridge-voice/macos-vp8"]
 
 [dependencies]
 gpui = { workspace = true, features = ["accesskit"] }
 bridge-net = { path = "../../../rust/bridge-net" }
+# End-to-end encrypted conversations (MLS), experimental until it is reviewed independently.
+bridge-e2ee = { path = "../../../rust/bridge-e2ee" }
 bridge-voice = { path = "../bridge-voice" }
 # Controller Pass: the encrypted permission session, and injection into the approved game.
 bridge-controller-pass = { path = "../../../rust/bridge-controller-pass" }
@@ -37,10 +43,14 @@ bridge-core = { path = "../../../rust/bridge-core", features = ["sqlite", "os-ke
 serde_json = { workspace = true }
 tokio = { workspace = true }
 unicode-segmentation = "1.12"
+# A display name is judged as the server judges it (already locked through webrtc).
+unicode-normalization = "0.1"
 chrono = { version = "0.4", features = ["serde"] }
 dirs = "6"
 # Decoded video frames handed to GPUI as RenderImage (G3 R1, 2026-12-11; same version gpui already locks).
 image = { version = "=0.25.10", default-features = false }
+# Gamepads for the world and its games: Windows.Gaming.Input, IOKit, evdev.
+gilrs = "0.11.2"
 
 # The language the person chose for the system (same version cosmic-text already locks).
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
@@ -51,6 +61,8 @@ sys-locale = "0.3"
 rusqlite = { version = "0.37", features = ["bundled"] }
 # Isolated data directories for window-state persistence tests.
 tempfile = "3"
+# Waiting is tested without waiting.
+tokio = { workspace = true, features = ["test-util"] }
 gpui = { workspace = true, features = ["test-support", "accesskit"] }
 
 [[test]]
@@ -76,6 +88,26 @@ test = false
 [[test]]
 name = "live_messaging"
 path = "tests/live_messaging.rs"
+test = false
+
+[[test]]
+name = "live_sealed"
+path = "tests/live_sealed.rs"
+test = false
+
+[[test]]
+name = "live_appeals"
+path = "tests/live_appeals.rs"
+test = false
+
+[[test]]
+name = "live_calls"
+path = "tests/live_calls.rs"
+test = false
+
+[[test]]
+name = "live_nodes"
+path = "tests/live_nodes.rs"
 test = false
 
 [[test]]

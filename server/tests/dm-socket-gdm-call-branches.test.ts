@@ -43,7 +43,7 @@ const users = { findById: jest.fn() };
 const dmAccess = { evaluateDmAccess: jest.fn(), isDmBlocked: jest.fn() };
 const slidingWindowCount = jest.fn();
 
-jest.mock('../db/repositories', () => ({ Dms: dms, GroupDms: groupDms, Users: users }));
+jest.mock('../db/repositories', () => ({ Dms: dms, E2ee: { findState: async () => null }, GroupDms: groupDms, Users: users }));
 jest.mock('../lib/dmAccessPolicy', () => dmAccess);
 jest.mock('../lib/redisAdapter', () => ({
   cache: { slidingWindowCount: (...args: unknown[]) => slidingWindowCount(...args) },
@@ -173,6 +173,21 @@ describe('grup sesli görüşmesi — başlatma ve katılma', () => {
     expect(socket.rooms.has(`gdm:voice:${GROUP}`)).toBe(true);
     expect(socket.self).toContainEqual({ event: 'gdm:call:started', payload: { groupId: GROUP, type: 'voice' } });
     expect(socket.broadcast[0]).toMatchObject({ event: 'gdm:call:incoming', room: `gdm:${GROUP}` });
+  });
+
+  it('süren bir görüşmeyi başlatmak ona katılmaktır: iki kişi aynı odada birbirini duyar', async () => {
+    const io = makeIo();
+    io.roomSockets.set(`gdm:voice:${GROUP}`, [{ id: 'sock-2', data: { userId: 'u2', displayName: 'İkinci' } }]);
+    const socket = makeSocket('sock-1');
+    registerGroup(socket, io);
+
+    await socket.trigger('gdm:call:start', { groupId: GROUP, type: 'voice' });
+
+    expect(socket.rooms.has(`gdm:voice:${GROUP}`)).toBe(true);
+    expect(requireEmitted(socket.self, 'gdm:call:existing:peers')!.payload).toMatchObject({
+      peers: [{ socketId: 'sock-2', userId: 'u2' }],
+    });
+    expect(socket.broadcast.map((b) => b.event)).toEqual(['gdm:call:peer:joined']);
   });
 
   it('üye olmayan görüşme başlatamaz ve odaya giremez', async () => {

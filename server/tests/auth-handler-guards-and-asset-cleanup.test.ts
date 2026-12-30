@@ -45,7 +45,7 @@ jest.mock('../lib/captcha', () => ({
   progressiveCaptchaMiddleware: (_req: Request, _res: Response, next: NextFunction) => next(),
   captchaMiddleware: (_req: Request, _res: Response, next: NextFunction) => next(),
   registrationThrottleMiddleware: (_req: Request, _res: Response, next: NextFunction) => next(),
-  recordFailedLogin: jest.fn().mockResolvedValue(undefined),
+  takeLoginTry: jest.fn().mockResolvedValue(0), recordFailedLogin: jest.fn().mockResolvedValue(undefined),
   recordSuccessfulLogin: jest.fn().mockResolvedValue(undefined),
   checkSuspiciousLogin: jest.fn().mockResolvedValue(undefined),
   recordRegistration: jest.fn().mockResolvedValue(undefined),
@@ -111,7 +111,7 @@ const app = buildApp();
 
 let seq = 0;
 async function register(username: string, password = 'parola-1234') {
-  return request(app).post('/api/register').send({ username, password, displayName: 'Ad' });
+  return request(app).post('/api/register').send({ birthDate: '1990-01-01', username, password, displayName: 'Ad' });
 }
 async function loginToken(username: string, password = 'parola-1234'): Promise<string> {
   const res = await request(app).post('/api/login').send({ username, password });
@@ -151,9 +151,9 @@ describe('registration guards hold even without the schema layer', () => {
   }
 
   it('accepts the boundary values on both sides', async () => {
-    const min = await register('abc', 'a'.repeat(8));
+    const min = await register('abc', 'kx7vqm2z');
     expect(min.status).toBe(200);
-    const max = await register('a'.repeat(32), 'a'.repeat(128));
+    const max = await register('a'.repeat(32), 'kx7vqm2z-uzun '.repeat(10).slice(0, 128));
     expect(max.status).toBe(200);
   });
 

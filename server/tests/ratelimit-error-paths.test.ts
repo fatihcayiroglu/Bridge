@@ -81,7 +81,7 @@ const {
  * pencere. `zCard` sonucu pipeline'ın ÜÇÜNCÜ sonucudur — üretim kodu
  * `results[2]` okur, dolayısıyla sıra bir SÖZLEŞMEDİR.
  */
-function makeRedisClient(opts: { failOn?: 'exec' | 'get' | 'set' | 'del'; execError?: unknown } = {}) {
+function makeRedisClient(opts: { failOn?: 'exec' | 'get' | 'set' | 'del'; execError?: unknown; shortReply?: boolean } = {}) {
   const sets = new Map<string, Array<{ score: number; value: string }>>();
   const kv   = new Map<string, string>();
 
@@ -104,6 +104,7 @@ function makeRedisClient(opts: { failOn?: 'exec' | 'get' | 'set' | 'del'; execEr
         zCard(key: string) { ops.push(() => (sets.get(key) ?? []).length); return pipe; },
         expire()           { ops.push(() => 1); return pipe; },
         async exec() {
+          if (opts.shortReply) return [];
           if (opts.execError !== undefined) return Promise.reject(opts.execError);
           if (opts.failOn === 'exec') throw new Error('READONLY You can not write against a replica');
           return ops.map(op => op());
@@ -122,6 +123,12 @@ function makeRedisClient(opts: { failOn?: 'exec' | 'get' | 'set' | 'del'; execEr
     async del(k: string) {
       if (opts.failOn === 'del') throw new Error('connection lost');
       kv.delete(k); return 1;
+    },
+    /** From the lowest score, negative numbers from the end, as Redis counts. */
+    async zRangeWithScores(key: string, from: number, to: number) {
+      const all = [...(sets.get(key) ?? [])].sort((a, b) => a.score - b.score);
+      const at = (n: number) => (n < 0 ? all.length + n : n);
+      return at(to) < 0 ? [] : all.slice(Math.max(0, at(from)), at(to) + 1);
     },
     on() {}, async connect() {},
     _kv: kv, _sets: sets,
@@ -173,6 +180,26 @@ describe('Redis destekli sayım', () => {
   it('sayaç REDIS’te tutulur ve limit uygulanır', async () => {
     const app = buildApp(3, 60_000, 'redis-sayim');
     expect(await hit(app, 5)).toEqual([200, 200, 200, 429, 429]);
+  });
+
+  it('says how long to wait from the oldest request that still counts, not the whole window', async () => {
+    const app = buildApp(2, 60_000, 'wait');
+    await hit(app, 2);
+    const kept = redisClient as unknown as { _sets: Map<string, Array<{ score: number }>> };
+    for (const all of kept._sets.values()) all[0]!.score -= 50_000;
+    // The refused request counts too, so it is the second one that has to leave the window.
+    const refused = await request(app).get('/t');
+    expect(refused.status).toBe(429);
+    expect(Number(refused.headers['retry-after'])).toBeGreaterThan(50);
+    const [all] = [...kept._sets.values()];
+    all!.forEach((one) => { one.score = Date.now() - 50_000; });
+    expect(Number((await request(app).get('/t')).headers['retry-after'])).toBeLessThanOrEqual(10);
+  });
+
+  it('an answer of Redis without a count lets nobody through', async () => {
+    redisClient = makeRedisClient({ shortReply: true });
+    const refused = await request(buildApp(5, 60_000, 'short')).get('/t');
+    expect(refused.status).toBe(429);
   });
 
   it('PENCERE DIŞINDAKİ girişler sayımdan düşer', async () => {

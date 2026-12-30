@@ -128,7 +128,7 @@ function capCombining(input: string): string {
  * Sonuç BOŞ olabilir (girdi tamamen görünmez karakterlerden oluşuyorsa);
  * çağıran taraf bu durumda adı reddetmeli veya `username`e geri düşmelidir.
  */
-export function sanitizeDisplayName(raw: unknown): string {
+function cleanDisplayName(raw: unknown): string {
   if (typeof raw !== 'string') return '';
 
   let s = raw;
@@ -145,8 +145,26 @@ export function sanitizeDisplayName(raw: unknown): string {
   // 4. Zalgo yığınını sınırla (UI taşmasını ve okunamazlığı engeller).
   s = capCombining(s);
 
-  // 5. Uzunluk (mevcut davranışla aynı).
-  return s.slice(0, DISPLAY_NAME_MAX);
+  return s;
+}
+
+/** Never through the middle of a character that takes two units. */
+function cut(name: string): string {
+  const end = /[\ud800-\udbff]/.test(name.charAt(DISPLAY_NAME_MAX - 1)) ? DISPLAY_NAME_MAX - 1 : DISPLAY_NAME_MAX;
+  return name.length > DISPLAY_NAME_MAX ? name.slice(0, end).trimEnd() : name;
+}
+
+export function sanitizeDisplayName(raw: unknown): string {
+  return cut(cleanDisplayName(raw));
+}
+
+/**
+ * Why a name somebody typed cannot be taken as it is, or null. Somebody who changes their name is told, instead of getting
+ * back another name than the one they entered. `client/js/core/display-name.ts` has the same rule; a test compares them.
+ */
+export function displayNameProblem(raw: unknown): 'empty' | 'too_long' | null {
+  const name = cleanDisplayName(raw);
+  return name === '' ? 'empty' : name.length > DISPLAY_NAME_MAX ? 'too_long' : null;
 }
 
 /**

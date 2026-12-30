@@ -78,7 +78,7 @@ jest.mock('../middleware/auth', () => ({
     catch { res.status(401).json({ error: 'Invalid token' }); }
   },
 }));
-jest.mock('../lib/adminAuthority', () => ({ databaseAdminOnly: (_q: unknown, _s: unknown, next: () => void) => next() }));
+jest.mock('../lib/adminAuthority', () => ({ capabilityOnly: () => (_q: unknown, _s: unknown, next: () => void) => next() }));
 jest.mock('../middleware/rateLimit', () => ({
   limits: new Proxy({}, { get: () => () => (_q: unknown, _s: unknown, n: () => void) => n() }),
   rateLimit: () => (_q: unknown, _s: unknown, n: () => void) => n(),

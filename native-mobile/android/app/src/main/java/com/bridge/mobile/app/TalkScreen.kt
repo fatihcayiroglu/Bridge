@@ -1,0 +1,268 @@
+package com.bridge.mobile.app
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bridge.core.Delivery
+import com.bridge.core.MessageRow
+import com.bridge.core.Place
+import com.bridge.core.TalkView
+import com.bridge.mobile.Session
+import com.bridge.mobile.key
+import com.bridge.mobile.shown
+import java.text.DateFormat
+import java.util.Date
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+/** The reactions offered in one tap; any other can be sent from the desktop or the web for now. */
+private val QUICK = listOf("👍", "❤️", "😂", "🎉", "😮", "😢")
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: String, back: () -> Unit) {
+    val talks by session.talks.collectAsStateWithLifecycle()
+    val problem by session.problem.collectAsStateWithLifecycle()
+    val link by session.link.collectAsStateWithLifecycle()
+    val talk = talks[place.key] ?: TalkView(emptyList(), loaded = false, loading = true, sealed = false, older = false, trouble = null)
+    LaunchedEffect(place.key) {
+        session.clearProblem()
+        session.openTalk(place)
+    }
+    DisposableEffect(place.key) { onDispose { scope.launch { session.leaveTalk() } } }
+
+    var words by rememberSaveable(place.key) { mutableStateOf("") }
+    var answering by remember(place.key) { mutableStateOf<MessageRow?>(null) }
+    var editing by remember(place.key) { mutableStateOf<MessageRow?>(null) }
+    var chosen by remember(place.key) { mutableStateOf<MessageRow?>(null) }
+    val list = rememberLazyListState()
+    val newestFirst = talk.messages.asReversed()
+
+    // At the top of what is loaded, the page before it.
+    LaunchedEffect(place.key, talk.older) {
+        snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
+            .collect { last ->
+                if (talk.older && !talk.loading && last != null && last >= newestFirst.size - 1) session.loadOlder(place)
+            }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        link.text()?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = back) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
+            LazyColumn(
+                state = list,
+                reverseLayout = true,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp),
+            ) {
+                items(newestFirst, key = { it.id }) { m ->
+                    Message(m, onLong = { chosen = m }, onReact = { emoji -> scope.launch { session.react(place, m.id, emoji) } },
+                        onRetry = { scope.launch { session.sendAgain(place, m.id) } }, onDiscard = { session.discard(place, m.id) })
+                }
+                if (talk.older) {
+                    item(key = "older") {
+                        TextButton(onClick = { scope.launch { session.loadOlder(place) } }, enabled = !talk.loading, modifier = Modifier.padding(8.dp)) {
+                            Text(stringResource(if (talk.loading) R.string.loading else R.string.older))
+                        }
+                    }
+                } else if (talk.loaded && talk.messages.isEmpty()) {
+                    item(key = "empty") {
+                        Text(stringResource(R.string.no_messages), modifier = Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            (problem ?: talk.trouble?.shown())?.let {
+                Text(it.text(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite })
+            }
+            if (talk.sealed) {
+                Text(stringResource(R.string.keys_elsewhere), modifier = Modifier.padding(16.dp).navigationBarsPadding(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                Composer(
+                    words = words,
+                    onWords = { words = it },
+                    answering = answering,
+                    editing = editing,
+                    cancel = { answering = null; editing = null; words = "" },
+                    send = {
+                        val text = words
+                        val edit = editing
+                        val answer = answering?.id
+                        scope.launch {
+                            val done = if (edit != null) session.edit(place, edit.id, text) else session.send(place, text, answer)
+                            if (done) { words = ""; answering = null; editing = null }
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    chosen?.let { m ->
+        val clipboard = LocalClipboardManager.current
+        ModalBottomSheet(onDismissRequest = { chosen = null }) {
+            Column(Modifier.padding(16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QUICK.forEach { emoji ->
+                        TextButton(onClick = { chosen = null; scope.launch { session.react(place, m.id, emoji) } }) { Text(emoji) }
+                    }
+                }
+                TextButton(onClick = { answering = m; editing = null; chosen = null }) { Text(stringResource(R.string.reply)) }
+                TextButton(onClick = { clipboard.setText(AnnotatedString(m.words)); chosen = null }) { Text(stringResource(R.string.copy_text)) }
+                if (m.mine && m.delivery is Delivery.Sent && place is Place.Channel) {
+                    TextButton(onClick = { editing = m; answering = null; words = m.words; chosen = null }) { Text(stringResource(R.string.edit)) }
+                    TextButton(onClick = { chosen = null; scope.launch { session.delete(place, m.id) } }) {
+                        Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Message(m: MessageRow, onLong: () -> Unit, onReact: (String) -> Unit, onRetry: () -> Unit, onDiscard: () -> Unit) {
+    val p = LocalPalette.current
+    val time = remember(m.at) { DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(m.at.toLong())) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = {}, onLongClick = onLong)
+            .padding(horizontal = 12.dp, vertical = if (m.first) 6.dp else 1.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (m.first) FaceView(m.face, 36) else Spacer(Modifier.width(36.dp))
+        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+            if (m.first) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(m.author, style = MaterialTheme.typography.titleSmall, color = p.strong)
+                    Text(time, style = MaterialTheme.typography.labelSmall, color = p.muted)
+                }
+            }
+            m.quote?.let { q ->
+                Box(Modifier.padding(vertical = 2.dp).background(p.raised, RoundedCornerShape(6.dp)).padding(6.dp)) {
+                    Text("${q.name}: ${q.words}", maxLines = 2, overflow = TextOverflow.Ellipsis, color = p.muted, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            if (m.words.isNotEmpty()) Text(m.words, color = p.text)
+            m.attached?.let { a -> Text("📎 ${a.name}", color = p.mention, style = MaterialTheme.typography.bodySmall) }
+            if (m.edited) Text(stringResource(R.string.edited), style = MaterialTheme.typography.labelSmall, color = p.muted)
+            when (val d = m.delivery) {
+                Delivery.Sent -> {}
+                Delivery.Sending -> Text(stringResource(R.string.sending), style = MaterialTheme.typography.labelSmall, color = p.muted)
+                Delivery.Waiting -> Text(stringResource(R.string.waiting_for_line), style = MaterialTheme.typography.labelSmall, color = p.warn)
+                is Delivery.Failed -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${stringResource(R.string.failed)} ${d.why.shown().text()}", style = MaterialTheme.typography.labelSmall, color = p.bad, modifier = Modifier.weight(1f, fill = false))
+                    TextButton(onClick = onRetry) { Text(stringResource(R.string.retry)) }
+                    TextButton(onClick = onDiscard) { Text(stringResource(R.string.discard)) }
+                }
+            }
+            if (m.reactions.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    m.reactions.forEach { r ->
+                        FilterChip(selected = r.mine, onClick = { onReact(r.emoji) }, label = { Text("${r.emoji} ${r.count}") })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Composer(
+    words: String,
+    onWords: (String) -> Unit,
+    answering: MessageRow?,
+    editing: MessageRow?,
+    cancel: () -> Unit,
+    send: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(8.dp)) {
+        val about = editing?.let { stringResource(R.string.edit) } ?: answering?.let { "${stringResource(R.string.replying)}: ${it.author}" }
+        if (about != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(about, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                IconButton(onClick = cancel) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(if (editing != null) R.string.cancel else R.string.cancel_reply))
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = words,
+                onValueChange = onWords,
+                placeholder = { Text(stringResource(R.string.composer)) },
+                modifier = Modifier.weight(1f),
+                maxLines = 6,
+            )
+            IconButton(onClick = send, enabled = words.isNotBlank()) {
+                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(if (editing != null) R.string.save else R.string.send))
+            }
+        }
+    }
+}

@@ -1,7 +1,7 @@
 //! Socket.IO half: authentication, channel rooms, idempotent message send, reconnection.
 //!
 //! Reconnection model (mirrors the web client's SocketManager contract, not its code):
-//! * rust_socketio reconnects with backoff and re-sends the same `auth` payload;
+//! * rust_socketio reconnects with backoff, with the token the session uses by then;
 //! * every `userAuthenticated` after the first is a reconnect → all joined channel rooms are
 //!   re-joined from `joined` (the server forgets room membership with the old socket);
 //! * a send that times out may be retried with the SAME ackId: the server deduplicates by ackId
@@ -20,13 +20,13 @@ use std::{
 use futures_util::FutureExt;
 use rust_socketio::{
     Event, Payload, TransportType,
-    asynchronous::{Client, ClientBuilder},
+    asynchronous::{Client, ClientBuilder, ReconnectSettings},
 };
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot, watch};
 
 use crate::{
-    ActivitySession, ApiError, Message, Reactions, Result, USER_AGENT, UploadedFile, random_id,
+    ActivitySession, Api, ApiError, Message, Reactions, Result, USER_AGENT, UploadedFile, random_id,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -46,6 +46,8 @@ pub enum RealtimeEvent {
     Disconnected {
         reason: String,
     },
+    /// The server takes this sign-in no longer; the socket does not come back.
+    SessionEnded,
     /// Boxed: `Message` is ~440 bytes, which strict clippy (`large_enum_variant`) refuses
     /// inline in this channel-carried enum.
     MessageNew(Box<Message>),
@@ -64,7 +66,12 @@ const REFUSAL_EVENTS: &[&str] = &[
 ];
 
 /// Events that refuse a `request()` by its `requestId`.
-const REQUEST_FAILURES: &[&str] = &["sfu:error", "controlpass:input-refused"];
+const REQUEST_FAILURES: &[&str] = &[
+    "sfu:error",
+    "sfu:redirect",
+    "controlpass:input-refused",
+    "voice:join-rejected",
+];
 
 struct Waiter {
     ticket: Arc<()>,
@@ -104,8 +111,12 @@ struct Shared {
     matches: Mutex<Vec<MatchWaiter>>,
     rooms: Mutex<ExclusiveRooms>,
     events: mpsc::UnboundedSender<RealtimeEvent>,
+    /// Where the next token comes from.
+    session: Option<(Api, String)>,
     generation: AtomicU32,
     auth_tx: watch::Sender<u32>,
+    /// Address and first token, for a second connection beside this one.
+    origin: (String, String),
 }
 
 pub struct Realtime {
@@ -134,6 +145,15 @@ fn payload_value(payload: Payload) -> Value {
         }
         Payload::String(s) => serde_json::from_str(&s).unwrap_or(Value::String(s)),
         Payload::Binary(_) => Value::Null,
+    }
+}
+
+/// An event that carries nothing arrives as `message` with its own name as the content.
+fn named(event: Event, value: Value) -> (String, Value) {
+    match (event, value) {
+        (Event::Message, Value::String(name)) => (name, Value::Null),
+        (Event::Custom(name), value) => (name, value),
+        (other, value) => (other.as_str().to_string(), value),
     }
 }
 
@@ -201,6 +221,31 @@ impl Shared {
         }
     }
 
+    /// The server let go of this connection: the next one needs a token it has not seen refused.
+    fn doubt(&self) {
+        if let Some((api, session)) = &self.session {
+            api.doubt(session);
+        }
+    }
+
+    /// A token to come back with. Without a session there is nothing to come back to: this never
+    /// answers then, so the socket stops trying.
+    async fn next_token(&self, api: &Api, session: &str) -> String {
+        let mut pause = Duration::from_millis(500);
+        loop {
+            match api.fresh(session).await {
+                Ok(token) => return token,
+                Err(ApiError::SessionEnded) => {
+                    let _ = self.events.send(RealtimeEvent::SessionEnded);
+                    return std::future::pending().await;
+                }
+                Err(_) if self.events.is_closed() => return std::future::pending().await,
+                Err(_) => tokio::time::sleep(pause).await,
+            }
+            pause = (pause * 2).min(Duration::from_secs(15));
+        }
+    }
+
     async fn on_event(self: &Arc<Self>, name: String, v: Value, client: Client) {
         if self.resolve_request(&name, &v) {
             return;
@@ -232,6 +277,7 @@ impl Shared {
                     .events
                     .send(RealtimeEvent::Authenticated { generation });
             }
+            "auth:revoked" => self.doubt(),
             "message:ack" => {
                 let ack_id = v
                     .get("ackId")
@@ -291,10 +337,61 @@ impl Shared {
 }
 
 impl Realtime {
+    /// Connect as a signed-in session, and stay connected with each next token of it.
+    pub async fn connect_session(
+        api: &Api,
+        session: &str,
+        timeout: Duration,
+    ) -> Result<(Self, mpsc::UnboundedReceiver<RealtimeEvent>)> {
+        Self::connect_through(api, session, api.base(), timeout).await
+    }
+
+    /// The same with the live connection on another address than the API.
+    pub async fn connect_through(
+        api: &Api,
+        session: &str,
+        base: &str,
+        timeout: Duration,
+    ) -> Result<(Self, mpsc::UnboundedReceiver<RealtimeEvent>)> {
+        let token = api.fresh(session).await?;
+        let kept = Some((api.clone(), session.to_string()));
+        Self::open(base, &token, kept, timeout).await
+    }
+
     /// Connect and wait for `userAuthenticated`. Returns the client and its event stream.
     pub async fn connect(
         base: &str,
         token: &str,
+        timeout: Duration,
+    ) -> Result<(Self, mpsc::UnboundedReceiver<RealtimeEvent>)> {
+        Self::open(base, token, None, timeout).await
+    }
+
+    /// A second connection as the same person, to the server called `node`: a voice room lives on
+    /// one server, and the others answer `sfu:redirect` with its name.
+    pub async fn to_node(
+        &self,
+        node: &str,
+        timeout: Duration,
+    ) -> Result<(Self, mpsc::UnboundedReceiver<RealtimeEvent>)> {
+        let plain = |c: char| c.is_ascii_alphanumeric() || "._-".contains(c);
+        if node.is_empty() || node.len() > 64 || !node.chars().all(plain) {
+            return Err(ApiError::Socket("the server has no usable name".into()));
+        }
+        let (base, first) = &self.shared.origin;
+        let base = format!("{}/?bridgeNode={node}", base.trim_end_matches('/'));
+        let session = self.shared.session.clone();
+        let token = match &session {
+            Some((api, session)) => api.fresh(session).await?,
+            None => first.clone(),
+        };
+        Self::open(&base, &token, session, timeout).await
+    }
+
+    async fn open(
+        base: &str,
+        token: &str,
+        session: Option<(Api, String)>,
         timeout: Duration,
     ) -> Result<(Self, mpsc::UnboundedReceiver<RealtimeEvent>)> {
         let (events, rx) = mpsc::unbounded_channel();
@@ -307,11 +404,16 @@ impl Realtime {
             matches: Mutex::new(Vec::new()),
             rooms: Mutex::new(ExclusiveRooms::default()),
             events,
+            session: session.clone(),
             generation: AtomicU32::new(0),
             auth_tx,
+            origin: (
+                base.split('?').next().unwrap_or(base).to_string(),
+                token.to_string(),
+            ),
         });
         let (s_any, s_close, s_err) = (shared.clone(), shared.clone(), shared.clone());
-        let client = ClientBuilder::new(base.trim_end_matches('/'))
+        let mut client = ClientBuilder::new(base.trim_end_matches('/'))
             .transport_type(TransportType::Websocket)
             .opening_header("User-Agent", USER_AGENT)
             .auth(json!({ "token": token }))
@@ -321,11 +423,8 @@ impl Realtime {
             .on_any(move |event, payload, client| {
                 let shared = s_any.clone();
                 async move {
-                    let name = match event {
-                        Event::Custom(s) => s,
-                        other => String::from(other.as_str()),
-                    };
-                    shared.on_event(name, payload_value(payload), client).await;
+                    let (name, value) = named(event, payload_value(payload));
+                    shared.on_event(name, value, client).await;
                 }
                 .boxed()
             })
@@ -341,12 +440,27 @@ impl Realtime {
             .on(Event::Error, move |p, _| {
                 let shared = s_err.clone();
                 async move {
-                    let _ = shared.events.send(RealtimeEvent::Disconnected {
-                        reason: format!("error: {}", payload_value(p)),
-                    });
+                    let reason = format!("error: {}", payload_value(p));
+                    if reason.contains("ConnectError") {
+                        shared.doubt();
+                    }
+                    let _ = shared.events.send(RealtimeEvent::Disconnected { reason });
                 }
                 .boxed()
-            })
+            });
+        if let Some((api, session)) = session {
+            let shared = shared.clone();
+            client = client.on_reconnect(move || {
+                let (api, session, shared) = (api.clone(), session.clone(), shared.clone());
+                async move {
+                    let mut settings = ReconnectSettings::new();
+                    settings.auth(json!({ "token": shared.next_token(&api, &session).await }));
+                    settings
+                }
+                .boxed()
+            });
+        }
+        let client = client
             .connect()
             .await
             .map_err(|e| ApiError::Socket(e.to_string()))?;
@@ -361,6 +475,18 @@ impl Realtime {
             return Err(e);
         }
         Ok((this, rx))
+    }
+
+    /// Hand the open connection its next token, so that it does not end with the one it began with.
+    pub async fn renew(&self, token: &str, timeout: Duration) -> Result<()> {
+        let answer = self.ask("auth:renew", json!(token), timeout).await?;
+        if answer.get("ok").and_then(Value::as_bool) == Some(true) {
+            return Ok(());
+        }
+        Err(ApiError::Refused {
+            event: "auth:renew".into(),
+            payload: answer,
+        })
     }
 
     /// Wait until at least `generation` authentications have happened (1 = initial connect).
@@ -411,9 +537,26 @@ impl Realtime {
         ack_id: Option<String>,
         timeout: Duration,
     ) -> Result<SendAck> {
-        let payload = json!({
+        self.answer_message(server_id, channel_id, content, None, ack_id, timeout)
+            .await
+    }
+
+    /// The same, as an answer to a message of this channel. The server keeps how that one began.
+    pub async fn answer_message(
+        &self,
+        server_id: &str,
+        channel_id: &str,
+        content: &str,
+        reply_to: Option<&str>,
+        ack_id: Option<String>,
+        timeout: Duration,
+    ) -> Result<SendAck> {
+        let mut payload = json!({
             "channelId": channel_id, "serverId": server_id, "content": content,
         });
+        if let Some(id) = reply_to {
+            payload["replyToId"] = json!(id);
+        }
         self.send_payload(payload, ack_id, timeout).await
     }
 
@@ -433,6 +576,22 @@ impl Realtime {
             "type": "file", "fileUrl": file.url, "fileName": file.file_name, "fileType": file.file_type,
         });
         self.send_payload(payload, ack_id, timeout).await
+    }
+
+    /// The server keeps a copy of the sticker in the message, so it needs no upload.
+    pub async fn send_sticker(
+        &self,
+        server_id: &str,
+        channel_id: &str,
+        pack: &str,
+        sticker: &str,
+        timeout: Duration,
+    ) -> Result<SendAck> {
+        let payload = json!({
+            "channelId": channel_id, "serverId": server_id, "content": "",
+            "type": "sticker", "stickerPackId": pack, "stickerId": sticker,
+        });
+        self.send_payload(payload, None, timeout).await
     }
 
     async fn send_payload(
@@ -491,6 +650,33 @@ impl Realtime {
             .emit(event, payload)
             .await
             .map_err(|e| ApiError::Socket(e.to_string()))
+    }
+
+    /// Emit an event that the server answers with an acknowledgement, and wait for it.
+    pub async fn ask(&self, event: &str, payload: Value, timeout: Duration) -> Result<Value> {
+        let (tx, rx) = oneshot::channel();
+        let mut tx = Some(tx);
+        let answered = move |answer: Payload, _: Client| {
+            if let Some(tx) = tx.take() {
+                let _ = tx.send(answer);
+            }
+            Box::pin(async {}) as futures_util::future::BoxFuture<'static, ()>
+        };
+        let lost = |e: String| ApiError::Socket(format!("{event}: {e}"));
+        let sent = self.client.emit_with_ack(event, payload, timeout, answered);
+        sent.await.map_err(|e| lost(e.to_string()))?;
+        let answer = tokio::time::timeout(timeout, rx).await;
+        match answer.map_err(|_| lost("no answer".into()))? {
+            Ok(Payload::Text(values)) => {
+                let mut value = values.into_iter().next().unwrap_or_default();
+                // The arguments of the acknowledgement come as one list.
+                while let Value::Array(list) = &mut value {
+                    value = list.first_mut().map(Value::take).unwrap_or_default();
+                }
+                Ok(value)
+            }
+            _ => Err(lost("no answer".into())),
+        }
     }
 
     /// Discover the activity on this authenticated socket's voice channel.
@@ -776,6 +962,28 @@ impl Realtime {
         .map(|_| ())
     }
 
+    /// `message:pin` with the desired state (MANAGE_MESSAGES). It has no nonce and refuses
+    /// silently, so the confirmation is the channel's `message:pinned` for this message.
+    pub async fn pin_message(
+        &self,
+        server_id: &str,
+        channel_id: &str,
+        message_id: &str,
+        pinned: bool,
+        timeout: Duration,
+    ) -> Result<()> {
+        self.match_request(
+            "message:pin",
+            json!({ "messageId": message_id, "channelId": channel_id, "serverId": server_id, "pinned": pinned }),
+            "message:pinned",
+            "messageId",
+            message_id,
+            timeout,
+        )
+        .await
+        .map(|_| ())
+    }
+
     /// `message:react` with the desired state (idempotent). Resolves with the message's reactions.
     pub async fn react(
         &self,
@@ -830,6 +1038,11 @@ impl Realtime {
 
     pub fn pending_requests(&self) -> usize {
         self.shared.requests.lock().unwrap().len()
+    }
+
+    /// End the connection for everybody who holds it.
+    pub async fn disconnect(&self) {
+        let _ = self.client.disconnect().await;
     }
 
     /// Cleanup: fail every pending send, forget rooms, disconnect.

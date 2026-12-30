@@ -98,7 +98,7 @@ describe('Web Push kontrolü — dürüstlük sözleşmesi', () => {
 
   it('başlangıçta abonelik YOKKEN basılı görünmez', async () => {
     await renderTab();
-    expect(pushToggle().getAttribute('aria-pressed')).toBe('false');
+    expect(pushToggle().getAttribute('aria-checked')).toBe('false');
     expect(pushToggle().classList.contains('on')).toBe(false);
   });
 
@@ -129,7 +129,7 @@ describe('Web Push kontrolü — dürüstlük sözleşmesi', () => {
     await fireEvent.click(pushToggle());
     expect(enableWebPush).not.toHaveBeenCalled();
     expect(disableWebPush).not.toHaveBeenCalled();
-    expect(pushToggle().getAttribute('aria-pressed')).toBe('false');
+    expect(pushToggle().getAttribute('aria-checked')).toBe('false');
   });
 
   it('REGRESYON: abonelik BAŞARISIZ olursa anahtar açık duruma GEÇMEZ', async () => {
@@ -141,7 +141,7 @@ describe('Web Push kontrolü — dürüstlük sözleşmesi', () => {
     await waitFor(() => expect(enableWebPush).toHaveBeenCalledTimes(1));
     // Sahte başarı yok: hem görsel hem erişilebilir durum KAPALI kalır ve
     // kullanıcıya nedeni gösterilir.
-    await waitFor(() => expect(pushToggle().getAttribute('aria-pressed')).toBe('false'));
+    await waitFor(() => expect(pushToggle().getAttribute('aria-checked')).toBe('false'));
     expect(pushToggle().classList.contains('on')).toBe(false);
     expect(document.body.textContent).toContain(t('push_subscribe_failed'));
   });
@@ -152,7 +152,7 @@ describe('Web Push kontrolü — dürüstlük sözleşmesi', () => {
 
     await fireEvent.click(pushToggle());
 
-    await waitFor(() => expect(pushToggle().getAttribute('aria-pressed')).toBe('true'));
+    await waitFor(() => expect(pushToggle().getAttribute('aria-checked')).toBe('true'));
     expect(document.body.textContent)
       .toContain(t('ui_web_push_bildirimleri_bu_cihazda_etkin'));
   });

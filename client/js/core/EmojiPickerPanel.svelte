@@ -23,6 +23,7 @@
 <script lang="ts">
   import { t } from './i18n/reactive.svelte.ts';
   import { onMount, onDestroy } from 'svelte';
+  import { ownKey } from './account-storage.ts';
   import { focusTrap } from './a11y/focusTrap.ts';
   import { BridgeRegistry } from './bridge-registry.js';
   import { createLogger } from './logger.js';
@@ -75,7 +76,7 @@
   // ── Son kullanilanlar ────────────────────────────────────────────────────
   function loadRecent(): string[] {
     try {
-      const raw = localStorage.getItem(RECENT_KEY);
+      const raw = localStorage.getItem(ownKey(RECENT_KEY));
       const parsed: unknown = raw ? JSON.parse(raw) : [];
       if (!Array.isArray(parsed)) return [];
       const clean: string[] = [];
@@ -93,7 +94,7 @@
 
   function rememberRecent(char: string): void {
     recent = [char, ...recent.filter(c => c !== char)].slice(0, MAX_RECENT);
-    try { localStorage.setItem(RECENT_KEY, JSON.stringify(recent)); } catch { /* kota */ }
+    try { localStorage.setItem(ownKey(RECENT_KEY), JSON.stringify(recent)); } catch { /* kota */ }
   }
 
   // ── Secim ────────────────────────────────────────────────────────────────
@@ -305,6 +306,8 @@
 .ep-search:focus-visible { border-color: var(--border-focus, var(--brand)); }
 
 .ep-close {
+  min-width: 28px;
+  min-height: 28px;
   padding: 2px 8px;
   font-size: var(--text-lg);
   line-height: 1;
@@ -358,7 +361,7 @@
 
 .ep-item {
   aspect-ratio: 1;
-  font-size: 20px;
+  font-size: var(--text-xl);
   line-height: 1;
   cursor: pointer;
   background: none;

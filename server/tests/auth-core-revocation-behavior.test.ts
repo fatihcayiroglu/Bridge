@@ -124,7 +124,7 @@ describe('refresh rotation fails closed on abnormal rows (in-memory fallback)', 
     const otherDevice = await makeRefreshToken(u);
     await db.refreshTokens.update({ token: hash(replayed) }, { $set: { used: true, family: null } });
 
-    expect(await rotateRefreshToken(replayed)).toEqual({ error: 'reuse' });
+    expect(await rotateRefreshToken(replayed)).toEqual({ error: 'reuse', userId: 'replay-user', client: null });
     expect(await Auth.findRefreshToken(hash(otherDevice))).toBeNull();
     expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ event: 'auth.refresh_token.reuse_detected' }), expect.any(String));
   });
@@ -161,13 +161,13 @@ describe('refresh rotation fails closed on abnormal rows (in-memory fallback)', 
     const fresh = await Auth.findRefreshToken(hash((rotated as { newToken: string }).newToken)) as { family?: string } | null;
     expect(typeof fresh?.family).toBe('string');
     expect(fresh!.family!.length).toBeGreaterThan(0);
-    expect(await rotateRefreshToken(raw)).toEqual({ error: 'reuse' });
+    expect(await rotateRefreshToken(raw)).toEqual({ error: 'reuse', userId: 'legacy-family', client: null });
   });
 });
 
 describe('PostgreSQL atomic rotation result mapping', () => {
   test('an atomic "ok" returns the stored user with a fresh opaque token', async () => {
-    const spy = jest.spyOn(Auth, 'rotateRefreshTokenAtomic').mockResolvedValue({ status: 'ok', user: { _id: 'pg-user', username: 'pg-user' } });
+    const spy = jest.spyOn(Auth, 'rotateRefreshTokenAtomic').mockResolvedValue({ status: 'ok', user: { _id: 'pg-user', username: 'pg-user' }, family: 'pg-family' });
     const result = await rotateRefreshToken('presented-token') as { user: { _id: string }; newToken: string };
     expect(result.user._id).toBe('pg-user');
     expect(result.newToken).toMatch(/^[0-9a-f]{96}$/);
@@ -178,8 +178,9 @@ describe('PostgreSQL atomic rotation result mapping', () => {
   });
 
   test('an atomic "reuse" is reported and logged as a replay', async () => {
-    jest.spyOn(Auth, 'rotateRefreshTokenAtomic').mockResolvedValue({ status: 'reuse' });
-    expect(await rotateRefreshToken('replayed')).toEqual({ error: 'reuse' });
+    jest.spyOn(Auth, 'rotateRefreshTokenAtomic').mockResolvedValue({ status: 'reuse', userId: 'u-replayed', client: null });
+    // Whose token came back, so that the owner can be told; nothing else of the row.
+    expect(await rotateRefreshToken('replayed')).toEqual({ error: 'reuse', userId: 'u-replayed', client: null });
     expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ event: 'auth.refresh_token.reuse_detected' }), expect.any(String));
   });
 

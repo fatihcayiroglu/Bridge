@@ -50,7 +50,7 @@ resources are created**. Only the explicitly supported scenario names can be
 loaded. Unknown/duplicated names, path traversal, and malformed/repeated
 options exit with code **2** (`BLOCKED`). Independent report validation also
 rejects unknown scenario names, even if their rows say `PASS`. Diagnostic
-scenarios (`congestion`, `congestion-trace`, `imp04diag`, and `media11`) are
+scenarios (`audio-cost`, `congestion`, `congestion-trace`, `imp04diag`, and `media11`) are
 opt-in; the default nine scenarios are unchanged.
 
 Scenarios: `e2e`, `turn`, `impair`, `netchange`, `failover`, `lifecycle`,

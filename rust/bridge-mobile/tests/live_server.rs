@@ -1,0 +1,736 @@
+//! The phones' core against a REAL Bridge server: signing in with and without a second step, the
+//! sign-in kept in the vault and back after a restart, a stolen older cookie, the live connection,
+//! sending, a message that waits without a connection and is delivered once, editing, deleting,
+//! reacting, another person's message, and signing out; the world of a voice channel and a round of
+//! Tower Chaos between two phones (the server's world is on: `SOCIAL_WORLD_ENABLED=true`).
+//!
+//! `test = false` in Cargo.toml: it runs only when named, and panics without a server:
+//! `BRIDGE_DEV_URL=http://127.0.0.1:3000 cargo test -p bridge-mobile --test live_server`.
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use bridge_mobile::{
+    Bridge, Changed, Delivery, Entered, GamePress, Link, Paired, Place, PlayNotice, RoundPhase,
+    Stage, Trouble, Vault, VaultError, Watcher,
+};
+use bridge_net::{Api, Proof, Realtime, random_id};
+use tokio::sync::mpsc;
+
+const T: Duration = Duration::from_secs(20);
+
+fn base() -> String {
+    std::env::var("BRIDGE_DEV_URL")
+        .ok()
+        .filter(|url| !url.trim().is_empty())
+        .expect("BRIDGE_DEV_URL must identify the isolated live test server")
+}
+
+/// What the Android Keystore or the iOS Keychain would hold.
+#[derive(Debug, Default)]
+struct Keys(Mutex<HashMap<String, String>>);
+impl Vault for Keys {
+    fn read(&self, name: String) -> Result<Option<String>, VaultError> {
+        Ok(self.0.lock().unwrap().get(&name).cloned())
+    }
+    fn write(&self, name: String, secret: String) -> Result<(), VaultError> {
+        self.0.lock().unwrap().insert(name, secret);
+        Ok(())
+    }
+    fn erase(&self, name: String) -> Result<(), VaultError> {
+        self.0.lock().unwrap().remove(&name);
+        Ok(())
+    }
+}
+impl Keys {
+    fn only(&self) -> Option<String> {
+        let all = self.0.lock().unwrap();
+        assert!(
+            all.len() <= 1,
+            "one secret for one server: {:?}",
+            all.keys()
+        );
+        all.values().next().cloned()
+    }
+}
+
+struct Told(mpsc::UnboundedSender<Changed>);
+impl Watcher for Told {
+    fn changed(&self, what: Changed) {
+        let _ = self.0.send(what);
+    }
+}
+
+fn phone(base: &str, keys: &Arc<Keys>) -> (Arc<Bridge>, mpsc::UnboundedReceiver<Changed>) {
+    let (tx, rx) = mpsc::unbounded_channel();
+    let bridge = Bridge::new(base.into(), keys.clone(), Arc::new(Told(tx))).unwrap();
+    (bridge, rx)
+}
+
+async fn until(rx: &mut mpsc::UnboundedReceiver<Changed>, pred: impl Fn(&Changed) -> bool) {
+    tokio::time::timeout(T, async {
+        loop {
+            if pred(&rx.recv().await.expect("changes go on")) {
+                return;
+            }
+        }
+    })
+    .await
+    .expect("the change within the time");
+}
+
+/// Waits until `check` holds, looking again after each change.
+async fn eventually(rx: &mut mpsc::UnboundedReceiver<Changed>, check: impl Fn() -> bool) {
+    tokio::time::timeout(T, async {
+        while !check() {
+            let _ = tokio::time::timeout(Duration::from_millis(500), rx.recv()).await;
+        }
+    })
+    .await
+    .expect("the state within the time");
+}
+
+/// RFC 6238 with the defaults of the server: SHA-1, 6 digits, 30 seconds.
+fn totp(secret: &str) -> String {
+    let mut bits = 0u64;
+    let mut held = 0;
+    let mut key = vec![];
+    for c in secret.trim_end_matches('=').bytes() {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a',
+            b'2'..=b'7' => c - b'2' + 26,
+            _ => continue,
+        };
+        bits = bits << 5 | u64::from(v);
+        held += 5;
+        if held >= 8 {
+            held -= 8;
+            key.push((bits >> held & 0xff) as u8);
+        }
+    }
+    let step = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+        / 30;
+    let key = ring::hmac::Key::new(ring::hmac::HMAC_SHA1_FOR_LEGACY_USE_ONLY, &key);
+    let mac = ring::hmac::sign(&key, &step.to_be_bytes());
+    let mac = mac.as_ref();
+    let at = (mac[19] & 0xf) as usize;
+    let n = u32::from_be_bytes([mac[at] & 0x7f, mac[at + 1], mac[at + 2], mac[at + 3]]);
+    format!("{:06}", n % 1_000_000)
+}
+
+struct Person {
+    api: Api,
+    token: String,
+    id: String,
+    name: String,
+    password: String,
+}
+
+async fn person(base: &str, tag: &str) -> Person {
+    let api = Api::new(base).unwrap();
+    let name = format!("phone_{tag}_{}", &random_id("x")[2..10]);
+    let password = format!("Ph-{}!", &random_id("p")[2..18]);
+    let s = api
+        .register(&name, &password, &format!("{tag} Çağrı"))
+        .await
+        .expect("register");
+    Person {
+        api,
+        token: s.token,
+        id: s.user.id,
+        name,
+        password,
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phone_signs_in_stays_signed_in_talks_and_signs_out() {
+    let base = base();
+    let owner = person(&base, "owner").await;
+    let other = person(&base, "other").await;
+    let server = owner
+        .api
+        .create_server(&owner.token, "Telefon testi")
+        .await
+        .unwrap();
+    let channel = owner
+        .api
+        .create_channel(&owner.token, &server.id, "genel-telefon")
+        .await
+        .unwrap();
+    let code = owner
+        .api
+        .create_invite(&owner.token, &server.id)
+        .await
+        .unwrap();
+    other.api.use_invite(&other.token, &code).await.unwrap();
+
+    let keys = Arc::new(Keys::default());
+    let (bridge, mut told) = phone(&base, &keys);
+    assert_eq!(bridge.resume().await, Ok(None), "nothing kept yet");
+    assert_eq!(
+        bridge
+            .sign_in(owner.name.clone(), "not-the-password".into())
+            .await,
+        Err(Trouble::WrongPassword)
+    );
+    assert_eq!(keys.only(), None);
+    let Entered::In { me } = bridge
+        .sign_in(format!(" {} ", owner.name), owner.password.clone())
+        .await
+        .unwrap()
+    else {
+        panic!("no second step on this account")
+    };
+    assert_eq!(me.id, owner.id);
+    assert_eq!(me.name, "owner Çağrı");
+    let first_cookie = keys.only().expect("the sign-in is kept in the vault");
+    until(&mut told, |c| *c == Changed::Link { link: Link::Online }).await;
+
+    bridge.load_servers().await.unwrap();
+    let mine = bridge.servers();
+    assert!(mine.iter().any(|s| s.id == server.id && s.mine));
+    bridge.load_channels(server.id.clone()).await.unwrap();
+    let rows: Vec<_> = bridge
+        .channels(server.id.clone())
+        .into_iter()
+        .flat_map(|s| s.channels)
+        .collect();
+    assert!(rows.iter().any(|c| c.id == channel.id && c.writes));
+
+    let place = Place::Channel {
+        server_id: server.id.clone(),
+        channel_id: channel.id.clone(),
+    };
+    bridge.open(place.clone()).await.unwrap();
+    assert!(bridge.talk(place.clone()).loaded);
+
+    // Sent from the phone: once, with the server's id, also after the server's own echo.
+    bridge
+        .send(place.clone(), "Merhaba, telefondan 👋".into(), None)
+        .await
+        .unwrap();
+    let ours = || {
+        bridge
+            .talk(place.clone())
+            .messages
+            .into_iter()
+            .filter(|m| m.words == "Merhaba, telefondan 👋")
+            .collect::<Vec<_>>()
+    };
+    eventually(&mut told, || {
+        let o = ours();
+        o.len() == 1 && o[0].delivery == Delivery::Sent && o[0].mine
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(
+        ours().len(),
+        1,
+        "the echo of the server is not a second message"
+    );
+    let sent_id = ours()[0].id.clone();
+
+    // Another person writes: it comes over the live connection.
+    let (rt, _events) = Realtime::connect(&base, &other.token, T).await.unwrap();
+    rt.join_channel(&channel.id).await.unwrap();
+    rt.send_message(&server.id, &channel.id, "Hoş geldin", None, T)
+        .await
+        .unwrap();
+    eventually(&mut told, || {
+        bridge.talk(place.clone()).messages.iter().any(|m| {
+            m.words == "Hoş geldin" && !m.mine && m.author_id.as_deref() == Some(&other.id)
+        })
+    })
+    .await;
+
+    // Edited, reacted to and deleted, as the server confirms it.
+    bridge
+        .edit(place.clone(), sent_id.clone(), "Merhaba, düzeltildi".into())
+        .await
+        .unwrap();
+    let row = |id: &str| {
+        bridge
+            .talk(place.clone())
+            .messages
+            .into_iter()
+            .find(|m| m.id == id)
+    };
+    assert!(row(&sent_id).is_some_and(|m| m.edited && m.words == "Merhaba, düzeltildi"));
+    bridge
+        .react(place.clone(), sent_id.clone(), "👍".into())
+        .await
+        .unwrap();
+    assert!(
+        row(&sent_id).is_some_and(|m| m.reactions.iter().any(|r| r.emoji == "👍" && r.count == 1))
+    );
+    bridge.delete(place.clone(), sent_id.clone()).await.unwrap();
+    assert!(row(&sent_id).is_none());
+    assert_eq!(
+        bridge.send(place.clone(), "x".repeat(2001), None).await,
+        Err(Trouble::TooLong)
+    );
+
+    // Behind other apps there is no connection: what is written waits, and goes once it is back.
+    bridge.awake(false);
+    until(&mut told, |c| {
+        matches!(
+            c,
+            Changed::Link {
+                link: Link::Resting | Link::Offline
+            }
+        )
+    })
+    .await;
+    let waiting = bridge
+        .send(place.clone(), "Yolda bekleyen".into(), None)
+        .await;
+    let later = || {
+        bridge
+            .talk(place.clone())
+            .messages
+            .into_iter()
+            .filter(|m| m.words == "Yolda bekleyen")
+            .collect::<Vec<_>>()
+    };
+    assert!(
+        waiting.is_ok() || waiting == Err(Trouble::Offline),
+        "{waiting:?}"
+    );
+    assert_eq!(later().len(), 1);
+    assert_ne!(
+        later()[0].delivery,
+        Delivery::Sent,
+        "not sent without a connection"
+    );
+    bridge.awake(true);
+    eventually(&mut told, || {
+        let l = later();
+        l.len() == 1 && l[0].delivery == Delivery::Sent
+    })
+    .await;
+    let page = owner
+        .api
+        .messages(&owner.token, &channel.id, 50, None)
+        .await
+        .unwrap();
+    assert_eq!(
+        page.messages
+            .iter()
+            .filter(|m| m.content == "Yolda bekleyen")
+            .count(),
+        1,
+        "delivered once"
+    );
+    bridge.leave().await;
+    drop(bridge);
+
+    // The app starts again: back without a password, with a cookie of its own.
+    let (again, mut told_again) = phone(&base, &keys);
+    let back = again.resume().await.unwrap().expect("signed in again");
+    assert_eq!(back.id, owner.id);
+    until(&mut told_again, |c| {
+        *c == Changed::Link { link: Link::Online }
+    })
+    .await;
+    again.load_servers().await.unwrap();
+    assert!(again.servers().iter().any(|s| s.id == server.id));
+    let second_cookie = keys.only().expect("still kept");
+    assert_ne!(
+        second_cookie, first_cookie,
+        "every refresh gives a cookie of its own"
+    );
+
+    // Whoever copied the first cookie gets nothing with it, and it is not kept.
+    let stolen = Arc::new(Keys::default());
+    let (thief, _) = phone(&base, &stolen);
+    stolen
+        .write(format!("sign-in {}", thief.address()), first_cookie)
+        .unwrap();
+    assert_eq!(thief.resume().await, Ok(None));
+    assert_eq!(stolen.only(), None);
+
+    // Signing out: nothing left here, and the server does not take the cookie any more.
+    let last_cookie = keys.only();
+    match again.sign_out().await {
+        // A reused cookie may have ended the family already: then the server says so.
+        Ok(()) | Err(Trouble::SignedOut) => {}
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(keys.only(), None);
+    assert!(again.me().is_none());
+    let replay = Arc::new(Keys::default());
+    let (later_phone, _) = phone(&base, &replay);
+    if let Some(cookie) = last_cookie {
+        replay
+            .write(format!("sign-in {}", later_phone.address()), cookie)
+            .unwrap();
+    }
+    assert_eq!(
+        later_phone.resume().await,
+        Ok(None),
+        "a signed-out cookie is dead"
+    );
+}
+
+/// Five tries of a second factor in five minutes from one address (`RL_2FA_MAX`, unchanged in the
+/// test server): the enrolment takes three, the phone two. Recovery codes, a code used twice and
+/// the limit itself are tested on the server (`twoFactor` suites).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_second_step_with_the_code_of_an_app() {
+    let base = base();
+    let p = person(&base, "twofactor").await;
+    let proof = Proof {
+        password: p.password.clone(),
+        code: None,
+    };
+    let enrolment = p.api.begin_two_factor(&p.token, &proof).await.unwrap();
+    let confirmed_with = totp(&enrolment.secret);
+    let recovery = p
+        .api
+        .confirm_two_factor(&p.token, &confirmed_with)
+        .await
+        .unwrap();
+    assert!(!recovery.is_empty());
+
+    let keys = Arc::new(Keys::default());
+    let (bridge, _) = phone(&base, &keys);
+    assert_eq!(
+        bridge.second_step("123456".into()).await,
+        Err(Trouble::CodeExpired),
+        "no code without a first step, and the server is not asked"
+    );
+    assert_eq!(
+        bridge.sign_in(p.name.clone(), p.password.clone()).await,
+        Ok(Entered::CodeWanted)
+    );
+    assert_eq!(keys.only(), None, "nothing kept before the second step");
+    assert_eq!(
+        bridge.second_step("000000".into()).await,
+        Err(Trouble::WrongCode)
+    );
+    assert_eq!(keys.only(), None);
+    // The code that confirmed the factor counts once; the next one of the app is waited for.
+    while totp(&enrolment.secret) == confirmed_with {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+    let me = bridge.second_step(totp(&enrolment.secret)).await.unwrap();
+    assert_eq!(me.id, p.id);
+    assert!(keys.only().is_some(), "kept only now");
+    bridge.sign_out().await.unwrap();
+    assert_eq!(keys.only(), None);
+}
+
+/// One phone lets another into the account by its code (`/api/pair`): wrong password refused,
+/// the session handed to the new phone is its own, codes refused, cancelled and run out.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phone_lets_another_in_by_its_code() {
+    let base = base();
+    let owner = person(&base, "pair").await;
+
+    // The phone where the person is signed in.
+    let old_keys = Arc::new(Keys::default());
+    let (old, _told) = phone(&base, &old_keys);
+    let Entered::In { .. } = old
+        .sign_in(owner.name.clone(), owner.password.clone())
+        .await
+        .unwrap()
+    else {
+        panic!("no second step on this account")
+    };
+
+    // The new phone shows a code.
+    let new_keys = Arc::new(Keys::default());
+    let (new, _told_new) = phone(&base, &new_keys);
+    let offer = new.pair_begin().await.unwrap();
+    assert_eq!(offer.code.len(), 9, "{}", offer.code);
+    assert!(offer.rows.len() >= 21 && offer.rows.iter().all(|r| r.len() == offer.rows.len()));
+    assert!(
+        offer
+            .rows
+            .iter()
+            .all(|r| r.chars().all(|c| c == '0' || c == '1'))
+    );
+    assert!(matches!(
+        new.pair_wait().await.unwrap(),
+        Paired::Waiting { read: false, .. }
+    ));
+
+    // Not a code at all, and a code nobody shows.
+    assert_eq!(old.pair_look("12".into()).await, Err(Trouble::WrongCode));
+    assert_eq!(old.pair_look("BCDF-GHJK".into()).await, Err(Trouble::Gone));
+
+    let typed = offer.code.to_lowercase().replace('-', " ");
+    let ask = old.pair_look(typed.clone()).await.unwrap();
+    assert_eq!(ask.code, offer.code);
+    assert!(!ask.other_network, "the same machine");
+    assert!(matches!(
+        new.pair_wait().await.unwrap(),
+        Paired::Waiting { read: true, .. }
+    ));
+    assert_eq!(
+        old.pair_allow(typed.clone(), "not-the-password".into(), None)
+            .await,
+        Err(Trouble::WrongPassword)
+    );
+    assert_eq!(new_keys.only(), None, "nothing handed over yet");
+    old.pair_allow(typed, owner.password.clone(), None)
+        .await
+        .unwrap();
+    let Paired::In { me } = new.pair_wait().await.unwrap() else {
+        panic!("let in")
+    };
+    assert_eq!(me.id, owner.id);
+    let theirs = new_keys
+        .only()
+        .expect("the new phone keeps its own sign-in");
+    assert_ne!(
+        Some(theirs.clone()),
+        old_keys.only(),
+        "no token went from one to the other"
+    );
+    assert_eq!(new.me().map(|p| p.id), Some(owner.id.clone()));
+    // Used once.
+    assert_eq!(new.pair_wait().await, Err(Trouble::Gone));
+
+    // A code that is refused, and one that is cancelled.
+    let third = phone(&base, &Arc::new(Keys::default())).0;
+    let offer = third.pair_begin().await.unwrap();
+    old.pair_look(offer.code.clone()).await.unwrap();
+    old.pair_refuse(offer.code.clone()).await.unwrap();
+    assert_eq!(third.pair_wait().await, Ok(Paired::Refused));
+    let offer = third.pair_begin().await.unwrap();
+    third.pair_cancel().await.unwrap();
+    assert_eq!(old.pair_look(offer.code).await, Err(Trouble::Gone));
+
+    new.sign_out().await.unwrap();
+    old.sign_out().await.unwrap();
+}
+
+/// Friends, requests and blocked people (NATIVE-PARITY A6 and A10): a phone asks somebody by name, the other side
+/// sees the request and accepts it, both are friends, a friendship ends, a block hides them and is taken back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phone_keeps_friends_requests_and_blocked_people() {
+    let base = base();
+    let ada = person(&base, "ada").await;
+    let ben = person(&base, "ben").await;
+
+    let keys = Arc::new(Keys::default());
+    let (phone_a, mut told) = phone(&base, &keys);
+    phone_a
+        .sign_in(ada.name.clone(), ada.password.clone())
+        .await
+        .unwrap();
+    assert!(
+        !phone_a.people().loaded,
+        "nothing is shown before it was read"
+    );
+    phone_a.load_people().await.unwrap();
+    until(&mut told, |c| *c == Changed::People).await;
+    let empty = phone_a.people();
+    assert!(empty.loaded && empty.friends.is_empty() && empty.asking.is_empty());
+
+    assert!(matches!(
+        phone_a.ask_friend("two words".into()).await,
+        Err(Trouble::Refused { .. })
+    ));
+    phone_a
+        .ask_friend(format!(" @{} ", ben.name))
+        .await
+        .unwrap();
+
+    let other_keys = Arc::new(Keys::default());
+    let (phone_b, _told_b) = phone(&base, &other_keys);
+    phone_b
+        .sign_in(ben.name.clone(), ben.password.clone())
+        .await
+        .unwrap();
+    phone_b.load_people().await.unwrap();
+    let asking = phone_b.people().asking;
+    assert_eq!(asking.len(), 1);
+    assert_eq!(asking[0].person.id, ada.id);
+    phone_b
+        .answer_friend(asking[0].request_id.clone(), true)
+        .await
+        .unwrap();
+    assert!(phone_b.people().asking.is_empty());
+    assert_eq!(phone_b.people().friends[0].person.id, ada.id);
+
+    phone_a.load_people().await.unwrap();
+    assert_eq!(phone_a.people().friends[0].person.id, ben.id);
+
+    phone_a.remove_friend(ben.id.clone()).await.unwrap();
+    assert!(phone_a.people().friends.is_empty());
+
+    phone_a.block(ben.id.clone()).await.unwrap();
+    let blocked = phone_a.people().blocked;
+    assert_eq!(blocked.len(), 1);
+    assert_eq!(blocked[0].user_id, ben.id);
+    assert_eq!(
+        blocked[0].person.as_ref().map(|p| p.id.clone()),
+        Some(ben.id.clone())
+    );
+    phone_a.unblock(ben.id.clone()).await.unwrap();
+    assert!(phone_a.people().blocked.is_empty());
+
+    phone_a.sign_out().await.unwrap();
+    phone_b.sign_out().await.unwrap();
+    assert_eq!(phone_a.load_people().await, Err(Trouble::SignedOut));
+}
+
+/// Waits longer than [`eventually`]: walking to a portal takes some seconds.
+async fn after_walking(rx: &mut mpsc::UnboundedReceiver<Changed>, check: impl Fn() -> bool) {
+    tokio::time::timeout(Duration::from_secs(90), async {
+        while !check() {
+            let _ = tokio::time::timeout(Duration::from_millis(500), rx.recv()).await;
+        }
+    })
+    .await
+    .expect("there within the time");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn two_phones_walk_into_the_world_and_play_a_round_of_tower_chaos() {
+    let base = base();
+    let ada = person(&base, "ada").await;
+    let ben = person(&base, "ben").await;
+    let server = ada
+        .api
+        .create_server(&ada.token, "Oyun gecesi")
+        .await
+        .unwrap();
+    let voice = ada
+        .api
+        .create_channel_of_kind(&ada.token, &server.id, "Dünya", "voice")
+        .await
+        .unwrap();
+    let code = ada.api.create_invite(&ada.token, &server.id).await.unwrap();
+    ben.api.use_invite(&ben.token, &code).await.unwrap();
+
+    let (phone_a, mut told_a) = phone(&base, &Arc::new(Keys::default()));
+    let (phone_b, mut told_b) = phone(&base, &Arc::new(Keys::default()));
+    phone_a
+        .sign_in(ada.name.clone(), ada.password.clone())
+        .await
+        .unwrap();
+    phone_b
+        .sign_in(ben.name.clone(), ben.password.clone())
+        .await
+        .unwrap();
+    eventually(&mut told_a, || phone_a.link() == Link::Online).await;
+    eventually(&mut told_b, || phone_b.link() == Link::Online).await;
+    phone_a.set_play_language("tr-TR".into());
+
+    assert_eq!(phone_a.game_catalog().len(), 10);
+    assert_eq!(phone_a.play().stage, Stage::Out);
+    assert!(
+        phone_a.picture(320, 180, false).is_none(),
+        "nothing to draw outside the world"
+    );
+
+    // The world of a community this person is not in stays closed.
+    let other = ben.api.create_server(&ben.token, "Başka").await.unwrap();
+    let closed = ben
+        .api
+        .create_channel_of_kind(&ben.token, &other.id, "Ses", "voice")
+        .await
+        .unwrap();
+    phone_a
+        .enter_world(other.id.clone(), closed.id.clone())
+        .await
+        .unwrap();
+    assert_eq!(phone_a.play().notice, Some(PlayNotice::Forbidden));
+    assert_eq!(phone_a.play().stage, Stage::Out);
+
+    phone_a
+        .enter_world(server.id.clone(), voice.id.clone())
+        .await
+        .unwrap();
+    eventually(&mut told_a, || phone_a.play().stage == Stage::World).await;
+    phone_b
+        .enter_world(server.id.clone(), voice.id.clone())
+        .await
+        .unwrap();
+    eventually(&mut told_b, || phone_b.play().stage == Stage::World).await;
+    eventually(&mut told_a, || phone_a.play().people == 2).await;
+    let frame = phone_a.picture(640, 360, true).unwrap();
+    assert_eq!((frame.width, frame.height), (640, 360));
+    assert_eq!(frame.rgba.len(), 640 * 360 * 4);
+    assert!(frame.lines.is_empty(), "the world has no game lines");
+
+    // Both walk to the tower's portal; the first one there opens the match and is its host.
+    phone_a.go_to_game("tower-chaos".into(), false);
+    assert_eq!(
+        phone_a.play().heading.map(|g| g.id),
+        Some("tower-chaos".to_owned())
+    );
+    after_walking(&mut told_a, || phone_a.play().stage == Stage::Game).await;
+    phone_b.go_to_game("tower-chaos".into(), false);
+    after_walking(&mut told_b, || phone_b.play().stage == Stage::Game).await;
+    eventually(&mut told_a, || {
+        phone_a
+            .play()
+            .playing
+            .is_some_and(|m| m.players.len() == 2 && m.can_start)
+    })
+    .await;
+    let lobby = phone_a.play().playing.unwrap();
+    assert_eq!(lobby.phase, RoundPhase::Lobby);
+    assert!(lobby.players.iter().any(|p| p.you && p.host));
+    assert!(
+        !phone_b.play().playing.unwrap().can_start,
+        "only the host starts"
+    );
+
+    phone_a.start_round();
+    eventually(&mut told_a, || {
+        phone_a
+            .play()
+            .playing
+            .is_some_and(|m| m.phase == RoundPhase::Playing)
+    })
+    .await;
+    let frame = phone_a.picture(480, 270, false).unwrap();
+    assert!(!frame.lines.is_empty(), "the tower's own lines");
+    assert!(
+        frame.lines.iter().any(|l| l.contains("(sen)")),
+        "in Turkish: {:?}",
+        frame.lines
+    );
+
+    // Whoever's turn it is drops; the turn then moves on.
+    let dropper = if phone_a.play().playing.unwrap().can_drop {
+        &phone_a
+    } else {
+        &phone_b
+    };
+    let rx = if std::ptr::eq(dropper, &phone_a) {
+        &mut told_a
+    } else {
+        &mut told_b
+    };
+    eventually(rx, || dropper.play().playing.is_some_and(|m| m.can_drop)).await;
+    dropper.press(GamePress::Main);
+    eventually(rx, || dropper.play().playing.is_some_and(|m| !m.can_drop)).await;
+
+    phone_b.leave_game();
+    eventually(&mut told_b, || phone_b.play().stage == Stage::World).await;
+    phone_b.leave_world();
+    assert_eq!(phone_b.play().stage, Stage::Out);
+    assert_eq!(phone_b.play().notice, None, "leaving is no trouble");
+    eventually(&mut told_a, || {
+        phone_a
+            .play()
+            .playing
+            .is_some_and(|m| m.players.iter().filter(|p| p.connected).count() == 1)
+    })
+    .await;
+    phone_a.leave_world();
+    phone_a.sign_out().await.unwrap();
+    phone_b.sign_out().await.unwrap();
+}

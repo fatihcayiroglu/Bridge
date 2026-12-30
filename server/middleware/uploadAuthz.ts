@@ -33,7 +33,7 @@
 // FAIL-CLOSED: kimlik yoksa 401, yetki yoksa 403. Sahibi bulunamayan kök dosya
 // (henüz mesaja bağlanmamış yeni yükleme) YALNIZCA yükleyen kişiye açıktır.
 import type { Request, Response, NextFunction } from 'express';
-import { verifyToken, getTokenVersion } from './auth';
+import { verifyToken, getTokenVersion, sessionStillOpen } from './auth';
 import { parseTokenVersion } from '../lib/tokenVersion';
 import { canViewChannel } from '../lib/permissions';
 import { pool } from '../db/postgres/pool';
@@ -109,6 +109,7 @@ async function identify(req: Request): Promise<{ id: string } | null> {
     let issuedVersion: number;
     try { issuedVersion = parseTokenVersion(payload.v); } catch { return null; }
     if (issuedVersion !== current) return null;               // IPTAL EDILMIS
+    if (!await sessionStillOpen(payload)) return null;
     return { id };
   };
 

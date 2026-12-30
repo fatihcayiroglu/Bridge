@@ -42,12 +42,20 @@ export async function waitFor(fn, { timeoutMs = 30_000, intervalMs = 100, label 
 }
 
 /** Identify an owned listening socket, rather than trusting an arbitrary process on a fixed port.
- * The network lab runs on Linux with iproute2; unavailable PID evidence fails closed.
+ * Linux tells it through iproute2, macOS through lsof; unavailable PID evidence fails closed on both.
  * This is a host diagnostic, not a defence against a privileged malicious process.
  */
 export function listenerOwnedBy(port, pid) {
   if (!Number.isSafeInteger(port) || port < 1 || port > 65535 || !Number.isSafeInteger(pid) || pid <= 1) return false;
+  if (process.platform === 'darwin') {
+    const found = spawnSync('/usr/sbin/lsof', ['-nP', '-a', '-p', String(pid), `-iTCP:${port}`, '-sTCP:LISTEN', '-t'], { encoding: 'utf8', timeout: 5000 });
+    // 1 without a word is "this process does not listen there"; anything else is no answer.
+    if (found.error || ![0, 1].includes(found.status) || (found.status === 1 && found.stderr.trim())) throw new Error('TCP socket ownership inspection unavailable');
+    return found.stdout.split('\n').some((line) => Number(line) === pid);
+  }
   const result = spawnSync('ss', ['-H', '-ltnp'], { encoding: 'utf8', timeout: 2000 });
+  // Without `ss` (no iproute2 in a minimal image) the kernel's own tables say the same.
+  if (result.error?.code === 'ENOENT') return listenerOwnedByProc(port, pid);
   if (result.error || result.status !== 0) throw new Error('TCP socket ownership inspection unavailable');
   return result.stdout.split('\n').some((line) => {
     const columns = line.trim().split(/\s+/);
@@ -55,6 +63,37 @@ export function listenerOwnedBy(port, pid) {
     const local = columns[3];
     if (!local || !local.endsWith(`:${port}`)) return false;
     return [...line.matchAll(/\bpid=(\d+),/g)].some((match) => Number(match[1]) === pid);
+  });
+}
+
+/**
+ * Linux without `ss`: the listening sockets of `port` in /proc/net/tcp and tcp6 (state 0A), and whether one of them
+ * is among the open files of `pid`. `proc` is the root of /proc, for tests.
+ */
+export function listenerOwnedByProc(port, pid, proc = '/proc') {
+  const inodes = new Set();
+  let tables = 0;
+  for (const table of ['net/tcp', 'net/tcp6']) {
+    let text;
+    try { text = fs.readFileSync(path.join(proc, table), 'utf8'); } catch { continue; }
+    tables += 1;
+    for (const line of text.split('\n').slice(1)) {
+      const columns = line.trim().split(/\s+/);
+      if (columns.length < 10 || columns[3] !== '0A') continue;
+      const local = columns[1].split(':');
+      if (Number.parseInt(local.at(-1), 16) === port) inodes.add(columns[9]);
+    }
+  }
+  if (tables === 0) throw new Error('TCP socket ownership inspection unavailable');
+  if (inodes.size === 0) return false;
+  let fds;
+  try { fds = fs.readdirSync(path.join(proc, String(pid), 'fd')); } catch { return false; }
+  return fds.some((fd) => {
+    try {
+      const target = fs.readlinkSync(path.join(proc, String(pid), 'fd', fd));
+      const m = /^socket:\[(\d+)\]$/.exec(target);
+      return m !== null && inodes.has(m[1]);
+    } catch { return false; }
   });
 }
 
@@ -103,7 +142,8 @@ function pgUserHome() {
 }
 
 export function runPg(cmd, args, opts = {}) {
-  if (!PG_USER) return run(cmd, args, opts);
+  // Without a locale PostgreSQL refuses to start on macOS ("postmaster became multithreaded during startup").
+  if (!PG_USER) return run(cmd, args, { env: { ...process.env, LC_ALL: process.env.LC_ALL || 'C' }, ...opts });
   const dIdx = args.indexOf('-D');
   if (dIdx >= 0) ensureTraversable(path.dirname(args[dIdx + 1]));
   return run('runuser', ['-u', PG_USER, '--', cmd, ...args], opts);

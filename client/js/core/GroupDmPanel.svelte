@@ -6,7 +6,7 @@
 
 <script lang="ts">
   import { avatarStyleFromResolved } from './avatar-color.ts';
-  import { t } from './i18n/reactive.svelte.ts';
+  import { localeTag, t } from './i18n/reactive.svelte.ts';
   import { focusTrap } from './a11y/focusTrap.ts';
   import { onMount, onDestroy, tick } from 'svelte';
   import { BridgeRegistry }     from './bridge-registry.js';
@@ -523,8 +523,11 @@
   function _onGdmUpdate(raw: unknown): void {
     const group = normalizeGdmGroup(raw, cssColor);
     if (!group) return;
-    groups = groups.map(g => g._id === group._id ? group : g);
-    if (currentGroup?._id === group._id) currentGroup = group;
+    // The news does not say what this person has not read yet, nor whether the group is encrypted.
+    const { _id: id } = group;
+    const news = (known: GdmGroup): GdmGroup => ({ ...group, unreadCount: known.unreadCount, encrypted: known.encrypted });
+    groups = groups.map(g => g._id === id ? news(g) : g);
+    if (currentGroup?._id === id) currentGroup = news(currentGroup);
   }
 
   /**
@@ -561,8 +564,17 @@
     boundSocket.off?.('gdm:deleted', _onGdmAccessRevoked);
     boundSocket.off?.('error:message', onGdmSendError);
     boundSocket.off?.('error:gdm_rate', onGdmSendError);
+    boundSocket.off?.('e2ee:log', _onGdmEncrypted);
     boundSocket.off?.('disconnect', onSocketDisconnect);
     boundSocket = null;
+  }
+
+  /** Only an encrypted conversation has such a log, and there is no way back from it. */
+  function _onGdmEncrypted(payload: unknown): void {
+    const id = String((payload as { conversationId?: unknown } | null)?.conversationId ?? '');
+    const mark = (group: GdmGroup): GdmGroup => (group._id === id ? { ...group, encrypted: true } : group);
+    groups = groups.map(mark);
+    if (currentGroup) currentGroup = mark(currentGroup);
   }
 
   function syncSocketBinding(): void {
@@ -577,6 +589,7 @@
     sock.on?.('gdm:deleted', _onGdmAccessRevoked);
     sock.on?.('error:message', onGdmSendError);
     sock.on?.('error:gdm_rate', onGdmSendError);
+    sock.on?.('e2ee:log', _onGdmEncrypted);
     sock.on?.('disconnect', onSocketDisconnect);
     boundSocket = sock;
   }
@@ -887,7 +900,7 @@
 
   function messageTime(msg: GdmMessage): string {
     // Final21 Faz 19 (19-27): PostgreSQL BIGINT metin gelebilir; new Date("1790…") = Invalid Date.
-    return new Date(Number(msg.createdAt)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return new Date(Number(msg.createdAt)).toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' });
   }
 </script>
 
@@ -898,7 +911,7 @@
   <div class="gdm-sidebar">
     <div class="gdm-sidebar-header">
       <span class="gdm-sidebar-title">{t('markup_grup_dm_5e6f8be', "💬 Grup DM")}</span>
-      <button class="btn btn-sm" onclick={() => (activeModal = 'create')} title={t('attr_yeni_grup_2e02cf5', "Yeni Grup")}>+</button>
+      <button class="btn btn-sm" onclick={() => (activeModal = 'create')} title={t('attr_yeni_grup_2e02cf5', "Yeni Grup")} aria-label={t('attr_yeni_grup_2e02cf5', "Yeni Grup")}>+</button>
       <button class="btn btn-sm" onclick={requestClose} title={t('close')} aria-label={t('gdm_close', 'Grup DM panelini kapat')}>✕</button>
     </div>
 
@@ -1033,6 +1046,9 @@
       </div>
 
       <!-- Input -->
+      {#if currentGroup.encrypted}
+      <p class="gdm-encrypted" role="note">{t('dm_encrypted_here', 'Bu konuşma uçtan uca şifreli. Yeni mesajlar burada okunamaz ve yazılamaz; Bridge masaüstü uygulamasını kullanın.')}</p>
+      {:else}
       <div id="dm-input-area" class="gdm-input-area">
         <input
           type="text"
@@ -1046,6 +1062,7 @@
         />
         <button class="btn btn-primary" onclick={sendGroupDm}>{t('gdm_send', 'Gönder')}</button>
       </div>
+      {/if}
     {/if}
   </div>
 </div>
@@ -1088,7 +1105,7 @@
       <h2>{currentGroup.icon ?? '👥'} {currentGroup.name}</h2>
       <p class="muted" style="font-size:13px">
         {t("ui_group_member_count_suffix", undefined, { count: currentGroup.members?.length ?? 0 })}
-        {currentGroup.ownerId === me()?.id ? 'Sen sahipsin' : t("surface_uyesin_ce8f81")}
+        {currentGroup.ownerId === me()?.id ? t('gdm_you_own') : t("surface_uyesin_ce8f81")}
       </p>
 
       <div class="gdm-member-list">
@@ -1154,6 +1171,7 @@
      büyüyordu ve panel kabuğun ALTINA, belge akışına düşüyordu (1280×720'de
      y=625'ten başlayıp 1109px — konuşmanın çoğu ve yazma alanı ekran dışında). */
   .gdm-panel {
+    box-sizing: border-box; padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
     position: fixed;
     inset: 0;
     z-index: var(--z-dm-panel);
@@ -1178,7 +1196,7 @@
     gap: 6px;
     padding: 10px 12px;
     border-bottom: 1px solid var(--border);
-    font-size: 13px;
+    font-size: var(--text-sm-p);
     font-weight: 700;
   }
   .gdm-sidebar-title { flex: 1; }
@@ -1194,14 +1212,14 @@
     margin: 2px 4px;
   }
   .gdm-item:hover, .gdm-item.active { background: var(--bg-hover); }
-  .gdm-item-icon { font-size: 18px; flex-shrink: 0; }
+  .gdm-item-icon { font-size: var(--text-lg-p); flex-shrink: 0; }
   .gdm-item-body { flex: 1; min-width: 0; }
-  .gdm-item-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .gdm-item-preview { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .gdm-unread { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; color: var(--text-on-solid); font-size: var(--type-badge); font-weight: 700; background: var(--brand); border-radius: var(--radius-pill); }
-  .gdm-item-count { font-size: 10px; flex-shrink: 0; }
-  .gdm-loading { padding: 16px; text-align: center; color: var(--text-muted); font-size: 13px; }
-  .gdm-empty { padding: 16px 12px; color: var(--text-muted); font-size: 13px; }
+  .gdm-item-name { font-size: var(--text-sm-p); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gdm-item-preview { font-size: var(--text-xs); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gdm-unread { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; color: var(--text-on-solid); font-size: var(--type-badge); font-weight: 700; background: var(--brand-ink); border-radius: var(--radius-pill); }
+  .gdm-item-count { font-size: var(--text-2xs); flex-shrink: 0; }
+  .gdm-loading { padding: 16px; text-align: center; color: var(--text-muted); font-size: var(--text-sm-p); }
+  .gdm-empty { padding: 16px 12px; color: var(--text-muted); font-size: var(--text-sm-p); }
 
   /* Chat */
   .gdm-chat {
@@ -1217,7 +1235,7 @@
     align-items: center;
     justify-content: center;
     color: var(--text-muted);
-    font-size: 14px;
+    font-size: var(--text-base);
   }
   .gdm-header {
     display: flex;
@@ -1227,17 +1245,18 @@
     border-bottom: 1px solid var(--border);
     background: var(--bg-2);
   }
-  .gdm-header-icon { font-size: 18px; }
-  .gdm-header-name { font-weight: 700; font-size: 15px; }
-  .gdm-header-count { font-size: 12px; }
+  .gdm-header-icon { font-size: var(--text-lg-p); }
+  .gdm-header-name { font-weight: 700; font-size: var(--text-md); }
+  .gdm-header-count { font-size: var(--text-sm); }
   .gdm-header-actions { margin-left: auto; display: flex; gap: 6px; }
   .gdm-messages { flex: 1; overflow-y: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 4px; }
-  .gdm-load-older { align-self: center; margin-bottom: 8px; border: 1px solid var(--border-subtle); border-radius: var(--radius-control); background: var(--surface-2); color: var(--text-primary); padding: 6px 12px; cursor: pointer; font: inherit; font-size: 12px; }
+  .gdm-load-older { align-self: center; margin-bottom: 8px; border: 1px solid var(--border-subtle); border-radius: var(--radius-control); background: var(--surface-2); color: var(--text-primary); padding: 6px 12px; cursor: pointer; font: inherit; font-size: var(--text-sm); }
   .gdm-load-older:hover, .gdm-load-older:focus-visible { background: var(--surface-hover); }
   .gdm-load-older:disabled { opacity: .6; cursor: default; }
-  .gdm-system-msg { text-align: center; color: var(--text-muted); font-size: 12px; font-style: italic; padding: 4px 0; }
+  .gdm-system-msg { text-align: center; color: var(--text-muted); font-size: var(--text-sm); font-style: italic; padding: 4px 0; }
   .gdm-input-area { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); }
-  .gdm-input { flex: 1; background: var(--bg-3); border: none; border-radius: 4px; padding: 8px 12px; color: var(--text); font-size: 14px; }
+  .gdm-encrypted { margin: 0; padding: 14px 16px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: var(--text-sm-p); }
+  .gdm-input { flex: 1; background: var(--bg-3); border: none; border-radius: 4px; padding: 8px 12px; color: var(--text); font-size: var(--text-base); }
   .gdm-input:focus { outline: 2px solid var(--brand); }
   /* auth.css'in genel `.btn-primary { width: 100% }` kuralı (giriş formu için)
      buraya sızıyordu: düğme 815px, yazma alanı 205px oluyordu. */
@@ -1250,55 +1269,55 @@
   .dm-msg-save:hover, .dm-msg-save:focus-visible { background: var(--surface-hover); color: var(--text-primary); }
   .dm-msg.pending { opacity: .65; }
   .dm-msg.failed { opacity: .9; }
-  .gdm-send-state { display: block; margin-top: 3px; font-size: 11px; color: var(--text-muted); }
+  .gdm-send-state { display: block; margin-top: 3px; font-size: var(--text-xs); color: var(--text-muted); }
   .gdm-send-state.failed { color: var(--danger); }
-  .gdm-retry { border: 0; background: transparent; color: var(--brand); padding: 0; font: inherit; font-size: 11px; cursor: pointer; }
+  .gdm-retry { border: 0; background: transparent; color: var(--brand-ink); padding: 0; font: inherit; font-size: var(--text-xs); cursor: pointer; }
   .gdm-retry:hover, .gdm-retry:focus-visible { text-decoration: underline; }
   .dm-msg.dm-own { flex-direction: row-reverse; }
-  .dm-msg-avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--text-on-solid); flex-shrink: 0; }
+  .dm-msg-avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: var(--text-sm); font-weight: 700; color: var(--text-on-solid); flex-shrink: 0; }
   .dm-msg-body { max-width: 70%; }
   .dm-msg-header { display: flex; gap: 6px; align-items: baseline; margin-bottom: 2px; }
-  .dm-msg-name { font-size: 12px; font-weight: 700; }
-  .dm-msg-time { font-size: 10px; color: var(--text-muted); }
-  .dm-msg-text { font-size: 14px; word-break: break-word; }
+  .dm-msg-name { font-size: var(--text-sm); font-weight: 700; }
+  .dm-msg-time { font-size: var(--text-2xs); color: var(--text-muted); }
+  .dm-msg-text { font-size: var(--text-base); word-break: break-word; }
 
   /* Member list in info modal */
   .gdm-member-list { max-height: 240px; overflow-y: auto; margin: 12px 0; }
   .gdm-member-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
-  .gdm-member-avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--text-on-solid); flex-shrink: 0; }
-  .gdm-member-name { flex: 1; font-size: 14px; }
-  .gdm-owner-badge { font-size: 11px; background: var(--brand); color: var(--text-on-solid); border-radius: 3px; padding: 1px 5px; margin-left: auto; }
+  .gdm-member-avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: var(--text-sm); font-weight: 700; color: var(--text-on-solid); flex-shrink: 0; }
+  .gdm-member-name { flex: 1; font-size: var(--text-base); }
+  .gdm-owner-badge { font-size: var(--text-xs); background: var(--brand-ink); color: var(--text-on-solid); border-radius: 3px; padding: 1px 5px; margin-left: auto; }
 
   /* Modals */
   .modal-overlay { position: fixed; inset: 0; z-index: 2000; background: color-mix(in srgb, var(--bg-0) 82%, transparent); display: flex; align-items: center; justify-content: center; }
   .modal-card { background: var(--bg-2); border-radius: 8px; padding: 20px; }
   .form-group { margin-bottom: 14px; }
-  .form-group label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: var(--text-muted); text-transform: uppercase; }
-  .input-field { width: 100%; background: var(--bg-3); border: 1px solid var(--border); border-radius: 4px; padding: 8px 10px; color: var(--text); font-size: 14px; box-sizing: border-box; }
+  .form-group label { display: block; font-size: var(--text-sm); font-weight: 600; margin-bottom: 4px; color: var(--text-muted); text-transform: uppercase; }
+  .input-field { width: 100%; background: var(--bg-3); border: 1px solid var(--border); border-radius: 4px; padding: 8px 10px; color: var(--text); font-size: var(--text-base); box-sizing: border-box; }
   .modal-footer { display: flex; gap: 8px; margin-top: 16px; justify-content: flex-end; }
 
   /* Misc */
   .muted { color: var(--text-muted); }
-  .btn-link { background: none; border: none; color: var(--brand); cursor: pointer; font-size: 13px; padding: 0; }
+  .btn-link { min-height: 24px; background: none; border: none; color: var(--brand-ink); cursor: pointer; font-size: var(--text-sm-p); padding: 0 4px; }
   .btn-link:hover { text-decoration: underline; }
-  .btn { background: var(--bg-3); border: none; border-radius: 4px; padding: 6px 12px; color: var(--text); cursor: pointer; font-size: 13px; }
+  .btn { background: var(--bg-3); border: none; border-radius: 4px; padding: 6px 12px; color: var(--text); cursor: pointer; font-size: var(--text-sm-p); }
   .btn:hover { background: var(--bg-hover); }
   .btn:disabled { opacity: .6; cursor: not-allowed; }
-  .btn-primary { background: var(--brand); color: var(--text-on-solid); }
+  .btn-primary { background: var(--brand-ink); color: var(--text-on-solid); }
   .btn-primary:hover { background: var(--brand-hover); }
   .btn-danger { background: var(--danger); color: var(--text-on-solid); }
-  .btn-sm { padding: 3px 8px; font-size: 12px; }
+  .btn-sm { min-width: 32px; min-height: 32px; padding: 3px 8px; font-size: var(--text-base); }
 
 
   .gdm-mobile-back { display: none; }
 
   @media (max-width: 700px) {
-    .gdm-panel { height: var(--bridge-visual-viewport-height, 100dvh); padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+    .gdm-panel { height: var(--bridge-visual-viewport-height, 100dvh); }
     .gdm-sidebar { width: 100%; border-right: 0; }
     .gdm-chat { display: none; min-height: 0; }
     .gdm-panel.conversation-open .gdm-sidebar { display: none; }
     .gdm-panel.conversation-open .gdm-chat { display: flex; }
-    .gdm-mobile-back { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-primary); font-size: 21px; cursor: pointer; }
+    .gdm-mobile-back { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-primary); font-size: calc(21px * var(--font-scale, 1)); cursor: pointer; }
     .gdm-mobile-back:hover, .gdm-mobile-back:focus-visible { background: var(--surface-hover); }
     .gdm-header { min-height: 56px; padding: 8px 10px; }
     .gdm-header-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1307,7 +1326,7 @@
     .gdm-header-actions .btn { min-width: 40px; min-height: 40px; padding: 0; }
     .gdm-messages { padding: 10px; overscroll-behavior: contain; }
     .dm-msg-body { max-width: min(82%, 520px); }
-    .gdm-input-area { padding: 10px calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left)); }
+    .gdm-input-area { padding: 10px; }
     .gdm-input, .gdm-input-area .btn { min-height: 44px; }
     .modal-overlay { align-items: flex-end; padding-top: env(safe-area-inset-top); }
     .modal-card { width: 100%; max-height: 82dvh; overflow: auto; border-radius: var(--radius-modal) var(--radius-modal) 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }

@@ -3,19 +3,21 @@
 // zamaninda `(0, auth_2.sanitizeUser) is not a function` -> GRUP DM
 // OLUSTURMA her seferinde 500. Kanonik kaynak: lib/userUtils (auth.ts:55
 // zaten bunu soyluyor, friends.ts de boyle kullaniyor).
+import { shortIcon } from '../lib/shortIcon';
 import { sanitizeUser } from '../lib/userUtils';
 // server/routes/groupDm.ts
 import express, { Request, Response, Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { authMiddleware} from '../middleware/auth';
 
-import { GroupDms, Users } from '../db/repositories';
+import { E2ee, GroupDms, Users } from '../db/repositories';
 
 import { limits } from '../middleware/rateLimit';
 
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 import { createLogger } from '../lib/logger';
 import { isDmBlocked } from '../lib/dmAccessPolicy';
+import { removeFromCall } from '../lib/groupCall';
 import { parseBoundedPositiveIntQuery, parseNonNegativeSafeIntQuery } from '../lib/queryNumbers';
 import { parsePersistedEpochMillis } from '../lib/persistedEpoch';
 const logger = createLogger('groupDm');
@@ -56,6 +58,22 @@ function forceLeaveGroupRoom(io: IoLike | undefined, userId: string, groupId: st
 /** Yeni üyeyi odaya alır; aksi hâlde yeniden bağlanana dek canlı mesaj görmez. */
 function forceJoinGroupRoom(io: IoLike | undefined, userId: string, groupId: string): void {
   try { io?.in?.(`user:${userId}`)?.socketsJoin?.(`gdm:${groupId}`); } catch { /* yayın hatası akışı bozmasın */ }
+}
+
+/** The whole group, to everybody who is in it: its name, its owner and its members. */
+async function announceGroup(io: IoLike | undefined, groupId: string): Promise<void> {
+  if (!io) return;
+  try {
+    const group = await GroupDms.findById(groupId) as GroupRow | null;
+    if (!group) return;
+    // What somebody has not read yet is theirs alone.
+    const { unreadCount: _own, ...payload } = await enrichGroup(group);
+    const members = await GroupDms.findMembers(groupId);
+    for (const m of members) io.to(`user:${m.userId}`).emit('gdm:updated', payload);
+  } catch (err) {
+    // The change is made; the others see it when they read the list again.
+    logger.warn({ err, event: 'gdm.announce.failed', groupId }, '[gdm] Group update not announced');
+  }
 }
 
 const MAX_MEMBERS = 20;
@@ -105,7 +123,8 @@ async function enrichGroup(group: GroupRow, userId?: string, knownMembership?: R
       unreadCount = await GroupDms.countUnread(group._id, userId, after);
     }
   }
-  return { ...group, members: users, memberCount: users.length, lastMessage: msgs[0] || null, unreadCount };
+  return { ...group, members: users, memberCount: users.length, lastMessage: msgs[0] || null, unreadCount,
+    encrypted: Boolean(await E2ee.findState(group._id)) };
 }
 
 const router: Router = express.Router();
@@ -200,7 +219,7 @@ router.post('/', authMiddleware, async (req: Request, res: Response) => {
     group = await GroupDms.createAtomic({
       group: {
         _id: uuidv4(), name: name.trim().slice(0, 64), ownerId: _u.id,
-        icon: typeof icon === 'string' ? (icon.slice(0, 4) || null) : null, createdAt: now, lastMessageAt: now,
+        icon: typeof icon === 'string' ? (shortIcon(icon, 4) || null) : null, createdAt: now, lastMessageAt: now,
       },
       memberIds: uniqueIds,
       systemMessage: {
@@ -293,18 +312,14 @@ router.patch('/:gid', authMiddleware, async (req: Request, res: Response) => {
   }
   if (body.icon != null) {
     if (typeof body.icon !== 'string') return void res.status(400).json({ error: 'icon string olmalı' });
-    patch['icon'] = body.icon.slice(0, 4) || null;
+    patch['icon'] = shortIcon(body.icon, 4) || null;
   }
   if (!Object.keys(patch).length) return void res.status(400).json({ error: 'Güncellenecek alan yok' });
 
   await GroupDms.update(String(req.params.gid ?? ''), patch);
   const updated = await GroupDms.findById(String(req.params.gid ?? ''));
 
-  const io = req.app.get('io') as { to(r: string): { emit(e: string, d: unknown): void } } | undefined;
-  if (io) {
-    const memberRows = await GroupDms.findMembers(String(req.params.gid ?? ''));
-    for (const m of memberRows) io.to(`user:${m.userId}`).emit('gdm:updated', updated);
-  }
+  await announceGroup(req.app.get('io') as IoLike | undefined, String(req.params.gid ?? ''));
   res.json(updated);
 });
 
@@ -332,8 +347,15 @@ router.delete('/:gid', authMiddleware, async (req: Request, res: Response) => {
   const memberRows = await GroupDms.findMembers(String(req.params.gid ?? ''));
   await GroupDms.deleteGroup(String(req.params.gid ?? ''));
 
-  const io = req.app.get('io') as { to(r: string): { emit(e: string, d: unknown): void } } | undefined;
-  if (io) for (const m of memberRows) io.to(`user:${m.userId}`).emit('gdm:deleted', { groupId: String(req.params.gid ?? '') });
+  const io = req.app.get('io') as IoLike | undefined;
+  if (io) {
+    for (const { userId } of memberRows as Array<{ userId: string }>) {
+      // Nobody stays in the call or the room of a group that is gone.
+      await removeFromCall(io, userId, String(req.params.gid ?? ''));
+      forceLeaveGroupRoom(io, userId, String(req.params.gid ?? ''));
+      io.to(`user:${userId}`).emit('gdm:deleted', { groupId: String(req.params.gid ?? '') });
+    }
+  }
   res.json({ deleted: true });
 });
 
@@ -384,7 +406,7 @@ router.post('/:gid/members', authMiddleware, async (req: Request, res: Response)
 
   await GroupDms.addMember(String(req.params.gid ?? ''), userId);
   const me = await Users.findById(_u.id);
-  await GroupDms.insertMessage({
+  const said = await GroupDms.insertMessage({
     groupId: String(req.params.gid ?? ''), userId: 'system', displayName: 'Bridge', avatarColor: '#2d9cdb',
     content: `${me?.displayName || 'Biri'} ${newUser.displayName} kullanıcısını gruba ekledi`, type: 'system',
   });
@@ -399,7 +421,9 @@ router.post('/:gid/members', authMiddleware, async (req: Request, res: Response)
     for (const m of allMembers) {
       if (m.userId !== userId)
         io.to(`user:${m.userId}`).emit('gdm:member:join', { groupId: String(req.params.gid ?? ''), user: sanitizeUser(newUser) });
+      io.to(`user:${m.userId}`).emit('gdm:message', said);
     }
+    await announceGroup(io, String(req.params.gid ?? ''));
   }
   res.json({ ok: true });
 });
@@ -443,13 +467,14 @@ router.delete('/:gid/members/:uid', authMiddleware, async (req: Request, res: Re
     return void res.status(404).json({ error: 'Üye bulunamadı' });
   }
   const remaining = await GroupDms.countMembers(String(req.params.gid ?? ''));
+  let said: unknown = null;
 
   if (remaining === 0) {
     await GroupDms.deleteGroup(String(req.params.gid ?? ''));
   } else {
     if (targetId === group.ownerId) await GroupDms.transferOwnership(String(req.params.gid ?? ''));
     const leavingUser = await Users.findById(targetId);
-    await GroupDms.insertMessage({
+    said = await GroupDms.insertMessage({
       groupId: String(req.params.gid ?? ''), userId: 'system', displayName: 'Bridge', avatarColor: '#2d9cdb',
       content: isSelf ? `${leavingUser?.displayName || 'Biri'} gruptan ayrıldı` : `${leavingUser?.displayName || 'Biri'} gruptan çıkarıldı`,
       type: 'system',
@@ -460,12 +485,17 @@ router.delete('/:gid/members/:uid', authMiddleware, async (req: Request, res: Re
   if (io) {
     // GÜVENLİK: ÖNCE odadan çıkar, SONRA haber ver. Sıra önemlidir — arada
     // yayınlanan bir mesaj çıkarılan üyeye ulaşmamalıdır.
+    // The others are told while the member is still in the call: their connections go straight to them.
+    await removeFromCall(io, targetId, String(req.params.gid ?? ''));
     forceLeaveGroupRoom(io, targetId, String(req.params.gid ?? ''));
     io.to(`user:${targetId}`).emit('gdm:deleted', { groupId: String(req.params.gid ?? '') });
     if (remaining > 0) {
       const allMembers = await GroupDms.findMembers(String(req.params.gid ?? ''));
-      for (const m of allMembers)
+      for (const m of allMembers) {
         io.to(`user:${m.userId}`).emit('gdm:member:leave', { groupId: String(req.params.gid ?? ''), userId: targetId });
+        io.to(`user:${m.userId}`).emit('gdm:message', said);
+      }
+      await announceGroup(io, String(req.params.gid ?? ''));
     }
   }
   res.json({ ok: true });

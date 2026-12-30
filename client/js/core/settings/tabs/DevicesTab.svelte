@@ -3,6 +3,7 @@
 <!-- Sprint 54: DevicesTab tamamlandı.                 -->
 
 <script lang="ts">
+  import { isProfile, processingOf, readProfile, saveProfile, type AudioProfile } from '../../voice/audio-profiles.ts';
   import { t } from '../../i18n/reactive.svelte.ts';
   import { createLogger } from '../../logger.ts';
   import { BridgeRegistry } from '../../bridge-registry.ts';
@@ -36,6 +37,17 @@
   let outputVolume:  number = $state(storedVolume('bridge:device:outputVol'));
   let noiseSuppression = $state(localStorage.getItem('bridge:device:noise') !== 'false');
   let echoCancellation = $state(localStorage.getItem('bridge:device:echo')  !== 'false');
+  let autoGainControl  = $state(localStorage.getItem('bridge:device:gain')  !== 'false');
+  // D15-04-11: a sound profile sets the switches below; changing a switch makes them the person's own again.
+  let audioProfile = $state<AudioProfile>(readProfile());
+  function chooseProfile(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    if (!isProfile(value)) return;
+    audioProfile = value;
+    const processing = processingOf(value);
+    if (processing) ({ noiseSuppression, echoCancellation, autoGainControl } = processing);
+  }
+  function ownSwitch(): void { audioProfile = 'custom'; }
 
   // Test
   let testing = $state(false);
@@ -47,21 +59,33 @@
   let saving = $state(false);
   let saved  = $state(false);
 
+  /** Not allowed, not there and in use are three different things. */
+  function micProblem(cause: unknown): string {
+    switch ((cause as { name?: string } | null)?.name) {
+      case 'NotFoundError':
+      case 'OverconstrainedError': return t('ui_kullanilabilir_mikrofon_algilanmadi', 'Kullanılabilir mikrofon algılanmadı.');
+      case 'NotReadableError': return t('mic_in_use', 'Mikrofona erişilemiyor. Başka bir uygulama kullanıyor olabilir.');
+      default: return t("ui_mikrofon_iznine_ihtiyac_duyuluyor_tarayici_izinlerin", "Mikrofon iznine ihtiyaç duyuluyor. Tarayıcı izinlerini kontrol edin.");
+    }
+  }
+
   // ── Cihazları yükle ───────────────────────────────────────────────────────
   async function loadDevices() {
     loading    = true;
     permError  = null;
     try {
-      // İzin almak için kısa bir stream aç, hemen kapat
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      stream.getTracks().forEach(t => t.stop());
-
+      // Names of devices are only given after a permission: a short stream, closed at once. Without a microphone the
+      // camera and the loudspeaker can still be chosen.
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach(t => t.stop());
+      } catch (cause) { permError = micProblem(cause); }
       const devices = await navigator.mediaDevices.enumerateDevices();
       audioInputs  = devices.filter(d => d.kind === 'audioinput');
       audioOutputs = devices.filter(d => d.kind === 'audiooutput');
       videoInputs  = devices.filter(d => d.kind === 'videoinput');
-    } catch {
-      permError = t("ui_mikrofon_iznine_ihtiyac_duyuluyor_tarayici_izinlerin", "Mikrofon iznine ihtiyaç duyuluyor. Tarayıcı izinlerini kontrol edin.");
+    } catch (cause) {
+      permError = micProblem(cause);
     } finally {
       loading = false;
     }
@@ -80,6 +104,7 @@
   async function toggleMicTest() {
     if (testing) { stopMicTest(); return; }
     const request = ++testRequest;
+    permError = null;
     try {
       testing = true;
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -101,8 +126,8 @@
       testTimer = setTimeout(() => {
         if (testStream === stream) stopMicTest();
       }, 5000);
-    } catch {
-      if (request === testRequest) stopMicTest();
+    } catch (cause) {
+      if (request === testRequest) { stopMicTest(); permError = micProblem(cause); }
     }
   }
 
@@ -126,11 +151,13 @@
         ['bridge:device:outputVol', 'outputVolume', outputVolume],
         ['bridge:device:noise', 'noiseSuppression', noiseSuppression],
         ['bridge:device:echo', 'echoCancellation', echoCancellation],
+        ['bridge:device:gain', 'autoGainControl', autoGainControl],
       ];
       for (const [storageKey, storeKey, value] of preferences) {
         localStorage.setItem(storageKey, String(value));
         store.setDevicePreference(storeKey, value);
       }
+      saveProfile(audioProfile);
 
       // Aktif ses oturumuna KANONIK registry modülü üzerinden bildir. Eskiden
       // `window.BridgeRegistry` okunuyordu; üretimde o global HİÇ atanmaz, bu
@@ -141,6 +168,7 @@
         speakerDeviceId: selSpeakerId,
         noiseSuppression,
         echoCancellation,
+        autoGainControl,
         inputVolume,
         outputVolume,
       });
@@ -173,17 +201,18 @@
 </script>
 
 <section aria-labelledby="devices-heading">
-  <h2 id="devices-heading" class="section-title">{t('dev_audio_video', 'Ses &amp; Video Cihazları')}</h2>
+  <h2 id="devices-heading" class="section-title">{t('dev_audio_video', 'Ses & Video Cihazları')}</h2>
 
   {#if loading}
     <p class="status-text">{t('dev_loading', 'Cihazlar yükleniyor…')}</p>
-  {:else if permError}
+  {:else}
+    {#if permError}
     <div class="perm-error" role="alert">
       <span class="perm-icon">🎙️</span>
       <p>{permError}</p>
       <button class="btn btn--secondary" onclick={loadDevices}>{t('retry')}</button>
     </div>
-  {:else}
+    {/if}
 
     <!-- ── Giriş cihazı ─────────────────────────────────────────────────── -->
     <div class="field-group">
@@ -262,6 +291,20 @@
     <div class="advanced-section">
       <p class="field-label">{t('dev_advanced_audio', 'Gelişmiş Ses İşleme')}</p>
 
+      <label class="profile-row">
+        <span class="toggle-title">{t('aprof_title')}</span>
+        <select class="profile-select" value={audioProfile} onchange={chooseProfile} data-testid="audio-profile">
+          <option value="custom">{t('aprof_custom')}</option>
+          <option value="speech">{t('aprof_speech')}</option>
+          <option value="gaming">{t('aprof_gaming')}</option>
+          <option value="music">{t('aprof_music')}</option>
+        </select>
+      </label>
+      <p class="toggle-desc profile-desc" data-testid="audio-profile-desc">
+        {#if audioProfile === 'speech'}{t('aprof_speech_desc')}{:else if audioProfile === 'gaming'}{t('aprof_gaming_desc')}{:else if audioProfile === 'music'}{t('aprof_music_desc')}{:else}{t('aprof_custom_desc')}{/if}
+        {#if audioProfile !== 'custom'} {t('aprof_next_call')}{/if}
+      </p>
+
       <div class="toggle-row">
         <div class="toggle-info">
           <span class="toggle-title">{t('dev_noise_suppress', 'Gürültü Bastırma')}</span>
@@ -270,9 +313,9 @@
         <button
           class="toggle-btn"
           class:on={noiseSuppression}
-          aria-pressed={noiseSuppression}
-          aria-label={t('dev_noise_toggle', 'Gürültü bastırmayı {state}', { state: noiseSuppression ? t('common_off', 'kapat') : t('common_on', 'aç') })}
-          onclick={() => { noiseSuppression = !noiseSuppression; }}
+          role="switch" aria-checked={noiseSuppression}
+          aria-label={t('dev_noise_suppress', 'Gürültü Bastırma')}
+          onclick={() => { noiseSuppression = !noiseSuppression; ownSwitch(); }}
         >
           <span class="toggle-knob"></span>
         </button>
@@ -286,9 +329,26 @@
         <button
           class="toggle-btn"
           class:on={echoCancellation}
-          aria-pressed={echoCancellation}
-          aria-label={t('dev_echo_toggle', 'Eko gidermeyi {state}', { state: echoCancellation ? t('common_off', 'kapat') : t('common_on', 'aç') })}
-          onclick={() => { echoCancellation = !echoCancellation; }}
+          role="switch" aria-checked={echoCancellation}
+          aria-label={t('markup_eko_giderme_29af580', "Eko Giderme")}
+          onclick={() => { echoCancellation = !echoCancellation; ownSwitch(); }}
+        >
+          <span class="toggle-knob"></span>
+        </button>
+      </div>
+
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <span class="toggle-title">{t('aprof_gain')}</span>
+          <span class="toggle-desc">{t('aprof_gain_desc')}</span>
+        </div>
+        <button
+          class="toggle-btn"
+          class:on={autoGainControl}
+          role="switch" aria-checked={autoGainControl}
+          aria-label={t('aprof_gain')}
+          data-testid="audio-gain"
+          onclick={() => { autoGainControl = !autoGainControl; ownSwitch(); }}
         >
           <span class="toggle-knob"></span>
         </button>
@@ -323,13 +383,16 @@
 </section>
 
 <style>
+  .profile-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0 4px; }
+  .profile-select { min-width: 160px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border, rgba(255,255,255,0.12)); background: var(--bg-input); color: var(--text-primary); font: inherit; }
+  .profile-desc { display: block; margin: 0 0 8px; }
   .section-title {
-    font-size: 20px; font-weight: 700;
+    font-size: var(--text-xl); font-weight: 700;
     margin: 0 0 24px;
     color: var(--text-primary, #e4e6eb);
   }
 
-  .status-text { color: var(--text-muted, #6d6f78); font-size: 14px; }
+  .status-text { color: var(--text-muted, #6d6f78); font-size: var(--text-base); }
 
   .perm-error {
     background: color-mix(in srgb, var(--danger) 10%, transparent);
@@ -342,27 +405,27 @@
     gap: 8px;
   }
 
-  .perm-icon { font-size: 24px; }
-  .perm-error p { margin: 0; font-size: 14px; color: var(--text-primary, #e4e6eb); }
+  .perm-icon { font-size: var(--text-2xl); }
+  .perm-error p { margin: 0; font-size: var(--text-base); color: var(--text-primary, #e4e6eb); }
 
   .field-group   { margin-bottom: 28px; }
 
   .field-label {
     display: block;
-    font-size: 12px; font-weight: 600;
+    font-size: var(--text-sm); font-weight: 600;
     text-transform: uppercase; letter-spacing: 0.06em;
     color: var(--text-muted, #6d6f78);
     margin-bottom: 8px;
   }
 
   .field-select {
-    flex: 1;
+    flex: 1; min-width: 0;
     padding: 10px 36px 10px 12px;
     border: 1px solid var(--border, color-mix(in srgb, var(--text-primary) 10%, transparent));
     border-radius: 6px;
     background: var(--bg-input);
     color: var(--text-primary, #e4e6eb);
-    font-size: 14px;
+    font-size: var(--text-base);
     outline: none;
     appearance: none;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236d6f78' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
@@ -389,13 +452,13 @@
   }
 
   .vol-label {
-    font-size: 12px;
+    font-size: var(--text-sm);
     color: var(--text-muted, #6d6f78);
     font-weight: 500;
   }
 
   .vol-slider {
-    width: 100%;
+    width: 100%; height: 28px; margin: 0;
     accent-color: var(--brand, #2d9cdb);
     cursor: pointer;
   }
@@ -412,8 +475,8 @@
   }
 
   .toggle-info  { display: flex; flex-direction: column; gap: 2px; }
-  .toggle-title { font-size: 14px; font-weight: 500; color: var(--text-primary, #e4e6eb); }
-  .toggle-desc  { font-size: 12px; color: var(--text-muted, #6d6f78); }
+  .toggle-title { font-size: var(--text-base); font-weight: 500; color: var(--text-primary, #e4e6eb); }
+  .toggle-desc  { font-size: var(--text-sm); color: var(--text-muted, #6d6f78); }
 
   .toggle-btn {
     position: relative; width: 44px; height: 24px;
@@ -437,12 +500,12 @@
 
   .btn {
     padding: 9px 16px; border: none; border-radius: 6px;
-    font-size: 14px; font-weight: 600; cursor: pointer;
+    font-size: var(--text-base); font-weight: 600; cursor: pointer;
     transition: opacity 0.1s, background 0.1s;
   }
 
   .btn--primary {
-    background: var(--brand, #2d9cdb); color: var(--text-on-solid);
+    background: var(--brand-ink); color: var(--text-on-solid);
   }
 
   .btn--primary:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -459,6 +522,7 @@
   .btn--test {
     background: var(--bg-secondary, color-mix(in srgb, var(--text-primary) 7%, transparent));
     color: var(--text-secondary, #b0b3bb);
+    flex: none;
     white-space: nowrap;
     padding: 10px 14px;
   }
@@ -466,7 +530,7 @@
   .btn--testing { background: color-mix(in srgb, var(--danger) 20%, transparent); color: var(--danger); }
 
   .field-error {
-    font-size: 13px;
+    font-size: var(--text-sm-p);
     color: var(--danger);
     align-self: center;
   }

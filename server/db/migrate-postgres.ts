@@ -18,9 +18,12 @@ import {
   ensureMigrationsTable,
   listMigrationFiles,
   MigrationFailedError,
+  withoutOwnTransaction,
   type MigrationQueryable,
 } from './postgres/versionedMigrations';
 import { verifyUpgradeSource } from './postgres/upgradePreflight';
+import { installationCutOff } from './postgres/firstInstallation';
+import { takeSchemaLock } from './postgres/schemaLock';
 
 const COMMANDS = ['up', 'status', 'down', 'rollback'] as const;
 type Command = (typeof COMMANDS)[number];
@@ -47,11 +50,21 @@ async function main(): Promise<void> {
   const client = new Client({ connectionString: process.env.DATABASE_URL });
   await client.connect();
 
+  // A starting server, or this command run twice, would apply the same migration at the same time: one of
+  // them failed, or a data step ran twice. The lock goes with the connection. `status` only looks and does not wait.
+  if (command !== 'status') {
+    await takeSchemaLock(client as unknown as MigrationQueryable, () => process.stdout.write(
+      'Şemayı başka bir sunucu ya da komut değiştiriyor; sıra bekleniyor.\n'));
+  }
+
   // Even a direct CLI invocation must not partially migrate v1.122.0 or a
   // damaged legacy installation before a backed-up staged path is verified.
   // Run this read-only check before ensureMigrationsTable creates any object.
   try {
-    await verifyUpgradeSource(client as unknown as MigrationQueryable);
+    // A first installation of ours that was cut off, or that boot left to this command, goes on.
+    if (!(await installationCutOff(client as unknown as MigrationQueryable))) {
+      await verifyUpgradeSource(client as unknown as MigrationQueryable);
+    }
   } catch (err) {
     await client.end().catch(() => undefined);
     throw err;
@@ -137,7 +150,7 @@ async function main(): Promise<void> {
       return;
     }
 
-    const sql = fs.readFileSync(downFile, 'utf8');
+    const sql = withoutOwnTransaction(path.basename(downFile), fs.readFileSync(downFile, 'utf8'));
     await client.query('BEGIN');
     try {
       await client.query(sql);

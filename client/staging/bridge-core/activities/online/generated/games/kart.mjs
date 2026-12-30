@@ -7,6 +7,7 @@
  */
 import { at, clamp, collideCircles, dist, len, parseStick, round4 } from './kit.mjs';
 import { box, colorFor, cyl } from './scene.mjs';
+import { atan2, cos, sin } from './trig.mjs';
 /** Centre line of the original "Harbour Loop" circuit. */
 export const TRACK = Object.freeze([
     { x: 0, z: 0 }, { x: 30, z: 0 }, { x: 44, z: 8 }, { x: 46, z: 24 }, { x: 34, z: 34 }, { x: 18, z: 28 },
@@ -46,7 +47,7 @@ function progress(k) {
     return k.lap * TRACK.length + k.next - dist(k.pos, target) / 1000;
 }
 export function stepKart(k, dt) {
-    const forward = { x: Math.cos(k.heading), z: Math.sin(k.heading) };
+    const forward = { x: cos(k.heading), z: sin(k.heading) };
     let speed = k.vel.x * forward.x + k.vel.z * forward.z;
     const throttle = -k.input.z; // stick up (negative z) drives forward
     if (throttle > 0)
@@ -58,7 +59,7 @@ export function stepKart(k, dt) {
     const cap = offroad ? OFFROAD_SPEED : MAX_SPEED;
     speed = clamp(speed, -cap * 0.4, cap);
     k.heading += k.input.x * TURN_RATE * dt * clamp(speed / 6, -1, 1);
-    const f2 = { x: Math.cos(k.heading), z: Math.sin(k.heading) };
+    const f2 = { x: cos(k.heading), z: sin(k.heading) };
     // Grip: blend lateral velocity away so karts slide slightly in corners.
     const grip = k.input.action ? 0.6 : 0.85;
     k.vel.x = k.vel.x * (1 - grip) + f2.x * speed * grip;
@@ -145,7 +146,7 @@ export function kartScene(v) {
     for (let i = 0; i < TRACK.length; i++) {
         const a = at(TRACK, i), b = at(TRACK, (i + 1) % TRACK.length);
         const l = Math.hypot(b.x - a.x, b.z - a.z);
-        const ang = Math.atan2(b.z - a.z, b.x - a.x);
+        const ang = atan2(b.z - a.z, b.x - a.x);
         prims.push(box((a.x + b.x) / 2, -0.05, (a.z + b.z) / 2, l + TRACK_HALF_WIDTH * 2, 0.1, TRACK_HALF_WIDTH * 2, [0.28, 0.28, 0.3], -ang));
         prims.push(cyl(a.x, 0.02, a.z, TRACK_HALF_WIDTH * 2, 0.1, [0.28, 0.28, 0.3]));
     }
@@ -154,7 +155,7 @@ export function kartScene(v) {
     let focus = { x: 0, y: 0, z: 0 };
     for (const k of v.karts) {
         const c = colorFor(order.findIndex(o => o.id === k.id));
-        prims.push(box(k.x, 0.45, k.z, 1.8, 0.5, 1.1, c, -k.h), box(k.x - Math.cos(k.h) * 0.2, 0.9, k.z - Math.sin(k.h) * 0.2, 0.6, 0.5, 0.6, [0.95, 0.86, 0.74], -k.h));
+        prims.push(box(k.x, 0.45, k.z, 1.8, 0.5, 1.1, c, -k.h), box(k.x - cos(k.h) * 0.2, 0.9, k.z - sin(k.h) * 0.2, 0.6, 0.5, 0.6, [0.95, 0.86, 0.74], -k.h));
         if (k.id === v.viewer)
             focus = { x: k.x, y: 0, z: k.z };
     }

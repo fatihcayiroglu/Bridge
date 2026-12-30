@@ -28,7 +28,7 @@ const groupDms = {
 };
 const users = { findById: jest.fn() };
 const dmAccess = { evaluateDmAccess: jest.fn(), isDmBlocked: jest.fn() };
-jest.mock('../db/repositories', () => ({ Dms: dms, GroupDms: groupDms, Users: users }));
+jest.mock('../db/repositories', () => ({ Dms: dms, E2ee: { findState: async () => null }, GroupDms: groupDms, Users: users }));
 jest.mock('../lib/dmAccessPolicy', () => dmAccess);
 jest.mock('../lib/redisAdapter', () => ({ cache: { slidingWindowCount: jest.fn(async () => 1) } }));
 jest.mock('../socket/handlers/dm-call-store', () => ({ dmCallStore: { get: jest.fn(), set: jest.fn(), del: jest.fn(), withLock: jest.fn() } }));
@@ -163,6 +163,21 @@ describe('dm push batching and privacy', () => {
     const payload = (sendPushToUser.mock.calls[0] as unknown as [string, { body: string }])[1];
     expect(payload.body).toBe('🔒 Encrypted message');
     expect(payload.body).not.toContain('ciphertext');
+  });
+
+  it('"do not disturb" keeps a direct message quiet; an unreadable choice does not', async () => {
+    const usual = users.findById.getMockImplementation();
+    const say = async () => {
+      deliverDmPushBatched(PEER, { userId: ME, displayName: 'Ada', content: 'hi' }, { kind: 'dm', dmId: 'd1', fromUserId: ME });
+      await flushTimers(__DM_PUSH_DEBOUNCE_MS + 10);
+    };
+    users.findById.mockImplementation(async () => ({ _id: PEER, locale: 'en', presenceStatus: 'dnd' }));
+    await say();
+    expect(sendPushToUser).not.toHaveBeenCalled();
+    users.findById.mockImplementation(async () => { throw new Error('db down'); });
+    await say();
+    expect(sendPushToUser).toHaveBeenCalledTimes(1);
+    users.findById.mockImplementation(usual);
   });
 
   it('nobody is pushed about their own message', async () => {

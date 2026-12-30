@@ -662,6 +662,40 @@ impl EncryptedLocalStore {
         Ok(result)
     }
 
+    /// The records of this account that cannot be opened: broken ones, and all of them when the
+    /// key they were written under is gone. One keeps its whole namespace from being read.
+    pub fn unreadable(&self) -> Result<Vec<String>> {
+        let rows = self
+            .backend
+            .list_by_prefix(&local_user_prefix(&self.user_id)?)?;
+        let key_is_gone = match &self.encryption {
+            Encryption::Keys(keys) => keys.get_existing(&self.user_id)?.is_none(),
+            Encryption::Cipher(_) => false,
+        };
+        let mut found = Vec::new();
+        for row in rows {
+            if !key_is_gone {
+                match self.decode_record(Some(&row), row.namespace, &row.record_id) {
+                    Ok(_) => continue,
+                    Err(e) if e.kind() == ErrorKind::Corruption => {}
+                    Err(e) => return Err(e),
+                }
+            }
+            found.push(row.id);
+        }
+        Ok(found)
+    }
+
+    /// Take the [`Self::unreadable`] records out of a database that was repaired, which leaves a
+    /// copy of everything behind. Returns how many.
+    pub fn drop_unreadable(&self) -> Result<usize> {
+        let found = self.unreadable()?;
+        for id in &found {
+            self.backend.delete(id, None)?;
+        }
+        Ok(found.len())
+    }
+
     /// `clearNamespace`.
     pub fn clear_namespace(&self, namespace: Namespace) -> Result<()> {
         self.backend

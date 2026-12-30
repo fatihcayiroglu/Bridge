@@ -270,7 +270,7 @@ impl BeforeCursor {
 }
 
 #[derive(Clone)]
-enum RawBody {
+pub(crate) enum RawBody {
     None,
     Json(Value),
     Bytes {
@@ -285,7 +285,7 @@ enum RawBody {
     },
 }
 
-type RawResponse = (StatusCode, reqwest::header::HeaderMap, Vec<u8>);
+pub(crate) type RawResponse = (StatusCode, reqwest::header::HeaderMap, Vec<u8>);
 
 /// Server-held state of one chunked-upload session (see [`Api::chunk_resume_state`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -483,7 +483,7 @@ fn time_for(bytes: u64) -> Duration {
 
 impl Api {
     /// A request whose status and full body the caller interprets itself.
-    async fn raw(
+    pub(crate) async fn raw(
         &self,
         method: Method,
         path: &str,
@@ -492,7 +492,9 @@ impl Api {
     ) -> Result<RawResponse> {
         // Web parity: cached CSRF token; a CSRF 403 refreshes it and retries once (the body is
         // cloned for the retry — chunk bodies are ≤8 MiB, the clone is the request itself).
-        for attempt in 0..2 {
+        let mut bearer = self.in_use(token);
+        let (mut new_token, mut new_csrf) = (false, false);
+        loop {
             let csrf = if method == Method::GET {
                 None
             } else {
@@ -501,7 +503,7 @@ impl Api {
             let mut req = self
                 .http()
                 .request(method.clone(), format!("{}{path}", self.base()))
-                .bearer_auth(token);
+                .bearer_auth(&bearer);
             if let Some(c) = csrf {
                 req = req.header("X-CSRF-Token", c);
             }
@@ -540,7 +542,7 @@ impl Api {
             };
             let transport = |e: reqwest::Error| ApiError::Transport(e.to_string());
             let quiet = |_| ApiError::Transport("the server stopped answering".into());
-            let sending = req.timeout(time_for(carried + answered)).send();
+            let sending = Self::deliver(req.timeout(time_for(carried + answered)));
             let mut res = tokio::time::timeout(time_for(carried), sending)
                 .await
                 .map_err(quiet)?
@@ -555,20 +557,25 @@ impl Api {
             {
                 bytes.extend_from_slice(&piece);
             }
-            if attempt == 0
+            if status == StatusCode::UNAUTHORIZED && !new_token {
+                new_token = true;
+                bearer = self.renew(token, &bearer).await?;
+                continue;
+            }
+            if !new_csrf
                 && method != Method::GET
                 && status == StatusCode::FORBIDDEN
                 && crate::rest::is_csrf_failure_body(&String::from_utf8_lossy(&bytes))
             {
+                new_csrf = true;
                 self.invalidate_csrf(token);
                 continue;
             }
             return Ok((status, headers, bytes));
         }
-        unreachable!("attempt 0 always returns or falls through to attempt 1")
     }
 
-    fn http_error(status: StatusCode, body: &[u8]) -> ApiError {
+    pub(crate) fn http_error(status: StatusCode, body: &[u8]) -> ApiError {
         ApiError::Http {
             status: status.as_u16(),
             body: String::from_utf8_lossy(body).chars().take(500).collect(),
@@ -618,15 +625,56 @@ impl Api {
         &self,
         token: &str,
         name: &str,
+        icon: &str,
         member_ids: &[String],
     ) -> Result<GroupDm> {
         self.mutate(
             Method::POST,
             "/gdm",
             token,
-            json!({ "name": name, "memberIds": member_ids }),
+            json!({ "name": name, "icon": icon, "memberIds": member_ids }),
         )
         .await
+    }
+
+    pub async fn gdm_get(&self, token: &str, group_id: &str) -> Result<GroupDm> {
+        let path = format!("/gdm/{}", crate::rest::url_encode(group_id));
+        self.get(&path, token).await
+    }
+
+    /// No icon is written as an empty one.
+    pub async fn gdm_rename(
+        &self,
+        token: &str,
+        group_id: &str,
+        name: &str,
+        icon: &str,
+    ) -> Result<()> {
+        let path = format!("/gdm/{}", crate::rest::url_encode(group_id));
+        let body = json!({ "name": name, "icon": icon });
+        let done = self.mutate::<serde_json::Value>(Method::PATCH, &path, token, body);
+        done.await.map(drop)
+    }
+
+    pub async fn gdm_add(&self, token: &str, group_id: &str, user_id: &str) -> Result<()> {
+        let path = format!("/gdm/{}/members", crate::rest::url_encode(group_id));
+        let body = json!({ "userId": user_id });
+        let done = self.mutate::<serde_json::Value>(Method::POST, &path, token, body);
+        done.await.map(drop)
+    }
+
+    /// Somebody else, or oneself: then it is leaving.
+    pub async fn gdm_remove(&self, token: &str, group_id: &str, user_id: &str) -> Result<()> {
+        let [group, user] = [group_id, user_id].map(crate::rest::url_encode);
+        let path = format!("/gdm/{group}/members/{user}");
+        let done = self.mutate::<serde_json::Value>(Method::DELETE, &path, token, json!({}));
+        done.await.map(drop)
+    }
+
+    pub async fn gdm_delete(&self, token: &str, group_id: &str) -> Result<()> {
+        let path = format!("/gdm/{}", crate::rest::url_encode(group_id));
+        let done = self.mutate::<serde_json::Value>(Method::DELETE, &path, token, json!({}));
+        done.await.map(drop)
     }
 
     pub async fn gdm_messages(
@@ -1156,6 +1204,10 @@ pub enum MessagingEvent {
         message_id: String,
         reactions: Reactions,
     },
+    /// `message:pinned { messageId, pinned }`.
+    Pinned { message_id: String, pinned: bool },
+    /// `message:transcript { messageId, transcript }`: what is said in a voice message.
+    Transcript { message_id: String, text: String },
     /// `dm:reaction { messageId, dmId, reactions }`.
     DmReaction {
         dm_id: String,
@@ -1164,8 +1216,29 @@ pub enum MessagingEvent {
     },
     /// `thread:message:new { threadId, msg }`.
     ThreadMessage { thread_id: String, message: Message },
+    /// `forum:thread:{created,updated,deleted}`: the posts of the joined channel changed.
+    ForumChanged { deleted: Option<String> },
+    /// `poll:{created,updated,deleted}`: the polls of a channel changed.
+    PollsChanged { channel_id: String },
+    /// `channel:pages`: a page or a task of a channel, `id`, changed or is gone.
+    PagesChanged { channel_id: String, id: String },
+    /// `soundboard:{created,updated,deleted}`: the sounds of a server changed.
+    SoundsChanged { server_id: String },
+    /// Somebody else in the voice channel played a sound.
+    SoundPlayed {
+        channel_id: String,
+        url: String,
+        name: String,
+        by: Option<(String, String)>,
+    },
+    /// Something about the events of a server or channel this person sees.
+    EventsChanged,
+    /// This person was invited to an event.
+    EventInvited,
     /// `gdm:created` (full group).
     GroupCreated(GroupDm),
+    /// Its name, its owner, or who is in it.
+    GroupUpdated(GroupDm),
     /// `gdm:deleted { groupId }`: the group is gone or the user was removed.
     GroupRemoved { group_id: String },
     /// `inbox:changed { reason }`: unread counters should be refreshed.
@@ -1186,6 +1259,14 @@ pub fn classify(event: &str, v: &Value) -> Option<MessagingEvent> {
             message_id: s("messageId")?,
             reactions: reactions_from(v.get("reactions")),
         },
+        "message:pinned" => MessagingEvent::Pinned {
+            message_id: s("messageId")?,
+            pinned: v.get("pinned")?.as_bool()?,
+        },
+        "message:transcript" => MessagingEvent::Transcript {
+            message_id: s("messageId")?,
+            text: s("transcript")?,
+        },
         "dm:reaction" => MessagingEvent::DmReaction {
             dm_id: s("dmId")?,
             message_id: s("messageId")?,
@@ -1195,7 +1276,41 @@ pub fn classify(event: &str, v: &Value) -> Option<MessagingEvent> {
             thread_id: s("threadId")?,
             message: msg(v.get("msg")?)?,
         },
+        "forum:thread:created" | "forum:thread:updated" => {
+            MessagingEvent::ForumChanged { deleted: None }
+        }
+        "forum:thread:deleted" => MessagingEvent::ForumChanged {
+            deleted: Some(s("threadId")?),
+        },
+        "poll:created" | "poll:updated" | "poll:deleted" => MessagingEvent::PollsChanged {
+            channel_id: s("channelId")?,
+        },
+        "channel:pages" => MessagingEvent::PagesChanged {
+            channel_id: s("channelId")?,
+            id: s("id")?,
+        },
+        "soundboard:created" | "soundboard:updated" | "soundboard:deleted" => {
+            MessagingEvent::SoundsChanged {
+                server_id: s("serverId")?,
+            }
+        }
+        "soundboard:play" => {
+            let by = v.get("playedBy");
+            let text = |k: &str| Some(by?.get(k)?.as_str()?.to_string());
+            MessagingEvent::SoundPlayed {
+                channel_id: s("channelId")?,
+                url: s("soundUrl")?,
+                name: s("soundName").unwrap_or_default(),
+                by: text("id").zip(text("displayName")),
+            }
+        }
+        "server:event:created"
+        | "server:event:updated"
+        | "server:event:deleted"
+        | "server:event:rsvp" => MessagingEvent::EventsChanged,
+        "server:event:invitation" => MessagingEvent::EventInvited,
         "gdm:created" => MessagingEvent::GroupCreated(serde_json::from_value(v.clone()).ok()?),
+        "gdm:updated" => MessagingEvent::GroupUpdated(serde_json::from_value(v.clone()).ok()?),
         "gdm:deleted" => MessagingEvent::GroupRemoved {
             group_id: s("groupId")?,
         },

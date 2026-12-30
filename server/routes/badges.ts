@@ -10,7 +10,7 @@ const router = express.Router();
 import { v4 as uuidv4 } from 'uuid';
 import { Users, Servers } from '../db/repositories';
 import { authMiddleware} from '../middleware/auth';
-import { databaseAdminOnly } from '../lib/adminAuthority';
+import { capabilityOnly } from '../lib/adminAuthority';
 import logger from '../lib/logger';
 import { limits } from '../middleware/rateLimit';
 
@@ -181,7 +181,7 @@ router.get('/badges/definitions', (req: Request, res: Response) => {
  *       200: { description: Rozet verildi }
  *       403: { $ref: '#/components/responses/Forbidden' }
  */
-router.post('/admin/badges/award', authMiddleware, databaseAdminOnly, limits.write(), async (req: Request, res: Response) => {
+router.post('/admin/badges/award', authMiddleware, capabilityOnly('badges.award'), limits.write(), async (req: Request, res: Response) => {
   const _u = castAuthed(req).user;
   const { userId, badge } = req.body as Record<string, string>;
   if (!userId || !badge) return res.status(400).json({ error: 'userId ve badge gerekli' });
@@ -230,7 +230,7 @@ router.post('/admin/badges/award', authMiddleware, databaseAdminOnly, limits.wri
  *       200: { description: Rozet geri alındı }
  *       403: { $ref: '#/components/responses/Forbidden' }
  */
-router.delete('/admin/badges/revoke', authMiddleware, databaseAdminOnly, limits.write(), async (req: Request, res: Response) => {
+router.delete('/admin/badges/revoke', authMiddleware, capabilityOnly('badges.award'), limits.write(), async (req: Request, res: Response) => {
   const _u = castAuthed(req).user;
   const { userId, badge } = req.body as Record<string, string>;
   if (!userId || !badge) return res.status(400).json({ error: 'userId ve badge gerekli' });

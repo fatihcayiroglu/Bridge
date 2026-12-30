@@ -43,4 +43,10 @@ describe('Group DM normalization boundary', () => {
     expect(messages).toHaveLength(1);
     expect(messages[0]).toMatchObject({ _id: 'm1', groupId: 'g1', content: 'hello' });
   });
+
+  it('calls a group encrypted only when the server says exactly that', () => {
+    const encrypted = (value: unknown) => normalizeGdmGroup({ _id: 'g1', members: [], encrypted: value }, () => '#123456')?.encrypted;
+    expect(encrypted(true)).toBe(true);
+    for (const other of [undefined, false, 'yes', 1]) expect(encrypted(other)).toBeUndefined();
+  });
 });

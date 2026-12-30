@@ -168,6 +168,8 @@ export class WhisperTinyEngine implements TranscriptionEngine {
         await cache.put(url, new Response(body, { headers: { 'content-type': TYPES[ext] ?? 'application/octet-stream', 'content-length': String(f.size) } }));
         done += f.size;
       }
+      // So is a file this revision no longer uses.
+      for (const { url } of await cache.keys()) if (!m.files.some((f) => url.endsWith(`/${f.path}`))) await cache.delete(url);
       // Older pinned revisions are dead weight on the device.
       for (const key of await this.deps.caches!.keys()) {
         if (key.startsWith(CACHE_PREFIX) && key !== name) await this.deps.caches!.delete(key);
@@ -188,6 +190,8 @@ export class WhisperTinyEngine implements TranscriptionEngine {
     }
     if (this.state !== 'unsupported') this.state = 'absent';
   }
+
+  rest(): void { this.stopWorker(); }
 
   private stopWorker(): void {
     this.worker?.terminate();

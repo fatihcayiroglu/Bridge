@@ -12,6 +12,7 @@
 import { at, type Box, type Vec2, dist, exactKeys, parseStick, resolveCircleBox, round4, steer, type StickInput, Rng } from './kit.ts';
 import type { GameModule, GameResult } from './match.ts';
 import { type Prim, type Scene, avatar, box, colorFor, cyl } from './scene.ts';
+import { atan2 } from './trig.ts';
 
 const R = 0.4;
 const RUN = 5;
@@ -100,7 +101,7 @@ export const escapeGame: GameModule<EscapeState, EscapeInput> = {
     const w = walls(s);
     for (const p of s.players) {
       steer(p.vel, { x: p.input.x, z: p.input.z }, RUN, 30, dt);
-      if (Math.hypot(p.input.x, p.input.z) > 0.1) p.facing = Math.atan2(p.input.z, p.input.x);
+      if (Math.hypot(p.input.x, p.input.z) > 0.1) p.facing = atan2(p.input.z, p.input.x);
       p.pos.x += p.vel.x * dt; p.pos.z += p.vel.z * dt;
       for (const b of w) resolveCircleBox(p.pos, R, b);
     }
@@ -151,5 +152,5 @@ export function escapeScene(v: EscapeView): Scene {
   const left = Math.max(0, v.limit - v.time);
   return { prims, focus, zoom: 12,
     hud: [`Time left ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}${v.cooldown > 0 ? ` · keypad locked ${v.cooldown.toFixed(1)} s` : ''}`,
-      v.clues.length ? `Your clues: ${v.clues.join(' | ')}` : 'Examine notes and the painting (action / E)', v.event] };
+      !v.players.some(p => p.id === v.viewer) ? 'Spectating' : v.clues.length ? `Your clues: ${v.clues.join(' | ')}` : 'Examine notes and the painting (action / E)', v.event] };
 }

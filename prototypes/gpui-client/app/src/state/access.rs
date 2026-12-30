@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::Value;
 
-use super::{AppState, Channel, Command, ConnState, DeepLinkStage, Server};
+use super::{AppState, Channel, ChannelList, Command, ConnState, DeepLinkStage, Server};
 
 static NEXT_ACCESS_QUERY: AtomicU64 = AtomicU64::new(1);
 
@@ -18,9 +18,16 @@ pub enum AccessChange {
         server_id: String,
         channel_id: String,
     },
+    /// Channels were added, renamed or deleted; what the account may do is the same.
     ChannelsChanged {
         server_id: String,
     },
+    /// What the account may do in the server may be different now.
+    PermissionsChanged {
+        server_id: String,
+    },
+    /// Its name or a setting, or the own account deleted it elsewhere.
+    ServerChanged,
 }
 
 impl AccessChange {
@@ -34,16 +41,21 @@ impl AccessChange {
         };
         let server_id = field("serverId")?;
         Some(match event {
+            "server:changed" => Self::ServerChanged,
             "membership:revoked" => Self::MembershipRevoked { server_id },
             "channel:access-revoked" => Self::ChannelRevoked {
                 server_id,
                 channel_id: field("channelId")?,
             },
-            "permissions:updated" | "channel:expired" | "channels:changed" => {
-                Self::ChannelsChanged { server_id }
-            }
+            "permissions:updated" => Self::PermissionsChanged { server_id },
+            "channel:expired" | "channels:changed" => Self::ChannelsChanged { server_id },
             _ => return None,
         })
+    }
+
+    /// Whether what the account may do has to be asked again.
+    pub(super) fn touches_permissions(&self) -> bool {
+        !matches!(self, Self::ChannelsChanged { .. } | Self::ServerChanged)
     }
 }
 
@@ -54,9 +66,22 @@ pub(super) struct AccessState {
     // A stale list is invisible until the account's current server answers. Keep its
     // live counts provisionally so channels whose access survives retain their state.
     stale: BTreeSet<String>,
+    /// Lists that did not come, by server (`None`: the servers themselves): how often in a row, and
+    /// when to ask again.
+    failed: BTreeMap<Option<String>, (u32, i64)>,
 }
 
+/// Then somebody has to open the server again, or the connection to change.
+const TRIES: u32 = 6;
+
 impl AccessState {
+    fn list_failed(&mut self, server: Option<&str>) {
+        let now = chrono::Utc::now().timestamp_millis();
+        let (times, again) = self.failed.entry(server.map(str::to_owned)).or_default();
+        *again = now + (2_000 << *times);
+        *times += 1;
+    }
+
     pub(super) fn listing_is_current(&self, server_id: &str) -> bool {
         !self.stale.contains(server_id)
     }
@@ -80,7 +105,7 @@ impl AppState {
         Command::LoadServers { query }
     }
 
-    pub(super) fn reload_channels(&mut self, server_id: &str) -> Command {
+    pub(crate) fn reload_channels(&mut self, server_id: &str) -> Command {
         let query = NEXT_ACCESS_QUERY.fetch_add(1, Ordering::Relaxed);
         self.access
             .channel_queries
@@ -91,10 +116,35 @@ impl AppState {
         }
     }
 
+    /// Lists that did not come are asked for again, less and less often. Without them a server stays
+    /// empty although the connection is fine.
+    pub(crate) fn lists_due(&mut self, now: i64) -> Vec<Command> {
+        let failed = self.access.failed.iter();
+        let due = failed.filter(|(_, (times, again))| *times < TRIES && *again <= now);
+        let due: Vec<_> = due.map(|(server, _)| server.clone()).collect();
+        let mut commands = vec![];
+        for server in due {
+            match server {
+                None if self.access.membership_query.is_none() => {
+                    commands.push(self.reload_servers());
+                }
+                Some(id) if !self.servers.iter().any(|s| s.id == id) => {
+                    self.access.failed.remove(&Some(id));
+                }
+                Some(id) if !self.access.channel_queries.contains_key(&id) => {
+                    commands.push(self.reload_channels(&id));
+                }
+                _ => {}
+            }
+        }
+        commands
+    }
+
     pub(super) fn quarantine_channel_access(&mut self) {
         self.servers_loaded = false;
         self.access.membership_query = None;
         self.access.channel_queries.clear();
+        self.access.failed.clear();
         self.access
             .stale
             .extend(self.servers.iter().map(|server| server.id.clone()));
@@ -113,10 +163,14 @@ impl AppState {
         let servers = match result {
             Ok(servers) => servers,
             Err(error) => {
+                self.access.list_failed(None);
                 self.last_error = Some(error);
                 return vec![];
             }
         };
+        self.access.failed.remove(&None);
+        let pictures = servers.iter().filter_map(|server| server.icon_url.clone());
+        self.pictures.extend(pictures);
         let mut commands = self.install_servers(servers);
         if self.inbox.selected.is_none() {
             commands.extend(self.select_default_server());
@@ -172,7 +226,7 @@ impl AppState {
         &mut self,
         query: u64,
         server_id: &str,
-        result: Result<Vec<Channel>, String>,
+        result: Result<ChannelList, String>,
     ) -> Vec<Command> {
         if self.access.channel_queries.get(server_id) != Some(&query) {
             return vec![];
@@ -181,15 +235,17 @@ impl AppState {
         if !self.servers.iter().any(|server| server.id == server_id) {
             return vec![];
         }
-        let channels = match result {
-            Ok(channels) => channels,
+        let list = match result {
+            Ok(list) => list,
             Err(error) => {
+                self.access.list_failed(Some(server_id));
                 self.last_error = Some(error);
                 return vec![];
             }
         };
+        self.access.failed.remove(&Some(server_id.to_owned()));
         let was_stale = !self.access.listing_is_current(server_id);
-        let mut commands = self.install_channels(server_id, channels);
+        let mut commands = self.install_channels(server_id, list);
         if self.selected_server.as_deref() != Some(server_id)
             || self.inbox.selected.is_some()
             || self.pending_deep_link.is_some()
@@ -214,11 +270,12 @@ impl AppState {
         commands
     }
 
-    pub(super) fn install_channels(
-        &mut self,
-        server_id: &str,
-        mut channels: Vec<Channel>,
-    ) -> Vec<Command> {
+    pub(super) fn install_channels(&mut self, server_id: &str, list: ChannelList) -> Vec<Command> {
+        let ChannelList {
+            mut channels,
+            categories,
+        } = list;
+        self.categories.insert(server_id.to_owned(), categories);
         channels.retain(|channel| {
             channel
                 .server_id
@@ -248,6 +305,7 @@ impl AppState {
     }
 
     pub(super) fn on_access_change(&mut self, change: AccessChange) -> Vec<Command> {
+        let touches_permissions = change.touches_permissions();
         let (server_id, revoked_channel) = match change {
             AccessChange::MembershipRevoked { server_id } => {
                 self.draw = None; // drop canvas on membership revocation
@@ -264,9 +322,17 @@ impl AppState {
                 server_id,
                 channel_id,
             } => (server_id, Some(channel_id)),
-            AccessChange::ChannelsChanged { server_id } => (server_id, None),
+            AccessChange::ChannelsChanged { server_id }
+            | AccessChange::PermissionsChanged { server_id } => (server_id, None),
+            AccessChange::ServerChanged => {
+                return match self.can_refresh_access() {
+                    true => vec![self.reload_servers()],
+                    false => vec![],
+                };
+            }
         };
         self.clear_search_on_access_change(&server_id);
+        let rules = touches_permissions && self.selected_server.as_ref() == Some(&server_id);
         if !self.servers.iter().any(|server| server.id == server_id) {
             return vec![];
         }
@@ -288,6 +354,9 @@ impl AppState {
         self.access.stale.insert(server_id.clone());
         if self.can_refresh_access() {
             commands.push(self.reload_channels(&server_id));
+            if rules {
+                commands.extend(self.rules_changed());
+            }
         }
         commands
     }
@@ -320,6 +389,7 @@ impl AppState {
         self.servers.retain(|server| server.id != server_id);
         self.access.stale.remove(server_id);
         self.access.channel_queries.remove(server_id);
+        self.categories.remove(server_id);
         let channels = self.channels.remove(server_id).unwrap_or_default();
         let mut commands: Vec<_> = channels
             .iter()
@@ -360,5 +430,58 @@ impl AppState {
             });
         }
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn server(id: &str) -> Server {
+        serde_json::from_value(serde_json::json!({ "_id": id, "name": id })).unwrap()
+    }
+
+    #[test]
+    fn a_list_that_did_not_come_is_asked_for_again_but_not_for_ever() {
+        let mut s = AppState::default();
+        let Command::LoadServers { query } = s.reload_servers() else {
+            panic!()
+        };
+        s.finish_servers(query, Err("broken".into()));
+        let start = chrono::Utc::now().timestamp_millis();
+        assert_eq!(s.lists_due(start), []);
+        let again = s.lists_due(start + 2_500);
+        let [Command::LoadServers { query }] = again[..] else {
+            panic!("{again:?}")
+        };
+        assert_eq!(s.lists_due(start + 2_500), [], "an answer is waited for");
+        s.finish_servers(query, Ok(vec![server("s1")]));
+        assert_eq!(s.lists_due(start + 90_000), []);
+
+        let mut commands = vec![s.reload_channels("s1")];
+        for attempt in 1..=TRIES {
+            let [Command::LoadChannels { query, .. }] = commands[..] else {
+                panic!("{attempt}: {commands:?}")
+            };
+            s.finish_channels(query, "s1", Err("broken".into()));
+            let wait = 2_000 << (attempt - 1);
+            assert_eq!(s.lists_due(start + wait - 100), [], "{attempt}");
+            commands = s.lists_due(start + wait + 5_000);
+        }
+        assert_eq!(commands, []);
+
+        // One that comes ends it, and so does a server that is gone.
+        let Command::LoadChannels { query, .. } = s.reload_channels("s1") else {
+            panic!()
+        };
+        let list = ChannelList {
+            channels: vec![],
+            categories: vec![],
+        };
+        s.finish_channels(query, "s1", Ok(list));
+        assert!(s.access.failed.is_empty());
+        s.access.list_failed(Some("gone"));
+        assert_eq!(s.lists_due(start + 90_000), []);
+        assert!(s.access.failed.is_empty());
     }
 }

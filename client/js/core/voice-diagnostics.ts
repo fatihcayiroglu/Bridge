@@ -30,7 +30,8 @@ export interface VoiceDiagnosticsSnapshot {
   rtcAvailable: boolean;
   mediaApiAvailable: boolean;
   microphonePermission: MicPermissionState;
-  microphoneDetected: boolean;
+  /** null: the browser did not say which devices there are. */
+  microphoneDetected: boolean | null;
   microphoneTrackLive: boolean;
   outputDetected: boolean | null;
   inputDeviceLabel?: string;
@@ -155,11 +156,13 @@ export async function collectVoiceDiagnostics(
 
   let inputs: MediaDeviceInfo[] = [];
   let outputs: MediaDeviceInfo[] = [];
+  let listed = false;
   if (mediaApiAvailable) {
     try {
       const devices = await navigator.mediaDevices.enumerateDevices();
       inputs = devices.filter(device => device.kind === 'audioinput');
       outputs = devices.filter(device => device.kind === 'audiooutput');
+      listed = true;
     } catch {
       // Enumeration may be blocked by browser policy. Unknown is not missing.
     }
@@ -169,8 +172,8 @@ export async function collectVoiceDiagnostics(
     ? inputs.find(device => device.deviceId === rtc.selectedMicId) : inputs.find(device => device.deviceId === 'default') ?? inputs[0];
   const selectedOutput = rtc?.selectedSpeakerId
     ? outputs.find(device => device.deviceId === rtc.selectedSpeakerId) : outputs.find(device => device.deviceId === 'default') ?? outputs[0];
-  const selectedInputUnavailable = Boolean(rtc?.selectedMicId && !selectedInput);
-  const selectedOutputUnavailable = Boolean(rtc?.selectedSpeakerId && !selectedOutput);
+  const selectedInputUnavailable = Boolean(listed && rtc?.selectedMicId && !selectedInput);
+  const selectedOutputUnavailable = Boolean(listed && rtc?.selectedSpeakerId && !selectedOutput);
 
   const callStream = rtc?.getLocalStream?.() ?? rtc?.localStream ?? null;
   const callTrackLive = callStream?.getAudioTracks?.().some(t => t.readyState === 'live') ?? false;
@@ -211,11 +214,11 @@ export async function collectVoiceDiagnostics(
     rtcAvailable: Boolean(rtc),
     mediaApiAvailable,
     microphonePermission: permission,
-    microphoneDetected: permission !== 'denied' && inputs.length > 0,
+    microphoneDetected: permission === 'denied' ? false : listed ? inputs.length > 0 : null,
     microphoneTrackLive,
     // Some browsers intentionally do not expose audio outputs. In that case
     // report unknown (null), not the false claim "no output device".
-    outputDetected: canEnumerateOutput ? outputs.length > 0 : null,
+    outputDetected: canEnumerateOutput && listed ? outputs.length > 0 : null,
     ...(safeLabel(selectedInput, t('voice_default_microphone')) ? { inputDeviceLabel: safeLabel(selectedInput, t('voice_default_microphone')) } : {}),
     ...(safeLabel(selectedOutput, t('voice_default_output')) ? { outputDeviceLabel: safeLabel(selectedOutput, t('voice_default_output')) } : {}),
     selectedInputUnavailable,

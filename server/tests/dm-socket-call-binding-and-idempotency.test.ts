@@ -50,7 +50,7 @@ const callStore = {
   withLock: jest.fn(async <T>(_id: string, fn: () => Promise<T>) => fn()),
 };
 
-jest.mock('../db/repositories', () => ({ Dms: dms, GroupDms: groupDms, Users: users }));
+jest.mock('../db/repositories', () => ({ Dms: dms, E2ee: { findState: async () => null }, GroupDms: groupDms, Users: users }));
 jest.mock('../lib/dmAccessPolicy', () => dmAccess);
 jest.mock('../lib/redisAdapter', () => ({
   cache: { slidingWindowCount: (...args: unknown[]) => slidingWindowCount(...args) },

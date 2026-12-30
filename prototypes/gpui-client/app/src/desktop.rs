@@ -10,7 +10,9 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
+use crate::i18n::Msg;
 use bridge_shell::shortcuts::Platform;
 use bridge_shell::tray::{self, CloseAction, MenuId, TrayEvent};
 use bridge_shell::window_state::{self, Display, Placement, Rect, WindowState};
@@ -45,6 +47,9 @@ pub fn shell_displays(app: &App) -> Vec<Display> {
         })
         .collect()
 }
+
+/// How long a placement that could not be written waits.
+const ASK_AGAIN: Duration = Duration::from_secs(30);
 
 fn round_i32(value: f32) -> i32 {
     // Saturating cast: absurd display/window coordinates must not wrap.
@@ -91,6 +96,17 @@ pub fn display_for(app: &App, placement: &Placement) -> Option<gpui::DisplayId> 
         .iter()
         .find(|display| display_id(display.as_ref()) == target)
         .map(|display| display.id())
+}
+
+#[cfg(any(windows, unix))]
+fn labels() -> tray::Labels {
+    let t = |msg| crate::i18n::t(msg).to_string();
+    tray::Labels {
+        open: t(Msg::TrayOpen),
+        quit: t(Msg::TrayQuit),
+        unread_tooltip: t(Msg::TrayUnread),
+        ..tray::Labels::english()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -162,7 +178,7 @@ impl DesktopTray {
 
     fn start_backend() -> Option<TrayBackend> {
         #[cfg(any(windows, unix))]
-        let model = tray::TrayModel::lifecycle(tray::Labels::english(), Platform::current());
+        let model = tray::TrayModel::lifecycle(labels(), Platform::current());
         #[cfg(any(windows, unix))]
         let icon = tray::Rgba::bridge_icon();
         #[cfg(any(windows, target_os = "macos"))]
@@ -291,6 +307,8 @@ pub struct Desktop {
     /// Last values written by [`Desktop::record_window`], so the periodic save only touches the
     /// disk when the window actually moved, resized or changed state.
     last: Option<(String, Rect, bool)>,
+    /// When it could not be written.
+    refused: Option<Instant>,
 }
 
 impl Desktop {
@@ -302,6 +320,7 @@ impl Desktop {
                 path: None,
                 state: WindowState::default(),
                 last: None,
+                refused: None,
             },
         }
     }
@@ -313,6 +332,7 @@ impl Desktop {
             path: Some(path),
             state,
             last: None,
+            refused: None,
         }
     }
 
@@ -365,11 +385,15 @@ impl Desktop {
             .or_else(|| self.state.last_display.clone())
             .unwrap_or_else(|| "primary".to_owned());
         let signature = (display.clone(), rect, maximized);
-        if self.last.as_ref() == Some(&signature) {
+        // A disk that is full is not asked again at every tick.
+        let wait = self.refused.is_some_and(|at| at.elapsed() < ASK_AGAIN);
+        if wait || self.last.as_ref() == Some(&signature) {
             return Ok(());
         }
         let normal_bounds = has_normal_bounds.then_some(rect);
-        self.record(&display, normal_bounds, maximized)?;
+        let saved = self.record(&display, normal_bounds, maximized);
+        self.refused = saved.is_err().then(Instant::now);
+        saved?;
         self.last = Some(signature);
         Ok(())
     }

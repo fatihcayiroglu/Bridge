@@ -134,7 +134,8 @@ describe('ChannelRepository behavior coverage', () => {
         if (/INSERT INTO channels/.test(sql)) {
           expect(params?.[6]).toBe(3);
           expect(params?.[7]).toBe(3);
-          expect(params).toHaveLength(13);
+          expect(params).toHaveLength(14);
+          expect(params?.[13]).toBeNull();
           expect(JSON.parse(String(params?.[11]))).toEqual([{ name: 'Tag' }]);
           return { rows: [inserted] };
         }

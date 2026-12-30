@@ -755,9 +755,7 @@ test.describe('makine ön kontrolü — bas-konuş üretim yolu', () => {
       const page = await openApp(ctx, tokens.media1);
       await page.locator('#btn-settings').first().click({ timeout: 15_000 });
 
-      const devicesTab = page.locator('[data-tab="devices"], [role="tab"]')
-        .filter({ hasText: /Cihaz|Device|Ses|Voice/i }).first();
-      if (await devicesTab.count()) await devicesTab.click({ timeout: 10_000 });
+      await page.locator('#tab-devices').click({ timeout: 10_000 });
 
       // 1) Kontrol GERCEKTEN var mi?
       const ptt = page.locator('.ptt').first();

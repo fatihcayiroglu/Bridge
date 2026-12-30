@@ -5,7 +5,8 @@ const mockRoles = {
   findByIdAndServer: jest.fn(),
   findWhere: jest.fn(),
 };
-const mockChannels = { findOverridesByChannel: jest.fn() };
+const mockChannels = { findOverridesByChannel: jest.fn(), findById: jest.fn(async () => null) };
+const mockUsers = { findById: jest.fn(async () => null) };
 const mockChannelPermissions = { findByChannel: jest.fn() };
 const mockAuth = { insertAuditLog: jest.fn() };
 
@@ -16,6 +17,7 @@ jest.mock('../db/repositories', () => ({
   Channels: mockChannels,
   ChannelPermissions: mockChannelPermissions,
   Auth: mockAuth,
+  Users: mockUsers,
 }));
 
 import {

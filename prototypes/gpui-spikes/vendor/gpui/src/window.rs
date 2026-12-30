@@ -118,6 +118,7 @@ impl WindowInvalidator {
         inner.dirty_views.insert(entity);
         if inner.draw_phase == DrawPhase::None {
             inner.dirty = true;
+            crate::awake::want();
             cx.push_effect(Effect::Notify { emitter: entity });
             true
         } else {
@@ -130,6 +131,9 @@ impl WindowInvalidator {
     }
 
     pub fn set_dirty(&self, dirty: bool) {
+        if dirty {
+            crate::awake::want();
+        }
         self.inner.borrow_mut().dirty = dirty
     }
 
@@ -976,6 +980,7 @@ impl Window {
 
         #[cfg(feature = "accesskit")]
         let accessibility = crate::accessibility::WindowAccessibility::new(&*platform_window);
+        platform_window.show_first();
 
         let tab_bar_visible = platform_window.tab_bar_visible();
         SystemWindowTabController::init_visible(cx, tab_bar_visible);
@@ -1028,7 +1033,19 @@ impl Window {
             let needs_present = needs_present.clone();
             let next_frame_callbacks = next_frame_callbacks.clone();
             let last_input_timestamp = last_input_timestamp.clone();
+            let mut last_frame: Option<Instant> = None;
             move |request_frame_options| {
+                let must = request_frame_options.require_presentation
+                    || request_frame_options.force_render;
+                if !must && last_frame.is_some_and(|at| crate::pace::too_soon(at.elapsed())) {
+                    if invalidator.is_dirty() {
+                        crate::awake::want();
+                    }
+                    handle
+                        .update(&mut cx, |_, window, _| window.complete_frame())
+                        .log_err();
+                    return;
+                }
                 let next_frame_callbacks = next_frame_callbacks.take();
                 if !next_frame_callbacks.is_empty() {
                     handle
@@ -1044,10 +1061,15 @@ impl Window {
                 // last input to prevent the display from underclocking the refresh rate.
                 let needs_present = request_frame_options.require_presentation
                     || needs_present.get()
-                    || (active.get()
+                    || (crate::pace::holds()
+                        && active.get()
                         && last_input_timestamp.get().elapsed() < Duration::from_secs(1));
 
+                if invalidator.is_dirty() || needs_present || request_frame_options.force_render {
+                    last_frame = Some(Instant::now());
+                }
                 if invalidator.is_dirty() || request_frame_options.force_render {
+                    let measured = Instant::now();
                     measure("frame duration", || {
                         handle
                             .update(&mut cx, |_, window, cx| {
@@ -1061,11 +1083,13 @@ impl Window {
                             })
                             .log_err();
                     });
+                    crate::pulse::presented(Some(measured.elapsed()));
                     crate::frame_stats::finish(true);
                 } else if needs_present {
                     handle
                         .update(&mut cx, |_, window, _| window.present())
                         .log_err();
+                    crate::pulse::presented(None);
                     crate::frame_stats::finish(false);
                 }
 
@@ -1659,6 +1683,7 @@ impl Window {
 
     /// Schedule the given closure to be run directly after the current frame is rendered.
     pub fn on_next_frame(&self, callback: impl FnOnce(&mut Window, &mut App) + 'static) {
+        crate::awake::want();
         RefCell::borrow_mut(&self.next_frame_callbacks).push(Box::new(callback));
     }
 
@@ -1996,6 +2021,7 @@ impl Window {
         self.reset_cursor_style(cx);
         self.refreshing = false;
         self.invalidator.set_phase(DrawPhase::None);
+        crate::awake::want();
         self.needs_present.set(true);
 
         ArenaClearNeeded
@@ -2025,7 +2051,7 @@ impl Window {
     }
 
     #[profiling::function]
-    fn present(&self) {
+    pub(crate) fn present(&self) {
         let render_start = std::time::Instant::now();
         self.platform_window.draw(&self.rendered_frame.scene);
         let render = render_start.elapsed();
@@ -3603,6 +3629,7 @@ impl Window {
     /// Dispatch a mouse or keyboard event on the window.
     #[profiling::function]
     pub fn dispatch_event(&mut self, event: PlatformInput, cx: &mut App) -> DispatchEventResult {
+        crate::awake::want();
         self.last_input_timestamp.set(Instant::now());
         // Handlers may set this to false by calling `stop_propagation`.
         cx.propagate_event = true;
@@ -4415,6 +4442,12 @@ impl Window {
     /// Currently returns None on Mac and Windows.
     pub fn gpu_specs(&self) -> Option<GpuSpecs> {
         self.platform_window.gpu_specs()
+    }
+
+    /// Bridge fork: memory of the graphics card that this process holds, in bytes, where the
+    /// graphics interface of the system tells it.
+    pub fn graphics_memory(&self) -> Option<u64> {
+        self.platform_window.graphics_memory()
     }
 
     /// Perform titlebar double-click action.

@@ -67,6 +67,30 @@ describe('MemberListPanel — canonical production owner', () => {
     await waitFor(() => expect(registry.getCurrentServerMembers()).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'alice', status: 'idle' }), expect.objectContaining({ id: 'bob', status: 'offline' })])));
   });
 
+  it('shows status words and what a member is open to, and follows them live (D10-22-15)', async () => {
+    const callbacks = new Map<string, (data: unknown) => void>();
+    registry.socket = { on: vi.fn((name: string, fn: (data: unknown) => void) => { callbacks.set(name, fn); }), off: vi.fn() } as unknown as (...args: unknown[]) => unknown;
+    apiFetch.mockResolvedValue(response([
+      { id: 'alice', displayName: 'Alice', status: 'online', statusEmoji: '🎮', statusText: 'ranked', intent: 'play' },
+      { id: 'bob', displayName: 'Bob', status: 'offline', statusText: 'away', intent: 'chat' },
+    ]));
+    const view = render(MemberListPanel);
+    document.dispatchEvent(new CustomEvent('bridge:load-members', { detail: { serverId: 'words-server' } }));
+    await view.findByText('🎮 ranked');
+    expect(view.getByText('Looking for a game')).toBeTruthy();
+    // Someone offline shows neither.
+    expect(view.queryByText('away')).toBeNull();
+    expect(view.queryByText('Open to chat')).toBeNull();
+
+    const status = callbacks.get('user:status')!;
+    status({ userId: 'alice', status: 'online', statusText: '', statusEmoji: '', intent: 'help' });
+    await view.findByText('Happy to help');
+    expect(view.queryByText('🎮 ranked')).toBeNull();
+    // A payload without the words leaves them as they were.
+    status({ userId: 'alice', status: 'idle' });
+    await waitFor(() => expect(registry.getCurrentServerMembers()).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'alice', status: 'idle', intent: 'help' })])));
+  });
+
   it('moves the presence subscription to the replacement socket once and releases it on unmount', async () => {
     const first = { on: vi.fn(), off: vi.fn() }; const second = { on: vi.fn(), off: vi.fn() };
     registry.socket = first as unknown as (...args: unknown[]) => unknown;
@@ -125,6 +149,37 @@ describe('MemberListPanel — canonical production owner', () => {
     await view.findByText('Current account member');
     expect(view.queryByText('Old account private member')).not.toBeInTheDocument();
     expect(apiFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks again when a page load starts its session after the first request, and not after a logout', async () => {
+    apiFetch.mockResolvedValue(response([{ id: 'm', displayName: 'Maya Kim' }]));
+    const view = render(MemberListPanel);
+    const say = (name: string, detail?: object): void => { document.dispatchEvent(new CustomEvent(name, { detail })); };
+    say('bridge:load-members', { serverId: 'server-1' });
+    // startApp: the transition first, then the success.
+    say('bridge:auth-transition'); say('bridge:auth-success');
+    await view.findByText('Maya Kim');
+    expect(apiFetch).toHaveBeenCalledTimes(2);
+    say('bridge:auth-transition'); say('bridge:auth-logout'); say('bridge:auth-transition'); say('bridge:auth-success');
+    await waitFor(() => expect(view.queryByText('Maya Kim')).not.toBeInTheDocument());
+    expect(apiFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks who is there once the connection stands, and keeps the list when that fails', async () => {
+    apiFetch.mockResolvedValueOnce(response([{ id: 'm', displayName: 'Maya Kim', status: 'offline' }]))
+      .mockResolvedValueOnce(response([{ id: 'm', displayName: 'Maya Kim', status: 'online' }]))
+      .mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({}) });
+    const view = render(MemberListPanel);
+    document.dispatchEvent(new CustomEvent('bridge:socket-ready')); // nothing chosen yet: nothing to ask
+    expect(apiFetch).not.toHaveBeenCalled();
+    document.dispatchEvent(new CustomEvent('bridge:load-members', { detail: { serverId: 'server-1' } }));
+    await view.findByText('Offline — 1');
+    document.dispatchEvent(new CustomEvent('bridge:socket-ready'));
+    await view.findByText('Online — 1');
+    document.dispatchEvent(new CustomEvent('bridge:socket-reconnected'));
+    await waitFor(() => expect(apiFetch).toHaveBeenCalledTimes(3));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(view.getByText('Online — 1')).toBeInTheDocument();
   });
 
   it('loads the selected server and renders dense online/offline groups', async () => {
@@ -375,5 +430,29 @@ describe('MemberListPanel — canonical production owner', () => {
 
     panel.remove();
     await expect(Promise.resolve(registry.toggleMemberList())).resolves.toBeUndefined();
+  });
+
+  it('directive 11: members can be searched, a group folds away, and a large list is drawn in pages', async () => {
+    const many = Array.from({ length: 160 }, (_, i) => ({ id: `u${i}`, displayName: `Person ${i}`, status: 'offline' }));
+    apiFetch.mockResolvedValue(response([{ id: 'alice', displayName: 'Alice', username: 'ally', status: 'online' }, ...many]));
+    const view = render(MemberListPanel);
+    document.dispatchEvent(new CustomEvent('bridge:load-members', { detail: { serverId: 'big-server' } }));
+    await view.findByText('Alice');
+    // 150 offline rows at first, then the rest on request.
+    expect(view.container.querySelectorAll('.member-row-offline')).toHaveLength(150);
+    await fireEvent.click(view.getByText('Show 10 more members'));
+    expect(view.container.querySelectorAll('.member-row-offline')).toHaveLength(160);
+    // Folding a group hides its rows; its header says so.
+    const offlineHeader = view.getByRole('button', { name: /Offline — 160/ });
+    await fireEvent.click(offlineHeader);
+    expect(offlineHeader.getAttribute('aria-expanded')).toBe('false');
+    expect(view.container.querySelectorAll('.member-row-offline')).toHaveLength(0);
+    // Search matches the user name too, and says when nothing matches.
+    const search = view.getByLabelText('Search members') as HTMLInputElement;
+    await fireEvent.input(search, { target: { value: 'ALLY' } });
+    expect(view.queryByText('Alice')).not.toBeNull();
+    expect(view.queryByRole('button', { name: /Offline/ })).toBeNull();
+    await fireEvent.input(search, { target: { value: 'nobody here' } });
+    expect(view.getByText('No member matches this search.')).toBeTruthy();
   });
 });

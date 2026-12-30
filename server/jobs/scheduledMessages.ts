@@ -86,6 +86,17 @@ async function verifyDispatchAuthority(scheduled: {
   };
 }
 
+/** Nothing is posted. The author is told: the message would just be missing otherwise. */
+async function giveUp(
+  scheduled: { _id: string; userId: string; serverId: string; channelId: string },
+  claimOwner: string, reason: string, at: number,
+): Promise<void> {
+  if (!await ScheduledMessages.markFailed(scheduled._id, claimOwner, reason, at)) return;
+  _io?.to(`user:${scheduled.userId}`).emit('scheduled:failed', {
+    id: scheduled._id, serverId: scheduled.serverId, channelId: scheduled.channelId,
+  });
+}
+
 async function dispatchDue(): Promise<void> {
   const claimOwner = `scheduled:${process.pid}:${uuidv4()}`;
   try {
@@ -95,7 +106,7 @@ async function dispatchDue(): Promise<void> {
       try {
         const authority = await verifyDispatchAuthority(scheduled);
         if (!authority.ok) {
-          await ScheduledMessages.markFailed(scheduled._id, claimOwner, authority.reason, now);
+          await giveUp(scheduled, claimOwner, authority.reason, now);
           logger.warn(
             { event: 'scheduled_msg_authority_revoked', id: scheduled._id, reason: authority.reason },
             'Scheduled message was not dispatched because current authorization no longer permits it',
@@ -110,7 +121,7 @@ async function dispatchDue(): Promise<void> {
         if (!previousMessage) {
           const user = await Users.findById(scheduled.userId);
           if (!user) {
-            await ScheduledMessages.markFailed(scheduled._id, claimOwner, 'user_not_found', now);
+            await giveUp(scheduled, claimOwner, 'user_not_found', now);
             continue;
           }
 
@@ -128,7 +139,7 @@ async function dispatchDue(): Promise<void> {
           }, _io);
           if (refusal) {
             const reason = refusal.kind === 'spam' ? refusal.reason : refusal.code.toLowerCase();
-            await ScheduledMessages.markFailed(scheduled._id, claimOwner, reason, now);
+            await giveUp(scheduled, claimOwner, reason, now);
             logger.warn(
               { event: 'scheduled_msg_content_refused', id: scheduled._id, reason },
               'Scheduled message was not posted because its content was refused',
@@ -160,7 +171,7 @@ async function dispatchDue(): Promise<void> {
         // burn the remaining retry budget or re-claim this scheduled post.
         if (isChannelWriteDenied(msgErr)) {
           try {
-            await ScheduledMessages.markFailed(scheduled._id, claimOwner, 'channel_unavailable', Date.now());
+            await giveUp(scheduled, claimOwner, 'channel_unavailable', Date.now());
           } catch (markErr) {
             // A failed terminal-state write must not poison the rest of this
             // batch. The lease can only be recovered when persistence returns.
@@ -181,9 +192,7 @@ async function dispatchDue(): Promise<void> {
 
         if (attempts >= MAX_DISPATCH_ATTEMPTS) {
           try {
-            await ScheduledMessages.markFailed(
-              scheduled._id, claimOwner, `dispatch_retry_exhausted:${reason}`, Date.now(),
-            );
+            await giveUp(scheduled, claimOwner, `dispatch_retry_exhausted:${reason}`, Date.now());
           } catch (markErr) {
             // A persistence outage for one poisoned schedule must not abort the
             // rest of this claimed batch. Its lease will expire and recovery

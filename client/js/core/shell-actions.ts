@@ -77,11 +77,14 @@ function openHeaderMore(trigger: HTMLElement): void {
   const sources = [...bar.querySelectorAll<HTMLButtonElement>(':scope > button')].filter((b) =>
     b !== trigger && b.id !== 'btn-search' && !b.hidden && !b.disabled && b.getAttribute('aria-hidden') !== 'true');
   if (!sources.length) return;
+  // Only what the window had no room for: buttons still in the bar are not listed twice.
+  const offBar = sources.filter((b) => getComputedStyle(b).display === 'none');
+  const listed = offBar.length ? offBar : sources;
   const menu = document.createElement('div');
   menu.className = 'header-more-menu';
   menu.setAttribute('role', 'menu');
   menu.setAttribute('aria-label', trigger.getAttribute('aria-label') ?? '');
-  for (const source of sources) {
+  for (const source of listed) {
     const item = document.createElement('button');
     item.type = 'button';
     item.setAttribute('role', 'menuitem');

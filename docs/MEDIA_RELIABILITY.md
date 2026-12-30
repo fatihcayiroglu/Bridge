@@ -488,9 +488,72 @@ MEDIA-07 the same content was only ever sent as 320x240 at ~30 fps. Real
 camera content compresses far better; camera frame rate on real devices is
 part of the device validation below.
 
+**2026-12-24: cause found and a fix shipped (mediasoup 3.34.0). MEDIA-11 stays
+open until the hosted gates pass with it.** The worker's estimate may grow to at
+most 1.5 times the bitrate the receiver acknowledged. A sending browser can send
+more to prove more; an SFU forwards whole layers or nothing. With audio alone
+(about 80 kbit/s) the estimate stops near 120 kbit/s, below the lowest video
+layer, so nothing more is sent and the estimate cannot grow. The same happens one
+layer higher. `estimateRelease.ts` watches the samples of each receive transport
+and, while a consumer waits for a layer, the estimate stands still and the link
+is clean, lifts the lower limit of the outgoing bitrate for a moment
+(`setMinOutgoingBitrate`); the worker probes from there. A lift that made the link
+worse moves the next one further away. `SFU_ESTIMATE_RELEASE=off` turns it off.
+
+Local lab (WSL, one machine), `impair` scenario, three runs each, alternating off
+and on. IMP-04: **off 2 of 3, on 3 of 3**. No threshold was changed. A→B, median
+and range of the three runs:
+
+| Profile | video off, kbit/s | video on, kbit/s | concealed off, % | concealed on, % |
+|---|---|---|---|---|
+| jitter-severe | 137 (127–184) | 338 (290–526) | 0 | 0 |
+| loss-1 % | 573 (97–616) | 609 (608–641) | 1.0 | 0.5 |
+| loss-5 % | 624 (163–630) | 638 (632–709) | 4.3 | 5.3 |
+| bw-comfortable-2000k | 156 (126–158) | 568 (280–642) | 0 | 0 |
+| bw-constrained-500k | 147 (143–151) | 156 (122–173) | 0.1 | 0 (0–4.3) |
+| bw-severe-150k | 0 (0–2.9) | 0 | 0 (0–1.1) | 0 |
+| bw-extreme-64k | 0 | 0 | 27.1 (23–31.3) | 31.4 (24.4–33.3) |
+
+The audio cost of the earlier prototypes on the 150 kbit/s link did not appear.
+Two single values were worse with the fix (B→A concealment 14.3 % in one
+jitter-severe run, A→B 4.3 % in one 500 kbit/s run); three runs are too few to
+call them noise or to rule out a cost.
+
+Hosted lab, four runs of the `media11` scenario: every one of 20 cycles met both
+gates (A→B 3.0–11.2 s, B→A 3.0–8.1 s; limit 15 s). Before: 2 and 6 of 10. Table
+and run numbers: `docs/MEDIASOUP_334_ADOPTION.md`. The full matrix with the fix
+(51445636508) had 77 PASS and no FAIL. Closing MEDIA-11 is the owner's decision.
+
+**What the release costs the sound (hosted lab, 2026-12-24).** Scenario
+`audio-cost`, both people's links narrowed while video is on. A first series of
+eight runs showed a cost: at 500 kbit/s 3.2 % of the sound was concealed with the
+release and 0.3 % without. `73e1d3fb` changed how it steps after a lift that
+filled the queue. With that change, four runs with the release (51598572995,
+51598583206, 51598592660, 51598602497) and four without (51604229431, 51604235025,
+51604240491, 51604247051). Sound concealed, median of four; *chance* is how often
+a random split of the eight runs differs as much (0.029 is the least possible):
+
+| Link | Direction | with release, % | without, % | chance |
+|---|---|---|---|---|
+| 500 kbit/s | A→B | 0.61 | 0.48 | 0.51 |
+| 500 kbit/s | B→A | 0.14 | 0.14 | 0.91 |
+| 300 kbit/s | A→B | 1.25 | 1.73 | 0.06 |
+| 300 kbit/s | B→A | 0.24 | 0.25 | 0.83 |
+| **150 kbit/s** | A→B | **3.3** | 1.3 | 0.11 |
+| **150 kbit/s** | B→A | **6.7** | 5.5 | 0.03 |
+| after 64 kbit/s, link free again | A→B | 0.11 | 0.08 | 0.46 |
+| after 64 kbit/s, link free again | B→A | 0.11 | 0.10 | 1.0 |
+
+At 300 kbit/s and above no cost was found. **At 150 kbit/s a cost remains.** Most
+of what is lost falls in the first ten seconds after the link narrows, with the
+release and without it. After those ten seconds A→B lost 0.8 % with the release and nothing without,
+B→A 4.3 % and 3.6 %. Four runs a side can miss a small difference. The two series
+ran one after the other, not in turns.
+
 ## What is not proven
 
-- **Video recovery after heavy downlink congestion (MEDIA-11, open):** after a
+- **Video recovery after heavy downlink congestion (MEDIA-11; gates met on the
+  hosted lab on 2026-12-24, waiting for the owner):** without the fix, after a
   squeeze that drives the SFU's estimate towards a receiver to its floor, that
   receiver's video can stay off for good (audio is unaffected); see *Evidence*
   for the root cause, the unmerged prototypes and their measured audio cost.
@@ -498,7 +561,9 @@ part of the device validation below.
   build** (0 of 16). How often real bufferbloat or a cellular link reaches
   that floor is not measured. **2026-12-22, mediasoup 3.34.0 (adopted):** on
   the hosted media lab, A→B video resumed within 15 s in 2 of 10 cycles
-  (3.26.0 on the same lab code: 0 of 4). MEDIA-11 remains open; see
+  (3.26.0 on the same lab code: 0 of 4). With the fix 20 of 20, and 20 of 20
+  again after the change for the sound. The sound still pays on a link of
+  150 kbit/s (table above). Real networks are not measured; see
   `docs/MEDIASOUP_334_ADOPTION.md`.
 
 - **Human perceptual quality** (echo, noise suppression, loudness, lip sync):

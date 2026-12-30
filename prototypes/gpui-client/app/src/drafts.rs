@@ -18,15 +18,34 @@ use bridge_core::{
     device::LocalDevice,
     drafts::{ConversationKind, DraftIdentity, EncryptedDraftRepository, LocalDraftSnapshot},
     outbox::OutboxEntry,
+    record::Namespace,
     store::{
         EncryptedLocalStore, KeyProvider, MemoryErasureRegistry, MemoryKeyProvider,
         MemoryRecordBackend,
     },
 };
+use serde_json::json;
+
+/// The database, in the directory of this computer's data.
+pub const FILE: &str = "drafts.sqlite";
 
 pub struct Drafts {
     store: Arc<EncryptedLocalStore>,
     user_id: String,
+}
+
+/// `PageDraft` of the web client's `local-first/page-drafts.ts`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeptPage {
+    /// The page it changes; none: a new one.
+    pub id: Option<String>,
+    pub title: String,
+    pub body: String,
+    /// The version it was made from.
+    pub version: u32,
+    /// Title and text when the writing began, with a line break between them.
+    pub was: String,
+    pub server_id: String,
 }
 
 /// Opens the draft store for a signed-in account (`None`: no drafts for this session).
@@ -87,7 +106,10 @@ impl Drafts {
             let opened = std::fs::create_dir_all(&dir)
                 .map_err(|e| e.kind().to_string())
                 .and_then(|()| {
-                    Self::durable(user_id, &dir.join("drafts.sqlite"))
+                    let keys = Arc::new(bridge_core::keystore::os::os_key_provider());
+                    // Without the key store nothing could be written: better known now.
+                    keys.get_existing(user_id)
+                        .and_then(|_| Self::durable_with(user_id, &dir.join(FILE), keys))
                         .map_err(|e| format!("{:?}", e.kind()))
                 });
             match opened {
@@ -100,6 +122,14 @@ impl Drafts {
                 }
             }
         })
+    }
+
+    /// Whether the key store of this computer lets Bridge use the key of `user`. It may answer in
+    /// general and still refuse this one: a keychain asks for each entry.
+    #[cfg(any(target_os = "linux", target_os = "macos", windows))]
+    pub fn keys_answer(user: &str) -> bool {
+        let keys = bridge_core::keystore::os::os_key_provider();
+        keys.get_existing(user).is_ok()
     }
 
     pub fn in_memory_opener() -> DraftOpener {
@@ -172,6 +202,60 @@ impl Drafts {
 
     pub fn clear(&self, server_id: &str, channel_id: &str) -> bridge_core::Result<()> {
         EncryptedDraftRepository::new(&self.store).clear(&self.identity(server_id, channel_id))
+    }
+
+    /// A page of a channel that is still being written, in the shape of the web client.
+    pub fn keep_page(
+        &self,
+        channel: &str,
+        page: &KeptPage,
+        now_ms: f64,
+    ) -> bridge_core::Result<()> {
+        let value = json!({
+            "id": page.id, "title": page.title, "body": page.body, "version": page.version,
+            "was": page.was, "serverId": page.server_id,
+        });
+        (self.store).put_json(Namespace::PageDraft, channel, &value, now_ms, None)
+    }
+
+    pub fn page(&self, channel: &str) -> bridge_core::Result<Option<KeptPage>> {
+        let value = self.store.get_json(Namespace::PageDraft, channel)?;
+        Ok(value.and_then(|value| {
+            let text = |key: &str| Some(value.get(key)?.as_str()?.to_string());
+            Some(KeptPage {
+                id: text("id"),
+                title: text("title")?,
+                body: text("body")?,
+                version: u32::try_from(value.get("version")?.as_u64()?).ok()?,
+                was: text("was")?,
+                server_id: text("serverId")?,
+            })
+        }))
+    }
+
+    pub fn drop_page(&self, channel: &str) -> bridge_core::Result<()> {
+        self.store.delete(Namespace::PageDraft, channel, None)
+    }
+
+    /// Of the channels of a server that are gone, or no longer to be seen, nothing stays.
+    pub fn drop_pages_outside(&self, server: &str, live: &[&str]) -> bridge_core::Result<()> {
+        for kept in self.store.list(Namespace::PageDraft)? {
+            let of = kept.value.get("serverId").and_then(|of| of.as_str());
+            if of == Some(server) && !live.contains(&kept.record_id.as_str()) {
+                self.drop_page(&kept.record_id)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether something in here is broken, or written under a key that is gone.
+    pub fn unreadable(&self) -> bool {
+        self.store.unreadable().is_ok_and(|found| !found.is_empty())
+    }
+
+    /// After a repair, which leaves a copy of everything behind.
+    pub fn drop_unreadable(&self) -> bridge_core::Result<usize> {
+        self.store.drop_unreadable()
     }
 
     pub fn is_durable(&self) -> bool {

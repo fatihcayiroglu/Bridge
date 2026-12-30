@@ -17,7 +17,7 @@
     collapsedCategoryKeys?: Set<string>;
     activeChannelId?: string | null;
     onSelect: (channel: ChannelData) => void;
-    onOpenMenu?: (channelId: string, name: string, event: MouseEvent) => void;
+    onOpenMenu?: (channelId: string, name: string, event: MouseEvent, type?: string) => void;
     onCreateChannel?: () => void;
     onCreateInCategory?: (categoryId: string, event: MouseEvent) => void;
     onToggleCategory?: (categoryKey: string) => void;
@@ -178,7 +178,7 @@
     padding: 6px 12px;
     border: 0;
     border-radius: var(--radius-md, 8px);
-    background: var(--brand);
+    background: var(--brand-ink);
     color: var(--text-on-solid);
     font-size: var(--text-xs, 11px);
     font-weight: 650;
@@ -221,4 +221,5 @@
   .ch-add-btn:hover { background: var(--surface-hover); color: var(--text-primary); }
   .ch-add-btn :global(svg) { width: 15px; height: 15px; }
   @media (hover: none), (max-width: 768px) { .ch-add-btn { opacity: 1; } }
+  @media (pointer: coarse) { .ch-category { padding-block: 0; } .cat-toggle { min-height: 44px; } .ch-add-btn { width: 40px; height: 44px; margin-inline-end: -2px; } }
 </style>

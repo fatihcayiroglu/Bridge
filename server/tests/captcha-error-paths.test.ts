@@ -78,6 +78,7 @@ function res() {
   const r: Record<string, unknown> = {};
   r.statusCode = 0;
   r.body = undefined;
+  r.setHeader = jest.fn();
   r.status = jest.fn((c: number) => { r.statusCode = c; return r; });
   r.json = jest.fn((b: unknown) => { r.body = b; return r; });
   return r as unknown as Response & { statusCode: number; body: Record<string, unknown> };
@@ -471,7 +472,7 @@ describe('checkSuspiciousLogin', () => {
     const c = loadCaptcha();
     mockCache.setIfAbsentAuthoritative.mockRejectedValueOnce(new Error('store down'));
     await expect(
-      c.checkSuspiciousLogin(req(), { _id: 'u1', username: 'u', email: 'u@example.com' }),
+      c.checkSuspiciousLogin(req(), { _id: 'u1', username: 'u', email: 'u@example.com', emailVerified: true }),
     ).resolves.toBeUndefined();
     expect(mockSendAlert).not.toHaveBeenCalled();
   });
@@ -479,14 +480,14 @@ describe('checkSuspiciousLogin', () => {
   it('BİLİNEN cihazdan girişte uyarı gönderilmez', async () => {
     const c = loadCaptcha();
     mockCache.setIfAbsentAuthoritative.mockResolvedValueOnce(false);   // anahtar zaten var → bilinen cihaz
-    await c.checkSuspiciousLogin(req(), { _id: 'u1', username: 'u', email: 'u@example.com' });
+    await c.checkSuspiciousLogin(req(), { _id: 'u1', username: 'u', email: 'u@example.com', emailVerified: true });
     expect(mockSendAlert).not.toHaveBeenCalled();
   });
 
   it('YENİ cihazdan girişte uyarı gönderilir (yanlış pozitif kontrolü)', async () => {
     const c = loadCaptcha();
     mockCache.setIfAbsentAuthoritative.mockResolvedValueOnce(true);    // ilk kez görülüyor
-    await c.checkSuspiciousLogin(req(), { _id: 'u1', username: 'u', email: 'u@example.com' });
+    await c.checkSuspiciousLogin(req(), { _id: 'u1', username: 'u', email: 'u@example.com', emailVerified: true });
     expect(mockSendAlert).toHaveBeenCalled();
   });
 
@@ -626,7 +627,7 @@ describe('CAPTCHA provider config, middleware and admin observability branches',
     const c = loadCaptcha();
     mockCache.setIfAbsentAuthoritative.mockResolvedValueOnce(true);
     mockSendAlert.mockRejectedValueOnce(new Error('smtp down'));
-    await expect(c.checkSuspiciousLogin(req(), { _id: 'mail-fail-u', email: 'u@example.com', username: '', displayName: '' })).resolves.toBeUndefined();
+    await expect(c.checkSuspiciousLogin(req(), { _id: 'mail-fail-u', email: 'u@example.com', emailVerified: true, username: '', displayName: '' })).resolves.toBeUndefined();
   });
 });
 

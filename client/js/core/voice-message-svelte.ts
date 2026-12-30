@@ -106,7 +106,7 @@ export function mountVoiceMessages(target?: HTMLElement): VoiceMessageRuntime {
   const unsubscribe = controller.subscribe(refreshButton);
 
   const flush = (): void => { void controller.flush(); };
-  const onLogout = (): void => { void controller.onSignOut(); };
+  const onLogout = (event: Event): void => { void controller.onSignOut((event as CustomEvent<{ account?: string | null } | null>).detail?.account); };
   document.addEventListener('bridge:channel-selected', refreshButton);
   document.addEventListener('bridge:socket-ready', flush);
   document.addEventListener('bridge:socket-reconnected', flush);

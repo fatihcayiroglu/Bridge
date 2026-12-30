@@ -23,11 +23,20 @@ on:
         description: 'Soak duration in minutes'
         required: false
         default: '20'
+      estimate_release:
+        description: 'MEDIA-11 estimate release: on (as shipped) or off (to compare with)'
+        type: choice
+        options: ['on', 'off']
+        default: 'on'
+      label:
+        description: 'Runs with different labels go side by side, each on its own machine'
+        required: false
+        default: ''
   schedule:
     - cron: '41 4 * * 2'
 
 concurrency:
-  group: media-evidence-${{ github.ref }}
+  group: media-evidence-${{ github.ref }}-${{ github.event.inputs.label }}
   cancel-in-progress: false
 
 permissions:
@@ -78,6 +87,7 @@ jobs:
         run: |
           sudo -E env "PATH=$PATH" \
             MN_MOTO_SERVER="$(command -v moto_server)" \
+            SFU_ESTIMATE_RELEASE='${{ github.event.inputs.estimate_release || 'on' }}' \
             SOAK_MINUTES='${{ github.event.inputs.soak_minutes || '20' }}' \
             node scripts/medialab/run.mjs \
               --scenarios '${{ github.event.inputs.scenarios || 'e2e,turn,impair,netchange,failover,lifecycle,authz,multiuser,soak' }}' \

@@ -134,7 +134,7 @@ describe('POST /api/servers/:sid/reaction-roles', () => {
       .post(`/api/servers/${server._id}/reaction-roles`)
       .set('Authorization', `Bearer ${token(owner._id)}`)
       .send(validRule());
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(201);
     expect(res.body.emoji).toBe('🎉');
     expect(res.body.serverId).toBe(server._id);
     expect(res.body._id).toBeDefined();
@@ -167,8 +167,38 @@ describe('POST /api/servers/:sid/reaction-roles', () => {
       request(app).post(`/api/servers/${server._id}/reaction-roles`).set('Authorization', `Bearer ${token(owner._id)}`).send(validRule()),
       request(app).post(`/api/servers/${server._id}/reaction-roles`).set('Authorization', `Bearer ${token(owner._id)}`).send(validRule()),
     ]);
-    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    expect([a.status, b.status].sort()).toEqual([201, 409]);
     expect(await db.reactionRoles.find({ messageId: 'msg1', emoji: '🎉', roleId: 'role1' })).toHaveLength(1);
+  });
+
+  it('GÜVENLİK: başkaları üzerinde yetki veren ya da yetkisi okunamayan rol tepkiyle dağıtılamaz', async () => {
+    for (const permissions of [1 << 30, 1 << 5, 1 << 9, 1 << 24, 'x', undefined, null]) {
+      await db.roles.update({ _id: 'role1' }, { $set: { permissions } });
+      const res = await request(app).post(`/api/servers/${server._id}/reaction-roles`)
+        .set('Authorization', `Bearer ${token(owner._id)}`).send(validRule());
+      expect([permissions, res.status]).toEqual([permissions, 403]);
+    }
+  });
+
+  it('tek seçimlik kural yazılır, değiştirilir; her değişiklik topluluk kaydına geçer', async () => {
+    const as = (req: request.Test) => req.set('Authorization', `Bearer ${token(owner._id)}`);
+    const made = await as(request(app).post(`/api/servers/${server._id}/reaction-roles`)).send({ ...validRule(), exclusive: true });
+    expect(made.body.exclusive).toBe(true);
+    const at = `/api/servers/${server._id}/reaction-roles/${made.body._id}`;
+    expect((await as(request(app).patch(at)).send({ exclusive: 'no' })).status).toBe(400);
+    expect((await request(app).patch(at).set('Authorization', `Bearer ${token(member._id)}`).send({ exclusive: false })).status).toBe(403);
+    expect((await as(request(app).patch(at)).send({ exclusive: false })).body.exclusive).toBe(false);
+    expect((await as(request(app).delete(at))).status).toBe(200);
+    expect((await db.auditLogs.find({ serverId: server._id })).map((row) => row.action))
+      .toEqual(['REACTION_ROLE_RULE_CREATE', 'REACTION_ROLE_RULE_CHANGE', 'REACTION_ROLE_RULE_DELETE']);
+  });
+
+  it('silinmiş mesaja ya da boolean olmayan exclusive ile kural yazılamaz', async () => {
+    const send = (body: object) => request(app).post(`/api/servers/${server._id}/reaction-roles`)
+      .set('Authorization', `Bearer ${token(owner._id)}`).send(body);
+    expect((await send({ ...validRule(), exclusive: 1 })).status).toBe(400);
+    await db.messages.update({ _id: 'msg1' }, { $set: { deletedAt: 1 } });
+    expect((await send(validRule())).status).toBe(404);
   });
 
   it('emoji eksikse 400 döner', async () => {

@@ -7,6 +7,7 @@
 //   messages.ts       → barrel export (geriye dönük uyumluluk)
 
 import type { HandlerSocket, HandlerServer } from '../handler-contracts';
+import { onMessageCreated as onAutomationMessage } from '../../lib/automation/hooks';
 import { v4 as uuidv4 } from 'uuid';
 import { effectiveNotificationPref, isMuted } from '../../lib/notificationMute';
 import {
@@ -568,6 +569,12 @@ export async function sendChannelMessage(
       'Plugin message:created hook failed');
     });
   }
+
+  // Workflows of the community that start on a message (lib/automation/runtime.ts); never waited for.
+  void onAutomationMessage({
+    serverId, channelId, messageId: String(msg._id), userId: String(user._id),
+    content: String(msg.content ?? ''), displayName: String(msg.displayName ?? ''),
+  }).catch(() => undefined);
 
   // Otomatik link önizleme (non-blocking) — Sprint 121 FIX 14: seri → paralel
   if (type !== 'file' && content) {

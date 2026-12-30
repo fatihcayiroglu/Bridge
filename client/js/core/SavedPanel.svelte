@@ -189,13 +189,13 @@
     if (delta < 60_000) return t("ui_simdi_kaydedildi", "şimdi kaydedildi");
     if (delta < 3_600_000) return t('rel_minutes_ago', '{count} dk önce', { count: Math.floor(delta / 60_000) });
     if (delta < 86_400_000) return t('rel_hours_ago', '{count} sa önce', { count: Math.floor(delta / 3_600_000) });
-    return new Date(value).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+    return new Date(value).toLocaleDateString(localeTag(), { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
   function reminderLabel(item: SavedItem): string {
     if (!item.remindAt) return t("ui_hatirlat", "Hatırlat");
     if (item.remindedAt) return t('saved_reminded_at', 'Hatırlatıldı · {date}', { date: new Date(item.remindedAt).toLocaleString(localeTag()) });
-    return `⏰ ${new Date(item.remindAt).toLocaleString()}`;
+    return `⏰ ${new Date(item.remindAt).toLocaleString(localeTag())}`;
   }
 
   function parseReminderInput(value: string): number | null {
@@ -453,7 +453,7 @@
       {#if loading}
         <div class="saved-state" role="status"><strong>{t('saved_loading', 'Kaydedilenler yükleniyor')}</strong><span>{t('saved_loading_sub', 'Kişisel listen hazırlanıyor…')}</span></div>
       {:else if error}
-        <div class="saved-state error" role="alert"><strong>{t('saved_load_failed', 'Kaydedilenler yüklenemedi')}</strong><span>{error}</span><button type="button" onclick={() => void load()}>{t('retry', 'Yeniden dene')}</button></div>
+        <div class="saved-state error" role="alert"><strong>{t('saved_load_failed', 'Kaydedilenler yüklenemedi')}</strong><span>{error}</span><button type="button" class="ui-btn" onclick={() => void load()}>{t('retry', 'Yeniden dene')}</button></div>
       {:else if items.length === 0}
         <div class="saved-state"><strong>{t('saved_empty', 'Henüz kayıt yok')}</strong><span>{t('saved_empty_sub', 'Bir mesajdaki “Sonra Bak” eylemini kullan.')}</span></div>
       {:else}
@@ -489,38 +489,38 @@
 
 <style>
   .saved-backdrop { position: fixed; inset: 0; height: var(--bridge-visual-viewport-height, 100dvh); z-index: 1450; background: color-mix(in srgb, var(--bg-0) 64%, transparent); }
-  .saved-panel { position: absolute; inset: 0 0 0 auto; width: min(430px, 94vw); display: flex; flex-direction: column; background: var(--bg-2); border-left: 1px solid var(--bg-5); box-shadow: var(--shadow-lg); color: var(--text-1); }
+  .saved-panel { box-sizing: border-box; padding-right: var(--safe-right); position: absolute; inset: 0 0 0 auto; width: min(430px, 94vw); display: flex; flex-direction: column; overflow-y: auto; background: var(--bg-2); border-left: 1px solid var(--bg-5); box-shadow: var(--shadow-lg); color: var(--text-1); }
   .saved-header { min-height: 90px; padding: 18px 18px 15px 20px; display: flex; align-items: flex-start; gap: 12px; border-bottom: 1px solid var(--bg-5); }
   .saved-header > div { min-width: 0; flex: 1; }
-  .saved-header h2 { margin: 2px 0 0; font-size: 21px; letter-spacing: -.02em; }
-  .saved-header p { margin: 4px 0 0; color: var(--text-3); font-size: 12px; }
-  .eyebrow { color: var(--brand); font-size: 10px; font-weight: 800; letter-spacing: .12em; }
-  .saved-close { width: 36px; height: 36px; border: 1px solid var(--bg-5); border-radius: 9px; background: transparent; color: var(--text-2); cursor: pointer; font-size: 23px; }
+  .saved-header h2 { margin: 2px 0 0; font-size: calc(21px * var(--font-scale, 1)); letter-spacing: -.02em; }
+  .saved-header p { margin: 4px 0 0; color: var(--text-3); font-size: var(--text-sm); }
+  .eyebrow { color: var(--brand-ink); font-size: var(--text-2xs); font-weight: 800; letter-spacing: .12em; }
+  .saved-close { width: 36px; height: 36px; border: 1px solid var(--bg-5); border-radius: 9px; background: transparent; color: var(--text-2); cursor: pointer; font-size: calc(23px * var(--font-scale, 1)); }
   .saved-close:hover, .saved-close:focus-visible { border-color: var(--brand); color: var(--text-1); }
   .saved-list { min-height: 0; overflow: auto; margin: 0; padding: 10px; display: grid; align-content: start; gap: 8px; list-style: none; }
-  .saved-remove-error { margin: 10px 10px 0; padding: 9px 11px; border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--bg-5)); border-radius: 8px; background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); font-size: 12px; }
+  .saved-remove-error { margin: 10px 10px 0; padding: 9px 11px; border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--bg-5)); border-radius: 8px; background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); font-size: var(--text-sm); }
   .saved-item { min-width: 0; display: flex; align-items: stretch; border: 1px solid var(--bg-5); border-radius: 10px; background: var(--bg-3); overflow: hidden; }
   .saved-item:focus-within { border-color: var(--brand); }
   .saved-main { min-width: 0; flex: 1; padding: 12px 13px; display: grid; gap: 6px; border: 0; background: transparent; color: inherit; text-align: left; font: inherit; }
   button.saved-main { cursor: pointer; }
   button.saved-main:hover { background: var(--bg-4); }
   .saved-meta { display: flex; align-items: baseline; gap: 8px; }
-  .saved-meta strong { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
-  .saved-meta small, .unavailable-copy small { color: var(--text-3); font-size: 10px; }
-  .saved-preview { overflow: hidden; color: var(--text-2); font-size: 13px; line-height: 1.42; text-overflow: ellipsis; white-space: nowrap; }
-  .saved-destination { color: var(--brand); font-size: 11px; font-weight: 650; }
-  .saved-remove { width: 40px; flex: none; border: 0; border-left: 1px solid var(--bg-5); background: transparent; color: var(--text-3); cursor: pointer; font-size: 19px; }
+  .saved-meta strong { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm-p); }
+  .saved-meta small, .unavailable-copy small { color: var(--text-3); font-size: var(--text-2xs); }
+  .saved-preview { overflow: hidden; color: var(--text-2); font-size: var(--text-sm-p); line-height: 1.42; text-overflow: ellipsis; white-space: nowrap; }
+  .saved-destination { color: var(--brand-ink); font-size: var(--text-xs); font-weight: 650; }
+  .saved-remove { width: 40px; flex: none; border: 0; border-left: 1px solid var(--bg-5); background: transparent; color: var(--text-3); cursor: pointer; font-size: calc(19px * var(--font-scale, 1)); }
   .saved-remove:hover, .saved-remove:focus-visible { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
   .unavailable { border-style: dashed; }
-  .unavailable-copy strong { color: var(--text-2); font-size: 13px; }
-  .unavailable-copy span { color: var(--text-3); font-size: 12px; line-height: 1.4; }
+  .unavailable-copy strong { color: var(--text-2); font-size: var(--text-sm-p); }
+  .unavailable-copy span { color: var(--text-3); font-size: var(--text-sm); line-height: 1.4; }
   .saved-state { margin: auto; padding: 28px; display: grid; justify-items: center; gap: 6px; color: var(--text-3); text-align: center; }
-  .saved-state strong { color: var(--text-1); font-size: 14px; }
-  .saved-state span { font-size: 12px; }
+  .saved-state strong { color: var(--text-1); font-size: var(--text-base); }
+  .saved-state span { font-size: var(--text-sm); }
   .saved-state.error strong { color: var(--danger); }
-  .saved-state button { margin-top: 8px; min-height: 32px; border: 1px solid currentColor; border-radius: 7px; background: transparent; color: inherit; cursor: pointer; }
+  .saved-state button { margin-top: 8px; }
   @media (max-width: 600px) {
-    .saved-panel { width: 100%; height: var(--bridge-visual-viewport-height, 100dvh); }
+    .saved-panel { width: 100%; padding-left: var(--safe-left); height: var(--bridge-visual-viewport-height, 100dvh); }
     .saved-header { padding-top: calc(14px + env(safe-area-inset-top)); }
     .saved-list { padding: 8px; }
     .saved-item { display: grid; grid-template-columns: minmax(0, 1fr) 44px; }
@@ -532,7 +532,7 @@
   }
   @media (prefers-reduced-motion: no-preference) { .saved-panel { animation: saved-in var(--duration-base) var(--ease-out); } @keyframes saved-in { from { opacity: .7; transform: translateX(18px); } } }
   .saved-followup { display: flex; align-items: center; gap: 4px; }
-  .saved-remind { max-width: 150px; padding: 5px 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--bg-5); border-radius: 7px; background: var(--bg-3); color: var(--text-2); cursor: pointer; font-size: 10px; }
+  .saved-remind { max-width: 150px; padding: 5px 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--bg-5); border-radius: 7px; background: var(--bg-3); color: var(--text-2); cursor: pointer; font-size: var(--text-2xs); }
   .saved-remind:hover:not(:disabled), .saved-remind:focus-visible { border-color: var(--brand); color: var(--text-1); }
   .saved-remind:disabled { opacity: .5; cursor: default; }
   .saved-remind-clear { width: 24px; height: 24px; border: 0; background: transparent; color: var(--text-muted); cursor: pointer; }

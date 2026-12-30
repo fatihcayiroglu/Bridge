@@ -295,7 +295,7 @@
 <style>
   .vm-player { display: flex; align-items: center; gap: .5rem; width: min(360px, 100%); padding: .35rem .5rem; border-radius: 999px; background: var(--surface-raised); }
   .vm-play, .vm-speed { flex: none; border: 0; cursor: pointer; color: inherit; background: transparent; }
-  .vm-play { width: 2rem; height: 2rem; border-radius: 50%; background: var(--brand); color: var(--text-on-solid); display: grid; place-items: center; }
+  .vm-play { width: 2rem; height: 2rem; border-radius: 50%; background: var(--brand-ink); color: var(--text-on-solid); display: grid; place-items: center; }
   .vm-play svg { width: 1rem; height: 1rem; fill: currentColor; }
   .vm-wave { flex: 1; min-width: 0; height: 2rem; display: flex; align-items: center; gap: 2px; cursor: pointer; border-radius: 6px; }
   .vm-wave:focus-visible, .vm-play:focus-visible, .vm-speed:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }

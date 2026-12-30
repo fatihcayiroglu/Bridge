@@ -6,11 +6,13 @@
 // after it is resolved or dismissed; then this job clears it. The report row
 // itself (reason, status, timestamps) stays, as before.
 //
+// The words of an appeal against moderation (migration 110) are cleared after the same time.
+//
 // The default UPDATE is idempotent on every node. With Redis-backed job leases
 // enabled, PostgreSQL checks the writer's fence in the same transaction.
 
 import { randomUUID } from 'node:crypto';
-import { MessageReports } from '../db/repositories';
+import { Appeals, MessageReports } from '../db/repositories';
 import { evidenceRetentionMs, REPORT_EVIDENCE_RETENTION_RESOURCE } from '../lib/reportEvidence';
 import { jobLeasesEnabled, raiseJobTokenFloor, runScheduledJob } from '../lib/leasedJob';
 import { FenceError } from '../lib/pgFencing';
@@ -64,12 +66,25 @@ export async function runReportEvidenceRetentionTick(now = Date.now()): Promise<
   }
 }
 
+/** Apart from the reports, so that neither keeps the other from being cleared. Clearing twice is clearing once. */
+export async function forgetAppealWords(now = Date.now()): Promise<number> {
+  try {
+    const cleared = await Appeals.forgetWordsBefore(now - evidenceRetentionMs());
+    if (cleared > 0) logger.info({ event: 'moderation.appeals.scrubbed', count: cleared }, 'Words of ended appeals cleared');
+    return cleared;
+  } catch (error) {
+    logger.error({ error, event: 'moderation.appeals.scrub_failed' }, 'Words of ended appeals could not be cleared');
+    return 0;
+  }
+}
+
 export function startReportEvidenceRetentionJob(): void {
   if (timer) return;
   // Reads the setting once at start: an invalid value fails startup, not a later tick.
   evidenceRetentionMs();
-  void runReportEvidenceRetentionTick();
-  timer = setInterval(() => { void runReportEvidenceRetentionTick(); }, POLL_MS);
+  const run = (): void => { void runReportEvidenceRetentionTick(); void forgetAppealWords(); };
+  run();
+  timer = setInterval(run, POLL_MS);
   timer.unref?.();
 }
 

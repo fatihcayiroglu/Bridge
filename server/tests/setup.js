@@ -1,3 +1,4 @@
+require('./helpers/loopbackOnly');
 /**
  * server/tests/setup.js
  * Jest global setup for all tests

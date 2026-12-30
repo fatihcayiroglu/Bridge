@@ -20,6 +20,9 @@ rand = "0.9"
 # Per-chunk and whole-file SHA-256 for the chunked upload protocol (already in the lock via
 # bridge-core/shell; this only adds the bridge-net edge).
 sha2 = "0.10"
+# Whether a publisher signed a package (Ed25519, checked only). rustls brings it already.
+ring = "0.17"
+base64 = "0.22"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "test-util", "net", "io-util"] }

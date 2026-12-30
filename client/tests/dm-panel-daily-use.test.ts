@@ -21,6 +21,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
+import '../js/core/composition-guard.ts'; // as in the app: before every other listener
 import DmPanel from '../js/core/DmPanel.svelte';
 import { BridgeRegistry, type AnyFn } from '../js/core/bridge-registry.ts';
 
@@ -167,10 +168,15 @@ describe('yazma alanı klavyesi', () => {
     await flush(2);
 
     expect(press(box, { shiftKey: true }).defaultPrevented).toBe(false);
-    expect(press(box, { isComposing: true }).defaultPrevented).toBe(false);
+    expect(press(box, { isComposing: true, keyCode: 229 }).defaultPrevented).toBe(false);
     await flush();
 
     expect(dmSends()).toHaveLength(0);
+
+    // Android klavyesi her sözcüğü birleştirir ama Enter'ı kendi koduyla bırakır: mesaj gider.
+    expect(press(box, { isComposing: true, keyCode: 13 }).defaultPrevented).toBe(true);
+    await flush();
+    expect(dmSends()).toHaveLength(1);
   });
 
   it('boş taslakta Enter hiçbir şey göndermez', async () => {
@@ -379,5 +385,32 @@ describe('gönderim zamanı', () => {
     socket.fire('dm:message', { _id: 'c-1', dmId: 'dm-a', userId: 'me', content: 'merhaba', clientNonce: nonce, createdAt: Date.now() });
     await flush();
     expect(document.querySelector('[data-id="c-1"] time.dm-time')).not.toBeNull();
+  });
+});
+
+describe('şifreli konuşma', () => {
+  const composer = () => document.querySelector('.dm-composer');
+  const note = () => document.querySelector('.dm-encrypted');
+
+  it('burada yazılamaz ve nedenini söyler', async () => {
+    conversations[0]!.encrypted = true;
+    render(DmPanel);
+    await waitFor(() => expect(BridgeRegistry.call<unknown[]>('getDmConversations')).toHaveLength(2));
+    BridgeRegistry.call('openDm', 'user-a');
+    await waitFor(() => expect(note()).not.toBeNull());
+    expect(composer()).toBeNull();
+  });
+
+  it('açıkken şifrelenirse yazma alanı kalkar; başka konuşmanınki kalkmaz', async () => {
+    await openConversation();
+    for (const other of [{ conversationId: 'dm-b', position: 1 }, {}, null]) {
+      socket.fire('e2ee:log', other);
+      await flush();
+      expect(composer()).not.toBeNull();
+    }
+    socket.fire('e2ee:log', { conversationId: 'dm-a', position: 1 });
+    await flush();
+    expect(composer()).toBeNull();
+    expect(note()).not.toBeNull();
   });
 });

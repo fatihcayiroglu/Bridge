@@ -99,6 +99,9 @@ describe('the realtime layer is presentation, never a precondition for the write
     expect(iom.socketsLeave).toHaveBeenCalledWith('gdm:voice:g1');
     expect(iom.emit).toHaveBeenCalledWith('gdm:member:leave',
       expect.objectContaining({ groupId: 'g1', userId: 'u2' }));
+    // What the history says about it is seen without opening the group again.
+    expect(iom.emit).toHaveBeenCalledWith('gdm:message',
+      expect.objectContaining({ groupId: 'g1', type: 'system', content: 'u2 gruptan çıkarıldı' }));
   });
 
   it('an adapter without a room API does not fail or skip the removal', async () => {

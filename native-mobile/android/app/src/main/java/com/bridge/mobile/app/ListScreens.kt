@@ -1,0 +1,243 @@
+package com.bridge.mobile.app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Badge
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bridge.core.Face
+import com.bridge.core.Person
+import com.bridge.core.Place
+import com.bridge.core.ServerRow
+import com.bridge.mobile.Session
+import kotlinx.coroutines.launch
+
+/** Initials on a colour; the screen reader reads the name beside it, so this says nothing itself. */
+@Composable
+fun FaceView(face: Face, size: Int = 40) {
+    val p = LocalPalette.current
+    val colour = face.colour?.removePrefix("#")?.toLongOrNull(16)?.let { Color(0xFF000000 or it) } ?: p.chosen
+    Box(
+        Modifier.size(size.dp).clip(CircleShape).background(colour),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(face.initials, color = p.text, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+private fun ListRow(title: String, face: Face?, detail: String? = null, unread: ULong = 0uL, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (face != null) FaceView(face)
+        Column(Modifier.weight(1f)) {
+            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+            if (detail != null) {
+                Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (unread > 0uL) Badge { Text(if (unread > 99uL) "99+" else unread.toString()) }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun Bar(title: String, back: (() -> Unit)?, session: Session, actions: @Composable () -> Unit = {}) {
+    val link by session.link.collectAsStateWithLifecycle()
+    TopAppBar(
+        title = {
+            Column {
+                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                link.text()?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        },
+        navigationIcon = {
+            if (back != null) {
+                IconButton(onClick = back) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                }
+            }
+        },
+        actions = { actions() },
+    )
+}
+
+@Composable
+fun HomeScreen(app: BridgeApplication, session: Session, me: Person, open: (Route) -> Unit) {
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val servers by session.servers.collectAsStateWithLifecycle()
+    val directs by session.directs.collectAsStateWithLifecycle()
+    LaunchedEffect(me.id) { session.loadHome() }
+    Scaffold(
+        topBar = {
+            Bar(stringResource(R.string.app_name), back = null, session = session) {
+                IconButton(onClick = { open(Route.Settings) }) {
+                    Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings))
+                }
+            }
+        },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = tab == 0,
+                    onClick = { tab = 0 },
+                    icon = { Icon(Icons.Filled.Home, contentDescription = null) },
+                    label = { Text(stringResource(R.string.servers)) },
+                )
+                NavigationBarItem(
+                    selected = tab == 1,
+                    onClick = { tab = 1 },
+                    icon = { Icon(Icons.Filled.Email, contentDescription = null) },
+                    label = { Text(stringResource(R.string.direct_messages)) },
+                )
+                NavigationBarItem(
+                    selected = tab == 2,
+                    onClick = { tab = 2 },
+                    icon = { Icon(Icons.Filled.Person, contentDescription = null) },
+                    label = { Text(stringResource(R.string.friends)) },
+                )
+            }
+        },
+    ) { padding ->
+        if (tab == 2) {
+            PeopleList(app.scope, session, Modifier.padding(padding))
+        } else LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+            if (tab == 0) {
+                items(servers, key = { it.id }) { server ->
+                    ListRow(server.name, server.face) { open(Route.Server(server)) }
+                }
+            } else {
+                items(directs, key = { it.place.toString() }) { direct ->
+                    ListRow(direct.name, direct.face, unread = direct.unread) { open(Route.Talk(direct.place, direct.name)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ServerScreen(session: Session, server: ServerRow, open: (Route) -> Unit, back: () -> Unit) {
+    val all by session.channels.collectAsStateWithLifecycle()
+    val sections = all[server.id].orEmpty()
+    LaunchedEffect(server.id) { session.loadChannels(server.id) }
+    Scaffold(topBar = { Bar(server.name, back, session) }) { padding ->
+        LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+            sections.forEach { section ->
+                if (section.heading.isNotBlank()) {
+                    item(key = "h:" + section.heading) {
+                        Text(
+                            section.heading.uppercase(),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
+                        )
+                    }
+                }
+                items(section.channels, key = { it.id }) { channel ->
+                    // Only what can be read and written here opens, and the world of a voice channel; the rest is
+                    // shown so the list is whole.
+                    if (channel.kind == "voice") {
+                        ListRow("🔊 " + channel.name, face = null, detail = stringResource(R.string.world_title)) {
+                            open(Route.World(server.id, channel.id, channel.name))
+                        }
+                    } else {
+                        ListRow("# " + channel.name, face = null, detail = channel.topic) {
+                            if (channel.writes) open(Route.Talk(Place.Channel(server.id, channel.id), "# " + channel.name))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsScreen(app: BridgeApplication, session: Session, open: (Route) -> Unit, back: () -> Unit) {
+    val look by app.look.collectAsStateWithLifecycle()
+    Scaffold(topBar = { Bar(stringResource(R.string.settings), back, session) }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.theme), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            Look.entries.forEach { one ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .selectable(selected = one == look, onClick = { app.choose(one) }, role = Role.RadioButton)
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = one == look, onClick = null)
+                    Text(stringResource(one.label()), modifier = Modifier.padding(start = 12.dp))
+                }
+            }
+            OutlinedButton(onClick = { open(Route.LetIn) }, modifier = Modifier.padding(top = 24.dp)) {
+                Text(stringResource(R.string.pair_enter))
+            }
+            Button(onClick = { app.scope.launch { session.signOut() } }, modifier = Modifier.padding(top = 12.dp)) {
+                Text(stringResource(R.string.sign_out))
+            }
+        }
+    }
+}
+
+private fun Look.label(): Int = when (this) {
+    Look.System -> R.string.theme_system
+    Look.Light -> R.string.theme_light
+    Look.Dark -> R.string.theme_dark
+    Look.Midnight -> R.string.theme_midnight
+    Look.Aurora -> R.string.theme_aurora
+    Look.Amoled -> R.string.theme_amoled
+}

@@ -17,6 +17,13 @@ import Invites           from './InviteRepository';
 import Roles             from './RoleRepository';
 import Dms               from './DmRepository';
 import GroupDms          from './GroupDmRepository';
+import E2ee              from './E2eeRepository';
+import Appeals           from './AppealRepository';
+import PlatformRoles     from './PlatformRoleRepository';
+import ChannelPages      from './ChannelPageRepository';
+import GameResults       from './GameResultRepository';
+import Tournaments       from './TournamentRepository';
+import { Marketplace }   from './MarketplaceRepository';
 import Bots              from './BotRepository';
 import Threads           from './ThreadRepository';
 import Automod           from './AutomodRepository';
@@ -53,6 +60,13 @@ export {
   Roles,
   Dms,
   GroupDms,
+  E2ee,
+  Appeals,
+  PlatformRoles,
+  ChannelPages,
+  GameResults,
+  Tournaments,
+  Marketplace,
   Threads,
   ScheduledMessages,
   Polls,

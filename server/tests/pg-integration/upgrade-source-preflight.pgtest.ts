@@ -3,6 +3,7 @@
 import { Client } from 'pg';
 import type { MigrationQueryable } from '../../db/postgres/versionedMigrations';
 import { UnverifiedUpgradeSourceError, verifyUpgradeSource } from '../../db/postgres/upgradePreflight';
+import { forgetFirstInstallation, installationCutOff, noteFirstInstallation } from '../../db/postgres/firstInstallation';
 
 const PG_URL = process.env.PG_TEST_URL;
 if (!PG_URL) throw new Error('PG_TEST_URL is required for the real PostgreSQL upgrade-source suite');
@@ -143,4 +144,43 @@ describe('P7 D3 upgrade preflight — real PostgreSQL, rollback-only', () => {
       expect(ledger.rows).toEqual([{ id: '045_partial.sql', rolled_back: false }]);
     });
   });
+});
+
+describe('a first installation that was cut off — real PostgreSQL, rollback-only', () => {
+  const inSchema = (name: string, body: (c: Client, q: MigrationQueryable) => Promise<void>) =>
+    inRolledBackTransaction(async c => {
+      await c.query(`CREATE SCHEMA ${name}`);
+      await c.query(`SET LOCAL search_path TO ${name}`);
+      await body(c, c as unknown as MigrationQueryable);
+    });
+  const half = 'CREATE TABLE users (_id TEXT); CREATE TABLE messages (_id TEXT); CREATE TABLE roles (_id TEXT)';
+
+  it('goes on from any point while nobody has used it, and is over once everything is applied', () =>
+    inSchema('pgt_first_cut_off', async (c, q) => {
+      expect(await installationCutOff(q)).toBe(false);
+      await verifyUpgradeSource(q);
+      await noteFirstInstallation(q);
+      expect(await installationCutOff(q)).toBe(true);
+      await c.query(half);
+      expect(await installationCutOff(q)).toBe(true);
+      await forgetFirstInstallation(q);
+      expect(await installationCutOff(q)).toBe(false);
+      await expect(verifyUpgradeSource(q)).rejects.toBeInstanceOf(UnverifiedUpgradeSourceError);
+    }));
+
+  it.each(['users', 'messages'])('leaves the decision to the guard as soon as there are %s', table =>
+    inSchema(`pgt_first_used_${table}`, async (c, q) => {
+      await noteFirstInstallation(q);
+      await c.query(half);
+      await c.query(`INSERT INTO ${table} VALUES ('somebody')`);
+      expect(await installationCutOff(q)).toBe(false);
+      await expect(verifyUpgradeSource(q)).rejects.toBeInstanceOf(UnverifiedUpgradeSourceError);
+    }));
+
+  it('is never claimed for a database that already had tables', () =>
+    inSchema('pgt_first_claim', async (c, q) => {
+      await c.query(half);
+      await noteFirstInstallation(q);
+      expect(await installationCutOff(q)).toBe(false);
+    }));
 });

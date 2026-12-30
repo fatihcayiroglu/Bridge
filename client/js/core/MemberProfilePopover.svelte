@@ -28,6 +28,8 @@
   edilmez; yalnız her kullanıcı için geçerli olan eylemler gösterilir.
 -->
 <script lang="ts">
+  import { intentLabel } from './presence/status-words.ts';
+  import { labOnLive } from './labs/labs-live.svelte.ts';
   import { avatarStyle } from './avatar-color.ts';
   import { safeServerUrl } from './globals.ts';
   import { t } from './i18n/reactive.svelte.ts';
@@ -36,6 +38,9 @@
   import { focusTrap } from './a11y/focusTrap.ts';
   import { createLogger } from './logger.js';
   import { confirmProductAction } from './product-dialog.ts';
+  import VerifiedLinks from './profile/VerifiedLinks.svelte';
+  import FacetList from './profile/FacetList.svelte';
+  import type { ShownFacet } from './profile/facets.ts';
 
   const log = createLogger('MemberProfilePopover');
 
@@ -43,8 +48,10 @@
     _id?: string; id?: string;
     username?: string; displayName?: string;
     avatarColor?: string; avatarUrl?: string | null;
-    status?: string; statusText?: string; statusEmoji?: string;
-    bio?: string; pronouns?: string; location?: string;
+    status?: string; statusText?: string; statusEmoji?: string; intent?: string;
+    bio?: string; pronouns?: string; location?: string; verifiedLinks?: string[];
+    /** D10-22-05…10: the faces this viewer may see, and whether the pseudonym of this community is shown. */
+    facets?: ShownFacet[]; pseudonym?: boolean;
   }
 
   let isVisible = $state(false);
@@ -199,7 +206,8 @@
     const confirmed = await confirmProductAction({
       title: t("ui_kullaniciyi_engelle", "Kullanıcıyı engelle"),
       message: t('friend_remove_confirm_named', '{name} ile arkadaşlık kaldırılacak ve doğrudan etkileşimler engellenecek.', { name }),
-      confirmLabel: t('perm_deny_label'),
+      // Not `perm_deny_label`: that one is for a right that is refused, and reads "Deny" in English.
+      confirmLabel: t("ui_kullaniciyi_engelle", "Kullanıcıyı engelle"),
       // The canonical option is `tone`; `destructive` was silently ignored, so
       // the block-user confirmation rendered without its danger styling.
       tone: 'danger',
@@ -277,13 +285,21 @@
   }
 
   async function removeFriend(): Promise<void> {
-    if (!userId || friendBusy) return;
+    if (!userId || friendBusy || friendState !== 'friend') return;
+    const target = userId;
+    const confirmed = await confirmProductAction({
+      title: t('friend_remove_title', 'Arkadaşlıktan çıkarılsın mı?'),
+      message: t('friend_remove_message', '{name} arkadaş listenden çıkarılacak. Yeniden arkadaş olmak için istek göndermen gerekir.', { name }),
+      confirmLabel: t("surface_arkadasl_ktan_c_kar_11343e"),
+      tone: 'danger',
+    });
+    if (!confirmed || !isVisible || friendBusy || userId !== target) return;
     const generation = requestGeneration;
     friendBusy = true; friendNote = '';
     try {
       const apiFetch = BridgeRegistry.get<(u: string, o?: RequestInit) => Promise<Response>>('apiFetch');
       if (!apiFetch) throw new Error(t("ui_apifetch_yok", "apiFetch yok"));
-      const res = await apiFetch(`${apiBase()}/api/friends/${encodeURIComponent(userId)}`, { method: 'DELETE' });
+      const res = await apiFetch(`${apiBase()}/api/friends/${encodeURIComponent(target)}`, { method: 'DELETE' });
       if (generation !== requestGeneration) return;
       if (!res.ok) { friendNote = t("ui_arkadasliktan_cikarilamadi", "Arkadaşlıktan çıkarılamadı."); return; }
       friendState = 'none';
@@ -307,6 +323,7 @@
 
   let name = $derived(profile?.displayName || profile?.username || t('ui_bridge_user', 'Bridge kullanıcısı'));
   let handle = $derived(profile?.username ? `@${profile.username}` : '');
+  let intentText = $derived(labOnLive('status-intent') ? intentLabel(profile?.intent) : '');
   let statusLine = $derived(
     [profile?.statusEmoji, profile?.statusText].filter(Boolean).join(' ').trim(),
   );
@@ -322,12 +339,22 @@
     return (v || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0] ?? '').join('').toUpperCase() || '?';
   }
 
+  /** The community the card is opened in, if any, for the face put forward there; none when it cannot be told. */
+  function serverQuery(): string {
+    try {
+      const server = BridgeRegistry.has('currentServer') ? BridgeRegistry.call<{ _id?: string } | null>('currentServer') : null;
+      return server?._id ? `?server=${encodeURIComponent(server._id)}` : '';
+    } catch { return ''; }
+  }
+
   async function load(id: string, generation = requestGeneration): Promise<void> {
     loading = true; error = ''; profile = null;
     try {
       const apiFetch = BridgeRegistry.get<(u: string) => Promise<Response>>('apiFetch');
       if (!apiFetch) throw new Error(t("ui_apifetch_yok", "apiFetch yok"));
-      const res = await apiFetch(`${apiBase()}/api/users/${encodeURIComponent(id)}`);
+      // In a community, its members see the face the person puts forward there.
+      const where = serverQuery();
+      const res = await apiFetch(`${apiBase()}/api/users/${encodeURIComponent(id)}${where}`);
       if (generation !== requestGeneration) return;
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const nextProfile = await res.json() as Profile;
@@ -422,10 +449,14 @@
         <p class="mp-presence"><span class={`mp-dot mp-dot-${profile.status}`} aria-hidden="true"></span>{presenceLabel}</p>
       {/if}
       {#if statusLine}<p class="mp-status">{statusLine}</p>{/if}
+      {#if intentText}<p class="mp-intent" data-intent={profile?.intent}>{intentText}</p>{/if}
       {#if gameActivity}<p class="mp-status mp-game" data-testid="profile-game-activity">{t('game_activity_playing', 'Oyunda')}: {gameActivity.state}{#if gameActivity.detail}{' · '}{gameActivity.detail}{/if}</p>{/if}
       {#if listeningActivity}<p class="mp-status mp-game" data-testid="profile-listening-activity">{t('listening_activity_label', 'Dinliyor')}: {listeningActivity.state}{#if listeningActivity.detail}{' · '}{listeningActivity.detail}{/if}</p>{/if}
       {#if profile.pronouns}<p class="mp-meta">{profile.pronouns}</p>{/if}
       {#if profile.bio}<p class="mp-bio">{profile.bio}</p>{/if}
+      {#if profile.verifiedLinks?.length}<div class="mp-facets"><VerifiedLinks urls={profile.verifiedLinks} /></div>{/if}
+      {#if profile.pseudonym}<p class="mp-meta">{t('pf_card_pseudonym', 'Bu toplulukta kullandığı ad')}</p>{/if}
+      {#if profile.facets?.length}<div class="mp-facets"><FacetList facets={profile.facets} /></div>{/if}
 
       {#if roles.length}
         <div class="mp-roles" role="group" aria-label={t('attr_sunucu_rolleri_fb7c7bc', "Sunucu rolleri")}>
@@ -467,7 +498,7 @@
         {/if}
         {#if blockState === 'clear'}
           <button type="button" class="mp-block" onclick={blockUser} disabled={blockBusy}>
-            {blockBusy ? t('profile_blocking') : t('perm_deny_label')}
+            {blockBusy ? t('profile_blocking') : t("ui_kullaniciyi_engelle", "Kullanıcıyı engelle")}
           </button>
         {:else if blockState === 'blocked'}
           <button type="button" class="mp-block" onclick={unblockUser} disabled={blockBusy}>
@@ -516,14 +547,16 @@
   .mp-id { display: grid; min-width: 0; }
   .mp-name { font-size: var(--type-title-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mp-handle, .mp-meta { color: var(--text-muted); font-size: var(--type-caption); }
+  .mp-intent { margin: 2px 0 0; font-size: var(--text-sm); color: var(--brand); }
   .mp-status { margin: 0; font-size: var(--type-body-sm); color: var(--text-2); }
+  .mp-facets { display: grid; gap: 6px; }
   .mp-bio { margin: 0; font-size: var(--type-body-sm); color: var(--text-2); white-space: pre-wrap; word-break: break-word; }
   .mp-state { margin: 0; color: var(--text-muted); font-size: var(--type-body-sm); }
   .mp-error { color: var(--danger); }
   .mp-msg {
     margin-top: var(--space-1);
     border: 0; border-radius: var(--radius-control);
-    background: var(--brand); color: var(--text-on-solid);
+    background: var(--brand-ink); color: var(--text-on-solid);
     padding: 10px 14px; cursor: pointer; font-weight: 600;
     transition: background var(--duration-fast);
   }
@@ -564,7 +597,7 @@
   .mp-x {
     position: absolute; top: 8px; right: 8px;
     border: 0; background: transparent; color: var(--text-muted);
-    font-size: 16px; line-height: 1; cursor: pointer;
+    font-size: var(--text-lg); line-height: 1; cursor: pointer;
     border-radius: var(--radius-control); padding: 2px 6px;
   }
   .mp-x:hover { background: var(--surface-hover); color: var(--text-primary); }

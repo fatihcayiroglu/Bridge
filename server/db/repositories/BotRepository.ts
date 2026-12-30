@@ -5,6 +5,10 @@ import { v4 as uuidv4 } from 'uuid';
 import db from '../loader';
 import type { Bot } from './types/entities';
 
+export type CommandKind = 'slash' | 'context';
+/** What a community asks for before one command of one bot may be used, on top of what the bot asks for. */
+export interface CommandRule { botId: string; kind: CommandKind; name: string; permission: string }
+
 class BotRepository {
   // ── Bots ───────────────────────────────────────────────────
 
@@ -82,12 +86,14 @@ class BotRepository {
    * Executable bots available in a server. Server-owned credentials are
    * installed by definition; marketplace/portable bots are represented by
    * server_bots links. The union is deduplicated and inactive bots are never
-   * surfaced to command discovery.
+   * surfaced to command discovery. Each carries the rules this server has for its
+   * commands, so nobody who asks for the commands can forget them.
    */
-  async findInstalledForServer(serverId: string) {
-    const [owned, links] = await Promise.all([
+  async findInstalledForServer(serverId: string): Promise<(Bot & { commandRules: CommandRule[] })[]> {
+    const [owned, links, rules] = await Promise.all([
       db.bots.find({ serverId, active: true }),
       db.serverBots.find({ serverId }),
+      this.commandRules(serverId),
     ]);
     const linkedIds = [...new Set((links ?? []).map((row) => String(row.botId ?? '')).filter(Boolean))];
     const linked = linkedIds.length ? await db.bots.find({ _id: { $in: linkedIds }, active: true }) : [];
@@ -95,7 +101,27 @@ class BotRepository {
     for (const row of [...(owned ?? []), ...(linked ?? [])]) {
       if (row?._id) byId.set(String(row._id), row);
     }
-    return [...byId.values()];
+    return [...byId.values()].map((bot) => ({ ...bot, commandRules: rules.filter((rule) => rule.botId === String(bot._id)) }));
+  }
+
+  async commandRules(serverId: string, botId?: string): Promise<CommandRule[]> {
+    const rows = await db.botCommandRules.find(botId ? { serverId, botId } : { serverId });
+    return rows.map((row) => ({
+      botId: String(row.botId), kind: row.kind === 'context' ? 'context' : 'slash', name: String(row.name), permission: String(row.permission),
+    }));
+  }
+
+  /** `permission: null` takes the rule away. Two people changing the same one: the last one counts. */
+  async setCommandRule(serverId: string, botId: string, kind: CommandKind, name: string, permission: string | null): Promise<void> {
+    const which = { serverId, botId, kind, name };
+    if (permission === null) { await db.botCommandRules.remove(which); return; }
+    const change = { $set: { permission, updatedAt: Date.now() } };
+    if ((await db.botCommandRules.update(which, change)).updated) return;
+    try {
+      await db.botCommandRules.insert({ _id: uuidv4(), ...which, permission, updatedAt: Date.now() });
+    } catch (err) {
+      if (!(await db.botCommandRules.update(which, change)).updated) throw err;
+    }
   }
 
   async countServerInstalls(botId: string) {

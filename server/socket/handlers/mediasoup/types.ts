@@ -235,6 +235,9 @@ export interface MediasoupTransport {
   close(): void;
   on(event: 'dtlsstatechange', cb: (state: DtlsState) => void): void;
   setMaxIncomingBitrate?(bitrate: number): Promise<void>;
+  /** The estimate never goes below this; 0 lifts the limit again. */
+  setMinOutgoingBitrate?(bitrate: number): Promise<void>;
+  getStats?(): Promise<Array<{ availableOutgoingBitrate?: number; roundTripTime?: number }>>;
 }
 
 export interface MediasoupProducer {
@@ -255,8 +258,16 @@ export interface MediasoupConsumer {
   kind:          'audio' | 'video';
   rtpParameters: RtpParameters;
   type:          'simple' | 'simulcast' | 'svc' | 'pipe';
+  readonly paused?:         boolean;
+  readonly producerPaused?: boolean;
+  readonly score?:          { producerScores: number[] };
+  /** The layers being forwarded; undefined while none is. */
+  readonly currentLayers?:   { spatialLayer: number; temporalLayer?: number };
+  readonly preferredLayers?: { spatialLayer: number; temporalLayer?: number };
+  getStats?(): Promise<Array<{ type: string; packetsLost?: number }>>;
   close(): void;
   resume(): Promise<void>;
+  pause(): Promise<void>;
   setPreferredLayers(layers: { spatialLayer: number; temporalLayer: number }): Promise<void>;
   on(event: 'transportclose', cb: () => void): void;
   on(event: 'producerclose',  cb: () => void): void;
@@ -274,6 +285,8 @@ export interface SfuRoom {
   _workerIndex?:     number;
   /** Opaque ownership generation; a room must never release a later room's Redis lease. */
   _leaseToken:       string;
+  /** The video codecs everybody can receive, as the room was told last (codecs.ts). */
+  _videoCodecs?:     string;
 }
 
 export interface SfuPeer {

@@ -88,6 +88,12 @@ export interface UserIdentity {
 // ─────────────────────────────────────────────────────────────
 
 export interface ClientToServerEvents {
+  /** A newer access token of the same account, so the open connection outlives the one it began with. */
+  'auth:renew': (
+    token: string,
+    ack: (answer: { ok: true; expiresAt: number } | { ok: false; error: string }) => void,
+  ) => void;
+
   // ── Mesajlaşma ───────────────────────────────────────────
   'message:send': (payload: {
     channelId: string;
@@ -170,7 +176,13 @@ export interface ClientToServerEvents {
 
   // ── Kullanıcı durumu ─────────────────────────────────────
   'status:update': (
-    payload: { status: 'online' | 'idle' | 'dnd' | 'offline'; statusText?: string; statusEmoji?: string },
+    payload: {
+      status: 'online' | 'idle' | 'dnd' | 'offline'; statusText?: string; statusEmoji?: string;
+      /** D10-22-15: one of lib/presenceIntent.ts INTENTS, or '' for none. */
+      intent?: string;
+      /** D10-22-16: when the words, emoji and intent go (ms); null keeps them. At most 30 days ahead. */
+      statusExpiresAt?: number | null;
+    },
     ack?: (result: { ok: boolean; status?: 'online' | 'idle' | 'dnd' | 'offline'; code?: string }) => void,
   ) => void;
 
@@ -232,6 +244,19 @@ export interface ServerToClientEvents {
     status: 'online' | 'idle' | 'dnd' | 'offline';
     statusText?: string;
     statusEmoji?: string;
+    intent?: string;
+  }) => void;
+
+  /** One's own name or choice of presence was changed, on this device or another one. Goes to nobody else. */
+  'me:changed': (payload: {
+    displayName: string;
+    presenceStatus: 'online' | 'idle' | 'dnd' | 'offline';
+    presenceVisibility: 'visible' | 'hidden';
+    status: string;
+    statusText: string;
+    statusEmoji: string;
+    intent: string;
+    statusExpiresAt: number | null;
   }) => void;
 
   // ── Hata / sistem ────────────────────────────────────────
@@ -258,6 +283,9 @@ export interface ServerToClientEvents {
   'warn:spam': (payload: { message: string; ackId?: string; tmpId?: string }) => void;
   'error:slowmode': (payload: { remaining: number; channelId: string; ackId?: string; tmpId?: string }) => void;
   'error:timeout': (payload: { remaining: number; ackId?: string; tmpId?: string }) => void;
+
+  /** Something about the security of the account that its open sessions should show at once. */
+  'account:notice': (payload: { kind: 'sign_in_new' | 'token_reuse' | 'many_failed_sign_ins' | 'password_leaked' | 'device_paired' | string; client: string | null }) => void;
 
   'auth:revoked': (payload: {
     reason: 'token_revoked' | 'ban' | 'session_expired' | string;
@@ -334,7 +362,10 @@ export interface ServerToClientEvents {
 
   // ── Kullanıcı durumu ─────────────────────────────────────
   'status:update': (
-    payload: { status: 'online' | 'idle' | 'dnd' | 'offline'; statusText?: string; statusEmoji?: string },
+    payload: {
+      status: 'online' | 'idle' | 'dnd' | 'offline'; statusText?: string; statusEmoji?: string;
+      intent?: string; statusExpiresAt?: number | null;
+    },
     ack?: (result: { ok: boolean; status?: 'online' | 'idle' | 'dnd' | 'offline'; code?: string }) => void,
   ) => void;
 
@@ -368,5 +399,4 @@ export interface SocketData {
   userId:       string;
   username:     string;
   displayName:  string;
-  tokenVersion: number;
 }

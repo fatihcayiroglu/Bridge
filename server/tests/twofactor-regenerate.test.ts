@@ -226,14 +226,19 @@ describe('yenileme — es zamanlilik', () => {
       request(app).post(YOL).set('Authorization', `Bearer ${tok(id)}`).set(stepUpFor(tok(id), 'account-security')).send({ password: PAROLA }),
       request(app).post(YOL).set('Authorization', `Bearer ${tok(id)}`).set(stepUpFor(tok(id), 'account-security')).send({ password: PAROLA }),
     ]);
-    expect([a.status, b.status]).toEqual([200, 200]);
+    // Yenileme oturumu dondurur: digeri henuz dogrulanmadiysa eski belirteciyle 401 alir
+    // (hizli makinede olculdu). O zaman kod almaz; gecerli kalan, basarili olanin setidir.
+    expect([a.status, b.status]).toContain(200);
+    for (const r of [a, b]) expect([200, 401]).toContain(r.status);
 
     const sonSet = new Set(await saklananOzetler(id));
-    const aOzet = a.body.backupCodes.map(hashBackupCode);
-    const bOzet = b.body.backupCodes.map(hashBackupCode);
-
-    const aGecerli = aOzet.every((h: string) => sonSet.has(h));
-    const bGecerli = bOzet.every((h: string) => sonSet.has(h));
+    const gecerli = (r: typeof a) => {
+      if (r.status !== 200) { expect(r.body.backupCodes).toBeUndefined(); return false; }
+      expect(r.body.backupCodes.length).toBeGreaterThan(0);
+      return r.body.backupCodes.map(hashBackupCode).every((h: string) => sonSet.has(h));
+    };
+    const aGecerli = gecerli(a);
+    const bGecerli = gecerli(b);
 
     // TAM OLARAK biri gecerli olmali — ikisi birden DEGIL.
     expect(aGecerli !== bGecerli).toBe(true);

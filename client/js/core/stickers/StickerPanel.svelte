@@ -371,14 +371,14 @@
   .sp-confirm { display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; }
   .sp-confirm-text { font-size: var(--text-xs); color: var(--text-2); }
   .sp-btn {
-    padding: 4px 9px; cursor: pointer; font-size: var(--text-xs);
+    min-height: 28px; padding: 4px 9px; cursor: pointer; font-size: var(--text-xs);
     color: var(--text-2); background: var(--bg-3);
     border: 1px solid var(--border); border-radius: var(--radius-control);
   }
   .sp-btn:hover:not(:disabled) { background: var(--surface-hover); color: var(--text-primary); }
   .sp-btn:disabled { opacity: .5; cursor: not-allowed; }
   .sp-btn-danger { border-color: var(--danger); color: var(--danger); }
-  .sp-btn-primary { background: var(--brand); color: var(--text-on-solid); border-color: var(--brand); }
+  .sp-btn-primary { background: var(--brand-ink); color: var(--text-on-solid); border-color: var(--brand); }
   .sp-btn-primary:hover:not(:disabled) { background: var(--brand-hover); color: var(--text-on-solid); }
   .sp-close:focus-visible, .sp-btn:focus-visible, .sp-input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
   .sp-create { padding: var(--space-3) var(--space-4) 0; }
@@ -427,9 +427,9 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
     border: 1px dashed var(--border); border-radius: var(--radius-control);
     color: var(--text-muted); background: var(--surface-content);
-    font-size: 10px; line-height: 1.15; text-align: center;
+    font-size: var(--text-2xs); line-height: 1.15; text-align: center;
   }
-  .sp-img-fallback-mark { font-size: 20px; line-height: 1; color: var(--text-2); }
+  .sp-img-fallback-mark { font-size: var(--text-xl); line-height: 1; color: var(--text-2); }
   .sp-name {
     font-size: var(--text-xs); color: var(--text-2);
     max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

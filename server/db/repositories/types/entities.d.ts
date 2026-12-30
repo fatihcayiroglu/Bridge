@@ -40,7 +40,9 @@ export interface User {
   displayName: string;
   email?: string;
   passwordHash?: string;
-  emailToken?: string;
+  emailToken?: string | null;
+  emailPending?: string | null;
+  locale?: string | null;
   emailVerified?: boolean;
   avatarUrl?: string | null;
   avatarColor: string;
@@ -50,6 +52,16 @@ export interface User {
   statusEmoji?: string;
   /** The avatar of the social world; read through parseAppearance (migration 107). */
   worldAppearance?: unknown;
+  /** The look of the interface kept for the person's other devices; read through parseSavedLook (migration 122). */
+  savedLook?: unknown;
+  savedSpaces?: unknown;
+  intent?: string | null;
+  statusExpiresAt?: number | null;
+  labs?: unknown;
+  facets?: unknown;
+  profileAudience?: unknown;
+  continuity?: unknown;
+  verifiedLinks?: unknown;
   status?: UserStatus;
   presenceVisibility?: 'visible' | 'hidden';
   activity?: Record<string, unknown> | string | null;
@@ -76,7 +88,7 @@ export interface User {
    */
   isAdmin?: boolean;
   tokenVersion?: number;
-  emailTokenExp?: Timestamp;
+  emailTokenExp?: Timestamp | null;
   twoFactorEnabled?: boolean | 0 | 1;
   twoFactorSecret?: string | null;
   twoFactorBackup?: string | string[] | null;
@@ -454,6 +466,10 @@ export interface ReactionRole {
   messageId: UUID;
   emoji: string;
   roleId: UUID;
+  /** Of these a person has only one per message (migration 113). */
+  exclusive?: boolean;
+  /** Made by the staff of the installation, not by the community. */
+  byPlatform?: boolean;
   count?: number;
   /**
    * Kurali OLUSTURAN kullanici. Sema'da `reaction_roles."createdBy" TEXT NOT
@@ -657,6 +673,36 @@ export interface RefreshToken {
   family?: UUID;
   /** User tokenVersion at issuance; stale refresh tokens must never mint fresh access tokens. */
   tokenVersion: number;
+  createdAt: Timestamp;
+  /** What the owner recognises the sign-in by, such as `firefox/linux`. */
+  client?: string | null;
+  /** When the person signed in; `createdAt` is the last renewal. */
+  startedAt?: Timestamp | null;
+}
+
+/** Migration 109. Rows of encrypted conversations; BIGINT columns arrive as text. */
+export interface E2eeConversationRow {
+  _id: UUID;
+  mlsGroup: string;
+  epoch: string | number;
+  head: string | number;
+  since: string | number;
+  createdAt: Timestamp;
+}
+
+export interface E2eeLogRow {
+  _id?: UUID;
+  conversationId: UUID;
+  senderUser: UUID | null;
+  change: boolean;
+  createdAt: Timestamp;
+}
+
+export interface AccountActivity {
+  _id: UUID;
+  userId: UUID;
+  kind: string;
+  client?: string | null;
   createdAt: Timestamp;
 }
 

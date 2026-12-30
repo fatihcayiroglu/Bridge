@@ -14,18 +14,21 @@ pub mod audio;
 pub mod control;
 #[cfg(feature = "devices")]
 pub mod devices;
+pub mod direct;
 /// Classifies real-time test failures as product failures or independently observed host pauses.
 #[cfg(feature = "devices")]
 #[doc(hidden)]
 pub mod host_pause;
 #[cfg(feature = "devices")]
 mod keep_time;
+#[cfg(feature = "devices")]
+pub mod note;
 pub mod sdp;
 mod session;
 pub mod video;
 
 pub use audio::{AudioSink, AudioSource, MeterSink, PeerLevel, SilenceSource, ToneSource};
-pub use session::{VoiceSession, VoiceStats, rtp_capabilities};
+pub use session::{About, Flow, VoiceSession, VoiceStats, Want, rtp_capabilities};
 
 #[derive(Debug, thiserror::Error)]
 pub enum VoiceError {
@@ -43,6 +46,20 @@ pub enum VoiceError {
     Timeout(String),
     #[error("video: {0}")]
     Video(String),
+}
+
+impl VoiceError {
+    /// The server that has the room, when it is not the one that was asked.
+    pub fn room_is_on(&self) -> Option<&str> {
+        match self {
+            VoiceError::Api(bridge_net::ApiError::Refused { event, payload })
+                if event == "sfu:redirect" =>
+            {
+                payload["ownerNodeId"].as_str()
+            }
+            _ => None,
+        }
+    }
 }
 
 impl From<webrtc::Error> for VoiceError {

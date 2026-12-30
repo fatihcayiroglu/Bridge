@@ -5,6 +5,8 @@
 //!   (`libvpx:x64-windows-static-md`). Set `VPX_LIB_DIR` to its `lib` directory and `VPX_VERSION`
 //!   to the version the checked-in bindings were generated from (`video/vpx_ffi_windows.rs`). A
 //!   feature build without them stops here instead of silently producing a client without video.
+//! - macOS: only with the `macos-vp8` feature, against a static libvpx through `env-libvpx-sys`. A
+//!   shared one is refused: the client would start only where Homebrew is.
 //! - Elsewhere: no codec; the session's video calls return `VoiceError::Video`.
 
 /// The libvpx version `src/video/vpx_ffi_windows_1_16_0.rs` was generated from.
@@ -18,6 +20,33 @@ fn main() {
     let windows_vp8 = std::env::var_os("CARGO_FEATURE_WINDOWS_VP8").is_some();
     match os.as_str() {
         "linux" => println!("cargo::rustc-cfg=vp8_codec"),
+        "macos" if std::env::var_os("CARGO_FEATURE_MACOS_VP8").is_some() => {
+            println!("cargo::rerun-if-env-changed=VPX_STATIC");
+            if std::env::var("VPX_STATIC").as_deref() != Ok("1") {
+                panic!("feature `macos-vp8` needs VPX_STATIC=1; see scripts/macos-vp8.sh");
+            }
+            println!("cargo::rustc-cfg=vp8_codec");
+            println!("cargo::rerun-if-changed=src/video/macos.m");
+            println!("cargo::rerun-if-changed=src/video/videotoolbox.m");
+            cc::Build::new()
+                .file("src/video/macos.m")
+                .file("src/video/videotoolbox.m")
+                .flag("-fobjc-arc")
+                .flag("-Wall")
+                .flag("-Werror")
+                .compile("bridge_capture");
+            for framework in [
+                "AVFoundation",
+                "AppKit",
+                "CoreGraphics",
+                "CoreMedia",
+                "CoreVideo",
+                "Foundation",
+                "VideoToolbox",
+            ] {
+                println!("cargo::rustc-link-lib=framework={framework}");
+            }
+        }
         "windows" if windows_vp8 => {
             let lib_dir = std::env::var("VPX_LIB_DIR").unwrap_or_else(|_| {
                 panic!(

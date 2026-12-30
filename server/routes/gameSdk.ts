@@ -1,6 +1,7 @@
 // P8-06 / X-P8-D — game SDK: grant management for the signed-in user (/api/v1/game-sdk) and the SDK API a game
 // calls with its grant token (/api/v1/sdk). See lib/gameSdk.ts. Both answer 404 unless BRIDGE_GAME_SDK is on.
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { Marketplace } from '../db/repositories/MarketplaceRepository';
 import { authMiddleware } from '../middleware/auth';
 import { limits, rateLimit } from '../middleware/rateLimit';
 import { requireStepUp } from '../lib/stepUp';
@@ -77,7 +78,11 @@ gameSdkGrantsRouter.post('/grants', authMiddleware, limits.write(), requireStepU
   res.setHeader('Cache-Control', 'no-store');
   const body = (req.body ?? {}) as Record<string, unknown>;
   let result;
-  try { result = await createGrant(userId, { gameId: body.gameId, scopes: body.scopes, visibility: body.visibility, days: body.days }, v); }
+  try {
+    // A game that staff stopped in the marketplace does not get in again by asking anew.
+    if (typeof body.gameId === 'string' && await Marketplace.stopped(body.gameId)) return res.status(409).json({ error: 'This game was stopped', code: 'game_stopped' });
+    result = await createGrant(userId, { gameId: body.gameId, scopes: body.scopes, visibility: body.visibility, days: body.days }, v);
+  }
   catch (err) { return unavailable(res, err); }
   if (!result.ok) {
     if (result.code === 'too_many') return res.status(409).json({ error: 'Too many active game grants; revoke one first', code: result.code });

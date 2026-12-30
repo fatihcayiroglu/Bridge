@@ -199,8 +199,48 @@ container's): `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_DB`,
 
 - **Object storage (S3/R2) backup was not executed.** No provider is configured
   locally; only the filesystem path was verified.
-- **PITR / WAL archiving is not configured.** RPO is bounded by dump frequency.
+- **PITR / WAL archiving is off unless you turn it on (§7).** Without it, RPO is bounded by dump frequency.
 - **Restore has not been timed at production data volume.**
 - ~~No automated restore verification job.~~ Since P5 the drill (backup → empty
   database → restore → app on restored data → login and read back) runs in
   `selfhost-evidence.yml` on every relevant PR, weekly and on demand.
+
+---
+
+## 7. Back to a moment (point-in-time recovery)
+
+A nightly dump brings back last night. With an archive of every change (WAL) and a
+copy of the cluster to start from, the database comes back to any moment in between,
+for example the second before somebody deleted the wrong thing.
+
+Turn it on once (PostgreSQL restarts), with `backup/archive-wal.sh` readable for the
+account PostgreSQL runs as and the archive **on another disk** than the database:
+
+```conf
+# postgresql.conf
+archive_mode = on
+archive_command = 'WAL_ARCHIVE_DIR=/backups/wal sh /usr/local/bin/archive-wal.sh %p %f'
+archive_timeout = 300      # at most five minutes are lost with the disk of the database
+```
+
+Then, weekly, next to PostgreSQL: `BACKUP_ROOT=/backups POSTGRES_USER=bridge sh base-backup.sh`.
+The copy gets its name only after `pg_verifybackup` has read it back.
+
+To go back (nothing here writes over the damaged database; keep it as evidence):
+
+```bash
+# server and PostgreSQL are stopped
+sh restore-to-time.sh /backups/base/base_<timestamp> /backups/wal '2026-12-24 13:05:00+00' /new/data
+pg_ctl -D /new/data start      # replays the archive up to that moment, then opens for writing
+```
+
+If the archive ends before the moment asked for, PostgreSQL refuses to start and does
+not quietly answer with less. Uploads are not part of this: bring them back as in §5.
+
+- Tried by `scripts/selfhost/run.mjs --scenarios pitr` on real PostgreSQL processes,
+  on one machine and with little data. The Compose files do not turn it on.
+- Watch `pg_stat_archiver`: when archiving fails, PostgreSQL keeps the changes, and the
+  disk of the database fills up.
+- Delete old archives only up to the oldest base backup you keep (`pg_archivecleanup`).
+- The archive holds every message and password hash. It is written readable by its owner
+  only; encrypt the disk or the copy that leaves the house.

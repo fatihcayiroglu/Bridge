@@ -463,7 +463,9 @@ pub fn scene(v: &View) -> Scene {
                 (left / 60.0).floor(),
                 (left % 60.0).floor()
             ),
-            if v.clues.is_empty() {
+            if !v.players.iter().any(|p| p.id == v.viewer) {
+                "Spectating".to_owned()
+            } else if v.clues.is_empty() {
                 "Examine notes and the painting (action / E)".to_owned()
             } else {
                 format!("Your clues: {}", v.clues.join(" | "))

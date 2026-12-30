@@ -11,11 +11,14 @@
 import { randomBytes } from 'node:crypto';
 import * as sfuRegistry from '../../../lib/sfuRegistry';
 import { getRtcIceConfig } from '../../../lib/turnConfig';
+import { watchEstimate } from './estimateWatch';
 import { sfuRooms, sfuPeers, getOrCreateRoom, createWebRtcTransport, getRoomPeerList, cleanupPeer, RoomOwnedElsewhereError } from './rooms';
 import { detachActivitiesForVoiceChannel } from '../../activityDetach';
 import type { BridgeSocket, BridgeIO, BridgeUser, SfuPeer, RtpCapabilities, DtlsParameters, RtpParameters } from './types';
 // Sprint 120: A3 — Merkezi simulcast encoding config'den import
 import { normalizeProducerRtpParameters } from './encodings';
+import { announceVideoCodecs } from './codecs';
+import { SEND_LIMITS } from './config';
 // Channel rooms: ./authority (membership, permissions, lifecycle). Group-DM rooms: GroupDms.
 import { GroupDms } from '../../../db/repositories';
 
@@ -23,6 +26,7 @@ import logger from '../../../lib/logger';
 import { isolateSocketHandler } from '../../handlerIsolation';
 import { isStageParticipant, isStageSpeaker } from '../stage';
 import { authorizeChannelMediaRoom } from './authority';
+import { isServerMuted } from '../../../lib/voiceModeration';
 import { armMediaExpiryEviction } from '../../mediaExpiryEviction';
 
 export { initMediasoup, isSFUReady } from './workers';
@@ -237,7 +241,7 @@ export function registerSFUHandlers(
       }
       const room = await getOrCreateRoom(channelId);
       if (!isMediaSocketConnected()) return;
-      socket.emit('sfu:rtp-capabilities', { requestId: boundedRequestId(requestId), rtpCapabilities: room.router.rtpCapabilities });
+      socket.emit('sfu:rtp-capabilities', { requestId: boundedRequestId(requestId), rtpCapabilities: room.router.rtpCapabilities, limits: SEND_LIMITS });
     } catch (e: unknown) {
       if (!isMediaSocketConnected()) return;
       // RTP capabilities are the FIRST SFU request a client makes. If another
@@ -424,6 +428,8 @@ export function registerSFUHandlers(
             userId:      p.userId,
             displayName: p.displayName,
             avatarColor: p.avatarColor,
+            muted:       p.muted,
+            deafened:    p.deafened,
             producers: [...p.producers.entries()].map(([kind, prod]) => ({ kind, producerId: prod.id })),
           });
         }
@@ -619,6 +625,8 @@ export function registerSFUHandlers(
           userId:      p.userId,
           displayName: p.displayName,
           avatarColor: p.avatarColor,
+          muted:       p.muted,
+          deafened:    p.deafened,
           producers: [...p.producers.entries()].map(([kind, prod]) => ({ kind, producerId: prod.id })),
         });
       }
@@ -631,6 +639,8 @@ export function registerSFUHandlers(
         channelId,
         resumeToken: nextToken,
         existingPeers,
+        // Told to the others as well when this one cannot receive what they could so far.
+        videoCodecs:        announceVideoCodecs(io, room),
         iceServers:         iceConfig.iceServers,
         iceTransportPolicy: iceConfig.iceTransportPolicy,
         ...(iceConfig.warning ? { warning: iceConfig.warning } : {}),
@@ -744,7 +754,10 @@ export function registerSFUHandlers(
         throw err;
       }
       if (direction === 'send') peer.sendTransport = transport;
-      else                      peer.recvTransport = transport;
+      else {
+        peer.recvTransport = transport;
+        watchEstimate(transport, peer.consumers);
+      }
 
       transport.on('dtlsstatechange', (state) => {
         if (state === 'closed' || state === 'failed') {
@@ -834,6 +847,10 @@ export function registerSFUHandlers(
         return emitSfuError(socket, 'produce', requestId, 'INVALID_PRODUCER', 'Medya yayını başlatılamadı.');
       }
       const trackKind = isScreenAudio ? 'screen-audio' : (isScreen ? 'screen' : kind);
+      // A moderator's mute holds for the call: the microphone cannot be published again until it is lifted.
+      if (trackKind === 'audio' && peer.serverId && await isServerMuted(peer.channelId, user._id)) {
+        return emitSfuError(socket, 'produce', requestId, 'SERVER_MUTED', 'Bir moderatör sizi bu görüşmede susturdu.');
+      }
       if (peer.producers.has(trackKind)) {
         return emitSfuError(socket, 'produce', requestId, 'ALREADY_EXISTS', 'Bu medya yayını zaten açık.');
       }
@@ -1011,6 +1028,22 @@ export function registerSFUHandlers(
       if (consumer) await consumer.resume();
     } catch (e: unknown) {
       logger.error({ detail: e }, '[SFU] resume-consumer error:');
+    }
+  }));
+
+  // ── sfu:pause-consumer ───────────────────────────────────────────────────
+  // A receiver that shows a picture nowhere says so, and none of it is sent until it resumes (which also asks the
+  // sender for a whole picture). Sound is never paused: it has to be heard whatever is on the screen.
+  // Only less is sent than before, so this needs no new authorization; resuming does and gets it above.
+  socket.on('sfu:pause-consumer', isolateSocketHandler(socket, 'sfu:pause-consumer', async (payload: { producerId?: unknown }) => {
+    const producerId = payload?.producerId;
+    if (!isBoundedId(producerId)) return;
+    const consumer = sfuPeers.get(socket.id)?.consumers.get(producerId);
+    if (!consumer || consumer.kind !== 'video') return;
+    try {
+      await consumer.pause();
+    } catch (e: unknown) {
+      logger.error({ detail: e }, '[SFU] pause-consumer error:');
     }
   }));
 

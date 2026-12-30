@@ -1,12 +1,26 @@
 // server/db/repositories/AuthRepository.ts
 // Kimlik doğrulama nesneleri (refresh token, WebAuthn, audit log) sorgularını toplar.
 
+import { waysIn } from '../../lib/passkeyKinds';
 import { v4 as uuidv4 } from 'uuid';
 import db from '../loader';
 import { postgresPoolOrTestFallback } from './postgresInvariant';
 import { parseTokenVersion } from '../../lib/tokenVersion';
 import { parsePersistedEpochMillis } from '../../lib/persistedEpoch';
 import { parsePersistedNonNegativeInteger } from '../../lib/persistedInteger';
+import logger from '../../lib/logger';
+import type { LogHead, LogReport } from '../../lib/logSeal';
+import { ADMIN_LOG_NAME, keepHead, keptHeads } from '../../lib/logHeads';
+import { auditLogNames, checkAdminLog, checkAuditLog, insertSealedAdmin, insertSealedAudit, letAuditGo } from './sealedAudit';
+
+type Client = import('pg').PoolClient;
+const SNAPSHOT = 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY';
+
+interface PasswordHolder { password?: string; email?: string | null; emailVerified?: unknown; tokenVersion?: unknown }
+type Ways = ReturnType<typeof waysIn>;
+const isVerified = (value: unknown): boolean => value === true || value === 1 || value === '1' || value === 't';
+/** Whether the owner still gets in when one of the things that open the account is lost. */
+const survivesALoss = (person: PasswordHolder | null, ways: Ways): boolean => ways.places >= 2 || (ways.usable > 0 && !!person?.email && isVerified(person.emailVerified));
 
 class AuthRepository {
   private refreshStore() {
@@ -59,7 +73,15 @@ class AuthRepository {
    */
   async revokeByFamily(family: string) {
     if (!family) return;
-    return this.refreshStore().remove({ family });
+    await this.removeWholeSession({ family });
+  }
+
+  /**
+   * A renewal that runs at the same time holds the row of the old token while it writes the new one. The first removal
+   * waits for it, but cannot see what it wrote; the next one can. Afterwards there is no token left to renew with.
+   */
+  private async removeWholeSession(query: { family: string; userId?: string }): Promise<void> {
+    while (Number((await this.refreshStore().remove(query))?.deleted ?? 0) > 0);
   }
 
   async findByFamily(family: string) {
@@ -67,6 +89,63 @@ class AuthRepository {
     const result = await this.refreshStore().find({ family });
     if (!Array.isArray(result)) throw new Error('Refresh-token store returned an invalid result');
     return result;
+  }
+
+  // ── Sessions: a refresh-token family is one sign-in ────────
+
+  /** Whether the session still has a refresh token that can be used. */
+  async sessionIsOpen(userId: string, sid: string): Promise<boolean> {
+    const row = await this.refreshStore().findOne({ family: sid, userId, used: false });
+    return Boolean(row) && (parsePersistedEpochMillis(row?.expiresAt) ?? 0) > Date.now();
+  }
+
+  /** Open sessions, the most recently used first. */
+  async listSessions(userId: string) {
+    const rows = await this.refreshStore().find({ userId, used: false });
+    if (!Array.isArray(rows)) throw new Error('Refresh-token store returned an invalid result');
+    const now = Date.now();
+    return rows.flatMap((row) => {
+      const usedAt = parsePersistedEpochMillis(row.createdAt);
+      if (!row.family || (parsePersistedEpochMillis(row.expiresAt) ?? 0) <= now) return [];
+      return [{
+        id: row.family,
+        client: row.client ?? null,
+        startedAt: parsePersistedEpochMillis(row.startedAt),
+        // A client renews its token about every quarter of an hour while it runs.
+        usedAt,
+      }];
+    }).sort((a, b) => Number(b.usedAt ?? 0) - Number(a.usedAt ?? 0));
+  }
+
+  async endSession(userId: string, sid: string): Promise<boolean> {
+    if (!sid) return false;
+    const open = await this.sessionIsOpen(userId, sid);
+    await this.removeWholeSession({ family: sid, userId });
+    return open;
+  }
+
+  private activityStore() {
+    const store = db.accountActivity;
+    if (!store) throw new Error('Account-activity store is unavailable');
+    return store;
+  }
+
+  async insertActivity(userId: string, kind: string, client: string | null) {
+    return this.activityStore().insert({ _id: uuidv4(), userId, kind, client, createdAt: Date.now() });
+  }
+
+  /** The newest first; `before` goes on from the last one that was shown. */
+  async listActivity(userId: string, limit: number, before?: number) {
+    return this.activityStore().find(before ? { userId, createdAt: { $lt: before } } : { userId }).sort({ createdAt: -1 }).limit(limit);
+  }
+
+  async lastActivityAt(userId: string, kind: string): Promise<number> {
+    const [last] = await this.activityStore().find({ userId, kind }).sort({ createdAt: -1 }).limit(1);
+    return Number(last?.createdAt ?? 0);
+  }
+
+  async removeActivityBefore(time: number) {
+    return this.activityStore().remove({ createdAt: { $lt: time } });
   }
 
   async updateRefreshTokenWhere(filter: Record<string, unknown>, modifier: Record<string, unknown>) {
@@ -89,8 +168,9 @@ class AuthRepository {
     now: number;
     expiresAt: number;
   }): Promise<
-    | { status: 'ok'; user: Record<string, unknown> }
-    | { status: 'reuse' | 'expired' | 'not_found' | 'user_not_found' | 'revoked' }
+    | { status: 'ok'; user: Record<string, unknown>; family: string }
+    | { status: 'reuse'; userId: string; client: string | null }
+    | { status: 'expired' | 'not_found' | 'user_not_found' | 'revoked' }
     | null
   > {
     if (!input.oldTokenHash || !input.newTokenHash || !input.newFamily ||
@@ -111,8 +191,9 @@ class AuthRepository {
       await client.query('BEGIN');
       const selected = await client.query<{
         token: string; userId: string; expiresAt: number | string; used: boolean | number; family: string | null; tokenVersion: number | string;
+        client: string | null; startedAt: number | string | null;
       }>(
-        `SELECT token, "userId", "expiresAt", used, family, "tokenVersion"
+        `SELECT token, "userId", "expiresAt", used, family, "tokenVersion", client, "startedAt"
            FROM refresh_tokens
           WHERE token = $1
           FOR UPDATE`,
@@ -127,12 +208,13 @@ class AuthRepository {
 
       if (row.used === true || row.used === 1) {
         if (row.family) {
-          await client.query('DELETE FROM refresh_tokens WHERE family = $1', [row.family]);
+          // Again until nothing is left, as in removeWholeSession.
+          while ((await client.query('DELETE FROM refresh_tokens WHERE family = $1', [row.family])).rowCount);
         } else {
           await client.query('DELETE FROM refresh_tokens WHERE "userId" = $1', [row.userId]);
         }
         await client.query('COMMIT');
-        return { status: 'reuse' };
+        return { status: 'reuse', userId: row.userId, client: row.client };
       }
 
       let rowExpiresAt: number | null;
@@ -195,13 +277,13 @@ class AuthRepository {
       );
       await client.query(
         `INSERT INTO refresh_tokens
-           (token, "userId", "expiresAt", "createdAt", used, "usedAt", family, "tokenVersion")
-         VALUES ($1, $2, $3, $4, FALSE, NULL, $5, $6)`,
-        [input.newTokenHash, row.userId, input.expiresAt, input.now, family, currentVersion],
+           (token, "userId", "expiresAt", "createdAt", used, "usedAt", family, "tokenVersion", client, "startedAt")
+         VALUES ($1, $2, $3, $4, FALSE, NULL, $5, $6, $7, $8)`,
+        [input.newTokenHash, row.userId, input.expiresAt, input.now, family, currentVersion, row.client, row.startedAt],
       );
 
       await client.query('COMMIT');
-      return { status: 'ok', user };
+      return { status: 'ok', user, family };
     } catch (error) {
       try { await client.query('ROLLBACK'); } catch { /* preserve original error */ }
       throw error;
@@ -334,18 +416,158 @@ class AuthRepository {
     return this.webauthnCollection().remove({ _id: id, userId });
   }
 
+  /**
+   * One passkey goes, unless the account is worse off than its owner can mend: with no password and nothing else that opens it
+   * (`opensOtherwise`), one that works has to stay, and where losing one thing could be survived before, it still can be after.
+   * Everything is read behind the lock of the account's row, so that several requests at once see one another.
+   */
+  async removePasskey(id: string, userId: string, opensOtherwise: boolean): Promise<'removed' | 'missing' | 'last'> {
+    return this.weigh('removePasskey', userId, async (person, kept, write) => {
+      const after = kept.filter((one) => one._id !== id);
+      if (after.length === kept.length) return 'missing';
+      if (!opensOtherwise && !person?.password) {
+        const [before, left] = [kept, after].map((all) => waysIn(all.map((one) => one.deviceType))) as [Ways, Ways];
+        if (after.length === 0 || (left.usable === 0 && before.usable > 0) || (survivesALoss(person, before) && !survivesALoss(person, left))) return 'last';
+      }
+      await write.passkey(id);
+      return 'removed';
+    });
+  }
+
+  /**
+   * Takes the password away and ends every token made before. Only where a passkey opens the account and one lost thing does not
+   * lose it: a verified address, by which a password can be set again, or passkeys in two places.
+   */
+  async removePassword(userId: string): Promise<'removed' | 'none' | 'passkey' | 'second'> {
+    return this.weigh('removePassword', userId, async (person, kept, write) => {
+      const ways = waysIn(kept.map((one) => one.deviceType));
+      if (!person?.password) return 'none';
+      if (ways.usable === 0) return 'passkey';
+      if (!survivesALoss(person, ways)) return 'second';
+      await write.noPassword(person);
+      return 'removed';
+    });
+  }
+
+  private async weigh<T>(what: string, userId: string, judge: (person: PasswordHolder | null, kept: Array<{ _id: string; deviceType?: unknown }>, write: {
+    passkey(id: string): Promise<unknown>; noPassword(person: PasswordHolder): Promise<unknown>;
+  }) => Promise<T>): Promise<T> {
+    const pool = this.logPool(what);
+    if (pool) {
+      return this.inTransaction(pool, async (client) => {
+        const person = (await client.query('SELECT password, email, "emailVerified" FROM users WHERE _id = $1 FOR UPDATE', [userId])).rows[0] as PasswordHolder | undefined;
+        const kept = (await client.query('SELECT _id, "deviceType" FROM webauthn_credentials WHERE "userId" = $1', [userId])).rows as Array<{ _id: string; deviceType?: unknown }>;
+        return judge(person ?? null, kept, {
+          passkey: (id) => client.query('DELETE FROM webauthn_credentials WHERE _id = $1 AND "userId" = $2', [id, userId]),
+          noPassword: () => client.query(`UPDATE users SET password = '', "tokenVersion" = "tokenVersion" + 1 WHERE _id = $1`, [userId]),
+        });
+      });
+    }
+    return judge(await db.users.findOne({ _id: userId }) as PasswordHolder | null, await this.findCredentialsByUser(userId) as Array<{ _id: string; deviceType?: unknown }>, {
+      passkey: (id) => this.deleteCredential(id, userId),
+      noPassword: (person) => db.users.update({ _id: userId }, { $set: { password: '', tokenVersion: Number(person.tokenVersion ?? 0) + 1 } }),
+    });
+  }
+
   // ── Admin / Audit Logs ─────────────────────────────────────
 
+  private logPool(operation: string) {
+    const raw = (db as unknown as { _pool?: import('pg').Pool })._pool;
+    return postgresPoolOrTestFallback(typeof raw?.connect === 'function' ? raw : null, `AuthRepository ${operation}`);
+  }
+
+  private async inTransaction<T>(pool: import('pg').Pool, work: (client: Client) => Promise<T>, begin = 'BEGIN'): Promise<T> {
+    const client = await pool.connect();
+    let broken: Error | undefined;
+    try {
+      await client.query(begin);
+      const result = await work(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (err) {
+      try { await client.query('ROLLBACK'); } catch (e) { broken = e as Error; }
+      throw err;
+    } finally {
+      client.release(broken);
+    }
+  }
+
+  /** Written together with a seal over it and the row before (lib/logSeal.ts). */
   async insertAdminLog(data: Record<string, unknown>) {
-    return this.adminLogStore().insert({ _id: uuidv4(), createdAt: Date.now(), ...data });
+    const pool = this.logPool('insertAdminLog');
+    if (!pool) return this.adminLogStore().insert({ _id: uuidv4(), createdAt: Date.now(), ...data });
+    const row = await this.inTransaction(pool, (client) => insertSealedAdmin(client, data));
+    // Outside the database: rows cut off at the end show against a head that was kept here.
+    logger.info({ event: 'admin.log.head', seq: row.seq, seal: row.seal }, 'Administration log sealed');
+    await keepHead(ADMIN_LOG_NAME, row);
+    return row;
+  }
+
+  /** Reads the whole log in one snapshot. `expected`: a head somebody kept, which must still be there. */
+  async verifyAdminLog(expected: LogHead | null = null): Promise<LogReport> {
+    const pool = this.logPool('verifyAdminLog');
+    const heads = [...(await keptHeads(ADMIN_LOG_NAME)).of(ADMIN_LOG_NAME), ...(expected ? [expected] : [])];
+    if (!pool) return checkAdminLog({ query: async () => ({ rows: [] }) }, heads);
+    return this.inTransaction(pool, (client) => checkAdminLog(client, heads), SNAPSHOT);
+  }
+
+  async verifyAuditLog(serverId: string, expected: LogHead | null = null): Promise<LogReport> {
+    const pool = this.logPool('verifyAuditLog');
+    // The heads first: one written meanwhile would be missing in the snapshot.
+    const heads = [...(await keptHeads(serverId)).of(serverId), ...(expected ? [expected] : [])];
+    if (!pool) return checkAuditLog({ query: async () => ({ rows: [] }) }, serverId, heads);
+    return this.inTransaction(pool, (client) => checkAuditLog(client, serverId, heads), SNAPSHOT);
+  }
+
+  /** The logs of all communities; `broken` has only those with something wrong. */
+  async verifyAuditLogs(): Promise<{ intact: boolean; logs: number; sealed: number; goneCommunities: number; broken: Array<LogReport & { serverId: string }> }> {
+    const answer = { intact: true, logs: 0, sealed: 0, goneCommunities: 0, broken: [] as Array<LogReport & { serverId: string }> };
+    const pool = this.logPool('verifyAuditLogs');
+    if (!pool) return answer;
+    const heads = await keptHeads();
+    const named = heads.logs().filter((log) => log !== ADMIN_LOG_NAME);
+    const names = await this.inTransaction(pool, (client) => auditLogNames(client, named), SNAPSHOT);
+    for (const { serverId, exists } of names) {
+      // The log of a community goes with it; that it went is all that can be said here.
+      if (!exists) { answer.goneCommunities += 1; continue; }
+      const report = await this.inTransaction(pool, (client) => checkAuditLog(client, serverId, heads.of(serverId)), SNAPSHOT);
+      answer.logs += 1;
+      answer.sealed += report.sealed;
+      if (!report.intact) { answer.intact = false; answer.broken.push({ serverId, ...report }); }
+    }
+    return answer;
+  }
+
+  /** Rows of all communities from before `before`. `refused`: logs that are not intact, of which nothing goes. */
+  async letAuditLogsGo(before: number): Promise<{ gone: number; refused: string[] }> {
+    const pool = this.logPool('letAuditLogsGo');
+    const answer = { gone: 0, refused: [] as string[] };
+    if (!pool) return answer;
+    const old = await pool.query<{ serverId: string }>('SELECT DISTINCT "serverId" FROM audit_logs WHERE "createdAt" < $1', [before]);
+    const heads = old.rows.length ? await keptHeads() : null;
+    for (const { serverId } of old.rows) {
+      const gone = await this.inTransaction(pool, (client) => letAuditGo(client, serverId, before, heads!.of(serverId)));
+      if (gone === null) answer.refused.push(serverId); else answer.gone += gone;
+    }
+    return answer;
   }
 
   async findAdminLogs(query: Record<string, unknown> = {}, limit = 100) {
     return this.adminLogStore().find(query).sort({ createdAt: -1 }).limit(limit) ?? [];
   }
 
-  async insertAuditLog(data: Record<string, unknown>) {
-    return this.auditLogStore().insert({ _id: uuidv4(), createdAt: Date.now(), ...data });
+  /**
+   * Sealed over the row before in the same community. `client`: the transaction the record belongs to, so that neither is
+   * there without the other; several records on one client have to be written one after the other.
+   */
+  async insertAuditLog(data: Record<string, unknown>, client?: Client) {
+    // Whether it stays is not known yet, so its head is not kept: the next one stands for it.
+    if (client) return insertSealedAudit(client, data);
+    const pool = this.logPool('insertAuditLog');
+    if (!pool) return this.auditLogStore().insert({ _id: uuidv4(), createdAt: Date.now(), ...data });
+    const row = await this.inTransaction(pool, (own) => insertSealedAudit(own, data));
+    await keepHead(row.serverId, row);
+    return row;
   }
 
   async findAuditLogs(serverId: string, limit = 50) {

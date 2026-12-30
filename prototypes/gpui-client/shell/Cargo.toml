@@ -31,10 +31,18 @@ serde_json = "1"
 zeroize = "1"
 # Decodes the embedded tray icon (same major as tray-icon's).
 png = "0.18"
+# Memory and processor load (same version the lock file already has).
+sysinfo = { version = "0.31.4", default-features = false, features = ["system"] }
+
+# The time this program has worked (same version the lock file already has).
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", default-features = false, features = ["std", "time"] }
 
 # Linux tray: StatusNotifierItem + dbusmenu over D-Bus, no GTK.
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 ksni = { version = "0.3.8", default-features = false, features = ["blocking", "async-io"] }
+# System notices (same version ksni uses).
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
 
 # Windows notification area / macOS menu bar (no GTK on Linux: not used there).
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
@@ -43,19 +51,21 @@ tray-icon = { version = "0.27", default-features = false }
 # registers none there either.
 global-hotkey = { version = "0.11", default-features = false }
 
+# Says how warm the computer is (same version the lock file already has).
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSProcessInfo"] }
+
 [target.'cfg(windows)'.dependencies]
 # Owner-only named pipe for argument forwarding (the only unsafe code stays in win-cred-local).
-win-cred-local = { path = "../../../rust/win-cred-local", features = ["pipe"] }
+win-cred-local = { path = "../../../rust/win-cred-local", features = ["pipe", "usage"] }
 tokio = { version = "1", features = ["rt", "net", "io-util", "time", "sync", "macros"] }
 # Per-user bridge:// registration under HKCU\Software\Classes (safe API).
 winreg = "0.55"
+# System notices (same version GPUI uses).
+windows = { version = "0.61", features = ["Data_Xml_Dom", "Foundation", "System_Power", "UI_Notifications"] }
 
 [dev-dependencies]
 tempfile = "3"
-
-# The SNI test inspects the tray over a real session bus.
-[target.'cfg(all(unix, not(target_os = "macos")))'.dev-dependencies]
-zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
 
 [lints.rust]
 unsafe_code = "forbid"

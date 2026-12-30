@@ -1,0 +1,506 @@
+import Foundation
+import SwiftUI
+
+/// What a problem is on the screen; never the server's own words. Same list as Android's `Problem`.
+enum Problem: Equatable {
+    case badAddress, addressPlain, offline, wrongPassword, wrongCode, codeExpired, unverified
+    case wait(seconds: UInt64)
+    case signedOut, vaultClosed, notAllowed, gone, tooLong, sealed, secondFactor
+    case refused(code: String)
+    case unexpected, missing
+
+    init(_ error: Error) {
+        guard let trouble = error as? Trouble else {
+            self = .unexpected
+            return
+        }
+        switch trouble {
+        case .BadAddress: self = .badAddress
+        case .Offline: self = .offline
+        case .WrongPassword: self = .wrongPassword
+        case .WrongCode: self = .wrongCode
+        case .CodeExpired: self = .codeExpired
+        case .Unverified: self = .unverified
+        case .Wait(let seconds): self = .wait(seconds: seconds)
+        case .SignedOut: self = .signedOut
+        case .VaultClosed: self = .vaultClosed
+        case .NotAllowed: self = .notAllowed
+        case .Gone: self = .gone
+        case .TooLong: self = .tooLong
+        case .Sealed: self = .sealed
+        case .SecondFactor: self = .secondFactor
+        case .Refused(let code): self = .refused(code: String(code.prefix(64)))
+        case .Unexpected: self = .unexpected
+        }
+    }
+
+    /// A problem of letting a device in, where the server's refusals have words of their own.
+    var pairText: String {
+        switch self {
+        case .gone: return String(localized: "pair_unknown")
+        case .offline: return String(localized: "pair_lost")
+        case .refused(code: "PAIRING_TAKEN"): return String(localized: "pair_taken")
+        case .refused(code: "PAIRING_SIGN_IN_AGAIN"): return String(localized: "pair_sign_in_again")
+        default: return text
+        }
+    }
+
+    /// An `http://` address to a server that is not this computer is refused with its own words.
+    static func address(_ typed: String, _ error: Error) -> Problem {
+        let plain = typed.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("http://")
+        if case .BadAddress = error as? Trouble, plain { return .addressPlain }
+        return Problem(error)
+    }
+
+    var text: String {
+        switch self {
+        case .badAddress: return String(localized: "address_bad")
+        case .addressPlain: return String(localized: "address_plain")
+        case .offline: return String(localized: "server_unreachable")
+        case .wrongPassword: return String(localized: "wrong_credentials")
+        case .wrongCode: return String(localized: "wrong_code")
+        case .codeExpired: return String(localized: "code_expired")
+        case .unverified: return String(localized: "unverified")
+        case .wait(let seconds): return String(format: String(localized: "too_many"), String(seconds))
+        case .signedOut: return String(localized: "session_ended")
+        case .vaultClosed: return String(localized: "vault_closed")
+        case .notAllowed: return String(localized: "not_allowed")
+        case .gone: return String(localized: "gone")
+        case .tooLong: return String(localized: "too_long")
+        case .sealed: return String(localized: "keys_elsewhere")
+        case .secondFactor: return String(localized: "second_factor")
+        case .refused(let code): return String(format: String(localized: "refused"), code)
+        case .unexpected: return String(localized: "unexpected")
+        case .missing: return String(localized: "sign_in_missing")
+        }
+    }
+}
+
+enum Screen: Equatable {
+    case starting
+    case signIn(address: String, problem: Problem?, busy: Bool)
+    case code(problem: Problem?, busy: Bool)
+    case inside(me: Person)
+    /// This device asks to be let in by another one: the code, and where it stands.
+    case pair(address: String, offer: PairOffer?, read: Bool, ended: Paired?, problem: Problem?)
+}
+
+/// Letting another device in from this one.
+struct LetIn: Equatable {
+    enum Done: Equatable { case allowed, refused }
+    var ask: PairAsk?
+    var secondFactor = false
+    var busy = false
+    var problem: Problem?
+    var done: Done?
+}
+
+extension PairAsk {
+    /// Which program asks, as the desktop calls it: Bridge's own apps in words, a browser by its name.
+    var client: String {
+        let name: String
+        switch app {
+        case "desktop": name = String(localized: "session_desktop")
+        case "mobile": name = String(localized: "session_mobile")
+        case "unknown": name = String(localized: "session_unknown")
+        default: name = app
+        }
+        return system.isEmpty ? name : "\(name) · \(system)"
+    }
+}
+
+extension Place {
+    var key: String {
+        switch self {
+        case .channel(_, let channel): return "c:\(channel)"
+        case .direct(let dm, _): return "d:\(dm)"
+        case .group(let group): return "g:\(group)"
+        }
+    }
+}
+
+/// The core says what changed on its own threads; only a note is taken there.
+private final class Relay: Watcher, @unchecked Sendable {
+    weak var session: Session?
+    func changed(what: Changed) {
+        Task { @MainActor [weak session] in session?.look(what) }
+    }
+}
+
+/// The phone's whole state, on the main actor. Same steps as Android's `Session`.
+@MainActor
+final class Session: ObservableObject {
+    @Published private(set) var screen: Screen = .starting
+    @Published private(set) var link: Link = .resting
+    @Published private(set) var servers: [ServerRow] = []
+    @Published private(set) var channels: [String: [ChannelSection]] = [:]
+    @Published private(set) var directs: [DirectRow] = []
+    @Published private(set) var talks: [String: TalkView] = [:]
+    /// Friends, requests and blocked people (NATIVE-PARITY A6, A10), as the core last read them.
+    @Published private(set) var people = PeopleView(loaded: false, friends: [], asking: [], blocked: [])
+    /// The world of a voice channel and its match, as the core last said; `nil` before it was asked once.
+    @Published private(set) var play: PlayView?
+    @Published var problem: Problem?
+    /// A sound is due (the core decides when, rust/bridge-mobile/src/cues.rs); `from` names who wrote.
+    var onSound: (@MainActor (Cue, String) -> Void)?
+
+    private let vault: Vault
+    private let defaults: UserDefaults
+    private let relay = Relay()
+    private var bridge: Bridge?
+
+    init(vault: Vault, defaults: UserDefaults = .standard) {
+        self.vault = vault
+        self.defaults = defaults
+        relay.session = self
+    }
+
+    private var keptAddress: String? {
+        get { defaults.string(forKey: "bridge.server") }
+        set { defaults.set(newValue, forKey: "bridge.server") }
+    }
+
+    fileprivate func look(_ what: Changed) {
+        guard let bridge else { return }
+        switch what {
+        case .link(let link): self.link = link
+        case .servers: servers = bridge.servers()
+        case .channels(let id): channels[id] = bridge.channels(serverId: id)
+        case .directs: directs = bridge.directs()
+        case .people: people = bridge.people()
+        case .play: play = bridge.play()
+        case .talk(let place): talks[place.key] = bridge.talk(place: place)
+        case .signedOut: signedOut(.signedOut)
+        case .sound(let cue, let from): onSound?(cue, from)
+        }
+    }
+
+    private func signedOut(_ problem: Problem?) {
+        servers = []
+        channels = [:]
+        directs = []
+        talks = [:]
+        people = PeopleView(loaded: false, friends: [], asking: [], blocked: [])
+        play = nil
+        link = .resting
+        screen = .signIn(address: bridge?.address() ?? keptAddress ?? "", problem: problem, busy: false)
+    }
+
+    private func open(_ address: String) throws -> Bridge {
+        if let bridge, bridge.address() == address { return bridge }
+        let new = try Bridge(address: address, vault: vault, watcher: relay)
+        bridge = new
+        return new
+    }
+
+    func start() async {
+        guard let address = keptAddress else {
+            screen = .signIn(address: "", problem: nil, busy: false)
+            return
+        }
+        do {
+            if let me = try await open(address).resume() {
+                await entered(me)
+            } else {
+                screen = .signIn(address: address, problem: nil, busy: false)
+            }
+        } catch {
+            screen = .signIn(address: address, problem: Problem(error), busy: false)
+        }
+    }
+
+    func signIn(typed: String, name: String, password: String) async {
+        if name.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty {
+            screen = .signIn(address: typed, problem: .missing, busy: false)
+            return
+        }
+        let address: String
+        do {
+            address = try serverAddress(typed: typed)
+        } catch {
+            screen = .signIn(address: typed, problem: Problem.address(typed, error), busy: false)
+            return
+        }
+        screen = .signIn(address: typed, problem: nil, busy: true)
+        do {
+            switch try await open(address).signIn(name: name, password: password) {
+            case .in(let me):
+                keptAddress = address
+                await entered(me)
+            case .codeWanted:
+                keptAddress = address
+                screen = .code(problem: nil, busy: false)
+            }
+        } catch {
+            screen = .signIn(address: typed, problem: Problem(error), busy: false)
+        }
+    }
+
+    func secondStep(_ code: String) async {
+        guard let bridge else { return }
+        screen = .code(problem: nil, busy: true)
+        do {
+            await entered(try await bridge.secondStep(code: code.trimmingCharacters(in: .whitespaces)))
+        } catch {
+            let problem = Problem(error)
+            screen = problem == .codeExpired
+                ? .signIn(address: bridge.address(), problem: problem, busy: false)
+                : .code(problem: problem, busy: false)
+        }
+    }
+
+    private var pairing: Task<Void, Never>?
+    @Published private(set) var letIn = LetIn()
+
+    /// Shows a code for this device on the server typed in the sign-in form, and waits for another device to allow it.
+    func pairWithAnother(typed: String) {
+        let address: String
+        do {
+            address = try serverAddress(typed: typed)
+        } catch {
+            screen = .signIn(address: typed, problem: Problem.address(typed, error), busy: false)
+            return
+        }
+        pairing?.cancel()
+        screen = .pair(address: typed, offer: nil, read: false, ended: nil, problem: nil)
+        pairing = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let bridge = try self.open(address)
+                let offer = try await bridge.pairBegin()
+                self.screen = .pair(address: typed, offer: offer, read: false, ended: nil, problem: nil)
+                while !Task.isCancelled {
+                    try await Task.sleep(nanoseconds: 2_000_000_000)
+                    let now = try await bridge.pairWait()
+                    switch now {
+                    case .waiting(_, let read):
+                        self.screen = .pair(address: typed, offer: offer, read: read, ended: nil, problem: nil)
+                    case .in(let me):
+                        self.keptAddress = address
+                        await self.entered(me)
+                        return
+                    default:
+                        self.screen = .pair(address: typed, offer: offer, read: false, ended: now, problem: nil)
+                        return
+                    }
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                self.screen = .pair(address: typed, offer: nil, read: false, ended: nil, problem: Problem(error))
+            }
+        }
+    }
+
+    /// Gives the code up and goes back to the sign-in form.
+    func stopPairing() {
+        pairing?.cancel()
+        pairing = nil
+        if let bridge { Task { try? await bridge.pairCancel() } }
+        backToSignIn()
+    }
+
+    func letInAgain() { letIn = LetIn() }
+
+    /// Looks up the code of another device (typed, or the link its squares hold).
+    func pairLook(_ code: String) async {
+        guard let bridge else { return }
+        letIn = LetIn(busy: true)
+        do {
+            letIn = LetIn(ask: try await bridge.pairLook(code: code))
+        } catch {
+            letIn = LetIn(problem: Problem(error))
+        }
+    }
+
+    /// Lets the device that was looked at in; the password again, or with two-factor sign-in a code of the app.
+    func pairAllow(password: String, second: String?) async {
+        guard let bridge, let ask = letIn.ask else { return }
+        let before = letIn
+        letIn.busy = true
+        letIn.problem = nil
+        do {
+            try await bridge.pairAllow(code: ask.code, password: password, second: second)
+            letIn = LetIn(ask: ask, done: .allowed)
+        } catch {
+            let problem = Problem(error)
+            letIn = before
+            letIn.problem = problem
+            letIn.secondFactor = before.secondFactor || problem == .secondFactor
+        }
+    }
+
+    func pairRefuse() async {
+        guard let bridge, let ask = letIn.ask else { return }
+        do {
+            try await bridge.pairRefuse(code: ask.code)
+            letIn = LetIn(ask: ask, done: .refused)
+        } catch {
+            letIn.problem = Problem(error)
+        }
+    }
+
+    func backToSignIn() {
+        screen = .signIn(address: bridge?.address() ?? keptAddress ?? "", problem: nil, busy: false)
+    }
+
+    private func entered(_ me: Person) async {
+        screen = .inside(me: me)
+        link = bridge?.link() ?? .resting
+        await loadHome()
+    }
+
+    func loadHome() async {
+        guard let bridge else { return }
+        await attempt { try await bridge.loadServers() }
+        await attempt { try await bridge.loadDirects() }
+        servers = bridge.servers()
+        directs = bridge.directs()
+    }
+
+    func loadPeople() async { await peopleAction { try await $0.loadPeople() } }
+
+    /// Each step is decided again by the server; the lists are read again after it.
+    @discardableResult
+    func askFriend(_ username: String) async -> Bool { await peopleAction { try await $0.askFriend(username: username) } }
+
+    func answerFriend(_ requestId: String, accept: Bool) async {
+        await peopleAction { try await $0.answerFriend(requestId: requestId, accept: accept) }
+    }
+
+    func removeFriend(_ userId: String) async { await peopleAction { try await $0.removeFriend(userId: userId) } }
+
+    func block(_ userId: String) async { await peopleAction { try await $0.block(userId: userId) } }
+
+    func unblock(_ userId: String) async { await peopleAction { try await $0.unblock(userId: userId) } }
+
+    @discardableResult
+    private func peopleAction(_ action: (Bridge) async throws -> Void) async -> Bool {
+        guard let bridge else { return false }
+        let ok = await attempt { try await action(bridge) }
+        people = bridge.people()
+        return ok
+    }
+
+    func loadChannels(_ id: String) async {
+        guard let bridge else { return }
+        await attempt { try await bridge.loadChannels(serverId: id) }
+        channels[id] = bridge.channels(serverId: id)
+    }
+
+    func openTalk(_ place: Place) async {
+        guard let bridge else { return }
+        await attempt { try await bridge.open(place: place) }
+        talks[place.key] = bridge.talk(place: place)
+    }
+
+    func leaveTalk() async { await bridge?.leave() }
+
+    func loadOlder(_ place: Place) async {
+        guard let bridge else { return }
+        await attempt { try await bridge.loadOlder(place: place) }
+        talks[place.key] = bridge.talk(place: place)
+    }
+
+    @discardableResult
+    func send(_ place: Place, _ words: String, answers: String?) async -> Bool {
+        await talkAction(place) { try await $0.send(place: place, words: words, answers: answers) }
+    }
+
+    func sendAgain(_ place: Place, _ id: String) async {
+        await talkAction(place) { try await $0.sendAgain(place: place, id: id) }
+    }
+
+    func discard(_ place: Place, _ id: String) {
+        guard let bridge else { return }
+        bridge.discard(place: place, id: id)
+        talks[place.key] = bridge.talk(place: place)
+    }
+
+    @discardableResult
+    func edit(_ place: Place, _ id: String, _ words: String) async -> Bool {
+        await talkAction(place) { try await $0.edit(place: place, id: id, words: words) }
+    }
+
+    func delete(_ place: Place, _ id: String) async {
+        await talkAction(place) { try await $0.delete(place: place, id: id) }
+    }
+
+    func react(_ place: Place, _ id: String, _ emoji: String) async {
+        await talkAction(place) { try await $0.react(place: place, id: id, emoji: emoji) }
+    }
+
+    @discardableResult
+    private func talkAction(_ place: Place, _ action: (Bridge) async throws -> Void) async -> Bool {
+        guard let bridge else { return false }
+        let ok = await attempt { try await action(bridge) }
+        talks[place.key] = bridge.talk(place: place)
+        return ok
+    }
+
+    @discardableResult
+    private func attempt(_ action: () async throws -> Void) async -> Bool {
+        do {
+            try await action()
+            problem = nil
+            return true
+        } catch {
+            let shown = Problem(error)
+            if shown == .signedOut { signedOut(shown) } else { problem = shown }
+            return false
+        }
+    }
+
+    /// The ten games, in the order of the shared catalogue.
+    func games() -> [GameInfo] { bridge?.gameCatalog() ?? [] }
+
+    /// The language of the games' own lines, as the system has it (`tr-TR`, `pt-BR`, ...).
+    func playLanguage(_ tag: String) { bridge?.setPlayLanguage(tag: tag) }
+
+    /// Into the world of a voice channel: its voice room first, muted and deaf, then the world.
+    func enterWorld(serverId: String, channelId: String) async {
+        guard let bridge else { return }
+        await attempt { try await bridge.enterWorld(serverId: serverId, channelId: channelId) }
+        play = bridge.play()
+    }
+
+    func leaveWorld() { playAction { $0.leaveWorld() } }
+    func goToGame(_ game: String, watch: Bool) { playAction { $0.goToGame(game: game, watch: watch) } }
+    func joinMatch() { playAction { $0.joinMatch() } }
+    func startRound() { playAction { $0.startRound() } }
+    func leaveGame() { playAction { $0.leaveGame() } }
+    func press(_ press: GamePress) { playAction { $0.press(press: press) } }
+    func followNext() { playAction { $0.followNext() } }
+
+    /// What is held: a stick (right +x, down +z, up to 1 long), jump and action. Changes nothing a screen shows.
+    func hold(x: Double, z: Double, jump: Bool = false, action: Bool = false) {
+        bridge?.hold(x: x, z: z, jump: jump, action: action)
+    }
+
+    /// The picture of the world or the match now, drawn by the core for this many points.
+    func picture(width: Int, height: Int, calm: Bool) -> Frame? {
+        bridge?.picture(width: UInt32(max(1, width)), height: UInt32(max(1, height)), calm: calm)
+    }
+
+    private func playAction(_ action: (Bridge) -> Void) {
+        guard let bridge else { return }
+        action(bridge)
+        play = bridge.play()
+    }
+
+    /// In front of a person or not: behind other apps the core keeps no live connection.
+    func awake(_ awake: Bool) { bridge?.awake(awake: awake) }
+
+    func signOut() async {
+        guard let bridge else { return }
+        // Here it is over in any case: the core forgot the sign-in before it asked the server.
+        try? await bridge.signOut()
+        signedOut(nil)
+    }
+
+    /// Lets go of the core; what it held is freed with it.
+    func close() {
+        bridge = nil
+        link = .resting
+    }
+}

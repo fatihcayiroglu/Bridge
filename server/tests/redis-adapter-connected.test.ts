@@ -349,6 +349,37 @@ describe('redisAdapter connected protocol paths',()=>{
     await r.disconnect();
   });
 
+  it('gives the lock to the callers of this process in the order they asked, without polling Redis',async()=>{
+    const r=load(); await r.applyAdapter({adapter:jest.fn()}); const c:any=r.cache;
+    const order:number[]=[]; let inside=0;
+    const asks=()=>pub.set.mock.calls.filter((call:any[])=>call[0]==='bridge:lock:mutation:crowd').length;
+    await Promise.all(Array.from({length:40},(_,i)=>c.withKeyLock('crowd',async()=>{
+      expect(++inside).toBe(1); await new Promise(done=>setTimeout(done,2)); order.push(i); inside--;
+    },{waitMs:2_000,retryMs:1})));
+    expect(order).toEqual(Array.from({length:40},(_,i)=>i));
+    expect(asks()).toBe(40);
+    await r.disconnect();
+  });
+
+  it('a caller that waited too long leaves the queue, and one that hangs loses its turn with the lease',async()=>{
+    const r=load(); await r.applyAdapter({adapter:jest.fn()}); const c:any=r.cache;
+    let finish!:()=>void; const slow=c.withKeyLock('queue',()=>new Promise<void>(done=>{ finish=done; }));
+    const never=jest.fn();
+    await expect(c.withKeyLock('queue',never,{waitMs:20})).rejects.toThrow(/lock timeout/);
+    const next=c.withKeyLock('queue',async()=>'next');
+    finish(); await slow;
+    await expect(next).resolves.toBe('next');
+    expect(never).not.toHaveBeenCalled();
+
+    void c.withKeyLock('hangs',()=>new Promise(()=>{ /* never */ }),{leaseSeconds:1});
+    const later=c.withKeyLock('hangs',async()=>'later',{waitMs:3_000});
+    setTimeout(()=>pub.kv.delete('bridge:lock:mutation:hangs'),900); // The lease in Redis runs out.
+    await expect(later).resolves.toBe('later');
+    await expect(c.withKeyLock('throws',async()=>{ throw new Error('inside'); })).rejects.toThrow('inside');
+    await expect(c.withKeyLock('throws',async()=>'after')).resolves.toBe('after');
+    await r.disconnect();
+  });
+
   it('preserves a successful mutation when best-effort distributed unlock fails',async()=>{
     const r=load(); await r.applyAdapter({adapter:jest.fn()}); const c:any=r.cache;
     const logger=require('../lib/logger').default;

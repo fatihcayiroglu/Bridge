@@ -218,7 +218,7 @@
   .inv-head h2 { margin: 0; flex: 1; font-size: var(--type-title-sm); }
   .inv-x {
     border: 0; background: transparent; color: var(--text-muted);
-    font-size: 20px; line-height: 1; cursor: pointer;
+    font-size: var(--text-xl); line-height: 1; cursor: pointer;
     border-radius: var(--radius-control); padding: 2px 6px;
   }
   .inv-x:hover { background: var(--surface-hover); color: var(--text-primary); }
@@ -236,7 +236,7 @@
   }
   .inv-copy, .inv-new {
     border: 0; border-radius: var(--radius-control);
-    background: var(--brand); color: var(--text-on-solid);
+    background: var(--brand-ink); color: var(--text-on-solid);
     padding: 10px 14px; cursor: pointer; font-weight: 600;
     transition: background var(--duration-fast);
     white-space: nowrap;

@@ -21,6 +21,7 @@
  *     parameters:
  *       - { name: sid, in: path, required: true, schema: { type: string } }
  *       - { name: days, in: query, schema: { type: integer, default: 30, maximum: 90 } }
+ *       - { name: tz, in: query, description: 'IANA time zone the days and hours are counted in; UTC when missing or unknown', schema: { type: string, default: UTC } }
  *     responses:
  *       200: { description: Günlük üye büyüme dizisi }
  * /servers/{sid}/stats/activity:
@@ -30,9 +31,9 @@
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - { name: sid, in: path, required: true, schema: { type: string } }
- *       - { name: days, in: query, schema: { type: integer, default: 7, maximum: 30 } }
+ *       - { name: tz, in: query, description: 'IANA time zone the days and hours are counted in; UTC when missing or unknown', schema: { type: string, default: UTC } }
  *     responses:
- *       200: { description: Günlük mesaj sayıları }
+ *       200: { description: 'Saat ve haftanın günü dağılımı (son 30 gün); peakHour ve peakDay hiç mesaj yoksa null' }
  * /servers/{sid}/stats/retention:
  *   get:
  *     tags: [Stats]
@@ -49,6 +50,8 @@
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - { name: sid, in: path, required: true, schema: { type: string } }
+ *       - { name: days, in: query, schema: { type: integer, default: 30, maximum: 90 } }
+ *       - { name: tz, in: query, description: 'IANA time zone the days and hours are counted in; UTC when missing or unknown', schema: { type: string, default: UTC } }
  *     responses:
  *       200:
  *         description: CSV dosyası
@@ -65,10 +68,16 @@ import { Members, Channels, Servers } from '../db/repositories';
 import { authMiddleware} from '../middleware/auth';
 import { resolvePermissions, hasPermission, PERMS } from '../lib/permissions';
 import { parsePositiveIntWithinBoundQuery } from '../lib/queryNumbers';
+import { busiest, lastDays, statsCsv, timeZoneOf, UTC } from '../lib/statsReport';
+import { userLocale } from '../lib/serverLocale';
 
-// ── Yardımcı: unix ms → YYYY-MM-DD (UTC) ────────────────────────────────────
-function toDateStr(ms: number): string {
-  return new Date(ms).toISOString().slice(0, 10);
+/** Counted in the zone that was asked for; in UTC when the database does not know it. The answer says which one it was. */
+async function inZone<T>(asked: unknown, count: (zone: string) => Promise<T>): Promise<{ zone: string; data: T }> {
+  const zone = timeZoneOf(asked);
+  try { return { zone, data: await count(zone) }; } catch (error) {
+    if (zone === UTC || (error as { code?: string }).code !== '22023') throw error;
+    return { zone: UTC, data: await count(UTC) };
+  }
 }
 
 // Analytics may expose channel names, top-user activity and message-volume data.
@@ -141,15 +150,11 @@ router.get('/:sid/stats/growth', authMiddleware, async (req, res) => {
 
   const days = parsePositiveIntWithinBoundQuery(req.query.days, 30, 90);
   if (days === null) return res.status(400).json({ error: 'days must be a positive safe integer' });
-  const since = Date.now() - days * 86400_000;
-
-  const { joinSeries, msgSeries, totalMembers: totalNow } = await Stats.getGrowthSeries(sid, since);
-
-  // Tüm günleri doldur (boş günler 0 göstersin)
-  const allDays: string[] = [];
-  for (let d = 0; d < days; d++) {
-    allDays.push(toDateStr(since + d * 86400_000));
-  }
+  const now = Date.now();
+  const { zone, data: { joinSeries, msgSeries, totalMembers: totalNow } } = await inZone(req.query.tz,
+    (tz) => Stats.getGrowthSeries(sid, lastDays(days, tz, now).since, tz));
+  // Every day, today included; a day without anything says 0.
+  const allDays = lastDays(days, zone, now).days;
 
   const joinMap = Object.fromEntries(joinSeries.map(r => [r.day, r.newMembers]));
   const msgMap  = Object.fromEntries(msgSeries.map(r => [r.day, r.msgCount]));
@@ -165,6 +170,7 @@ router.get('/:sid/stats/growth', authMiddleware, async (req, res) => {
 
   res.json({
     days,
+    timeZone: zone,
     joinSeries: joinSeriesFull,
     cumulativeSeries,
     messageSeries: allDays.map(day => ({ day, msgCount: msgMap[day] ?? 0 })),
@@ -182,7 +188,7 @@ router.get('/:sid/stats/activity', authMiddleware, async (req, res) => {
   if (!await requireStatsAccess(me.id, sid)) return res.status(403).json({ error: 'Missing permission: MANAGE_SERVER' });
 
   const since = Date.now() - 30 * 86400_000; // son 30 gün
-  const { hours, dows } = await Stats.getActivityDistribution(sid, since);
+  const { zone, data: { hours, dows } } = await inZone(req.query.tz, (tz) => Stats.getActivityDistribution(sid, since, tz));
 
   const hourMap = Object.fromEntries(hours.map(r => [String(r.hour), r.msgCount]));
   const dowMap  = Object.fromEntries(dows.map(r => [String(r.dow),   r.msgCount]));
@@ -200,10 +206,10 @@ router.get('/:sid/stats/activity', authMiddleware, async (req, res) => {
     msgCount: dowMap[String(d)] ?? 0,
   }));
 
-  const peakHour = hourlyDistribution.reduce((a, b) => a.msgCount >= b.msgCount ? a : b);
-  const peakDay  = weeklyDistribution.reduce((a, b) => a.msgCount >= b.msgCount ? a : b);
-
-  res.json({ hourlyDistribution, weeklyDistribution, peakHour, peakDay });
+  res.json({
+    timeZone: zone, hourlyDistribution, weeklyDistribution,
+    peakHour: busiest(hourlyDistribution), peakDay: busiest(weeklyDistribution),
+  });
 });
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -238,46 +244,23 @@ router.get('/:sid/stats/export.csv', authMiddleware, async (req, res) => {
   const sid = String(String(req.params.sid ?? '') ?? "");
 
   if (!await requireOwner(me.id, sid))
-    return res.status(403).json({ error: 'Bu işlem için sunucu sahibi olmanız gerekiyor.' });
+    return res.status(403).json({ error: 'Only the owner of the server can export its analytics', code: 'OWNER_ONLY' });
 
   const days = parsePositiveIntWithinBoundQuery(req.query.days, 30, 90);
   if (days === null) return res.status(400).json({ error: 'days must be a positive safe integer' });
-  const since = Date.now() - days * 86400_000;
-
-  const { joinRows, msgRows, topUsers, chanBreakdown } = await Stats.getCsvData(sid, since);
+  const now = Date.now();
+  const { zone, data: { joinRows, msgRows, topUsers, chanBreakdown } } = await inZone(req.query.tz,
+    (tz) => Stats.getCsvData(sid, lastDays(days, tz, now).since, tz));
 
   const allChannels = await Channels.findByServer(sid);
   const chanMap     = Object.fromEntries(allChannels.map(c => [c._id, c.name]));
-
-  const esc = (v: string | number) => {
-    const raw = String(v);
-    // Spreadsheet applications may execute cells beginning with formula sigils.
-    // Prefix user-controlled/dynamic values with an apostrophe while preserving
-    // RFC 4180-style quote escaping so CSV export cannot become a formula vector.
-    const safe = /^[\t\r\n ]*[=+\-@]/.test(raw) ? `'${raw}` : raw;
-    return `"${safe.replace(/"/g, '""')}"`;
-  };
-  const rows: string[] = [];
-
-  rows.push('Bölüm,Gün/Ad,Değer1,Değer2');
-  rows.push(`Özet,Dönem (gün),${days},`);
-
-  for (const r of joinRows) {
-    const msg = msgRows.find(m => m.day === r.day);
-    rows.push([esc('Büyüme'), esc(r.day), esc(r.newMembers), esc(msg?.msgCount ?? '0')].join(','));
-  }
-  for (const u of topUsers) {
-    rows.push([esc('Aktif Üye'), esc(u.displayName), esc(u.msgCount), ''].join(','));
-  }
-  for (const c of chanBreakdown) {
-    const name = chanMap[c.channelId] ?? c.channelId;
-    rows.push([esc('Kanal'), esc(name), esc(c.msgCount), ''].join(','));
-  }
-
-  const csv = '\uFEFF' + rows.join('\n');  // BOM for Excel
+  const period = lastDays(days, zone, now).days;
+  const csv = statsCsv(await userLocale(me.id), zone, period, {
+    joinRows, msgRows, topUsers, channels: chanBreakdown.map((c) => ({ name: chanMap[c.channelId] ?? c.channelId, msgCount: c.msgCount })),
+  });
 
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename="bridge-analytics-${sid}-${toDateStr(Date.now())}.csv"`);
+  res.setHeader('Content-Disposition', `attachment; filename="bridge-analytics-${sid}-${period.at(-1)}.csv"`);
   res.send(csv);
 });
 

@@ -5,6 +5,9 @@ jest.mock('../lib/logger', () => {
   return { __esModule: true, default: logger, createLogger: () => logger };
 });
 const mockAudit = jest.fn(async (_row: Record<string, unknown>) => undefined);
+const mockKeep = jest.fn(async (_round: Record<string, unknown>): Promise<string | null> => 'r1');
+/** The community in whose tournament a kept round decided something. */
+const mockDecide = jest.fn(async (_id: string): Promise<string | null> => null);
 const mockAccounts = new Map<string, { worldAppearance?: unknown }>();
 let mockAccountsDown = false;
 const mockAccount = (id: string) => { if (mockAccountsDown) throw new Error('down'); return mockAccounts.get(id) ?? null; };
@@ -13,16 +16,37 @@ jest.mock('../db/repositories', () => ({
     findById: async (id: string) => mockAccount(id),
     update: async (id: string, fields: object) => { mockAccounts.set(id, { ...mockAccount(id), ...fields }); },
   },
+  GameResults: { keep: (round: Record<string, unknown>) => mockKeep(round) },
+  Tournaments: { decideBy: (id: string) => mockDecide(id) },
   Auth: { insertAuditLog: (row: Record<string, unknown>) => mockAudit(row) },
-  Channels: { findById: async (id: string) => (id.startsWith('ch-') ? { _id: id, serverId: 'srv' } : null) },
+  Channels: {
+    findById: async (id: string) => (id.startsWith('ch-') ? { _id: id, serverId: 'srv' } : null),
+    findByServer: async () => [{ _id: 'ch-text', type: 'text' }, ...mockVoice.map(_id => ({ _id, type: 'voice' }))],
+  },
+  Members: { findOne: async (userId: string) => (userId === 'stranger' ? null : { userId }) },
+  Social: { findBlock: async (a: string, b: string) => (mockBlocks.has(`${a}>${b}`) ? {} : null) },
 }));
+/** The kept room of each channel (lib/social-world/room-decor.ts); a plain square for the others. */
+const mockRooms = new Map<string, Record<string, unknown>>();
+let mockRoomsDown = false;
+jest.mock('../db/repositories/WorldRoomRepository', () => ({
+  WorldRooms: {
+    of: async (channelId: string) => {
+      if (mockRoomsDown) throw new Error('down');
+      return mockRooms.get(channelId) ?? { theme: 'classic', items: [], version: 0, updatedAt: null };
+    },
+  },
+}));
+/** The voice channels of the community, and who blocked whom. */
+let mockVoice: string[] = [];
+const mockBlocks = new Set<string>();
 const mockPerms = new Map<string, number>();
 jest.mock('../lib/permissions', () => {
   const { PERMS } = jest.requireActual('../lib/permissionMaskInvariant');
   const has = (perms: number, flag: number) => (perms & PERMS.ADMINISTRATOR) !== 0 || (perms & flag) !== 0;
   return {
     PERMS, hasPermission: has, hasAnyPermission: (perms: number, ...flags: number[]) => flags.some(f => has(perms, f)),
-    resolvePermissions: async (userId: string) => mockPerms.get(userId) ?? PERMS.VIEW_CHANNELS | PERMS.CONNECT,
+    resolvePermissions: async (userId: string, _server: string, channelId: string) => mockPerms.get(`${userId}@${channelId}`) ?? mockPerms.get(userId) ?? PERMS.VIEW_CHANNELS | PERMS.CONNECT,
     canActOn: async (_actor: string, target: string) => target !== 'owner',
   };
 });
@@ -38,11 +62,13 @@ import { PERMS } from '../lib/permissions';
 import { cache } from '../lib/redisAdapter';
 import { detachActivitiesForVoiceChannel } from '../socket/activityDetach';
 import { announceExperimentalFeatures } from '../socket/experimentalFeatures';
-import { LEASE_MS, MAX_OCCUPANTS, REMOVED_MS, registerSocialWorldHandlers } from '../socket/handlers/social-world';
+import { LEASE_MS, MAX_OCCUPANTS, REMOVED_MS, registerSocialWorldHandlers, roomChanged } from '../socket/handlers/social-world';
 
 type Payload = Record<string, unknown>;
 const LOOK = { skin: 1, hair: 2, hairColor: 3, top: 4, bottom: 5, hat: 0 };
 let now = 1_000_000;
+/** What was added to the time of day by setting it. */
+let clockSet = 0;
 let channelSeq = 0;
 
 const everyone: { rooms: Set<string> }[] = [];
@@ -63,6 +89,8 @@ function world() {
       leaveSocialWorldForChannel: undefined as ((channelId: string) => Promise<void>) | undefined,
       send: async (op: string, body: Payload = {}) => { await handlers.get(op === 'disconnect' ? op : `world:${op}`)?.({ channelId, ...body }); },
       registered: () => handlers.size,
+      raw: async (event: string, body: Payload = {}) => { await handlers.get(event)?.(body); },
+      told: (event: string) => received.filter(([e]) => e === event).map(([, payload]) => payload),
       last: (event: string) => received.filter(([e]) => e === `world:${event}`).at(-1)?.[1],
       code: () => received.filter(([e]) => e === 'world:refused').at(-1)?.[1].code,
     };
@@ -88,7 +116,7 @@ function world() {
     await s.send('join', { appearance: LOOK });
     return s;
   };
-  return { channelId, connect, enter };
+  return { channelId, connect, enter, io };
 }
 
 beforeEach(() => {
@@ -97,8 +125,12 @@ beforeEach(() => {
   mockAudit.mockReset();
   mockAccounts.clear();
   mockAccountsDown = false;
+  mockRooms.clear();
+  mockRoomsDown = false;
   now += 10_000_000;
-  jest.spyOn(Date, 'now').mockImplementation(() => now);
+  clockSet = 0;
+  jest.spyOn(Date, 'now').mockImplementation(() => now + clockSet);
+  jest.spyOn(performance, 'now').mockImplementation(() => now);
 });
 afterEach(() => { jest.restoreAllMocks(); delete process.env.SOCIAL_WORLD_ENABLED; delete process.env.CONTROLLER_PASS_ENABLED; });
 
@@ -301,6 +333,17 @@ describe('movement', () => {
     expect(bob.last('avatar')!.avatar).toMatchObject({ z: -7, sequence: 2 });
   });
 
+  it('goes on when the time of day is set back', async () => {
+    const { alice, bob } = await start();
+    await alice.send('move', { sequence: 1, x: -8, z: -7.5 });
+    clockSet = -3_600_000;
+    now += 250;
+    await alice.send('move', { sequence: 2, x: -8, z: -7 });
+    now += 250;
+    await alice.send('move', { sequence: 2, x: -8, z: -7 });
+    expect(bob.last('avatar')!.avatar).toMatchObject({ z: -7, sequence: 2 });
+  });
+
   it('does not let anyone walk through walls', async () => {
     const { alice } = await start();
     // Towards the plaza stage (x -4..4, z -12.5..-9.5).
@@ -311,6 +354,49 @@ describe('movement', () => {
     expect(alice.last('refused')).toBeUndefined();
     await walk(-4, -11);
     expect(alice.last('refused')).toMatchObject({ code: 'BLOCKED', x: -4.5, z: -11 });
+  });
+
+  it('comes with the room of the channel, whose things are walls too', async () => {
+    const w = world();
+    mockRooms.set(w.channelId, { theme: 'garden', items: [{ kind: 'crate', x: -8, z: -12, turned: false }, { kind: 'rug', x: -8, z: -4, turned: false }], version: 3, updatedAt: 1 });
+    const alice = await w.enter('alice');
+    expect(alice.last('state')!.room).toEqual({ theme: 'garden', items: [{ kind: 'crate', x: -8, z: -12, turned: false }, { kind: 'rug', x: -8, z: -4, turned: false }], version: 3 });
+    now += 1_000;
+    let sequence = 0;
+    const walk = async (x: number, z: number) => { now += 250; await alice.send('move', { sequence: ++sequence, x, z }); };
+    // A rug is walked on.
+    await walk(-8, -7.5);
+    // The crate is at z -12.5..-11.5: with the avatar's size, -11 is the last place before it.
+    for (let z = -8.5; z >= -11; z -= 0.5) await walk(-8, z);
+    expect(alice.last('refused')).toBeUndefined();
+    await walk(-8, -11.5);
+    expect(alice.last('refused')).toMatchObject({ code: 'BLOCKED', x: -8, z: -11 });
+  });
+
+  it('a room that cannot be read leaves the square plain and lets everyone in', async () => {
+    const w = world();
+    mockRoomsDown = true;
+    const alice = await w.enter('alice');
+    expect(alice.last('state')!.room).toEqual({ theme: 'classic', items: [], version: 0 });
+  });
+
+  it('a changed room is shown at once, and whoever stands where a thing now is is moved beside it', async () => {
+    const w = world();
+    const [alice, bob] = [await w.enter('alice'), await w.enter('bob')];
+    await roomChanged(w.io as never, w.channelId, { theme: 'night', items: [{ kind: 'table', x: -4, z: -8, turned: false }], version: 1 });
+    expect(alice.last('room')).toMatchObject({ channelId: w.channelId, room: { theme: 'night', version: 1 } });
+    const moved = alice.told('world:avatar').at(-1)!.avatar as Payload;
+    expect(moved.userId).toBe('bob');
+    // Out of the table (x -4.8..-3.2, z -8.8..-7.2) with the avatar's size.
+    const [x, z] = [moved.x as number, moved.z as number];
+    expect(x <= -5.25 || x >= -2.75 || z <= -9.25 || z >= -6.75).toBe(true);
+    expect(bob.last('room')).toMatchObject({ room: { theme: 'night' } });
+    // An older change that comes late changes nothing.
+    await roomChanged(w.io as never, w.channelId, { theme: 'winter', items: [], version: 1 });
+    expect(alice.last('room')).toMatchObject({ room: { theme: 'night' } });
+    // A world nobody is in keeps nothing: the next one in reads the kept room.
+    process.env.SOCIAL_WORLD_ENABLED = 'false';
+    await roomChanged(w.io as never, 'ch-empty', { theme: 'winter', items: [], version: 2 });
   });
 });
 
@@ -440,6 +526,19 @@ describe('games behind the portals', () => {
     expect(ball()).not.toBe(before);
   });
 
+  it.each([['back', -3_600_000], ['forward', 3_600_000]])('a match goes on when the time of day is set %s', async (_way, by) => {
+    const MATCH = 'mini-football'; // Nobody can lose it in a second.
+    const { players: [alice, bob] } = await table(MATCH, 'alice', 'bob');
+    await alice!.send('game-start');
+    run(5_000);
+    const time = () => (bob!.last('game')!.view as { clock: number }).clock;
+    const before = time();
+    clockSet = by;
+    run(1_000);
+    expect(bob!.last('game')).toMatchObject({ phase: 'playing', players: [{ connected: true }, { connected: true }] });
+    expect(Math.abs(time() - before)).toBeCloseTo(1, 0);
+  });
+
   it('needs two players, and nobody outside the match can play or start', async () => {
     const { channelId, enter, players: [alice] } = await table(GOLF, 'alice');
     await alice!.send('game-start');
@@ -487,6 +586,51 @@ describe('games behind the portals', () => {
     expect(alice!.last('game')).toMatchObject({ phase: 'finished', result: { winners: ['alice'], reason: 'forfeit' } });
   });
 
+  it('keeps how a round ended once, with everybody who began it, and plays on when that fails', async () => {
+    mockKeep.mockClear();
+    const LAST = 'last-one-standing';
+    const { channelId, players: [alice, bob, carol] } = await table(LAST, 'alice', 'bob', 'carol');
+    await alice!.send('game-start');
+    run(500);
+    expect(mockKeep).not.toHaveBeenCalled();
+    await carol!.send('game-leave'); // Going out in the middle is not a way around having played.
+    run(200_000);
+    expect(alice!.last('game')).toMatchObject({ phase: 'finished' });
+    expect(mockKeep).toHaveBeenCalledTimes(1);
+    const kept = mockKeep.mock.calls[0]![0] as { reason: string; startedAt: number; endedAt: number; players: { userId: string; won: boolean }[] };
+    expect(kept).toMatchObject({ channelId, game: LAST, reason: 'survival' });
+    expect(kept.players.map(p => p.userId)).toEqual(['alice', 'bob', 'carol']);
+    const { winners } = alice!.last('game')!.result as { winners: string[] };
+    expect(kept.players.filter(p => p.won).map(p => p.userId).sort()).toEqual([...winners].sort());
+
+    // Nobody is told of a round that decided nothing in a tournament; everybody who is there of one that did.
+    alice!.rooms.add('server:srv');
+    await new Promise(setImmediate);
+    expect(mockDecide).toHaveBeenLastCalledWith('r1');
+    expect(alice!.told('tournaments:changed')).toEqual([]);
+
+    mockKeep.mockRejectedValueOnce(new Error('down'));
+    await alice!.send('game-start');
+    await bob!.send('game-leave');
+    expect(mockKeep).toHaveBeenCalledTimes(2);
+    expect(mockKeep.mock.calls[1]![0]).toMatchObject({ reason: 'forfeit', players: [{ userId: 'alice', won: true }, { userId: 'bob', won: false }] });
+    run(100);
+    expect(alice!.last('game')).toMatchObject({ phase: 'finished' });
+    await alice!.send('game-leave');
+    expect(mockKeep).toHaveBeenCalledTimes(2);
+  });
+
+  it('tells the community when a round decided something in one of its tournaments', async () => {
+    const { players: [alice, bob] } = await table('last-one-standing', 'alice', 'bob');
+    alice!.rooms.add('server:srv');
+    mockDecide.mockResolvedValueOnce('srv');
+    await alice!.send('game-start');
+    await bob!.send('game-leave');
+    await new Promise(setImmediate);
+    expect(alice!.told('tournaments:changed')).toEqual([{ serverId: 'srv' }]);
+    await alice!.send('game-leave');
+  });
+
   it('a player who only thinks stays connected', async () => {
     const { players: [alice, bob] } = await table(GOLF, 'alice', 'bob');
     await alice!.send('game-start');
@@ -529,10 +673,259 @@ describe('games behind the portals', () => {
     expect(fine.players[1]!.last('game')).toMatchObject({ phase: 'playing' });
   });
 
+  it('can be watched without a seat: watching changes nothing in the round, and the players know of it', async () => {
+    const { channelId, enter, players: [alice, bob] } = await table(GOLF, 'alice', 'bob');
+    await alice!.send('game-start');
+    const eve = await enter('eve');
+    await eve.send('game-watch', { game: GOLF });
+    expect(eve.code()).toBe('TOO_FAR');
+    await stand(channelId, 'eve', GOLF);
+    await eve.send('portal', { game: GOLF });
+    expect(eve.code()).toBe('MATCH_IN_PROGRESS');
+    await eve.send('game-watch', { game: GOLF });
+    expect(eve.last('game')).toMatchObject({ phase: 'playing', you: 'eve', watching: true, watchers: 1, view: { viewer: '' } });
+    expect((eve.last('game')!.players as Payload[]).map(p => p.id)).toEqual(['alice', 'bob']);
+    expect(bob!.last('game')).toMatchObject({ watching: false, watchers: 1, view: { viewer: 'bob' } });
+    for (const [op, body] of [['game-input', { sequence: 1, input: { kind: 'shot', angle: 0, power: 1 } }], ['game-start', {}]] as const) {
+      await eve.send(op, body);
+      expect(eve.code()).toBe('NOT_IN_GAME');
+    }
+    await alice!.send('game-watch', { game: GOLF });
+    expect(alice!.code()).toBe('PLAYING');
+    await eve.send('game-leave');
+    expect(eve.last('game-closed')).toMatchObject({ game: GOLF, reason: 'left' });
+    const seen = eve.received.length;
+    run(500);
+    expect(eve.received).toHaveLength(seen);
+    expect(bob!.last('game')).toMatchObject({ phase: 'playing', watchers: 0 });
+  });
+
+  it('whoever watches may sit down once there is room; whoever plays elsewhere leaves that match to watch', async () => {
+    const { channelId, enter, players: [alice, bob] } = await table('eight-ball-pool', 'alice', 'bob');
+    const eve = await enter('eve');
+    await stand(channelId, 'eve', GOLF);
+    await eve.send('portal', { game: GOLF });
+    await stand(channelId, 'eve', 'eight-ball-pool');
+    await eve.send('game-watch', { game: 'eight-ball-pool' });
+    expect(eve.last('game-closed')).toMatchObject({ game: GOLF, reason: 'left' });
+    expect(openTables()).toBe(1);
+    await eve.send('portal', { game: 'eight-ball-pool' });
+    expect(eve.code()).toBe('MATCH_FULL');
+    run(200);
+    expect(alice!.last('game')).toMatchObject({ watchers: 1 });
+    await bob!.send('game-leave');
+    await eve.send('portal', { game: 'eight-ball-pool' });
+    expect(eve.last('game')).toMatchObject({ watching: false, watchers: 0, you: 'eve' });
+    expect((alice!.last('game')!.players as Payload[]).map(p => p.id)).toEqual(['alice', 'eve']);
+  });
+
+  it('watching ends with the world, with the connection and with the match', async () => {
+    const { channelId, enter, players: [alice, bob] } = await table(GOLF, 'alice', 'bob');
+    const watching = async (user: string, socketId?: string) => {
+      const s = await enter(user, socketId);
+      await stand(channelId, user, GOLF);
+      await s.send('game-watch', { game: GOLF });
+      return s;
+    };
+    const [carol, dave, eve] = [await watching('carol'), await watching('dave'), await watching('eve')];
+    const count = () => { run(100); return alice!.last('game')!.watchers; };
+    expect(count()).toBe(3);
+    // Taken out of the world, by whatever path.
+    await detachActivitiesForVoiceChannel(carol, channelId, 'test');
+    expect(count()).toBe(2);
+    expect(carol.last('game-closed')).toMatchObject({ reason: 'left' });
+    // A second device takes over; the first one going away ends nothing.
+    const second = await watching('dave', 's-two');
+    await dave.send('disconnect');
+    expect(count()).toBe(2);
+    await second.send('disconnect');
+    expect(count()).toBe(1);
+    await alice!.send('game-leave');
+    await bob!.send('game-leave');
+    expect(eve.last('game-closed')).toMatchObject({ reason: 'ended' });
+    await eve.send('game-watch', { game: GOLF });
+    expect(eve.code()).toBe('NOBODY_PLAYS');
+    await cache.setAuthoritative(`socialworld:game:${channelId}:${GOLF}`, 'another-node', 30);
+    await eve.send('game-watch', { game: GOLF });
+    expect(eve.code()).toBe('OTHER_NODE');
+  });
+
+  it('gives nothing away: hide and seek cannot be watched, and the clues of the escape room are not sent', async () => {
+    const hiding = await table('hide-and-seek', 'alice', 'bob', 'carol');
+    const eve = await hiding.enter('eve');
+    await stand(hiding.channelId, 'eve', 'hide-and-seek');
+    await eve.send('game-watch', { game: 'hide-and-seek' });
+    expect(eve.code()).toBe('SECRET');
+    expect(eve.last('game')).toBeUndefined();
+
+    const room = await table('escape-room', 'dave', 'frank');
+    await room.players[0]!.send('game-start');
+    const gina = await room.enter('gina');
+    await stand(room.channelId, 'gina', 'escape-room');
+    await gina.send('game-watch', { game: 'escape-room' });
+    run(1_000);
+    expect(gina.last('game')).toMatchObject({ watching: true, view: { clues: [] } });
+    for (const game of [undefined, 'chess']) { await gina.send('game-watch', { game }); expect(gina.code()).toBe('INVALID'); }
+  });
+
   it.each(GAME_MODULES.map(m => m.id))('%s runs for a minute and sends every player a view of their own', async game => {
     const { players } = await table(game, ...['alice', 'bob', 'carol'].slice(0, game === 'hide-and-seek' ? 3 : 2));
     await players[0]!.send('game-start');
     run(60_000);
     for (const p of players) expect(p.last('game')).toMatchObject({ game, you: p.userId, view: { viewer: p.userId } });
+  });
+});
+
+describe('looking for somebody to play with', () => {
+  const GOLF = 'mini-golf';
+  let serverId = '';
+  let servers = 0;
+  beforeEach(() => { serverId = `community-${++servers}`; mockBlocks.clear(); });
+  const lobby = () => {
+    const w = world();
+    mockVoice = [w.channelId];
+    /** Connected, and in no voice room. */
+    const outside = (userId: string, socketId?: string) => { const s = w.connect(userId, socketId); s.rooms.delete(`voice:${w.channelId}`); return s; };
+    const look = (s: ReturnType<typeof outside>, game = GOLF) => s.raw('games:seek', { serverId, game });
+    return { ...w, outside, look };
+  };
+  const place = (s: { told: (event: string) => Payload[] }) => s.told('games:found').at(-1)?.channelId;
+
+  it('brings two members together in a voice channel, once, and lets them sit down without walking', async () => {
+    const { channelId, outside, look } = lobby();
+    const [alice, bob, carol] = [outside('alice'), outside('bob'), outside('carol')];
+    await look(alice);
+    await look(alice); // Still looking: not twice in the list, and not brought together with herself.
+    expect(alice.told('games:seeking').at(-1)).toEqual({ serverId, game: GOLF, waiting: 0 });
+    await look(carol, 'tower-chaos');
+    expect(place(alice)).toBeUndefined();
+    await look(bob);
+    const found = { serverId, game: GOLF, channelId, players: [{ userId: 'bob', name: 'BOB' }, { userId: 'alice', name: 'ALICE' }] };
+    expect([alice, bob].map(s => s.told('games:found'))).toEqual([[found], [found]]);
+    expect(place(carol)).toBeUndefined();
+    for (const s of [alice, bob, carol]) {
+      expect(s.rooms.has(`voice:${channelId}`)).toBe(false); // Nobody was moved.
+      s.rooms.add(`voice:${channelId}`);
+      await s.send('join', { appearance: LOOK });
+      await s.send('portal', { game: GOLF });
+    }
+    expect(alice.last('game')).toMatchObject({ game: GOLF, players: [{ id: 'alice' }, { id: 'bob' }] });
+    expect(carol.code()).toBe('TOO_FAR');
+    await alice.send('game-leave');
+    await bob.send('game-leave');
+    expect(openTables()).toBe(0);
+  });
+
+  it('asks for as many as the game needs', async () => {
+    const { outside, look } = lobby();
+    const people = ['alice', 'bob', 'carol'].map(id => outside(id));
+    for (const s of people) { expect(place(people[0]!)).toBeUndefined(); await look(s, 'hide-and-seek'); }
+    expect(people.map(s => s.told('games:found').length)).toEqual([1, 1, 1]);
+  });
+
+  it('never brings people together of whom one blocked the other, and does not say so', async () => {
+    const { outside, look } = lobby();
+    const [alice, bob, carol] = [outside('alice'), outside('bob'), outside('carol')];
+    mockBlocks.add('alice>bob');
+    await look(alice);
+    await look(bob);
+    expect([place(alice), place(bob), bob.told('games:refused')]).toEqual([undefined, undefined, []]);
+    await look(carol);
+    expect(carol.told('games:found')).toMatchObject([{ players: [{ userId: 'carol' }, { userId: 'alice' }] }]);
+    expect(place(bob)).toBeUndefined();
+  });
+
+  it('chooses a channel all of them may join, that has room and where the game is not being played', async () => {
+    const { outside, look } = lobby();
+    mockVoice = ['ch-hidden', 'ch-full', 'ch-played', 'ch-good'];
+    mockPerms.set('bob@ch-hidden', PERMS.VIEW_CHANNELS);
+    await cache.setAuthoritative('socialworld:room:ch-full', { revision: 1, avatars: Array(MAX_OCCUPANTS - 1).fill({}), removed: [] }, 60);
+    await cache.setAuthoritative(`socialworld:game:ch-played:${GOLF}`, 'some-node', 60);
+    const [alice, bob, carol, dave] = ['alice', 'bob', 'carol', 'dave'].map(id => outside(id));
+    await look(alice!); await look(bob!);
+    expect(place(bob!)).toBe('ch-good');
+    // That one is kept for them: the next two get another, and wait while there is none.
+    mockPerms.set('carol@ch-hidden', 0);
+    await look(carol!); await look(dave!);
+    expect(place(dave!)).toBeUndefined();
+    mockPerms.delete('carol@ch-hidden');
+    await look(dave!);
+    expect([place(carol!), place(dave!)]).toEqual(['ch-hidden', 'ch-hidden']);
+  });
+
+  it('is for members who may join some voice channel, and for games that exist', async () => {
+    const { outside, look } = lobby();
+    const [stranger, silent, alice] = [outside('stranger'), outside('silent'), outside('alice')];
+    mockPerms.set('silent', PERMS.VIEW_CHANNELS);
+    await look(stranger); await look(silent); await look(alice, 'chess');
+    await alice.raw('games:seek'); await alice.raw('games:seek', { serverId: 'a b', game: GOLF });
+    expect(stranger.told('games:refused')).toEqual([{ serverId, game: GOLF, code: 'FORBIDDEN' }]);
+    expect(silent.told('games:refused')).toEqual([{ serverId, game: GOLF, code: 'NO_CHANNEL' }]);
+    expect(alice.received).toEqual([]);
+  });
+
+  it('forgets who stopped, who is gone, who fell silent, and who may no longer join', async () => {
+    const { outside, look } = lobby();
+    const [stopped, gone, silent, lost, bob] = ['stopped', 'gone', 'silent', 'lost', 'bob'].map(id => outside(id));
+    await look(stopped!); await stopped!.raw('games:seek-stop');
+    await look(gone!); await gone!.send('disconnect');
+    await look(silent!); now += 46_000;
+    await look(lost!); mockPerms.set('lost', PERMS.VIEW_CHANNELS);
+    await look(bob!);
+    expect(bob!.told('games:found')).toEqual([]);
+    expect(bob!.told('games:seeking').at(-1)).toMatchObject({ waiting: 1 });
+  });
+
+  it('one member asks another one: both know where, nobody is moved, and only those two have a ticket', async () => {
+    const { channelId, outside } = lobby();
+    const [alice, bob, carol] = [outside('alice'), outside('bob'), outside('carol')];
+    await alice.raw('games:invite', { serverId, game: GOLF, userId: 'bob' });
+    expect(alice.told('games:invited')).toEqual([{ serverId, game: GOLF, channelId, userId: 'bob' }]);
+    expect(bob.told('games:invitation')).toEqual([{ serverId, game: GOLF, channelId, from: { userId: 'alice', name: 'ALICE' } }]);
+    // Asked once more, the same place is still kept for them; somebody else does not get it.
+    await alice.raw('games:invite', { serverId, game: GOLF, userId: 'bob' });
+    expect(alice.told('games:invited')).toHaveLength(2);
+    await carol.raw('games:invite', { serverId, game: GOLF, userId: 'bob' });
+    expect(carol.told('games:refused')).toEqual([{ serverId, game: GOLF, code: 'NO_CHANNEL' }]);
+    for (const s of [alice, bob, carol]) {
+      expect(s.rooms.has(`voice:${channelId}`)).toBe(false);
+      s.rooms.add(`voice:${channelId}`);
+      await s.send('join', { appearance: LOOK });
+      await s.send('portal', { game: GOLF });
+    }
+    expect(alice.last('game')).toMatchObject({ players: [{ id: 'alice' }, { id: 'bob' }] });
+    expect(carol.code()).toBe('TOO_FAR');
+    await alice.send('game-leave'); await bob.send('game-leave');
+  });
+
+  it('whoever blocked somebody is not asked by them, and it looks the same to them', async () => {
+    const { channelId, outside } = lobby();
+    const [alice, bob] = [outside('alice'), outside('bob')];
+    mockBlocks.add('bob>alice');
+    await alice.raw('games:invite', { serverId, game: GOLF, userId: 'bob' });
+    expect(alice.received).toEqual([['games:invited', { serverId, game: GOLF, channelId, userId: 'bob' }]]);
+    expect(bob.received).toEqual([]);
+  });
+
+  it('asks only members, into a channel both may join', async () => {
+    const { outside } = lobby();
+    const [alice, bob, stranger] = [outside('alice'), outside('bob'), outside('stranger')];
+    for (const [who, userId] of [[alice, 'stranger'], [stranger, 'bob'], [alice, 'alice'], [alice, 'b b'], [alice, 7]] as const) await who.raw('games:invite', { serverId, game: GOLF, userId });
+    await alice.raw('games:invite', { serverId, game: 'chess', userId: 'bob' });
+    await alice.raw('games:invite');
+    mockPerms.set('bob', PERMS.VIEW_CHANNELS);
+    await alice.raw('games:invite', { serverId, game: GOLF, userId: 'bob' });
+    expect(alice.told('games:refused').map(r => r.code)).toEqual(['FORBIDDEN', 'NO_CHANNEL']);
+    expect(stranger.told('games:refused').map(r => r.code)).toEqual(['FORBIDDEN']);
+    expect(bob.received).toEqual([]);
+  });
+
+  it('a second device takes over; what the first one does then ends nothing', async () => {
+    const { outside, look } = lobby();
+    const [first, second, bob] = [outside('alice'), outside('alice', 's-alice-2'), outside('bob')];
+    await look(first); await look(second);
+    await first.send('disconnect');
+    await look(bob);
+    expect([first, second, bob].map(s => s.told('games:found').length)).toEqual([0, 1, 1]);
   });
 });

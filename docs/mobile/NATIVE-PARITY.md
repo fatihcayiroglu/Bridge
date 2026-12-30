@@ -1,0 +1,81 @@
+# Native phones: what the Capacitor clients do, and what the native ones do
+
+Directive 46, ADR-0018. The Capacitor clients stay until every row that applies to a phone is **accepted on a real
+device**. This page is the list to check against; it is changed in the commit that changes the state of a row.
+
+States, from least to most: `none` · `core` (the rule is in the shared Rust crate with tests, no screen) · `built` (screen
+and system service are there) · `run` (the whole journey ran on an emulator or simulator against a real server) ·
+`accepted` (a person did it on a real device). A simulator result is never written as `accepted`.
+
+## What the phone itself gives
+
+| # | Capability today | Where today | Android | iOS |
+|---|---|---|---|---|
+| S1 | Push: register, unregister, clear the number, open the right conversation from a tap | `POST /push/register`, `/unregister`, `/badge/clear`; channel `bridge_default` | none | none |
+| S2 | Local notifications | `@capacitor/local-notifications` | none | none |
+| S3 | Links `com.bridge.app://`, `bridge://` and `https://*.bridge.app` | intent filters, associated domains | none | none |
+| S4 | Back button: closes what is on top, then leaves the app in the background | `mobile/` shell | built | – |
+| S5 | Status bar, safe areas, keyboard: nothing under them | `StatusBar`, `Keyboard` | built | built |
+| S6 | No network: say so, keep what was read, send what was written once it is back | `Network`, offline queue | built¹ | built¹ |
+| S7 | Unlock with fingerprint or face | biometric plugin | none | none |
+| S8 | Camera, one picture, up to ten pictures | `Camera` | none | none |
+| S9 | Share out, open a link in the browser, haptics, number on the icon | plugins | none | none |
+| S10 | Voice goes on in the background, with a bar to mute and leave | background audio | none | none |
+| S11 | Keys of the local store in the system's vault | `mobile/plugins/local-first-crypto` | built² | built² |
+| S12 | Permissions asked for when they are needed, and life goes on without them | manifests | none | none |
+
+## What the app does
+
+| # | Area | Android | iOS |
+|---|---|---|---|
+| A1 | Sign in, second step (code, recovery code), sign up, forgotten password | built³ | built³ |
+| A2 | Passkeys: sign in, add, remove | none | none |
+| A3 | Stay signed in, several accounts, sign out here and everywhere, devices and pairing by QR | built⁷ | built⁷ |
+| A4 | Servers, categories, channels, unread | built⁴ | built⁴ |
+| A5 | Messages: read, older ones, write, edit, delete, reply, react, attachments, voice messages, stickers | built⁵ | built⁵ |
+| A6 | Direct messages with end-to-end encryption, group messages, requests, blocked people | built⁹ | built⁹ |
+| A7 | Threads, forum, pinned, saved, polls, events, pages and tasks, inbox, search | none | none |
+| A8 | Voice, video, stage, looking at a shared screen, sharing one's own, soundboard, spatial voice, captions | none | none |
+| A9 | One-to-one calls | none | none |
+| A10 | Friends, profile, presence, privacy, notification rules, quiet hours | built⁹ | built⁹ |
+| A10b | Sounds of messages, mentions, calls and the connection, with the line said to the screen reader (web `core/cues`, desktop `cues.rs`; the notes are in `cue-tones.ts`) | built⁸ | built⁸ |
+| A11 | Discover, invitations, joining, onboarding | none | none |
+| A12 | Server settings: general, roles, members, moderation, automation, emoji, media, plugins, portable copy, SSO, webhooks, audit log, analytics, boost, health | none | none |
+| A13 | Marketplace: packages and bots, installing with the permissions shown | none | none |
+| A14 | Activities, the ten games, Bridge World (off by default, as everywhere) | built¹⁰ | built¹⁰ |
+| A15 | Themes, text size, density, reduced motion, ten languages, right words for a screen reader | built⁶ | built⁶ |
+| A16 | Moving over: signed-in account, drafts and local store of the Capacitor app | none | none |
+
+### Where a row is only partly there (2026-12-27, `native-mobile/`)
+
+1. The line's state is shown and what was written waits and goes once the line is back (core, tested against a server); what was read is kept only while the app runs.
+2. The sign-in, in Android Keystore (AES-256-GCM) and the iOS Keychain (this device only); there is no local store yet.
+3. Sign-in and the second step with an app's or a recovery code; sign-up and a forgotten password are not there.
+4. Servers, categories as headings, channels; unread only for direct messages.
+5. Read, older pages, write, reply, edit, delete, react, copy, send again or discard what failed; attachments are named, not opened or sent; no voice messages or stickers.
+7. Staying signed in, signing out here; signing in with another device both ways (this phone shows a code as squares and
+   letters, or lets another in by its typed code after the password or an app's code). Reading the squares with the camera,
+   several accounts, signing out everywhere and the list of devices are not there.
+6. Five themes from `theme.rs`, ten languages from `i18n/catalog.rs`, the system's text size, screen-reader labels and live problems; no density or reduced-motion setting.
+
+CI (`.github/workflows/native-mobile.yml`) builds both apps and runs their session tests against a real server, on an emulator image's
+architecture and an iOS simulator; that is not `run` (no journey through the screens) and never `accepted`.
+
+## Measured before a row is accepted
+
+Cold start, memory at rest and in a long conversation, frames while scrolling, battery in an hour of voice and in a night
+of rest. The last two need a real phone; an emulator has no battery.
+
+⁸ Direct and group messages and the connection: the core decides (`bridge-mobile/src/cues.rs`) and makes the sound; the phone plays it as a notification sound and says it to TalkBack or VoiceOver. Mentions and calls come with A7 and A9. No setting of its own: the phone's sound mode decides. Compiled and tested only in CI.
+
+⁹ 2026-12-28: friends with how each shows (online, idle, do not disturb, offline) and their status words, friend requests
+to the person (accept, decline), asking somebody by user name, ending a friendship, blocking and unblocking
+(`bridge-mobile/src/people.rs`, tested in the crate and against a real server in `tests/live_server.rs`; the Friends tab
+on both phones). Direct and group messages with end-to-end encryption, message requests, the profile, privacy, notification
+rules and quiet hours are not there yet. The screens are compiled and tested only in CI.
+¹⁰ Bridge World and the ten games (D47-01-09): entering the world of a voice channel (in its voice room muted and deaf, the
+phones have no calls yet), walking by the four held buttons or to a game's portal by itself, playing, looking on and
+following players, the keypad of the Escape Room. What a client decides is shared with the desktop (`rust/bridge-play`), the
+picture is drawn by the core's CPU rasteriser (`bridge-soft3d`) and the game's own lines come in ten languages. Two phones
+played a round of Tower Chaos against a real server through the core (`live_server.rs`); the screens are compiled and tested
+in CI only. Not there: Activities, choosing one's look, emotes, reporting and removing people, results and tournaments.

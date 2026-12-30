@@ -1,11 +1,9 @@
 /**
  * P10 moderation appeals: the state machine and its audit events.
  *
- * STATUS: IMPLEMENTED_UNVERIFIED (docs/p7-p10-offline/P10-STATUS.md). Pure
- * functions only: there is no table, route, socket event or UI for appeals yet.
- * The storage design and the policy values this needs (appeal window, who may
- * review, what an overturned decision restores) are owner decisions listed in
- * docs/p7-p10-offline/ARCHITECTURE-DECISIONS-PENDING.md.
+ * Pure functions. routes/appeals.ts applies them and holds the policy values
+ * (time for an appeal, who may review, what is undone), which wait for the owner's
+ * word: N5 in docs/p7-p10-offline/ARCHITECTURE-DECISIONS-PENDING.md.
  *
  * Rules encoded here, because they are safety properties rather than policy taste:
  *   - Separation of duties: the person who made the original decision cannot

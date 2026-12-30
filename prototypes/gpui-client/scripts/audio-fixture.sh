@@ -60,6 +60,15 @@ fi
 for _ in {1..40}; do [[ -S $XDG_RUNTIME_DIR/pulse/native ]] && break; sleep 0.25; done
 [[ -S $XDG_RUNTIME_DIR/pulse/native ]] || { echo "pipewire-pulse did not start" >&2; tail -20 "$fixture/pipewire-pulse.log" >&2; exit 1; }
 sleep 1   # let WirePlumber register the sinks
+# A VIRTUAL camera next to them (opt-in): a test picture in the format that most cameras give.
+if [[ ${BRIDGE_FIXTURE_CAMERA:-} == 1 ]]; then
+  gst-launch-1.0 -q videotestsrc is-live=true pattern=smpte \
+    ! video/x-raw,format=YUY2,width=640,height=480,framerate=30/1 \
+    ! pipewiresink mode=provide stream-properties="props,media.class=Video/Source,media.role=Camera,node.name=bridge-fake-camera" \
+    > "$fixture/camera.log" 2>&1 & pids+=($!)
+  for _ in {1..40}; do pw-cli ls Node 2>/dev/null | grep -q bridge-fake-camera && break; sleep 0.25; done
+  pw-cli ls Node 2>/dev/null | grep -q bridge-fake-camera || { echo "no camera" >&2; cat "$fixture/camera.log" >&2; exit 1; }
+fi
 export PULSE_SERVER="unix:$XDG_RUNTIME_DIR/pulse/native" BRIDGE_AUDIO_FIXTURE=1
 pw-cli ls Node 2>/dev/null | grep -E 'node.name = "bridge_' | sed 's/^[[:space:]]*/AUDIO_FIXTURE_NODE /' || true
 status=0

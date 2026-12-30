@@ -89,6 +89,7 @@ import { stripUploadedImageOrRefuse } from '../lib/imageMetadata';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 import { respondDiscardingBody } from '../lib/httpRequestDrain';
 import { uploadDir } from '../lib/runtimePaths';
+import { putMemberFacet } from './memberFacet';
 const router = express.Router({ mergeParams: true });
 
 // ── Multer storage ──────────────────────────────────────────────────────────
@@ -226,6 +227,10 @@ router.put('/members/me/profile', authMiddleware, limits.messages(), async (req,
     updatedAt: serverProfile.updatedAt,
   });
 });
+
+// ── PUT /members/me/facet: the face put forward in this community (D10-22-05…08) ──
+
+router.put('/members/me/facet', authMiddleware, limits.write(), putMemberFacet);
 
 // ── POST /members/me/avatar ──────────────────────────────────────────────────
 

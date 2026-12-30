@@ -22,6 +22,8 @@ pub struct Prim {
     pub c: Rgb,
     /// Rotation about Y in radians.
     pub r: f64,
+    /// Tilt about the depth axis (Z) in radians, before the rotation about Y: a block that tips over.
+    pub t: f64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -62,6 +64,7 @@ pub fn cube(x: f64, y: f64, z: f64, w: f64, h: f64, d: f64, c: Rgb) -> Prim {
         d: [w, h, d],
         c,
         r: 0.0,
+        t: 0.0,
     }
 }
 pub fn sphere(x: f64, y: f64, z: f64, diameter: f64, c: Rgb) -> Prim {
@@ -71,6 +74,7 @@ pub fn sphere(x: f64, y: f64, z: f64, diameter: f64, c: Rgb) -> Prim {
         d: [diameter; 3],
         c,
         r: 0.0,
+        t: 0.0,
     }
 }
 pub fn cylinder(x: f64, y: f64, z: f64, diameter: f64, h: f64, c: Rgb) -> Prim {
@@ -80,6 +84,7 @@ pub fn cylinder(x: f64, y: f64, z: f64, diameter: f64, h: f64, c: Rgb) -> Prim {
         d: [diameter, h, diameter],
         c,
         r: 0.0,
+        t: 0.0,
     }
 }
 

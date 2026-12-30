@@ -49,6 +49,7 @@ export class Lab {
   #nodeEnv(extra) {
     return {
       BASE_URL: this.baseUrl,
+      ...(process.env.MEDIALAB_LOG_LEVEL ? { LOG_LEVEL: process.env.MEDIALAB_LOG_LEVEL } : {}),
       // INSTANCE_URL (the federated identity) is deliberately NOT the lab
       // address: production refuses a non-loopback http INSTANCE_URL (P5
       // FED-07), and this lab neither federates nor builds links from it —

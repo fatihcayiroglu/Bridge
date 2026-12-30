@@ -94,6 +94,24 @@ describe('DevicesTab production owner behavior', () => {
     expect(permissionTrack.stop).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['NotFoundError', 'ui_kullanilabilir_mikrofon_algilanmadi'],
+    ['NotReadableError', 'mic_in_use'],
+    ['NotAllowedError', 'ui_mikrofon_iznine_ihtiyac_duyuluyor_tarayici_izinlerin'],
+  ])('says why there is no microphone (%s), and the other devices can still be chosen', async (name, key) => {
+    getUserMedia.mockRejectedValue(new DOMException('x', name));
+    enumerateDevices.mockResolvedValue([
+      device('audiooutput', 'spk-1', 'Desk Speakers'),
+      device('videoinput', 'cam-1', 'Desk Camera'),
+    ]);
+
+    render(DevicesTab, { props: { store: makeStore() } });
+
+    await waitFor(() => expect(document.body.textContent).toContain(t(key)));
+    expect(document.querySelector('#speaker-select')?.textContent).toContain('Desk Speakers');
+    expect(document.querySelector('#camera-select')?.textContent).toContain('Desk Camera');
+  });
+
   it('owns mic-test acquisition, selected constraints, explicit stop and unmount cleanup', async () => {
     const permissionTrack = track();
     const testTrack1 = track();
@@ -263,7 +281,8 @@ describe('DevicesTab production owner behavior', () => {
       .find(b => b.textContent?.trim() === 'Kaydet')!;
     await fireEvent.click(saveButton);
 
-    await waitFor(() => expect(setDevicePreference).toHaveBeenCalledTimes(7));
+    await waitFor(() => expect(setDevicePreference).toHaveBeenCalledTimes(8));
+    expect(setDevicePreference).toHaveBeenCalledWith('autoGainControl', true);
     expect(setDevicePreference).toHaveBeenCalledWith('micDeviceId', 'mic-new');
     expect(setDevicePreference).toHaveBeenCalledWith('speakerDeviceId', 'spk-new');
     expect(setDevicePreference).toHaveBeenCalledWith('cameraDeviceId', 'cam-new');
@@ -283,9 +302,12 @@ describe('DevicesTab production owner behavior', () => {
       speakerDeviceId: 'spk-new',
       noiseSuppression: false,
       echoCancellation: false,
+      autoGainControl: true,
       inputVolume: 135,
       outputVolume: 70,
     });
+    // Two switches changed by hand: the sound profile is the person's own settings.
+    expect(localStorage.getItem('bridge:audio:profile')).toBe('custom');
     expect(document.body.textContent).toContain('Kaydedildi');
 
     await fireEvent.change(document.querySelector<HTMLSelectElement>('#speaker-select')!, { target: { value: '' } });
@@ -330,7 +352,7 @@ describe('DevicesTab production owner behavior', () => {
       .find(button => button.textContent?.trim() === 'Kaydet')!;
     await fireEvent.click(saveButton);
     await vi.waitFor(() => expect(document.body.textContent).toContain('Kaydedildi'));
-    expect(setDevicePreference).toHaveBeenCalledTimes(7);
+    expect(setDevicePreference).toHaveBeenCalledTimes(8);
 
     await vi.advanceTimersByTimeAsync(2000);
     expect(document.body.textContent).not.toContain('Kaydedildi');

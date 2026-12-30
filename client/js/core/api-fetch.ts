@@ -13,7 +13,8 @@
 // refresh başarısızsa mevcut logout akışına düşülür. Yeni window.* global yok.
 
 import { getAPI, toServerUrl } from './globals.ts';
-import { readToken, saveToken, logout } from './auth-compat.ts';
+import { accountHere, readToken, saveToken, logout } from './auth-compat.ts';
+import { tokenAccountId } from './local-first/offline-session.ts';
 import { isLocalOnlySession } from './session-authority.ts';
 import {
   storageAvailable, tryAcquireLease, releaseLease, publishResult, waitForOtherTab,
@@ -82,7 +83,12 @@ if (typeof document !== 'undefined') {
   const resetSession = (): void => { resetRefreshState(); resetCsrfState(); };
   // Reset before ordinary consumers, regardless of dynamic import order; an
   // earlier sign-in consumer may immediately start the new session's requests.
-  document.addEventListener('bridge:auth-success', resetSession, { capture: true });
+  // A page that is opened again says so too, after the first requests went out: the same person keeps the token. Asked for
+  // twice each time, ten reloads used up what the server gives in five minutes, and from then on nothing could be changed.
+  document.addEventListener('bridge:auth-success', () => {
+    resetRefreshState();
+    if (!_csrfOwner || _csrfOwner !== ownerNow()) resetCsrfState();
+  }, { capture: true });
   document.addEventListener('bridge:auth-logout', resetSession, { capture: true });
   document.addEventListener('bridge:auth-transition', resetSession, { capture: true });
 }
@@ -155,13 +161,18 @@ export async function refreshAccessToken(): Promise<boolean> {
     }
 
     try {
-      const response = await fetch(`${getAPI()}/api/refresh`, {
+      const account = accountHere();
+      const send = (path: string): Promise<Response> => fetch(`${getAPI()}/api/refresh${path}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         credentials: 'include', // httpOnly bridge_refresh cookie'si için zorunlu
-        body: JSON.stringify({}),
+        body: JSON.stringify(account ? { account } : {}),
         signal: job.controller.signal,
       });
+      let response = await send('');
+      // The cookie is of another account while this one is stored: a change that was cut off half way. This one is asked for by
+      // name; a change that is still going on holds the lease, so it is not that.
+      if (response.status === 409 && account && current()) response = await send('/switch');
       if (!current()) return false;
 
       if (!response.ok) {
@@ -170,7 +181,7 @@ export async function refreshAccessToken(): Promise<boolean> {
         // 400 = "refreshToken required": ortada cookie YOK, yani reddedilmiş bir kimlik de
         // yok. 401/403 ise gerçekten reddedilmiş bir kimliktir.
         const anonymous = response.status === 400;
-        const permanent = anonymous || response.status === 401 || response.status === 403;
+        const permanent = anonymous || response.status === 401 || response.status === 403 || response.status === 404;
         _lastRefreshFailure = anonymous ? 'anonymous' : (permanent ? 'permanent' : 'transient');
         if (permanent) _refreshDisabled = true;
         if (anonymous) log.info('Oturum yok — kimlik gerektiren istek reddedildi');
@@ -180,7 +191,8 @@ export async function refreshAccessToken(): Promise<boolean> {
 
       const data = await response.json() as { token?: unknown };
       if (!current()) return false;
-      if (typeof data.token !== 'string' || !data.token) {
+      const owner = typeof data.token === 'string' ? tokenAccountId(data.token) : null;
+      if (typeof data.token !== 'string' || !data.token || (account && owner && owner !== account)) {
         // 2xx fakat bozuk gövde bir sunucu/proxy sözleşme arızasıdır; kullanıcının
         // oturumunun geçersiz olduğunu kanıtlamaz. Oturumu silmek yerine tekrar
         // denenebilir bir bağımlılık hatası olarak kalır.
@@ -221,6 +233,31 @@ export async function refreshAccessToken(): Promise<boolean> {
   return _refreshPromise;
 }
 
+/**
+ * Work on the refresh cookies themselves, with nobody else at them: a refresh that is under way ends first, one that is asked for
+ * meanwhile is told to try later, in this tab and in the others. Null when another tab does not let go.
+ */
+export async function withRefreshHeld<T>(work: () => Promise<T>): Promise<T | null> {
+  const shared = storageAvailable();
+  const until = Date.now() + 15_000;
+  // Tabs that are told of the same thing all come at once; whoever is not first waits for its turn.
+  for (;;) {
+    while (_refreshPromise) await _refreshPromise;
+    if (!shared || tryAcquireLease()) break;
+    if (Date.now() >= until) return null;
+    await waitForOtherTab(Date.now());
+  }
+  let free!: () => void;
+  const held = new Promise<boolean>((resolve) => { free = () => resolve(false); });
+  _refreshPromise = held;
+  _lastRefreshFailure = 'transient';
+  try { return await work(); } finally {
+    if (shared) { try { publishResult(true); } finally { releaseLease(); } }
+    if (_refreshPromise === held) _refreshPromise = null;
+    free();
+  }
+}
+
 function withAuth(init: RequestInit, token: string | null, csrf?: string | null, stepUp?: string | null): RequestInit {
   const headers = new Headers(init.headers);
   if (token) headers.set('Authorization', `Bearer ${token}`);
@@ -254,6 +291,11 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 let _csrfToken: string | null = null;
 let _csrfPromise: Promise<string | null> | null = null;
+/** Whose token it is, or is being asked for. */
+let _csrfOwner: string | null = null;
+/** The server gives none now (429, 503): said to whoever wanted to change something, instead of "CSRF token missing". */
+let _csrfRefused: Response | null = null;
+const ownerNow = (): string | null => { const token = readToken(); return token ? tokenAccountId(token) : null; };
 let _csrfGeneration = 0;
 let _csrfController: AbortController | null = null;
 
@@ -264,6 +306,8 @@ export function resetCsrfState(): void {
   _csrfController = null;
   _csrfToken = null;
   _csrfPromise = null;
+  _csrfOwner = null;
+  _csrfRefused = null;
 }
 
 /** Kanonik uç: `GET /api/csrf-token` → { token }. Aynı anda TEK istek. */
@@ -272,13 +316,15 @@ async function fetchCsrfToken(): Promise<string | null> {
   const generation = _csrfGeneration;
   const controller = new AbortController();
   _csrfController = controller;
+  _csrfOwner = ownerNow();
+  _csrfRefused = null;
   const current = (): boolean => generation === _csrfGeneration;
 
   _csrfPromise = (async (): Promise<string | null> => {
     try {
       const res = await fetch(`${getAPI()}/api/csrf-token`, withAuth({ method: 'GET', signal: controller.signal }, readToken()));
       if (!current()) return null;
-      if (!res.ok) return null;
+      if (!res.ok) { if (res.status === 429 || res.status === 503) _csrfRefused = res; return null; }
       const data = await res.json() as { token?: unknown };
       if (!current()) return null;
       _csrfToken = typeof data.token === 'string' && data.token ? data.token : null;
@@ -451,6 +497,8 @@ async function sendAuthed(target: string, init: RequestInit, mutating: boolean, 
   // önbellekteki jetonu kullanır ve döndürme onarımı aşağıda aynen durur.
   if (mutating && !_csrfToken && readToken()) await fetchCsrfToken();
   if (changed()) return sessionChangedResponse();
+  // Without the token it would only be refused, for a reason that is not the reason.
+  if (mutating && !_csrfToken && _csrfRefused) return _csrfRefused.clone();
 
   let response = await fetch(target, withAuth(init, readToken(), mutating ? _csrfToken : null, stepUp));
   if (changed()) return preserveDeletionAck(response) ? response : sessionChangedResponse();

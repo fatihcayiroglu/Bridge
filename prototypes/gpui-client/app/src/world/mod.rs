@@ -4,8 +4,10 @@
 //! of the answers so that walking feels immediate, and walks the others smoothly between updates.
 //! Nothing here knows GPUI or a clock: [`WorldUi::tick`] gets the time and the keys.
 
+pub mod controls;
 pub mod game;
 pub mod hud;
+pub mod pad;
 pub(crate) mod render;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -15,6 +17,7 @@ use bridge_game_core::{
     games,
     kit::Vec2,
     protocol::Intent,
+    room::{self, Room},
     scene::Scene,
     world::{self, District},
 };
@@ -33,6 +36,32 @@ const ANSWER_TIMEOUT: f64 = 3.0;
 const EMOTE_SECONDS: f64 = 4.0;
 /// The server drops an avatar after 30 silent seconds.
 const HEARTBEAT_EVERY: f64 = 10.0;
+
+/// Where people are heard from, by their id.
+pub type Voices = BTreeMap<String, bridge_voice::devices::Place>;
+/// As in the voice rooms of the browser (`proximity-audio.ts`): as sent up to here, in metres …
+const NEAR: f64 = 2.0;
+/// … and not at all from here on.
+const OUT_OF_EARSHOT: f64 = 40.0;
+/// A voice from the side is still heard a little on the other one.
+const MOST_PAN: f64 = 0.8;
+
+fn heard_from(me: Vec2, at: Vec2) -> bridge_voice::devices::Place {
+    let (dx, dz) = (at.x - me.x, at.z - me.z);
+    let far = dx.hypot(dz);
+    let gain = if far >= OUT_OF_EARSHOT {
+        0.0
+    } else {
+        NEAR / far.max(NEAR)
+    };
+    // The camera looks towards -z: what is right in the picture is heard on the right. Close by
+    // there is no side, or stepping past somebody would throw their voice across.
+    let pan = dx / far.max(NEAR) * MOST_PAN;
+    bridge_voice::devices::Place {
+        gain: gain as f32,
+        pan: pan as f32,
+    }
+}
 
 /// Sent to the server as `world:<name>`.
 #[derive(Debug, Clone, PartialEq)]
@@ -56,6 +85,8 @@ pub enum WorldCommand {
     },
     /// Enters the game behind a portal, or comes back to it.
     Portal(&'static str),
+    /// Looks on at the game behind a portal without playing.
+    Watch(&'static str),
     GameStart,
     GameInput {
         sequence: u64,
@@ -86,6 +117,7 @@ impl WorldCommand {
                 json!({ "userId": user_id, "reason": reason.key() }),
             ),
             Self::Portal(game) => ("world:portal", json!({ "game": game })),
+            Self::Watch(game) => ("world:game-watch", json!({ "game": game })),
             Self::GameStart => ("world:game-start", json!({})),
             Self::GameInput { sequence, intent } => (
                 "world:game-input",
@@ -180,6 +212,10 @@ pub enum WorldNotice {
     /// The game has started, or every seat is taken.
     GameFull,
     GameFailed,
+    /// There is no match to look on at.
+    NobodyPlays,
+    /// Everybody left the match that was watched.
+    WatchEnded,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -189,6 +225,13 @@ pub enum WorldEvent {
         revision: u64,
         can_remove: bool,
         avatars: Vec<AvatarState>,
+        /// The square as the channel's room has it; plain from a server that has no rooms.
+        room: Room,
+    },
+    /// The channel's room was changed.
+    Room {
+        revision: u64,
+        room: Room,
     },
     Avatar {
         revision: u64,
@@ -229,6 +272,14 @@ impl WorldEvent {
                     .iter()
                     .map(AvatarState::from_json)
                     .collect::<Option<_>>()?,
+                room: payload
+                    .get("room")
+                    .and_then(room_from_json)
+                    .unwrap_or_default(),
+            },
+            "world:room" => Self::Room {
+                revision: revision()?,
+                room: room_from_json(payload.get("room")?)?,
             },
             "world:avatar" => Self::Avatar {
                 revision: revision()?,
@@ -260,6 +311,33 @@ impl WorldEvent {
         };
         Some((text("channelId")?, parsed))
     }
+}
+
+/// A room as the server sends it; `None` when any part of it is unknown or out of the square.
+pub fn room_from_json(v: &Value) -> Option<Room> {
+    let theme = room::Theme::from_name(v.get("theme")?.as_str()?)?;
+    let items = v.get("items")?.as_array()?;
+    if items.len() > room::MAX_ITEMS {
+        return None;
+    }
+    let items = items
+        .iter()
+        .map(|i| {
+            let at = Vec2::new(i.get("x")?.as_f64()?, i.get("z")?.as_f64()?);
+            world::in_world(at).then_some(())?;
+            Some(room::Item {
+                kind: room::Kind::from_name(i.get("kind")?.as_str()?)?,
+                x: at.x,
+                z: at.z,
+                turned: i.get("turned").and_then(Value::as_bool).unwrap_or(false),
+            })
+        })
+        .collect::<Option<Vec<_>>>()?;
+    Some(Room {
+        theme,
+        items,
+        version: v.get("version").and_then(Value::as_u64).unwrap_or(0),
+    })
 }
 
 /// Somebody in the world, with how they are drawn right now.
@@ -320,6 +398,17 @@ impl Person {
     }
 }
 
+/// How the games ended, while it is looked at.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Results {
+    pub generation: u64,
+    pub failed: bool,
+    pub shown: Option<bridge_net::GameResults>,
+}
+
+/// A corner is reached this close to it, in metres.
+const CORNER: f64 = 0.3;
+
 /// The world as this client shows it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WorldUi {
@@ -335,6 +424,17 @@ pub struct WorldUi {
     pub notice: Option<WorldNotice>,
     /// The game this person sits at; their avatar waits at the portal meanwhile.
     pub game: Option<GameUi>,
+    pub results: Option<Results>,
+    /// The map is open.
+    pub map: bool,
+    /// The list of keys and buttons is open.
+    pub controls: bool,
+    /// The next key or button that is pressed becomes this one.
+    pub asks: Option<controls::Ask>,
+    /// A gamepad is connected.
+    pub padded: bool,
+    /// Where this person walks by themselves, the next corner first.
+    way: VecDeque<Vec2>,
     now: f64,
     /// Where the server last said, or will say, this person is.
     base: Vec2,
@@ -346,6 +446,9 @@ pub struct WorldUi {
     last_send: f64,
     /// When the server last heard from this client.
     heard: f64,
+    /// The channel's room: its look, and things that stop steps.
+    pub room: Room,
+    room_revision: u64,
 }
 
 /// What the server's answer means for the world as a whole.
@@ -364,6 +467,7 @@ impl WorldUi {
         revision: u64,
         can_remove: bool,
         avatars: Vec<AvatarState>,
+        room: Room,
     ) -> Option<Self> {
         let people: BTreeMap<_, _> = avatars
             .into_iter()
@@ -382,11 +486,19 @@ impl WorldUi {
             editing: false,
             notice: None,
             game: None,
+            results: None,
+            map: false,
+            controls: false,
+            asks: None,
+            padded: false,
+            way: VecDeque::new(),
             now: 0.0,
             trail: VecDeque::new(),
             pending: None,
             last_send: 0.0,
             heard: 0.0,
+            room,
+            room_revision: revision,
         })
     }
 
@@ -416,6 +528,27 @@ impl WorldUi {
         self.trail.back().copied().unwrap_or(self.base)
     }
 
+    /// Walks there without a key held; any direction key ends it.
+    pub fn walk_to(&mut self, to: Vec2) {
+        self.way = self.room.route(self.position(), to).into();
+    }
+
+    pub fn walks_to(&self) -> Option<Vec2> {
+        self.way.back().copied()
+    }
+
+    /// The direction of the next corner. Standing still when there is none.
+    fn follow_way(&mut self) -> Vec2 {
+        let here = self.position();
+        while let Some(next) = self.way.front() {
+            if (next.x - here.x).hypot(next.z - here.z) > CORNER {
+                return Vec2::new(next.x - here.x, next.z - here.z);
+            }
+            self.way.pop_front();
+        }
+        Vec2::new(0.0, 0.0)
+    }
+
     pub fn district(&self) -> District {
         District::at(self.position()).unwrap_or(District::Plaza)
     }
@@ -423,6 +556,14 @@ impl WorldUi {
     pub fn apply(&mut self, event: WorldEvent) -> Outcome {
         match event {
             WorldEvent::State { .. } => {}
+            WorldEvent::Room { revision, room } => {
+                if revision > self.room_revision && room.version >= self.room.version {
+                    self.room_revision = revision;
+                    self.room = room;
+                    // A way around the old things may lead through a new one.
+                    self.way.clear();
+                }
+            }
             WorldEvent::Avatar { revision, avatar } => self.update(revision, avatar),
             WorldEvent::Left {
                 revision,
@@ -462,7 +603,11 @@ impl WorldUi {
             WorldEvent::GameClosed { game, reason } => {
                 if self.game.as_ref().is_some_and(|g| g.state.info.id == game) {
                     self.game = None;
-                    self.notice = (reason == "error").then_some(WorldNotice::GameFailed);
+                    self.notice = match reason.as_str() {
+                        "error" => Some(WorldNotice::GameFailed),
+                        "ended" => Some(WorldNotice::WatchEnded),
+                        _ => None,
+                    };
                 }
             }
         }
@@ -477,6 +622,10 @@ impl WorldUi {
         self.gone.remove(&id);
         if self.is_me(&id) && avatar.sequence == self.sequence {
             self.pending = None;
+            // Moved by the server, as when a thing was put where this person stood.
+            if self.trail.is_empty() {
+                self.base = avatar.at;
+            }
         }
         let now = self.now;
         match self.people.get_mut(&id) {
@@ -500,10 +649,11 @@ impl WorldUi {
         }
         match op {
             "move" => {
-                self.pending = None;
+                let before = self.pending.take();
                 self.last_send = self.now;
-                if let Some(at) = at {
-                    if code == "TOO_FAST" {
+                // Without a place the step did not count: back to where it began.
+                if let Some(at) = at.or(before) {
+                    if matches!(code, "TOO_FAST" | "UNAVAILABLE") {
                         // Right path, too early: walk it again from where the server is.
                         self.trail.push_front(self.base);
                     } else {
@@ -516,6 +666,12 @@ impl WorldUi {
             "portal" => {
                 self.notice = Some(match code {
                     "MATCH_FULL" | "MATCH_IN_PROGRESS" => WorldNotice::GameFull,
+                    _ => WorldNotice::GameFailed,
+                });
+            }
+            "game-watch" => {
+                self.notice = Some(match code {
+                    "NOBODY_PLAYS" => WorldNotice::NobodyPlays,
                     _ => WorldNotice::GameFailed,
                 });
             }
@@ -563,12 +719,26 @@ impl WorldUi {
         }
         let dt = if self.now == 0.0 { 0.0 } else { now - self.now }.clamp(0.0, 0.1);
         self.now = now;
+        if dir.len() > 0.0 || self.game.is_some() {
+            self.way.clear();
+        }
+        let dir = if self.way.is_empty() {
+            dir
+        } else {
+            self.follow_way()
+        };
         let here = self.position();
         let ahead = (here.x - self.base.x).hypot(here.z - self.base.z);
-        if ahead < MAX_AHEAD
-            && let Some(to) = world::step(here, dir, SPEED * dt)
-        {
-            self.trail.push_back(to);
+        if ahead < MAX_AHEAD && dt > 0.0 {
+            match self.room.step(here, dir, SPEED * dt) {
+                Some(to) => self.trail.push_back(to),
+                // The server put this person somewhere else: a new way from there.
+                None => {
+                    if let Some(to) = self.walks_to() {
+                        self.walk_to(to);
+                    }
+                }
+            }
         }
         let (own, me) = (self.position(), self.me.clone());
         for (id, p) in &mut self.people {
@@ -607,9 +777,15 @@ impl WorldUi {
         let reach = (SEND_SPEED * waited).min(world::MAX_STEP);
         let fits = |to: &Vec2| {
             (to.x - self.base.x).hypot(to.z - self.base.z) <= reach
-                && world::walkable(self.base, *to)
+                && self.room.walkable(self.base, *to)
         };
-        let index = self.trail.iter().rposition(fits)?;
+        let Some(index) = self.trail.iter().rposition(fits) else {
+            // Nothing on the way can be reached from there any more: go on from where the server is.
+            if reach >= world::MAX_STEP {
+                self.trail.clear();
+            }
+            return None;
+        };
         let to = self.trail[index];
         self.trail.drain(..=index);
         if to == self.base {
@@ -625,7 +801,8 @@ impl WorldUi {
         })
     }
 
-    pub fn scene(&self, hidden: &BTreeSet<String>) -> Scene {
+    /// With `calm` nobody hops, sways or swings their arms: they stand, or glide from place to place.
+    pub fn scene(&self, hidden: &BTreeSet<String>, calm: bool) -> Scene {
         if let Some(game) = &self.game {
             return game.scene();
         }
@@ -633,9 +810,24 @@ impl WorldUi {
             .people
             .iter()
             .filter(|(id, _)| !hidden.contains(*id))
-            .map(|(id, p)| (p.pose, p.state.look, *id == self.me))
+            .map(|(id, p)| {
+                let mut pose = p.pose;
+                if calm {
+                    (pose.phase, pose.time) = (0.0, 0.0);
+                }
+                (pose, p.state.look, *id == self.me)
+            })
             .collect();
-        world::scene(self.position(), &people)
+        world::scene_in(self.position(), &people, &self.room)
+    }
+
+    /// Everybody else here. Who is only in the voice room is not in it, and is heard as always.
+    pub fn voices(&self) -> Voices {
+        let me = self.position();
+        let others = self.people.iter().filter(|(id, _)| **id != self.me);
+        others
+            .map(|(id, p)| (id.clone(), heard_from(me, Vec2::new(p.pose.x, p.pose.z))))
+            .collect()
     }
 
     /// Names and where their owners' heads are, for the labels over the picture.

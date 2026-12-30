@@ -93,7 +93,9 @@ test('canonical product dialog has accessible cancellation, focus and text-only 
   assert.match(source, /setAttribute\('aria-modal', 'true'\)/);
   assert.match(source, /role', options\.tone === 'danger' \? 'alertdialog' : 'dialog'/);
   assert.match(source, /event\.key === 'Escape'/);
-  assert.match(source, /event\.key !== 'Tab'/);
+  // Tab stays inside through the one shared trap (a11y/focusTrap.ts), which also stacks with a window below.
+  assert.match(source, /import \{ focusTrap \} from '\.\/a11y\/focusTrap\.ts'/);
+  assert.match(source, /focusTrap\(card, \{/);
   assert.match(source, /restoreFocus\?\.isConnected/);
   assert.match(source, /cancelButton\.dataset\.productDialogAction = 'cancel'/);
   assert.match(source, /confirmButton\.dataset\.productDialogAction = 'confirm'/);
@@ -341,7 +343,9 @@ test('backup and restore workflow is checksum-backed and restore is explicitly g
   const backup = read('backup/backup.sh');
   const verify = read('backup/verify-backup.sh');
   const restore = read('backup/restore.sh');
-  assert.match(backup, /gzip -t "\$DUMP_FILE"/);
+  // The dump is read back before it gets its name: a run that was cut off must not look like a backup.
+  assert.match(backup, /gzip -t "\$DUMP_FILE\.partial"\n(?:#.*\n)*mv "\$DUMP_FILE\.partial" "\$DUMP_FILE"\n/);
+  assert.doesNotMatch(backup, /> "\$DUMP_FILE"/);
   // Final21 Faz 19: the sidecar must name the dump RELATIVELY — verify-backup.sh runs
   // `sha256sum -c` inside the dump's own directory, so an absolute path failed for every copied
   // or downloaded backup.
@@ -511,7 +515,8 @@ test('web push settings use real VAPID subscription with false-success rollback 
   // The DND control is present and localized. (Its aria-label used to be the hardcoded
   // Turkish "Rahatsız Etmeyin'i …" in every locale; Final21 Phase 14 moved it to keys.)
   assert.match(tab, /t\("dnd_title"\)/);
-  assert.match(tab, /aria-label=\{policy\.dnd \? t\("notif_dnd_turn_off"\) : t\("notif_dnd_turn_on"\)\}/);
+  // A switch keeps its name and says its state apart from it.
+  assert.match(tab, /role="switch"\s+aria-checked=\{policy\.dnd\}\s+aria-label=\{t\("dnd_title"\)\}/);
   assert.match(tab, /onclick=\{\(\) => setDnd\(!policy\.dnd\)\}/);
   assert.match(tab, /Sessiz Saatler/);
   assert.doesNotMatch(tab, /henüz kullanıma açık değil/);
@@ -533,6 +538,10 @@ test('web push settings use real VAPID subscription with false-success rollback 
   assert.match(sw, /return !isCall && quietHoursActive\(policy\)/,
     'quiet hours suppress normal notifications while leaving calls available');
   assert.match(sw, /SET_NOTIFICATION_POLICY/);
+  // D10-23-04: only a priority contact named by the push itself comes through; the list is the device's own.
+  assert.match(sw, /if \(await shouldSuppressNotification\(isCall\) && !await fromPriorityContact\(sendersOf\(data\.data\)\)\) return;/);
+  assert.match(sw, /if \(!senders\.length\) return false;/);
+  assert.match(sw, /SET_PRIORITY_CONTACTS/);
 
   assert.match(route, /findPushSubscriptionForUserEndpoint\(_u\.id, endpoint\)/);
   assert.match(route, /sameSubscription[\s\S]{0,100}persistedKeys\?\.p256dh === keys\.p256dh/);
@@ -562,11 +571,22 @@ test('threads are production-reachable through the safe Svelte owner with retry-
   assert.match(list, /openThread/);
 
   assert.match(route, /clientNonce\.length < 8 \|\| clientNonce\.length > 128/);
-  assert.match(route, /insertMessageIdempotent/);
+  // The reply and its counters are one transaction of the repository; the route has the rest.
+  assert.match(route, /await Threads\.appendReplyAtomic\(/);
+  assert.doesNotMatch(route, /Threads\.(?:recordReply|insertMessage)/,
+    'a route that counts on its own could count a retry twice');
   const duplicateReturn = route.indexOf('if (!inserted.created) return res.status(200).json(msg);');
-  const recordReply = route.indexOf('await Threads.recordReply');
-  assert.ok(duplicateReturn >= 0 && recordReply > duplicateReturn,
-    'duplicate retry must return before counters/notifications/realtime side effects');
+  assert.ok(duplicateReturn >= 0, 'a duplicate retry answers with the stored reply');
+  for (const effect of ["emit('thread:message:new'", "emit('notification:thread_reply'", 'await processNotifications(']) {
+    assert.ok(route.indexOf(effect) > duplicateReturn,
+      `duplicate retry must return before notifications/realtime side effects: ${effect}`);
+  }
+  const append = repo.slice(repo.indexOf('async appendReplyAtomic('), repo.indexOf('async removeMessages('));
+  const storedReturn = append.indexOf('if (stored) return { message: stored, created: false };');
+  const stored = append.indexOf('client.query(INSERT_REPLY');
+  const counted = append.indexOf('UPDATE threads SET "messageCount"');
+  assert.ok(storedReturn >= 0 && stored > storedReturn && counted > stored,
+    'duplicate retry must return before the reply is stored or counted');
   assert.match(repo, /async insertMessageIdempotent\(/);
   assert.match(repo, /findMessageByClientNonce/);
   assert.match(migration, /CREATE UNIQUE INDEX IF NOT EXISTS/);
@@ -645,7 +665,9 @@ test('saved searches persist only user-scoped canonical query text and always re
 test('voice peer volume is device-local and applies to microphone plus screen-share audio', () => {
   const voice = read('client/js/core/VoicePanel.svelte');
   assert.match(voice, /PEER_VOLUME_PREFIX\s*=\s*'bridge:voice-peer-volume:'/);
-  assert.match(voice, /localStorage\.setItem\(`\$\{PEER_VOLUME_PREFIX\}\$\{userId\}`/);
+  // Kept on the device, and for the account that chose it, not for the others in the same browser.
+  assert.match(voice, /localStorage\.setItem\(ownKey\(`\$\{PEER_VOLUME_PREFIX\}\$\{userId\}`\)/);
+  assert.match(voice, /localStorage\.getItem\(ownKey\(`\$\{PEER_VOLUME_PREFIX\}\$\{userId\}`\)/);
   assert.match(voice, /baseAudioSocketId\(key: string\)/);
   assert.match(voice, /::screen-audio/);
   assert.match(voice, /volume=\{playbackVolumeForSocket\(socketId\)\}/);
@@ -1074,7 +1096,7 @@ test('critical auth, social, search and settings surfaces share the mobile visua
   const createChannel = read('client/js/core/CreateChannelPanel.svelte');
   const onboarding = read('client/js/core/OnboardingWizard.svelte');
 
-  assert.match(auth, /width: min\(440px, 100%\)/,
+  assert.match(auth, /\.auth-card \{[^}]*width: min\(4[0-4][0-9]px, 100%\)/,
     'authentication must never require a 440px-wide viewport');
   assert.match(auth, /--bridge-visual-viewport-height/);
   assert.match(auth, /env\(safe-area-inset-top\)/);
@@ -1091,7 +1113,12 @@ test('critical auth, social, search and settings surfaces share the mobile visua
   assert.match(serverSettings, /flex-direction: row/,
     'server settings categories must become a horizontal mobile tab rail');
   assert.match(serverSettings, /--bridge-visual-viewport-height/);
-  assert.match(serverSettings, /env\(safe-area-inset-top\)/);
+  // The insets have one name for every window, and the name takes them from the device.
+  assert.match(serverSettings, /var\(--safe-top\)/);
+  assert.match(serverSettings, /var\(--safe-bottom\)/);
+  for (const side of ['top', 'right', 'bottom', 'left']) {
+    assert.match(read('client/css/tokens.css'), new RegExp(`--safe-${side}: env\\(safe-area-inset-${side}, 0px\\);`));
+  }
 
   assert.match(search, /@media \(max-width: 600px\)/);
   assert.match(search, /height: var\(--bridge-visual-viewport-height, 100dvh\)/);
@@ -1157,8 +1184,13 @@ test('narrow shell and voice overlays stay inside the visual viewport without de
   assert.match(responsive, /@media \(min-width: 601px\) and \(max-width: 768px\)/,
     'the compact tablet shell remains the canonical owner above the phone breakpoint');
 
-  assert.match(onboarding, /\.soundboard-panel \{[^}]*--bridge-visual-viewport-height[^}]*safe-area-inset-bottom/s,
-    'mobile soundboard height must follow the real visual viewport and home-indicator inset');
+  // The soundboard is as high as the conversation leaves it: `.main-content` is a part of `.app`, whose height is the visual viewport, and
+  // the composer and the navigation below it keep clear of the home indicator. Measured in e2e/tests/cross-browser-soundboard.spec.ts.
+  const phone = onboarding.slice(onboarding.indexOf('@media (max-width: 600px), (max-height: 420px) {'));
+  assert.match(phone, /^[^}]*\.soundboard-panel \{[^}]*inset: auto 0 var\(--soundboard-composer, 64px\);[^}]*height: min\(620px, calc\(100% - var\(--soundboard-composer, 64px\)\)\)/s,
+    'mobile soundboard must stand on the composer, inside the visual viewport');
+  assert.match(read('client/css/modules/layout.css'), /\.main-content \{ position: relative;/, 'the soundboard is measured against the conversation');
+  assert.match(read('client/js/soundboard.ts'), /querySelector\('\.main-content'\)\?\.appendChild\(panel\)/, 'and is put into it');
   assert.match(voice, /\.screen-share-view\.ss-mini \{[^}]*width: min\(320px, calc\(100vw - 24px\)\)[^}]*--bridge-visual-viewport-height[^}]*aspect-ratio: 4 \/ 3/s,
     'mini screen share must shrink instead of clipping on narrow phones');
   assert.match(voice, /right: max\(12px, env\(safe-area-inset-right\)\)/);
@@ -1289,7 +1321,8 @@ test('remaining settings, command, emoji and polls overlays use the shared visua
   const emoji = read('client/js/core/EmojiPickerPanel.svelte');
   const polls = read('client/js/core/PollsPanel.svelte');
 
-  assert.match(settings, /height: min\(680px, calc\(var\(--bridge-visual-viewport-height, 100dvh\)/);
+  // The cap may grow with the content (820px since the redesign); the visual viewport stays the owner of the height.
+  assert.match(settings, /height: min\(\d+px, calc\(var\(--bridge-visual-viewport-height, 100dvh\)/);
   assert.match(settings, /height: var\(--bridge-visual-viewport-height, 100dvh\)/);
   assert.match(settings, /safe-area-inset-top/);
   assert.match(settings, /safe-area-inset-bottom/);
@@ -1338,8 +1371,8 @@ test('leave-server, uploads and soundboard avoid raw backend copy and layout-vie
   assert.doesNotMatch(composer, /Yükleme başarısız \(HTTP/,
     'visible upload errors should not expose diagnostic HTTP text');
 
-  assert.match(stageCss, /height: min\(560px, calc\(var\(--bridge-visual-viewport-height, 100dvh\) - 112px\)\)/,
-    'desktop/narrow soundboard must shrink with the keyboard-visible visual viewport too');
+  assert.match(stageCss, /\.soundboard-panel \{[^}]*bottom: calc\(var\(--soundboard-composer, 64px\) \+ 8px\);[^}]*height: min\(560px, calc\(100% - var\(--soundboard-composer, 64px\) - 24px\)\)/s,
+    'desktop/narrow soundboard must shrink with the conversation, whose height is the keyboard-visible visual viewport');
 });
 
 
@@ -1486,7 +1519,11 @@ test('production admin moderation shell uses bounded errors, canonical confirmat
   assert.doesNotMatch(admin, /data\.error\s*\|\|/);
   assert.doesNotMatch(admin, /\bconfirm\s*\(/,
     'destructive admin operations must not use blocking native confirm dialogs');
-  assert.ok((admin.match(/confirmProductAction\s*\(/g) || []).length >= 5,
+  // The destructive flows that left the panel for components of their own are held to the same owner.
+  const flows = admin + read('client/js/admin/AdminReactionRoles.svelte') + read('client/js/admin/AdminRoles.svelte')
+    + read('client/js/admin/AdminMarketplace.svelte');
+  assert.doesNotMatch(flows, /\bconfirm\s*\(/);
+  assert.ok((flows.match(/confirmProductAction\s*\(/g) || []).length >= 5,
     'all destructive admin flows should use the canonical themed confirmation owner');
   assert.match(admin, /use:focusTrap=\{\{ active: true, initialFocus: 'button\.admin-close-btn' \}\}/,
     'admin dialog must own keyboard focus and provide a safe initial escape action');
@@ -1666,16 +1703,26 @@ test('P2 presence separates durable preference from effective live state with au
   assert.match(users, /presenceStatus: normalizePresenceStatus\(row\.presenceStatus\)/,
     'own-user serialization must expose the durable presence preference');
 
-  assert.match(socketIndex, /const preferredStatus = normalizePresenceStatus/);
-  assert.match(socketIndex, /const connectedStatus = presenceVisible \? preferredStatus : 'offline'/);
-  assert.doesNotMatch(socketIndex, /presenceStatus:\s*connectedStatus/,
+  // Directive 30: one owner of presence (server/lib/presenceChoice.ts) for settings, `status:update`, connecting and
+  // leaving, one after the other for each account. The contract is the same as before, held where the code is now.
+  const choice = read('server/lib/presenceChoice.ts');
+  const join = choice.slice(choice.indexOf('export async function joinPresence'), choice.indexOf('export async function leavePresence'));
+  const leave = choice.slice(choice.indexOf('export async function leavePresence'), choice.indexOf('export async function wantsQuiet'));
+  assert.match(socketIndex, /presence = await joinPresence\(user\._id, socket\.id/);
+  assert.match(join, /const status = shownStatus\(row\)/,
+    'a connection is shown as the durable preference says, offline while hidden');
+  assert.match(join, /Users\.update\(userId, \{ status \}\)/);
+  assert.doesNotMatch(join, /presenceStatus/,
     'reconnect must never overwrite the durable preference with the effective state');
-  assert.match(infra, /presenceStatus: preferredStatus/);
-  assert.match(infra, /ack\?\.\(\{ ok: true, status: effectiveStatus \}\)/,
+  assert.match(infra, /presenceStatus: status as typeof allowed\[number\]/);
+  assert.match(infra, /ack\?\.\(\{ ok: true, status: made\.status \}\)/,
     'status:update must ACK the authoritative effective result');
   assert.match(infra, /releaseSocket\(user\._id, rawSocket\.id\)/);
-  assert.doesNotMatch(infra, /Users\.update\(user\._id,\s*\{[^}]*presenceStatus:\s*'offline'/s,
+  assert.match(infra, /leavePresence\(user\._id, io\)/);
+  assert.match(leave, /Users\.update\(userId, \{ status: 'offline' \}\)/);
+  assert.doesNotMatch(leave + infra, /presenceStatus:\s*'offline'/,
     'disconnect must only change effective status, not the durable preference');
+  assert.match(choice, /return inTurn\(userId,/, 'presence changes of one account run one after the other');
   assert.match(contracts, /'status:update': \(/);
   assert.match(contracts, /statusText\?: string;\s*statusEmoji\?: string;/);
   assert.match(authRoute, /updates\.presenceStatus = status/,
@@ -2059,7 +2106,7 @@ test('P2 automation surface wires AutoMod, reaction roles and outgoing webhooks 
     'automation UI must keep backend diagnostics bounded and text rendering safe');
   assert.match(automod, /hasPermission\(perms, PERMS\.MANAGE_SERVER\)/);
   assert.match(reaction, /hasPermission\(perms, PERMS\.MANAGE_ROLES\)/);
-  assert.match(reaction, /canManageRole\(_u\.id, roleId, sid\)/,
+  assert.match(reaction, /canManageRole\(_u\.id, input\.roleId, sid\)/,
     'reaction-role creation must remain hierarchy-enforced');
   assert.match(hooks, /hasPermission\(perms, PERMS\.MANAGE_SERVER\)/);
   assert.match(hooks, /checkOutboundUrl\(normalizedUrl\)/,
@@ -2155,7 +2202,11 @@ test('P3 screen-share system audio is opt-in, separately owned and never claimed
   assert.match(p2p, /startScreenShare\(quality: ScreenQuality = '1080p60', includeAudio = false\)/,
     'P2P system audio must remain explicit opt-in');
   const screenStart = rtcMethodBody(p2p, 'startScreenShare');
-  assert.match(screenStart, /captured = await navigator\.mediaDevices\.getDisplayMedia\(/);
+  // D10-18-02: the share asks through core/media/screen-source.ts, which hands the same constraints to getDisplayMedia
+  // unless Bridge Studio offered its program for this one share.
+  assert.match(screenStart, /captured = await acquireScreen\(/);
+  const screenSource = read('client/js/core/media/screen-source.ts');
+  assert.match(screenSource, /return navigator\.mediaDevices\.getDisplayMedia\(constraints\)/);
   assert.match(screenStart, /this\.screenStream = captured[\s\S]*this\._screenAudioTrack = includeAudio \? \(captured\.getAudioTracks\(\)\[0\] \?\? null\) : null/,
     'P2P must own the actually captured display audio track');
   assert.match(screenStart, /this\.screenAudioActive = Boolean\(this\._screenAudioTrack\)/);
@@ -2628,6 +2679,25 @@ test('application state machines are keyed on literals, never on translated text
   assert.match(checker, /APPLICATION STATE IS NOT PRODUCT CHROME/);
   assert.match(checker, /isComparisonOperand/);
   assert.match(checker, /isHandlerAssignment/);
+});
+
+test('a word that a condition chooses is found, also when no list of Turkish words has it', () => {
+  const { scan } = require('./check-i18n-hardcoded.js');
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'i18n-choice-'));
+  try {
+    fs.mkdirSync(path.join(dir, 'js'));
+    fs.writeFileSync(path.join(dir, 'js/One.svelte'), [
+      '<script lang="ts">',
+      "  const word = (v) => v === 'a' ? t('x') : 'Devral';",
+      "  const item = { label: 'Voice Check' };",
+      "  const sent = await f(t('x'), { method: 'Post' });",
+      '</script>',
+      "<button aria-label={last ? 'Tamamla' : t('next')}>{busy ? t('sending') : 'Raporla'}</button>",
+      "<b>{name ?? 'Webhook'}</b><i>{state === 'Raporla' ? t('a') : t('b', 'Yedek')}</i>",
+      "<p>{f({ kind: 'Word' })}{csv ? t('c') : 'CSV indir'}</p>",
+    ].join('\n'));
+    assert.deepEqual(scan(dir).map((hit) => JSON.parse(hit.slice(hit.indexOf(': ') + 2))).sort(), ['CSV indir', 'Devral', 'Raporla', 'Tamamla', 'Voice Check']);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('the Helm chart references only templates that exist', () => {
@@ -3141,7 +3211,8 @@ test('hardcoded-copy gate sees untranslated branches next to t() and Svelte scri
     write('AsciiBranch.svelte', `<button>{open ? t("cancel") : 'Yeni ileti'}</button>\n`);
     write('AsciiToast.ts', `export const done = () => toast('Webhook silindi', 'success');\n`);
     // Negative controls: a CSS custom property (the word "var" is deliberately NOT a Turkish
-    // word here — it produced 3 false positives in the trial) and an English label.
+    // word here — it produced 3 false positives in the trial). An English word that is chosen next to
+    // a translated one is no control any more: it is shown to everybody as well (2026-12-27).
     write('CssVar.svelte', `<span style={active ? 'var(--brand)' : 'var(--bg-4)'}>{t('x')}</span>\n`);
     write('English.svelte', `<button>{busy ? t('busy') : 'Trending'}</button>\n`);
     // Final21 Phase 19: INFLECTED ASCII Turkish ("Silinemedi" = could not delete) matched no whole
@@ -3164,7 +3235,7 @@ test('hardcoded-copy gate sees untranslated branches next to t() and Svelte scri
     ].join('\n'));
 
     const hits = scan(dir);
-    assert.equal(hits.length, 11, hits.join('\n'));
+    assert.equal(hits.length, 12, hits.join('\n'));
     assert.ok(hits.some((row) => /VoiceLabels\.ts:1 user-property: "Mikrofonu aç"/.test(row)), hits.join('\n'));
     assert.ok(hits.some((row) => /index\.html:1 shell-attr:aria-label: "Sunucu menüsü"/.test(row)), hits.join('\n'));
     assert.ok(hits.some((row) => /index\.html:3 shell-text: "Kanallar"/.test(row)), hits.join('\n'));
@@ -3174,7 +3245,8 @@ test('hardcoded-copy gate sees untranslated branches next to t() and Svelte scri
     assert.ok(!hits.some((row) => /EnglishSuffixes/.test(row)), hits.join('\n'));
     assert.ok(hits.some((row) => /AsciiBranch\.svelte:1 expression: "Yeni ileti"/.test(row)), hits.join('\n'));
     assert.ok(hits.some((row) => /AsciiToast\.ts:1 user-call: "Webhook silindi"/.test(row)), hits.join('\n'));
-    assert.ok(!hits.some((row) => /CssVar|English/.test(row)), hits.join('\n'));
+    assert.ok(!hits.some((row) => /CssVar/.test(row)), hits.join('\n'));
+    assert.ok(hits.some((row) => /English\.svelte:1 expression: "Trending"/.test(row)), hits.join('\n'));
     assert.ok(hits.some((row) => /Nested\.svelte:2 text: "Kaydet"/.test(row)), hits.join('\n'));
     assert.ok(hits.some((row) => /Branch\.svelte:1 expression: "Kur"/.test(row)), hits.join('\n'));
     assert.ok(hits.some((row) => /Dialog\.svelte:2 user-property: "Kaydet"/.test(row)), hits.join('\n'));

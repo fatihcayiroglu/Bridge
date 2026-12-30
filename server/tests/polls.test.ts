@@ -188,6 +188,16 @@ describe('GET /api/channels/:cid/polls — anket listele', () => {
     expect(res.body.length).toBeGreaterThan(0);
   });
 
+  it('en yeni anket önce gelir', async () => {
+    const older = { channelId: channel._id, serverId: server._id, createdBy: user._id, question: '?', options: [] };
+    await db.polls.insert({ ...older, _id: 'eski', createdAt: 1 });
+    await db.polls.insert({ ...older, _id: 'orta', createdAt: 2 });
+    const res = await request(app)
+      .get(`/api/channels/${channel._id}/polls`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.body.map((p: { _id: string }) => p._id)).toEqual(['poll1', 'orta', 'eski']);
+  });
+
   it('üye olmayan kullanıcı listeleyemez', async () => {
     const outsider = makeUser();
     await db.users.insert(outsider);

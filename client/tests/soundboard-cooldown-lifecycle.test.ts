@@ -98,7 +98,7 @@ beforeEach(() => {
   vi.spyOn(Date, 'now').mockImplementation(() => clock);
   stopSoundboard(); closeSoundboardPanel();
   const resetSocket = new FakeSocket(); initSoundboardSocket(resetSocket)();
-  document.body.innerHTML = '<button id="return-focus">Open</button><div class="chat-area"></div>';
+  document.body.innerHTML = '<button id="return-focus">Open</button><div class="main-content"></div>';
   localStorage.clear();
   toast.mockReset(); apiFetch.mockReset(); socketEmit.mockReset();
   rtc.isInVoice.mockReset(); rtc.isInVoice.mockReturnValue(true); rtc.currentChannelId = 'voice-1';

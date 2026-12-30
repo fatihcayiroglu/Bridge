@@ -222,6 +222,7 @@
   {#if tab === 'add'}
     <form class="add-form" onsubmit={(event) => { event.preventDefault(); void addFriend(); }}><label for="friend-username">{t('fr_username', 'Kullanıcı adı')}</label><input id="friend-username" bind:value={username} autocomplete="off" placeholder={t('attr_kullanici_adi_aec235a', "kullanici_adi")}/><button class="btn btn-primary" type="submit" disabled={mutationInFlight}>{t('fr_send_request', 'İstek gönder')}</button></form>
     {#await import('./FriendSuggestions.svelte') then mod}<mod.default onSent={() => void load()} />{/await}
+    {#await import('./friends/ContactsPart.svelte') then mod}<mod.default onSent={() => void load()} />{/await}
   {:else if tab === 'pending'}
     {#if !pending.length}<p class="empty">{t('markup_bekleyen_istek_yok_582e22d', "Bekleyen istek yok.")}</p>{/if}
     {#each pending as request (request._id)}<article class="friend-row"><span class="avatar">{(request.sender?.displayName || request.sender?.username || '?').slice(0,2).toUpperCase()}</span><strong>{display(request.sender || { _id: request.userId })}</strong><span class="row-actions"><button type="button" disabled={mutationInFlight} onclick={() => requestAction(request._id,'accept')}>{t('markup_kabul_ee5fcda', "Kabul")}</button><button type="button" disabled={mutationInFlight} onclick={() => requestAction(request._id,'decline')}>{t('sw_decline')}</button></span></article>{/each}
@@ -254,18 +255,18 @@
 .friends-panel header { display:flex; align-items:center; gap:var(--space-3); border-bottom:1px solid var(--border-subtle); padding-bottom:14px; }
 .friends-panel h2 { margin:0; flex:1; }
 .header-actions { display:flex; align-items:center; gap:var(--space-1); }
-.friends-panel header button { min-width:40px; min-height:40px; border:0; border-radius:var(--radius-control); background:transparent; color:inherit; font-size:20px; cursor:pointer; }
+.friends-panel header button { min-width:40px; min-height:40px; border:0; border-radius:var(--radius-control); background:transparent; color:inherit; font-size: var(--text-xl); cursor:pointer; }
 .friends-panel header button:hover { background:var(--surface-selected); }
-.friends-panel header .gdm-entry { padding:0 12px; font-size:13px; font-weight:700; }
+.friends-panel header .gdm-entry { padding:0 12px; font-size: var(--text-sm-p); font-weight:700; }
 .friends-panel [role="tablist"] { display:flex; gap:4px; padding:12px 0; border-bottom:1px solid var(--border-subtle); overflow-x:auto; scrollbar-width:thin; }
 .friends-panel [role="tablist"] button,.friend-row button { min-height:40px; border:0; border-radius:var(--radius-control); background:transparent; color:var(--text-muted); padding:8px 10px; cursor:pointer; }
 .friends-panel [role="tablist"] button { flex:none; white-space:nowrap; }
 .friends-panel [role="tablist"] button.active,.friends-panel [role="tablist"] button:hover,.friend-row button:hover { background:var(--surface-selected); color:var(--text-primary); }
 .friend-row { display:flex; align-items:center; gap:10px; padding:12px 4px; border-bottom:1px solid var(--border-subtle); min-width:0; }
-.avatar { display:grid; place-items:center; width:36px; height:36px; flex:none; border-radius:50%; background:var(--brand); color:var(--text-on-solid); font-size:11px; font-weight:700; }
+.avatar { display:grid; place-items:center; width:36px; height:36px; flex:none; border-radius:50%; background:var(--brand-ink); color:var(--text-on-solid); font-size: var(--text-xs); font-weight:700; }
 .friend-name { display:grid; flex:1; min-width:0; }
 .friend-name strong,.friend-name small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.friend-name small,.empty,.bridge-error { color:var(--text-muted); font-size:12px; }
+.friend-name small,.empty,.bridge-error { color:var(--text-muted); font-size: var(--text-sm); }
 .row-actions { display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end; }
 .add-form { display:grid; gap:8px; width:min(400px,100%); padding-top:18px; }
 .add-form input { min-height:44px; padding:10px; border:1px solid var(--border-subtle); border-radius:var(--radius-control); background:var(--surface-2); color:inherit; font:inherit; }

@@ -30,6 +30,7 @@
 // `GET /api/threads/:id` uzerinden gider ve o uc sunucu uyeligi ister.
 
 import type { SearchHit } from './unified-search-client.ts';
+import { t } from '../i18n/index.ts';
 
 export type NavigationFailure =
   /** Gerekli kanonik sahip kayitli degil (panel mount edilmemis). */
@@ -224,11 +225,13 @@ async function goToGroupDm(registry: RegistryLike, hit: SearchHit): Promise<Navi
 // ── giris ──────────────────────────────────────────────────────────────────
 
 /** Kullaniciya gosterilecek hata metni — sessiz basarisizlik yerine. */
-export const FAILURE_MESSAGE: Record<NavigationFailure, string> = {
-  unavailable: 'Bu sonuca su anda gidilemiyor.',
-  'not-found': 'Bu konusma artik kullanilamiyor.',
-  failed:      'Sonuca giderken bir hata olustu.',
-};
+export function failureMessage(reason: NavigationFailure): string {
+  switch (reason) {
+    case 'unavailable': return t('search_go_unavailable');
+    case 'not-found': return t('search_go_gone');
+    case 'failed': return t('search_go_failed');
+  }
+}
 
 export async function navigateToHit(hit: SearchHit, deps: NavigationDeps): Promise<NavigationResult> {
   switch (hit.source) {

@@ -439,7 +439,7 @@ describe('login/complete — parolasız kimlik sınırı', () => {
     expect(cookies.some(c => /bridge_media/.test(c) && /Path=\/uploads/i.test(c))).toBe(true);
   });
 
-  it('username-bound ceremony cannot be completed with another account credential', async () => {
+  it('a name given at the start changes nothing: the passkey alone says whose account it is', async () => {
     users.set('u-baska', { _id: 'u-baska', username: 'baska', displayName: 'Başka' });
     creds.set('c-baska', {
       _id: 'c-baska', userId: 'u-baska', credentialId: CRED_ID, credId: CRED_ID,
@@ -447,8 +447,16 @@ describe('login/complete — parolasız kimlik sınırı', () => {
     });
     const ch = await beginLogin('ayse');
     const r = await post(signedAssertion({ challenge: ch, credentialId: CRED_ID }));
+    expect(r.status).toBe(200);
+    expect(r.body.user).toMatchObject({ username: 'baska' });
+  });
+
+  it('refuses a key that was only touched: without its person verified it is one factor, not two', async () => {
+    storeCredential();
+    const ch = await beginLogin();
+    const r = await post(signedAssertion({ challenge: ch, credentialId: CRED_ID, ad: authData({ flags: 0x01, signCount: 5 }) }));
     expect(r.status).toBe(401);
-    expect(r.body.error).toMatch(/requested account/i);
+    expect(r.body.code).toBe('PASSKEY_UNVERIFIED');
     expect(r.body.token).toBeUndefined();
   });
 
@@ -535,7 +543,7 @@ describe('login/complete — parolasız kimlik sınırı', () => {
     const ch = await beginLogin('ayse');
     const r = await post(signedAssertion({ challenge: ch, credentialId: b64u(crypto.randomBytes(32)) }));
     expect(r.status).toBe(401);
-    expect(r.body.error).toMatch(/Credential not found/i);
+    expect(r.body.code).toBe('PASSKEY_REJECTED');
   });
 
   it('credential var ama KULLANICI silinmişse 401', async () => {

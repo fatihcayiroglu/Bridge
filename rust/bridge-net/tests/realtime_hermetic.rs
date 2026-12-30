@@ -7,7 +7,7 @@
 
 use std::time::Duration;
 
-use bridge_net::{ApiError, Realtime, RealtimeEvent};
+use bridge_net::{Api, ApiError, Realtime, RealtimeEvent};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use tokio::net::{TcpListener, TcpStream};
@@ -27,7 +27,17 @@ impl Peer {
     /// Accept, send the Engine.IO open packet, read the Socket.IO CONNECT (with `auth`) and
     /// acknowledge it.
     async fn accept(listener: &TcpListener) -> (Self, Value) {
+        let (peer, auth, _) = Self::accept_at(listener).await;
+        (peer, auth)
+    }
+
+    /// The same, with the address that was asked for.
+    async fn accept_at(listener: &TcpListener) -> (Self, Value, String) {
         let (tcp, _) = listener.accept().await.unwrap();
+        let mut head = [0; 1024];
+        let read = tcp.peek(&mut head).await.unwrap();
+        let head = String::from_utf8_lossy(&head[..read]);
+        let at = head.split(' ').nth(1).unwrap_or_default().to_string();
         let mut ws = accept_async(tcp).await.unwrap();
         ws.send(Frame::Text(
             r#"0{"sid":"eio-1","upgrades":[],"pingInterval":25000,"pingTimeout":60000,"maxPayload":1000000}"#
@@ -42,7 +52,7 @@ impl Peer {
             .map(|rest| serde_json::from_str(rest).unwrap_or(Value::Null))
             .unwrap_or_else(|| panic!("expected a CONNECT packet, got {connect}"));
         peer.send(r#"40{"sid":"sio-1"}"#).await;
-        (peer, auth)
+        (peer, auth, at)
     }
 
     async fn send(&mut self, text: &str) {
@@ -386,6 +396,41 @@ async fn voice_activity_list_correlates_empty_replies_and_checks_channel_scope()
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_room_on_another_server_is_reached_over_a_connection_to_it() {
+    let (listener, base) = bind().await;
+    let server = tokio::spawn(async move {
+        let (mut first, _, at) = Peer::accept_at(&listener).await;
+        assert!(!at.contains("bridgeNode"), "{at}");
+        first.emit("userAuthenticated", &[json!({})]).await;
+        let (_, request) = first.event().await;
+        let moved = json!({"requestId": request["requestId"], "ownerNodeId": "bridge-2"});
+        first.emit("sfu:redirect", &[moved]).await;
+        let (mut second, auth, at) = Peer::accept_at(&listener).await;
+        assert_eq!(auth, json!({"token": "tok"}));
+        assert!(at.starts_with("/socket.io/?"), "{at}");
+        assert_eq!(at.matches("bridgeNode=bridge-2").count(), 1, "{at}");
+        second.emit("userAuthenticated", &[json!({})]).await;
+        (first, second)
+    });
+    let (usual, _events) = Realtime::connect(&base, "tok", T).await.unwrap();
+    let ask = "sfu:get-rtp-capabilities";
+    let asked = usual.request(ask, json!({}), "sfu:rtp-capabilities", T);
+    let refused = asked.await.unwrap_err();
+    let ApiError::Refused { event, payload } = &refused else {
+        panic!("{refused:?}")
+    };
+    assert_eq!(event, "sfu:redirect");
+    let node = payload["ownerNodeId"].as_str().unwrap();
+    let (there, _events) = usual.to_node(node, T).await.unwrap();
+    assert_eq!((there.generation(), usual.generation()), (1, 1));
+    // A name is not a way to write into the address.
+    for name in ["", "a&token=b", "a b", &"n".repeat(65)] {
+        assert!(usual.to_node(name, T).await.is_err(), "{name}");
+    }
+    drop(server.await.unwrap());
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn requests_correlate_by_request_id_and_fail_closed() {
     let (listener, base) = bind().await;
     let server = tokio::spawn(async move {
@@ -528,6 +573,120 @@ async fn a_reconnect_reauthenticates_and_rejoins_only_the_rooms_still_joined() {
     realtime.close().await;
 }
 
+/// `/api/v1/login` and `/api/refresh` for one session: each refresh gives the next token, as many
+/// times as `refreshes` says, then the cookie is refused.
+async fn sign_in_server(refreshes: usize) -> String {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        let mut given = 0;
+        loop {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut request = vec![0; 8192];
+            let read = stream.read(&mut request).await.unwrap();
+            let request = String::from_utf8_lossy(&request[..read]).into_owned();
+            let (status, body) = if request.starts_with("POST /api/v1/login") {
+                (
+                    200,
+                    json!({"token": "tok-0", "user": {"_id": "u1", "username": "a"}}),
+                )
+            } else if given < refreshes {
+                given += 1;
+                (200, json!({"token": format!("tok-{given}")}))
+            } else {
+                (
+                    401,
+                    json!({"error": "Session revoked. Please log in again."}),
+                )
+            };
+            let body = body.to_string();
+            let answer = format!(
+                "HTTP/1.1 {status} X\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}",
+                body.len()
+            );
+            stream.write_all(answer.as_bytes()).await.unwrap();
+        }
+    });
+    base
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_connection_comes_back_with_the_next_token_until_the_session_ends() {
+    let api = Api::new(&sign_in_server(1).await).unwrap();
+    api.login("a", "b").await.unwrap();
+    let (listener, base) = bind().await;
+    let server = tokio::spawn(async move {
+        for token in ["tok-0", "tok-1"] {
+            let (mut peer, auth) = Peer::accept(&listener).await;
+            assert_eq!(auth, json!({ "token": token }));
+            peer.emit("userAuthenticated", &[json!({})]).await;
+            if token == "tok-1" {
+                let renewed = peer.next_message().await;
+                assert!(renewed.ends_with(r#"["auth:renew","tok-2"]"#), "{renewed}");
+                // Not trim_start_matches: the number itself may begin with 42.
+                let id = renewed[2..].split('[').next().unwrap();
+                peer.send(&format!(r#"43{id}[{{"ok":true}}]"#)).await;
+            }
+            peer.emit("auth:revoked", &[json!({"reason": "logout_all"})])
+                .await;
+            peer.send("41").await;
+        }
+        let again = tokio::time::timeout(Duration::from_secs(3), listener.accept()).await;
+        assert!(again.is_err(), "there is nothing to come back with");
+    });
+    let (mut realtime, mut events) = Realtime::connect_through(&api, "tok-0", &base, T)
+        .await
+        .unwrap();
+    realtime.wait_authenticated(2, T).await.unwrap();
+    realtime.renew("tok-2", T).await.unwrap();
+    next_event(&mut events, |event| {
+        matches!(event, RealtimeEvent::SessionEnded)
+    })
+    .await;
+    assert!(matches!(
+        api.fresh("tok-0").await,
+        Err(ApiError::SessionEnded)
+    ));
+    server.await.unwrap();
+}
+
+/// The numbers of the questions are drawn from 0 to 998, so an old one nobody answered shares its number with a new one
+/// sooner or later. The connection has to live on.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_question_nobody_answered_does_not_end_the_connection() {
+    let (listener, base) = bind().await;
+    let server = tokio::spawn(async move {
+        let (mut peer, _) = Peer::accept(&listener).await;
+        peer.emit("userAuthenticated", &[json!({})]).await;
+        loop {
+            let asked = peer.next_message().await;
+            let Some((id, _)) = asked
+                .strip_prefix("42")
+                .and_then(|rest| rest.split_once('['))
+            else {
+                break;
+            };
+            if asked.contains("answered") {
+                let n = asked.split("answered").nth(1).unwrap();
+                let n: String = n.chars().filter(char::is_ascii_digit).collect();
+                peer.send(&format!("43{id}[{n}]")).await;
+            }
+        }
+    });
+    let (realtime, _events) = Realtime::connect(&base, "tok", T).await.unwrap();
+    for _ in 0..300 {
+        let lost = realtime.ask("silent", json!(1), Duration::from_millis(1));
+        assert!(lost.await.is_err());
+    }
+    for n in 0..300 {
+        let answer = realtime.ask("answered", json!(n), Duration::from_secs(5));
+        assert_eq!(answer.await.unwrap(), json!(n));
+    }
+    realtime.close().await;
+    server.abort();
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn connecting_fails_closed_without_a_server_or_without_authentication() {
     let (listener, base) = bind().await;
@@ -547,5 +706,31 @@ async fn connecting_fails_closed_without_a_server_or_without_authentication() {
         matches!(&error, ApiError::Timeout(what) if what == "userAuthenticated #1"),
         "{error:?}"
     );
+    server.await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_event_without_content_keeps_its_name() {
+    use bridge_net::MessagingEvent;
+    let (listener, base) = bind().await;
+    let server = tokio::spawn(async move {
+        let (mut peer, _) = Peer::accept(&listener).await;
+        peer.emit("userAuthenticated", &[json!({})]).await;
+        peer.emit("server:event:invitation", &[]).await;
+        peer
+    });
+    let (_realtime, mut events) = Realtime::connect(&base, "synthetic", T).await.unwrap();
+    let invited = async {
+        while let Some(event) = events.recv().await {
+            if let RealtimeEvent::Other { event, payload } = event
+                && bridge_net::messaging::classify(&event, &payload)
+                    == Some(MessagingEvent::EventInvited)
+            {
+                return true;
+            }
+        }
+        false
+    };
+    assert!(tokio::time::timeout(T, invited).await.unwrap());
     server.await.unwrap();
 }

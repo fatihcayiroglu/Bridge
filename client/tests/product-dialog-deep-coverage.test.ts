@@ -303,7 +303,7 @@ describe('product dialog focus containment', () => {
     action('cancel').disabled = true;
     action('confirm').disabled = true;
 
-    const event = key(overlay()!, { key: 'Tab' });
+    const event = key(card(), { key: 'Tab' }); // the shared trap listens where the focus is: on the card
     expect(event.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(card());
 

@@ -137,7 +137,7 @@ describe('engel durumu okuması', () => {
     blocksBody = { blocks: [{ userId: 'baskasi' }] };
     open();
     await settle();
-    expect(blockButton()!.textContent).toContain(t('perm_deny_label'));
+    expect(blockButton()!.textContent).toContain(t('ui_kullaniciyi_engelle'));
   });
 
   it('engel listesi okunamazsa hiçbir engel eylemi gösterilmez (fail-closed)', async () => {
@@ -153,7 +153,7 @@ describe('engel durumu okuması', () => {
     await settle();
     // Dizi olmayan yanit "engelli degil" anlamina GELMEZ; temiz kabul edilir
     // ama satirlar taranmaz.
-    expect(blockButton()!.textContent).toContain(t('perm_deny_label'));
+    expect(blockButton()!.textContent).toContain(t('ui_kullaniciyi_engelle'));
   });
 
   it('kendi profilinde engel ve arkadaşlık eylemleri hiç çizilmez', async () => {
@@ -194,7 +194,7 @@ describe('engelleme akışı', () => {
 
     expect(mutations()).toEqual([]);
     expect(lookupCalls().map(([, init]) => [init?.method, JSON.parse(String(init?.body))])).toEqual([['POST', { userIds: [TARGET] }]]);
-    expect(blockButton()!.textContent).toContain(t('perm_deny_label'));
+    expect(blockButton()!.textContent).toContain(t('ui_kullaniciyi_engelle'));
   });
 
   it('onaylanan engelleme arkadaşlığı da düşürür ve not gösterir', async () => {
@@ -233,7 +233,7 @@ describe('engelleme akışı', () => {
 
       expect(notes().join(' ')).toContain(message);
       // Basarisiz engelleme durumu DEGISTIRMEZ.
-      expect(blockButton()!.textContent).toContain(t('perm_deny_label'));
+      expect(blockButton()!.textContent).toContain(t('ui_kullaniciyi_engelle'));
       BridgeRegistry.call('closeMemberProfile');
       flushSync();
     }
@@ -263,7 +263,7 @@ describe('engelleme akışı', () => {
     await answerDialog('confirm');
 
     expect(notes().join(' ')).toContain(t('ui_kullanici_engellenemedi', 'Kullanıcı engellenemedi.'));
-    expect(blockButton()!.textContent).toContain(t('perm_deny_label'));
+    expect(blockButton()!.textContent).toContain(t('ui_kullaniciyi_engelle'));
   });
 });
 
@@ -278,7 +278,7 @@ describe('engel kaldırma akışı', () => {
 
     expect(mutations()).toEqual([`DELETE ${location.origin}/api/friends/blocks/user-a`]);
     expect(notes().join(' ')).toContain(t('ui_engel_kaldirildi', 'Engel kaldırıldı.'));
-    expect(blockButton()!.textContent).toContain(t('perm_deny_label'));
+    expect(blockButton()!.textContent).toContain(t('ui_kullaniciyi_engelle'));
   });
 
   it('engel kaldırma hatası kendi metnini verir ve durumu korur', async () => {
@@ -335,6 +335,7 @@ describe('arkadaşlık kenarları', () => {
     await settle();
 
     friendButton()!.click();
+    await answerDialog('confirm');
     for (let i = 0; i < 10; i += 1) { await Promise.resolve(); flushSync(); }
 
     expect(notes().join(' ')).toContain(t('ui_arkadasliktan_cikarilamadi', 'Arkadaşlıktan çıkarılamadı.'));

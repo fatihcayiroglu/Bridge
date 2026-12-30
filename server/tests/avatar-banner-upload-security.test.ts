@@ -47,7 +47,7 @@ jest.mock('../lib/captcha', () => ({
   progressiveCaptchaMiddleware:   (_q: Request, _s: Response, n: NextFunction) => n(),
   captchaMiddleware:              (_q: Request, _s: Response, n: NextFunction) => n(),
   registrationThrottleMiddleware: (_q: Request, _s: Response, n: NextFunction) => n(),
-  recordFailedLogin:              jest.fn().mockResolvedValue(undefined),
+  takeLoginTry: jest.fn().mockResolvedValue(0), recordFailedLogin:              jest.fn().mockResolvedValue(undefined),
   recordSuccessfulLogin:          jest.fn().mockResolvedValue(undefined),
   checkSuspiciousLogin:           jest.fn().mockResolvedValue(undefined),
   recordRegistration:             jest.fn().mockResolvedValue(undefined),
@@ -111,7 +111,7 @@ afterEach(() => {
 
 async function kayitliToken(username: string) {
   const r = await request(app).post('/api/register')
-    .send({ username, password: 'yuklemeParola123' });
+    .send({ birthDate: '1990-01-01', username, password: 'yuklemeParola123' });
   return r.body.token as string;
 }
 

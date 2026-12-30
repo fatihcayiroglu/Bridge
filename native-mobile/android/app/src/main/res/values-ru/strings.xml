@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native-mobile/tools/strings.mjs from the catalogue of ten languages. Do not edit. -->
+<resources>
+    <string name="sign_in" formatted="false">Войти</string>
+    <string name="username" formatted="false">Имя пользователя</string>
+    <string name="password" formatted="false">Пароль</string>
+    <string name="show_password" formatted="false">Показать пароль</string>
+    <string name="hide_password" formatted="false">Скрыть пароль</string>
+    <string name="server_address" formatted="false">Адрес сервера</string>
+    <string name="address_plain" formatted="false">Этот адрес не зашифрован. Используйте адрес, начинающийся с https://.</string>
+    <string name="address_bad" formatted="false">Это не адрес сервера.</string>
+    <string name="two_factor_code" formatted="false">Код двухфакторной аутентификации</string>
+    <string name="verify" formatted="false">Проверить</string>
+    <string name="back" formatted="false">Назад</string>
+    <string name="sign_out" formatted="false">Выйти</string>
+    <string name="sign_in_missing" formatted="false">Нужны имя пользователя и пароль.</string>
+    <string name="wrong_credentials" formatted="false">Неверное имя пользователя или пароль.</string>
+    <string name="wrong_code" formatted="false">Этот код неверный.</string>
+    <string name="code_expired" formatted="false">Время для этого кода истекло. Войдите снова.</string>
+    <string name="session_ended" formatted="false">Ваш сеанс завершён. Войдите снова.</string>
+    <string name="server_unreachable" formatted="false">Сервер недоступен. Проверьте адрес и подключение.</string>
+    <string name="too_many">Слишком много попыток. Повторите через %1$s с.</string>
+    <string name="vault_closed" formatted="false">Телефон не смог надёжно сохранить вход. В следующий раз нужно будет войти снова.</string>
+    <string name="unverified" formatted="false">Сначала подтвердите адрес электронной почты по отправленной ссылке.</string>
+    <string name="not_allowed" formatted="false">У вас нет прав делать это здесь.</string>
+    <string name="gone" formatted="false">Этого больше нет.</string>
+    <string name="too_long" formatted="false">Сообщение длиннее 2000 символов.</string>
+    <string name="refused">Сервер отказал: %1$s</string>
+    <string name="unexpected" formatted="false">Сервер дал ответ, который это приложение не понимает.</string>
+    <string name="keys_elsewhere" formatted="false">Этот разговор зашифрован сквозным шифрованием, а его ключей нет на этом телефоне.</string>
+    <string name="servers" formatted="false">Серверы</string>
+    <string name="direct_messages" formatted="false">Личные сообщения</string>
+    <string name="composer" formatted="false">Сообщение</string>
+    <string name="send" formatted="false">Отправить</string>
+    <string name="sending" formatted="false">Отправка…</string>
+    <string name="failed" formatted="false">Не удалось отправить</string>
+    <string name="waiting_for_line" formatted="false">Ожидание соединения; сообщение отправится, когда оно появится.</string>
+    <string name="retry" formatted="false">Повторить</string>
+    <string name="discard" formatted="false">Отменить</string>
+    <string name="edit" formatted="false">Изменить</string>
+    <string name="edited" formatted="false">(изменено)</string>
+    <string name="delete" formatted="false">Удалить</string>
+    <string name="reply" formatted="false">Ответить</string>
+    <string name="replying" formatted="false">Ответ</string>
+    <string name="cancel_reply" formatted="false">Отменить ответ</string>
+    <string name="cancel" formatted="false">Отмена</string>
+    <string name="save" formatted="false">Сохранить</string>
+    <string name="copy_text" formatted="false">Копировать текст</string>
+    <string name="loading" formatted="false">Загрузка…</string>
+    <string name="no_messages" formatted="false">Здесь пока нет сообщений</string>
+    <string name="older" formatted="false">Более ранние сообщения</string>
+    <string name="connecting" formatted="false">Подключение…</string>
+    <string name="offline_waiting" formatted="false">Нет подключения к интернету. Работа продолжится после восстановления соединения.</string>
+    <string name="settings" formatted="false">Настройки</string>
+    <string name="theme" formatted="false">Тема</string>
+    <string name="theme_system" formatted="false">Как в системе</string>
+    <string name="theme_light" formatted="false">Светлая</string>
+    <string name="theme_dark" formatted="false">Тёмная</string>
+    <string name="theme_midnight" formatted="false">Полночь</string>
+    <string name="theme_aurora" formatted="false">Аврора</string>
+    <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="second_factor" formatted="false">Для этого нужен код из приложения-аутентификатора или резервный код.</string>
+    <string name="pair_code" formatted="false">Код на другом устройстве</string>
+    <string name="pair_open" formatted="false">Войти с помощью другого устройства</string>
+    <string name="pair_help" formatted="false">На устройстве, где вы уже вошли, отсканируйте это камерой или введите код в разделе «Настройки › Безопасность». Затем подтвердите вход там.</string>
+    <string name="pair_getting" formatted="false">Получаем код…</string>
+    <string name="pair_waiting" formatted="false">Ждём подтверждения на другом устройстве.</string>
+    <string name="pair_over" formatted="false">Срок действия кода истёк. Получите новый.</string>
+    <string name="pair_refused" formatted="false">На другом устройстве вход отклонён.</string>
+    <string name="pair_again" formatted="false">Новый код</string>
+    <string name="pair_enter" formatted="false">Подключить новое устройство</string>
+    <string name="pair_enter_help" formatted="false">На экране входа нового устройства выберите «Войти с помощью другого устройства» и введите здесь показанный код.</string>
+    <string name="pair_ask_title" formatted="false">Впустить это устройство в ваш аккаунт?</string>
+    <string name="pair_ask">%1$s запрашивает вход в ваш аккаунт.</string>
+    <string name="pair_allow" formatted="false">Разрешить</string>
+    <string name="pair_refuse" formatted="false">Отклонить</string>
+    <string name="pair_allowed">Разрешено: %1$s. Вход будет выполнен через мгновение.</string>
+    <string name="pair_refused_here" formatted="false">Отклонено; этот код больше не действует.</string>
+    <string name="pair_unknown" formatted="false">Такого кода нет, или срок его действия истёк. Получите новый на другом устройстве.</string>
+    <string name="pair_lost" formatted="false">Нет связи с сервером. Повторяем попытку…</string>
+    <string name="pair_other_network" formatted="false">Внимание: то устройство находится в другой сети, чем это.</string>
+    <string name="pair_ask_only">Разрешайте, только если видите код %1$s на своём устройстве перед собой. Если код вам кто-то прислал, откажите: возможно, у вас пытаются украсть аккаунт.</string>
+    <string name="pair_seen" formatted="false">Другое устройство прочитало код. Подтвердите вход там.</string>
+    <string name="pair_taken" formatted="false">Этот код уже открыт на другом устройстве. Подтвердить его может только оно.</string>
+    <string name="pair_sign_in_again" formatted="false">Войдите на этом устройстве ещё раз, чтобы подтверждать новые устройства.</string>
+    <string name="session_desktop" formatted="false">Bridge для компьютера</string>
+    <string name="session_mobile" formatted="false">Bridge для телефона</string>
+    <string name="session_unknown" formatted="false">Неизвестное приложение</string>
+    <string name="cue_message">Сообщение от %1$s</string>
+    <string name="cue_connect_lost" formatted="false">Соединение потеряно. Пробуем снова…</string>
+    <string name="cue_connect_back" formatted="false">Снова на связи</string>
+    <string name="cue_somebody" formatted="false">Кто-то</string>
+    <string name="friends" formatted="false">Друзья</string>
+    <string name="friends_none" formatted="false">У вас пока нет друзей.</string>
+    <string name="friends_pending">Ожидают (%1$s)</string>
+    <string name="friends_pending_none" formatted="false">Нет ожидающих запросов.</string>
+    <string name="add_friend" formatted="false">Добавить в друзья</string>
+    <string name="friend_name" formatted="false">Имя пользователя</string>
+    <string name="friend_send" formatted="false">Отправить запрос</string>
+    <string name="friend_sent" formatted="false">Запрос в друзья отправлен.</string>
+    <string name="friend_accept" formatted="false">Принять</string>
+    <string name="friend_decline" formatted="false">Отклонить</string>
+    <string name="friend_remove" formatted="false">Удалить из друзей</string>
+    <string name="block_user" formatted="false">Заблокировать пользователя</string>
+    <string name="blocked_users" formatted="false">Заблокированные пользователи</string>
+    <string name="unblock" formatted="false">Разблокировать</string>
+    <string name="presence_online" formatted="false">В сети</string>
+    <string name="presence_idle" formatted="false">Неактивен</string>
+    <string name="presence_dnd" formatted="false">Не беспокоить</string>
+    <string name="presence_offline" formatted="false">Не в сети</string>
+    <string name="world_title" formatted="false">3D-мир</string>
+    <string name="world_enter" formatted="false">Войти в 3D-мир</string>
+    <string name="world_entering" formatted="false">Вход в 3D-мир</string>
+    <string name="world_leave" formatted="false">Выйти из мира</string>
+    <string name="world_people">Здесь людей: %1$s</string>
+    <string name="world_play">Играть: %1$s</string>
+    <string name="world_watch" formatted="false">Смотреть</string>
+    <string name="world_watch_stop" formatted="false">Больше не смотреть</string>
+    <string name="world_watching" formatted="false">Вы смотрите</string>
+    <string name="world_watchers">Зрителей: %1$s</string>
+    <string name="world_follows">Камера следует за игроком: %1$s</string>
+    <string name="world_follow_next" formatted="false">Следить за следующим игроком</string>
+    <string name="world_up" formatted="false">Вперёд</string>
+    <string name="world_down" formatted="false">Назад</string>
+    <string name="world_left" formatted="false">Влево</string>
+    <string name="world_right" formatted="false">Вправо</string>
+    <string name="world_closed" formatted="false">3D-мир на этом сервере не открыт</string>
+    <string name="world_too_far" formatted="false">Не удалось дойти до входа в игру. Попробуйте ещё раз.</string>
+    <string name="world_err_full" formatted="false">Мир заполнен (не более 16 человек)</string>
+    <string name="world_err_removed" formatted="false">Модератор удалил вас из мира. Попробуйте позже.</string>
+    <string name="world_err_forbidden" formatted="false">У вас нет доступа к миру этого канала</string>
+    <string name="world_err_replaced" formatted="false">Мир открыт на другом вашем устройстве</string>
+    <string name="world_err_lost" formatted="false">Соединение с миром потеряно</string>
+    <string name="world_err_failed" formatted="false">Не удалось выполнить действие</string>
+    <string name="world_err_game_full" formatted="false">Игра уже началась или мест нет</string>
+    <string name="world_err_game" formatted="false">Сейчас игру открыть нельзя</string>
+    <string name="world_nobody_plays" formatted="false">Сейчас здесь никто не играет</string>
+    <string name="world_watch_ended" formatted="false">Игра, которую вы смотрели, закрыта: все вышли</string>
+    <string name="game_start" formatted="false">Начать игру</string>
+    <string name="game_again" formatted="false">Сыграть ещё раз</string>
+    <string name="game_leave" formatted="false">Выйти из игры</string>
+    <string name="game_join" formatted="false">Войти и играть</string>
+    <string name="game_main" formatted="false">Играть или прыгать</string>
+    <string name="game_action" formatted="false">Использовать</string>
+    <string name="game_shoot" formatted="false">Ударить</string>
+    <string name="game_drop" formatted="false">Сбросить блок</string>
+    <string name="game_place" formatted="false">Поставить шар</string>
+    <string name="game_code">Код: %1$s</string>
+    <string name="game_seats">Игроков: %1$s из %2$s, нужно не менее %3$s</string>
+    <string name="game_host">Игру начинает %1$s</string>
+    <string name="game_winner">Победа: %1$s</string>
+    <string name="game_over" formatted="false">Игра окончена</string>
+    <string name="games_title" formatted="false">Игры</string>
+    <string name="games_players">Игроков: %1$s–%2$s</string>
+    <string name="games_players_exactly">Игроков: %1$s</string>
+</resources>

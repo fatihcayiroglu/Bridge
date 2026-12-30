@@ -29,7 +29,7 @@ function totp(secret) {
 
 const username = `s2f${randomBytes(5).toString('hex')}`;
 const password = `T2f!${randomBytes(12).toString('hex')}`;
-const account = await post('/api/v1/register', { username, password, displayName: 'Two Factor', email: `${username}@gpui-client.test` });
+const account = await post('/api/v1/register', { username, password, displayName: 'Two Factor', email: `${username}@gpui-client.test`, birthDate: '1990-01-01' });
 const Authorization = `Bearer ${account.token}`;
 const csrf = await fetch(`${base}/api/csrf-token`, { headers: { Authorization } }).then(r => r.json());
 const auth = {

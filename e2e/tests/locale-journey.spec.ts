@@ -71,11 +71,20 @@ test.describe('dil yolculukları', () => {
     // tutulur: fikstur kullanicilarinin adlari (ornegin "Alice E2E") Turkce
     // harf tasimaz, ama sunucu/kanal adlari testler arasinda degisebilir.
     await loadWithLocale(page, 'en');
-    const text = await page.evaluate(() => document.body.innerText);
+    // The language lists name each language in itself ("Türkçe", "Français"), as people look for their own: those
+    // names are left out. Chromium counts every entry of a list as text, also while the list is closed.
+    const text = await page.evaluate(() => {
+      const own = [...document.querySelectorAll<HTMLOptionElement>('#auth-language option, #locale-select option')].map((one) => one.text);
+      let all = document.body.innerText;
+      for (const name of own) all = all.replace(name, '');
+      return all;
+    });
     // Final21 Faz 19: ü/ö/Ü/Ö EKSİKTİ — "Üyeler" (üye paneli başlığı) İngilizce arayüzde
     // görünürken bu iddia yeşildi.
     const turkishChars = (text.match(/[çğışöüÇŞĞİÖÜ]/g) ?? []).length;
-    expect({ turkishChars }).toEqual({ turkishChars: 0 });
+    // What is Turkish, read from the same text at the same moment, so that a failure says what to fix.
+    const where = text.split('\n').filter((line) => /[çğışöüÇŞĞİÖÜ]/.test(line)).map((line) => line.trim().slice(0, 80));
+    expect({ turkishChars, where: turkishChars ? where : [] }).toEqual({ turkishChars: 0, where: [] });
   });
 
   test('İNGİLİZCE: AÇILIŞTA monte edilen bileşenler ve kabuk erişilebilir adları İngilizce', async ({ page }) => {

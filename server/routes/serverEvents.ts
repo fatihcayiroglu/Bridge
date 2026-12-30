@@ -99,6 +99,8 @@
 
 import express, { Request, Response } from 'express';
 import { calendarHost, eventToICalendar } from '../lib/icalendar';
+import { IMPORT_MAX_BYTES, readCalendar, type Skipped } from '../lib/icalendarImport';
+import { pool } from '../db/postgres/pool';
 import { isRecurrence, occurrenceIndexAt, rowRecurrence, type Recurrence } from '../lib/eventRecurrence';
 import { ACTIVITY_CHANNEL_TYPE, isSchedulableActivityId, parseScheduledActivity } from '../lib/scheduledActivities';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
@@ -139,7 +141,11 @@ function parseRecurrenceInput(raw: unknown): { ok: true; value: Recurrence | nul
   return isRecurrence(raw) ? { ok: true, value: { freq: raw.freq, count: raw.count } } : { ok: false };
 }
 
+const isDateTime = (value: string) => z.string().datetime().safeParse(value).success;
+
 const updateEventSchema = createEventSchema.partial().extend({
+  // Empty: the event has no end any longer.
+  endsAt: z.string().refine((value) => value === '' || isDateTime(value), { message: 'Invalid datetime' }).optional(),
   status: z.enum(['scheduled', 'active', 'ended', 'cancelled']).optional(),
 });
 
@@ -334,6 +340,59 @@ router.post(
   },
 );
 
+// ── POST /servers/:sid/events/import ──────────────────────────────────────────
+/**
+ * @openapi
+ * /servers/{sid}/events/import:
+ *   post:
+ *     tags: [ServerEvents]
+ *     summary: Make events from an iCalendar file (D10-19-06)
+ *     description: The title, description, place, times and a repetition Bridge has are read; attendees, organizers and alarms never. An event that is already here (same title and start), has ended or cannot be read whole is left out with its reason.
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - { name: sid, in: path, required: true, schema: { type: string } }
+ *     responses:
+ *       200: { description: "created events and skipped ones with their reasons" }
+ *       400: { description: Not a calendar, too large, or not a time zone }
+ *       403: { description: Event management permission required }
+ */
+router.post(
+  '/:sid/events/import',
+  authMiddleware,
+  limits.write(),
+  async (req: Request, res: Response) => {
+    const u = castAuthed(req).user;
+    const sid = String(req.params.sid ?? '');
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as { ics?: unknown; channelId?: unknown; timeZone?: unknown };
+    const channelId = typeof body.channelId === 'string' && body.channelId ? body.channelId : null;
+    if (!(await requireEventPerm(u.id, sid, channelId))) return res.status(403).json({ error: 'Event management permission required' });
+    if (typeof body.ics !== 'string' || !body.ics.trim() || Buffer.byteLength(body.ics) > IMPORT_MAX_BYTES) {
+      return res.status(400).json({ error: 'ics must be the text of a calendar file of at most 512 KiB', code: 'CALENDAR_INVALID' });
+    }
+    if (!/BEGIN:VCALENDAR/i.test(body.ics)) return res.status(400).json({ error: 'Not an iCalendar file', code: 'CALENDAR_INVALID' });
+    const zone = typeof body.timeZone === 'string' && body.timeZone ? body.timeZone : 'UTC';
+    try { new Intl.DateTimeFormat('en-US', { timeZone: zone }); } catch { return res.status(400).json({ error: 'Unknown time zone', code: 'TIMEZONE_INVALID' }); }
+    if (channelId && !await Channels.findByIdAndServer(channelId, sid)) return res.status(400).json({ error: 'channelId does not belong to this server' });
+
+    const { events, skipped } = readCalendar(body.ics, zone);
+    const made: unknown[] = [];
+    const left: Skipped[] = [...skipped];
+    for (const e of events) {
+      // The same file again, or an event made here by hand: one with this title and start is already here.
+      const { rows } = await pool.query('SELECT 1 FROM server_events WHERE server_id = $1 AND title = $2 AND starts_at = $3 LIMIT 1', [sid, e.title, e.startsAt]);
+      if (rows.length) { left.push({ uid: e.uid, title: e.title, reason: 'ALREADY_HERE' }); continue; }
+      const event = await ServerEvents.create({
+        serverId: sid, creatorId: u.id, title: e.title, description: e.description, location: e.location, channelId,
+        startsAt: e.startsAt, endsAt: e.endsAt, coverImage: null,
+        recurrenceFreq: e.recurrence?.freq ?? null, recurrenceCount: e.recurrence?.count ?? null, activity: null,
+      });
+      req.app.get('io')?.to(eventRoom(sid, event.channel_id)).emit('server:event:created', { event });
+      made.push(event);
+    }
+    return res.json({ created: made.length, events: made, skipped: left });
+  },
+);
+
 // ── GET /servers/:sid/events/:eid ─────────────────────────────────────────────
 
 router.get(
@@ -442,7 +501,7 @@ router.patch(
       ? new Date(patchBody.startsAt)
       : new Date(existing.starts_at);
     const nextEnd = patchBody.endsAt !== undefined
-      ? new Date(patchBody.endsAt)
+      ? (patchBody.endsAt ? new Date(patchBody.endsAt) : null)
       : (existing.ends_at ? new Date(existing.ends_at) : null);
     if (!Number.isFinite(nextStart.getTime()) || (nextEnd && !Number.isFinite(nextEnd.getTime()))) {
       return res.status(400).json({ error: 'Invalid event date' });

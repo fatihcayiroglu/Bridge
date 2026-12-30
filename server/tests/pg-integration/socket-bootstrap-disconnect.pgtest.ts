@@ -139,6 +139,8 @@ describe('socket bootstrap cancellation — real PostgreSQL row lock, Redis and 
     if (survivor) {
       live = connect(actor); await live.transport; await live.ready;
       expect(await raw.zCard(`bridge:cache:presence:sockets:${actor}`)).toBe(1);
+      // A status that is right already is not written again; this one is left over from before, so that there is a write to block.
+      await db._pool.query('UPDATE users SET status=$2 WHERE _id=$1', [actor, 'offline']);
     }
 
     const lock = await db._pool.connect();

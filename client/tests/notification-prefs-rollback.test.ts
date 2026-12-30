@@ -219,3 +219,107 @@ describe('optimistic writes roll back on failure', () => {
     )).toHaveLength(1);
   });
 });
+
+describe('watch words, the server level and saved changes', () => {
+  let saved: Array<{ url: string; body: unknown }>;
+  let failWords: boolean;
+  async function panel(start: Record<string, unknown> = {}): Promise<void> {
+    saved = []; failWords = false;
+    registryMap.apiFetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (!init) return ok({ serverLevel: 'default', channels: [], watchWords: [], ...start });
+      const body = init.body ? JSON.parse(String(init.body)) : null;
+      saved.push({ url, body });
+      if (url.endsWith('/keywords')) return failWords ? fail(500) : ok({ watchWords: body.keywords });
+      return ok();
+    });
+    registryMap.getCurrentServer = () => ({ _id: 's1', name: '' });
+    registryMap.getCurrentServerChannels = () => CHANNELS;
+    await openPanel();
+    await waitFor(() => expect(document.querySelector('.np-watch-entry input')).toBeTruthy());
+  }
+  const input = () => document.querySelector<HTMLInputElement>('.np-watch-entry input')!;
+  const addButton = () => document.querySelector<HTMLButtonElement>('.np-watch-add')!;
+  const watchError = () => document.querySelector('.np-watch-error')?.textContent ?? '';
+  async function type(value: string): Promise<void> {
+    input().value = value;
+    input().dispatchEvent(new Event('input', { bubbles: true }));
+    await waitFor(() => expect(input().value).toBe(value));
+  }
+
+  it('adds a word with Enter or the button, refuses a word that is no word or is there already, and takes one away', async () => {
+    await panel();
+    expect(document.querySelector('#np-title')?.textContent).toBeTruthy();
+    expect(document.querySelector('.np-watch-empty')).not.toBeNull();
+    await type('  Deploy  ');
+    input().dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+    expect(saved).toHaveLength(0);
+    input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await waitFor(() => expect(saved.at(-1)).toEqual({ url: '/api/notification-prefs/keywords', body: { serverId: 's1', keywords: ['deploy'] } }));
+    await waitFor(() => expect(document.querySelector('.np-watch-chip')?.textContent).toContain('deploy'));
+    await type('deploy');
+    addButton().click();
+    await waitFor(() => expect(watchError()).toBeTruthy());
+    await type('a b');
+    addButton().click();
+    await waitFor(() => expect(watchError()).not.toBe(''));
+    expect(saved).toHaveLength(1);
+    (document.querySelector('.np-watch-chip button') as HTMLButtonElement).click();
+    await waitFor(() => expect(saved.at(-1)?.body).toEqual({ serverId: 's1', keywords: [] }));
+    await waitFor(() => expect(document.querySelector('.np-watch-empty')).not.toBeNull());
+  });
+
+  it('keeps the words it had when saving them fails, and stops at ten', async () => {
+    const ten = Array.from({ length: 10 }, (_, i) => `word${i}`);
+    await panel({ watchWords: ten.slice(0, 9) });
+    failWords = true;
+    await type('word9');
+    addButton().click();
+    await waitFor(() => expect(watchError()).toBeTruthy());
+    expect(document.querySelectorAll('.np-watch-chip')).toHaveLength(9);
+    failWords = false;
+    await type('word9');
+    addButton().click();
+    await waitFor(() => expect(document.querySelectorAll('.np-watch-chip')).toHaveLength(10));
+    expect(input().disabled).toBe(true);
+  });
+
+  it('saves a server level and a muted server with its snooze, and a channel and its reset', async () => {
+    await panel({ channels: [{ channelId: 'c1', level: 'mentions', muteUntil: null }] });
+    const serverLevels = () => [...document.querySelectorAll<HTMLButtonElement>('.np-section:first-of-type .np-level')];
+    serverLevels().at(-1)!.click();
+    await waitFor(() => expect(saved.at(-1)?.url).toBe('/api/notification-prefs/server'));
+    await waitFor(() => expect(document.querySelector('.np-server-snooze')).not.toBeNull());
+    (document.querySelector('.np-server-snooze .np-snooze-btn') as HTMLButtonElement).click();
+    await waitFor(() => expect(saved.at(-1)?.body).toMatchObject({ serverId: 's1', level: 'mute', muteUntil: expect.any(Number) }));
+    await waitFor(() => expect(serverLevels()[0]!.disabled).toBe(false));
+    rows()[0]!.querySelectorAll<HTMLButtonElement>('.np-level-compact')[0]!.click();
+    await waitFor(() => expect(saved.at(-1)).toEqual({ url: '/api/notification-prefs', body: { channelId: 'c1', level: 'all', muteUntil: null } }));
+    await waitFor(() => expect(rows()[0]!.querySelector<HTMLButtonElement>('.np-reset')?.disabled).toBe(false));
+    rows()[0]!.querySelector<HTMLButtonElement>('.np-reset')!.click();
+    await waitFor(() => expect(saved.at(-1)?.url).toBe('/api/notification-prefs/c1'));
+    await waitFor(() => expect(rows()[0]!.querySelector('.np-tag')).toBeNull());
+    // The second channel has no name; what was said about it names it as a channel.
+    rows()[1]!.querySelectorAll<HTMLButtonElement>('.np-level-compact')[1]!.click();
+    await waitFor(() => expect(document.querySelector('[role="status"]')?.textContent).toContain(': '));
+  });
+
+  it('closes with Escape, with the button and outside it, and opens again', async () => {
+    await panel();
+    document.querySelector('.np-panel')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    expect(document.querySelector('.np-panel')).not.toBeNull();
+    document.querySelector('.np-panel')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await waitFor(() => expect(document.querySelector('.np-panel')).toBeNull());
+    (registryMap.openNotificationPrefs as () => void)();
+    await waitFor(() => expect(document.querySelector('.np-panel')).not.toBeNull());
+    (document.querySelector('.np-close') as HTMLButtonElement).click();
+    await waitFor(() => expect(document.querySelector('.np-panel')).toBeNull());
+    (registryMap.showNotificationPrefsPanel as () => void)();
+    await waitFor(() => expect(document.querySelector('.np-overlay')).not.toBeNull());
+    (document.querySelector('.np-overlay') as HTMLElement).click();
+    await waitFor(() => expect(document.querySelector('.np-panel')).toBeNull());
+    (registryMap.showNotificationPrefsPanel as () => void)();
+    await waitFor(() => expect(document.querySelector('.np-panel')).not.toBeNull());
+    (registryMap.hideNotificationPrefsPanel as () => void)();
+    await waitFor(() => expect(document.querySelector('.np-panel')).toBeNull());
+  });
+});

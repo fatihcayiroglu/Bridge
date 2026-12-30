@@ -16,6 +16,16 @@
 
   const API = getAPI();
 
+  /** The three that come with Bridge are described in the language of the person; of others it is what their author wrote. */
+  function about(one: Plugin): string {
+    switch (one.id) {
+      case 'auto-role': return t('plugin_auto_role_about');
+      case 'welcome-bot': return t('plugin_welcome_bot_about');
+      case 'word-filter': return t('plugin_word_filter_about');
+      default: return one.description ?? '';
+    }
+  }
+
   let plugins = $state<Plugin[]>([]);
   let loading = $state(true);
   let error   = $state(false);
@@ -53,8 +63,8 @@
             <div class="plugin-meta">
               v{p.version ?? '?'} · {p.author ?? t('ui_unknown')}
             </div>
-            {#if p.description}
-              <div class="plugin-desc">{p.description}</div>
+            {#if about(p)}
+              <div class="plugin-desc">{about(p)}</div>
             {/if}
           </div>
           <span class="plugin-badge">{t('plg_active_badge', 'AKTİF')}</span>
@@ -66,7 +76,7 @@
   <div class="plugin-dev-note">
     {t('markup_plugin_eklemek_icin_dab7599', "💡 Plugin eklemek için")} <code>plugins/</code> {t('markup_klasorune_yeni_bir_dizin_ekleyin_ve_sunucuyu_yen_a43906a', "klasörüne yeni bir dizin ekleyin ve sunucuyu yeniden başlatın.")}
     <a
-      href="https://github.com/bridge/bridge/blob/main/plugins/README.md"
+      href="https://github.com/fatihcayiroglu/Bridge/blob/main/plugins/README.md"
       target="_blank"
       rel="noopener"
       class="plugin-dev-link"
@@ -75,9 +85,9 @@
 </div>
 
 <style>
-  .plugin-hint  { font-size: 13px; color: var(--text-muted); margin: 0 0 12px; }
+  .plugin-hint  { font-size: var(--text-sm-p); color: var(--text-muted); margin: 0 0 12px; }
   .plugin-status {
-    text-align: center; padding: 20px; color: var(--text-muted); font-size: 13px;
+    text-align: center; padding: 20px; color: var(--text-muted); font-size: var(--text-sm-p);
   }
   .plugin-status--error { color: var(--red, #e05260); }
   .plugin-list  { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
@@ -89,15 +99,15 @@
     gap: 12px;
     align-items: flex-start;
   }
-  .plugin-icon  { font-size: 28px; flex-shrink: 0; }
+  .plugin-icon  { font-size: calc(28px * var(--font-scale, 1)); flex-shrink: 0; }
   .plugin-info  { flex: 1; min-width: 0; }
-  .plugin-name  { font-weight: 700; font-size: 14px; }
-  .plugin-meta  { font-size: 11px; color: var(--brand, #2d9cdb); margin-bottom: 4px; }
-  .plugin-desc  { font-size: 12px; color: var(--text-muted); }
+  .plugin-name  { font-weight: 700; font-size: var(--text-base); }
+  .plugin-meta  { font-size: var(--text-xs); color: var(--text-muted); margin-bottom: 4px; }
+  .plugin-desc  { font-size: var(--text-sm); color: var(--text-muted); min-width: 0; overflow-wrap: anywhere; }
   .plugin-badge {
     background: var(--green, #3ba55c);
     color: var(--text-on-solid);
-    font-size: 10px;
+    font-size: var(--text-2xs);
     font-weight: 700;
     padding: 2px 8px;
     border-radius: 10px;
@@ -107,7 +117,7 @@
     background: var(--bg-1);
     border-radius: 8px;
     padding: 12px;
-    font-size: 12px;
+    font-size: var(--text-sm);
     color: var(--text-muted);
   }
   .plugin-dev-note code {
@@ -116,8 +126,9 @@
     border-radius: 4px;
   }
   .plugin-dev-link {
-    color: var(--brand, #2d9cdb);
+    color: var(--text-link);
     display: block;
+    padding-block: 5px;
     margin-top: 4px;
   }
 </style>

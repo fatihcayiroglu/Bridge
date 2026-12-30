@@ -7,6 +7,7 @@ import { randomUUID } from 'crypto';
 import { cache } from './redisAdapter';
 import { Users, Channels, Members, Notifications } from '../db/repositories';
 import { sendPushToUser, PushPayload } from './pushSender';
+import { wantsQuiet } from './presenceChoice';
 import express from 'express';
 import { authMiddleware } from '../middleware/auth';
 import { canViewChannel, hasPermission, PERMS, resolvePermissions } from './permissions';
@@ -429,7 +430,7 @@ export async function deliverPushBatched(
     // Tampon boşsa gönderilecek anlamlı bir bildirim YOKTUR. Eskiden
     // `last.displayName` okunuyordu; boş tamponda bu, kullanıcıya
     // "undefined seni mention etti" başlıklı bir push GÖNDERİRDİ.
-    if (!last) return;
+    if (!last || await wantsQuiet(userId)) return;
 
     // Final21 Phase 16: written in the language the RECIPIENT reads. Before this, every push
     // was Turkish regardless of the reader's locale.
@@ -461,7 +462,9 @@ export async function deliverPushBatched(
         title, body,
         icon:  '/icon-192.png',
         badge: '/badge-72.png',
-        data:  { type: 'mention', reason: [...pending!.reasons][0] ?? 'mention', channelId: String(msg.channelId), serverId: String(msg.serverId) },
+        // Who wrote them: the device lets its priority contacts through quiet hours (D10-23-04). Ids only.
+        data:  { type: 'mention', reason: [...pending!.reasons][0] ?? 'mention', channelId: String(msg.channelId), serverId: String(msg.serverId),
+          fromUserIds: [...new Set(msgs.map(m => String(m.userId ?? '')).filter(Boolean))].slice(0, 10) },
       };
       await sendPushToUser(userId, payload);
     } catch {}
@@ -481,14 +484,14 @@ pushRouter.post('/subscribe', authMiddleware, async (req, res) => {
   const validated = validateWebPushSubscription(req.body?.subscription);
   if (!validated.ok) return res.status(400).json({ error: validated.error });
 
-  const user = (req as typeof req & { user: { id: string } }).user;
+  const user = (req as typeof req & { user: { id: string; sid?: string } }).user;
   const { endpoint, keys } = validated.subscription;
   try {
     const existing = await Notifications.findPushSubscriptionForUserEndpoint(user.id, endpoint);
     if (existing) {
       await Notifications.updatePushSubscription(
         { userId: user.id, endpoint },
-        { $set: { keys, updatedAt: Date.now() } },
+        { $set: { keys, sessionId: user.sid ?? null, updatedAt: Date.now() } },
       );
     } else {
       await Notifications.insertPushSubscription({
@@ -496,6 +499,7 @@ pushRouter.post('/subscribe', authMiddleware, async (req, res) => {
         userId: user.id,
         endpoint,
         keys,
+        sessionId: user.sid ?? null,
         createdAt: Date.now(),
       });
     }
@@ -524,14 +528,14 @@ pushRouter.get('/vapid-key', (_req, res) => {
 
 pushRouter.post('/register-native', authMiddleware, async (req, res) => {
   const { token, platform } = req.body as { token?: string; platform?: string };
-  const user = (req as typeof req & { user: { id: string } }).user;
+  const user = (req as typeof req & { user: { id: string; sid?: string } }).user;
 
   if (!token || typeof token !== 'string')
     return res.status(400).json({ error: 'token gerekli' });
 
   const plat = ['ios', 'android'].includes(platform || '') ? platform! : 'unknown';
   try {
-    await Notifications.upsertNativeToken(user.id, plat, token);
+    await Notifications.upsertNativeToken(user.id, plat, token, user.sid ?? null);
   } catch (err) {
     logger.error({ err, userId: user.id, platform: plat, event: 'push.native.storage_failed' }, 'Failed to persist native push token');
     return res.status(503).json({ error: 'Push token storage unavailable' });

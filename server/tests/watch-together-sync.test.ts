@@ -717,7 +717,7 @@ describe('katılım sınırları', () => {
     const full: WatchSession = {
       sessionId: sess, channelId: ch, videoId: null, playing: false,
       positionMs: 0, updatedAt: 1, revision: 0, participants,
-      hostSocketId: 'seed-0', createdAt: 1,
+      hostSocketId: 'seed-0', queue: [], handedOver: false, createdAt: 1,
     };
     watchSessions.set(ch, full);
 

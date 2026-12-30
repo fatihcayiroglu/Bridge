@@ -9,10 +9,10 @@ use bridge_net::{
 };
 
 use super::{
-    AttachmentState, Cmd, ComposerTarget, ConvKey, ConvSummary, EditDraft, Event, ReactTarget,
-    ThreadPane,
+    AttachmentState, Cmd, ComposerTarget, ConvKey, ConvSummary, EditDraft, Event, Quote,
+    ReactTarget, ThreadPane,
 };
-use crate::state::{AppState, ChannelLog, Command, Delivery, Row};
+use crate::state::{AppState, ChannelLog, Command, Delivery, Panel, Row};
 
 fn m(cmd: Cmd) -> Command {
     Command::Messaging(cmd)
@@ -40,9 +40,16 @@ fn dm_summary(c: &DmConversation, me: Option<&str>) -> ConvSummary {
                 }
             })
             .unwrap_or_else(|| "?".into()),
+        face: peer
+            .map(|u| super::Face {
+                picture: u.avatar_url.clone(),
+                ..super::Face::of(&u.extra)
+            })
+            .unwrap_or_default(),
         peer_id,
         unread: c.unread_count,
         last_at: c.last_message_at,
+        encrypted: c.encrypted,
     }
 }
 
@@ -54,9 +61,11 @@ fn group_summary(g: &GroupDm) -> ConvSummary {
         } else {
             g.name.clone()
         },
+        face: super::Face::default(),
         peer_id: None,
         unread: g.unread_count,
         last_at: g.last_message_at,
+        encrypted: g.encrypted,
     }
 }
 
@@ -81,7 +90,7 @@ pub enum UploadRecovery {
 }
 
 impl AppState {
-    fn me_id(&self) -> Option<&str> {
+    pub(crate) fn me_id(&self) -> Option<&str> {
         self.me.as_ref().map(|u| u.id.as_str())
     }
 
@@ -215,13 +224,12 @@ impl AppState {
         if let Some(c) = self.inbox.convs.iter_mut().find(|c| &c.key == key) {
             c.unread = 0;
         }
-        vec![
-            m(Cmd::JoinConv(key.clone())),
-            m(Cmd::LoadConv {
-                key: key.clone(),
-                before: None,
-            }),
-        ]
+        let mut commands = vec![m(Cmd::JoinConv(key.clone()))];
+        commands.extend(self.load_conversation(key));
+        if self.is_panel_open(Panel::Sealed) {
+            commands.extend(self.refresh_sealed());
+        }
+        commands
     }
 
     /// Back to channels (called by channel/server selection).
@@ -294,6 +302,9 @@ impl AppState {
             return vec![];
         };
         log.loading_older = true;
+        if let Some(commands) = self.older_sealed(&key, &before.id) {
+            return commands;
+        }
         vec![m(Cmd::LoadConv {
             key,
             before: Some(before),
@@ -330,6 +341,9 @@ impl AppState {
             if content.is_empty() || content == edit.original.trim() {
                 return Some(vec![]);
             }
+            if let Some(commands) = self.submit_sealed_edit(&edit.message_id, content) {
+                return Some(commands);
+            }
             let nonce = self.next_nonce(now_ms);
             return Some(vec![m(Cmd::Edit {
                 channel_id: edit.channel_id,
@@ -340,7 +354,11 @@ impl AppState {
             })]);
         }
         if self.inbox.target == ComposerTarget::Thread {
-            let thread_id = self.inbox.thread.as_ref()?.thread.as_ref()?.id.clone();
+            let pane = self.inbox.thread.as_ref()?;
+            let Some(thread_id) = pane.thread.as_ref().map(|t| t.id.clone()) else {
+                // It is being opened. What was written stays, and does not go to the channel.
+                return Some(vec![]);
+            };
             if content.is_empty() {
                 return Some(vec![]);
             }
@@ -369,12 +387,7 @@ impl AppState {
             .or_default()
             .rows
             .push(row);
-        Some(vec![m(Cmd::SendConv {
-            key,
-            to_user_id,
-            content: content.to_string(),
-            nonce,
-        })])
+        Some(self.send_to_conversation(key, to_user_id, content.to_string(), nonce))
     }
 
     /// Composer commands that open conversations (keeps the keyboard focus order unchanged):
@@ -408,7 +421,7 @@ impl AppState {
         None
     }
 
-    fn local_row(&self, nonce: &str, content: &str, now_ms: f64) -> Row {
+    pub(crate) fn local_row(&self, nonce: &str, content: &str, now_ms: f64) -> Row {
         Row {
             id: format!("local:{nonce}"),
             author: self
@@ -448,12 +461,7 @@ impl AppState {
                         .and_then(|c| c.peer_id.clone()),
                     ConvKey::Group(_) => None,
                 };
-                return vec![m(Cmd::SendConv {
-                    key,
-                    to_user_id,
-                    content,
-                    nonce: nonce.to_string(),
-                })];
+                return self.send_to_conversation(key, to_user_id, content, nonce.to_string());
             }
         }
         if let Some(pane) = self.inbox.thread.as_mut()
@@ -484,6 +492,10 @@ impl AppState {
         let Some(meta) = self.row_meta(row_id) else {
             return vec![];
         };
+        // The server would have to know which message is meant and what is thought of it.
+        if crate::sealed::is_sealed_row(row_id) {
+            return vec![];
+        }
         let active = !meta.reactions.get(emoji).is_some_and(|u| u.contains(&me));
         let target = match &self.inbox.selected {
             None => match &self.selected_channel {
@@ -528,7 +540,10 @@ impl AppState {
     /// Edit: only own, delivered channel messages (the server's rule; DMs have no edit contract).
     /// Returns the text to put in the composer.
     pub fn begin_edit(&mut self, row_id: &str) -> Option<String> {
-        if self.inbox.selected.is_some() || !self.is_own(row_id) {
+        if self.inbox.selected.is_some() {
+            return self.begin_sealed_edit(row_id);
+        }
+        if !self.is_own(row_id) {
             return None;
         }
         let cid = self.selected_channel.clone()?;
@@ -542,6 +557,7 @@ impl AppState {
             return None;
         }
         self.inbox.target = ComposerTarget::Main;
+        self.inbox.answering = None;
         self.inbox.editing = Some(EditDraft {
             channel_id: cid,
             message_id: row_id.to_string(),
@@ -551,13 +567,52 @@ impl AppState {
         Some(row.content.clone())
     }
 
+    /// The next message to this channel answers this one.
+    pub fn begin_answer(&mut self, row_id: &str) -> bool {
+        let Some(cid) = self.selected_channel.clone() else {
+            return false;
+        };
+        if self.inbox.selected.is_some() {
+            return false;
+        }
+        let row = self.logs.get(&cid).and_then(|log| {
+            let mut rows = log.rows.iter();
+            rows.find(|r| r.id == row_id && r.delivery == Delivery::Sent)
+        });
+        let Some(row) = row else { return false };
+        let quote = Quote {
+            id: row.id.clone(),
+            name: row.author.clone(),
+            words: Quote::beginning(&row.content),
+            gone: false,
+        };
+        self.inbox.editing = None;
+        self.inbox.target = ComposerTarget::Main;
+        self.inbox.answering = Some((cid, quote));
+        true
+    }
+
+    /// What the next message answers. It waits in its channel while one looks elsewhere.
+    pub fn answering(&self) -> Option<&Quote> {
+        let (channel, quote) = self.inbox.answering.as_ref()?;
+        let here = self.inbox.selected.is_none() && self.selected_channel.as_ref() == Some(channel);
+        here.then_some(quote)
+    }
+
+    pub fn cancel_answer(&mut self) -> bool {
+        self.answering().is_some() && self.inbox.answering.take().is_some()
+    }
+
     pub fn cancel_edit(&mut self) -> bool {
         self.inbox.editing.take().is_some()
     }
 
     /// Delete a channel row: own messages, or any as the server owner.
     pub fn delete_row(&mut self, row_id: &str, now_ms: f64) -> Vec<Command> {
-        if self.inbox.selected.is_some() || !(self.is_own(row_id) || self.owns_selected_server()) {
+        if self.inbox.selected.is_some() {
+            return self.delete_sealed(row_id);
+        }
+        if !(self.is_own(row_id) || self.owns_selected_server()) {
             return vec![];
         }
         let Some(cid) = self.selected_channel.clone() else {
@@ -595,10 +650,12 @@ impl AppState {
         }
         let mut cmds = self.close_thread();
         self.inbox.thread = Some(ThreadPane {
-            parent_message_id: row_id.to_string(),
+            root_id: row_id.to_string(),
             channel_id: cid,
             ..ThreadPane::default()
         });
+        // Whoever opens a thread means to answer in it.
+        self.inbox.target = ComposerTarget::Thread;
         cmds.push(m(Cmd::OpenThread {
             parent_message_id: row_id.to_string(),
         }));
@@ -629,7 +686,7 @@ impl AppState {
     }
 
     /// Attach a file to the selected channel: the local pre-flight (size, type), a pending row,
-    /// then upload + `message:send` type `file`. Conversations have no file contract.
+    /// then upload + `message:send` type `file`. Of conversations only encrypted ones take files.
     pub fn attach_file(&mut self, file_name: &str, bytes: Vec<u8>, now_ms: f64) -> Vec<Command> {
         let size = bytes.len() as u64;
         self.attach_source(file_name, super::UploadSource::Bytes(bytes), size, now_ms)
@@ -655,12 +712,13 @@ impl AppState {
         size: u64,
         now_ms: f64,
     ) -> Vec<Command> {
-        let (Some(sid), Some(cid)) = (self.selected_server.clone(), self.selected_channel.clone())
-        else {
-            return vec![];
-        };
-        if self.inbox.selected.is_some() {
+        let private = self.inbox.selected.clone();
+        if private.as_ref().is_some_and(|key| !self.is_sealed(key)) {
             self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::FilesOnlyInChannels).into());
+            return vec![];
+        }
+        if private.is_none() && self.forum_channel().is_some() {
+            self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::ForumChoosePost).into());
             return vec![];
         }
         let Some(mime) = mime_for_file_name(file_name) else {
@@ -674,6 +732,23 @@ impl AppState {
             self.inbox.notice = Some(format!("{file_name}: {e}"));
             return vec![];
         }
+        if let Some(key) = private {
+            if size > crate::sealed::files::LARGEST {
+                self.inbox.notice = Some(crate::sealed::files::too_large());
+                return vec![];
+            }
+            let file = crate::sealed::files::Attached {
+                name: file_name.into(),
+                mime: mime.into(),
+                source,
+                voice: None,
+            };
+            return self.attach_sealed(key, file, now_ms);
+        }
+        let (Some(sid), Some(cid)) = (self.selected_server.clone(), self.selected_channel.clone())
+        else {
+            return vec![];
+        };
         let ack_id = self.next_nonce(now_ms);
         let upload_id = bridge_net::random_id("up");
         let mut row = self.local_row(&ack_id, &format!("📎 {file_name}"), now_ms);
@@ -804,9 +879,10 @@ impl AppState {
         })]
     }
 
-    /// Image fetches for attachments seen for the first time (one request per URL).
+    /// What messages seen for the first time lack: images (one request per URL) and the length of
+    /// voice messages.
     pub(crate) fn drain_image_fetches(&mut self) -> Vec<Command> {
-        let mut urls: Vec<String> = Vec::new();
+        let (mut urls, mut voices) = (Vec::<String>::new(), vec![]);
         for log in self
             .logs
             .values_mut()
@@ -814,8 +890,10 @@ impl AppState {
             .chain(self.inbox.thread.as_mut().map(|p| &mut p.log))
         {
             urls.append(&mut log.new_images);
+            voices.append(&mut log.new_voices);
         }
-        let mut out = vec![];
+        urls.append(&mut self.pictures);
+        let mut out = Vec::from_iter(self.notes.ask(voices));
         for url in urls {
             if !self.inbox.attachments.contains_key(&url) {
                 self.inbox
@@ -908,6 +986,7 @@ impl AppState {
                     }
                 }
                 self.inbox.convs = std::mem::take(&mut convs);
+                self.inbox.groups = groups.into_iter().map(|g| (g.id.clone(), g)).collect();
                 self.sort_convs();
                 self.inbox.loaded = true;
                 // A selected conversation that vanished (removed from a group) is closed.
@@ -916,7 +995,7 @@ impl AppState {
                 {
                     self.inbox.selected = None;
                 }
-                vec![]
+                self.sealed_rooms()
             }
             Event::DmOpened(c) => {
                 let s = dm_summary(&c, self.me_id());
@@ -932,7 +1011,9 @@ impl AppState {
                     .map(|x| x.unread)
                     .unwrap_or(0);
                 self.upsert_summary(ConvSummary { unread, ..s });
-                self.select_conversation(&key)
+                let mut commands = self.sealed_rooms();
+                commands.extend(self.select_conversation(&key));
+                commands
             }
             Event::GroupCreated(g) => {
                 self.learn_names(
@@ -944,13 +1025,16 @@ impl AppState {
                 let key = s.key.clone();
                 let known = self.inbox.convs.iter().any(|c| c.key == key);
                 self.upsert_summary(s);
+                self.inbox.groups.insert(g.id.clone(), g.clone());
                 // The creator opens it; for the others it just appears (and is joined for live
                 // messages, since the server joined group rooms at connect time).
+                let mut commands = self.sealed_rooms();
                 if g.owner_id.as_deref() == self.me_id() && !known {
-                    self.select_conversation(&key)
+                    commands.extend(self.select_conversation(&key));
                 } else {
-                    vec![m(Cmd::JoinConv(key))]
+                    commands.push(m(Cmd::JoinConv(key)));
                 }
+                commands
             }
             Event::History {
                 key,
@@ -990,10 +1074,12 @@ impl AppState {
                 vec![]
             }
             Event::ThreadOpened(t) => {
-                let Some(pane) = self.inbox.thread.as_mut().filter(|p| {
-                    p.parent_message_id.as_str()
-                        == t.parent_message_id.as_deref().unwrap_or_default()
-                }) else {
+                let Some(pane) = self
+                    .inbox
+                    .thread
+                    .as_mut()
+                    .filter(|p| p.root_id == *t.parent_message_id.as_ref().unwrap_or(&t.id))
+                else {
                     // The pane was closed or moved on while the request ran: leave the room.
                     return vec![m(Cmd::LeaveThread { thread_id: t.id })];
                 };
@@ -1001,16 +1087,8 @@ impl AppState {
                 pane.error = None;
                 vec![]
             }
-            Event::ThreadOpenFailed {
-                parent_message_id,
-                error,
-            } => {
-                if let Some(p) = self
-                    .inbox
-                    .thread
-                    .as_mut()
-                    .filter(|p| p.parent_message_id == parent_message_id)
-                {
+            Event::ThreadOpenFailed { root_id, error } => {
+                if let Some(p) = self.inbox.thread.as_mut().filter(|p| p.root_id == root_id) {
                     p.error = Some(error);
                 }
                 vec![]
@@ -1100,7 +1178,7 @@ impl AppState {
         let fresh = !pane.log.meta.contains_key(&msg.id);
         pane.log.upsert_message(msg);
         if fresh {
-            let (cid, parent) = (pane.channel_id.clone(), pane.parent_message_id.clone());
+            let (cid, parent) = (pane.channel_id.clone(), pane.root_id.clone());
             if let Some(meta) = self
                 .logs
                 .get_mut(&cid)
@@ -1108,7 +1186,32 @@ impl AppState {
             {
                 meta.thread_count += 1;
             }
+            self.count_reply(thread_id);
         }
+    }
+
+    /// Its name, its owner or who is in it. What is read and how new it is stay as they are.
+    pub(crate) fn group_updated(&mut self, group: GroupDm) -> Vec<Command> {
+        let members = group.members.iter();
+        self.learn_names(members.map(|u| (u.id.clone(), u.display_name.clone())));
+        let new = group_summary(&group);
+        let mut convs = self.inbox.convs.iter_mut();
+        if let Some(known) = convs.find(|c| c.key == new.key) {
+            known.title = new.title;
+            self.inbox.groups.insert(group.id.clone(), group);
+        }
+        vec![]
+    }
+
+    pub(crate) fn group_removed(&mut self, group_id: String) -> Vec<Command> {
+        self.inbox.groups.remove(&group_id);
+        let key = ConvKey::Group(group_id);
+        self.inbox.convs.retain(|c| c.key != key);
+        self.inbox.logs.remove(&key);
+        if self.inbox.selected.as_ref() == Some(&key) {
+            self.inbox.selected = None;
+        }
+        vec![]
     }
 
     fn apply_live(&mut self, live: MessagingEvent) -> Vec<Command> {
@@ -1120,6 +1223,7 @@ impl AppState {
                     if log.meta.contains_key(&msg.id) {
                         log.upsert_message(&msg);
                     }
+                    log.requote(&msg.id, Some(&msg.content));
                 }
                 vec![]
             }
@@ -1129,18 +1233,21 @@ impl AppState {
                 }
                 if self
                     .inbox
+                    .answering
+                    .as_ref()
+                    .is_some_and(|(_, q)| q.id == id)
+                {
+                    self.inbox.answering = None;
+                }
+                if self
+                    .inbox
                     .editing
                     .as_ref()
                     .is_some_and(|e| e.message_id == id)
                 {
                     self.inbox.editing = None;
                 }
-                if self
-                    .inbox
-                    .thread
-                    .as_ref()
-                    .is_some_and(|p| p.parent_message_id == id)
-                {
+                if self.inbox.thread.as_ref().is_some_and(|p| p.root_id == id) {
                     return self.close_thread();
                 }
                 vec![]
@@ -1151,6 +1258,42 @@ impl AppState {
             } => {
                 for log in self.logs_mut() {
                     Self::set_reactions(log, &message_id, &reactions);
+                }
+                vec![]
+            }
+            MessagingEvent::ForumChanged { deleted } => self.forum_changed(deleted.as_deref()),
+            MessagingEvent::PollsChanged { channel_id } => {
+                self.polls_changed(&channel_id);
+                vec![]
+            }
+            MessagingEvent::PagesChanged { channel_id, id } => {
+                self.pages_changed(&channel_id, &id);
+                vec![]
+            }
+            MessagingEvent::SoundsChanged { server_id } => {
+                self.sounds_changed(&server_id);
+                vec![]
+            }
+            MessagingEvent::SoundPlayed {
+                channel_id,
+                url,
+                name,
+                by,
+            } => self.sound_played(&channel_id, url, &name, by),
+            MessagingEvent::EventsChanged => {
+                self.events_changed();
+                vec![]
+            }
+            MessagingEvent::EventInvited => {
+                self.event_invited();
+                vec![]
+            }
+            MessagingEvent::Pinned { message_id, pinned } => self.pin_changed(&message_id, pinned),
+            MessagingEvent::Transcript { message_id, text } => {
+                for log in self.logs_mut() {
+                    if let Some(meta) = log.meta.get_mut(&message_id) {
+                        meta.transcript = Some(text.clone());
+                    }
                 }
                 vec![]
             }
@@ -1170,15 +1313,8 @@ impl AppState {
                 vec![]
             }
             MessagingEvent::GroupCreated(g) => self.apply_messaging(Event::GroupCreated(g)),
-            MessagingEvent::GroupRemoved { group_id } => {
-                let key = ConvKey::Group(group_id);
-                self.inbox.convs.retain(|c| c.key != key);
-                self.inbox.logs.remove(&key);
-                if self.inbox.selected.as_ref() == Some(&key) {
-                    self.inbox.selected = None;
-                }
-                vec![]
-            }
+            MessagingEvent::GroupUpdated(g) => self.group_updated(g),
+            MessagingEvent::GroupRemoved { group_id } => self.group_removed(group_id),
             // Reads, DMs and group messages are tracked locally; anything else (a reply
             // notification, a removal) refreshes the counters from the server.
             MessagingEvent::InboxChanged { reason } => match reason.as_str() {

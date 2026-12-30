@@ -11,10 +11,11 @@ import { Bots, Channels, ChannelWebhooks, Messages } from '../db/repositories';
 import { authMiddleware} from '../middleware/auth';
 import { botAuthMiddleware, type BotAuthedRequest } from '../middleware/botAuth';
 import { limits } from '../middleware/rateLimit';
-import { resolvePermissions, hasPermission, PERMS } from '../lib/permissions';
-import { normalizeContextCommands, normalizeSlashCommands, readPersistedCommandArray } from '../lib/botCommands';
+import { logAudit, resolvePermissions, hasPermission, PERMS } from '../lib/permissions';
+import { mayUseCommand, normalizeContextCommands, parseCommandPermission, suggestedPermission, normalizeSlashCommands, readPersistedCommandArray } from '../lib/botCommands';
 import { replyToInvocation } from '../lib/botInteractionReply';
 import { machineContentRefused } from '../lib/messageContentPolicy';
+import type { CommandKind } from '../db/repositories/BotRepository';
 import type { HandlerServer } from '../socket/handler-contracts';
 import { broadcastPersistedMessage, publishPersistedMessage } from '../lib/channelActivity';
 import { channelAvailabilityErrors } from '../lib/channelLiveReadSet';
@@ -32,6 +33,16 @@ function publicBotShape(bot: Record<string, unknown>) {
 }
 
 
+/** Commands that look administrative and ask for nothing. They are taken as they are; the author is told (bot-sdk/README.md). */
+const withoutPermission = (commands: readonly { name: string }[], kind: CommandKind) => commands.flatMap((command) => {
+  const suggested = suggestedPermission({ ...command }, undefined, kind);
+  return suggested ? [{ name: command.name, code: 'COMMAND_WITHOUT_PERMISSION', suggested }] : [];
+});
+const registered = <T extends { name: string }>(commands: T[], kind: CommandKind) => {
+  const warnings = withoutPermission(commands, kind);
+  return { commands, ...(warnings.length ? { warnings } : {}) };
+};
+
 // ── Bot-token self service + command discovery ──────────────────────────────
 
 router.get('/me', botAuthMiddleware, async (req, res) => {
@@ -46,7 +57,7 @@ router.patch('/me/context-commands', botAuthMiddleware, limits.bots(), async (re
   const commands = normalizeContextCommands(body.commands);
   if (!commands) return void res.status(400).json({ error: 'Invalid context commands' });
   await Bots.updateByIdAndServer(bot._id, bot.serverId, { contextCommands: commands });
-  res.json({ commands });
+  res.json(registered(commands, 'context'));
 });
 
 router.patch('/me/slash-commands', botAuthMiddleware, limits.bots(), async (req, res) => {
@@ -56,7 +67,7 @@ router.patch('/me/slash-commands', botAuthMiddleware, limits.bots(), async (req,
   const commands = normalizeSlashCommands(body.commands);
   if (!commands) return void res.status(400).json({ error: 'Invalid slash commands' });
   await Bots.updateByIdAndServer(bot._id, bot.serverId, { slashCommands: commands });
-  res.json({ commands });
+  res.json(registered(commands, 'slash'));
 });
 
 // ── The bot action: answer an invocation (Final21 Phase 14) ────────────────
@@ -89,7 +100,7 @@ router.get('/commands', authMiddleware, async (req, res) => {
   for (const bot of bots) {
     for (const command of readPersistedCommandArray(bot.slashCommands)) {
       const normalized = normalizeSlashCommands([command]);
-      if (!normalized?.length) continue;
+      if (!normalized?.length || !mayUseCommand(perms, command, bot.commandRules, 'slash')) continue;
       commands.push({ ...normalized[0], botId: bot._id, botName: bot.username });
     }
   }
@@ -210,6 +221,46 @@ router.patch('/:serverId/bots/:botId', authMiddleware, limits.bots(), async (req
   await Bots.updateByIdAndServer(botId, serverId, { isPublic });
   const updated = await Bots.findByIdAndServer(botId, serverId);
   res.json(publicBotShape((updated ?? { ...bot, isPublic }) as unknown as Record<string, unknown>));
+});
+
+// What the community itself asks for before a command may be used. A bot from before commands could ask for a permission
+// does not have to be changed by its author: whoever manages the server closes its commands here.
+router.get('/:serverId/bot-commands', authMiddleware, async (req, res) => {
+  const serverId = String(req.params.serverId ?? '');
+  const perms = await resolvePermissions(castAuthed(req).user.id, serverId);
+  if (!hasPermission(perms, PERMS.MANAGE_SERVER)) return res.status(403).json({ error: 'No permission' });
+  const kinds = [['slash', 'slashCommands'], ['context', 'contextCommands']] as const;
+  res.json({
+    commands: (await Bots.findInstalledForServer(serverId)).flatMap((bot) => kinds.flatMap(([kind, field]) =>
+      readPersistedCommandArray(bot[field]).filter((command) => typeof command.name === 'string').map((command) => ({
+        botId: bot._id, botName: bot.username, kind, name: command.name, description: String(command.description ?? ''),
+        asks: command.permission ?? null,
+        rule: bot.commandRules.find((rule) => rule.kind === kind && rule.name === command.name)?.permission ?? null,
+        suggested: suggestedPermission(command, bot.commandRules, kind),
+      })))),
+  });
+});
+
+router.put('/:serverId/bot-commands', authMiddleware, limits.bots(), async (req, res) => {
+  const actor = castAuthed(req).user.id;
+  const serverId = String(req.params.serverId ?? '');
+  const perms = await resolvePermissions(actor, serverId);
+  if (!hasPermission(perms, PERMS.MANAGE_SERVER)) return res.status(403).json({ error: 'No permission' });
+  const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {};
+  const kind = body.kind === 'slash' || body.kind === 'context' ? body.kind : null;
+  const permission = body.permission === null ? null : parseCommandPermission(body.permission);
+  if (!kind || typeof body.botId !== 'string' || typeof body.name !== 'string' || (body.permission !== null && !permission)) {
+    return res.status(400).json({ error: 'botId, kind, name and a known permission (or null) required' });
+  }
+  const bot = (await Bots.findInstalledForServer(serverId)).find((one) => one._id === body.botId);
+  const known = bot && readPersistedCommandArray(kind === 'slash' ? bot.slashCommands : bot.contextCommands).some((one) => one.name === body.name);
+  if (!bot || !known) return res.status(404).json({ error: 'Command not found' });
+  // A rule keeps out who does not have its permission, so somebody who does not have it cannot take it away either.
+  const before = parseCommandPermission(bot.commandRules.find((rule) => rule.kind === kind && rule.name === body.name)?.permission);
+  if (before && !hasPermission(perms, PERMS[before])) return res.status(403).json({ error: 'No permission' });
+  await Bots.setCommandRule(serverId, bot._id, kind, body.name, permission);
+  await logAudit(serverId, actor, 'BOT_COMMAND_RULE', bot._id, { kind, name: body.name, permission, before });
+  res.json({ ok: true, permission });
 });
 
 router.get('/:serverId/bots', authMiddleware, async (req, res) => {

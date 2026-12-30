@@ -1,6 +1,8 @@
 <script lang="ts">
   import { t, localeTag} from '../../i18n/reactive.svelte.ts';
   import { onMount } from 'svelte';
+  import LogReportView from '../../LogReportView.svelte';
+  import type { LogReport } from '../../log-report.ts';
   import { getCurrentServerFromRegistry } from '../stores/serverSettingsStore';
   import { getAPI } from '../../globals.js';
   import { apiFetch } from '../../api-fetch.js';
@@ -44,6 +46,26 @@
   let confirmUndoId = $state('');
   let undoingId = $state('');
   let exporting = $state<'' | 'csv' | 'json'>('');
+
+  let checking = $state(false);
+  let report = $state<LogReport | null>(null);
+
+  /** Whether the log is still what was written. */
+  async function verify(): Promise<void> {
+    if (!server || checking) return;
+    checking = true;
+    report = null;
+    loadError = '';
+    try {
+      const response = await apiFetch(`${API}/api/servers/${encodeURIComponent(server._id)}/audit-log/verify`);
+      if (!response.ok) throw new ApiResponseError(response);
+      report = await response.json() as LogReport;
+    } catch (error) {
+      loadError = safeApiErrorMessage(error, t('ui_denetim_gunlugu_yuklenemedi'), { report: true });
+    } finally {
+      checking = false;
+    }
+  }
 
   function buildParams(extra: Record<string, string> = {}): string {
     const params: Record<string, string> = { ...extra };
@@ -120,7 +142,7 @@
   }
 
   function stateLabel(value: PermissionChange['before']): string {
-    return value === 'allow' ? t("ui_izin_ver", "İzin ver") : value === 'deny' ? 'Reddet' : 'Devral';
+    return value === 'allow' ? t("ui_izin_ver", "İzin ver") : value === 'deny' ? t('perm_deny_label') : t('perm_inherit_label');
   }
 
   function toggleDetails(key: string): void {
@@ -191,7 +213,10 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 9A7 7 0 0 1 18 6.5L20 9M4 15l2 2.5A7 7 0 0 0 17.9 15"/></svg>
       {loading ? t("sp_loading") : t("markup_yenile_255b90e")}
     </button>
+    <button type="button" class="al-refresh" data-testid="audit-log-check" onclick={verify} disabled={checking}>{checking ? t('sp_loading') : t('adm_log_check')}</button>
   </header>
+
+  {#if report}<LogReportView {report} />{/if}
 
   <div class="audit-filters" aria-label={t('audit_filters', 'Denetim günlüğü filtreleri')}>
     <label><span>{t('cperm_start', 'Başlangıç')}</span><input id="al-after" type="date" class="input-field" bind:value={after} /></label>
@@ -291,8 +316,8 @@
   <footer class="al-footer">
     <span>{t('audit_export_hint', 'Dışa aktarma mevcut filtreleri ve en fazla 500 kaydı içerir.')}</span>
     <div>
-      <button type="button" onclick={() => exportAudit('csv')} disabled={Boolean(exporting)}>{exporting === 'csv' ? t("surface_haz_rlan_yor_aa7fb7") : 'CSV indir'}</button>
-      <button type="button" onclick={() => exportAudit('json')} disabled={Boolean(exporting)}>{exporting === 'json' ? t("surface_haz_rlan_yor_aa7fb7") : 'JSON indir'}</button>
+      <button type="button" onclick={() => exportAudit('csv')} disabled={Boolean(exporting)}>{exporting === 'csv' ? t("surface_haz_rlan_yor_aa7fb7") : t('audit_download', undefined, { format: 'CSV' })}</button>
+      <button type="button" onclick={() => exportAudit('json')} disabled={Boolean(exporting)}>{exporting === 'json' ? t("surface_haz_rlan_yor_aa7fb7") : t('audit_download', undefined, { format: 'JSON' })}</button>
     </div>
   </footer>
 </div>
@@ -302,7 +327,7 @@
   .audit-heading { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
   .audit-heading h3 { margin: 2px 0 4px; font-size: var(--type-title-lg); }
   .audit-heading p { margin: 0; max-width: 600px; color: var(--text-muted); font-size: var(--type-body-sm); }
-  .audit-eyebrow { color: var(--brand); font-size: var(--type-caption); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  .audit-eyebrow { color: var(--brand-ink); font-size: var(--type-caption); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
   .al-refresh, .al-apply, .al-footer button, .al-alert button { min-height: 34px; padding: 0 11px; border: 1px solid var(--border-strong); border-radius: var(--radius-control); color: var(--text-secondary); background: var(--bg-3); cursor: pointer; font: 700 var(--type-body-sm)/1 var(--font-sans); }
   .al-refresh { display: inline-flex; align-items: center; gap: 7px; }
   .al-refresh svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -313,7 +338,7 @@
   .audit-filters label { min-width: 0; display: grid; gap: 5px; }
   .audit-filters label > span { color: var(--text-muted); font-size: var(--type-caption); font-weight: 700; }
   .audit-filters .input-field { width: 100%; min-width: 0; margin: 0; }
-  .al-apply { color: var(--text-on-solid); background: var(--brand); border-color: transparent; }
+  .al-apply { color: var(--text-on-solid); background: var(--brand-ink); border-color: transparent; }
   .al-alert { display: flex; align-items: center; gap: 9px; padding: 10px 12px; color: var(--danger-text, var(--red)); background: var(--danger-bg, var(--bg-3)); border: 1px solid var(--danger, var(--red)); border-radius: var(--radius-surface); font-size: var(--type-body-sm); }
   .al-alert > span:first-child { width: 22px; height: 22px; display: grid; place-items: center; flex: none; border: 1px solid currentColor; border-radius: 50%; font-weight: 900; }
   .al-alert > span:nth-child(2) { flex: 1; }
@@ -338,7 +363,7 @@
   .al-change-preview span { padding: 4px 7px; color: var(--text-secondary); background: var(--bg-2); border-radius: var(--radius-chip); font-size: var(--type-caption); }
   .al-detail-preview { margin: 8px 0 0; overflow: hidden; color: var(--text-muted); font-size: var(--type-body-sm); text-overflow: ellipsis; white-space: nowrap; }
   .al-card-actions { display: flex; gap: 10px; align-items: center; margin-top: 9px; }
-  .al-link, .al-undo { padding: 0; color: var(--brand); background: transparent; border: 0; cursor: pointer; font: 700 var(--type-caption)/1.4 var(--font-sans); }
+  .al-link, .al-undo { padding: 0; color: var(--brand-ink); background: transparent; border: 0; cursor: pointer; font: 700 var(--type-caption)/1.4 var(--font-sans); }
   .al-undo { color: var(--warning-text, var(--yellow)); }
   .al-details { display: grid; gap: 10px; margin-top: 11px; padding-top: 11px; border-top: 1px solid var(--border); }
   .al-details p { margin: 0; color: var(--text-secondary); font-size: var(--type-body-sm); }
@@ -354,7 +379,7 @@
   .al-confirm { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; padding: 9px 10px; background: var(--warning-bg, var(--bg-2)); border: 1px solid var(--warning, var(--border-strong)); border-radius: var(--radius-control); font-size: var(--type-caption); }
   .al-confirm span { flex: 1; min-width: 190px; }
   .al-confirm button { min-height: 30px; padding: 0 9px; border: 1px solid var(--border-strong); border-radius: var(--radius-control); color: var(--text-secondary); background: var(--bg-3); cursor: pointer; font: 700 var(--type-caption)/1 var(--font-sans); }
-  .al-confirm button:first-of-type { color: var(--text-on-solid); background: var(--brand); border-color: transparent; }
+  .al-confirm button:first-of-type { color: var(--text-on-solid); background: var(--brand-ink); border-color: transparent; }
   .al-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: var(--type-caption); }
   .al-footer div { display: flex; gap: 7px; }
   @keyframes al-spin { to { transform: rotate(360deg); } }

@@ -6,7 +6,10 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use bridge_net::{Api, ApiError, LoginOutcome, Runtime, USER_AGENT, random_id};
+use bridge_net::{
+    Api, ApiError, ChannelList, ChannelPlace, ChannelRule, ChannelSetting, EVERYONE, LoginOutcome,
+    Runtime, USER_AGENT, random_id,
+};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
@@ -93,10 +96,25 @@ fn route(request: &Request) -> Reply {
             "user": {"_id": "u9", "username": request.body["username"], "displayName": request.body["displayName"]},
         })),
         ("POST", "/api/refresh") => match request.header("cookie") {
+            Some(cookie) if cookie.contains("bridge_refresh=kept-1") => (
+                200,
+                vec![(
+                    "Set-Cookie",
+                    "bridge_refresh=kept-2; Path=/api/refresh; HttpOnly".to_string(),
+                )],
+                json!({"token": "acc-k"}).to_string(),
+            ),
+            Some(cookie) if cookie.contains("bridge_refresh=dead") => (401, vec![], "{}".into()),
             Some(cookie) if cookie.contains("bridge_refresh=r1") => ok(json!({"token": "acc-2"})),
             Some(_) => ok(json!({"ok": true})),
             None => (401, vec![], "no refresh cookie".to_string()),
         },
+        // The first token has ended.
+        ("GET", "/api/v1/dm" | "/api/v1/account/export") if request.bearer() == "acc-1" => {
+            (401, vec![], json!({"error": "Unauthorized"}).to_string())
+        }
+        ("GET", "/api/v1/dm") => ok(json!([])),
+        ("POST", "/api/refresh/logout") => ok(json!({"ok": true})),
         ("GET", "/api/v1/me") => match request.bearer() {
             "direct" => ok(json!({"_id": "u2", "username": "direct"})),
             "bad" => ok(json!({"user": {"username": "no id"}})),
@@ -118,6 +136,21 @@ fn route(request: &Request) -> Reply {
         ("GET", "/api/v1/servers/s2/channels") => {
             ok(json!([{"_id": "c3", "name": "tek", "type": "voice"}]))
         }
+        ("GET", "/api/v1/servers/s1/categories") => ok(json!([
+            {"_id": "k2", "name": "OYUN", "position": 1}, {"_id": "k1", "name": "İŞ", "position": 0},
+        ])),
+        ("GET", "/api/v1/servers/s1/channels/c1/permissions") => ok(json!({
+            "overrides": [{"_id": "o1", "roleId": "__everyone__", "allow": 0, "deny": 256}],
+            "roles": [stub_role()],
+        })),
+        (
+            "POST" | "PATCH" | "PUT" | "DELETE",
+            "/api/v1/servers/s1/channels/arrange"
+            | "/api/v1/servers/s1/categories"
+            | "/api/v1/servers/s1/categories/k1"
+            | "/api/v1/servers/s1/categories/reorder"
+            | "/api/v1/servers/s1/channels/c1/permissions/r1",
+        ) if csrf_ok => ok(json!({"ok": true})),
         ("GET", "/api/v1/servers/s3/channels") => ok(json!({"channels": [{"name": "no id"}]})),
         ("GET", "/api/v1/channels/c1/messages") => ok(json!({
             "messages": [
@@ -165,8 +198,165 @@ fn route(request: &Request) -> Reply {
             "onlineCount": 1, "channelCount": 2, "createdAt": 1, "featured": false,
             "featuredAt": null,
         }])),
+        ("GET", "/api/v1/threads/channel/f1") => (
+            200,
+            vec![("X-Bridge-Forum-Can-Manage", "1".into())],
+            json!([{"_id": "t1", "channelId": "f1", "serverId": "s1", "name": "Öneri",
+                "parentMessageId": null, "firstMessage": "ilk", "tags": ["a"], "pinned": 1,
+                "locked": 0, "messageCount": 2, "createdAt": 1, "lastMessageAt": 9}])
+            .to_string(),
+        ),
+        ("POST", "/api/v1/threads") if csrf_ok && request.body.get("channelId").is_some() => (
+            201,
+            vec![],
+            json!({"thread": {"_id": "t2", "channelId": "f1", "name": "Yeni", "tags": "[\"a\"]"}})
+                .to_string(),
+        ),
+        ("PATCH", "/api/v1/threads/t1/pin" | "/api/v1/threads/t1/lock") if csrf_ok => {
+            ok(json!({"ok": true}))
+        }
+        ("GET", "/api/v1/servers/s1/tournaments") => ok(json!({"manages": true,
+            "tournaments": [{"id": "t1", "name": "Cup", "game": "mini-golf", "places": 4,
+                "state": "running", "createdBy": "u1", "createdAt": 1, "startedAt": 2,
+                "endedAt": null, "winnerId": null,
+                "players": [{"userId": "u1", "name": "Ada", "inIt": true}],
+                "pairings": [{"round": 0, "slot": 0, "a": "u1", "b": null, "winner": "u1",
+                    "state": "done"}]}]})),
+        ("POST", "/api/v1/servers/s1/tournaments") if csrf_ok => ok(
+            json!({"id": "t2", "name": "Cup", "game": "mini-golf", "places": 8,
+                "state": "open", "winnerId": null, "players": [], "pairings": []}),
+        ),
+        ("POST", "/api/v1/servers/s1/tournaments/t1/start")
+        | ("POST", "/api/v1/servers/s1/tournaments/t1/players")
+        | ("DELETE", "/api/v1/servers/s1/tournaments/t1/players/u1")
+        | ("DELETE", "/api/v1/servers/s1/tournaments/t1")
+            if csrf_ok =>
+        {
+            ok(json!({"ok": true}))
+        }
+        ("GET", "/api/v1/channels/c1/polls") => ok(json!([{"_id": "p1", "channelId": "c1",
+            "serverId": "s1", "createdBy": "u1", "question": "Ne zaman?", "multiSelect": true,
+            "allowVoteChange": false, "expiresAt": 9, "closed": false, "createdAt": 1,
+            "options": [{"id": "0", "text": "Bugün", "voteCount": 2, "votedByMe": true},
+                {"id": "1", "text": "Yarın", "voteCount": 0, "votedByMe": false}]}])),
+        ("POST", "/api/v1/channels/c1/polls") if csrf_ok => ok(json!({"_id": "p2",
+            "question": "?", "options": [], "expiresAt": null})),
+        ("POST" | "DELETE", "/api/v1/polls/p1/vote")
+        | ("POST", "/api/v1/polls/p1/close")
+        | ("DELETE", "/api/v1/polls/p1")
+        | ("DELETE", "/api/v1/scheduled/m1")
+            if csrf_ok =>
+        {
+            ok(json!({"ok": true}))
+        }
+        ("GET", "/api/v1/rtc/ice-config") => ok(json!({"iceTransportPolicy": "relay",
+            "iceServers": [{"urls": "stun:a:1"},
+                {"urls": ["turn:b:2", "turns:b:3"], "username": "u", "credential": "gizli"}]})),
+        ("PATCH", "/api/v1/servers/s1") if csrf_ok => ok(json!({"_id": "s1", "name": "Yeni"})),
+        ("PATCH", "/api/v1/servers/s1/channels/c1") if csrf_ok => {
+            ok(json!({"id": "c1", "name": "sohbet", "topic": "her şey"}))
+        }
+        ("DELETE", "/api/v1/servers/s1/channels/c1") => (
+            403,
+            vec![],
+            json!({"error": "STEP_UP_REQUIRED",
+                "action": "channel.delete", "scope": "destructive-admin"})
+            .to_string(),
+        ),
+        ("PATCH", "/api/v1/me") if csrf_ok => {
+            ok(json!({"_id": "u1", "username": "ben", "displayName": "Ben", "dmPrivacy": "none"}))
+        }
+        ("GET", "/api/v1/account/look") if request.bearer() == "none" => {
+            ok(json!({"revision": 0, "look": null}))
+        }
+        ("GET", "/api/v1/account/look") => ok(json!({"revision": 3, "look": {"name": "Gece"}})),
+        ("PUT", "/api/v1/account/look") if csrf_ok => match request.body["revision"].as_u64() {
+            Some(3) => ok(json!({"revision": 4})),
+            Some(9) => ok(json!({"ok": true})),
+            _ => (
+                409,
+                vec![],
+                json!({"error": "LOOK_CHANGED", "revision": 3}).to_string(),
+            ),
+        },
+        ("DELETE", "/api/v1/account/look") if csrf_ok => ok(json!({"ok": true})),
+        ("POST", "/api/v1/servers/s%2F1/leave") if csrf_ok => ok(json!({"ok": true})),
+        ("GET", "/api/v1/scheduled") => ok(json!([{"_id": "m1", "channelId": "c1",
+            "serverId": "s1", "content": "günaydın", "sendAt": 5, "sent": false}])),
+        ("POST", "/api/v1/scheduled") if csrf_ok => ok(json!({"_id": "m2"})),
+        ("GET", "/api/v1/friends") => {
+            ok(json!([{"_id": "u2", "username": "zeynep", "displayName": "Zeynep"}]))
+        }
+        ("GET", "/api/v1/friends/pending") => {
+            ok(json!([{"_id": "f1", "userId": "u3", "friendId": "u1",
+            "status": "pending", "sender": {"_id": "u3", "username": "can"}}]))
+        }
+        ("GET", "/api/v1/friends/blocks") => {
+            ok(json!({"blocks": [{"userId": "u9", "createdAt": 1, "user": null}]}))
+        }
+        ("GET", "/api/v1/servers/s1/me/permissions") => ok(json!({"permissions": 1u64 << 30})),
+        ("GET", "/api/v1/channels/c1/pins") => {
+            ok(json!([{"_id": "m1", "channelId": "c1", "content": "duyuru", "pinned": true}]))
+        }
+        ("GET", "/api/v1/saved") => ok(json!({"count": 3, "items": [
+            {"id": "v1", "savedAt": 1, "unavailable": false, "remindAt": 9, "remindedAt": null, "preview": "selam",
+             "sender": {"_id": "u2", "displayName": "Zeynep"},
+             "destination": {"type": "dm", "messageId": "d1", "dmId": "u1_u2", "user": {"_id": "u2", "username": "zeynep"}}},
+            {"id": "v2", "destination": {"type": "later"}},
+            {"id": "v3", "savedAt": 1, "unavailable": true, "remindAt": null, "remindedAt": 7},
+        ]})),
+        ("POST", "/api/v1/saved") if csrf_ok => (
+            201,
+            vec![],
+            json!({"id": "v1", "saved": true, "created": true}).to_string(),
+        ),
+        ("DELETE", "/api/v1/saved/v1") if csrf_ok => (204, vec![], String::new()),
+        ("PUT", "/api/v1/saved/v1/reminder")
+        | ("POST", "/api/v1/friends/request" | "/api/v1/friends/f%2F1/decline")
+            if csrf_ok =>
+        {
+            ok(json!({"ok": true}))
+        }
         _ => (404, vec![], format!("no route {path}")),
     }
+}
+
+/// A server that closes the connection instead of answering, as one does with an idle connection.
+#[tokio::test]
+async fn a_read_survives_a_connection_that_breaks_before_the_answer() {
+    async fn asked(stream: &mut BufReader<tokio::net::TcpStream>) -> String {
+        let mut first = String::new();
+        stream.read_line(&mut first).await.unwrap();
+        let mut line = String::new();
+        while line != "\r\n" {
+            line.clear();
+            stream.read_line(&mut line).await.unwrap();
+        }
+        first
+    }
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let api = Api::new(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
+    let server = tokio::spawn(async move {
+        let mut seen = Vec::new();
+        for answer in [false, true, false, false, false] {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut stream = BufReader::new(stream);
+            seen.push(asked(&mut stream).await);
+            if answer {
+                let text = "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 2\r\n\r\n[]";
+                stream.write_all(text.as_bytes()).await.unwrap();
+            }
+        }
+        seen
+    });
+    assert!(api.servers("t").await.unwrap().is_empty());
+    // Once more, not for ever; and what changes something is never sent twice.
+    let failed = |e| matches!(e, ApiError::Transport(_));
+    assert!(failed(api.servers("t").await.unwrap_err()));
+    assert!(failed(api.login("anna", "secret").await.unwrap_err()));
+    let seen = server.await.unwrap();
+    let methods: Vec<_> = seen.iter().map(|l| l.split(' ').next().unwrap()).collect();
+    assert_eq!(methods, ["GET", "GET", "GET", "GET", "POST"]);
 }
 
 /// Serve `route` on a fresh port; every request is recorded.
@@ -256,7 +446,9 @@ async fn login_sends_honest_headers_and_the_refresh_cookie_only_to_its_path() {
     );
     let login = &requests_to(&log, "/api/v1/login")[0];
     assert_eq!(login.header("user-agent"), Some(USER_AGENT));
-    assert_eq!(USER_AGENT, "BridgeDesktop-GPUI/0.1.0 (native; +prototype)");
+    let system = std::env::consts::OS;
+    let expected = format!("BridgeDesktop-GPUI/0.1.0 (native; {system}; +prototype)");
+    assert_eq!(USER_AGENT, expected);
     assert_eq!(
         login.header("accept"),
         Some("application/json, text/plain, */*")
@@ -291,6 +483,34 @@ async fn login_sends_honest_headers_and_the_refresh_cookie_only_to_its_path() {
     let error = fresh.refresh().await.unwrap_err();
     assert_eq!(error.status(), Some(401));
     assert!(matches!(&error, ApiError::Http { body, .. } if body == "no refresh cookie"));
+}
+
+#[tokio::test]
+async fn a_token_that_ended_is_replaced_once_for_everybody_who_waits() {
+    let (base, log) = stub().await;
+    let api = Api::new(&base).unwrap();
+    api.login("ayse", "parola").await.unwrap();
+    let (one, two) = tokio::join!(api.dm_list("acc-1"), api.dm_list("acc-1"));
+    assert!(one.unwrap().is_empty() && two.unwrap().is_empty());
+    assert_eq!(requests_to(&log, "/api/refresh").len(), 1);
+    api.dm_list("acc-1").await.unwrap();
+    let bearers = |path| -> Vec<String> {
+        let sent = requests_to(&log, path);
+        sent.iter().map(|r| r.bearer().to_string()).collect()
+    };
+    assert_eq!(bearers("/api/v1/dm").last().unwrap(), "acc-2");
+    assert_eq!(bearers("/api/refresh"), [""]);
+
+    api.sign_out("acc-1").await.unwrap();
+    let logout = &requests_to(&log, "/api/refresh/logout")[0];
+    assert!(logout.header("cookie").unwrap().contains("bridge_refresh"));
+    let after = api.fresh("acc-1").await;
+    assert!(matches!(after, Err(ApiError::SessionEnded)));
+
+    // A sign-in without the cookie cannot go on.
+    let other = Api::new(&base).unwrap();
+    let ended = other.dm_list("acc-1").await;
+    assert!(matches!(ended, Err(ApiError::SessionEnded)), "{ended:?}");
 }
 
 #[tokio::test]
@@ -474,13 +694,16 @@ async fn two_factor_check_completes_the_sign_in_with_the_challenge_only() {
 async fn two_factor_failures_say_whether_the_same_challenge_can_be_retried() {
     let (base, _log) = stub().await;
     let api = Api::new(&base).unwrap();
-    for code in ["000000", "111111", "222222"] {
+    for code in ["000000", "111111"] {
         let e = api.two_factor_check("tmp-1", code).await.unwrap_err();
         assert!(
             matches!(&e, ApiError::TwoFactorCodeRejected(msg) if !msg.is_empty()),
             "{code}: {e:?}"
         );
     }
+    // Too many: the answer says how long to wait, and the challenge is not over either.
+    let e = api.two_factor_check("tmp-1", "222222").await.unwrap_err();
+    assert!(matches!(&e, ApiError::Http { status: 429, .. }), "{e:?}");
     for token in ["used", "expired"] {
         let e = api.two_factor_check(token, "123456").await.unwrap_err();
         assert!(
@@ -517,4 +740,382 @@ async fn roles_automod_and_community_follow_the_routes_of_the_server() {
     assert_eq!((rules[0].id.as_str(), rules[0].enabled), ("a1", true));
     let servers = api.discover("acc-1").await.unwrap();
     assert_eq!((servers[0].id.as_str(), servers[0].member_count), ("s1", 3));
+}
+
+#[tokio::test]
+async fn forum_posts_use_the_servers_contract() {
+    use bridge_net::{ForumQuery, ForumSort, NewPost, PostFlag};
+    let (base, log) = stub().await;
+    let api = Api::new(&base).unwrap();
+    let query = ForumQuery {
+        sort: ForumSort::Top,
+        tag: "a&b".into(),
+        search: "ö".into(),
+    };
+    let list = api.forum_posts("t", "f1", &query).await.unwrap();
+    assert!(list.can_manage);
+    let post = &list.posts[0];
+    assert!(post.pinned && !post.locked && post.parent_message_id.is_none());
+    assert_eq!(
+        (post.first_message.as_str(), &post.tags[..]),
+        ("ilk", &["a".to_string()][..])
+    );
+    let asked = requests_to(&log, "/api/v1/threads/channel/f1");
+    assert!(
+        asked[0]
+            .target
+            .ends_with("?sort=top&tag=a%26b&search=%C3%B6"),
+        "{}",
+        asked[0].target
+    );
+    let refused = api.forum_posts("t", "gone", &query).await;
+    assert!(matches!(refused, Err(ApiError::Http { status: 404, .. })));
+
+    let new = NewPost {
+        title: "Yeni".into(),
+        text: String::new(),
+        tags: vec!["a".into()],
+    };
+    let created = api.forum_post("t", "f1", &new).await.unwrap();
+    assert_eq!((created.id.as_str(), &created.tags), ("t2", &new.tags));
+    api.forum_flag("t", "t1", PostFlag::Pinned, true)
+        .await
+        .unwrap();
+    api.forum_flag("t", "t1", PostFlag::Locked, false)
+        .await
+        .unwrap();
+    let body = |path: &str| requests_to(&log, path).pop().unwrap().body;
+    assert_eq!(
+        body("/api/v1/threads"),
+        json!({"channelId": "f1", "name": "Yeni", "firstMessage": "", "tags": ["a"]})
+    );
+    assert_eq!(body("/api/v1/threads/t1/pin"), json!({"pinned": true}));
+    assert_eq!(body("/api/v1/threads/t1/lock"), json!({"locked": false}));
+}
+
+#[tokio::test]
+async fn settings_are_changed_and_deleting_asks_for_the_password() {
+    let (base, log) = stub().await;
+    let api = Api::new(&base).unwrap();
+    let server = api.rename_server("t", "s1", "Yeni", "🎲").await.unwrap();
+    assert_eq!(server.name, "Yeni");
+    let channel = api.edit_channel("t", "s1", "c1", "sohbet", "her şey").await;
+    assert_eq!(channel.unwrap().topic.as_deref(), Some("her şey"));
+    for setting in [
+        ChannelSetting::Slow(30),
+        ChannelSetting::Category(None),
+        ChannelSetting::AgeLimit(true),
+        ChannelSetting::Bitrate(96_000),
+    ] {
+        api.set_channel("t", "s1", "c1", &setting).await.unwrap();
+    }
+    let refused = api.delete_channel("t", "s1", "c1").await.unwrap_err();
+    assert!(
+        matches!(&refused, ApiError::StepUpRequired { scope, .. } if scope == "destructive-admin"),
+        "{refused:?}"
+    );
+    let me = api.edit_me("t", json!({"dmPrivacy": "none"})).await;
+    assert_eq!(me.unwrap().extra["dmPrivacy"], "none");
+    let sent = requests_to(&log, "/api/v1/servers/s1/channels/c1");
+    for body in [
+        json!({"slowmode": 30}),
+        json!({"categoryId": null}),
+        json!({"nsfw": true}),
+        json!({"bitrate": 96_000}),
+    ] {
+        assert!(sent.iter().any(|r| r.body == body), "{body}");
+    }
+}
+
+#[tokio::test]
+async fn the_look_of_an_account_is_replaced_only_by_who_knew_it() {
+    let (base, log) = stub().await;
+    let api = Api::new(&base).unwrap();
+    let look = json!({"name": "Gece"});
+    let kept = api.saved_look("t").await.unwrap();
+    assert_eq!(kept, (3, Some(look.clone())));
+    assert_eq!(api.saved_look("none").await.unwrap(), (0, None));
+    assert_eq!(api.keep_look("t", 3, look.clone()).await.unwrap(), 4);
+    let late = api.keep_look("t", 2, look.clone()).await.unwrap_err();
+    assert!(
+        matches!(late, ApiError::Http { status: 409, .. }),
+        "{late:?}"
+    );
+    let odd = api.keep_look("t", 9, look.clone()).await.unwrap_err();
+    assert!(matches!(odd, ApiError::Decode(_)), "{odd:?}");
+    api.remove_look("t").await.unwrap();
+    let sent = requests_to(&log, "/api/v1/account/look");
+    let first = json!({"revision": 3, "look": look});
+    assert!(sent.iter().any(|r| r.method == "PUT" && r.body == first));
+    assert!(sent.iter().any(|r| r.method == "DELETE"));
+}
+
+#[tokio::test]
+async fn channels_are_arranged_and_have_their_own_rules() {
+    let (base, log) = stub().await;
+    let api = Api::new(&base).unwrap();
+    let list = api.channel_list("t", "s1").await.unwrap();
+    let names: Vec<_> = list.categories.iter().map(|c| &c.name[..]).collect();
+    assert_eq!(names, ["İŞ", "OYUN"]);
+    let places = [ChannelPlace {
+        id: "c2".into(),
+        order: 0,
+        category_id: Some("k1".into()),
+    }];
+    api.arrange_channels("t", "s1", &places).await.unwrap();
+    api.create_category("t", "s1", "yeni").await.unwrap();
+    api.rename_category("t", "s1", "k1", "ev").await.unwrap();
+    api.delete_category("t", "s1", "k1").await.unwrap();
+    let order = ["k2", "k1"].map(String::from);
+    api.arrange_categories("t", "s1", &order).await.unwrap();
+    let rules = api.channel_rules("t", "s1", "c1").await.unwrap();
+    assert_eq!(rules.overrides[0].role_id, EVERYONE);
+    assert_eq!((rules.overrides[0].deny, rules.roles.len()), (256, 1));
+    for allow in [1, 0] {
+        let rule = ChannelRule {
+            role_id: "r1".into(),
+            allow,
+            deny: 0,
+        };
+        api.set_channel_rule("t", "s1", "c1", &rule).await.unwrap();
+    }
+    let sent = |path: &str| {
+        let sent = requests_to(&log, path);
+        let sent = sent.into_iter().map(|r| (r.method, r.body));
+        sent.collect::<Vec<_>>()
+    };
+    let one = |method: &str, body| (method.to_string(), body);
+    assert_eq!(
+        sent("/api/v1/servers/s1/channels/arrange"),
+        [one(
+            "POST",
+            json!({"channels": [{"id": "c2", "order": 0, "categoryId": "k1"}]})
+        )]
+    );
+    assert_eq!(
+        sent("/api/v1/servers/s1/categories/reorder"),
+        [one(
+            "POST",
+            json!({"order": [{"id": "k2", "position": 0}, {"id": "k1", "position": 1}]})
+        )]
+    );
+    assert_eq!(
+        sent("/api/v1/servers/s1/categories/k1"),
+        [
+            one("PATCH", json!({"name": "ev"})),
+            one("DELETE", json!({}))
+        ]
+    );
+    assert_eq!(
+        sent("/api/v1/servers/s1/channels/c1/permissions/r1"),
+        [
+            one("PUT", json!({"allow": 1, "deny": 0})),
+            one("DELETE", json!({}))
+        ]
+    );
+}
+
+#[test]
+fn channels_are_listed_under_their_categories() {
+    let list = |channels: Value, categories: Value| {
+        let channels = serde_json::from_value(channels).unwrap();
+        let list = ChannelList::new(channels, serde_json::from_value(categories).unwrap());
+        let shown = list
+            .channels
+            .iter()
+            .map(|c| format!("{}:{}", c.section, c.id));
+        shown.collect::<Vec<_>>().join(" ")
+    };
+    let channels = json!([
+        {"_id": "a", "position": 0, "categoryId": "k2", "category": "X"},
+        {"_id": "b", "position": 1, "categoryId": "k1"},
+        {"_id": "c", "position": 2, "categoryId": "gone", "category": "X"},
+        {"_id": "d", "position": 3, "categoryId": "k1"},
+    ]);
+    let categories = json!([
+        {"_id": "k2", "name": "OYUN", "position": 1}, {"_id": "k1", "name": "EV", "position": 0},
+    ]);
+    assert_eq!(list(channels.clone(), categories), ":c EV:b EV:d OYUN:a");
+    assert_eq!(list(channels, json!([])), "X:a X:c GENERAL:b GENERAL:d");
+    let same = json!([{"_id": "a", "category": "X"}, {"_id": "b", "category": "X"}]);
+    assert_eq!(
+        list(same, json!([])),
+        ":a :b",
+        "one heading over everything says nothing"
+    );
+}
+
+#[tokio::test]
+async fn calls_learn_how_to_connect_and_a_server_is_left() {
+    let (base, _) = stub().await;
+    let api = Api::new(&base).unwrap();
+    let ice = api.ice_config("t").await.unwrap();
+    assert!(ice.relay_only);
+    let urls: Vec<_> = ice.servers.iter().map(|s| s.urls.join(" ")).collect();
+    assert_eq!(urls, ["stun:a:1", "turn:b:2 turns:b:3"]);
+    let turn = &ice.servers[1];
+    assert_eq!((&turn.username[..], &turn.credential[..]), ("u", "gizli"));
+    assert!(!format!("{ice:?}").contains("gizli"), "not in a log");
+    api.leave_server("t", "s/1").await.unwrap();
+}
+
+#[tokio::test]
+async fn tournaments_use_the_servers_contract() {
+    use bridge_net::{PairingState, TournamentState};
+    let (base, log) = stub().await;
+    let api = Api::new(&base).unwrap();
+    let read = api.tournaments("t", "s1").await.unwrap();
+    let cup = &read.tournaments[0];
+    assert!(read.manages && cup.players[0].in_it);
+    assert_eq!(cup.state, TournamentState::Running);
+    assert_eq!(cup.pairings[0].state, PairingState::Done);
+    let made = api
+        .tournament_create("t", "s1", "Cup", "mini-golf", 8)
+        .await;
+    assert_eq!(made.unwrap().id, "t2");
+    api.tournament_join("t", "s1", "t1").await.unwrap();
+    api.tournament_start("t", "s1", "t1").await.unwrap();
+    api.tournament_leave("t", "s1", "t1", "u1").await.unwrap();
+    api.tournament_remove("t", "s1", "t1").await.unwrap();
+    let sent = requests_to(&log, "/api/v1/servers/s1/tournaments");
+    assert_eq!(
+        sent[1].body,
+        json!({"name": "Cup", "game": "mini-golf", "places": 8})
+    );
+}
+
+#[tokio::test]
+async fn polls_and_scheduled_messages_use_the_servers_contract() {
+    use bridge_net::NewPoll;
+    let (base, log) = stub().await;
+    let api = Api::new(&base).unwrap();
+    let poll = api.polls("t", "c1").await.unwrap().remove(0);
+    assert!(poll.multi_select && !poll.allow_vote_change && !poll.closed);
+    assert_eq!(poll.expires_at, Some(9));
+    assert_eq!(poll.created_by.as_deref(), Some("u1"));
+    let votes: Vec<_> = (poll.options.iter())
+        .map(|o| (o.id.as_str(), o.vote_count, o.voted_by_me))
+        .collect();
+    assert_eq!(votes, [("0", 2, true), ("1", 0, false)]);
+
+    let new = NewPoll {
+        question: "?".into(),
+        options: vec!["a".into(), "b".into()],
+        multi_select: true,
+        allow_vote_change: false,
+        minutes: 60,
+    };
+    assert_eq!(api.poll_create("t", "c1", &new).await.unwrap().id, "p2");
+    api.poll_vote("t", "p1", &["1".into()]).await.unwrap();
+    api.poll_unvote("t", "p1").await.unwrap();
+    api.poll_close("t", "p1").await.unwrap();
+    api.poll_delete("t", "p1").await.unwrap();
+    let last = |path: &str| requests_to(&log, path).pop().unwrap();
+    assert_eq!(
+        last("/api/v1/channels/c1/polls").body,
+        json!({"question": "?", "options": ["a", "b"], "multiSelect": true,
+            "allowVoteChange": false, "duration": 60})
+    );
+    let votes = requests_to(&log, "/api/v1/polls/p1/vote");
+    assert_eq!(votes[0].body, json!({"optionIds": ["1"]}));
+    assert_eq!(votes[1].method, "DELETE");
+
+    let waiting = api.scheduled("t").await.unwrap().remove(0);
+    assert_eq!(
+        (waiting.channel_id.as_str(), waiting.content.as_str()),
+        ("c1", "günaydın")
+    );
+    assert_eq!(waiting.send_at, 5);
+    let at = "2027-01-01T09:00:00+00:00";
+    api.schedule("t", "s1", "c1", "x", at).await.unwrap();
+    assert_eq!(
+        last("/api/v1/scheduled").body,
+        json!({"serverId": "s1", "channelId": "c1", "content": "x", "sendAt": at})
+    );
+    api.schedule_cancel("t", "m1").await.unwrap();
+    assert!(api.schedule_cancel("t", "gone").await.is_err());
+}
+
+#[tokio::test]
+async fn friends_pins_and_saved_messages_use_the_servers_contract() {
+    use bridge_net::{SavedDestination, SavedKind};
+    let (base, log) = stub().await;
+    let api = Api::new(&base).unwrap();
+    assert_eq!(api.friends("t").await.unwrap()[0].display_name, "Zeynep");
+    let requests = api.friend_requests("t").await.unwrap();
+    assert_eq!(
+        (requests[0].id.as_str(), requests[0].user_id.as_str()),
+        ("f1", "u3")
+    );
+    let blocked = api.blocked_users("t").await.unwrap();
+    assert!(blocked[0].user.is_none(), "an account that is gone");
+    assert_eq!(api.my_permissions("t", "s1").await.unwrap(), 1 << 30);
+    assert_eq!(api.pinned_messages("t", "c1").await.unwrap()[0].id, "m1");
+
+    let saved = api.saved_messages("t").await.unwrap();
+    assert!(
+        matches!(&saved[0].destination, Some(SavedDestination::Dm { user }) if user.id == "u2")
+    );
+    assert!(matches!(
+        &saved[1].destination,
+        Some(SavedDestination::Unknown)
+    ));
+    assert!(saved[2].unavailable && saved[2].destination.is_none());
+    assert_eq!(saved[2].reminded_at, Some(7));
+
+    assert!(
+        api.save_message("t", SavedKind::Group, "g1", "m1")
+            .await
+            .unwrap()
+    );
+    api.friend_request("t", "zeynep").await.unwrap();
+    api.friend_answer("t", "f/1", false).await.unwrap();
+    api.saved_remind("t", "v1", None).await.unwrap();
+    api.saved_remove("t", "v1").await.unwrap(); // 204 without a body
+    let body = |path: &str| requests_to(&log, path).pop().unwrap().body;
+    assert_eq!(
+        body("/api/v1/saved"),
+        json!({"destinationType": "gdm", "destinationId": "g1", "messageId": "m1"})
+    );
+    assert_eq!(
+        body("/api/v1/friends/request"),
+        json!({"username": "zeynep"})
+    );
+    assert_eq!(
+        requests_to(&log, "/api/v1/friends/f%2F1/decline")[0].method,
+        "POST"
+    );
+    assert_eq!(
+        body("/api/v1/saved/v1/reminder"),
+        json!({"remindAt": null}),
+        "null takes the reminder away; a missing field would be refused"
+    );
+    let removed = &requests_to(&log, "/api/v1/saved/v1")[0];
+    assert_eq!(removed.header("x-csrf-token"), Some("csrf-1"));
+}
+
+#[tokio::test]
+async fn a_kept_sign_in_goes_on_and_whoever_keeps_it_is_told_the_next_cookie() {
+    let (base, log) = stub().await;
+    let api = Api::new(&base).unwrap();
+    let told: Arc<Mutex<Vec<Option<String>>>> = Arc::default();
+    let keep = told.clone();
+    api.keep_sign_in(Arc::new(move |cookie| {
+        keep.lock().unwrap().push(cookie.map(str::to_string));
+    }));
+    let session = api.resume("kept-1").await.unwrap();
+    assert_eq!(
+        (session.token.as_str(), session.user.id.as_str()),
+        ("acc-k", "u1")
+    );
+    assert_eq!(*told.lock().unwrap(), [Some("kept-2".to_string())]);
+
+    for refused in ["dead", "", "a; Path=/", "a\nb"] {
+        let answer = Api::new(&base).unwrap().resume(refused).await;
+        assert!(matches!(answer, Err(ApiError::SessionEnded)), "{refused:?}");
+    }
+    // What cannot be a cookie is not sent.
+    assert_eq!(requests_to(&log, "/api/refresh").len(), 2);
+    let nobody = Api::new("http://127.0.0.1:1").unwrap().resume("r").await;
+    assert!(matches!(nobody, Err(ApiError::Transport(_))));
 }

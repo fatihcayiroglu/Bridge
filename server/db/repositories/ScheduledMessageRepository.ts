@@ -51,6 +51,11 @@ class ScheduledMessageRepository {
     return db.scheduledMsgs.find({ userId, sent: false, failedAt: null, cancelledAt: null }).sort({ sendAt: 1 });
   }
 
+  /** What waits, and what was given up on until its author takes it away. */
+  async findOpen(userId: string) {
+    return db.scheduledMsgs.find({ userId, sent: false, cancelledAt: null }).sort({ sendAt: 1 });
+  }
+
   async findById(id: string, userId: string) {
     return db.scheduledMsgs.findOne({ _id: id, userId });
   }

@@ -29,7 +29,7 @@ jest.mock('../lib/captcha', () => ({
   progressiveCaptchaMiddleware:   (_req: Request, _res: Response, next: NextFunction) => next(),
   captchaMiddleware:              (_req: Request, _res: Response, next: NextFunction) => next(),
   registrationThrottleMiddleware: (_req: Request, _res: Response, next: NextFunction) => next(),
-  recordFailedLogin:              jest.fn().mockResolvedValue(undefined),
+  takeLoginTry: jest.fn().mockResolvedValue(0), recordFailedLogin:              jest.fn().mockResolvedValue(undefined),
   recordSuccessfulLogin:          jest.fn().mockResolvedValue(undefined),
   checkSuspiciousLogin:           jest.fn().mockResolvedValue(undefined),
   recordRegistration:             jest.fn().mockResolvedValue(undefined),
@@ -37,7 +37,7 @@ jest.mock('../lib/captcha', () => ({
   _getIp:                         () => '127.0.0.1',
   GENERIC_LOGIN_ERROR:            'Invalid username or password',
 }));
-jest.mock('../lib/sessionRevocation', () => ({ disconnectLiveUserSessions: jest.fn().mockResolvedValue(0) }));
+jest.mock('../lib/sessionRevocation', () => ({ tellLiveSessions: jest.fn(async () => undefined), disconnectLiveUserSessions: jest.fn().mockResolvedValue(0), disconnectLiveSession: jest.fn().mockResolvedValue(0) }));
 jest.mock('../middleware/rateLimit', () => ({
   rateLimit: () => (_req: Request, _res: Response, next: NextFunction) => next(),
   limits: new Proxy({}, { get: () => () => (_req: Request, _res: Response, next: NextFunction) => next() }),
@@ -64,7 +64,7 @@ beforeEach(() => { _db._reset?.(); });
 const PASSWORD = 'p4Password123';
 
 async function signUp(username: string) {
-  const r = await request(app).post('/api/register').send({ username, password: PASSWORD });
+  const r = await request(app).post('/api/register').send({ birthDate: '1990-01-01', username, password: PASSWORD });
   const cookie = setCookiesOf(r.headers).find((c) => c.startsWith('bridge_refresh='));
   return { token: r.body.token as string, userId: (r.body.user?._id ?? r.body.user?.id) as string, cookie: cookie?.split(';')[0] ?? '' };
 }

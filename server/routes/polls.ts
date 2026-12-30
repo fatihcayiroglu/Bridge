@@ -8,6 +8,7 @@ import { limits } from '../middleware/rateLimit';
 import { PERMS, hasPermission, resolvePermissions } from '../lib/permissions';
 import { parseNonNegativeSafeIntValue } from '../lib/queryNumbers';
 import { parsePersistedEpochMillis } from '../lib/persistedEpoch';
+import { requireLiveChannelContent } from '../lib/requireLiveChannelContent';
 import { isMemberTimedOut, parseMemberTimeoutUntil } from '../lib/memberTimeout';
 import { checkEditedContent, checkMessageContent, contentRefusalHttp } from '../lib/messageContentPolicy';
 import logger from '../lib/logger';
@@ -160,6 +161,7 @@ router.post('/:cid/polls', authMiddleware, limits.polls(), async (req, res) => {
   if (!hasPermission(perms, PERMS.VIEW_CHANNELS) || !hasPermission(perms, PERMS.SEND_MESSAGES)) {
     return res.status(403).json({ error: 'Missing channel permission' });
   }
+  if (!await requireLiveChannelContent(channelId, channel.serverId, res)) return;
 
   if (typeof multiSelect !== 'boolean' || typeof allowVoteChange !== 'boolean') {
     return res.status(400).json({ error: 'multiSelect and allowVoteChange must be booleans' });
@@ -237,6 +239,7 @@ router.get('/:cid/polls', authMiddleware, async (req, res) => {
   if (!member) return res.status(403).json({ error: 'Not a member' });
   const perms = await channelPerms(_u.id, channel.serverId, channelId);
   if (!hasPermission(perms, PERMS.VIEW_CHANNELS)) return res.status(403).json({ error: 'Channel is not visible' });
+  if (!await requireLiveChannelContent(channelId, channel.serverId, res)) return;
   const polls = await Polls.findByChannel(channelId);
   res.json(polls.map((poll) => pollForViewer(poll, _u.id)));
 });
@@ -278,6 +281,7 @@ router.post('/:pid/vote', authMiddleware, limits.polls(), async (req, res) => {
   const poll = await Polls.findById(pollId);
   if (!poll) return res.status(404).json({ error: 'Poll not found' });
   if (!await canSeePoll(_u.id, poll)) return res.status(403).json({ error: 'Forbidden' });
+  if (!await requireLiveChannelContent(poll.channelId, poll.serverId, res)) return;
 
   const requested = optionIds as string[];
   const atomic = await Polls.mutateVoteAtomic(pollId, _u.id, requested, 'toggle');
@@ -346,6 +350,7 @@ router.post('/:pid/close', authMiddleware, limits.polls(), async (req, res) => {
   const poll = await Polls.findById(String(req.params.pid ?? ''));
   if (!poll) return res.status(404).json({ error: 'Poll not found' });
   if (!await canSeePoll(_u.id, poll)) return res.status(403).json({ error: 'Forbidden' });
+  if (!await requireLiveChannelContent(poll.channelId, poll.serverId, res)) return;
   const perms = await channelPerms(_u.id, poll.serverId, poll.channelId);
   if (poll.createdBy !== _u.id && !hasPermission(perms, PERMS.MANAGE_MESSAGES)) {
     return res.status(403).json({ error: 'Forbidden' });
@@ -363,6 +368,7 @@ router.get('/:pid', authMiddleware, async (req, res) => {
   const poll = await Polls.findById(String(req.params.pid ?? ''));
   if (!poll) return res.status(404).json({ error: 'Poll not found' });
   if (!await canSeePoll(_u.id, poll)) return res.status(403).json({ error: 'Forbidden' });
+  if (!await requireLiveChannelContent(poll.channelId, poll.serverId, res)) return;
   res.json(pollForViewer(poll, _u.id));
 });
 
@@ -399,6 +405,7 @@ router.patch('/:pid', authMiddleware, limits.polls(), async (req, res) => {
   const poll = await Polls.findById(String(req.params.pid ?? ''));
   if (!poll) return res.status(404).json({ error: 'Poll not found' });
   if (!await canSeePoll(_u.id, poll)) return res.status(403).json({ error: 'Forbidden' });
+  if (!await requireLiveChannelContent(poll.channelId, poll.serverId, res)) return;
   if (poll.createdBy !== _u.id) return res.status(403).json({ error: 'Not your poll' });
   if (poll.closed) return res.status(400).json({ error: 'Closed poll cannot be edited' });
   if (poll.expiresAt !== null && poll.expiresAt !== undefined) {
@@ -509,6 +516,7 @@ router.delete('/:pid/vote', authMiddleware, limits.polls(), async (req, res) => 
   const poll = await Polls.findById(pollId);
   if (!poll) return res.status(404).json({ error: 'Poll not found' });
   if (!await canSeePoll(_u.id, poll)) return res.status(403).json({ error: 'Forbidden' });
+  if (!await requireLiveChannelContent(poll.channelId, poll.serverId, res)) return;
 
   const atomic = await Polls.mutateVoteAtomic(pollId, _u.id, [], 'remove');
   if (atomic) {
@@ -555,6 +563,7 @@ router.delete('/:pid', authMiddleware, async (req, res) => {
   const poll = await Polls.findById(String(req.params.pid ?? ''));
   if (!poll) return res.status(404).json({ error: 'Poll not found' });
   if (!await canSeePoll(_u.id, poll)) return res.status(403).json({ error: 'Forbidden' });
+  if (!await requireLiveChannelContent(poll.channelId, poll.serverId, res)) return;
   const perms = await channelPerms(_u.id, poll.serverId, poll.channelId);
   if (poll.createdBy !== _u.id && !hasPermission(perms, PERMS.MANAGE_MESSAGES)) {
     return res.status(403).json({ error: 'Forbidden' });

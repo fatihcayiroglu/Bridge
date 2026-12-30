@@ -1,62 +1,34 @@
 /* ── Bridge · layout-modes.css ─────────────────────────────────
-   Discord üç sütun iskeletinden görsel ayrışma.
-   body[data-layout] ile Ayarlar → Görünüm'den seçilir.
+   The arrangements of the shell (Settings → Appearance). `data-layout` stands on <html>: the script in index.html sets it
+   before the first paint, layout-prefs.ts afterwards. Below 769 px the panels are drawers and every arrangement is the same.
+   Each server and channel stays within reach in all of them.
    ─────────────────────────────────────────────────────────── */
+@media (min-width: 769px) {
+  :root[data-layout="focus"], :root[data-layout="compact"] { --shell-rail-width: 56px; }
+  :root[data-layout="focus"] .server-icon, :root[data-layout="compact"] .server-icon,
+  :root[data-layout="focus"] .server-add, :root[data-layout="compact"] .server-add { width: 40px; height: 40px; }
 
-/* FOCUS — sohbet odaklı; hub rail gizli */
-body[data-layout="focus"] .server-list {
-  width: 0;
-  padding: 0;
-  overflow: hidden;
-  opacity: 0;
-  pointer-events: none;
-}
+  /* Beside its four buttons a name would have no room in the narrower panel: they stand below it. */
+  :root[data-layout="focus"] .user-panel, :root[data-layout="compact"] .user-panel { grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: 4px; }
 
-body[data-layout="focus"] .channel-sidebar {
-  width: 200px;
-  border-right: 1px solid var(--brand-border);
-}
+  /* COMPACT — narrow panels, the conversation takes the rest */
+  :root[data-layout="compact"] { --shell-sidebar-width: 200px; --shell-members-width: 188px; }
 
-body[data-layout="focus"] .main-content {
-  background: linear-gradient(180deg, var(--bg-2) 0%, var(--bg-3) 120px);
-}
-
-body[data-layout="focus"] .channel-header {
-  border-bottom-color: var(--brand-border);
-}
-
-body[data-layout="focus"] .channel-header .ch-h-name::before {
-  content: "◆ ";
-  color: var(--accent);
-  font-weight: 400;
-}
-
-/* COMPACT — dar topic listesi */
-body[data-layout="compact"] .channel-sidebar {
-  width: 180px;
-}
-
-body[data-layout="compact"] .server-list {
-  width: 56px;
-}
-
-body[data-layout="compact"] .server-icon {
-  width: 40px;
-  height: 40px;
-  font-size: 17px;
+  /* FOCUS — the conversation stands in the middle, in lines that are pleasant to read */
+  :root[data-layout="focus"] { --shell-sidebar-width: 216px; --shell-members-width: 204px; --chat-side: max(0px, calc((100% - 820px) / 2)); }
+  :root[data-layout="focus"] .messages-area { padding-inline: var(--chat-side); }
+  :root[data-layout="focus"] .msg-input-wrap { padding-inline: max(14px, var(--chat-side)); }
+  :root[data-layout="focus"] .typing-bar { padding-inline: max(18px, var(--chat-side)); }
+  :root[data-layout="focus"] .server-list::before { display: none; }
 }
 
 /* Hub rail — köprü metaforu (görsel ipucu) */
 .server-list::before {
   content: "HUB";
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   font-weight: 800;
   letter-spacing: 0.12em;
   color: var(--accent);
   margin-bottom: 4px;
   opacity: 0.85;
-}
-
-body[data-layout="focus"] .server-list::before {
-  display: none;
 }

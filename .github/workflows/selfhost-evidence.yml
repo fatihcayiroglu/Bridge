@@ -81,10 +81,14 @@ jobs:
           cd server && npm ci --no-audit --no-fund && npm run build && cd ..
           npm run build
       - name: Build the previous build (upgrade source)
-        # PR: the base it merges into. Push: the commit main was at before. Otherwise: first parent.
+        # PR: the base it merges into. Push: the commit main was at before. Otherwise: main, or its first parent on main itself.
         run: |
           PREV="${{ github.event.pull_request.base.sha || github.event.before }}"
-          if [ -z "$PREV" ] || ! git cat-file -e "$PREV^{commit}" 2>/dev/null || [ "$PREV" = "0000000000000000000000000000000000000000" ]; then PREV=$(git rev-parse HEAD^1); fi
+          if [ -z "$PREV" ] || ! git cat-file -e "$PREV^{commit}" 2>/dev/null || [ "$PREV" = "0000000000000000000000000000000000000000" ]; then
+            # By hand or by the clock on a branch: what main has, so that there is something to upgrade from.
+            PREV=$(git rev-parse origin/main)
+            if [ "$PREV" = "$(git rev-parse HEAD)" ]; then PREV=$(git rev-parse HEAD^1); fi
+          fi
           echo "previous build: $PREV"
           git worktree add "$RUNNER_TEMP/prev" "$PREV"
           cd "$RUNNER_TEMP/prev"

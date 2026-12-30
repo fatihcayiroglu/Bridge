@@ -44,7 +44,7 @@ locally until the voice message is deleted. **DM audio stays excluded** (no sepa
 
 | Piece | Where |
 |---|---|
-| Pinned assets (model `onnx-community/whisper-tiny` @ `ff4177021cc41f7db950912b73ea4fdf7d01d8e7`, q8 encoder 10,124,990 B + merged decoder 30,719,241 B, tokenizer/config files, `ort-wasm-simd-threaded.wasm` 14,264,838 B from onnxruntime-web 1.31.0-dev.20260914-8d85527a0) — 12 files, **59,004,620 bytes per device** | `server/transcription-assets.manifest.json` |
+| Pinned assets (model `onnx-community/whisper-tiny` @ `ff4177021cc41f7db950912b73ea4fdf7d01d8e7`, 4-bit encoder 9,020,667 B (since 2026-12-27; the 8-bit one heard badly, see `LIVE-CAPTIONS-VALIDATION.md`) + merged decoder 30,719,241 B, tokenizer/config files, `ort-wasm-simd-threaded.wasm` 14,264,838 B from onnxruntime-web 1.31.0-dev.20260914-8d85527a0) — 12 files, **57,900,297 bytes per device** | `server/transcription-assets.manifest.json` |
 | Fetch + verify on each server (size + SHA-256, npm tarball integrity, atomic writes, `--check`) | `scripts/fetch-transcription-assets.mjs` → `server/transcription-assets/` (git/docker/release-ignored) |
 | Serving: `/api/v1/transcription-assets/manifest` (no-store) and only the listed paths (immutable cache, nosniff); everything else 404; server without assets says `available:false` and the UI says "not available" | `server/routes/transcriptionAssets.ts` |
 | Worker-only CSP `script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'none'` — the document CSP is unchanged (release gate keeps `wasm-unsafe-eval` out of it) | `server/app/transcriptionWorkerCsp.ts` |
@@ -61,5 +61,5 @@ the production route and worker: download 59,004,620 B verified; a Windows-TTS E
 download and during transcription leave nothing behind; only same-origin requests; no CSP violations.
 Evidence: `.evren-handoff/codex-20261122/continuation/evren-takeover/transcription-harness/real-browser-run-20261124.log`.
 
-Not yet measured: Turkish speech accuracy (no Turkish TTS voice on this machine), Firefox/WebKit, Android WebView
+Speech accuracy in ten languages: `LIVE-CAPTIONS-VALIDATION.md`. Not yet measured: Firefox/WebKit, Android WebView
 (CapacitorHttp has no streamed body: handled by reading whole, untested on device), low-end phone memory/latency.

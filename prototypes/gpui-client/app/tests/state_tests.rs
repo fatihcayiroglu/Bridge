@@ -1,10 +1,10 @@
 //! Reducer rules: navigation, history paging, optimistic send / ack / retry, reconnection refresh.
 use bridge_gpui_client::state::{
     AccessChange, AppState, CanvasEvent, ChessEvent, ChessPromotion, ChessState, Command,
-    ConnState, Delivery, DrawActivityEvent, NetEvent, Secret, SignIn, VoicePhase, VoiceUi,
-    WatchEvent,
+    ConnState, Delivery, DrawActivityEvent, NetEvent, Secret, SignIn, VoicePerson, VoicePhase,
+    VoiceUi, WatchEvent,
 };
-use bridge_net::{Channel, Message, MessagePage, Server, User};
+use bridge_net::{Channel, ChannelList, Message, MessagePage, Server, User};
 use bridge_shell::deeplink::DeepLink;
 use serde_json::json;
 
@@ -122,6 +122,46 @@ fn startup_and_navigation_skip_voice_channels() {
     assert_eq!(s.selected_channel, None);
 }
 
+#[test]
+fn a_share_that_ends_by_itself_is_told_and_one_that_was_ended_is_not() {
+    use bridge_gpui_client::media::{CaptureStatus, CaptureTarget, Running, Share};
+    use bridge_voice::video::VideoKind;
+
+    let mut state = ready();
+    let attempt = voice_attempt(state.join_voice("v1"));
+    state.apply(voice_status(attempt, "v1", VoicePhase::Connected));
+    let status = |camera: bool| {
+        let share = Share {
+            name: "Desk".into(),
+            ..CaptureTarget::AnyCamera.into()
+        };
+        let running = Running {
+            share,
+            paused: false,
+            real: None,
+        };
+        let status = CaptureStatus {
+            codec: Default::default(),
+            camera,
+            screen: false,
+            running: if camera { vec![running] } else { vec![] },
+            most_kbps: None,
+        };
+        NetEvent::CaptureStatus { attempt, status }
+    };
+    state.apply(status(true));
+    assert_eq!(state.stop_capture(VideoKind::Camera).len(), 1);
+    state.apply(status(true));
+    state.apply(status(false));
+    assert_eq!(state.capture_error, None, "it was asked for");
+    state.apply(status(true));
+    state.apply(status(false));
+    let told = state.capture_error.take().expect("it is told");
+    assert!(told.contains("Desk"), "{told}");
+    state.apply(status(false));
+    assert_eq!(state.capture_error, None, "once");
+}
+
 fn voice_attempt(commands: Vec<Command>) -> u64 {
     let [Command::JoinVoice { attempt, .. }] = commands.as_slice() else {
         panic!("expected a single voice join command");
@@ -129,16 +169,19 @@ fn voice_attempt(commands: Vec<Command>) -> u64 {
     *attempt
 }
 
-#[cfg(target_os = "linux")]
 #[test]
 fn only_the_connected_attempt_can_start_or_report_capture() {
     use bridge_gpui_client::media::{
-        CaptureAction, CaptureChoice, CaptureChoices, CaptureStatus, CaptureTarget,
+        CaptureAction, CaptureChoice, CaptureChoices, CaptureStatus, CaptureTarget, Running, Share,
     };
     use bridge_voice::video::VideoKind;
 
     let mut state = ready();
-    let target = CaptureTarget::DesktopPortal;
+    let named = Share {
+        name: "camera".into(),
+        ..CaptureTarget::AnyCamera.into()
+    };
+    let target = CaptureTarget::AnyCamera;
     assert!(state.start_capture(target.clone()).is_empty());
     let old = voice_attempt(state.join_voice("v1"));
     assert!(state.start_capture(target.clone()).is_empty());
@@ -148,35 +191,76 @@ fn only_the_connected_attempt_can_start_or_report_capture() {
         "only a displayed choice is eligible"
     );
     state.apply(NetEvent::CaptureTargets(CaptureChoices {
-        choices: vec![CaptureChoice {
-            target: target.clone(),
-            name: "desktop portal".into(),
-        }],
+        choices: vec![CaptureChoice::new(target.clone(), "camera", None)],
         errors: vec![],
     }));
     assert_eq!(
         state.start_capture(target.clone()),
         vec![Command::Capture {
             attempt: old,
-            action: CaptureAction::Start(target.clone())
+            action: CaptureAction::Start(named.clone())
         },]
     );
     state.apply(NetEvent::CaptureStatus {
         attempt: old,
         status: CaptureStatus {
-            camera: false,
-            screen: true,
+            codec: Default::default(),
+            running: vec![],
+            most_kbps: None,
+            camera: true,
+            screen: false,
         },
     });
-    assert!(
-        state.start_capture(target.clone()).is_empty(),
-        "the existing share stays active"
-    );
     assert_eq!(
-        state.stop_capture(VideoKind::Screen),
+        state.start_capture(target.clone()).len(),
+        1,
+        "another one takes its place; the driver ends the old one when the new one is there"
+    );
+    // It rests and goes on as it was, without being chosen again.
+    let mut rests = |paused| {
+        let running = Running {
+            share: named.clone(),
+            paused,
+            real: None,
+        };
+        state.apply(NetEvent::CaptureStatus {
+            attempt: old,
+            status: CaptureStatus {
+                codec: Default::default(),
+                camera: true,
+                screen: false,
+                running: vec![running],
+                most_kbps: None,
+            },
+        });
+        let (pause, resume) = (
+            state.pause_capture(VideoKind::Camera),
+            state.resume_capture(VideoKind::Camera),
+        );
+        let (one, none) = if paused {
+            (resume, pause)
+        } else {
+            (pause, resume)
+        };
+        assert!(none.is_empty(), "paused: {paused}");
+        one
+    };
+    let command = |action| {
         vec![Command::Capture {
             attempt: old,
-            action: CaptureAction::Stop(VideoKind::Screen)
+            action,
+        }]
+    };
+    assert_eq!(
+        rests(false),
+        command(CaptureAction::Pause(VideoKind::Camera))
+    );
+    assert_eq!(rests(true), command(CaptureAction::Start(named.clone())));
+    assert_eq!(
+        state.stop_capture(VideoKind::Camera),
+        vec![Command::Capture {
+            attempt: old,
+            action: CaptureAction::Stop(VideoKind::Camera)
         },]
     );
 
@@ -186,8 +270,11 @@ fn only_the_connected_attempt_can_start_or_report_capture() {
     state.apply(NetEvent::CaptureStatus {
         attempt: old,
         status: CaptureStatus {
-            camera: false,
-            screen: true,
+            codec: Default::default(),
+            running: vec![],
+            most_kbps: None,
+            camera: true,
+            screen: false,
         },
     });
     state.apply(NetEvent::CaptureError {
@@ -207,6 +294,7 @@ fn voice_status(attempt: u64, channel_id: &str, phase: VoicePhase) -> NetEvent {
             sent_frames: 70,
             peers: 1,
             received_rtp: 64,
+            lost_rtp: 0,
         },
     }
 }
@@ -475,6 +563,81 @@ fn history_pages_prepend_and_paging_is_single_flight() {
 }
 
 #[test]
+fn an_answer_names_its_message_and_shows_nothing_of_one_that_is_gone() {
+    use bridge_net::MessagingEvent;
+    let quoted = |s: &AppState, id: &str| {
+        let quote = s.row_meta(id).and_then(|m| m.quote.clone()).unwrap();
+        (quote.name, quote.words, quote.gone)
+    };
+    let live = |s: &mut AppState, event| {
+        s.apply(NetEvent::Messaging(
+            bridge_gpui_client::messaging::Event::Live(event),
+        ))
+    };
+    let mut s = ready();
+    s.apply(NetEvent::History {
+        channel_id: "c1".into(),
+        page: page(
+            vec![msg("m1", "c1", 10.0, "geheim  und\nlang")],
+            false,
+            None,
+        ),
+        older: false,
+    });
+    assert!(!s.begin_answer("unknown"));
+    assert!(s.begin_answer("m1"));
+    // It waits in its own channel, and does not go with a message of another one.
+    s.select_channel("c2");
+    assert!(s.answering().is_none() && !s.cancel_answer());
+    let elsewhere = s.submit("woanders", 50.0);
+    assert!(matches!(
+        &elsewhere[0],
+        Command::Send { reply_to: None, .. }
+    ));
+    s.select_channel("c1");
+    assert_eq!(s.answering().unwrap().words, "geheim und lang");
+
+    let first = s.submit("Antwort", 100.0).remove(0);
+    let Command::Send {
+        ack_id, reply_to, ..
+    } = first
+    else {
+        panic!()
+    };
+    assert_eq!(reply_to.as_deref(), Some("m1"));
+    assert!(
+        s.answering().is_none(),
+        "one message answers it, not every one after"
+    );
+    let local = format!("local:{ack_id}");
+    let shown = ("Ayşe".to_string(), "geheim und lang".to_string(), false);
+    assert_eq!(quoted(&s, &local), shown, "shown at once");
+    // A second attempt still answers it.
+    s.apply(NetEvent::SendFailed {
+        ack_id: ack_id.clone(),
+        error: "offline".into(),
+    });
+    let again = s.retry(&ack_id);
+    assert!(matches!(&again[0], Command::Send { reply_to: Some(id), .. } if id == "m1"));
+    s.apply(NetEvent::SendAcked {
+        ack_id,
+        message_id: "m2".into(),
+    });
+    assert!(s.row_meta(&local).is_none(), "nothing is left of the echo");
+    assert_eq!(quoted(&s, "m2"), shown);
+
+    live(
+        &mut s,
+        MessagingEvent::Edited(msg("m1", "c1", 10.0, "harmlos")),
+    );
+    assert_eq!(quoted(&s, "m2").1, "harmlos");
+    assert!(s.begin_answer("m1"));
+    live(&mut s, MessagingEvent::Deleted { id: "m1".into() });
+    assert_eq!(quoted(&s, "m2"), ("Ayşe".into(), String::new(), true));
+    assert!(s.answering().is_none(), "there is nothing left to answer");
+}
+
+#[test]
 fn optimistic_send_ack_and_broadcast_do_not_duplicate() {
     let mut s = ready();
     s.apply(NetEvent::History {
@@ -488,6 +651,7 @@ fn optimistic_send_ack_and_broadcast_do_not_duplicate() {
         content,
         channel_id,
         server_id,
+        reply_to: None,
     } = &cmds[0]
     else {
         panic!()
@@ -709,6 +873,7 @@ fn audio_levels_apply_only_while_connected_and_reset_on_leave() {
             sent_frames: 1,
             peers: 0,
             received_rtp: 0,
+            lost_rtp: 0,
         },
     });
     s.apply(NetEvent::AudioLevels(levels));
@@ -719,6 +884,60 @@ fn audio_levels_apply_only_while_connected_and_reset_on_leave() {
 
 fn own_msg(id: &str, cid: &str, at: f64) -> Message {
     serde_json::from_value(json!({"_id": id, "channelId": cid, "userId": "u1", "displayName": "Ben", "content": "ben", "createdAt": at})).unwrap()
+}
+
+#[test]
+fn voice_that_was_lost_comes_back_and_does_not_begin() {
+    let mut s = ready();
+    let attempt = voice_attempt(s.join_voice("v1"));
+    assert!(!s.voice_returns(), "joining for the first time");
+    s.apply(voice_status(attempt, "v1", VoicePhase::Connected));
+    assert!(!s.voice_returns());
+    s.apply(NetEvent::Connection(ConnState::Reconnecting));
+    assert!(s.voice_returns());
+    s.apply(NetEvent::Connection(ConnState::Online));
+    s.apply(voice_status(attempt, "v1", VoicePhase::Joining));
+    assert!(s.voice_returns());
+    s.apply(voice_status(attempt, "v1", VoicePhase::Connected));
+    assert!(!s.voice_returns());
+    s.leave_voice();
+    s.join_voice("v1");
+    assert!(!s.voice_returns(), "another time is a beginning again");
+}
+
+#[test]
+fn who_is_in_the_voice_channel_is_known_only_inside() {
+    let mut s = ready();
+    let one = |speaking| VoicePerson {
+        id: "u2".into(),
+        name: "Ada".into(),
+        color: None,
+        muted: false,
+        deafened: false,
+        speaking,
+        shares: false,
+        camera: false,
+    };
+    let said = |attempt, speaking| NetEvent::VoicePeople {
+        attempt,
+        people: vec![one(speaking)],
+    };
+    let attempt = voice_attempt(s.join_voice("v1"));
+    s.apply(said(attempt, false));
+    assert!(s.people_in("v1").is_empty(), "not connected yet");
+    s.apply(voice_status(attempt, "v1", VoicePhase::Connected));
+    s.apply(said(attempt, true));
+    s.apply(said(attempt + 1, false));
+    assert_eq!(s.people_in("v1"), [one(true)]);
+    assert!(s.people_in("v2").is_empty());
+    s.apply(NetEvent::Connection(ConnState::Reconnecting));
+    assert!(s.people_in("v1").is_empty());
+    s.apply(NetEvent::Connection(ConnState::Online));
+    s.apply(voice_status(attempt, "v1", VoicePhase::Connected));
+    assert!(s.people_in("v1").is_empty(), "nobody from before");
+    s.apply(said(attempt, false));
+    s.leave_voice();
+    assert!(s.people_in("v1").is_empty());
 }
 
 #[test]
@@ -1071,6 +1290,13 @@ fn room_access_events_allow_only_known_shapes() {
             server_id: "s1".into()
         }),
     );
+    let of_s1 = |event| AccessChange::from_realtime(event, &json!({"serverId": "s1"}));
+    let server_id = "s1".to_string();
+    assert_eq!(
+        of_s1("permissions:updated"),
+        Some(AccessChange::PermissionsChanged { server_id })
+    );
+    assert_eq!(of_s1("server:changed"), Some(AccessChange::ServerChanged));
     assert!(
         AccessChange::from_realtime("channel:access-revoked", &json!({"serverId": "s1"})).is_none()
     );
@@ -1143,7 +1369,10 @@ fn deep_link_channel_probes_other_servers_and_opens_the_match() {
     let cmds = s.apply(NetEvent::DeepLinkChannels {
         generation,
         server_id: "s2".into(),
-        result: Ok(vec![channel("c7", "s2", "text", 0.0)]),
+        result: Ok(ChannelList::new(
+            vec![channel("c7", "s2", "text", 0.0)],
+            vec![],
+        )),
     });
     assert_eq!(s.selected_server.as_deref(), Some("s2"));
     assert_eq!(s.selected_channel.as_deref(), Some("c7"));
@@ -1181,7 +1410,10 @@ fn deep_link_channel_to_the_open_one_is_a_no_op_and_unavailable_ones_warn() {
     let cmds = s.apply(NetEvent::DeepLinkChannels {
         generation,
         server_id: "s2".into(),
-        result: Ok(vec![channel("other", "s2", "text", 0.0)]),
+        result: Ok(ChannelList::new(
+            vec![channel("other", "s2", "text", 0.0)],
+            vec![],
+        )),
     });
     assert!(
         cmds.is_empty(),
@@ -1301,7 +1533,7 @@ fn deep_link_channel_discovery_has_one_budget_and_completes_after_listing_errors
         cmds = s.apply(NetEvent::DeepLinkChannels {
             generation,
             server_id,
-            result,
+            result: result.map(|channels| ChannelList::new(channels, vec![])),
         });
     }
     assert!(
@@ -1326,7 +1558,10 @@ fn deep_link_discards_old_and_mismatched_channel_results_and_avoids_a_detour() {
         s.apply(NetEvent::DeepLinkChannels {
             generation: old,
             server_id: "s2".into(),
-            result: Ok(vec![channel("next", "s2", "text", 0.0)]),
+            result: Ok(ChannelList::new(
+                vec![channel("next", "s2", "text", 0.0)],
+                vec![]
+            )),
         })
         .is_empty()
     );
@@ -1334,7 +1569,7 @@ fn deep_link_discards_old_and_mismatched_channel_results_and_avoids_a_detour() {
         s.apply(NetEvent::DeepLinkChannels {
             generation,
             server_id: "unrequested".into(),
-            result: Ok(vec![]),
+            result: Ok(ChannelList::default()),
         })
         .is_empty()
     );
@@ -1344,10 +1579,13 @@ fn deep_link_discards_old_and_mismatched_channel_results_and_avoids_a_detour() {
     let cmds = s.apply(NetEvent::DeepLinkChannels {
         generation,
         server_id: "s2".into(),
-        result: Ok(vec![
-            channel("default", "s2", "text", 0.0),
-            channel("next", "s2", "text", 1.0),
-        ]),
+        result: Ok(ChannelList::new(
+            vec![
+                channel("default", "s2", "text", 0.0),
+                channel("next", "s2", "text", 1.0),
+            ],
+            vec![],
+        )),
     });
     assert_eq!(
         cmds,
@@ -2813,6 +3051,8 @@ fn watch_stale_snapshot_never_rewinds_revision() {
             revision: 3,
             participants: vec!["u1".into()],
             host_user_id: Some("u1".into()),
+            names: vec![],
+            queue: vec![],
         },
     ));
     let panel = s.watch.as_ref().unwrap();
@@ -2832,6 +3072,8 @@ fn watch_stale_snapshot_never_rewinds_revision() {
             revision: 6,
             participants: vec!["u1".into()],
             host_user_id: Some("u1".into()),
+            names: vec![],
+            queue: vec![],
         },
     ));
     let panel = s.watch.as_ref().unwrap();
@@ -2922,6 +3164,8 @@ fn draw_and_watch_reconnect_recovery_via_listing_and_rejoin() {
             revision: 0,
             participants: vec!["u1".into()],
             host_user_id: Some("u1".into()),
+            names: vec![],
+            queue: vec![],
         },
     ));
     assert!(
@@ -3468,6 +3712,8 @@ fn joined_watch(host: &str) -> (AppState, u64) {
             revision: 3,
             participants: vec![host.into()],
             host_user_id: Some(host.into()),
+            names: vec![],
+            queue: vec![],
         },
     ));
     assert!(s.watch.is_some());
@@ -3525,6 +3771,7 @@ fn watch_revision_guard_and_position_extrapolation() {
         WatchEvent::Load {
             video_id: "abcdefghijk".into(),
             revision: 5,
+            queue: None,
         },
     ));
     s.apply(watch_ev(
@@ -3533,6 +3780,7 @@ fn watch_revision_guard_and_position_extrapolation() {
         WatchEvent::Load {
             video_id: "dQw4w9WgXcQ".into(),
             revision: 5,
+            queue: None,
         },
     ));
     let panel = s.watch.as_ref().unwrap();
@@ -3634,6 +3882,8 @@ fn watch_start_autojoins_and_foreign_session_is_ignored() {
             revision: 0,
             participants: vec![],
             host_user_id: None,
+            names: vec![],
+            queue: vec![],
         },
     ));
     assert_eq!(s.watch.as_ref().unwrap().session_id, "sess-w2");
@@ -3740,7 +3990,9 @@ fn an_expired_two_factor_challenge_goes_back_to_the_password() {
     s.apply(NetEvent::LoginFailed(
         "two-factor challenge expired; sign in again".into(),
     ));
-    assert!(matches!(&s.sign_in, SignIn::Credentials { error: Some(e) } if e.contains("expired")));
+    assert!(
+        matches!(&s.sign_in, SignIn::Credentials { error: Some(e) } if e.to_string().contains("expired"))
+    );
 }
 
 #[test]
@@ -3770,11 +4022,154 @@ fn a_failed_sign_in_stays_explained_when_the_form_is_asked_for_again() {
     assert!(s.submit_sign_in("ben", "yanlış").is_some());
     s.apply(NetEvent::LoginFailed("wrong password".into()));
     s.apply(NetEvent::SignInNeeded);
-    let error = Some("wrong password".to_string());
+    let error = Some("wrong password".into());
     assert_eq!(s.sign_in, SignIn::Credentials { error });
     // The next attempt starts clean.
     assert!(s.submit_sign_in("ben", "doğru").is_some());
     assert_eq!(s.sign_in, SignIn::Pending);
     s.apply(NetEvent::SignInNeeded);
     assert_eq!(s.sign_in, SignIn::Credentials { error: None });
+}
+
+fn queued(id: &str, video: &str, by: &str) -> bridge_gpui_client::state::WatchQueued {
+    bridge_gpui_client::state::WatchQueued {
+        id: id.into(),
+        video_id: video.into(),
+        added_by: by.into(),
+        added_by_name: format!("Name {by}"),
+    }
+}
+
+#[test]
+fn watch_queue_is_open_to_everyone_watching_and_ordered_by_the_host() {
+    // u1 is this device's person; u2 hosts.
+    let (mut s, attempt) = joined_watch("u2");
+    assert_eq!(s.watch_queue_add("short"), vec![], "not a video id");
+    assert_eq!(
+        s.watch_queue_add("dQw4w9WgXcQ"),
+        vec![Command::WatchQueueAdd {
+            channel_id: "v1".into(),
+            video_id: "dQw4w9WgXcQ".into()
+        }],
+        "anyone watching may queue"
+    );
+    s.apply(watch_ev(
+        attempt,
+        None,
+        WatchEvent::Queue {
+            queue: vec![
+                queued("a", "aaaaaaaaaaa", "u2"),
+                queued("b", "bbbbbbbbbbb", "u1"),
+            ],
+            revision: 4,
+        },
+    ));
+    assert_eq!(s.watch.as_ref().unwrap().queue.len(), 2);
+    // A late queue that is older is dropped.
+    s.apply(watch_ev(
+        attempt,
+        None,
+        WatchEvent::Queue {
+            queue: vec![],
+            revision: 4,
+        },
+    ));
+    assert_eq!(s.watch.as_ref().unwrap().queue.len(), 2);
+
+    assert_eq!(
+        s.watch_queue_remove("a"),
+        vec![],
+        "not mine and not the host"
+    );
+    assert_eq!(
+        s.watch_queue_remove("b"),
+        vec![Command::WatchQueueRemove {
+            channel_id: "v1".into(),
+            item_id: "b".into()
+        }]
+    );
+    assert_eq!(s.watch_queue_remove("gone"), vec![]);
+    assert_eq!(s.watch_queue_up("b"), vec![], "only the host moves");
+    assert_eq!(s.watch_next(), vec![], "only the host loads the next one");
+    assert_eq!(s.watch_handover("u2"), vec![], "only the host hands over");
+
+    s.apply(watch_ev(
+        attempt,
+        None,
+        WatchEvent::HostChanged {
+            new_host_user_id: Some("u1".into()),
+        },
+    ));
+    assert_eq!(s.watch_queue_remove("a").len(), 1, "the host removes any");
+    assert_eq!(s.watch_queue_up("a"), vec![], "already first");
+    assert_eq!(
+        s.watch_queue_up("b"),
+        vec![Command::WatchQueueMove {
+            channel_id: "v1".into(),
+            item_id: "b".into(),
+            to_index: 0
+        }]
+    );
+    assert_eq!(
+        s.watch_next(),
+        vec![Command::WatchNext {
+            channel_id: "v1".into()
+        }]
+    );
+
+    // Loading from the queue leaves the rest.
+    s.apply(watch_ev(
+        attempt,
+        None,
+        WatchEvent::Load {
+            video_id: "aaaaaaaaaaa".into(),
+            revision: 5,
+            queue: Some(vec![queued("b", "bbbbbbbbbbb", "u1")]),
+        },
+    ));
+    let panel = s.watch.as_ref().unwrap();
+    assert_eq!(panel.video_id.as_deref(), Some("aaaaaaaaaaa"));
+    assert_eq!(panel.queue, vec![queued("b", "bbbbbbbbbbb", "u1")]);
+    s.apply(watch_ev(
+        attempt,
+        None,
+        WatchEvent::Queue {
+            queue: vec![],
+            revision: 6,
+        },
+    ));
+    assert_eq!(s.watch_next(), vec![], "nothing queued");
+}
+
+#[test]
+fn watch_control_is_handed_only_to_someone_watching_with_their_name() {
+    let (mut s, attempt) = joined_watch("u1");
+    assert_eq!(s.watch_handover("u3"), vec![], "not watching");
+    s.apply(watch_ev(
+        attempt,
+        None,
+        WatchEvent::ParticipantJoined {
+            user_id: "u3".into(),
+            display_name: Some("Ada".into()),
+        },
+    ));
+    assert_eq!(s.watch.as_ref().unwrap().name_of("u3"), "Ada");
+    assert_eq!(s.watch.as_ref().unwrap().name_of("u9"), "u9");
+    assert_eq!(s.watch_handover("u1"), vec![], "already mine");
+    assert_eq!(
+        s.watch_handover("u3"),
+        vec![Command::WatchHandover {
+            channel_id: "v1".into(),
+            to_user_id: "u3".into()
+        }]
+    );
+    s.apply(watch_ev(
+        attempt,
+        None,
+        WatchEvent::HostChanged {
+            new_host_user_id: Some("u3".into()),
+        },
+    ));
+    assert_eq!(s.watch_load("dQw4w9WgXcQ"), vec![], "control went to Ada");
+    assert_eq!(s.watch_handover("u1"), vec![]);
 }

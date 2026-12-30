@@ -3,6 +3,7 @@
 // state remains with each canonical Svelte owner.
 
 import { BridgeRegistry } from './core/bridge-registry.ts';
+import { fitDialog } from './core/dialog-room.ts';
 
 const BREAKPOINT_NARROW = 600;
 const BREAKPOINT_TABLET = 768;
@@ -20,7 +21,16 @@ function updateVisualViewport(): void {
   document.documentElement.style.setProperty('--bridge-visual-viewport-height', `${height}px`);
   document.documentElement.style.setProperty('--bridge-keyboard-inset', `${keyboardInset}px`);
   document.documentElement.classList.toggle('bridge-keyboard-open', isNarrow() && keyboardInset >= 120);
+  fitDialog();
 }
+
+/** What was used last. Tips belong to the mouse and to the keyboard, not to a finger. */
+document.addEventListener('pointerdown', (event) => {
+  document.documentElement.dataset.lastInput = event.pointerType === 'mouse' ? 'mouse' : 'touch';
+}, { capture: true, passive: true });
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Tab' || event.key.startsWith('Arrow')) document.documentElement.dataset.lastInput = 'keys';
+}, true);
 
 function isNarrow(): boolean { return window.innerWidth <= BREAKPOINT_NARROW; }
 function isTablet(): boolean { return window.innerWidth <= BREAKPOINT_TABLET; }
@@ -218,6 +228,9 @@ window.addEventListener('resize', () => { onResize(); updateVisualViewport(); },
 window.visualViewport?.addEventListener('resize', updateVisualViewport, { passive: true });
 window.visualViewport?.addEventListener('scroll', updateVisualViewport, { passive: true });
 updateVisualViewport();
+updateMobileNav(isNarrow() ? 'chat' : null);
+// A dialog that opens while the keyboard is there: it takes the focus.
+document.addEventListener('focusin', () => { if (document.documentElement.style.getPropertyValue('--bridge-keyboard-inset') !== '0px') fitDialog(); });
 document.addEventListener('bridge:channel-selected', (event) => {
   // `boot` marks the automatic restoration of the last channel at app start. It
   // is not a navigation choice, so it must not undo a drawer the user opened

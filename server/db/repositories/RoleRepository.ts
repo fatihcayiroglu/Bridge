@@ -52,6 +52,7 @@ class RoleRepository {
       const removed = await db.roles.remove({ _id: id, serverId });
       if (!removed?.deleted) return false;
       await db.channelPermissions.remove({ roleId: id });
+      await db.reactionRoles.remove({ roleId: id });
       const members = await db.members.find({ serverId }) as Array<{ userId: string; roles?: unknown }>;
       for (const member of members) {
         if (Array.isArray(member.roles) && member.roles.includes(id)) {
@@ -70,6 +71,7 @@ class RoleRepository {
         return false;
       }
       await client.query('DELETE FROM channel_permissions WHERE "roleId"=$1', [id]);
+      await client.query('DELETE FROM reaction_roles WHERE "roleId"=$1 AND "serverId"=$2', [id, serverId]);
       await client.query(
         `UPDATE members SET roles = roles - $1::text WHERE "serverId"=$2 AND roles ? $1::text`, [id, serverId]);
       await client.query('COMMIT');

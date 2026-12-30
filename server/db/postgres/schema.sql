@@ -57,7 +57,9 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
   used       SMALLINT NOT NULL DEFAULT 0,
   "usedAt"   BIGINT,
   family     TEXT,
-  "tokenVersion" INTEGER NOT NULL
+  "tokenVersion" INTEGER NOT NULL,
+  client     TEXT,
+  "startedAt" BIGINT
 );
 CREATE INDEX IF NOT EXISTS idx_rt_userId   ON refresh_tokens("userId");
 CREATE INDEX IF NOT EXISTS idx_rt_expires  ON refresh_tokens("expiresAt");
@@ -346,6 +348,18 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 CREATE INDEX IF NOT EXISTS idx_audit_server  ON audit_logs("serverId");
 CREATE INDEX IF NOT EXISTS idx_audit_ts      ON audit_logs("serverId", "createdAt" DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_channel ON audit_logs("serverId", "channelId", "createdAt" DESC);
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS seq BIGINT;
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS seal TEXT;
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS "sealKey" TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_audit_logs_seq ON audit_logs("serverId", seq) WHERE seq IS NOT NULL;
+CREATE TABLE IF NOT EXISTS audit_log_cuts (
+  "serverId" TEXT PRIMARY KEY,
+  seq BIGINT NOT NULL,
+  seal TEXT NOT NULL,
+  "cutSeal" TEXT NOT NULL,
+  "cutKey" TEXT NOT NULL,
+  "cutAt" BIGINT NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS voice_messages (
   _id         TEXT PRIMARY KEY,

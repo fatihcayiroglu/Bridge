@@ -18,14 +18,15 @@ use bridge_game_core::{
     games::View,
     kart::{TRACK, track_distance},
     kit::Vec2,
-    lastone::tile_at,
+    lastone::{self, tile_at},
     parkour::{COURSE, platform_offset},
     protocol::Target,
     world::PORTALS,
 };
 use bridge_gpui_client::{
     i18n::Locale,
-    state::ConnState,
+    social::{CupChange, opponent},
+    state::{ConnState, Panel},
     world::{
         WorldCommand,
         game::{GameUi, Phase, Press},
@@ -35,7 +36,7 @@ use bridge_gpui_client::{
 mod cable;
 mod world_lab;
 use cable::Cable;
-use world_lab::{Client, Lab, direct, towards, voice_room};
+use world_lab::{Client, Lab, direct, voice_room};
 
 /// What a player does now: the direction held, and at most one press.
 type Move = (Vec2, Option<Press>);
@@ -43,6 +44,11 @@ const REST: Move = (Vec2 { x: 0.0, z: 0.0 }, None);
 
 fn game(c: &Client) -> Option<&GameUi> {
     c.state.world.as_ref()?.game.as_ref()
+}
+
+fn results(c: &Client) -> Option<&bridge_net::GameResults> {
+    let open = c.state.world.as_ref()?.results.as_ref()?;
+    open.shown.as_ref()
 }
 
 fn view(c: &Client) -> Option<&View> {
@@ -64,12 +70,12 @@ fn go(from: Vec2, to: Vec2) -> Vec2 {
 }
 
 /// The first of `players` sit at `id`, start and play as `player` says until `done`; what they saw is left to look at.
-fn play(
-    lab: &mut Lab<3>,
+fn play<const N: usize>(
+    lab: &mut Lab<N>,
     id: &'static str,
     players: usize,
     secs: u64,
-    mut player: impl FnMut(usize, &mut GameUi) -> Move,
+    player: impl FnMut(usize, &mut GameUi) -> Move,
     done: impl Fn(&[Client]) -> bool,
 ) {
     let portal = PORTALS.iter().find(|p| p.game == id).unwrap();
@@ -78,17 +84,16 @@ fn play(
         let world = c.state.world.as_ref();
         world.and_then(|w| w.portal()).map(|info| info.id) == Some(id)
     };
+    // Chosen on the map; nobody holds a key.
+    for client in &mut lab.clients[..players] {
+        client.walking = at(0.0, 0.0);
+        client.state.world.as_mut().unwrap().walk_to(door);
+    }
     let deadline = Instant::now() + Duration::from_secs(60);
     while !lab.clients[..players].iter().all(there) {
         let places = lab.clients.each_ref().map(Client::place);
         assert!(Instant::now() < deadline, "on the way to {id}: {places:?}");
-        for (client, place) in lab.clients[..players].iter_mut().zip(places) {
-            client.walking = towards(place.unwrap(), door);
-        }
         lab.step();
-    }
-    for client in &mut lab.clients {
-        client.walking = at(0.0, 0.0);
     }
     for client in &lab.clients[..players] {
         client.act(WorldCommand::Portal(id));
@@ -97,6 +102,18 @@ fn play(
     lab.wait(&format!("{id}: all sit at one match"), |c| {
         c[..players].iter().all(seated)
     });
+    round(lab, id, players, secs, player, done);
+}
+
+/// The host starts, and those who sit there play.
+fn round<const N: usize>(
+    lab: &mut Lab<N>,
+    id: &'static str,
+    players: usize,
+    secs: u64,
+    mut player: impl FnMut(usize, &mut GameUi) -> Move,
+    done: impl Fn(&[Client]) -> bool,
+) {
     let hosts = |c: &Client| game(c).is_some_and(GameUi::can_start);
     let host = lab.clients.iter().position(hosts).expect("a host");
     lab.clients[host].act(WorldCommand::GameStart);
@@ -111,7 +128,7 @@ fn play(
             "{id} is not over: {:?}",
             lab.clients[..players]
                 .iter()
-                .map(|c| game(c).map(|g| g.hud(Locale::En)))
+                .map(|c| (&c.state.conn, game(c).map(|g| g.hud(Locale::En))))
                 .collect::<Vec<_>>()
         );
         for (i, client) in lab.clients[..players].iter_mut().enumerate() {
@@ -135,7 +152,7 @@ fn finished(clients: &[Client]) -> bool {
         .all(|c| game(c).is_some_and(|g| g.state.phase == Phase::Finished))
 }
 
-fn winners(lab: &Lab<3>, players: usize) -> Vec<String> {
+fn winners<const N: usize>(lab: &Lab<N>, players: usize) -> Vec<String> {
     let of = |c: &Client| {
         let mut ids = game(c)?.state.result.clone()?.winners;
         ids.sort();
@@ -146,7 +163,7 @@ fn winners(lab: &Lab<3>, players: usize) -> Vec<String> {
     all[0].clone().expect("a result")
 }
 
-fn leave(lab: &mut Lab<3>) {
+fn leave<const N: usize>(lab: &mut Lab<N>) {
     for client in &lab.clients {
         if game(client).is_some() {
             client.act(WorldCommand::GameLeave);
@@ -175,25 +192,57 @@ impl Keys {
     }
 }
 
-fn world() -> Lab<3> {
+/// The last client walks to a running match, sees what the players see, and is seen to look on.
+fn look_on<const N: usize>(lab: &mut Lab<N>, id: &'static str) {
+    let portal = PORTALS.iter().find(|p| p.game == id).unwrap();
+    let (last, players) = (N - 1, N - 1);
+    let before = game(&lab.clients[0]).unwrap().state.players.clone();
+    let door = at(portal.x, portal.z);
+    let world = lab.clients[last].state.world.as_mut().unwrap();
+    world.walk_to(door);
+    lab.wait_for("at the portal", 60, |c| {
+        let world = c[last].state.world.as_ref();
+        world.and_then(|w| w.portal()).map(|info| info.id) == Some(id)
+    });
+    lab.clients[last].act(WorldCommand::Watch(id));
+    lab.wait("the picture is there, and the players know", |c| {
+        let seen = game(&c[last]).is_some_and(|g| g.state.watching && g.state.view.is_some());
+        let told = |c: &Client| game(c).is_some_and(|g| g.state.watchers == 1);
+        seen && c[..players].iter().all(told)
+    });
+    lab.wait("the same scene as for a player", |c| {
+        let scene = |c: &Client| game(c).map(|g| g.state.view.as_ref().unwrap().scene().prims);
+        scene(&c[last]) == scene(&c[0])
+    });
+    let seated = |c: &Client| game(c).unwrap().state.players.clone();
+    assert_eq!(seated(&lab.clients[0]), before, "no seat was taken");
+    // Another try to act in the round is refused by the server.
+    lab.clients[last].act(WorldCommand::GameStart);
+    lab.wait("whoever watches does not start anything", |c| {
+        game(&c[last]).is_none()
+    });
+    println!("GAME_PASS looking on at {id}");
+}
+
+fn world<const N: usize>() -> Lab<N> {
     let mut lab = voice_room(direct);
     enter(&mut lab);
     lab
 }
 
-fn enter(lab: &mut Lab<3>) {
+fn enter<const N: usize>(lab: &mut Lab<N>) {
     for (client, seed) in lab.clients.iter_mut().zip(1..) {
         client.state.world_look = Appearance::random(seed);
         let enter = client.state.enter_world();
         client.send(enter);
     }
-    lab.wait("all three are in the world", |c| {
-        let all = |c: &Client| c.other().is_some() && c.state.world.as_ref().unwrap().count() == 3;
+    lab.wait("all are in the world", |c| {
+        let all = |c: &Client| c.other().is_some() && c.state.world.as_ref().unwrap().count() == N;
         c.iter().all(all)
     });
 }
 
-fn close(lab: Lab<3>) {
+fn close<const N: usize>(lab: Lab<N>) {
     for client in lab.clients {
         client.runtime.shutdown().expect("clean shutdown");
     }
@@ -271,7 +320,7 @@ fn run_the_course(ui: &GameUi, last: &mut usize) -> Move {
 
 #[test]
 fn karts_and_parkour() {
-    let mut lab = world();
+    let mut lab = world::<3>();
     play(
         &mut lab,
         "mini-kart-racing",
@@ -315,9 +364,35 @@ fn karts_and_parkour() {
     close(lab);
 }
 
+/// Where the floor is still whole and nobody else is; over a hole with a jump.
+fn over_whole_tiles(v: &lastone::View) -> Move {
+    let me = v.players.iter().find(|p| p.id == v.viewer).unwrap();
+    let (here, side) = (at(me.x, me.z), lastone::side_of(&v.tiles));
+    let ahead = |d: Vec2, far: f64| at(here.x + d.x * far, here.z + d.z * far);
+    let whole = |d: Vec2, far: f64| tile_at(ahead(d, far), side).is_some_and(|t| v.tiles[t] == 0.0);
+    let others = v.players.iter().filter(|p| p.id != v.viewer && !p.out);
+    let others: Vec<_> = others.map(|p| at(p.x, p.z)).collect();
+    let score = |d: Vec2| {
+        let to = ahead(d, 2.0);
+        let near = others.iter().map(|o| (*o - to).len()).fold(4.0, f64::min);
+        let floor = [(1.0, 4.0), (1.8, 6.0), (3.4, 3.0), (5.0, 1.0)];
+        let floor = floor
+            .iter()
+            .map(|(far, worth)| if whole(d, *far) { *worth } else { 0.0 });
+        floor.sum::<f64>() + near
+    };
+    let ways = (0..16).map(|k| {
+        let a = f64::from(k) * TAU / 16.0;
+        at(a.cos(), a.sin())
+    });
+    let best = ways.max_by(|a, b| score(*a).total_cmp(&score(*b))).unwrap();
+    let hole = !whole(best, 1.0) && !whole(best, 1.8);
+    (best, hole.then_some(Press::Main))
+}
+
 #[test]
 fn hiding_escaping_and_standing() {
-    let mut lab = world();
+    let mut lab = world::<3>();
 
     // One hider walks out of sight; the other one waits to be found.
     let mut out_of_sight = false;
@@ -376,28 +451,46 @@ fn hiding_escaping_and_standing() {
             let Some(View::LastOne(v)) = &ui.state.view else {
                 return REST;
             };
-            let me = v.players.iter().find(|p| p.id == v.viewer).unwrap();
             if i > 0 {
                 return REST;
             }
-            let here = at(me.x, me.z);
-            let whole = |d: &Vec2| {
-                let near = tile_at(at(here.x + d.x * 1.6, here.z + d.z * 1.6));
-                near.is_some_and(|t| v.tiles[t] == 0.0)
-            };
-            let ways = (0..16).map(|k| {
-                let a = f64::from(k) * TAU / 16.0;
-                at(a.cos(), a.sin())
-            });
-            // The most open way: towards the middle when there is a choice.
-            let far = |d: &Vec2| (here.x + d.x * 3.0).hypot(here.z + d.z * 3.0);
-            let best = ways.filter(whole).min_by(|a, b| far(a).total_cmp(&far(b)));
-            (best.unwrap_or(at(1.0, 0.0)), None)
+            over_whole_tiles(v)
         },
         finished,
     );
     let me = game(&lab.clients[0]).unwrap().state.you.clone();
-    assert_eq!(winners(&lab, 3), [me], "the one who kept moving");
+    assert_eq!(
+        winners(&lab, 3),
+        std::slice::from_ref(&me),
+        "the one who kept moving"
+    );
+
+    // The server kept all three rounds, and everybody reads the same of them.
+    for client in &mut lab.clients {
+        let ask = client.state.toggle_game_results();
+        client.send(ask);
+    }
+    lab.wait("the results are read", |c| {
+        c.iter().all(|c| results(c).is_some())
+    });
+    for client in &lab.clients {
+        let read = results(client).unwrap();
+        let first = read.standings.iter().find(|s| s.user_id == me).unwrap();
+        assert!(first.won >= 1, "{:?}", read.standings);
+        assert!(
+            read.standings.iter().all(|s| s.played == 3),
+            "{:?}",
+            read.standings
+        );
+        let played: Vec<_> = read.games.iter().map(|g| g.game.as_str()).collect();
+        assert_eq!(
+            played,
+            ["escape-room", "hide-and-seek", "last-one-standing"]
+        );
+        let reached = |id| read.achievements.iter().any(|a| a.id == id && a.reached);
+        assert!(reached("first_round") && !reached("all_games"));
+    }
+    println!("GAME_PASS results");
     leave(&mut lab);
     close(lab);
 }
@@ -521,9 +614,9 @@ fn view_reach(ui: &GameUi) -> Option<Target> {
 
 #[test]
 fn balls_and_blocks() {
-    let mut lab = world();
+    let mut lab = world::<3>();
 
-    // Two play at pool, the third one stays in the world.
+    // Two play at pool, the third one looks on.
     let mut shots = 0;
     play(
         &mut lab,
@@ -560,6 +653,7 @@ fn balls_and_blocks() {
             still(&c[0]).is_some() && still(&c[0]) == still(&c[1])
         },
     );
+    look_on(&mut lab, "eight-ball-pool");
     leave(&mut lab);
 
     let mut keys = Keys::default();
@@ -713,6 +807,192 @@ fn a_lost_connection_comes_back_to_the_running_match() {
     lab.wait("the other one sees them play on", |c| {
         place(&c[1], &me).is_some_and(|p| p.dist(before) > 1.0)
     });
+    leave(&mut lab);
+    close(lab);
+}
+
+/// Nobody is in a voice room: the server brings the two together, and each of them agrees.
+#[test]
+fn two_who_look_for_the_same_game_meet_at_it() {
+    let mut lab = voice_room::<2>(direct);
+    for client in &mut lab.clients {
+        let leave = client.state.leave_voice();
+        client.send(leave);
+    }
+    let golf = bridge_game_core::games::lookup("mini-golf").unwrap();
+    let ask = lab.clients[0].state.seek_players(golf);
+    lab.clients[0].send(ask);
+    lab.wait("the first one is told that they wait", |c| {
+        let seeking = c[0].state.social.games.seeking.as_ref();
+        seeking.is_some_and(|(_, waiting)| *waiting == Some(0))
+    });
+    let ask = lab.clients[1].state.seek_players(golf);
+    lab.clients[1].send(ask);
+    lab.wait("both are told of the match", |c| {
+        c.iter().all(|c| {
+            let games = &c.state.social.games;
+            games.found.as_ref().is_some_and(|f| f.players.len() == 2) && games.seeking.is_none()
+        })
+    });
+    assert!(
+        lab.clients.iter().all(|c| c.state.voice.is_none()),
+        "nobody was moved"
+    );
+    for client in &mut lab.clients {
+        let go = client.state.accept_match();
+        client.send(go);
+    }
+    lab.wait_for("both sit at the game without having walked", 40, |c| {
+        c.iter()
+            .all(|c| game(c).is_some_and(|g| g.state.players.len() == 2))
+    });
+    println!("GAME_PASS matchmaking");
+    leave(&mut lab);
+    close(lab);
+}
+
+/// Reads what is open in the panel as often as the window would, and waits for it.
+fn with_panel<const N: usize>(lab: &mut Lab<N>, phase: &str, ready: impl Fn(&Client) -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !lab.clients.iter().all(&ready) {
+        let shown = |c: &Client| format!("{:?} {:?}", c.state.social.cups, c.state.inbox.notice);
+        assert!(
+            Instant::now() < deadline,
+            "timed out: {phase}: {:?}",
+            lab.clients.each_ref().map(shown)
+        );
+        for client in &mut lab.clients {
+            let due = client.state.social_due();
+            client.send(due);
+        }
+        lab.step();
+    }
+    println!("WORLD_PHASE_PASS {phase}");
+}
+
+fn cup(c: &Client) -> Option<&bridge_net::Tournament> {
+    c.state.social.cups.list.items.as_ref()?.tournaments.first()
+}
+
+#[test]
+fn a_tournament_is_decided_by_the_round_the_two_play() {
+    let mut lab = voice_room::<2>(direct);
+    for client in &mut lab.clients {
+        let leave = client.state.leave_voice();
+        client.send(leave);
+        let server = client.state.channels.keys().next().cloned().unwrap();
+        client.state.selected_server = Some(server);
+        client.state.toggle_panel(Panel::Games);
+    }
+    with_panel(&mut lab, "there are none", |c| {
+        c.state.social.cups.list.items.is_some()
+    });
+    let manages = |c: &Client| c.state.social.cups.list.items.as_ref().unwrap().manages;
+    assert_eq!(lab.clients.each_ref().map(manages), [true, false]);
+
+    lab.clients[0].state.social.cups.game = "last-one-standing";
+    let make = lab.clients[0].state.create_cup("Fixture Cup");
+    lab.clients[0].send(make);
+    with_panel(&mut lab, "both see the new one", |c| cup(c).is_some());
+    let id = cup(&lab.clients[0]).unwrap().id.clone();
+    for client in &mut lab.clients {
+        let join = client.state.change_cup(Some(CupChange::Join(id.clone())));
+        assert!(!join.is_empty(), "nothing else is on its way");
+        client.send(join);
+    }
+    with_panel(&mut lab, "both take part", |c| {
+        cup(c).unwrap().players.len() == 2 && !c.state.social.cups.changing()
+    });
+    let start = (lab.clients[0].state).change_cup(Some(CupChange::Start(id)));
+    lab.clients[0].send(start);
+    let me = |c: &Client| c.state.me.as_ref().unwrap().id.clone();
+    let rival = |c: &Client| opponent(cup(c)?, &me(c)).map(str::to_string);
+    with_panel(&mut lab, "each is told whom to play", |c| {
+        rival(c).is_some()
+    });
+    let other = rival(&lab.clients[0]).unwrap();
+    assert_eq!(other, me(&lab.clients[1]));
+
+    let server = lab.clients[0].state.selected_server.clone().unwrap();
+    let ask = (lab.clients[0].state).invite_to_game(&server, "last-one-standing", &other, "Rival");
+    lab.clients[0].send(ask);
+    with_panel(&mut lab, "both are told where to meet", |c| {
+        c.state.social.games.found.is_some()
+    });
+    for client in &mut lab.clients {
+        let go = client.state.accept_match();
+        client.send(go);
+    }
+    lab.wait_for("both sit at the game", 40, |c| {
+        c.iter()
+            .all(|c| game(c).is_some_and(|g| g.state.players.len() == 2))
+    });
+    round(
+        &mut lab,
+        "last-one-standing",
+        2,
+        120,
+        |i, ui| match &ui.state.view {
+            Some(View::LastOne(v)) if i == 0 => over_whole_tiles(v),
+            _ => REST,
+        },
+        finished,
+    );
+    let won = winners(&lab, 2);
+    assert_eq!(won.len(), 1, "one of them won");
+    with_panel(&mut lab, "the tournament is over for both", |c| {
+        cup(c).unwrap().winner_id.as_ref() == won.first()
+    });
+    println!("GAME_PASS tournament");
+    leave(&mut lab);
+    close(lab);
+}
+
+/// As many as a match takes. Run alone: `sixteen_in_one_match --test-threads=1`.
+#[test]
+fn sixteen_in_one_match() {
+    const ALL: usize = 16;
+    let mut lab = world::<ALL>();
+    let moving = 14;
+    // What the last one was sent: how often, and the longest time without news.
+    let (mut news, mut seen, mut longest) = (0, -1.0, Duration::ZERO);
+    let (mut first, mut last) = (None, Instant::now());
+    play(
+        &mut lab,
+        "last-one-standing",
+        ALL,
+        120,
+        |i, ui| {
+            let Some(View::LastOne(v)) = &ui.state.view else {
+                return REST;
+            };
+            if i == ALL - 1 && v.time != seen {
+                if first.is_some() {
+                    longest = longest.max(last.elapsed());
+                }
+                first.get_or_insert_with(Instant::now);
+                (seen, last, news) = (v.time, Instant::now(), news + 1);
+            }
+            assert_eq!(v.players.len(), ALL);
+            if i < moving {
+                over_whole_tiles(v)
+            } else {
+                REST
+            }
+        },
+        finished,
+    );
+    let took = last.duration_since(first.unwrap()).as_secs_f64();
+    println!(
+        "SIXTEEN news {:.1} a second, longest gap {} ms",
+        f64::from(news) / took,
+        longest.as_millis()
+    );
+    let won = winners(&lab, ALL);
+    assert_eq!(won.len(), 1, "{won:?}");
+    let of = |c: &Client| game(c).unwrap().state.you.clone();
+    let movers: Vec<_> = lab.clients[..moving].iter().map(of).collect();
+    assert!(movers.contains(&won[0]), "who stands still falls first");
     leave(&mut lab);
     close(lab);
 }

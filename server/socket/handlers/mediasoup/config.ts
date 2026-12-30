@@ -18,6 +18,11 @@ if (RTC_MIN_PORT > RTC_MAX_PORT) {
   throw new Error('MEDIASOUP_RTC_MIN_PORT must be <= MEDIASOUP_RTC_MAX_PORT');
 }
 
+// What a client may send, as `sfu:rtp-capabilities` tells it. The transport takes all of it at once:
+// less, and what this configuration allows for a screen could never arrive.
+export const SEND_LIMITS = { video: VIDEO_MAX_KBPS, screen: SCREEN_MAX_KBPS };
+const INCOMING_BITRATE = (OPUS_MAX_KBPS + VIDEO_MAX_KBPS + SCREEN_MAX_KBPS) * 1000;
+
 // ── Simulcast encoding katmanları ──────────────────────────────────────────
 // Düşük bant genişlikli istemciler en alt katmanı alır (q), iyi bağlantılar
 // tam kalite alır (f). 20+ kişilik toplantılarda bant genişliği kontrolü sağlar.
@@ -106,7 +111,7 @@ export const config: SfuConfig = {
     enableTcp:  true,
     preferUdp:  true,
     initialAvailableOutgoingBitrate: 800_000,
-    maxIncomingBitrate: 1_500_000,
+    maxIncomingBitrate: INCOMING_BITRATE,
   },
 };
 

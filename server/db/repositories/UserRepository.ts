@@ -12,6 +12,8 @@ import { encryptApPrivateKey, decryptApPrivateKey } from '../../lib/apKeyEncrypt
 import { postgresPoolOrTestFallback } from './postgresInvariant';
 import { parsePersistedNonNegativeInteger } from '../../lib/persistedInteger';
 
+const isVerified = (value: unknown): boolean => value === true || value === 1 || value === '1' || value === 't';
+
 
 export interface X3dhPreKeyBundleResult {
   _id: string;
@@ -164,6 +166,69 @@ class UserRepository {
 
   async findByEmailToken(token: string) {
     return db.users.findOne({ emailToken: token });
+  }
+
+  /** The account an address was verified for. Others may have entered it; it is not theirs. */
+  async findByVerifiedEmail(email: string) {
+    const all = await db.users.find({ email });
+    return (all as Array<{ emailVerified?: unknown }>).find((u) => isVerified(u.emailVerified)) as (typeof all)[number] | undefined ?? null;
+  }
+
+  /**
+   * The link of an address was opened: it becomes the address of the account, unless somebody else has verified it
+   * meanwhile. One statement, so that a link counts once however often it is opened at the same moment.
+   */
+  async confirmEmail(userId: string, email: string, link: string): Promise<boolean> {
+    return this.spendEmailLink(userId, link, 'UserRepository confirmEmail',
+      `email = $3, "emailVerified" = TRUE, "emailPending" = NULL`,
+      `NOT EXISTS (SELECT 1 FROM users other WHERE other.email = $3 AND other."emailVerified" = TRUE AND other._id <> $1)`,
+      email, async () => {
+        const owner = await this.findByVerifiedEmail(email);
+        return owner && owner._id !== userId ? null : { email, emailVerified: true, emailPending: null };
+      });
+  }
+
+  /**
+   * Another password in the place of the one that was just checked (`''`: none), and ends every token made before it. False when
+   * it is not that one any more: of two changes at once the first counts, and the other is told so.
+   */
+  async replacePassword(userId: string, from: string, to: string): Promise<boolean> {
+    const rawPool = (db as unknown as { _pool?: { query: (sql: string, params: unknown[]) => Promise<{ rowCount?: number }> } })._pool;
+    const pool = postgresPoolOrTestFallback(typeof rawPool?.query === 'function' ? rawPool : null, 'UserRepository replacePassword');
+    if (pool) {
+      return ((await pool.query(`UPDATE users SET password = $3, "tokenVersion" = "tokenVersion" + 1 WHERE _id = $1 AND COALESCE(password, '') = $2`, [userId, from, to])).rowCount ?? 0) === 1;
+    }
+    const user = await db.users.findOne({ _id: userId }) as Record<string, unknown> | null;
+    if (!user || (user.password ?? '') !== from) return false;
+    await db.users.update({ _id: userId }, { $set: { password: to, tokenVersion: parsePersistedNonNegativeInteger(user.tokenVersion ?? 0, 'tokenVersion') + 1 } });
+    return true;
+  }
+
+  /** Sets the password a reset link asked for, once, and ends every token made before it. */
+  async resetPasswordByLink(userId: string, passwordHash: string, link: string): Promise<boolean> {
+    return this.spendEmailLink(userId, link, 'UserRepository resetPasswordByLink',
+      `password = $3, "tokenVersion" = "tokenVersion" + 1`, `"emailVerified" = TRUE`, passwordHash,
+      async (user) => ({ password: passwordHash, tokenVersion: parsePersistedNonNegativeInteger(user.tokenVersion ?? 0, 'tokenVersion') + 1 }));
+  }
+
+  private async spendEmailLink(
+    userId: string, link: string, what: string, set: string, when: string, value: string,
+    fallback: (user: Record<string, unknown>) => Promise<Record<string, unknown> | null>,
+  ): Promise<boolean> {
+    const rawPool = (db as unknown as { _pool?: { query: (sql: string, params: unknown[]) => Promise<{ rowCount?: number }> } })._pool;
+    const pool = postgresPoolOrTestFallback(typeof rawPool?.query === 'function' ? rawPool : null, what);
+    if (pool) {
+      const done = await pool.query(
+        `UPDATE users SET ${set}, "emailToken" = NULL, "emailTokenExp" = NULL WHERE _id = $1 AND "emailToken" = $2 AND ${when}`,
+        [userId, link, value],
+      );
+      return (done.rowCount ?? 0) === 1;
+    }
+    const user = await db.users.findOne({ _id: userId }) as Record<string, unknown> | null;
+    const changes = user && user.emailToken === link ? await fallback(user) : null;
+    if (!changes) return false;
+    await db.users.update({ _id: userId }, { $set: { ...changes, emailToken: null, emailTokenExp: null } });
+    return true;
   }
 
   async create(data: Record<string, unknown>) {
@@ -485,6 +550,74 @@ class UserRepository {
       await db.users.update({ _id: userId }, { $set: { twoFactorLastUsedStep: step } });
       return true;
     });
+  }
+
+  /** Keep `saved` when the look in the account is still the one of `revision` (0: none). False when another device was faster. */
+  async keepLook(id: string, revision: number, saved: { revision: number; look: Record<string, unknown> }): Promise<boolean> {
+    const rawPool = (db as unknown as { _pool?: { query: (sql: string, params: unknown[]) => Promise<{ rowCount?: number }> } })._pool;
+    const pool = postgresPoolOrTestFallback(typeof rawPool?.query === 'function' ? rawPool : null, 'UserRepository keepLook');
+    if (pool) {
+      return ((await pool.query(
+        `UPDATE users SET "savedLook" = $3::jsonb WHERE _id = $1 AND COALESCE("savedLook"->>'revision', '0') = $2::text`,
+        [id, String(revision), JSON.stringify(saved)])).rowCount ?? 0) === 1;
+    }
+    const user = await db.users.findOne({ _id: id }) as { savedLook?: { revision?: number } | null } | null;
+    if (!user || (user.savedLook?.revision ?? 0) !== revision) return false;
+    await db.users.update({ _id: id }, { $set: { savedLook: saved } });
+    return true;
+  }
+
+  /** Ids of the people whose status words should have gone by `now`, oldest end first (jobs/statusExpiry.ts). */
+  async findExpiredStatus(now: number, limit: number): Promise<string[]> {
+    const rawPool = (db as unknown as { _pool?: { query: (sql: string, params: unknown[]) => Promise<{ rows: Array<{ _id: string }> }> } })._pool;
+    const pool = postgresPoolOrTestFallback(typeof rawPool?.query === 'function' ? rawPool : null, 'UserRepository findExpiredStatus');
+    if (pool) {
+      return (await pool.query(
+        `SELECT _id FROM users WHERE "statusExpiresAt" IS NOT NULL AND "statusExpiresAt" <= $1 ORDER BY "statusExpiresAt" LIMIT $2`,
+        [now, limit])).rows.map((r) => r._id);
+    }
+    const all = await db.users.find({}) as Array<{ _id: string; statusExpiresAt?: number | null }>;
+    return all.filter((u) => u.statusExpiresAt && u.statusExpiresAt <= now)
+      .sort((a, b) => Number(a.statusExpiresAt) - Number(b.statusExpiresAt)).slice(0, limit).map((u) => u._id);
+  }
+
+  /** Keep `saved` when the spaces in the account are still those of `revision` (0: none). False when another device was faster. */
+  async keepSpaces(id: string, revision: number, saved: { revision: number; spaces: unknown[]; removed: unknown[] }): Promise<boolean> {
+    const rawPool = (db as unknown as { _pool?: { query: (sql: string, params: unknown[]) => Promise<{ rowCount?: number }> } })._pool;
+    const pool = postgresPoolOrTestFallback(typeof rawPool?.query === 'function' ? rawPool : null, 'UserRepository keepSpaces');
+    if (pool) {
+      return ((await pool.query(
+        `UPDATE users SET "savedSpaces" = $3::jsonb WHERE _id = $1 AND COALESCE("savedSpaces"->>'revision', '0') = $2::text`,
+        [id, String(revision), JSON.stringify(saved)])).rowCount ?? 0) === 1;
+    }
+    const user = await db.users.findOne({ _id: id }) as { savedSpaces?: { revision?: number } | null } | null;
+    if (!user || (user.savedSpaces?.revision ?? 0) !== revision) return false;
+    await db.users.update({ _id: id }, { $set: { savedSpaces: saved } });
+    return true;
+  }
+
+  /**
+   * The age of an account, once (lib/ageAssurance.ts). Only an account without a declaration
+   * takes one: a person cannot declare themselves older later on. A teen's account takes the
+   * teen defaults with it. False when it had one already.
+   */
+  async declareAge(id: string, age: { adultOn: string | null; assurance: 'self_declared'; teen: boolean }): Promise<boolean> {
+    const declaredAt = Date.now();
+    const rawPool = (db as unknown as { _pool?: { query: (sql: string, params: unknown[]) => Promise<{ rowCount?: number }> } })._pool;
+    const pool = postgresPoolOrTestFallback(typeof rawPool?.query === 'function' ? rawPool : null, 'UserRepository declareAge');
+    if (pool) {
+      return ((await pool.query(
+        `UPDATE users SET "adultOn" = $2, "ageAssurance" = $3, "ageDeclaredAt" = $4,
+           "dmPrivacy" = CASE WHEN $5::boolean THEN 'friends' ELSE "dmPrivacy" END,
+           "friendSuggestions" = CASE WHEN $5::boolean THEN FALSE ELSE "friendSuggestions" END
+         WHERE _id = $1 AND "ageAssurance" IS NULL`,
+        [id, age.adultOn, age.assurance, declaredAt, age.teen])).rowCount ?? 0) === 1;
+    }
+    const user = await db.users.findOne({ _id: id }) as { ageAssurance?: unknown } | null;
+    if (!user || user.ageAssurance) return false;
+    const teen = age.teen ? { dmPrivacy: 'friends', friendSuggestions: false } : {};
+    await db.users.update({ _id: id }, { $set: { adultOn: age.adultOn, ageAssurance: age.assurance, ageDeclaredAt: declaredAt, ...teen } });
+    return true;
   }
 
   async setStatus(id: string, status: UserStatus) {

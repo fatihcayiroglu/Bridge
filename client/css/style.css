@@ -4,6 +4,7 @@
 
 @import "./tokens.css";
 @import "./modules/reset-base.css";
+@import "./modules/components.css";
 @import "./modules/auth.css";
 @import "./modules/layout.css";
 @import "./modules/layout-modes.css";
@@ -23,6 +24,7 @@
 @import "./modules/stage-onboarding.css";
 @import "./modules/transitions-fx.css";
 @import "./modules/high-contrast.css";
+@import "./modules/colour-vision.css";
 @import "./modules/semantic-search.css";
 @import "./modules/rtl.css";
 @import "./modules/bridge-features.css";
@@ -31,3 +33,4 @@
 /* En sonda: dar pencere düzeltmeleri önceki breakpoint kurallarını
    kasıtlı olarak geçersiz kılar (kaynak sırası kazanır). */
 @import "./modules/responsive-fixes.css";
+@import "./modules/reach-bar.css";

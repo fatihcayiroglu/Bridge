@@ -16,7 +16,8 @@ import { invalidatePerms } from '../lib/permCache';
 import { kickMember } from '../lib/memberKick';
 import { v4 as uuidv4 } from 'uuid';
 import { emitPermsUpdated, sendPermLogMessage, writePermAudit } from './channelPerms/helpers';
-import { evictUserFromServerRooms, evictSocketsWithoutChannelAccessBestEffort } from '../lib/liveMembership';
+import { evictUserFromServerRooms, evictSocketsWithoutChannelAccessBestEffort, evictVoiceEverywhere, revokeVoicePublishingEverywhere } from '../lib/liveMembership';
+import { setServerMuted } from '../lib/voiceModeration';
 import { parseBoundedPositiveIntQuery, parseNonNegativeSafeIntQuery, parseNonNegativeSafeIntValue } from '../lib/queryNumbers';
 import { resolvePermissions as resolveEffectivePermissions } from '../lib/permissions';
 import { reportChannelVisibility } from '../lib/reportChannelVisibility';
@@ -26,6 +27,7 @@ import { classifyChannelExpiryWithTombstone } from '../lib/channelExpiry';
 import { channelLiveForMessageRead, type ChannelReadQuery } from '../lib/channelReadExpiryGuard';
 import db from '../db/loader';
 import { enforceStepUp } from '../lib/stepUp';
+import { headAsked } from '../lib/logHeads';
 
 type PermissionState = { allow: number; deny: number };
 type AuditRow = Record<string, unknown> & {
@@ -401,6 +403,18 @@ router.get('/audit-log', authMiddleware, async (req, res) => {
   res.json({ entries: responseEntries, total });
 });
 
+// Whether the log is still what was written (lib/logSeal.ts). For whoever may read it.
+router.get('/audit-log/verify', authMiddleware, limits.moderation(), async (req, res) => {
+  const serverId = String(req.params.serverId ?? '');
+  const perms = await getMemberPerms(castAuthed(req).user.id, serverId);
+  if (!hasPermission(perms, PERMS.MANAGE_MESSAGES) && !hasPermission(perms, PERMS.ADMIN)) {
+    return res.status(403).json({ error: 'No permission' });
+  }
+  const head = headAsked(req.query);
+  if (typeof head === 'string') return res.status(400).json({ error: head });
+  return res.json(await Auth.verifyAuditLog(serverId, head));
+});
+
 /**
  * Dar ve kanıtlanabilir geri alma kapsamı: yalnız kanal izin override'ı.
  * İşlem; hedef, audit sırası ve güncel durum doğrulandıktan sonra mevcut
@@ -665,6 +679,85 @@ router.post('/members/:userId/timeout', authMiddleware, limits.moderation(), asy
  *       200: { description: Kullanıcı atıldı }
  *       403: { $ref: '#/components/responses/Forbidden' }
  */
+/**
+ * @openapi
+ * /servers/{serverId}/voice/{channelId}/members/{userId}/mute:
+ *   post:
+ *     summary: Mute or unmute someone in a call (MUTE_MEMBERS in that channel, and outranking them)
+ *     tags: [Moderation]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - { in: path, name: serverId, required: true, schema: { type: string } }
+ *       - { in: path, name: channelId, required: true, schema: { type: string } }
+ *       - { in: path, name: userId, required: true, schema: { type: string } }
+ *     responses:
+ *       200: { description: Done }
+ *       403: { description: Not allowed }
+ *       404: { description: No such member or voice channel }
+ * /servers/{serverId}/voice/{channelId}/members/{userId}/remove:
+ *   post:
+ *     summary: Remove someone from a call (MOVE_MEMBERS in that channel, and outranking them)
+ *     tags: [Moderation]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - { in: path, name: serverId, required: true, schema: { type: string } }
+ *       - { in: path, name: channelId, required: true, schema: { type: string } }
+ *       - { in: path, name: userId, required: true, schema: { type: string } }
+ *     responses:
+ *       200: { description: Done }
+ *       403: { description: Not allowed }
+ *       404: { description: No such member or voice channel }
+ */
+// Directive 13: host and moderator controls in a call. The permission is checked in the channel itself, so a
+// channel override can give or take it; the server owner can never be acted on, and nobody can act on themselves
+// or on someone who outranks them. Every action is written to the audit log.
+async function requireVoiceTarget(req: express.Request, res: express.Response, permission: number): Promise<{ actor: JwtPayload; serverId: string; channelId: string; userId: string; name: string } | null> {
+  const actor = castAuthed(req).user;
+  const serverId = String(req.params.serverId ?? '');
+  const channelId = String(req.params.channelId ?? '');
+  const userId = String(req.params.userId ?? '');
+  if (actor.id === userId) { res.status(400).json({ error: 'SELF' }); return null; }
+  const channel = await Channels.findById(channelId);
+  if (!channel || String(channel.serverId) !== serverId || !['voice', 'stage'].includes(String(channel.type))) {
+    res.status(404).json({ error: 'VOICE_CHANNEL_NOT_FOUND' }); return null;
+  }
+  const perms = await resolveEffectivePermissions(actor.id, serverId, channelId);
+  if (!hasPermission(perms, permission) && !hasPermission(perms, PERMS.ADMIN)) { res.status(403).json({ error: 'No permission' }); return null; }
+  const server = await Servers.findById(serverId);
+  if (server?.ownerId === userId) { res.status(403).json({ error: 'OWNER' }); return null; }
+  if (!await Members.findOne(userId, serverId)) { res.status(404).json({ error: 'Üye bulunamadı' }); return null; }
+  if (!(await canActOn(actor.id, userId, serverId))) { res.status(403).json({ error: 'OUTRANKED' }); return null; }
+  const target = await Users.findById(userId);
+  if (!target) { res.status(404).json({ error: 'Kullanıcı bulunamadı' }); return null; }
+  return { actor, serverId, channelId, userId, name: target.username };
+}
+
+router.post('/voice/:channelId/members/:userId/mute', authMiddleware, limits.moderation(), async (req, res) => {
+  const muted = (req.body as { muted?: unknown } | undefined)?.muted !== false;
+  const t = await requireVoiceTarget(req, res, PERMS.MUTE_MEMBERS);
+  if (!t) return;
+  try {
+    await setServerMuted(t.channelId, t.userId, muted);
+  } catch {
+    return res.status(503).json({ error: 'VOICE_STATE_UNAVAILABLE' });
+  }
+  if (muted) await revokeVoicePublishingEverywhere(req.app.get('io'), t.userId, t.channelId);
+  (req.app.get('io') as { to?: (r: string) => { emit: (e: string, d: unknown) => void } } | undefined)
+    ?.to?.(`voice:${t.channelId}`).emit('voice:server-muted', { channelId: t.channelId, userId: t.userId, muted });
+  await writeAudit(t.serverId, t.actor, muted ? 'voice_mute' : 'voice_unmute', t.userId, t.name);
+  return res.json({ ok: true, muted });
+});
+
+router.post('/voice/:channelId/members/:userId/remove', authMiddleware, limits.moderation(), async (req, res) => {
+  const t = await requireVoiceTarget(req, res, PERMS.MOVE_MEMBERS);
+  if (!t) return;
+  await evictVoiceEverywhere(req.app.get('io'), t.userId, [t.channelId]);
+  await writeAudit(t.serverId, t.actor, 'voice_remove', t.userId, t.name);
+  return res.json({ ok: true });
+});
+
 router.post('/members/:userId/kick', authMiddleware, limits.moderation(), async (req, res) => {
   const _u = castAuthed(req).user;
   const serverId = String(req.params.serverId ?? '');

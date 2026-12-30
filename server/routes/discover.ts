@@ -11,14 +11,21 @@ import express, { Request, Response } from 'express';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 const router  = express.Router();
 export const adminDiscoverRouter = express.Router();
-import { Servers, Members, Channels } from '../db/repositories';
+import { Servers, Members, Channels, ServerEvents } from '../db/repositories';
 import { authMiddleware} from '../middleware/auth';
-import { databaseAdminOnly } from '../lib/adminAuthority';
+import { capabilityOnly } from '../lib/adminAuthority';
 import { joinDiscoverableServer } from '../lib/serverMembership';
+import { admitToServerRoom } from '../lib/serverRoom';
 import { limits } from '../middleware/rateLimit';
 import { isUserOnline } from '../lib/presenceCache';
 import { cache } from '../lib/redisAdapter';
 import { rankDiscoveryCandidates } from '../lib/discoveryRanking';
+import { CreatorDiscovery } from '../db/repositories/CreatorDiscoveryRepository';
+import { hasPermission, PERMS, resolveRolePermissionResolution } from '../lib/permissions';
+import {
+  DISCOVER_EVENTS_DAYS, DISCOVER_EVENTS_SCAN, discoveredEvent, eventsLimitOf,
+} from '../lib/eventDiscovery';
+import { cursorOf, cursorText, pageSizeOf, queryOf } from '../lib/creatorDiscovery';
 const MEMBER_COUNT_TTL  = 120; // saniye — üye sayısı cache
 const FEATURED_TTL      = 300; // saniye — öne çıkan liste cache
 const DISCOVER_DEFAULT_LIMIT = 50;
@@ -343,6 +350,7 @@ router.post('/:serverId/join', authMiddleware, limits.write(), async (req: Reque
       mfaLevel: result.mfaLevel,
     });
   }
+  await admitToServerRoom(req.app.get('io'), _u.id, serverId);
   return res.status(201).json({ ok: true });
 });
 
@@ -377,6 +385,110 @@ router.get('/featured', authMiddleware, async (req: Request, res: Response) => {
   const result = await Promise.all(servers.slice(0, 12).map(serializeServer));
   try { await cache.set(CACHE_KEY, JSON.stringify(result), FEATURED_TTL); } catch {}
   res.json(result);
+});
+
+// ── GET /api/discover/events ─────────────────────────────────────────────────
+// D10-14-02: upcoming events across the communities listed in Discover (lib/eventDiscovery.ts says what is shown).
+/**
+ * @openapi
+ * /discover/events:
+ *   get:
+ *     tags: [Discover]
+ *     summary: Upcoming events of the communities listed in Discover
+ *     description: >
+ *       Only events for the whole community or for a channel that everyone in it may see, in communities that are
+ *       listed and have members, where the caller is not banned. The next occurrence in the next 60 days, soonest
+ *       first. No place, picture, channel, organiser or attendee is given.
+ *     parameters:
+ *       - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
+ *       - { in: query, name: category, schema: { type: string, enum: [gaming, music, art, tech, education, community, anime, science, social, other] } }
+ *     responses:
+ *       200: { description: '{ events } soonest first' }
+ *       400: { description: limit is not a positive integer }
+ *       401: { description: Authentication required }
+ *       429: { description: Search rate limit reached }
+ */
+router.get('/events', authMiddleware, limits.search(), async (req: Request, res: Response) => {
+  const viewer = castAuthed(req).user.id;
+  const limit = eventsLimitOf(req.query.limit);
+  if (limit === null) return res.status(400).json({ error: 'limit must be a positive integer' });
+  const rawCategory = queryString(req.query.category).trim().toLowerCase();
+  const category = rawCategory && (rawCategory === 'edu' || DISCOVER_CATEGORIES.includes(rawCategory as DiscoverCategory))
+    ? normalizeDiscoverCategory(rawCategory) : '';
+
+  const banned = new Set((await Members.findWhere({ userId: viewer, banned: true }) as Array<{ serverId?: unknown }>)
+    .map((m) => String(m.serverId ?? '')));
+  const memberOf = new Set((await Members.findByUser(viewer) as Array<{ serverId?: unknown }>).map((m) => String(m.serverId ?? '')));
+  let servers = (await Servers.find({ discoverable: 1 }) as ServerRow[])
+    .filter((s) => Boolean(s.discoverable) && !banned.has(s._id))
+    .filter((s) => !category || normalizeDiscoverCategory(s.category) === category);
+  const counts = await Promise.all(servers.map((s) => getMemberCountCached(s._id)));
+  servers.forEach((s, i) => { s._memberCount = counts[i]; });
+  servers = servers.filter((s) => (s._memberCount ?? 0) > 0);
+  const byId = new Map(servers.map((s) => [s._id, s]));
+
+  const now = new Date();
+  const until = new Date(now.getTime() + DISCOVER_EVENTS_DAYS * 86_400_000);
+  const rows = await ServerEvents.findDiscoverable([...byId.keys()], now, until, DISCOVER_EVENTS_SCAN);
+
+  const open = new Map<string, boolean>();
+  const openToEveryone = async (serverId: string, channelId: string): Promise<boolean> => {
+    const key = `${serverId}:${channelId}`;
+    let seen = open.get(key);
+    if (seen === undefined) {
+      const channel = await Channels.findByIdAndServer(channelId, serverId);
+      const everyone = channel ? await resolveRolePermissionResolution('__everyone__', serverId, channelId).catch(() => null) : null;
+      seen = Boolean(everyone && hasPermission(everyone.permissions, PERMS.VIEW_CHANNELS));
+      open.set(key, seen);
+    }
+    return seen;
+  };
+
+  const events = [];
+  for (const row of rows) {
+    if (events.length === limit) break;
+    const server = byId.get(row.server_id);
+    if (!server) continue;
+    if (row.channel_id && !await openToEveryone(row.server_id, row.channel_id)) continue;
+    events.push(discoveredEvent(row, {
+      _id: server._id, name: server.name, iconUrl: server.iconUrl || null,
+      category: normalizeDiscoverCategory(server.category), memberCount: server._memberCount ?? 0,
+    }, memberOf.has(server._id)));
+  }
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.json({ events });
+});
+
+// ── GET /api/discover/creators ───────────────────────────────────────────────
+// D10-14-03: people who asked to be found as creators (lib/creatorDiscovery.ts says who and what is shown).
+/**
+ * @openapi
+ * /discover/creators:
+ *   get:
+ *     tags: [Discover]
+ *     summary: People listed as creators, newest listing first
+ *     description: >
+ *       Only people who asked to be listed, whose creator facet everyone may see, who are not teens, whose listing staff
+ *       did not take out, and who neither blocked nor were blocked by the caller. Each card is the creator facet, the
+ *       name and picture, and up to three communities they own that are listed in Discover.
+ *     parameters:
+ *       - { in: query, name: q, schema: { type: string, maxLength: 80 } }
+ *       - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 50, default: 24 } }
+ *       - { in: query, name: after, description: The next cursor of the previous page, schema: { type: string } }
+ *     responses:
+ *       200: { description: '{ creators, next }' }
+ *       400: { description: limit or cursor is not valid }
+ *       401: { description: Authentication required }
+ *       429: { description: Search rate limit reached }
+ */
+router.get('/creators', authMiddleware, limits.search(), async (req: Request, res: Response) => {
+  const viewer = castAuthed(req).user.id;
+  const limit = pageSizeOf(req.query.limit);
+  const after = cursorOf(req.query.after);
+  if (limit === null || after === undefined) return res.status(400).json({ error: 'limit or cursor is not valid' });
+  const page = await CreatorDiscovery.page(viewer, { after, limit, query: queryOf(req.query.q) });
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.json({ creators: page.creators, next: cursorText(page.next) });
 });
 
 // ── GET /api/discover/categories ─────────────────────────────────────────────
@@ -506,7 +618,7 @@ async function updateFeaturedServer(req: Request, res: Response): Promise<Respon
   res.json({ ok: true, serverId, featured });
 }
 
-router.post('/admin/feature', authMiddleware, databaseAdminOnly, limits.write(), updateFeaturedServer);
-adminDiscoverRouter.post('/feature', authMiddleware, databaseAdminOnly, limits.write(), updateFeaturedServer);
+router.post('/admin/feature', authMiddleware, capabilityOnly('servers.feature'), limits.write(), updateFeaturedServer);
+adminDiscoverRouter.post('/feature', authMiddleware, capabilityOnly('servers.feature'), limits.write(), updateFeaturedServer);
 
 export default router;

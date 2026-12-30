@@ -89,7 +89,7 @@ const submit = () => document.querySelector<HTMLButtonElement>('[data-sound-uplo
 beforeEach(() => {
   stopSoundboard(); closeSoundboardPanel();
   initSoundboardSocket(new FakeSocket())();
-  document.body.innerHTML = '<button id="return-focus">Aç</button><div class="chat-area"></div>';
+  document.body.innerHTML = '<button id="return-focus">Aç</button><div class="main-content"></div>';
   localStorage.clear();
   toast.mockReset(); apiFetch.mockReset();
   rtc.isInVoice.mockReset(); rtc.isInVoice.mockReturnValue(true);

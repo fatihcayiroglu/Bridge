@@ -23,6 +23,13 @@ mod element;
 mod elements;
 mod executor;
 mod frame_stats;
+mod awake;
+mod pace;
+pub use pace::set_frame_pace;
+mod pulse;
+#[cfg(feature = "shots")]
+pub mod shots;
+pub use pulse::{FramePulse, take_frame_pulse};
 mod geometry;
 mod global;
 mod input;

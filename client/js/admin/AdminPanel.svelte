@@ -2,7 +2,8 @@
   import { t, localeTag} from '../core/i18n/reactive.svelte.ts';
   // client/js/admin/AdminPanel.svelte
   // Sprint 118: Admin paneli vanilla TS (10 dosya) → tek Svelte 5 Runes bileşeni
-  // Kapsam: stats, users, servers, ip-bans, logs, broadcast, reaction-roles, marketplace
+  // Kapsam: stats, users, servers, roles (AdminRoles.svelte), ip-bans, logs, broadcast,
+  // reaction-roles (AdminReactionRoles.svelte), marketplace (AdminMarketplace.svelte)
   // ADR-0008: BridgeRegistry üzerinden servis erişimi
 
   import { onMount, onDestroy } from 'svelte';
@@ -12,6 +13,15 @@
   import { ApiResponseError, safeApiErrorMessage } from '../core/api-error.ts';
   import { confirmProductAction } from '../core/product-dialog.ts';
   import { focusTrap } from '../core/a11y/focusTrap.ts';
+  import AdminMarketplace from './AdminMarketplace.svelte';
+  import AdminReactionRoles from './AdminReactionRoles.svelte';
+  import AdminRoles from './AdminRoles.svelte';
+  import AdminFeedback from './AdminFeedback.svelte';
+  import AdminLabs from './AdminLabs.svelte';
+  import AdminIncidents from './AdminIncidents.svelte';
+  import { refusalText } from './role-names.ts';
+  import LogReportView from '../core/LogReportView.svelte';
+  import type { LogReport } from '../core/log-report.ts';
 
   // ── Servis alıcıları (ADR-0008 sınır kuralı) ──────────────────
   const apiFetch = canonicalApiFetch;
@@ -19,7 +29,11 @@
   const API = getAPI();
 
   // ── State ──────────────────────────────────────────────────────
-  type Tab = 'stats' | 'users' | 'servers' | 'ip-bans' | 'logs' | 'broadcast' | 'reaction-roles' | 'marketplace';
+  type Tab = 'stats' | 'users' | 'servers' | 'roles' | 'ip-bans' | 'logs' | 'broadcast' | 'reaction-roles' | 'marketplace' | 'feedback' | 'labs' | 'incidents';
+
+  // What the person may do (GET /api/admin/me). The server refuses the rest; the panel only leaves it out.
+  let me = $state<{ owner: boolean; capabilities: string[] }>({ owner: false, capabilities: [] });
+  const may = (capability: string): boolean => me.capabilities.includes(capability);
 
   let activeTab = $state<Tab>('stats');
   let loading   = $state(false);
@@ -86,42 +100,31 @@
   let banDuration  = $state('');
 
   // Logs
-  interface LogEntry { ts: number; level: string; msg: string; event?: string }
-  let logs     = $state<LogEntry[]>([]);
-  let logLevel = $state('');
+  interface LogEntry { _id: string; createdAt: number; adminUsername: string; action: string; target: string | null; detail: string | null }
+  interface AllLogs { intact: boolean; logs: number; sealed: number; broken: Array<{ serverId: string }> }
+  let logs      = $state<LogEntry[]>([]);
+  let logReport = $state<LogReport | null>(null);
+  let allLogs   = $state<AllLogs | null>(null);
 
   // Broadcast
   let broadcastMsg = $state('');
-
-  // Reaction Roles
-  interface ReactionRule { _id: string; serverId: string; channelId: string; messageId: string; emoji: string; roleId: string }
-  let reactionRules  = $state<ReactionRule[]>([]);
-  let rrServerId     = $state('');
-  let rrChannelId    = $state('');
-  let rrMessageId    = $state('');
-  let rrEmoji        = $state('');
-  let rrRoleId       = $state('');
-
-  // Marketplace
-  interface BotEntry { _id: string; name: string; description: string; isFeatured: boolean; createdAt: number }
-  let bots       = $state<BotEntry[]>([]);
-  let botQuery   = $state('');
-  let botSearchDraft = $state('');
-  let newBotName = $state('');
-  let newBotDesc = $state('');
-  let newBotToken= $state('');
+  let broadcastType = $state<'info' | 'warning' | 'maintenance'>('info');
 
   // ── Tab meta ──────────────────────────────────────────────────
-  const TABS: { id: Tab; icon: string; label: string }[] = $derived.by(() => [
-    { id: 'stats',          icon: '📊', label: t("ui_istatistik", "İstatistik")   },
-    { id: 'users',          icon: '👥', label: t("ui_kullanicilar", "Kullanıcılar") },
-    { id: 'servers',        icon: '🖥️', label: t('servers', 'Sunucular') },
-    { id: 'ip-bans',        icon: '🚫', label: t("ui_ip_yasaklari", "IP Yasakları") },
-    { id: 'logs',           icon: '📋', label: t('admin_logs', 'Loglar') },
-    { id: 'broadcast',      icon: '📢', label: t('admin_broadcast', 'Duyuru') },
-    { id: 'reaction-roles', icon: '⚡', label: t("ui_reaction_rol", "Reaction Rol") },
-    { id: 'marketplace',    icon: '🛒', label: 'Marketplace' },
-  ]);
+  const TABS: { id: Tab; icon: string; label: string; needs: string }[] = $derived.by(() => [
+    { id: 'stats' as const,          icon: '📊', label: t("ui_istatistik", "İstatistik"),       needs: 'stats.read' },
+    { id: 'users' as const,          icon: '👥', label: t("ui_kullanicilar", "Kullanıcılar"),   needs: 'users.read' },
+    { id: 'servers' as const,        icon: '🖥️', label: t('servers', 'Sunucular'),              needs: 'servers.read' },
+    { id: 'roles' as const,          icon: '🔑', label: t('adm_roles'),                         needs: 'roles.read' },
+    { id: 'ip-bans' as const,        icon: '🚫', label: t("ui_ip_yasaklari", "IP Yasakları"),   needs: 'network.read' },
+    { id: 'logs' as const,           icon: '📋', label: t('admin_logs', 'Loglar'),              needs: 'audit.read' },
+    { id: 'broadcast' as const,      icon: '📢', label: t('admin_broadcast', 'Duyuru'),         needs: 'broadcast.send' },
+    { id: 'reaction-roles' as const, icon: '⚡', label: t("ui_reaction_rol", "Reaction Rol"),   needs: 'servers.read' },
+    { id: 'marketplace' as const,    icon: '🛒', label: t('mkt_title'),                         needs: 'marketplace.moderate' },
+    { id: 'feedback' as const,       icon: '💬', label: t('adm_feedback_tab', 'Feedback'),      needs: 'feedback.read' },
+    { id: 'labs' as const,           icon: '🧪', label: t('lab_title', 'Labs'),                 needs: 'infrastructure.read' },
+    { id: 'incidents' as const,      icon: '🚦', label: t('ainc_tab', 'Olaylar'),               needs: 'infrastructure.read' },
+  ].filter((tab) => may(tab.needs)));
 
   // ── Utils ─────────────────────────────────────────────────────
   function fmtDate(ts: number | null | undefined): string {
@@ -134,6 +137,28 @@
   }
   function n(v: number | null | undefined) {
     return typeof v === 'number' ? v.toLocaleString(localeTag()) : '—';
+  }
+
+  /** The session's own requests, for a part of the panel that is a component of its own. */
+  const rolesEpoch = _sessionEpoch;
+  const rolesRequest = (path: string, init?: RequestInit): Promise<Response> => adminFetch(rolesEpoch, `${API}/api/admin${path}`, init);
+
+  async function start(): Promise<void> {
+    const epoch = _sessionEpoch;
+    loading = true;
+    try {
+      const r = await adminFetch(epoch, `${API}/api/admin/me`);
+      if (!r.ok) throw new ApiResponseError(r);
+      const data = await r.json();
+      if (_expired(epoch)) return;
+      me = { owner: data?.owner === true, capabilities: Array.isArray(data?.capabilities) ? data.capabilities : [] };
+      if (TABS[0]) return await loadTab(TABS[0].id);
+      error = t('adm_no_rights');
+    } catch (e) {
+      if (_expired(epoch) || e instanceof AdminSessionEnded) return;
+      error = safeApiErrorMessage(e, t("ui_admin_verileri_yuklenemedi", "Admin verileri yüklenemedi."), { report: true });
+    }
+    loading = false;
   }
 
   // ── Data loaders ──────────────────────────────────────────────
@@ -149,8 +174,6 @@
       if (tab === 'servers')         await fetchServers(epoch);
       if (tab === 'ip-bans')         await fetchBans(epoch);
       if (tab === 'logs')            await fetchLogs(epoch);
-      if (tab === 'reaction-roles')  await fetchReactionRoles(epoch);
-      if (tab === 'marketplace')     await fetchBots(botQuery, epoch);
     } catch (e) {
       if (_expired(epoch) || e instanceof AdminSessionEnded) return;
       error = safeApiErrorMessage(e, t("ui_admin_verileri_yuklenemedi", "Admin verileri yüklenemedi."), { report: true });
@@ -202,42 +225,52 @@
 
   async function fetchLogs(epoch = _sessionEpoch) {
     if (_expired(epoch)) return;
-    const params = logLevel ? `?level=${logLevel}` : '';
-    const r = await adminFetch(epoch, `${API}/api/admin/logs${params}`);
+    const r = await adminFetch(epoch, `${API}/api/admin/logs`);
     if (!r.ok) throw new ApiResponseError(r);
     const data = await r.json();
     if (_expired(epoch)) return;
     logs = data;
+    logReport = null;
+    allLogs = null;
+  }
+
+  /** Whether the log is still what was written (server/lib/logSeal.ts). */
+  async function verifyLogs(epoch: number): Promise<void> {
+    logReport = null;
+    const r = await adminFetch(epoch, `${API}/api/admin/logs/verify`);
+    if (!r.ok) throw new ApiResponseError(r);
+    const data = await r.json();
+    if (_expired(epoch)) return;
+    logReport = data;
+  }
+
+  function checkLogs(): void {
+    const epoch = _sessionEpoch;
+    trackAsyncAdminLoad(verifyLogs(epoch), epoch);
+  }
+
+  async function verifyAllLogs(epoch: number): Promise<void> {
+    allLogs = null;
+    const r = await adminFetch(epoch, `${API}/api/admin/logs/verify-communities`);
+    if (!r.ok) throw new ApiResponseError(r);
+    const data = await r.json();
+    if (_expired(epoch)) return;
+    allLogs = data;
+  }
+
+  function checkAllLogs(): void {
+    const epoch = _sessionEpoch;
+    trackAsyncAdminLoad(verifyAllLogs(epoch), epoch);
   }
 
   /**
    * Log controls are DOM events, not session epochs. Passing `fetchLogs`
    * directly handed the Event to the `epoch` parameter, so `_expired(event)`
-   * was always true and level changes / refresh did nothing at all.
+   * was always true and refresh did nothing at all.
    */
   function reloadLogs(): void {
     const epoch = _sessionEpoch;
     trackAsyncAdminLoad(fetchLogs(epoch), epoch);
-  }
-
-  async function fetchReactionRoles(epoch = _sessionEpoch) {
-    if (_expired(epoch)) return;
-    const r = await adminFetch(epoch, `${API}/api/admin/reaction-roles`);
-    if (!r.ok) throw new ApiResponseError(r);
-    const data = await r.json();
-    if (_expired(epoch)) return;
-    reactionRules = data;
-  }
-
-  async function fetchBots(q = botQuery, epoch = _sessionEpoch) {
-    if (_expired(epoch)) return;
-    botQuery = q;
-    const params = q ? `?q=${encodeURIComponent(q)}` : '';
-    const r = await adminFetch(epoch, `${API}/api/admin/marketplace${params}`);
-    if (!r.ok) throw new ApiResponseError(r);
-    const data = await r.json();
-    if (_expired(epoch)) return;
-    bots = data;
   }
 
   // ── AĞ REDDİ SESSİZ KALMAZ ────────────────────────────────────
@@ -272,7 +305,7 @@
         body: JSON.stringify({ isAdmin: makeAdmin }),
       });
       if (r.ok) { toast(makeAdmin ? t('adm_admin_given') : t('adm_admin_granted', 'Admin yetkisi alındı'), 'success'); await fetchUsers(userQuery, userPage, epoch); }
-      else toast(t('adm_op_failed', 'İşlem başarısız'), 'error');
+      else { const why = await refusalText(r); if (!_expired(epoch)) toast(why, 'error'); }
     }, epoch);
   }
 
@@ -321,7 +354,7 @@
   async function addIpBan() {
     const epoch = _sessionEpoch;
     await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
-      if (!banIp.trim()) return toast('IP adresi zorunlu', 'error');
+      if (!banIp.trim()) return toast(t('adm_ip_required'), 'error');
       const durationMs = banDuration === '' ? null : Number(banDuration);
       if (durationMs !== null && (!Number.isSafeInteger(durationMs) || durationMs <= 0)) {
         return toast(t('adm_invalid_ban_duration', 'Invalid ban duration'), 'error');
@@ -359,99 +392,10 @@
       if (!broadcastMsg.trim()) return toast(t('adm_msg_empty', 'Mesaj boş olamaz'), 'error');
       const r = await adminFetch(epoch, `${API}/api/admin/broadcast`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: broadcastMsg.trim() }),
+        body: JSON.stringify({ message: broadcastMsg.trim(), type: broadcastType }),
       });
-      if (r.ok) { toast(t('adm_announced', '📢 Duyuru gönderildi'), 'success'); broadcastMsg = ''; }
+      if (r.ok) { toast(t('adm_announced', '📢 Duyuru gönderildi'), 'success'); broadcastMsg = ''; broadcastType = 'info'; }
       else toast(t('thr_send_failed', 'Gönderilemedi'), 'error');
-    }, epoch);
-  }
-
-  // ── Reaction roles ────────────────────────────────────────────
-  async function addReactionRole() {
-    const epoch = _sessionEpoch;
-    await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
-      if (!rrServerId || !rrChannelId || !rrMessageId || !rrEmoji || !rrRoleId)
-        return toast(t('adm_all_required', 'Tüm alanlar zorunlu'), 'error');
-      const r = await adminFetch(epoch, `${API}/api/admin/reaction-roles`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ serverId: rrServerId, channelId: rrChannelId,
-                               messageId: rrMessageId, emoji: rrEmoji, roleId: rrRoleId }),
-      });
-      if (r.ok) {
-        toast(t("ui_reaction_rol_eklendi", "⚡ Reaction rol eklendi"), 'success');
-        rrServerId = rrChannelId = rrMessageId = rrEmoji = rrRoleId = '';
-        await fetchReactionRoles(epoch);
-      } else toast(t('common_add_failed'), 'error');
-    }, epoch);
-  }
-
-  async function deleteReactionRule(ruleId: string) {
-    const epoch = _sessionEpoch;
-    await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
-      if (!await confirmProductAction({
-        title: t("ui_reaction_rol_kuralini_sil", "Reaction rol kuralını sil"),
-        message: t('adm_rr_delete_q', 'Bu reaction rol kuralı silinsin mi?'),
-        confirmLabel: t("adm_delete_rule", "Kuralı sil"),
-        tone: 'danger',
-      })) return;
-      if (_expired(epoch)) return;
-      const r = await adminFetch(epoch, `${API}/api/admin/reaction-roles/${ruleId}`, { method: 'DELETE' });
-      if (r.ok) { toast(t("ui_kural_silindi", "Kural silindi"), 'success'); await fetchReactionRoles(epoch); }
-      else toast(t('common_delete_failed'), 'error');
-    }, epoch);
-  }
-
-  // ── Marketplace actions ───────────────────────────────────────
-  async function toggleFeatured(botId: string, featured: boolean) {
-    const epoch = _sessionEpoch;
-    await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
-      const r = await adminFetch(epoch, `${API}/api/admin/marketplace/${botId}`, {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isFeatured: featured }),
-      });
-      if (r.ok) { toast(featured ? t('adm_featured_on', '⭐ Öne çıkarıldı') : t('adm_featured_off', 'Öne çıkarma kaldırıldı'), 'success'); await fetchBots(botQuery, epoch); }
-      else toast(t('adm_update_failed', 'Güncellenemedi'), 'error');
-    }, epoch);
-  }
-
-  async function deleteBot(botId: string, name: string) {
-    const epoch = _sessionEpoch;
-    await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
-      if (!await confirmProductAction({
-        title: t("ui_marketplace_botunu_sil", "Marketplace botunu sil"),
-        message: t('adm_bot_delete_q', undefined, { name }),
-        confirmLabel: t("ui_botu_sil", "Botu sil"),
-        tone: 'danger',
-      })) return;
-      if (_expired(epoch)) return;
-      const r = await adminFetch(epoch, `${API}/api/admin/marketplace/${botId}`, { method: 'DELETE' });
-      if (r.ok) { toast(t('admin_item_deleted', '"{name}" silindi', { name }), 'success'); await fetchBots(botQuery, epoch); }
-      else toast(t('common_delete_failed'), 'error');
-    }, epoch);
-  }
-
-  async function addBot() {
-    const epoch = _sessionEpoch;
-    await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
-      if (!newBotName.trim()) return toast(t('adm_bot_name_req', 'Bot adı zorunlu'), 'error');
-      const r = await adminFetch(epoch, `${API}/api/admin/marketplace`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: newBotName.trim(), description: newBotDesc.trim(), token: newBotToken.trim() }),
-      });
-      if (r.ok) {
-        toast(t('admin_bot_added', 'Bot eklendi ✅'), 'success');
-        newBotName = newBotDesc = newBotToken = '';
-        await fetchBots(botQuery, epoch);
-      } else toast(t('admin_bot_add_failed'), 'error');
-    }, epoch);
-  }
-
-  async function refreshMarketplace() {
-    const epoch = _sessionEpoch;
-    await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
-      const r = await adminFetch(epoch, `${API}/api/admin/marketplace/refresh`, { method: 'POST' });
-      if (r.ok) { toast(t('admin_marketplace_refreshed'), 'success'); await fetchBots(botQuery, epoch); }
-      else toast(t('common_refresh_failed'), 'error');
     }, epoch);
   }
 
@@ -524,32 +468,18 @@
     }, 200);
   }
 
-  let botSearchTimer: ReturnType<typeof setTimeout> | null = null;
-  function onBotSearch(q: string) {
-    if (!_sessionLive) return;
-    botSearchDraft = q;
-    if (botSearchTimer) clearTimeout(botSearchTimer);
-    const epoch = _sessionEpoch;
-    botSearchTimer = setTimeout(() => {
-      if (_expired(epoch)) return;
-      trackAsyncAdminLoad(fetchBots(q, epoch), epoch);
-    }, 200);
-  }
-
   // ── P7 oturum sınırı ─────────────────────────────────────────
   function _clearTimers(): void {
     if (userSearchTimer) { clearTimeout(userSearchTimer); userSearchTimer = null; }
-    if (botSearchTimer) { clearTimeout(botSearchTimer); botSearchTimer = null; }
   }
 
   /** Drop every fetched row so no previous account's data can be re-rendered. */
   function _resetState(): void {
+    me = { owner: false, capabilities: [] };
     stats = null;
     users = []; userTotal = 0; userPage = 1; userPages = 1; userQuery = ''; userSearchDraft = '';
     servers = []; bans = []; banIp = ''; banReason = ''; banDuration = '';
-    logs = []; logLevel = ''; broadcastMsg = '';
-    reactionRules = []; rrServerId = rrChannelId = rrMessageId = rrEmoji = rrRoleId = '';
-    bots = []; botQuery = ''; botSearchDraft = ''; newBotName = ''; newBotDesc = ''; newBotToken = '';
+    logs = []; logReport = null; allLogs = null; broadcastMsg = '';
     loading = false; error = '';
   }
 
@@ -570,7 +500,7 @@
   onMount(() => {
     document.addEventListener('bridge:auth-transition', _onSessionChange);
     document.addEventListener('bridge:auth-logout', _onSessionChange);
-    void loadTab('stats');
+    void start();
   });
 
   onDestroy(() => {
@@ -583,7 +513,8 @@
 </script>
 
 <!-- ── Shell ──────────────────────────────────────────────────── -->
-<div class="admin-overlay" role="dialog" aria-modal="true" tabindex="-1" aria-label={t('markup_admin_paneli_558cee8', "Admin Paneli")} use:focusTrap={{ active: true, initialFocus: 'button.admin-close-btn' }} onkeydown={(e) => { if (e.key === 'Escape') { e.preventDefault(); BridgeRegistry.call('closeAdminDashboard'); } }}>
+<!-- The panel is dark in every theme; what is in it takes its colours from the same place. -->
+<div class="admin-overlay" data-theme="dark" role="dialog" aria-modal="true" tabindex="-1" aria-label={t('markup_admin_paneli_558cee8', "Admin Paneli")} use:focusTrap={{ active: true, initialFocus: 'button.admin-close-btn' }} onkeydown={(e) => { if (e.key === 'Escape') { e.preventDefault(); BridgeRegistry.call('closeAdminDashboard'); } }}>
   <div class="admin-shell">
 
     <!-- Sidebar -->
@@ -710,12 +641,16 @@
                   <td class="tc muted nowrap">{fmtDate(u.createdAt)}</td>
                   <td style="text-align:right">
                     <div class="action-row">
-                      <button
-                        class="btn-action"
-                        class:danger={u.isAdmin}
-                        onclick={() => toggleAdmin(u._id, !u.isAdmin)}
-                      >{u.isAdmin ? '⬇ Yetkiyi Al' : '⬆ Admin Yap'}</button>
-                      <button class="btn-icon-danger" onclick={() => deleteUser(u._id, u.username)} aria-label={t('adm_delete_user', 'Kullanıcıyı sil')}>🗑</button>
+                      {#if me.owner}
+                        <button
+                          class="btn-action"
+                          class:danger={u.isAdmin}
+                          onclick={() => toggleAdmin(u._id, !u.isAdmin)}
+                        >{u.isAdmin ? t('adm_take_admin') : t('adm_make_admin')}</button>
+                      {/if}
+                      {#if may('users.delete')}
+                        <button class="btn-icon-danger" onclick={() => deleteUser(u._id, u.username)} aria-label={t('adm_delete_user', 'Kullanıcıyı sil')}>🗑</button>
+                      {/if}
                     </div>
                   </td>
                 </tr>
@@ -725,7 +660,7 @@
             </tbody>
           </table>
         </div>
-        <div class="pagination" aria-label="Sayfalama">
+        <div class="pagination" aria-label={t('adm_pages')}>
           {#if userPage > 1}
             <button class="btn-page" onclick={() => { const epoch = _sessionEpoch; trackAsyncAdminLoad(fetchUsers(userQuery, userPage - 1, epoch), epoch); }}>{t('adm_prev', '← Önceki')}</button>
           {/if}
@@ -754,7 +689,7 @@
                   <td class="tc">{s.discoverable ? '✅' : '—'}</td>
                   <td class="tc muted nowrap">{fmtDate(s.createdAt)}</td>
                   <td style="text-align:right">
-                    <button class="btn-icon-danger" onclick={() => deleteServer(s._id, s.name)}>{t('delete')}</button>
+                    {#if may('servers.delete')}<button class="btn-icon-danger" onclick={() => deleteServer(s._id, s.name)}>{t('delete')}</button>{/if}
                   </td>
                 </tr>
               {:else}
@@ -764,15 +699,21 @@
           </table>
         </div>
 
+      {:else if activeTab === 'roles'}
+        <h2 class="section-title">🔑 {t('adm_roles')}</h2>
+        <AdminRoles request={rolesRequest} canManage={may('roles.manage')} notify={toast}
+          guard={(run) => handled(t('adm_op_failed', 'İşlem başarısız'), run, rolesEpoch)} />
+
       {:else if activeTab === 'ip-bans'}
         <!-- ── IP Bans ─────────────────────────────────────────── -->
         <h2 class="section-title">{t('adm_ip_bans', '🚫 IP Yasakları')}</h2>
+        {#if may('network.ban')}
         <div class="card" style="margin-bottom:24px">
           <div class="card-label">{t('adm_new_ip_ban', '➢ Yeni IP Yasağı')}</div>
           <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:14px">
             <label class="field-label">
               {t('markup_ip_adresi_62003eb', "IP Adresi *")}
-              <input class="field-input" bind:value={banIp} placeholder="192.168.1.1 veya ::1" maxlength="45" />
+              <input class="field-input" bind:value={banIp} placeholder="192.168.1.1 / ::1" maxlength="45" />
             </label>
             <label class="field-label">
               {t('reason')}
@@ -791,6 +732,7 @@
           </div>
           <button class="btn-primary" onclick={addIpBan}>{t('markup_yasak_ekle_47c5664', "🚫 Yasak Ekle")}</button>
         </div>
+        {/if}
         <div class="muted" style="font-weight:600;margin-bottom:12px">Aktif Yasaklar ({bans.length})</div>
         {#if bans.length}
           <div class="table-wrap">
@@ -815,7 +757,7 @@
                       {/if}
                     </td>
                     <td style="text-align:right">
-                      <button class="btn-success" onclick={() => removeIpBan(b.ip)}>{t('adm_remove_ok', '✅ Kaldır')}</button>
+                      {#if may('network.ban')}<button class="btn-success" onclick={() => removeIpBan(b.ip)}>{t('adm_remove_ok', '✅ Kaldır')}</button>{/if}
                     </td>
                   </tr>
                 {/each}
@@ -830,29 +772,30 @@
         <!-- ── Logs ────────────────────────────────────────────── -->
         <h2 class="section-title">{t('markup_loglar_e75839f', "📋 Loglar")}</h2>
         <div style="display:flex;gap:12px;margin-bottom:18px;align-items:center">
-          <select class="field-input" style="max-width:180px" bind:value={logLevel}
-            onchange={reloadLogs}>
-            <option value="">{t('adm_all_levels', 'Tüm Seviyeler')}</option>
-            <option value="error">Error</option>
-            <option value="warn">Warn</option>
-            <option value="info">Info</option>
-            <option value="debug">Debug</option>
-          </select>
           <button class="btn-page" onclick={reloadLogs}>{t('markup_yenile_3e186b7', "🔄 Yenile")}</button>
+          {#if may('audit.verify')}<button class="btn-page" data-testid="admin-log-check" onclick={checkLogs}>{t('adm_log_check', 'Kaydı doğrula')}</button>
+            <button class="btn-page" data-testid="community-logs-check" onclick={checkAllLogs}>{t('adm_logs_check_all')}</button>{/if}
         </div>
+        {#if logReport}<div style="margin-bottom:18px"><LogReportView report={logReport} /></div>{/if}
+        {#if allLogs}
+          <div class="card" style="margin-bottom:18px;overflow-wrap:anywhere" role={allLogs.intact ? 'status' : 'alert'}>
+            {allLogs.intact
+              ? t('adm_logs_all_intact', undefined, { count: allLogs.sealed, logs: allLogs.logs })
+              : t('adm_logs_all_broken', undefined, { names: allLogs.broken.map((one) => one.serverId || 'Bridge').join(', ') })}
+          </div>
+        {/if}
         {#if logs.length}
           <div class="table-wrap">
             <table class="admin-table">
-              <thead><tr><th>{t('markup_zaman_444dff3', "Zaman")}</th><th>{t('markup_seviye_9a0ffa2', "Seviye")}</th><th>Event</th><th>{t('message')}</th></tr></thead>
+              <thead><tr><th>{t('markup_zaman_444dff3', "Zaman")}</th><th>{t('adm_log_admin', 'Yönetici')}</th><th>{t('adm_action', 'İşlem')}</th><th>{t('adm_log_target', 'Hedef')}</th><th>{t('adm_log_detail', 'Ayrıntı')}</th></tr></thead>
               <tbody>
-                {#each logs as l}
+                {#each logs as l (l._id)}
                   <tr>
-                    <td class="muted nowrap mono" style="font-size:11px">{fmtTime(l.ts)}</td>
-                    <td>
-                      <span class="log-badge log-{l.level}">{l.level.toUpperCase()}</span>
-                    </td>
-                    <td class="muted mono" style="font-size:11px">{l.event || '—'}</td>
-                    <td style="font-size:13px;color:#ccc">{l.msg}</td>
+                    <td class="muted nowrap mono">{fmtTime(l.createdAt)}</td>
+                    <td>{l.adminUsername}</td>
+                    <td class="mono">{l.action}</td>
+                    <td class="mono">{l.target || '—'}</td>
+                    <td class="muted">{l.detail || '—'}</td>
                   </tr>
                 {/each}
               </tbody>
@@ -874,118 +817,51 @@
             rows="5"
             aria-label={t('attr_duyuru_metni_de48e9d', "Duyuru metni")}
           ></textarea>
-          <div style="display:flex;gap:10px;margin-top:14px;align-items:center">
+          <div style="display:flex;gap:10px;margin-top:14px;align-items:center;flex-wrap:wrap">
+            <label class="muted" style="font-size:12px;display:flex;gap:6px;align-items:center">
+              {t('adm_broadcast_type', 'Tür')}
+              <select bind:value={broadcastType} data-testid="broadcast-type">
+                <option value="info">{t('sts_announce_info')}</option>
+                <option value="warning">{t('sts_announce_warning')}</option>
+                <option value="maintenance">{t('sts_announce_maintenance')}</option>
+              </select>
+            </label>
             <button class="btn-primary" onclick={sendBroadcast}>{t('adm_send', '📢 Gönder')}</button>
-            <span class="muted" style="font-size:12px">{broadcastMsg.length} karakter</span>
+            <span class="muted" style="font-size:12px">{t('adm_char_count', '{count} karakter', { count: broadcastMsg.length })}</span>
           </div>
         </div>
 
       {:else if activeTab === 'reaction-roles'}
-        <!-- ── Reaction Roles ──────────────────────────────────── -->
         <h2 class="section-title">{t('markup_reaction_roller_97bd747', "⚡ Reaction Roller")}</h2>
-        <div class="card" style="margin-bottom:24px">
-          <div class="card-label">{t('markup_yeni_kural_ekle_25013b1', "➢ Yeni Kural Ekle")}</div>
-          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:14px">
-            {#each [
-              { label: t("surface_sunucu_id_a89a4e"),  bind: 'rrServerId',  ph: 'server-id' },
-              { label: t("surface_kanal_id_fff445"),   bind: 'rrChannelId', ph: 'channel-id' },
-              { label: t("surface_mesaj_id_5d5520"),   bind: 'rrMessageId', ph: 'message-id' },
-              { label: 'Emoji *',      bind: 'rrEmoji',     ph: '👍 veya :thumbsup:' },
-              { label: t("surface_rol_id_460d56"),     bind: 'rrRoleId',    ph: 'role-id' },
-            ] as f}
-              <label class="field-label">
-                {f.label}
-                {#if f.bind === 'rrServerId'}
-                  <input class="field-input" bind:value={rrServerId} placeholder={f.ph} />
-                {:else if f.bind === 'rrChannelId'}
-                  <input class="field-input" bind:value={rrChannelId} placeholder={f.ph} />
-                {:else if f.bind === 'rrMessageId'}
-                  <input class="field-input" bind:value={rrMessageId} placeholder={f.ph} />
-                {:else if f.bind === 'rrEmoji'}
-                  <input class="field-input" bind:value={rrEmoji} placeholder={f.ph} />
-                {:else}
-                  <input class="field-input" bind:value={rrRoleId} placeholder={f.ph} />
-                {/if}
-              </label>
-            {/each}
-          </div>
-          <button class="btn-primary" onclick={addReactionRole}>{t('markup_kural_ekle_17e703b', "⚡ Kural Ekle")}</button>
-        </div>
-        {#if reactionRules.length}
-          <div class="table-wrap">
-            <table class="admin-table">
-              <thead><tr><th>{t('cp_category_server')}</th><th>{t('ui_kanal')}</th><th>{t('message')}</th><th>{t('emoji')}</th><th>{t('markup_rol_a73f134', "Rol")}</th><th>{t('adm_action', 'İşlem')}</th></tr></thead>
-              <tbody>
-                {#each reactionRules as rule}
-                  <tr>
-                    <td class="mono muted" style="font-size:11px">{rule.serverId}</td>
-                    <td class="mono muted" style="font-size:11px">{rule.channelId}</td>
-                    <td class="mono muted" style="font-size:11px">{rule.messageId}</td>
-                    <td style="font-size:20px;text-align:center">{rule.emoji}</td>
-                    <td class="mono muted" style="font-size:11px">{rule.roleId}</td>
-                    <td>
-                      <button class="btn-icon-danger" onclick={() => deleteReactionRule(rule._id)} aria-label={t('adm_delete_rule', 'Kuralı sil')}>🗑</button>
-                    </td>
-                  </tr>
-                {/each}
-              </tbody>
-            </table>
-          </div>
-        {:else}
-          <div class="empty">{t('adm_no_reaction_roles', 'Reaction rol kuralı yok')}</div>
-        {/if}
+        <AdminReactionRoles request={rolesRequest} canManage={may('reaction_roles.manage')} notify={toast}
+          guard={(run) => handled(t('adm_op_failed', 'İşlem başarısız'), run, rolesEpoch)} />
+
+      {:else if activeTab === 'labs'}
+        <h2 class="section-title">🧪 {t('lab_title', 'Labs')}</h2>
+        <AdminLabs request={rolesRequest} canManage={may('labs.manage')} notify={toast}
+          guard={(run) => handled(t('adm_op_failed', 'İşlem başarısız'), run, rolesEpoch)} />
+
+      {:else if activeTab === 'incidents'}
+        <h2 class="section-title">🚦 {t('ainc_tab', 'Olaylar')}</h2>
+        <AdminIncidents request={rolesRequest} canManage={may('incidents.manage')} notify={toast}
+          guard={(run) => handled(t('adm_op_failed', 'İşlem başarısız'), run, rolesEpoch)} />
+
+      {:else if activeTab === 'feedback'}
+        <h2 class="section-title">💬 {t('adm_feedback_tab', 'Feedback')}</h2>
+        <AdminFeedback request={(path, init) => adminFetch(rolesEpoch, `${API}/api${path}`, init)} notify={toast}
+          guard={(run) => handled(t('adm_op_failed', 'İşlem başarısız'), run, rolesEpoch)} />
 
       {:else if activeTab === 'marketplace'}
-        <!-- ── Marketplace ─────────────────────────────────────── -->
-        <h2 class="section-title">{t('markup_bot_marketplace_0fa982d', "🛒 Bot Marketplace")}</h2>
-        <div style="display:flex;gap:12px;margin-bottom:18px;align-items:center">
-          <input class="search-input" placeholder={t('attr_bot_ara_52f815f', "Bot ara…")} value={botSearchDraft}
-            oninput={(e) => onBotSearch((e.target as HTMLInputElement).value)} aria-label={t('attr_bot_ara_0294678', "Bot ara")} />
-          <button class="btn-page" onclick={refreshMarketplace}>{t('markup_yenile_3e186b7', "🔄 Yenile")}</button>
-        </div>
-        <div class="card" style="margin-bottom:24px">
-          <div class="card-label">{t('markup_yeni_bot_ekle_83a4518', "➢ Yeni Bot Ekle")}</div>
-          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:14px">
-            <label class="field-label">{t('markup_ad_248f2c6', "Ad *")} <input class="field-input" bind:value={newBotName} placeholder={t('adm_bot_name_ph', 'BotAdı')} /></label>
-            <label class="field-label">{t('adm_description', 'Açıklama')} <input class="field-input" bind:value={newBotDesc} placeholder={t('adm_description_ph', 'Açıklama…')} /></label>
-            <label class="field-label">Token <input class="field-input" type="password" bind:value={newBotToken} placeholder="bot-token" /></label>
-          </div>
-          <button class="btn-primary" onclick={addBot}>{t('markup_bot_ekle_f0a2644', "➕ Bot Ekle")}</button>
-        </div>
-        <div class="table-wrap">
-          <table class="admin-table">
-            <thead><tr><th>{t('markup_bot_3a3192e', "Bot")}</th><th>{t('adm_featured', 'Öne Çıkan')}</th><th>{t('markup_eklenme_8133164', "Eklenme")}</th><th style="text-align:right">{t('adm_actions', 'İşlemler')}</th></tr></thead>
-            <tbody>
-              {#each bots as bot}
-                <tr>
-                  <td>
-                    <div class="user-name">{bot.name}</div>
-                    <div class="muted" style="font-size:11px">{bot.description}</div>
-                  </td>
-                  <td class="tc">{bot.isFeatured ? '⭐' : '—'}</td>
-                  <td class="tc muted nowrap">{fmtDate(bot.createdAt)}</td>
-                  <td style="text-align:right">
-                    <div class="action-row">
-                      <button class="btn-action" onclick={() => toggleFeatured(bot._id, !bot.isFeatured)}>
-                        {bot.isFeatured ? '★ Geri Al' : t("surface_one_c_kar_e3982b")}
-                      </button>
-                      <button class="btn-icon-danger" onclick={() => deleteBot(bot._id, bot.name)} aria-label={t('ui_botu_sil')}>🗑</button>
-                    </div>
-                  </td>
-                </tr>
-              {:else}
-                <tr><td colspan="4" class="empty">{t('adm_no_bots', 'Bot bulunamadı')}</td></tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
+        <h2 class="section-title">🛒 Marketplace</h2>
+        <AdminMarketplace request={(path, init) => adminFetch(rolesEpoch, `${API}/api${path}`, init)} notify={toast}
+          guard={(run) => handled(t('adm_op_failed', 'İşlem başarısız'), run, rolesEpoch)} />
       {/if}
     </main>
   </div>
 </div>
 
 <style>
-  .admin-overlay {
+  .admin-overlay { color: var(--text-primary);
     position: fixed; inset: 0; height: var(--bridge-visual-viewport-height, 100dvh);
     background: rgba(0,0,0,.82); /* Yonetim ortusu bir MODALDIR; modal katmani zaten tanimli. */
     z-index: var(--z-modal);
@@ -1017,97 +893,90 @@
     padding: 20px 16px 12px; display: flex; align-items: center; gap: 10px;
     border-bottom: 1px solid #1e1e35;
   }
-  .admin-sidebar-icon { font-size: 22px; }
-  .admin-sidebar-title { font-weight: 700; font-size: 15px; color: #e0e0f0; }
-  .admin-sidebar-sub  { font-size: 11px; color: #555; }
+  .admin-sidebar-icon { font-size: calc(22px * var(--font-scale, 1)); }
+  .admin-sidebar-title { font-weight: 700; font-size: var(--text-md); color: #e0e0f0; }
+  .admin-sidebar-sub  { font-size: var(--text-xs); color: #9090ab; }
   .admin-nav { padding: 8px 0; flex: 1; overflow-y: auto; }
   .admin-nav-btn {
-    width: 100%; background: none; border: none; color: #6e6e9a; padding: 10px 18px;
-    text-align: left; cursor: pointer; font-size: 13.5px; display: flex; align-items: center;
+    width: 100%; background: none; border: none; color: #9494bd; padding: 10px 18px;
+    text-align: left; cursor: pointer; font-size: calc(13.5px * var(--font-scale, 1)); display: flex; align-items: center;
     gap: 10px; transition: background .12s, color .12s;
   }
   .admin-nav-btn:hover { background: rgba(45,156,219,.1); color: #aab0e8; }
   .admin-nav-btn.active { background: rgba(45,156,219,.18); color: #8892f8; font-weight: 600; }
   .admin-sidebar-footer { padding: 12px; }
   .admin-close-btn {
-    width: 100%; padding: 9px; background: #1e1e35; border: none; color: #888;
-    border-radius: 8px; cursor: pointer; font-size: 13px;
+    width: 100%; padding: 9px; background: #1e1e35; border: none; color: #9c9cb4;
+    border-radius: 8px; cursor: pointer; font-size: var(--text-sm-p);
   }
   .admin-close-btn:hover { background: #2a2a45; color: #ccc; }
 
   /* Content */
   .admin-content { flex: 1; overflow-y: auto; background: #0f0f1a; padding: 28px 32px; }
-  .admin-loading { color: #444; padding: 40px; text-align: center; font-size: 14px; }
-  .admin-error   { color: #e55; padding: 20px; font-size: 14px; }
-  .section-title { color: #d0d0f0; margin: 0 0 20px; font-size: 18px; font-weight: 700; }
+  .admin-loading { color: #9090ab; padding: 40px; text-align: center; font-size: var(--text-base); }
+  .admin-error   { color: #e55; padding: 20px; font-size: var(--text-base); }
+  .section-title { color: #d0d0f0; margin: 0 0 20px; font-size: var(--text-lg-p); font-weight: 700; }
 
   /* Stat cards */
   .stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-bottom: 28px; }
   .stat-card { background: #161627; border-radius: 12px; padding: 18px 20px; border: 1px solid #1e1e38; }
-  .stat-label { color: #555; font-size: 12px; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
-  .stat-value { font-size: 26px; font-weight: 700; }
+  .stat-label { color: #9090ab; font-size: var(--text-sm); margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+  .stat-value { font-size: calc(26px * var(--font-scale, 1)); font-weight: 700; }
 
   /* Cards */
   .card { background: #161627; border-radius: 12px; padding: 20px; border: 1px solid #1e1e38; }
-  .card-label { color: #888; font-size: 13px; margin-bottom: 14px; font-weight: 600; }
-  .row-item { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #1e1e38; font-size: 13px; }
+  .card-label { color: #9c9cb4; font-size: var(--text-sm-p); margin-bottom: 14px; font-weight: 600; }
+  .row-item { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #1e1e38; font-size: var(--text-sm-p); }
   .row-label { color: #bbb; }
 
   /* Tables */
   .table-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid #1e1e38; }
-  .admin-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .admin-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm-p); }
   .admin-table thead tr { background: #12121f; }
-  .admin-table th { text-align: left; padding: 11px 14px; color: #555; font-weight: 600; border-bottom: 1px solid #1e1e38; white-space: nowrap; }
+  .admin-table th { text-align: left; padding: 11px 14px; color: #9090ab; font-weight: 600; border-bottom: 1px solid #1e1e38; white-space: nowrap; }
   .admin-table tbody tr { border-bottom: 1px solid #1a1a2e; }
   .admin-table tbody tr:hover { background: rgba(255,255,255,.02); }
   .admin-table td { padding: 10px 14px; }
 
   /* Form controls */
-  .field-label { font-size: 11px; color: #666; display: block; }
+  .field-label { font-size: var(--text-xs); color: #9090ab; display: block; }
   .field-input {
     width: 100%; background: #0f0f1a; color: #ccc; border: 1px solid #2a2a45;
-    border-radius: 7px; padding: 9px 12px; font-size: 13px; box-sizing: border-box;
+    border-radius: 7px; padding: 9px 12px; font-size: var(--text-sm-p); box-sizing: border-box;
     margin-top: 5px;
   }
   .field-input:focus { outline: none; border-color: #4a52c8; }
   .search-input {
     flex: 1; max-width: 320px; background: #161627; border: 1px solid #2a2a45; color: #ccc;
-    border-radius: 8px; padding: 9px 14px; font-size: 13px;
+    border-radius: 8px; padding: 9px 14px; font-size: var(--text-sm-p);
   }
   .search-input:focus { outline: none; border-color: #4a52c8; }
   .broadcast-textarea {
     width: 100%; background: #0f0f1a; color: #ccc; border: 1px solid #2a2a45;
-    border-radius: 8px; padding: 12px; font-size: 13px; box-sizing: border-box;
+    border-radius: 8px; padding: 12px; font-size: var(--text-sm-p); box-sizing: border-box;
     resize: vertical; font-family: inherit;
   }
 
   /* Buttons */
-  .btn-primary { background: #2d9cdb; color: #fff; border: none; border-radius: 8px; padding: 9px 22px; cursor: pointer; font-size: 13px; font-weight: 600; }
-  .btn-primary:hover { background: #2489c4; }
-  .btn-page { background: #161627; color: #888; border: 1px solid #1e1e38; padding: 6px 16px; border-radius: 7px; cursor: pointer; font-size: 13px; }
+  .btn-primary { background: #1c74a8; color: #fff; border: none; border-radius: 8px; padding: 9px 22px; cursor: pointer; font-size: var(--text-sm-p); font-weight: 600; }
+  .btn-primary:hover { background: #18648f; }
+  .btn-page { background: #161627; color: #9c9cb4; border: 1px solid #1e1e38; padding: 6px 16px; border-radius: 7px; cursor: pointer; font-size: var(--text-sm-p); }
   .btn-page:hover { color: #ccc; }
-  .btn-action { background: #1a1e3a; color: #8892f8; border: 1px solid #2a3070; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .btn-action { background: #1a1e3a; color: #8892f8; border: 1px solid #2a3070; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: var(--text-xs); font-weight: 600; white-space: nowrap; }
   .btn-action.danger { background: #2a1010; color: #e55; border-color: #3a1515; }
   .btn-action:hover { opacity: .85; }
-  .btn-icon-danger { background: #1e1a1a; color: #e55; border: 1px solid #3a2020; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 12px; }
-  .btn-success { background: #0f2018; color: #2ecc9a; border: 1px solid #1a3a28; border-radius: 6px; padding: 4px 12px; cursor: pointer; font-size: 11px; font-weight: 600; }
+  .btn-icon-danger { background: #1e1a1a; color: #e55; border: 1px solid #3a2020; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: var(--text-sm); }
+  .btn-success { background: #0f2018; color: #2ecc9a; border: 1px solid #1a3a28; border-radius: 6px; padding: 4px 12px; cursor: pointer; font-size: var(--text-xs); font-weight: 600; }
 
   /* Helpers */
-  .muted { color: #555; }
-  .muted-count { color: #555; font-size: 13px; }
+  .muted { color: #9090ab; }
+  .muted-count { color: #9090ab; font-size: var(--text-sm-p); }
   .nowrap { white-space: nowrap; }
   .mono { font-family: monospace; }
   .tc { text-align: center; }
-  .empty { color: #444; padding: 40px; text-align: center; font-size: 14px; }
+  .empty { color: #9090ab; padding: 40px; text-align: center; font-size: var(--text-base); }
   .action-row { display: flex; gap: 6px; justify-content: flex-end; }
   .user-name { font-weight: 600; color: #d0d0f0; }
-  .user-handle { color: #555; font-size: 11px; }
+  .user-handle { color: #9090ab; font-size: var(--text-xs); }
   .pagination { display: flex; gap: 8px; margin-top: 18px; justify-content: center; align-items: center; }
-
-  /* Log level badges */
-  .log-badge { border-radius: 4px; padding: 2px 7px; font-size: 10px; font-weight: 700; }
-  .log-error { background: #2a0f0f; color: #e55; }
-  .log-warn  { background: #2a1f0a; color: #faa61a; }
-  .log-info  { background: #0a1a2a; color: #57aaff; }
-  .log-debug { background: #1a1a2a; color: #888; }
 </style>

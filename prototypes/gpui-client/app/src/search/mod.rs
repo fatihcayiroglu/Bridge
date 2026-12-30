@@ -71,6 +71,17 @@ pub enum Hit {
     Member { user: User },
 }
 
+/// This many older pages are read for one message.
+const SEEK_PAGES: u8 = 40;
+
+/// A message that is looked for in the history of its channel.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Seek {
+    channel: String,
+    id: String,
+    pages: u8,
+}
+
 /// Search results held by the reducer (replaced wholesale per query — snapshot
 /// semantics, like the channel list).
 #[derive(Debug, Default, Clone)]
@@ -129,7 +140,7 @@ impl crate::state::AppState {
             seen_ids: BTreeSet::new(),
             selected: 0,
         });
-        let channel_id = self.selected_channel.clone();
+        let channel_id = self.search_channel();
         vec![m(Cmd::Search {
             generation,
             server_id: server.id.clone(),
@@ -138,6 +149,11 @@ impl crate::state::AppState {
             limit: SEARCH_PAGE,
             offset: 0,
         })]
+    }
+
+    fn search_channel(&self) -> Option<String> {
+        let open = self.selected_channel.clone();
+        open.filter(|_| !self.search_widely)
     }
 
     /// Load the next page of the current search. Offset advances by the number of
@@ -153,12 +169,14 @@ impl crate::state::AppState {
         let generation = next_generation_after(search.generation);
         search.generation = generation;
         search.loading = true;
+        let query = search.query.clone();
         let server_id = self.selected_server.clone().unwrap_or_default();
+        let channel_id = self.search_channel();
         vec![m(Cmd::Search {
             generation,
             server_id,
-            channel_id: self.selected_channel.clone(),
-            query: search.query.clone(),
+            channel_id,
+            query,
             limit: SEARCH_PAGE,
             offset,
         })]
@@ -212,6 +230,53 @@ impl crate::state::AppState {
                 vec![]
             }
         }
+    }
+
+    /// Go to a message, however long ago it was written.
+    pub fn seek(&mut self, channel: &str, id: &str) -> Vec<Command> {
+        self.seeking = Some(Seek {
+            channel: channel.into(),
+            id: id.into(),
+            pages: 0,
+        });
+        self.select_channel(channel)
+    }
+
+    /// The next older page, while the message that is looked for was not in the last one.
+    pub(crate) fn seek_due(&mut self) -> Vec<Command> {
+        let Some(seek) = self.seeking.as_mut() else {
+            return vec![];
+        };
+        let here = self.inbox.selected.is_none();
+        if !here || self.selected_channel.as_ref() != Some(&seek.channel) {
+            self.seeking = None;
+            return vec![];
+        }
+        let Some(log) = self.logs.get(&seek.channel).filter(|log| log.loaded) else {
+            return vec![];
+        };
+        if log.loading_older || log.index_of(&seek.id).is_some() {
+            return vec![];
+        }
+        if log.has_more && seek.pages < SEEK_PAGES {
+            seek.pages += 1;
+            let older = self.load_older();
+            if !older.is_empty() {
+                return older;
+            }
+        }
+        self.seeking = None;
+        self.say(crate::i18n::Msg::MessageTooOld);
+        vec![]
+    }
+
+    /// Where the message that was looked for stands. Told once.
+    pub(crate) fn sought(&mut self) -> Option<usize> {
+        let seek = self.seeking.as_ref()?;
+        let at = self.logs.get(&seek.channel)?.index_of(&seek.id)?;
+        let seek = self.seeking.take()?;
+        self.shown = Some(seek.id);
+        Some(at)
     }
 
     /// Clear the current search, discarding any in-flight request's future response

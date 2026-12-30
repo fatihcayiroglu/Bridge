@@ -120,8 +120,8 @@ describe('P7 D3 upgrade source: fail closed before any mutation', () => {
     const boot = fs.readFileSync(path.resolve(__dirname, '../db/postgres/index.ts'), 'utf8');
     const cli = fs.readFileSync(path.resolve(__dirname, '../db/migrate-postgres.ts'), 'utf8');
     const first = boot.indexOf('await verifyUpgradeSource(client)');
-    const ddl = boot.indexOf('await pool.query(SCHEMA)');
-    const inline = boot.indexOf('await runInlineMigrations(pool)');
+    const ddl = boot.indexOf('await client.query(SCHEMA)');
+    const inline = boot.indexOf('await runInlineMigrations(client)');
     expect(first).toBeGreaterThan(-1);
     expect(ddl).toBeGreaterThan(first);
     expect(inline).toBeGreaterThan(first);

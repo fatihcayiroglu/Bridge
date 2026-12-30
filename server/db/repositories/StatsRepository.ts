@@ -114,21 +114,21 @@ class StatsRepository {
     };
   }
 
-  async getGrowthSeries(serverId: string, since: number): Promise<{ joinSeries: GrowthSeriesRow[]; msgSeries: MsgSeriesRow[]; totalMembers: number }> {
+  async getGrowthSeries(serverId: string, since: number, zone = 'UTC'): Promise<{ joinSeries: GrowthSeriesRow[]; msgSeries: MsgSeriesRow[]; totalMembers: number }> {
     const [joinRes, msgRes, totalRes] = await Promise.all([
       pool.query<{ day: string; newMembers: string }>(
-        `SELECT TO_CHAR(TO_TIMESTAMP("joinedAt"/1000) AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+        `SELECT TO_CHAR(TO_TIMESTAMP("joinedAt"/1000) AT TIME ZONE $3::text, 'YYYY-MM-DD') AS day,
                 COUNT(*) AS "newMembers"
          FROM members WHERE "serverId"=$1 AND COALESCE(banned, FALSE)=FALSE AND "joinedAt">=$2
          GROUP BY day ORDER BY day ASC`,
-        [serverId, since]
+        [serverId, since, zone]
       ),
       pool.query<{ day: string; msgCount: string }>(
-        `SELECT TO_CHAR(TO_TIMESTAMP("createdAt"/1000) AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+        `SELECT TO_CHAR(TO_TIMESTAMP("createdAt"/1000) AT TIME ZONE $3::text, 'YYYY-MM-DD') AS day,
                 COUNT(*) AS "msgCount"
          FROM messages WHERE "serverId"=$1 AND "createdAt">=$2
          GROUP BY day ORDER BY day ASC`,
-        [serverId, since]
+        [serverId, since, zone]
       ),
       pool.query<{ count: string }>(`SELECT COUNT(*) AS count FROM members WHERE "serverId"=$1 AND COALESCE(banned, FALSE)=FALSE`, [serverId]),
     ]);
@@ -140,21 +140,21 @@ class StatsRepository {
     };
   }
 
-  async getActivityDistribution(serverId: string, since: number): Promise<{ hours: HourDistRow[]; dows: DowDistRow[] }> {
+  async getActivityDistribution(serverId: string, since: number, zone = 'UTC'): Promise<{ hours: HourDistRow[]; dows: DowDistRow[] }> {
     const [hourRes, dowRes] = await Promise.all([
       pool.query<{ hour: string; msgCount: string }>(
-        `SELECT EXTRACT(HOUR FROM TO_TIMESTAMP("createdAt"/1000) AT TIME ZONE 'UTC')::int AS hour,
+        `SELECT EXTRACT(HOUR FROM TO_TIMESTAMP("createdAt"/1000) AT TIME ZONE $3::text)::int AS hour,
                 COUNT(*) AS "msgCount"
          FROM messages WHERE "serverId"=$1 AND "createdAt">=$2
          GROUP BY hour ORDER BY hour ASC`,
-        [serverId, since]
+        [serverId, since, zone]
       ),
       pool.query<{ dow: string; msgCount: string }>(
-        `SELECT EXTRACT(DOW FROM TO_TIMESTAMP("createdAt"/1000) AT TIME ZONE 'UTC')::int AS dow,
+        `SELECT EXTRACT(DOW FROM TO_TIMESTAMP("createdAt"/1000) AT TIME ZONE $3::text)::int AS dow,
                 COUNT(*) AS "msgCount"
          FROM messages WHERE "serverId"=$1 AND "createdAt">=$2
          GROUP BY dow ORDER BY dow ASC`,
-        [serverId, since]
+        [serverId, since, zone]
       ),
     ]);
 
@@ -166,22 +166,28 @@ class StatsRepository {
 
   async getRetention(serverId: string): Promise<RetentionRow & { memberTotal: number }> {
     const now = Date.now();
-    const [dau, wau, mau, memberTotal] = await Promise.all([
-      pool.query<{ count: string }>(`SELECT COUNT(DISTINCT "userId") AS count FROM messages WHERE "serverId"=$1 AND "createdAt">=$2`, [serverId, now - 86400_000]),
-      pool.query<{ count: string }>(`SELECT COUNT(DISTINCT "userId") AS count FROM messages WHERE "serverId"=$1 AND "createdAt">=$2`, [serverId, now - 7 * 86400_000]),
-      pool.query<{ count: string }>(`SELECT COUNT(DISTINCT "userId") AS count FROM messages WHERE "serverId"=$1 AND "createdAt">=$2`, [serverId, now - 30 * 86400_000]),
+    // A share of the members: whoever left is in neither number.
+    const [active, memberTotal] = await Promise.all([
+      pool.query<{ dau: string; wau: string; mau: string }>(
+        `SELECT COUNT(DISTINCT "userId") FILTER (WHERE "createdAt">=$2) AS dau,
+                COUNT(DISTINCT "userId") FILTER (WHERE "createdAt">=$3) AS wau,
+                COUNT(DISTINCT "userId") AS mau
+         FROM messages WHERE "serverId"=$1 AND "createdAt">=$4
+           AND EXISTS (SELECT 1 FROM members n WHERE n."serverId"=messages."serverId" AND n."userId"=messages."userId" AND COALESCE(n.banned, FALSE)=FALSE)`,
+        [serverId, now - 86400_000, now - 7 * 86400_000, now - 30 * 86400_000]
+      ),
       pool.query<{ count: string }>(`SELECT COUNT(*) AS count FROM members WHERE "serverId"=$1 AND COALESCE(banned, FALSE)=FALSE`, [serverId]),
     ]);
 
     return {
-      dau:         parseInt(dau.rows[0]?.count  ?? '0', 10),
-      wau:         parseInt(wau.rows[0]?.count  ?? '0', 10),
-      mau:         parseInt(mau.rows[0]?.count  ?? '0', 10),
+      dau:         parseInt(active.rows[0]?.dau ?? '0', 10),
+      wau:         parseInt(active.rows[0]?.wau ?? '0', 10),
+      mau:         parseInt(active.rows[0]?.mau ?? '0', 10),
       memberTotal: parseInt(memberTotal.rows[0]?.count ?? '0', 10),
     };
   }
 
-  async getCsvData(serverId: string, since: number): Promise<{
+  async getCsvData(serverId: string, since: number, zone = 'UTC'): Promise<{
     joinRows:       { day: string; newMembers: string }[];
     msgRows:        { day: string; msgCount: string }[];
     topUsers:       { displayName: string; msgCount: string }[];
@@ -189,18 +195,18 @@ class StatsRepository {
   }> {
     const [joinRes, msgRes, topRes, chanRes] = await Promise.all([
       pool.query<{ day: string; newMembers: string }>(
-        `SELECT TO_CHAR(TO_TIMESTAMP("joinedAt"/1000) AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+        `SELECT TO_CHAR(TO_TIMESTAMP("joinedAt"/1000) AT TIME ZONE $3::text, 'YYYY-MM-DD') AS day,
                 COUNT(*) AS "newMembers"
          FROM members WHERE "serverId"=$1 AND COALESCE(banned, FALSE)=FALSE AND "joinedAt">=$2
          GROUP BY day ORDER BY day ASC`,
-        [serverId, since]
+        [serverId, since, zone]
       ),
       pool.query<{ day: string; msgCount: string }>(
-        `SELECT TO_CHAR(TO_TIMESTAMP("createdAt"/1000) AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+        `SELECT TO_CHAR(TO_TIMESTAMP("createdAt"/1000) AT TIME ZONE $3::text, 'YYYY-MM-DD') AS day,
                 COUNT(*) AS "msgCount"
          FROM messages WHERE "serverId"=$1 AND "createdAt">=$2
          GROUP BY day ORDER BY day ASC`,
-        [serverId, since]
+        [serverId, since, zone]
       ),
       pool.query<{ displayName: string; msgCount: string }>(
         `SELECT MAX("displayName") AS "displayName", COUNT(*) AS "msgCount"

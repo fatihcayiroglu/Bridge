@@ -1,0 +1,183 @@
+import XCTest
+@testable import Bridge
+
+private final class MemoryVault: Vault, @unchecked Sendable {
+    private let lock = NSLock()
+    private var kept: [String: String] = [:]
+    var all: [String: String] { lock.withLock { kept } }
+    func read(name: String) throws -> String? { lock.withLock { kept[name] } }
+    func write(name: String, secret: String) throws { lock.withLock { kept[name] = secret } }
+    func erase(name: String) throws { _ = lock.withLock { kept.removeValue(forKey: name) } }
+}
+
+@MainActor
+final class SessionTests: XCTestCase {
+    private func defaults() -> UserDefaults {
+        let name = "bridge.tests.\(UUID().uuidString)"
+        let d = UserDefaults(suiteName: name)!
+        d.removePersistentDomain(forName: name)
+        return d
+    }
+
+    func testTheTenGamesAndTheWorldComeFromTheSharedCore() throws {
+        final class Quiet: Watcher, @unchecked Sendable { func changed(what: Changed) {} }
+        let bridge = try Bridge(address: "https://bridge.example", vault: MemoryVault(), watcher: Quiet())
+        let games = bridge.gameCatalog()
+        XCTAssertEqual(games.count, 10)
+        XCTAssertEqual(games.first?.id, "mini-golf")
+        XCTAssertEqual(games.first?.control, .aim)
+        XCTAssertEqual(games.first { $0.id == "tower-chaos" }?.control, .drop)
+        XCTAssertFalse(games.contains { $0.id == "hide-and-seek" && $0.watchable })
+        XCTAssertEqual(bridge.play().stage, .out)
+        XCTAssertNil(bridge.picture(width: 640, height: 360, calm: false), "nothing is drawn outside the world")
+        bridge.goToGame(game: "tower-chaos", watch: false)
+        XCTAssertEqual(bridge.play().stage, .out, "nobody walks outside the world")
+        for notice in [PlayNotice.notOpen, .forbidden, .full, .removed, .replaced, .lost, .failed, .gameFull, .gameFailed, .nobodyPlays, .watchEnded, .tooFar] {
+            XCTAssertFalse(notice.text.isEmpty)
+            XCTAssertFalse(notice.text.hasPrefix("world_"), "a key, not words: \(notice.text)")
+        }
+    }
+
+    func testAddresses() throws {
+        XCTAssertEqual(try serverAddress(typed: "bridge.example"), "https://bridge.example")
+        XCTAssertThrowsError(try serverAddress(typed: "http://bridge.example"))
+        XCTAssertEqual(try serverAddress(typed: "http://localhost:3000"), "http://localhost:3000")
+    }
+
+    func testProblemsNeverCarryTheServersWords() {
+        XCTAssertEqual(Problem(Trouble.Wait(seconds: 30)), .wait(seconds: 30))
+        XCTAssertEqual(Problem(Trouble.Refused(code: String(repeating: "X", count: 500))), .refused(code: String(repeating: "X", count: 64)))
+        XCTAssertEqual(Problem(NSError(domain: "stack and secrets", code: 1)), .unexpected)
+        XCTAssertEqual(Problem.address("http://bridge.example", Trouble.BadAddress), .addressPlain)
+        XCTAssertEqual(Problem(Trouble.SecondFactor), .secondFactor)
+        XCTAssertEqual(Problem.refused(code: "PAIRING_TAKEN").pairText, String(localized: "pair_taken"))
+    }
+
+    func testACodeForAnotherDeviceNeedsAServerFirst() async {
+        let session = Session(vault: MemoryVault(), defaults: defaults())
+        session.pairWithAnother(typed: "http://bridge.example")
+        XCTAssertEqual(session.screen, .signIn(address: "http://bridge.example", problem: .addressPlain, busy: false))
+        // Signed in nowhere: nothing to let in with.
+        await session.pairLook("BCDF-GHJK")
+        XCTAssertEqual(session.letIn, LetIn())
+    }
+
+    func testRefusalsOfLettingInHaveWordsOfTheirOwn() async {
+        let own: [Problem] = [.gone, .offline, .refused(code: "PAIRING_TAKEN"), .refused(code: "PAIRING_SIGN_IN_AGAIN")]
+        let texts = own.map(\.pairText)
+        XCTAssertEqual(Set(texts).count, own.count, "each refusal says something different")
+        for (p, t) in zip(own, texts) {
+            XCTAssertFalse(t.isEmpty)
+            XCTAssertFalse(t.hasPrefix("pair_"), "a key, not words: \(t)")
+            XCTAssertNotEqual(t, p.text, "\(p) has the words of letting in, not the general ones")
+        }
+        // Anything else the server refuses with is said as everywhere else in the app.
+        XCTAssertEqual(Problem.refused(code: "SOMETHING_ELSE").pairText, Problem.refused(code: "SOMETHING_ELSE").text)
+        XCTAssertEqual(Problem.wrongPassword.pairText, Problem.wrongPassword.text)
+        // Without a device that was looked at, neither allowing nor refusing does anything.
+        let session = Session(vault: MemoryVault(), defaults: defaults())
+        await session.pairAllow(password: "pw", second: nil)
+        await session.pairRefuse()
+        XCTAssertEqual(session.letIn, LetIn())
+        session.stopPairing()
+        XCTAssertEqual(session.screen, .signIn(address: "", problem: nil, busy: false))
+    }
+
+    func testTheSoundsComeFromTheCoreAndHaveWords() {
+        for cue in [Cue.message, .connectLost, .connectBack] {
+            let pcm = cueSound(cue: cue)
+            XCTAssertFalse(pcm.isEmpty)
+            XCTAssertLessThanOrEqual(pcm.count, 24_000, "at most half a second")
+            XCTAssertLessThan(pcm.map { abs(Int($0)) }.max() ?? 0, 32_767)
+            XCTAssertFalse(Cues.words(cue, from: "Ada").hasPrefix("cue_"))
+        }
+        XCTAssertTrue(Cues.words(.message, from: "Ada").contains("Ada"))
+        XCTAssertEqual(Cues.words(.message, from: " "), String(format: String(localized: "cue_message"), String(localized: "cue_somebody")))
+    }
+
+    func testAClientIsCalledAsOnTheDesktop() {
+        XCTAssertEqual(PairAsk(code: "X", app: "Chrome", system: "Android", otherNetwork: false).client, "Chrome · Android")
+        XCTAssertEqual(PairAsk(code: "X", app: "unknown", system: "", otherNetwork: false).client, String(localized: "session_unknown"))
+    }
+
+    func testEveryProblemHasWords() {
+        let all: [Problem] = [.badAddress, .addressPlain, .offline, .wrongPassword, .wrongCode, .codeExpired, .unverified,
+                              .wait(seconds: 5), .signedOut, .vaultClosed, .notAllowed, .gone, .tooLong, .sealed, .secondFactor,
+                              .refused(code: "X"), .unexpected, .missing]
+        for p in all {
+            XCTAssertFalse(p.text.isEmpty)
+            XCTAssertFalse(p.text.contains("_"), "a key, not words: \(p.text)")
+        }
+    }
+
+    func testConversationsHaveNamesOfTheirOwn() {
+        XCTAssertEqual(Place.channel(serverId: "s", channelId: "1").key, "c:1")
+        XCTAssertEqual(Place.direct(dmId: "2", userId: "u").key, "d:2")
+        XCTAssertEqual(Place.group(groupId: "3").key, "g:3")
+    }
+
+    func testWithoutAKeptServerTheFirstScreenAsksForOne() async {
+        let session = Session(vault: MemoryVault(), defaults: defaults())
+        await session.start()
+        XCTAssertEqual(session.screen, .signIn(address: "", problem: nil, busy: false))
+        await session.signIn(typed: "http://bridge.example", name: "me", password: "pw")
+        XCTAssertEqual(session.screen, .signIn(address: "http://bridge.example", problem: .addressPlain, busy: false))
+        await session.signIn(typed: "bridge.example", name: " ", password: "pw")
+        XCTAssertEqual(session.screen, .signIn(address: "bridge.example", problem: .missing, busy: false))
+    }
+
+    func testTheKeychainKeepsOnlyOnThisDevice() throws {
+        let vault = KeychainVault(service: "com.bridge.app.next.tests.\(UUID().uuidString)")
+        XCTAssertNil(try vault.read(name: "a"))
+        try vault.write(name: "a", secret: "one")
+        try vault.write(name: "a", secret: "two")
+        XCTAssertEqual(try vault.read(name: "a"), "two")
+        try vault.erase(name: "a")
+        XCTAssertNil(try vault.read(name: "a"))
+        try vault.erase(name: "a")
+    }
+
+    func testAgainstARealServer() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let url = env["BRIDGE_DEV_URL"], !url.isEmpty,
+              let user = env["BRIDGE_DEV_USER"], !user.isEmpty,
+              let password = env["BRIDGE_DEV_PASSWORD"], !password.isEmpty else {
+            throw XCTSkip("no server given")
+        }
+        let vault = MemoryVault()
+        let d = defaults()
+        let first = Session(vault: vault, defaults: d)
+        await first.start()
+        await first.signIn(typed: url, name: user, password: "not the password")
+        XCTAssertEqual(first.screen, .signIn(address: url, problem: .wrongPassword, busy: false))
+        XCTAssertTrue(vault.all.isEmpty)
+        await first.signIn(typed: url, name: user, password: password)
+        guard case .inside(let me) = first.screen else { return XCTFail("not signed in: \(first.screen)") }
+        XCTAssertEqual(me.username, user)
+        XCTAssertEqual(vault.all.count, 1, "the sign-in is in the vault")
+
+        let server = try XCTUnwrap(first.servers.first, "the fixture made a server")
+        await first.loadChannels(server.id)
+        let channel = try XCTUnwrap(first.channels[server.id]?.flatMap(\.channels).first(where: \.writes))
+        let place = Place.channel(serverId: server.id, channelId: channel.id)
+        await first.openTalk(place)
+        let words = "Swift'ten merhaba \(UUID().uuidString)"
+        let sent = await first.send(place, words, answers: nil)
+        XCTAssertTrue(sent)
+        for _ in 0..<200 {
+            if first.talks[place.key]?.messages.contains(where: { $0.words == words && $0.mine && $0.delivery == .sent }) == true { break }
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        XCTAssertEqual(first.talks[place.key]?.messages.filter { $0.words == words }.count, 1, "sent once, shown once")
+        await first.leaveTalk()
+        let cookie = vault.all.values.first
+        first.close()
+
+        let again = Session(vault: vault, defaults: d)
+        await again.start()
+        guard case .inside = again.screen else { return XCTFail("not signed in again: \(again.screen)") }
+        XCTAssertNotEqual(vault.all.values.first, cookie, "a refresh gives a new cookie")
+        await again.signOut()
+        XCTAssertTrue(vault.all.isEmpty)
+    }
+}

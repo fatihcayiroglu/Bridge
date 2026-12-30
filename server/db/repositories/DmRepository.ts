@@ -3,6 +3,7 @@
 
 import { v4 as uuidv4 } from 'uuid';
 import db from '../loader';
+import E2ee, { EncryptedConversationError } from './E2eeRepository';
 
 class DmRepository {
   // ── Conversations ──────────────────────────────────────────
@@ -186,7 +187,7 @@ class DmRepository {
     if (!dmId || !userId) return 0;
     const query: Record<string, unknown> = { dmId, userId: { $ne: userId } };
     if (typeof readAt === 'number' && readAt > 0) query.createdAt = { $gt: readAt };
-    return db.dmMessages.count(query);
+    return await db.dmMessages.count(query) + await E2ee.countUnread(dmId, userId, readAt);
   }
 
   /** Latest incoming unread message for the unified inbox preview. */
@@ -207,7 +208,9 @@ class DmRepository {
     return db.dmMessages.findOne({ userId, clientNonce });
   }
 
+  /** Every writer passes here. Once a conversation is encrypted, nothing readable goes into it any more. */
   async insertMessage(data: Record<string, unknown>) {
+    if (await E2ee.findState(String(data.dmId))) throw new EncryptedConversationError();
     return db.dmMessages.insert({ _id: uuidv4(), createdAt: Date.now(), ...data });
   }
 

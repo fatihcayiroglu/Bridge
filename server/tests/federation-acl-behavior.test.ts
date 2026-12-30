@@ -11,7 +11,7 @@ const mockLogAction = jest.fn();
 
 jest.mock('../middleware/auth',()=>({authMiddleware:(req:any,_res:any,next:any)=>{req.user={id:'admin1'};next();}}));
 jest.mock('../db/repositories',()=>({Federation:mockFed}));
-jest.mock('../routes/admin/middleware',()=>({adminOnly:(_req:any,_res:any,next:any)=>next(),logAction:(...a:any[])=>mockLogAction(...a)}));
+jest.mock('../routes/admin/middleware',()=>({requireCapability: () => (_req:any,_res:any,next:any)=>next(),logAction:(...a:any[])=>mockLogAction(...a)}));
 jest.mock('uuid',()=>({v4:()=> 'acl-id'}));
 
 import { router, checkFederationACL } from '../routes/admin/federation-acl';

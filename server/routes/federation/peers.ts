@@ -13,6 +13,8 @@ import { fetchT } from '../../lib/fetch';
 // Sprint 109: verifyFederationRequest (httpSignature) tamamen kaldırıldı; tüm rotalar federationAuth middleware'ini kullanıyor.
 import { federationAuth, federationAuthRsaRequired } from '../../middleware/federationAuth';
 import { getOrCreateFederationKeys, getFederationPublicKeyDoc } from '../../lib/federationKeys';
+import { hasCapabilitySafe } from '../../lib/adminAuthority';
+import { logAction } from '../admin/middleware';
 import { normalizePeerBaseUrl } from '../../lib/httpSignatureV3';
 import pkg from '../../../package.json';
 const PKG_VERSION: string = (pkg as { version: string }).version;
@@ -246,8 +248,7 @@ router.post('/peers', authMiddleware, limits.federation(), async (req: import("e
   const { url } = req.body as Record<string, string>;
   if (!url) return res.status(400).json({ error: 'url required' });
 
-  const user = await Users.findById(_u.id);
-  if (!user?.isAdmin) return res.status(403).json({ error: 'Admin only' });
+  if (!await hasCapabilitySafe(_u.id, 'federation.write')) return res.status(403).json({ error: 'Admin only' });
 
   type RemoteFederationInfo = {
     software?: string;
@@ -309,15 +310,16 @@ router.post('/peers', authMiddleware, limits.federation(), async (req: import("e
     publicKey: publicKeyPem,
   };
   await Federation.insertPeer(peer);
+  await logAction(_u.id, 'federation_peer_add', peer._id, { url: peer.url });
   res.json({ ok: true, peer });
 });
 
 // ── DELETE /api/federation/peers/:id ──────────────────────────
 router.delete('/peers/:id', authMiddleware, limits.federation(), async (req: import("express").Request, res: import("express").Response) => {
   const _u = castAuthed(req).user;
-  const user = await Users.findById(_u.id);
-  if (!user?.isAdmin) return res.status(403).json({ error: 'Admin only' });
+  if (!await hasCapabilitySafe(_u.id, 'federation.write')) return res.status(403).json({ error: 'Admin only' });
   await Federation.removePeerById(String(req.params.id ?? ''));
+  await logAction(_u.id, 'federation_peer_remove', String(req.params.id ?? ''));
   res.json({ ok: true });
 });
 
@@ -440,8 +442,7 @@ router.post('/ping', limits.federation(), federationAuth, async (req: import("ex
 // ── GET /api/federation/health ─────────────────────────────────
 router.get('/health', authMiddleware, async (req: import("express").Request, res: import("express").Response) => {
   const _u = castAuthed(req).user;
-  const user = await Users.findById(_u.id);
-  if (!user?.isAdmin) return res.status(403).json({ error: 'Admin only' });
+  if (!await hasCapabilitySafe(_u.id, 'federation.read')) return res.status(403).json({ error: 'Admin only' });
 
   const peers = await Federation.findPeers();
   const now   = Date.now();

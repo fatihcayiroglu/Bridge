@@ -235,6 +235,10 @@ export class GameMatch {
             result: this.finalResult,
         };
     }
+    /** The same for somebody who only watches: what no player has to themselves. */
+    watched() {
+        return { ...this.publicState(''), view: this.state && !this.module.secret ? this.module.view(this.state, '') : null };
+    }
     snapshot(viewer) {
         return {
             matchId: this.id,

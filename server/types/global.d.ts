@@ -26,6 +26,8 @@ declare module 'socket.io' {
     userId?: string;
     username?: string;
     tokenV?: number;
+    /** The sign-in this connection belongs to. */
+    sessionId?: string;
     tokenExp?: number;
     isBot?: boolean;
     botId?: string;

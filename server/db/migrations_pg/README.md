@@ -89,6 +89,25 @@ DATABASE_URL=postgresql://... node -r ts-node/register db/migrate-postgres.ts do
 | 098 | dm_voice_messages | Nullable `dm_messages.voiceDuration` / `voiceWaveform` for DM voice notes |
 | 106 | personal_data_requests | Personal-data access requests for information the portability export withholds (fixed categories/resolutions, one open request per person). 099–105 are described in their own file headers. |
 | 107 | user_world_appearance | Nullable `users.worldAppearance` (JSONB): the account's avatar in the social world |
+| 108 | account_sessions | `refresh_tokens.client`/`startedAt`, `sessionId` on push targets, `account_activity`: sessions one by one and recent security activity |
+| 109 | e2ee_delivery | `e2ee_*`: devices, key packages, ordered log and invitations of end-to-end encrypted conversations; public keys and ciphertext only |
+| 110 | moderation_appeals | `moderation_appeals`: one appeal for one ban, timeout or kick, with its end; index of `audit_logs` by the person concerned |
+| 111 | admin_log_seal | `admin_logs.seq`/`seal`/`sealKey`: every administration action is sealed together with the one before it |
+| 112 | platform_roles | `platform_roles` and `platform_role_grants`: roles on the whole installation; `users.isAdmin` stays and means owner |
+| 113 | reaction_role_choices | `reaction_roles`: `exclusive` (one per message and person), `byPlatform` (made by the installation's staff); rules without a role are removed |
+| 114 | audit_log_seal | `audit_logs.seq`/`seal`/`sealKey`, one chain for every community; `audit_log_cuts`: up to where old rows were let go, sealed |
+| 115 | marketplace | `marketplace_*`: publishers, packages, signed versions, installations and reports |
+| 116 | account_email_pending | `users.emailPending`: a new recovery address waits beside the verified one until its link is opened |
+| 117 | sealed_totp_secret | `bridge_valid_totp_secret` also accepts the sealed form of an authenticator secret |
+| 118 | bot_command_rules | The permission a community asks for before a command of a bot may be used, on top of what the bot asks for |
+| 119 | channel_pages_tasks | Pages (notes, wiki) with their earlier versions, and tasks, of a channel |
+| 120 | game_results | How the rounds of the ten games ended and who played them; rankings and achievements are counted from it |
+| 121 | game_tournaments | Tournaments of the games: who takes part, their places by lot, and the rounds that decided a pairing |
+| 122 | user_saved_look | Nullable `users.savedLook` (JSONB): the look of the interface that a person keeps in the account for their other devices |
+| 123 | account_age | Nullable `users.adultOn` (DATE), `ageAssurance`, `ageDeclaredAt`: the age policy (server/lib/ageAssurance.ts); no birth date is kept |
+| 124 | guardian_links | Parental controls: a teen links an adult guardian, whose locks (friends-only direct messages, no friend suggestions) hold until 18 (server/lib/guardians.ts) |
+| 125 | feedback | Feedback to the operators: redacted text, diagnostics the person saw, the account only when they allow an answer (server/routes/feedback.ts) |
+| 126 | feedback_replies | Answers to feedback the person allowed to be answered (support tickets); `seenAt`/`answeredAt` on feedback |
 
 > 085 is taken by B5 #345 (`085_message_report_evidence`); D2 was renumbered to
 > 086/087 so the two branches merge in either order. Every number must be unique

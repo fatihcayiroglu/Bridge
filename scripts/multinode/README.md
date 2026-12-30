@@ -32,6 +32,10 @@ MN_MOTO_SERVER=moto_server node scripts/multinode/run.mjs                 # ever
 MN_MOTO_SERVER=moto_server node scripts/multinode/run.mjs --scenarios uploads --uploads shared
 ```
 
+On macOS the owner of a port is asked of `lsof` instead of `ss`, `MN_PG_BIN` names the directory of `initdb`, and any
+S3-compatible server on the computer does (`MN_S3_ENDPOINT`, tried with `minio`). Scenarios other than `presence` were
+not run there.
+
 Options: `--scenarios a,b`, `--uploads per-node|shared`, `--work DIR`,
 `--out DIR`, `--keep` (leave the cluster running). When run as root,
 PostgreSQL runs as the `postgres` account (`MN_PG_OS_USER`).
@@ -50,9 +54,13 @@ fail the exit code; a listed check that starts passing fails the run.
 |---|---|
 | `auth` | tokens, CSRF, refresh rotation/replay/race, logout-all and password change across nodes; cluster-wide refresh rate limit |
 | `realtime` | 3×3 fan-out exactly once, ackId idempotency across nodes, typing, presence, non-member isolation |
+| `presence` | one person on several devices at different nodes: choices and names reach every device, appearing offline is not given away by connecting, leaving, a restart or two devices at once |
 | `stale` | kick / channel-permission revocation decided on one node reaches sockets, voice state and voice roster on another |
+| `pairing` | a new device let in by a signed-in one at another node, with the limits of production: once, for 120 s, bound to what was looked at; races, a killed node, guesses, logout everywhere |
+| `accounts` | several accounts in one browser with every request at another node: set aside, changed, renewed for the right one only, signed out here, ended elsewhere |
 | `nodedeath` | SIGKILL mid-stream: reconnect, no durable loss/duplicate, quota and auth survive, presence of the dead node's user |
 | `redis` | refused / killed connections / rejected writes / hung / corrupt key: fail-closed, readiness, recovery without restart |
+| `sentinel` | two Redis servers and three sentinels: the master is killed, comes back, the next one hangs; every node moves to the new master without a restart |
 | `postgres` | crash + restart, severed pools, COMMIT-reply-lost and fail-before-commit on refresh rotation, message insert, job claim; no node crash |
 | `jobs` | scheduled messages (SKIP LOCKED + lease, owner death), outgoing webhooks (owner death, at-least-once with delivery id), federation delivery queue |
 | `sfu` | room ownership race, redirect contract, route mismatch, registry outage, owner death takeover, Redis data loss (router-interval overlap detector) |

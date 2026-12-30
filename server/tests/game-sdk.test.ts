@@ -38,6 +38,8 @@ const mockRepo = {
   revoke: jest.fn(async (userId: string, id: string) => { const g = grants.get(id); if (!g || g.userId !== userId) return null; grants.delete(id); return g; }),
   touch: jest.fn(async () => {}),
 };
+const mockStopped = jest.fn(async (_id: string) => false);
+jest.mock('../db/repositories/MarketplaceRepository', () => ({ Marketplace: { stopped: (id: string) => mockStopped(id) } }));
 jest.mock('../db/repositories/GameSdkGrantRepository', () => ({ GameSdkGrants: mockRepo, MAX_ACTIVE_GRANTS: 10 }));
 
 import express from 'express';
@@ -131,6 +133,13 @@ describe('the user\'s grants', () => {
   ])('refuses %p', async (over, code) => {
     const res = await asUser('alice').create({ ...GOOD, ...over });
     expect([res.status, res.body.code]).toEqual([400, code]);
+  });
+
+  test('a game that was stopped in the marketplace gets no grant', async () => {
+    mockStopped.mockResolvedValueOnce(true);
+    const res = await asUser('alice').create(GOOD);
+    expect([res.status, res.body.code, grants.size]).toEqual([409, 'game_stopped', 0]);
+    expect(mockStopped).toHaveBeenLastCalledWith('my-game');
   });
 
   test('at most ten grants; unknown account refused', async () => {

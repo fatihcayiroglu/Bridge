@@ -33,6 +33,8 @@ export function messageDeliveryError(code: unknown, kind: 'channel' | 'dm' | 'gd
       return t('delivery_too_many_mentions', 'Bir mesajda çok fazla kişiyi etiketledin. Daha az kişi etiketleyip yeniden gönder.');
     case 'DM_NEW_CONVERSATION_LIMIT':
       return t('delivery_dm_new_limit', 'Kısa sürede çok fazla yeni konuşma başlattın. Birkaç dakika sonra yeniden dene.');
+    case 'ENCRYPTED_CONVERSATION':
+      return t('dm_encrypted_here', 'Bu konuşma uçtan uca şifreli. Yeni mesajlar burada okunamaz ve yazılamaz; Bridge masaüstü uygulamasını kullanın.');
     case 'NONCE_CONFLICT':
       return t('delivery_idempotency_failed', 'Bu gönderim güvenli biçimde yeniden kullanılamadı. Mesajı yeniden gönderin.');
     case 'INVALID_PAYLOAD':

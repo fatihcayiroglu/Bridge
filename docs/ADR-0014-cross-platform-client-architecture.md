@@ -52,6 +52,8 @@ Two observations drive this ADR:
 
 ### D3. Mobile moves to React Native with targeted Kotlin/Swift modules — in P8, in parallel
 
+> **Superseded on 2026-12-27 by [ADR-0018](ADR-0018-native-mobile-clients.md):** the owner decided for native clients in Kotlin/Compose and Swift/SwiftUI on the shared Rust core. No React Native client is built. For phones ADR-0018 also replaces D4 and D5 below.
+
 **Why:** the Android emulator investigation (#209) shows how much of the current mobile risk sits in the WebView layer (FontsProvider reference leaks, WebView attach failures, FocusEvent ANRs). Native UI on React Native removes the WebView from the critical path while keeping TypeScript, so the shared core (D5) can be reused. Kotlin/Swift modules cover what JavaScript cannot do well: Android foreground services and Telecom, iOS CallKit/PushKit, Keystore/Keychain keys, audio routing, local database I/O.
 
 **Constraints:** the Capacitor clients stay supported until the React Native client passes real-device acceptance (P9 lists real Android/iOS device verification). Expo development builds vs bare React Native is decided by a spike against the native module list, not by preference (P8 plan § 3). A React Native client is **not in the frozen P8 scope today**; adding it needs owner acceptance (P8 plan § 0).

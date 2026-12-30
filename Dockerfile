@@ -12,6 +12,19 @@
 #   • HEALTHCHECK wget ile yapılır; curl runtime image içine alınmaz.
 # ════════════════════════════════════════════════════════════════
 
+# ── Stage 0: the Rust game rules as WebAssembly (ADR-0019) ──────
+# Only `SOCIAL_GAMES_ENGINE=shadow` or `wasm` uses it; the default engine stays TypeScript.
+FROM rust:1.100.1-slim-bookworm AS game-rules
+WORKDIR /src
+COPY rust ./rust
+# The workspace also names the phones' software renderer, which lives with the desktop arcade; cargo reads every
+# member's manifest, so it has to be there (with the manifest of its own workspace, which it inherits from) even
+# though the game rules do not use it.
+COPY prototypes/gpui-arcade/Cargo.toml ./prototypes/gpui-arcade/Cargo.toml
+COPY prototypes/gpui-arcade/soft3d ./prototypes/gpui-arcade/soft3d
+RUN rustup target add wasm32-unknown-unknown \
+ && cd rust && cargo build --locked -p bridge-game-rules --release --target wasm32-unknown-unknown
+
 # ── Stage 1: Bağımlılık kurulumu + Build ────────────────────────
 FROM node:24.20.0-bookworm-slim AS build
 
@@ -62,6 +75,7 @@ RUN groupadd --system bridge && useradd --system --gid bridge --home-dir /app --
 
 # Derlenmiş server kodu
 COPY --from=build /app/server/dist         ./server/dist
+COPY --from=game-rules /src/rust/target/wasm32-unknown-unknown/release/bridge_game_rules.wasm ./server/dist/game-rules.wasm
 COPY --from=build /app/server/package.json ./server/package.json
 
 # Derlenmiş client kodu

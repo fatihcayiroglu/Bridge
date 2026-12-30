@@ -42,7 +42,7 @@ async function register(base) {
   const username = `mi_${rnd()}`;
   const res = await fetch(`${base}/api/register`, {
     method: 'POST', headers: H,
-    body: JSON.stringify({ username, email: `${username}@bridge-e2e.test`,
+    body: JSON.stringify({ birthDate: '1990-01-01', username, email: `${username}@bridge-e2e.test`,
                            password: 'MultiInst123!', displayName: 'MI' }),
   });
   if (!res.ok) throw new Error(`register ${res.status}`);

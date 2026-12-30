@@ -1,0 +1,185 @@
+//! What this computer remembers about sound: which microphone and speaker were chosen, whether one
+//! talks by holding a key, how loud the soundboard is, and how a screen is shared. Whether one is muted is not kept.
+
+use std::path::PathBuf;
+
+use serde_json::json;
+
+use crate::i18n::{self, Msg};
+use crate::social::{LOUDNESS, Loudness};
+use crate::state::{AppState, Command};
+
+#[derive(Debug, Default)]
+pub struct SoundPrefs {
+    file: Option<PathBuf>,
+    /// What was chosen, also while it is not plugged in. `None` is the system's own.
+    pub(crate) input: Option<String>,
+    pub(crate) output: Option<String>,
+}
+
+impl AppState {
+    /// Take what `file` says, and keep later choices in it.
+    pub fn keep_sound_in(&mut self, file: PathBuf) -> Vec<Command> {
+        let kept = crate::kept::settings(&file).unwrap_or_default();
+        let device = |key: &str| Some(kept[key].as_str()?.to_string());
+        self.sound = SoundPrefs {
+            file: Some(file),
+            input: device("input"),
+            output: device("output"),
+        };
+        self.voice_prefs.input_device = self.sound.input.clone();
+        self.voice_prefs.output_device = self.sound.output.clone();
+        self.voice_prefs.push_to_talk = kept["pushToTalk"] == true;
+        let volumes = kept["people"].as_object().into_iter().flatten();
+        let volumes = volumes.filter_map(|(user, percent)| {
+            let percent = percent.as_u64().filter(|p| *p <= 200)?;
+            Some((user.clone(), percent as u8))
+        });
+        self.voice_prefs.volumes = volumes.collect();
+        self.world_near = kept["worldNear"] == true;
+        self.share_how = crate::media::How::from_kept(&kept["share"]);
+        // D15-05-10: who writes and reads the pictures.
+        let processing = kept["videoProcessing"].as_str().unwrap_or_default();
+        bridge_voice::video::Processing::from_key(processing).choose();
+        let loudness = LOUDNESS.into_iter().find(|p| kept["soundboard"] == *p);
+        self.sound_loudness = loudness.map_or_else(Loudness::default, Loudness);
+        self.prefs_changed()
+    }
+
+    pub fn choose_loudness(&mut self, loudness: Loudness) {
+        self.sound_loudness = loudness;
+        self.keep_sound();
+    }
+
+    pub(crate) fn hear_by_distance(&mut self, on: bool) {
+        self.world_near = on;
+        self.keep_sound();
+    }
+
+    /// Holds for what is sent from now on, and for what is read from the next call.
+    pub(crate) fn choose_processing(&mut self, processing: bridge_voice::video::Processing) {
+        processing.choose();
+        self.keep_sound();
+    }
+
+    pub(crate) fn share_like(&mut self, change: impl FnOnce(&mut crate::media::How)) {
+        change(&mut self.share_how);
+        self.keep_sound();
+    }
+
+    pub(crate) fn keep_devices(&mut self) {
+        self.sound.input = self.voice_prefs.input_device.clone();
+        self.sound.output = self.voice_prefs.output_device.clone();
+        self.keep_sound();
+    }
+
+    pub(crate) fn keep_sound(&mut self) {
+        let Some(file) = &self.sound.file else {
+            return;
+        };
+        let kept = json!({
+            "input": self.sound.input,
+            "output": self.sound.output,
+            "pushToTalk": self.voice_prefs.push_to_talk,
+            "soundboard": self.sound_loudness.0,
+            "people": self.voice_prefs.volumes,
+            "worldNear": self.world_near,
+            "share": self.share_how.kept(),
+            "videoProcessing": bridge_voice::video::Processing::chosen().key(),
+        });
+        if let Err(why) = bridge_shell::fsutil::write_atomic(file, kept.to_string().as_bytes()) {
+            eprintln!("the choices about sound could not be kept: {why}");
+            self.inbox.notice = Some(i18n::t(Msg::ActionFailed).into());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::{AudioDevices, DeviceChoice, NetEvent};
+
+    fn devices(inputs: &[&str]) -> NetEvent {
+        let device = |id: &&str| DeviceChoice {
+            id: id.to_string(),
+            name: id.to_string(),
+            is_default: false,
+        };
+        NetEvent::AudioDevices(AudioDevices {
+            inputs: inputs.iter().map(device).collect(),
+            ..AudioDevices::default()
+        })
+    }
+
+    #[test]
+    fn choices_outlive_the_program_and_an_unplugged_device() {
+        let dir = std::env::temp_dir().join(format!("bridge-sound-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("sound.json");
+        let mut s = AppState::default();
+        s.keep_sound_in(file.clone());
+        s.apply(devices(&["mic", "headset"]));
+        s.choose_audio_device(true, Some("headset".into()));
+        s.toggle_push_to_talk();
+        s.toggle_mute();
+        s.choose_loudness(Loudness(25));
+        s.share_like(|how| how.mirror = false);
+        s.hear_by_distance(true);
+        s.set_volume_of("ada", 50);
+        s.set_volume_of("bob", 150);
+        s.set_volume_of("bob", 100);
+
+        let mut later = AppState::default();
+        let sent = later.keep_sound_in(file.clone());
+        let prefs = &later.voice_prefs;
+        assert!(prefs.push_to_talk && !prefs.muted);
+        assert_eq!(sent, [Command::VoicePrefs(prefs.clone())]);
+        assert_eq!(later.sound_loudness, Loudness(25));
+        assert!(later.world_near && !AppState::default().world_near);
+        assert_eq!((later.volume_of("ada"), later.volume_of("bob")), (50, 100));
+        assert_eq!(later.voice_prefs.volumes.len(), 1);
+        assert!(!later.share_how.mirror && later.share_how.without_us);
+        // Not plugged in now: the system's own, and the chosen one when it is back.
+        later.apply(devices(&["mic"]));
+        assert_eq!(later.voice_prefs.input_device, None);
+        later.toggle_push_to_talk();
+        later.apply(devices(&["mic", "headset"]));
+        assert_eq!(later.voice_prefs.input_device.as_deref(), Some("headset"));
+        // Another account on this computer hears the same.
+        later.forget_account();
+        assert_eq!(later.voice_prefs.input_device.as_deref(), Some("headset"));
+
+        std::fs::write(&file, "not json").unwrap();
+        let mut broken = AppState::default();
+        broken.keep_sound_in(file);
+        assert_eq!(broken.sound_loudness, Loudness::default());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn who_writes_the_pictures_outlives_the_program() {
+        use bridge_voice::video::{Codec, Processing};
+        let dir = std::env::temp_dir().join(format!("bridge-processing-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("sound.json");
+        let mut s = AppState::default();
+        s.keep_sound_in(file.clone());
+        s.choose_processing(Processing::Processor);
+        assert!(
+            std::fs::read_to_string(&file)
+                .unwrap()
+                .contains("\"videoProcessing\":\"processor\"")
+        );
+        Processing::Automatic.choose();
+        AppState::default().keep_sound_in(file.clone());
+        assert_eq!(Processing::chosen(), Processing::Processor);
+        // The processor: VP8 only, sent and read, whoever is in the room.
+        assert_eq!(Codec::best(&[Codec::Vp8, Codec::H264]), Codec::Vp8);
+        assert!(!Codec::H264.read());
+        // A file of before it, or a word it does not know, is Automatic.
+        std::fs::write(&file, r#"{"videoProcessing":"gpu"}"#).unwrap();
+        AppState::default().keep_sound_in(file);
+        assert_eq!(Processing::chosen(), Processing::Automatic);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}

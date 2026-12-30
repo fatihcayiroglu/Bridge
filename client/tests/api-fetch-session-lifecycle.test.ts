@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => {
     storageAvailable: vi.fn(() => false), publishResult: vi.fn(), releaseLease: vi.fn() };
 });
 vi.mock('../js/core/auth-compat.ts', () => ({
-  readToken: () => mocks.state.token, saveToken: mocks.saveToken, logout: mocks.logout,
+  readToken: () => mocks.state.token, accountHere: () => null, saveToken: mocks.saveToken, logout: mocks.logout,
 }));
 vi.mock('../js/core/globals.ts', () => ({ getAPI: () => 'https://bridge.test', toServerUrl: (url: string) => url }));
 vi.mock('../js/core/refresh-coordinator.ts', () => ({

@@ -132,6 +132,15 @@ afterEach(() => {
 
 // ════════════════════════════════════════════════════════════════════════════
 describe('AutomationTab — yükleme ve bağlam', () => {
+  it.each([[0, 'AutoMod'], [1, 'reaction role'], [2, 'webhook']] as const)('%i: %s silme onayı reddedilirse hiçbir şey silinmez', async (index) => {
+    await mount();
+    const remove = [...itemsIn(index)[0]!.querySelectorAll('button')].at(-1)!;
+    remove.click();
+    await chooseProductDialog('cancel');
+    expect(apiMock.mock.calls.filter((call) => (call[1] as RequestInit | undefined)?.method === 'DELETE')).toHaveLength(0);
+    expect(itemsIn(index)).toHaveLength(1);
+  });
+
   it('sunucu bağlamı yoksa istek GİTMEZ ve neden söylenir', async () => {
     currentServer = null;
     await mount();
@@ -394,7 +403,7 @@ describe('AutomationTab — AutoMod', () => {
 
 // ════════════════════════════════════════════════════════════════════════════
 describe('AutomationTab — reaction role', () => {
-  const inputs = () => [...articles()[1]!.querySelectorAll<HTMLInputElement>('.form input')];
+  const inputs = () => [...articles()[1]!.querySelectorAll<HTMLInputElement>('.form input:not([type=checkbox])')];
   const addButton = () => articles()[1]!.querySelector<HTMLButtonElement>('.form button')!;
 
   it.each([
@@ -435,10 +444,12 @@ describe('AutomationTab — reaction role', () => {
     await flush();
     apiMock.mockClear();
 
+    // Nothing to give: the button does not pretend, and the page says what to do first.
+    expect((addButton() as HTMLButtonElement).disabled).toBe(true);
+    expect(document.body.textContent).toContain(t('rr_no_roles'));
     addButton().click();
     await flush();
-
-    expect(errorText()).toBe(t('ui_kanal_mesaj_kimligi_emoji_ve_rol_zorunlu'));
+    expect(apiMock).not.toHaveBeenCalled();
   });
 
   it('geçerli kural KIRPILMIŞ değerlerle oluşturulur ve form kısmen sıfırlanır', async () => {
@@ -453,10 +464,23 @@ describe('AutomationTab — reaction role', () => {
 
     const post = apiMock.mock.calls.find(call => (call[1] as RequestInit | undefined)?.method === 'POST')!;
     expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({
-      channelId: 'ch-1', messageId: 'm-42', emoji: '🎉', roleId: 'role-1',
+      channelId: 'ch-1', messageId: 'm-42', emoji: '🎉', roleId: 'role-1', exclusive: false,
     });
-    await waitFor(() => expect(inputs()[0]!.value).toBe(''));
+    // The next rule is usually for the same message.
+    await waitFor(() => expect(inputs()[1]!.value).toBe(''));
+    expect(inputs()[0]!.value.trim()).toBe('m-42');
     expect(noticeText()).toBe(t('ui_reaction_role_olusturuldu'));
+  });
+
+  it('tek seçimlik kutusu kuralı değiştirir; çalışmayan kural bunu söyler', async () => {
+    apiMock = defaultApi({ reaction: ok([{ _id: 'rr-1', emoji: '🎉', messageId: 'm', roleId: 'role-1', works: false }]) });
+    await mount();
+    expect(itemsIn(1)[0]!.textContent).toContain(t('rr_rests'));
+    apiMock.mockClear();
+    itemsIn(1)[0]!.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    await flush();
+    const patch = apiMock.mock.calls.find(call => (call[1] as RequestInit | undefined)?.method === 'PATCH')!;
+    expect([String(patch[0]).endsWith('/reaction-roles/rr-1'), JSON.parse(String((patch[1] as RequestInit).body))]).toEqual([true, { exclusive: true }]);
   });
 
   it('silme onayı iptal edilirse istek gitmez', async () => {

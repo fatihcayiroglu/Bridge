@@ -29,12 +29,15 @@ import { startChunkSessionSweeper, stopChunkSessionSweeper } from './jobs/chunkS
 import { startNodeLiveness, stopNodeLiveness } from './lib/nodeLiveness';
 import { retireNodeLease, startRegistryMaintenance, stopRegistryMaintenance } from './lib/sfuRegistry';
 import { startScheduledJob, stopScheduledJob }      from './jobs/scheduledMessages';
+import { startAutomationJob, stopAutomationJob }    from './lib/automation/runtime';
+import { startStatusExpiryJob, stopStatusExpiryJob } from './jobs/statusExpiry';
 import { startAutoModerationJob, stopAutoModerationJob } from './jobs/autoModeration';
 import { startFederationHeartbeat, stopFederationHeartbeat } from './jobs/federationHeartbeat';
 import { startFederationDeliveryWorker, stopFederationDeliveryWorker } from './routes/federation/delivery';
 import { startEventReminderJob, stopEventReminderJob } from './jobs/eventReminders';
 import { startSavedMessageReminderJob, stopSavedMessageReminderJob } from './jobs/savedMessageReminders';
 import { startChannelExpiryJob, stopChannelExpiryJob } from './jobs/channelExpiry';
+import { startAuditLogRetentionJob, stopAuditLogRetentionJob } from './jobs/auditLogRetention';
 import { startReportEvidenceRetentionJob, stopReportEvidenceRetentionJob } from './jobs/reportEvidenceRetention';
 import { startOutgoingWebhookDeliveryJob, stopOutgoingWebhookDeliveryJob } from './routes/outgoingWebhooks';
 // Sprint 120: A4 — pgvector geçmiş mesaj batch embed job kayıt altına alındı
@@ -42,10 +45,12 @@ import { scheduleEmbedHistoryJob, cancelEmbedHistoryJob, scheduleEmbedSweep, can
 
 // ── App ──────────────────────────────────────────────────────────────────────
 import { authMiddleware, startAuthCleanup, stopAuthCleanup }     from './middleware/auth';
+import { startE2eeRetention, stopE2eeRetention } from './lib/e2eeDelivery';
 import { createApp }                            from './app/createApp';
 import { pluginRouterOf, setupRoutes }          from './app/setupRoutes';
 import { createSocketServer, setupSocketInfra } from './app/setupSocket';
-import { loadPlugins, registerPluginListRoute, stopWasmPlugins } from './plugins/loader';
+import { hooks as pluginHooks, loadPlugins, registerPluginListRoute, stopWasmPlugins } from './plugins/loader';
+import { startInstalledPlugins, stopInstalledPlugins } from './plugins/installedPlugins';
 import { envSafeInt } from './lib/envNumbers';
 import { createGracefulShutdown, trackServerConnections } from './lib/gracefulShutdown';
 import { drainShutdownWork, trackShutdownWork } from './lib/shutdownDrain';
@@ -69,6 +74,9 @@ const { app, allowedOrigins } = createApp();
 setupRoutes(app);
 
 const server = http.createServer(app);
+// A proxy keeps its connections for the next request (nginx: 60 s). Node's own 5 s would close one just as a request
+// goes out on it, and that request fails: the proxy has to be the one that hangs up.
+server.keepAliveTimeout = 75_000;
 // Every TCP connection, including upgraded WebSockets: lets shutdown release vanished peers.
 const serverConnections = trackServerConnections(server);
 const io: SocketServer = createSocketServer(server, allowedOrigins);
@@ -94,18 +102,23 @@ async function bootstrap(): Promise<void> {
   await seed();
   await seedMarketplace(); // idempotent marketplace catalog seed
   await loadPlugins(pluginRouter, db, io, authMiddleware);
+  await startInstalledPlugins(pluginHooks);
 
   startCleanupJob();
   startChunkSessionSweeper();
   startNodeLiveness();
   startRegistryMaintenance();
   startAuthCleanup();
+  startE2eeRetention();
   startScheduledJob(io);
+  startAutomationJob(io);
+  startStatusExpiryJob(io); // D10-22-16: status words go when their time is up
   startAutoModerationJob(io);
   startEventReminderJob();
   startSavedMessageReminderJob();
   // P7 D2: claims expired channels and cleans their graph (no-op until expiry is configurable).
   startChannelExpiryJob(io);
+  startAuditLogRetentionJob();
   startReportEvidenceRetentionJob();   // P7 B5: report evidence retention
   startFederationHeartbeat();
   // P5 SH-01b: after initSchema — the queue table is created by the migration chain.
@@ -166,16 +179,21 @@ const gracefulShutdown = createGracefulShutdown({
   forceCloseConnections: serverConnections.destroyAll,
   stopJobs: () => {
     void trackShutdownWork(stopWasmPlugins(pluginRouter));
+    void trackShutdownWork(stopInstalledPlugins());
     stopAuthCleanup();
+    stopE2eeRetention();
     stopEventReminderJob();
     stopSavedMessageReminderJob();
     stopChannelExpiryJob();
+    stopAuditLogRetentionJob();
     stopReportEvidenceRetentionJob();
     stopFederationHeartbeat();   // Sprint 97: zaten vardı
     stopFederationDeliveryWorker();   // P5 SH-01b
     stopOutgoingWebhookDeliveryJob();
     stopAutoModerationJob();     // Sprint 98
     stopScheduledJob();          // Sprint 98
+    stopAutomationJob();
+    stopStatusExpiryJob();
     stopCleanupJob();            // Sprint 98
     stopChunkSessionSweeper();
     stopNodeLiveness();

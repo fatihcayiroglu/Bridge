@@ -46,3 +46,13 @@ Challenge'lar kısa süreli (5 dakika) ve tek kullanımlık olarak session store
 - Eski tarayıcılarda (IE, eski Safari) destek yoktur; bu kullanıcılar şifre ile giriş yapmaya devam eder.
 - `counter` değeri Authenticator'ün clone tespitinde kullanılır; sunucunun counter'ı her başarılı girişten sonra güncellemesi zorunludur — atlanmamalıdır.
 - Çoklu cihaz / platform authenticator (iCloud Keychain, Google Password Manager) senaryolarında aynı kullanıcıya birden fazla credential kaydedilmesi normaldir; bu yönetim UI'ında net gösterilmelidir.
+
+## Sonradan verilen kararlar (2026-12-27'de yazıldı; kod böyle çalışıyor)
+
+- **Geçiş anahtarı parolanın ve ikinci faktörün yerine geçer.** Bunun için cihazın kişiyi de tanıması şarttır (`userVerification: 'required'`); yalnız dokunmayı kanıtlayan bir yanıt
+  `PASSKEY_UNVERIFIED` ile reddedilir. Yoksa bulunan bir anahtar, ikinci faktörü açık bir hesabı açardı.
+- **Eski, ad sormadan bulunamayan anahtarlar.** Giriş kimin girdiğini sormaz (`allowCredentials: []`), çünkü sormak hangi adların kayıtlı olduğunu söylerdi. Önceden hesabı kendisi bilmeyecek biçimde kaydedilmiş bir
+  anahtar bu yüzden girişte görünmez. Hesap kapanmaz: parola ile girilir, eski anahtar silinir, yenisi kaydedilir (`residentKey: 'required'`).
+- **Son giriş yolu silinemez**: parolası olmayan hesabın son anahtarı `LAST_WAY_IN` ile korunur.
+- **Güvenlik olayları** 90 gün tutulur, yalnız sahibine gösterilir ve hesapla birlikte silinir. IP adresi ve konum **yazılmaz**: tahmin edilen bir şehir sık sık yanlıştır, doğruysa da kişinin
+  nerede yaşadığının kaydı olurdu. Bir oturum, tarayıcı ve işletim sistemi adıyla tanınır.

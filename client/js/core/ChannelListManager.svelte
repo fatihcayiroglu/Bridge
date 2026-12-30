@@ -19,8 +19,9 @@
   sözleşmesi yayılır (js/mobile.ts:190 zaten bunu dinliyor).
 -->
 <script lang="ts">
-  import { t } from './i18n/reactive.svelte.ts';
+  import { localeTag, t } from './i18n/reactive.svelte.ts';
   import { onMount, onDestroy, type Snippet } from 'svelte';
+  import { ownKey } from './account-storage.ts';
   import { BridgeRegistry } from './bridge-registry.js';
   import { createLogger } from './logger.js';
   import { getAPI } from './globals.js';
@@ -154,13 +155,13 @@
 
   function readCollapsed(): string[] {
     try {
-      const parsed = JSON.parse(localStorage.getItem(COLLAPSED_KEY) || '[]') as unknown;
+      const parsed = JSON.parse(localStorage.getItem(ownKey(COLLAPSED_KEY)) || '[]') as unknown;
       return Array.isArray(parsed) ? parsed.filter(safeGroupKey) : [];
     }
     catch { return []; }
   }
   function persistCollapsed(): void {
-    try { localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...collapsed])); } catch { /* depolama kapalı */ }
+    try { localStorage.setItem(ownKey(COLLAPSED_KEY), JSON.stringify([...collapsed])); } catch { /* depolama kapalı */ }
   }
 
   function channelIconKind(type?: string): string {
@@ -185,7 +186,7 @@
       // Faz 9 yalnız çalışan eylemleri gösterir. Bu registry sahipleri henüz
       // taşınmadıysa view callback almaz ve ilgili ölü kontrolleri render etmez.
       onOpenMenu: BridgeRegistry.has('openChannelMenu')
-        ? (channelId, name, event) => BridgeRegistry.call('openChannelMenu', channelId, name, event)
+        ? (channelId, name, event, type) => BridgeRegistry.call('openChannelMenu', channelId, name, event, type)
         : undefined,
       onCreateChannel: BridgeRegistry.has('createChannel')
         ? () => BridgeRegistry.call('createChannel')
@@ -512,6 +513,9 @@
   }
 
   async function onAuthSuccess(): Promise<void> {
+    // Which ones are closed is remembered for each account.
+    collapsed.clear();
+    for (const key of readCollapsed()) collapsed.add(key);
     // auth-success itself advances the HTTP fence too, even when another
     // producer repeats it without auth-transition.
     if (isLoading) onAuthTransition();
@@ -538,7 +542,7 @@
   // gizlediğinde `channel:access-revoked`, her kanal yetkisi yazımında
   // `permissions:updated` yayar. Hiçbirini dinleyen istemci kodu YOKTU.
   type AccessSocket = { on?(e: string, h: (p: unknown) => void): unknown; off?(e: string, h: (p: unknown) => void): unknown };
-  const ACCESS_EVENTS: AccessEvent[] = ['membership:revoked', 'channel:access-revoked', 'permissions:updated', 'channel:expired', 'channels:changed'];
+  const ACCESS_EVENTS: AccessEvent[] = ['membership:revoked', 'channel:access-revoked', 'permissions:updated', 'channel:expired', 'channels:changed', 'server:changed'];
   const accessHandlers = new Map<AccessEvent, (payload: unknown) => void>(
     ACCESS_EVENTS.map(event => [event, (payload: unknown) => onAccessEvent(event, payload)]),
   );
@@ -576,7 +580,7 @@
    */
   function renderExpiryNotice(anchor: HTMLElement | null, channel: Channel): void {
     let el = document.getElementById('ch-h-expiry');
-    const shown = formatChannelExpiry(channelExpiresAt(channel), Date.now());
+    const shown = formatChannelExpiry(channelExpiresAt(channel), Date.now(), localeTag());
     if (!shown) { el?.remove(); return; }
     if (!el && anchor?.parentElement) {
       el = document.createElement('span');
@@ -786,7 +790,7 @@
   .ch-status {
     padding: 8px 12px;
     color: var(--text-3);
-    font-size: 12px;
+    font-size: var(--text-sm);
     display: flex;
     align-items: center;
     gap: 8px;
@@ -798,7 +802,7 @@
     border-radius: var(--r-sm, 4px);
     color: inherit;
     font: inherit;
-    font-size: 11px;
+    font-size: var(--text-xs);
     padding: 2px 8px;
     cursor: pointer;
   }

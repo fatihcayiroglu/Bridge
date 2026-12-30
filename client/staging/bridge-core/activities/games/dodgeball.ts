@@ -8,6 +8,7 @@
 import { at, type Vec2, containCircle, dist, len, norm, parseStick, round4, steer, type StickInput, Rng } from './kit.ts';
 import type { GameModule, GameResult } from './match.ts';
 import { type Prim, type Scene, avatar, ball, box } from './scene.ts';
+import { atan2, cos, sin } from './trig.ts';
 
 export const COURT = Object.freeze({ hw: 12, hd: 6 });
 const R = 0.5;
@@ -33,7 +34,7 @@ export function stepDodge(s: DodgeState, dt: number): void {
     if (p.out) continue;
     p.catching = Math.max(0, p.catching - dt);
     steer(p.vel, { x: p.input.x, z: p.input.z }, p.holding !== null ? RUN * 0.85 : RUN, 40, dt);
-    if (Math.hypot(p.input.x, p.input.z) > 0.1) p.facing = Math.atan2(p.input.z, p.input.x);
+    if (Math.hypot(p.input.x, p.input.z) > 0.1) p.facing = atan2(p.input.z, p.input.x);
     p.pos.x += p.vel.x * dt; p.pos.z += p.vel.z * dt;
     const [minX, maxX] = side(p.team);
     containCircle(p.pos, p.vel, R, minX, -COURT.hd, maxX, COURT.hd, 0);
@@ -59,7 +60,7 @@ export function stepDodge(s: DodgeState, dt: number): void {
   for (const b of s.balls) {
     if (b.holder !== null) {
       const h = s.players.find(p => p.id === b.holder)!;
-      b.pos = { x: h.pos.x + Math.cos(h.facing) * 0.6, z: h.pos.z + Math.sin(h.facing) * 0.6 };
+      b.pos = { x: h.pos.x + cos(h.facing) * 0.6, z: h.pos.z + sin(h.facing) * 0.6 };
       continue;
     }
     // Sub-stepped flight so a fast throw cannot tunnel through a player.

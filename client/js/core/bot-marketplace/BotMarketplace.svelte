@@ -12,6 +12,7 @@
   import { confirmProductAction } from '../product-dialog.ts';
   import { fetchMyPermissions, hasPerm, PERM_MANAGE_SERVER } from '../permissions/myPermissions.js';
   import { filterBots } from './bot-search.js';
+  import PackageMarketplace from '../marketplace/PackageMarketplace.svelte';
   import { injectStyles } from './bot-styles.js';
   import type { BotEntry, MarketplaceTab, SortMode } from './types.js';
 
@@ -34,13 +35,15 @@
   // but left the grid empty ("0 bot") — the button did nothing visible.
   let catalogVersion = $state(0);
   let canManage      = $state(false);
+  let packageServer  = $state<{ id: string; name: string } | null>(null);
   let installBusyId  = $state('');
   let installError   = $state('');
 
   const MARKETPLACE_TABS: Array<{ id: MarketplaceTab; label: string }> = $derived.by(() => [
     { id: 'featured', label: t("ui_one_cikanlar", "Öne Çıkanlar") },
     { id: 'all', label: t("ui_tum_botlar", "Tüm Botlar") },
-    { id: 'plugins', label: t('ui_plugins', 'Pluginler') },
+    { id: 'packages', label: t('mkt_packages') },
+    { id: 'plugins', label: t('ui_plugins') },
   ]);
 
   let catalogItems = $derived.by(() => { void catalogVersion; return [...getCatalog()]; });
@@ -51,6 +54,24 @@
 
   let featured = $derived(catalogItems.filter(b => b.featured).slice(0, 3));
   let plugins  = $derived.by(() => { void catalogVersion; return Object.values(getLoadedPlugins()); });
+
+  /** The examples that every server is seeded with speak the language of the reader; of others it is what their author wrote. */
+  function example(bot: BotEntry): boolean { return bot.author === (bot.id === 'pollbot' ? 'Bridge Community' : 'Bridge Team') && (bot.id === 'bridgebot' || bot.id === 'pollbot') && !bot.authorVerified; }
+  function botAbout(bot: BotEntry, long = false): string {
+    if (!example(bot)) return String((long ? bot.longDescription : bot.description) ?? '');
+    if (bot.id === 'bridgebot') return long ? t('botx_bridgebot_long') : t('botx_bridgebot');
+    return long ? t('botx_pollbot_long') : t('botx_pollbot');
+  }
+
+  /** The three that come with Bridge are described in the language of the person; of others it is what their author wrote. */
+  function pluginAbout(one: BotEntry): string {
+    switch (one.id) {
+      case 'auto-role': return t('plugin_auto_role_about');
+      case 'welcome-bot': return t('plugin_welcome_bot_about');
+      case 'word-filter': return t('plugin_word_filter_about');
+      default: return one.description ?? '';
+    }
+  }
 
   function requestedScopesOf(bot: BotEntry): string[] {
     return bot.requestedScopes?.length ? bot.requestedScopes : ['commands'];
@@ -84,16 +105,19 @@
     onClose?.();
   }
 
-  function currentServerId(): string {
-    if (!BridgeRegistry.has('currentServer')) return '';
+  function openServer(): { id: string; name: string } | null {
+    if (!BridgeRegistry.has('currentServer')) return null;
     try {
       const server = BridgeRegistry.call<Record<string, unknown> | null>('currentServer') ?? {};
-      return String(server._id ?? server.id ?? '');
-    } catch { return ''; }
+      const id = String(server._id ?? server.id ?? '');
+      return id ? { id, name: String(server.name ?? id) } : null;
+    } catch { return null; }
   }
+  const currentServerId = (): string => openServer()?.id ?? '';
 
   async function loadInstallState(): Promise<void> {
     const sid = currentServerId();
+    packageServer = openServer();
     if (!sid) { installedIds = new Set(); grants = new Map(); canManage = false; return; }
     try {
       const [state, perms] = await Promise.all([fetchInstallState(sid), fetchMyPermissions(sid)]);
@@ -214,29 +238,29 @@
     class="mp-panel"
     role="dialog"
     aria-modal="true"
-    aria-label={t('markup_bot_marketplace_0a53097')}
+    aria-label={t('mkt_title')}
     tabindex="-1"
     use:focusTrap={{ initialFocus: '.mp-search' }}
   >
     <header class="mp-header">
       <div class="mp-header-top">
         <div>
-          <div class="mp-title">{t('markup_bot_marketplace_0a53097', "Bot Marketplace")}</div>
+          <div class="mp-title">{t('mkt_title')}</div>
           <p class="mp-subtitle">
             {t('markup_sunucunu_guclendir_2666e95', "Sunucunu güçlendir")}
             <span class="mp-badge">{t('market_bot_count', undefined, { count: catalogItems.length })}</span>
           </p>
         </div>
-        <button type="button" class="mp-close" onclick={close} aria-label={t('close')}>X</button>
+        <button type="button" class="mp-close" onclick={close} aria-label={t('close')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
       </div>
-      <div class="mp-controls">
+      {#if activeTab !== 'packages'}<div class="mp-controls">
         <input class="mp-search" id="mp-search" type="search" placeholder={t('attr_bot_ara_83496d9', "Bot ara...")} aria-label={t('attr_bot_ara_0294678', "Bot ara")} bind:value={searchQuery} />
         <select class="mp-sort" aria-label={t("market_sort_bots")} bind:value={sortBy}>
           <option value="installs">{t('markup_en_populer_438be55', "En Popüler")}</option>
           <option value="rating">{t('markup_en_yuksek_puan_367752e', "En Yüksek Puan")}</option>
           <option value="name">A-Z</option>
         </select>
-      </div>
+      </div>{/if}
       <div class="mp-tabs" role="tablist" aria-label={t("market_view")}>
         {#each MARKETPLACE_TABS as tab, index}
           <button
@@ -260,6 +284,12 @@
           <button type="button" class="mp-btn-detail" onclick={() => void initializeMarketplace()}>{t('retry')}</button>
         </div>
       {/if}
+      {#if activeTab === 'packages'}
+        <div class="mp-grid-wrap mp-wide">
+          <!-- What may be installed depends on the community that is open. -->
+          {#key `${packageServer?.id}:${canManage}`}<PackageMarketplace server={packageServer} {canManage} />{/key}
+        </div>
+      {:else}
       <aside class="mp-sidebar" id="bm-categories">
         <p class="mp-sidebar-lbl">{t('markup_kategoriler_5df5fd5', "Kategoriler")}</p>
         {#each CATEGORIES as cat}
@@ -287,7 +317,7 @@
               {#each plugins as p}
                 <article class="mp-card installed">
                   <h3 class="mp-card-name">{p.name}</h3>
-                  <p class="mp-card-desc">{p.description ?? ''}</p>
+                  <p class="mp-card-desc">{pluginAbout(p)}</p>
                 </article>
               {/each}
             {/if}
@@ -298,7 +328,7 @@
               {#each featured as b}
                 <button type="button" class="mp-feat-card" onclick={() => { detailBot = b; }}>
                   <span class="mp-feat-name">{b.name}</span>
-                  <span class="mp-feat-desc">{b.description}</span>
+                  <span class="mp-feat-desc">{botAbout(b)}</span>
                 </button>
               {/each}
             </div>
@@ -316,9 +346,9 @@
                       <p class="mp-card-meta">{t('market_by_author', undefined, { author: bot.author ?? '' })}</p>
                     </div>
                   </div>
-                  <p class="mp-card-desc">{bot.description}</p>
+                  <p class="mp-card-desc">{botAbout(bot)}</p>
                   <div class="mp-card-tags">
-                    {#each bot.tags.slice(0, 2) as tag}
+                    {#each example(bot) ? [] : bot.tags.slice(0, 2) as tag}
                       <span class="mp-tag" style:--tag-color={tagColor(tag)}>{tag}</span>
                     {/each}
                   </div>
@@ -341,6 +371,7 @@
           </div>
         {/if}
       </div>
+      {/if}
     </div>
   </div>
 </div>
@@ -353,7 +384,7 @@
         <h2 class="mp-det-name">{detailBot.name}</h2>
       </div>
       <div class="mp-det-body">
-        <p class="mp-det-desc">{detailBot.longDescription}</p>
+        <p class="mp-det-desc">{botAbout(detailBot, true)}</p>
         <div class="mp-cmds">
           {#each detailBot.commands as cmd}<span class="mp-cmd">{cmd}</span>{/each}
         </div>
@@ -391,7 +422,7 @@
      Tokens follow ServerEventsPanel.svelte. */
   #bot-marketplace-modal {
     position: fixed; inset: 0; z-index: var(--layer-modal);
-    display: grid; place-items: center; padding: 24px;
+    display: grid; place-items: center; padding: max(24px, var(--safe-top)) max(24px, var(--safe-right)) max(24px, var(--safe-bottom)) max(24px, var(--safe-left));
     background: color-mix(in srgb, var(--bg-0) 82%, transparent);
     backdrop-filter: blur(8px);
   }
@@ -406,15 +437,16 @@
   .mp-panel:focus { outline: none; }
   .mp-panel button, .mp-panel input, .mp-panel select, .mp-det-panel button { font: inherit; }
 
-  .mp-header { display: grid; gap: 12px; padding: 16px 18px 0; border-bottom: 1px solid var(--border); }
+  .mp-header { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px 18px 0; border-bottom: 1px solid var(--border); }
   .mp-header-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
   .mp-title { font-size: var(--type-title, 16px); font-weight: 700; }
-  .mp-subtitle { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; color: var(--text-muted); font-size: var(--text-sm); }
+  .mp-subtitle { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; color: var(--text-2); font-size: var(--text-sm); }
   .mp-badge { padding: 1px 8px; border-radius: var(--radius-pill); background: var(--brand-muted); color: var(--text-primary); font-size: var(--text-xs); font-weight: 600; }
   .mp-close {
-    flex: none; width: 32px; height: 32px; border: 1px solid var(--border); border-radius: var(--radius-control);
+    display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: var(--radius-control);
     background: var(--bg-3); color: var(--text-secondary); cursor: pointer;
   }
+  .mp-close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
   .mp-close:hover { color: var(--text-primary); }
   .mp-controls { display: flex; gap: 8px; }
   .mp-search, .mp-sort {
@@ -423,7 +455,7 @@
     background: var(--bg-input); color: var(--text-primary);
   }
   .mp-search { flex: 1; min-width: 0; }
-  .mp-sort { flex: none; }
+  .mp-sort { flex: 0 1 auto; min-width: 0; max-width: 50%; }
   .mp-tabs { display: flex; gap: 2px; overflow-x: auto; }
   .mp-tab {
     padding: 8px 12px; border: 0; border-bottom: 2px solid transparent;
@@ -438,13 +470,13 @@
   .mp-body > [role="alert"] {
     grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px;
     margin: 12px 18px 0; padding: 9px 11px; border-radius: var(--radius-control);
-    background: var(--danger-bg); color: var(--danger);
+    background: var(--danger-bg); color: var(--danger-text);
   }
   .mp-sidebar {
     grid-row: 2; display: flex; flex-direction: column; gap: 2px;
     padding: 14px 10px; overflow-y: auto; border-right: 1px solid var(--border);
   }
-  .mp-sidebar-lbl { margin: 0 8px 6px; color: var(--text-muted); font-size: var(--text-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .mp-sidebar-lbl { margin: 0 8px 6px; color: var(--text-2); font-size: var(--text-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
   .mp-cat {
     display: flex; align-items: center; gap: 6px; width: 100%; padding: 7px 8px;
     border: 0; border-radius: var(--radius-control); background: none;
@@ -452,11 +484,12 @@
   }
   .mp-cat:hover { background: var(--bg-3); color: var(--text-primary); }
   .mp-cat.active { background: var(--brand-muted); color: var(--text-primary); font-weight: 600; }
-  .mp-cat .cc { margin-left: auto; color: var(--text-muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+  .mp-cat .cc { margin-left: auto; color: var(--text-2); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 
   .mp-grid-wrap { grid-row: 2; min-width: 0; padding: 16px 18px max(20px, env(safe-area-inset-bottom)); overflow-y: auto; }
+  .mp-wide { grid-column: 1 / -1; }
   .mp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 10px; }
-  .mp-empty-t { grid-column: 1 / -1; margin: 0; padding: 28px; color: var(--text-muted); text-align: center; }
+  .mp-empty-t { grid-column: 1 / -1; margin: 0; padding: 28px; color: var(--text-2); text-align: center; }
 
   .mp-feat-banner { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 14px; }
   .mp-feat-card {
@@ -474,11 +507,11 @@
   .mp-card-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .mp-card-av {
     display: grid; flex: none; place-items: center; width: 40px; height: 40px;
-    border-radius: var(--radius-surface); background: var(--bg-3); font-size: 22px;
+    border-radius: var(--radius-surface); background: var(--bg-3); font-size: calc(22px * var(--font-scale, 1));
   }
   .mp-card-top > div { min-width: 0; }
   .mp-card-name { margin: 0; overflow: hidden; font-size: var(--text-base); text-overflow: ellipsis; white-space: nowrap; }
-  .mp-card-meta { margin: 1px 0 0; overflow: hidden; color: var(--text-muted); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
+  .mp-card-meta { margin: 1px 0 0; overflow: hidden; color: var(--text-2); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
   .mp-card-desc {
     display: -webkit-box; margin: 0; overflow: hidden; color: var(--text-secondary); font-size: var(--text-sm);
     -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
@@ -488,10 +521,10 @@
     --tag-color: var(--brand);
     padding: 1px 7px; border-radius: var(--radius-chip); font-size: var(--text-xs);
     background: color-mix(in srgb, var(--tag-color) 13%, transparent);
-    color: var(--tag-color);
+    color: color-mix(in srgb, var(--tag-color) 55%, var(--text-primary));
     border: 1px solid color-mix(in srgb, var(--tag-color) 27%, transparent);
   }
-  .mp-rating { margin: 0; color: var(--text-muted); font-size: var(--text-xs); }
+  .mp-rating { margin: 0; color: var(--text-2); font-size: var(--text-xs); }
   .mp-card-foot { display: flex; gap: 6px; margin-top: auto; }
   .mp-btn-detail, .mp-det-cls {
     padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius-control);
@@ -499,12 +532,12 @@
   }
   .mp-btn-inst, .mp-inst-big {
     flex: 1; padding: 7px 10px; border: 0; border-radius: var(--radius-control);
-    background: var(--brand); color: var(--text-on-solid); font-weight: 600; cursor: pointer;
+    background: var(--brand-ink); color: var(--text-on-solid); font-weight: 600; cursor: pointer;
   }
 
   #mp-detail-overlay {
     position: fixed; inset: 0; z-index: var(--layer-modal);
-    display: grid; place-items: center; padding: 24px;
+    display: grid; place-items: center; padding: max(24px, var(--safe-top)) max(24px, var(--safe-right)) max(24px, var(--safe-bottom)) max(24px, var(--safe-left));
     background: color-mix(in srgb, var(--bg-0) 60%, transparent);
   }
   .mp-det-panel {
@@ -515,7 +548,7 @@
   }
   .mp-det-panel:focus { outline: none; }
   .mp-det-hero { display: flex; align-items: center; gap: 12px; padding: 18px; border-bottom: 1px solid var(--border); }
-  .mp-det-av { display: grid; place-items: center; width: 52px; height: 52px; border-radius: var(--radius-surface); background: var(--bg-3); font-size: 28px; }
+  .mp-det-av { display: grid; place-items: center; width: 52px; height: 52px; border-radius: var(--radius-surface); background: var(--bg-3); font-size: calc(28px * var(--font-scale, 1)); }
   .mp-det-name { margin: 0; font-size: var(--type-title, 16px); }
   .mp-det-body { flex: 1; min-height: 0; padding: 16px 18px; overflow-y: auto; }
   .mp-det-desc { margin: 0; color: var(--text-secondary); line-height: 1.5; white-space: pre-line; }
@@ -525,7 +558,7 @@
   .mp-perms-h { margin: 0 0 6px; font-size: var(--text-sm-p, 13px); font-weight: 600; }
   .mp-perms-list { margin: 0; padding-left: 18px; color: var(--text-secondary); font-size: var(--text-sm-p, 13px); line-height: 1.55; }
   .mp-perm-unsupported { color: var(--danger); }
-  .mp-trust { margin: 10px 0 0; color: var(--text-muted); font-size: var(--text-sm); }
+  .mp-trust { margin: 10px 0 0; color: var(--text-2); font-size: var(--text-sm); }
   .mp-trust.verified { color: var(--green); }
   .mp-det-foot { display: flex; gap: 8px; justify-content: flex-end; padding: 12px 18px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
   .mp-inst-big { flex: none; }
@@ -533,8 +566,24 @@
   .mp-panel button:disabled, .mp-det-panel button:disabled { opacity: .55; cursor: not-allowed; }
   .mp-panel :is(button, input, select):focus-visible, .mp-det-panel button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
+  /* All of them are seen where they do not fit beside each other. */
+  @media (max-width: 480px) {
+    .mp-tabs { flex-wrap: wrap; overflow: visible; }
+    .mp-tab { flex: 1 1 auto; min-height: 40px; padding: 8px 6px; }
+    .mp-subtitle { display: none; }
+  }
+  /* A telephone on its side has no height to give away: there the whole window scrolls, its head with it. */
+  @media (max-height: 500px) {
+    #bot-marketplace-modal, #mp-detail-overlay { padding: 0 var(--safe-right) 0 var(--safe-left); }
+    .mp-panel, .mp-det-panel { width: 100%; height: var(--bridge-visual-viewport-height, 100dvh); max-height: none; border-radius: 0; }
+    .mp-header { gap: 4px; padding-top: max(8px, env(safe-area-inset-top)); }
+    .mp-subtitle { display: none; }
+    .mp-panel { display: block; overflow-y: auto; }
+    .mp-body { min-height: 0; grid-template-rows: auto auto; }
+    .mp-grid-wrap, .mp-sidebar { overflow: visible; }
+  }
   @media (max-width: 640px) {
-    #bot-marketplace-modal, #mp-detail-overlay { padding: 0; }
+    #bot-marketplace-modal, #mp-detail-overlay { padding: 0 var(--safe-right) 0 var(--safe-left); }
     .mp-panel, .mp-det-panel { width: 100%; height: var(--bridge-visual-viewport-height, 100dvh); max-height: none; border-radius: 0; }
     .mp-header { padding-top: max(16px, env(safe-area-inset-top)); }
     .mp-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }

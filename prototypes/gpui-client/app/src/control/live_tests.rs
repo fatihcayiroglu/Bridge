@@ -134,6 +134,8 @@ impl Party {
             attempt: 1,
             server_id: server.to_owned(),
             channel_id: channel.to_owned(),
+            bitrate: None,
+            listen: false,
         };
         let session = Arc::downgrade(&voice);
         tokio::spawn(async move {
@@ -149,7 +151,7 @@ impl Party {
             commands: requests,
         };
         let id = account.user.id.clone();
-        let net = Arc::new(SfuNet(rt));
+        let net = Arc::new(SfuNet(crate::voice::MediaSocket::new(rt)));
         tokio::spawn(run_control(net, ThisMachine, id.clone(), inputs, ui_tx));
         Self {
             id,

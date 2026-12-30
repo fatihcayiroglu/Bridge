@@ -21,6 +21,7 @@
 // için veritabanına hiç ihtiyaç yoktur.
 
 import { PgCollection } from '../db/postgres/pgCollection';
+import { DELIBERATELY_UNREACHABLE } from './helpers/sqlOnlyColumns';
 
 /** Sorgu çalıştırılırsa yakalayan sahte pool — DB'ye asla bağlanılmaz. */
 function makePool(): { pool: never; sql: string[] } {
@@ -233,7 +234,7 @@ describe('ALLOWED_COLUMNS şemayla hizalıdır (sınıf değişmezi)', () => {
     expect(declared.size).toBeGreaterThan(200);
 
     const missing = [...declared.entries()]
-      .filter(([name]) => !allowed.has(name))
+      .filter(([name]) => !allowed.has(name) && !Object.hasOwn(DELIBERATELY_UNREACHABLE, name))
       .map(([name, origin]) => `${name}  (${origin})`)
       .sort();
 

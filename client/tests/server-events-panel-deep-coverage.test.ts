@@ -647,6 +647,20 @@ describe('ServerEventsPanel — oluşturma ve düzenleme', () => {
     expect(errorText()).toBe(t('ui_etkinlik_olusturulamadi'));
   });
 
+  it('düzenlerken boşaltılan açıklama, konum ve bitiş BOŞ gönderilir', async () => {
+    render(ServerEventsPanel);
+    await openPanel();
+    document.querySelector<HTMLButtonElement>('.event-manage .secondary')!.click();
+    await flush();
+    apiFetch.mockClear();
+
+    await fill({ description: '', location: ' ', endsAt: '' });
+    await submit();
+
+    const patch = apiFetch.mock.calls.find(call => (call[1] as RequestInit | undefined)?.method === 'PATCH')!;
+    expect(JSON.parse(String((patch[1] as RequestInit).body))).toMatchObject({ description: '', location: '', endsAt: '' });
+  });
+
   it('DÜZENLE mevcut değerleri yükler ve PATCH gönderir', async () => {
     render(ServerEventsPanel);
     await openPanel();

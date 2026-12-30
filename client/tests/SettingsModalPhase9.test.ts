@@ -152,9 +152,9 @@ describe('SettingsModal keyboard and visual semantics', () => {
     await waitFor(() => expect(document.activeElement).toBe(profile));
 
     await fireEvent.keyDown(profile, { key: 'End' });
-    const security = container.querySelector<HTMLElement>('#tab-security')!;
-    await waitFor(() => expect(document.activeElement).toBe(security));
-    await fireEvent.keyDown(security, { key: 'Home' });
+    const help = container.querySelector<HTMLElement>('#tab-help')!;
+    await waitFor(() => expect(document.activeElement).toBe(help));
+    await fireEvent.keyDown(help, { key: 'Home' });
     await waitFor(() => expect(document.activeElement).toBe(profile));
 
     await fireEvent.keyDown(profile, { key: 'PageDown' });
@@ -166,8 +166,8 @@ describe('SettingsModal keyboard and visual semantics', () => {
     await openSettingsModal('profile');
     const profile = container.querySelector<HTMLElement>('#tab-profile')!;
     await fireEvent.keyDown(profile, { key: 'ArrowUp' });
-    await waitFor(() => expect(document.activeElement).toBe(container.querySelector('#tab-security')));
-    expect(container.querySelector('#tab-security')).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() => expect(document.activeElement).toBe(container.querySelector('#tab-help')));
+    expect(container.querySelector('#tab-help')).toHaveAttribute('aria-selected', 'true');
   });
 
   it('direct owner defaults invalid tabs, tolerates no close callback, and suppresses duplicate closes', async () => {
@@ -198,15 +198,15 @@ describe('SettingsModal keyboard and visual semantics', () => {
 
   it('uses inline SVG navigation/close icons without emoji product icons', async () => {
     await openSettingsModal('profile');
-    // Guvenlik (2FA) tabi eklendiginde 5 -> 6. Sayi tek basina zayif bir
+    // Guvenlik (2FA) tabi eklendiginde 5 -> 6, Yardim ile 7, Alanlar (D10-16) ile 8, Labs (D10-24) ile 9, Medya (D10-21) ile 10, Kontroller (D29-09-03, kısayollar ve tek el) ile 11. Sayi tek basina zayif bir
     // iddiadir: her tab ayni ikonu gosterse de gecerdi. Bu yuzden ikonlarin
     // BIRBIRINDEN FARKLI oldugu da dogrulanir — `security` kendi ikonu
     // olmadan eklendiginde `{:else}` dali yuzunden CIHAZLAR ikonunu
     // gosteriyordu ve iki tab ayirt edilemiyordu.
     const ikonlar = [...container.querySelectorAll('.settings-tab-btn .tab-icon svg')];
-    expect(ikonlar).toHaveLength(6);
+    expect(ikonlar).toHaveLength(11);
     const imzalar = new Set(ikonlar.map((i) => i.innerHTML.trim()));
-    expect(imzalar.size).toBe(6);
+    expect(imzalar.size).toBe(11);
     expect(container.querySelector('.settings-close svg')).toBeInTheDocument();
     expect(container.querySelector('nav')?.textContent).not.toMatch(/[👤🎨🔔🔒🎙️]/u);
   });

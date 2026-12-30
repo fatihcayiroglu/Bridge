@@ -20,6 +20,7 @@
 //   3. Rapor AĞ ADRESİ, ICE adayı, kimlik bilgisi veya jeton İÇERMEZ —
 //      panelin kendi gizlilik sözü budur.
 
+import { setLocale } from '../js/core/i18n/index.ts';
 import { describe, it, expect } from 'vitest';
 import {
   buildEchoReport, browserName, osName, outputIsDefault,
@@ -257,5 +258,14 @@ describe('ölçüm KAYNAĞI raporlanır', () => {
       snapshot: snap({ appliedAudioSource: 'none' }), userAgent: UA_CHROME_WIN,
     });
     expect(out).toMatch(/ölçüm kaynağı\s*:\s*ölçüm yok/);
+  });
+
+  it('is written in English for people who do not use Bridge in Turkish', async () => {
+    await setLocale('de');
+    const report = buildEchoReport({ snapshot: null, userAgent: '' });
+    await setLocale('tr');
+    expect(report).toContain('BRIDGE ECHO DIAGNOSIS');
+    expect(report).toContain('nothing measured');
+    expect(report).not.toMatch(/[ğışİĞŞ]/);
   });
 });

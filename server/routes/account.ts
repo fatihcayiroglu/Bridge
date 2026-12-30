@@ -36,12 +36,18 @@ import { Users, Auth } from '../db/repositories';
 import db from '../db/loader';
 import logger from '../lib/logger';
 import { disconnectLiveUserSessions } from '../lib/sessionRevocation';
-import bcrypt from 'bcryptjs';
+import * as bcrypt from '../lib/passwordHash';
 import { LIFECYCLE } from '../lib/accountLifecycle';
 import { getOwnActivity } from '../lib/gameActivity';
 import { ACCESS_REQUEST_NOTE } from '../lib/personalExportPolicy';
 import { readFilteredPersonalData } from '../lib/personalDataFilters';
 import personalDataRequestsRouter from './personalDataRequests';
+import accountLookRouter from './accountLook';
+import accountSpacesRouter from './accountSpaces';
+import accountProfileRouter from './accountProfile';
+import accountAiKeyRouter from './accountAiKey';
+import accountHandoffRouter from './accountHandoff';
+import accountAgeRouter from './accountAge';
 import { buildPortableIdentityExport, PortableIdentityValidationError, validatePortableIdentityV1, previewPortableIdentity, validatePortableImportExpectedFields, portableImportProposedFields } from '../lib/portableIdentity';
 import { evaluateStepUp, factorsOf, requiredLevel, requireStepUp } from '../lib/stepUp';
 import {
@@ -72,11 +78,27 @@ const PROFILE_FIELDS = [
   '_id', 'username', 'displayName', 'avatarColor', 'avatarUrl', 'status',
   'presenceVisibility', 'bio', 'website', 'location', 'pronouns',
   'bannerColor', 'bannerUrl', 'statusText', 'statusEmoji', 'email',
-  'emailVerified', 'twoFactorEnabled', 'isAdmin', 'dmPrivacy', 'createdAt',
+  'emailVerified', 'emailPending', 'twoFactorEnabled', 'isAdmin', 'dmPrivacy', 'createdAt',
   // Migration 102: the user's own friend-suggestion choice (X-P10-B / X-P10-I portability).
   'friendSuggestions',
   // Migration 107: the user's avatar in the social world.
   'worldAppearance',
+  // Migration 122: the look they keep for their other devices.
+  'savedLook',
+  // Migration 128: the spaces they keep for their other devices.
+  'savedSpaces',
+  // Migration 129: what they are open to, and when their status goes.
+  'intent', 'statusExpiresAt',
+  // Migration 130: the Labs channel and features they chose.
+  'labs',
+  // Migration 132: the other faces of the profile and who may see its fields.
+  'facets', 'profileAudience',
+  // Migration 133: whether clipboard text may go to another device.
+  'continuity',
+  // Migration 134: pages the person showed to be theirs.
+  'verifiedLinks',
+  // Migration 138: since when they are listed as a creator in Discover, and whether staff took the listing out.
+  'creatorListedAt', 'creatorHeldAt',
 ] as const;
 
 type PollRow = Record<string, unknown> & { _id: string; options?: unknown };
@@ -106,6 +128,7 @@ const EXPORT_SOURCES: Array<{ key: string; table: string; column: string; column
   { key: 'groupDmMessages',    table: 'group_dm_messages',  column: 'userId' },
   { key: 'threadMessages',     table: 'thread_messages',    column: 'userId' },
   { key: 'savedMessages',      table: 'saved_messages',     column: 'userId' },
+  { key: 'securityActivity',   table: 'account_activity',   column: 'userId' },
   { key: 'notificationPrefs',  table: 'notification_prefs', column: 'userId' },
   { key: 'notificationKeywords', table: 'notification_keywords', column: 'userId' },
   { key: 'channelReadPositions', table: 'channel_read_positions', column: 'userId' },
@@ -119,6 +142,13 @@ const EXPORT_SOURCES: Array<{ key: string; table: string; column: string; column
   // Game SDK grants without the token hash.
   { key: 'gameGrants',         table: 'game_sdk_grants',    column: 'userId',
     columns: ['_id', 'gameId', 'scopes', 'visibility', 'createdAt', 'expiresAt', 'lastUsedAt'] },
+  // Packages of the marketplace: what the person installed, published and reported.
+  { key: 'marketplaceInstalls', table: 'marketplace_installs', column: 'userId',
+    columns: ['_id', 'packageId', 'permissions', 'createdAt', 'updatedAt'] },
+  { key: 'marketplacePublisher', table: 'marketplace_publishers', column: 'userId',
+    columns: ['_id', 'handle', 'name', 'publicKey', 'domain', 'verifiedAt', 'suspendedAt', 'reason', 'createdAt'] },
+  { key: 'marketplaceReports', table: 'marketplace_reports', column: 'reporterId',
+    columns: ['_id', 'packageId', 'version', 'reason', 'detail', 'createdAt', 'closedAt'] },
   { key: 'eventInvitations',   table: 'server_event_invitations', column: 'user_id' },
   // P10 (2026-12-09): the caller's own voice messages, group-DM memberships and the podcast episodes they
   // published were missing. Polls are handled below: their options hold other people's votes.
@@ -144,6 +174,59 @@ const EXPORT_SOURCES: Array<{ key: string; table: string; column: string; column
   // The person's own access requests (migration 106), without the operator who closed them.
   { key: 'personalDataRequests', table: 'personal_data_requests', column: 'userId',
     columns: ['_id', 'categories', 'status', 'resolution', 'createdAt', 'dueAt', 'closedAt'] },
+  // Appeals against moderation, without who decided them.
+  { key: 'moderationAppeals',  table: 'moderation_appeals', column: 'appellantId',
+    columns: ['_id', 'serverId', 'decisionId', 'action', 'statement', 'appealState', 'decidedAt', 'submittedAt', 'resolvedAt',
+              'reasonCode', 'answer'] },
+  // Of the pages of channels what the person wrote last: the words that are there now, and earlier versions.
+  { key: 'channelPages',       table: 'channel_pages',      column: 'updatedBy',
+    columns: ['_id', 'serverId', 'channelId', 'title', 'body', 'tags', 'version', 'updatedAt'] },
+  { key: 'channelPageVersions', table: 'channel_page_versions', column: 'savedBy' },
+  { key: 'channelTasks',       table: 'channel_tasks',      column: 'createdBy',
+    columns: ['_id', 'serverId', 'channelId', 'title', 'done', 'status', 'dueAt', 'createdAt', 'updatedAt'] },
+  // Migration 131: the person's own notes, whole.
+  { key: 'personalNotes',      table: 'personal_notes',     column: 'ownerId',
+    columns: ['_id', 'title', 'body', 'tags', 'version', 'createdAt', 'updatedAt'] },
+  // Migration 135: the forms the person made, and their own answers to any form.
+  { key: 'channelForms',       table: 'channel_forms',      column: 'createdBy',
+    columns: ['_id', 'serverId', 'channelId', 'title', 'description', 'questions', 'anonymous', 'closed', 'createdAt', 'updatedAt'] },
+  { key: 'channelFormResponses', table: 'channel_form_responses', column: 'userId',
+    columns: ['formId', 'answers', 'createdAt', 'updatedAt'] },
+  // Migration 136: the person's own playlists and albums, their play history setting and the history itself.
+  { key: 'mediaCollections',   table: 'media_collections',  column: 'userId',
+    columns: ['_id', 'kind', 'name', 'items', 'channelId', 'createdAt', 'updatedAt'] },
+  { key: 'mediaSettings',      table: 'media_settings',     column: 'userId', columns: ['history'] },
+  { key: 'mediaHistory',       table: 'media_history',      column: 'userId', columns: ['source', 'ref', 'title', 'at'] },
+  // Migration 137: whether the person asked to be told of incidents.
+  { key: 'incidentSubscription', table: 'incident_subscriptions', column: 'userId', columns: ['createdAt'] },
+  // Migration 139: the person's own AI key: which provider and model, and its last four characters, never the key.
+  { key: 'personalAiKey',      table: 'personal_ai_keys',   column: 'userId', columns: ['provider', 'model', 'lastFour', 'createdAt'] },
+  // Migration 133: offers between the person's own devices that still wait (each lasts a minute).
+  { key: 'handoffs',           table: 'handoffs',           column: 'userId',
+    columns: ['_id', 'kind', 'fromClient', 'payload', 'createdAt', 'expiresAt'] },
+  { key: 'gameResults',        table: 'game_result_players', column: 'userId' },
+  { key: 'gameTournaments',    table: 'game_tournament_players', column: 'userId' },
+  { key: 'gameTournamentWins', table: 'game_tournament_wins', column: 'winnerId' },
+  { key: 'gameTournamentsCreated', table: 'game_tournaments', column: 'createdBy' },
+  // Feedback the person sent and allowed to be answered about (without an answer allowed it has no account).
+  { key: 'feedback', table: 'feedback', column: 'userId',
+    columns: ['_id', 'kind', 'area', 'body', 'diagnostics', 'createdAt', 'closedAt'] },
+  { key: 'feedbackReplies', table: 'feedback_replies', column: 'authorId',
+    columns: ['_id', 'feedbackId', 'fromSupport', 'body', 'createdAt'] },
+  // Parental controls: the links where the person is the teen, and where they are the guardian.
+  { key: 'guardianLinksAsTeen', table: 'guardian_links', column: 'teenId',
+    columns: ['_id', 'guardianId', 'linkState', 'lockDmFriends', 'lockSuggestionsOff', 'createdAt', 'activeAt', 'endedAt'] },
+  { key: 'guardianLinksAsGuardian', table: 'guardian_links', column: 'guardianId',
+    columns: ['_id', 'teenId', 'linkState', 'lockDmFriends', 'lockSuggestionsOff', 'createdAt', 'activeAt', 'endedAt'] },
+  { key: 'platformRoles',      table: 'platform_role_grants', column: 'userId',
+    columns: ['roleId', 'grantedAt', 'expiresAt'] },
+  // Encrypted conversations: when and where the person wrote. Only their own devices can read what.
+  { key: 'encryptionDevices',  table: 'e2ee_devices',       column: 'userId',
+    columns: ['_id', 'client', 'createdAt'] },
+  { key: 'encryptedMessages',  table: 'e2ee_log',           column: 'senderUser',
+    columns: ['conversationId', 'position', 'change', 'createdAt'] },
+  { key: 'encryptedFiles',     table: 'e2ee_files',         column: 'senderUser',
+    columns: ['_id', 'conversationId', 'createdAt'] },
   // P7 B5: an allowlist. A report's evidence snapshot (migration 085) is the
   // REPORTED author's message and name — another person's data, shown only to
   // the channel's moderators — so it is not part of the reporter's export.
@@ -376,6 +459,8 @@ router.get('/export', authMiddleware, limits.write(), requireStepUp('account.exp
         ],
         scope: 'Only data belonging to the requesting user is included.',
         withheld: ACCESS_REQUEST_NOTE,
+        encrypted: 'What was said in encrypted conversations is not here: the server cannot read it. '
+          + 'The desktop app makes a backup of it on a device that can.',
         ...(activityNote ? { activity: activityNote } : {}),
       },
     });
@@ -505,6 +590,13 @@ router.delete('/', authMiddleware, limits.write(), async (req: Request, res: Res
 
 // P10 (2026-12-10): personal-data access requests for what the export withholds.
 router.use('/data-requests', personalDataRequestsRouter);
+router.use('/look', accountLookRouter);
+router.use('/spaces', accountSpacesRouter);
+router.use('/profile-faces', accountProfileRouter);
+// D10-13-03: a person's own AI key (routes/accountAiKey.ts).
+router.use('/ai-key', accountAiKeyRouter);
+router.use('/handoff', accountHandoffRouter);
+router.use('/age', accountAgeRouter);
 
 export default router;
 

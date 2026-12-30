@@ -785,6 +785,16 @@ impl DirectXRenderer {
         })
     }
 
+    /// Bridge fork: what this process holds on the card (or, without one, of the shared memory).
+    pub(crate) fn graphics_memory(&self) -> Option<u64> {
+        let adapter: IDXGIAdapter3 = self.devices.adapter.cast().ok()?;
+        let mut held = DXGI_QUERY_VIDEO_MEMORY_INFO::default();
+        // SAFETY: the adapter is alive, and `held` is a valid place for the answer.
+        unsafe { adapter.QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &mut held) }
+            .ok()?;
+        Some(held.CurrentUsage)
+    }
+
     pub(crate) fn get_font_info() -> &'static FontInfo {
         static CACHED_FONT_INFO: OnceLock<FontInfo> = OnceLock::new();
         CACHED_FONT_INFO.get_or_init(|| unsafe {

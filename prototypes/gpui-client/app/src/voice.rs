@@ -1,17 +1,17 @@
 //! Ordered ownership of the one SFU peer allowed per signaling socket.
 
 use std::{
-    collections::VecDeque,
+    collections::{HashMap, VecDeque},
     future::Future,
     pin::Pin,
     sync::{
-        Arc, Mutex,
+        Arc, Mutex, Weak,
         atomic::{AtomicBool, Ordering},
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 
-use bridge_net::Realtime;
+use bridge_net::{Realtime, RealtimeEvent};
 use bridge_voice::{
     VoiceSession, VoiceStats,
     devices::{MicSource, SpeakerSink, VoiceControls},
@@ -23,18 +23,23 @@ use tokio::sync::{mpsc, watch};
 use crate::{
     backend::TalkControl,
     control::Room,
-    media::{self, CaptureAction, CaptureStatus, CaptureTarget},
-    state::{AudioLevels, NetEvent, VoicePhase, VoiceUi},
-    video::{VideoSessionSink, VideoTiles},
+    media::{self, CaptureAction, CaptureStatus, Real, Running, Share, relay::Relay},
+    state::{AudioLevels, MediaFlow, MediaLook, NetEvent, VoicePerson, VoicePhase, VoiceUi},
+    video::{Preview, VideoSessionSink, VideoTiles},
 };
 
 const STATS_INTERVAL: Duration = Duration::from_millis(500);
+/// How often it is looked who speaks.
+const LISTEN_EVERY: Duration = Duration::from_millis(150);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct JoinVoice {
     pub attempt: u64,
     pub server_id: String,
     pub channel_id: String,
+    pub bitrate: Option<u32>,
+    /// Without a microphone.
+    pub listen: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -84,7 +89,7 @@ pub(crate) trait VoiceDriver: Send + Sync {
     fn start_capture(
         &self,
         _session: &Self::Session,
-        _target: CaptureTarget,
+        _share: Share,
         _cancel: watch::Receiver<bool>,
     ) -> impl Future<Output = Result<(), String>> + Send {
         async { Err("video capture unavailable".into()) }
@@ -96,10 +101,31 @@ pub(crate) trait VoiceDriver: Send + Sync {
     ) -> impl Future<Output = Result<(), String>> + Send {
         async { Ok(()) }
     }
+    /// Lets go of what is captured, and goes on when it is started again.
+    fn pause_capture(&self, _session: &Self::Session, _kind: VideoKind) {}
+    /// What is shared, and whether it rests.
+    /// How long it takes to the server and back.
+    fn round_trip(
+        &self,
+        _session: &Self::Session,
+    ) -> impl Future<Output = Option<Duration>> + Send {
+        std::future::ready(None)
+    }
+    fn shared(&self, _session: &Self::Session) -> Vec<(Share, bool)> {
+        vec![]
+    }
     fn reap_capture(&self, _session: &Self::Session) -> impl Future<Output = ()> + Send {
         async {}
     }
+    /// Tell the others in the room when this person mutes or deafens themself.
+    fn tell_state(&self, _session: &Self::Session) -> impl Future<Output = ()> + Send {
+        async {}
+    }
     fn stats(&self, session: &Self::Session) -> VoiceStats;
+    /// The room is gone although the usual connection stands: it has to be entered again.
+    fn lost(&self, _session: &Self::Session) -> bool {
+        false
+    }
     fn set_talk_admission(&self, _attempt: Option<u64>) {}
     /// Who is here and whether this client shares its screen; `None` once the room is left.
     fn set_room(&self, _room: Option<Room>) {}
@@ -116,19 +142,212 @@ pub(crate) struct DeviceChoice {
     pub output: Option<String>,
 }
 
+/// Blocks while the system opens them. Without one of them there is no conversation: nothing stands
+/// in for it silently.
+pub(crate) fn open_devices(
+    choice: &DeviceChoice,
+    controls: Arc<VoiceControls>,
+) -> Result<(MicSource, Arc<SpeakerSink>), String> {
+    let mic = MicSource::open(choice.input.as_deref(), controls.clone())
+        .map_err(|e| crate::i18n::labeled(crate::i18n::Msg::InputDevice, &e.to_string()))?;
+    Ok((mic, open_speaker(choice, controls)?))
+}
+
+fn open_speaker(
+    choice: &DeviceChoice,
+    controls: Arc<VoiceControls>,
+) -> Result<Arc<SpeakerSink>, String> {
+    SpeakerSink::open(choice.output.as_deref(), controls)
+        .map_err(|e| crate::i18n::labeled(crate::i18n::Msg::OutputDevice, &e.to_string()))
+}
+
+/// How often a room may turn out to be somewhere else before the join is given up.
+const MOVES: usize = 2;
+const NODE_LIMIT: Duration = Duration::from_secs(10);
+/// Before a room whose own connection was lost is entered again.
+const LOST_PAUSE: Duration = Duration::from_secs(1);
+
+/// The connection a room is negotiated on: the usual one, or one of its own to the server that has
+/// the room. Media goes where the room is either way.
+#[derive(Clone)]
+pub(crate) struct MediaSocket {
+    usual: Arc<Realtime>,
+    own: Arc<Mutex<Option<Arc<Realtime>>>>,
+}
+
+impl MediaSocket {
+    pub fn new(usual: Arc<Realtime>) -> Self {
+        let own = Arc::default();
+        Self { usual, own }
+    }
+
+    pub fn now(&self) -> Arc<Realtime> {
+        let own = self.own.lock().unwrap().clone();
+        own.unwrap_or_else(|| self.usual.clone())
+    }
+}
+
+/// A connection to the server that has the room. It ends with this.
+struct NodeSocket {
+    rt: Arc<Realtime>,
+    lost: Arc<AtomicBool>,
+    tasks: [tokio::task::JoinHandle<()>; 2],
+}
+
+impl Drop for NodeSocket {
+    fn drop(&mut self) {
+        for task in &self.tasks {
+            task.abort();
+        }
+    }
+}
+
 /// The real driver: OS microphone and speaker (cpal) on a Bridge SFU session.
 pub(crate) struct NativeVoice {
-    pub realtime: Arc<Realtime>,
+    pub media: MediaSocket,
+    /// Hands a connection its next tokens for as long as it runs.
+    pub keep: Box<dyn Fn(Arc<Realtime>) -> tokio::task::JoinHandle<()> + Send + Sync>,
+    /// Where the events of a room on another server go.
+    pub producers: mpsc::Sender<ProducerEvent>,
+    pub control: mpsc::UnboundedSender<(String, Value)>,
     pub controls: Arc<VoiceControls>,
     pub talk_control: TalkControl,
     pub devices: Arc<Mutex<DeviceChoice>>,
     pub video_tiles: VideoTiles,
     pub room: watch::Sender<Option<Room>>,
+    /// The conversation there is, for who wants to measure it.
+    pub measured: Measured,
+}
+
+pub(crate) type Measured = Arc<Mutex<Weak<VoiceSession>>>;
+
+/// What the conversation takes and how it arrives. Asked only while somebody looks at it.
+pub(crate) async fn measure(measured: &Measured) -> Option<MediaLook> {
+    let voice = measured.lock().unwrap().upgrade()?;
+    let round_trip = voice.round_trip().await;
+    Some(media_look(&voice.stats(), round_trip))
+}
+
+fn media_look(stats: &VoiceStats, round_trip: Option<Duration>) -> MediaLook {
+    let own_picture = |id: &String| {
+        let mut own = stats.video_producers.iter();
+        let (key, _) = own.find(|(_, producer)| *producer == id)?;
+        VideoKind::from_producer_key(key)
+    };
+    let flows = stats.flows.iter().filter_map(|(producer, flow)| {
+        let user = stats.owners.get(producer);
+        let own = own_picture(producer);
+        if user.is_none() && own.is_none() && *producer != stats.producer_id {
+            return None;
+        }
+        let count = |of: &HashMap<String, u64>| of.get(producer).copied().unwrap_or(0);
+        Some(MediaFlow {
+            producer: producer.clone(),
+            name: user
+                .and_then(|u| stats.people.get(u))
+                .cloned()
+                .unwrap_or_default(),
+            picture: own.or(stats.pictures.get(producer).copied()),
+            flow: *flow,
+            packets: count(&stats.received_rtp),
+            lost: count(&stats.lost_rtp),
+        })
+    });
+    let mut flows: Vec<_> = flows.collect();
+    flows.sort_by(|a, b| {
+        let key = |f: &MediaFlow| {
+            (
+                f.name.to_lowercase(),
+                f.picture.is_some(),
+                f.producer.clone(),
+            )
+        };
+        key(a).cmp(&key(b))
+    });
+    MediaLook {
+        at: Instant::now(),
+        round_trip,
+        flows,
+    }
 }
 
 pub(crate) struct NativeSession {
     voice: Arc<VoiceSession>,
     video: Option<Arc<VideoSessionSink>>,
+    node: Option<NodeSocket>,
+    /// What the others were last told of this person, and to how many it was told.
+    told: Mutex<Option<Told>>,
+    /// What is sent, to be changed without the others noticing an end.
+    relays: Mutex<HashMap<VideoKind, Relay>>,
+}
+
+/// Muted, deafened, shares a screen, shows a camera, and how many others there are.
+type Told = (bool, bool, bool, bool, usize);
+
+impl NativeVoice {
+    /// Connect to the server that has the room, and pass on what it says about it.
+    async fn go_to(
+        &self,
+        node: &str,
+        request: &JoinVoice,
+        generation: u32,
+    ) -> Result<NodeSocket, String> {
+        let opened = self.media.usual.to_node(node, NODE_LIMIT).await;
+        let (rt, mut events) = opened.map_err(|error| error.to_string())?;
+        let rt = Arc::new(rt);
+        let lost = Arc::new(AtomicBool::new(false));
+        let (attempt, gone) = (request.attempt, lost.clone());
+        let (producers, control) = (self.producers.clone(), self.control.clone());
+        let pump = tokio::spawn(async move {
+            while let Some(event) = events.recv().await {
+                match event {
+                    RealtimeEvent::Authenticated { generation: 1 } => {}
+                    RealtimeEvent::Other { event, payload } if is_room_event(&event) => {
+                        let _ = producers.try_send(ProducerEvent {
+                            attempt,
+                            generation,
+                            name: event,
+                            payload,
+                        });
+                    }
+                    RealtimeEvent::Other { event, payload }
+                        if event.starts_with("controlpass:") =>
+                    {
+                        let _ = control.send((event, payload));
+                    }
+                    // A new connection is a stranger to the room.
+                    RealtimeEvent::Authenticated { .. }
+                    | RealtimeEvent::Disconnected { .. }
+                    | RealtimeEvent::SessionEnded => break,
+                    _ => {}
+                }
+            }
+            gone.store(true, Ordering::Release);
+        });
+        let tasks = [pump, (self.keep)(rt.clone())];
+        *self.media.own.lock().unwrap() = Some(rt.clone());
+        Ok(NodeSocket { rt, lost, tasks })
+    }
+
+    async fn leave_node(&self, node: Option<NodeSocket>) {
+        if let Some(node) = node {
+            *self.media.own.lock().unwrap() = None;
+            let _ = tokio::time::timeout(LOST_PAUSE, node.rt.disconnect()).await;
+        }
+    }
+}
+
+/// What a room says about who is there and what they send.
+pub(crate) fn is_room_event(event: &str) -> bool {
+    matches!(
+        event,
+        "sfu:new-producer"
+            | "sfu:producer-closed"
+            | "sfu:peer-joined"
+            | "sfu:peer-left"
+            | "sfu:video-codecs"
+            | "voice:peer-state"
+    )
 }
 
 struct CaptureCancellation(Arc<AtomicBool>);
@@ -148,31 +367,69 @@ impl VoiceDriver for NativeVoice {
         generation: u32,
         cancelled: impl Future<Output = ()> + Send,
     ) -> Result<Self::Session, String> {
-        let choice = self.devices.lock().unwrap().clone();
-        let controls = self.controls.clone();
-        // Opening devices can block (server round trips): keep it off the async workers. A
-        // missing or failing device fails the join visibly; there is no silent stand-in.
-        let (mic, speaker) = tokio::task::spawn_blocking(move || {
-            let mic = MicSource::open(choice.input.as_deref(), controls.clone())
-                .map_err(|e| format!("mikrofon: {e}"))?;
-            let speaker = SpeakerSink::open(choice.output.as_deref(), controls).map_err(|e| {
-                crate::i18n::labeled(crate::i18n::Msg::OutputDevice, &e.to_string())
-            })?;
-            Ok::<_, String>((mic, speaker))
-        })
-        .await
-        .map_err(|e| e.to_string())??;
-        let voice = VoiceSession::join_for_generation_until(
-            self.realtime.clone(),
-            generation,
-            &request.channel_id,
-            Some(&request.server_id),
-            Box::new(mic),
-            speaker,
-            cancelled,
-        )
-        .await
-        .map_err(|error| error.to_string())?;
+        let mut cancelled = std::pin::pin!(cancelled);
+        let mut node: Option<NodeSocket> = None;
+        let mut moves = 0;
+        let joined = loop {
+            let choice = self.devices.lock().unwrap().clone();
+            let controls = self.controls.clone();
+            // Opening devices can block (server round trips): keep it off the async workers. A
+            // missing or failing device fails the join visibly; there is no silent stand-in.
+            let listen = request.listen;
+            let opening = tokio::task::spawn_blocking(move || {
+                if listen {
+                    return Ok((None, open_speaker(&choice, controls)?));
+                }
+                open_devices(&choice, controls).map(|(mic, speaker)| (Some(mic), speaker))
+            });
+            let opened = opening.await.map_err(|e| e.to_string()).flatten();
+            let (mic, speaker) = match opened {
+                Ok(devices) => devices,
+                Err(error) => break Err(error),
+            };
+            let (rt, at) = match &node {
+                Some(node) => (node.rt.clone(), node.rt.generation()),
+                None => (self.media.usual.clone(), generation),
+            };
+            let result = VoiceSession::join_for_generation_until(
+                rt,
+                at,
+                &request.channel_id,
+                Some(&request.server_id),
+                mic.map(|mic| Box::new(mic) as _),
+                speaker,
+                cancelled.as_mut(),
+            )
+            .await;
+            let error = match result {
+                Ok(voice) => break Ok(voice),
+                Err(error) => error,
+            };
+            let Some(owner) = error.room_is_on().filter(|_| moves < MOVES) else {
+                break Err(error.to_string());
+            };
+            moves += 1;
+            self.leave_node(node.take()).await;
+            let opened = tokio::select! {
+                biased;
+                () = &mut cancelled => break Err(error.to_string()),
+                opened = self.go_to(owner, request, generation) => opened,
+            };
+            match opened {
+                Ok(opened) => node = Some(opened),
+                Err(error) => break Err(error),
+            }
+        };
+        let voice = match joined {
+            Ok(voice) => voice,
+            Err(error) => {
+                self.leave_node(node).await;
+                return Err(error);
+            }
+        };
+        if let Some(bits) = request.bitrate {
+            voice.set_audio_bitrate(bits);
+        }
         let video = if bridge_voice::video::VIDEO_CODEC_BUILT {
             let sink = Arc::new(self.video_tiles.start_session());
             if let Err(error) = voice.attach_video(sink.clone()).await {
@@ -182,7 +439,14 @@ impl VoiceDriver for NativeVoice {
         } else {
             None
         };
-        Ok(NativeSession { voice, video })
+        *self.measured.lock().unwrap() = Arc::downgrade(&voice);
+        Ok(NativeSession {
+            voice,
+            video,
+            node,
+            told: Mutex::default(),
+            relays: Mutex::default(),
+        })
     }
 
     fn set_talk_admission(&self, attempt: Option<u64>) {
@@ -210,11 +474,18 @@ impl VoiceDriver for NativeVoice {
         if let Some(video) = session.video {
             video.close();
         }
-        if generation == Some(self.realtime.generation()) {
+        // A connection of its own does not care what happened to the usual one.
+        if session.node.is_some() || generation == Some(self.media.usual.generation()) {
             session.voice.leave().await;
         } else {
             session.voice.close_local().await;
         }
+        self.leave_node(session.node).await;
+    }
+
+    fn lost(&self, session: &Self::Session) -> bool {
+        let node = session.node.as_ref();
+        node.is_some_and(|node| node.lost.load(Ordering::Acquire))
     }
 
     async fn producer(
@@ -233,29 +504,59 @@ impl VoiceDriver for NativeVoice {
     async fn start_capture(
         &self,
         session: &Self::Session,
-        target: CaptureTarget,
+        share: Share,
         mut cancel: watch::Receiver<bool>,
     ) -> Result<(), String> {
-        let kind = target.kind();
-        if *cancel.borrow()
-            || session
-                .voice
-                .stats()
-                .video_producers
-                .contains_key(kind.producer_key())
-        {
+        let kind = share.target.kind();
+        if *cancel.borrow() {
             return Ok(());
+        }
+        let sends = || {
+            let stats = session.voice.stats();
+            let key = kind.producer_key();
+            stats.video_producers.contains_key(key)
+                && !stats.video_sources_ended.iter().any(|ended| ended == key)
+        };
+        let before = session.relays.lock().unwrap().get(&kind).cloned();
+        let before = before.filter(|_| sends());
+        // Not every system gives a camera away twice, not even to the same program.
+        if let Some(relay) = &before
+            && kind == VideoKind::Camera
+            && !cfg!(target_os = "macos")
+        {
+            relay.pause();
         }
         let cancelled = Arc::new(AtomicBool::new(false));
         let cancel_on_drop = CaptureCancellation(cancelled.clone());
+        let wanted = share.clone();
         let source = tokio::select! {
             biased;
             _ = cancel.changed() => return Ok(()),
             result = tokio::task::spawn_blocking(move || {
-                media::open(target, || cancelled.load(Ordering::Acquire))
+                media::open(share, || cancelled.load(Ordering::Acquire))
             }) => result.map_err(|error| error.to_string())??,
         };
         drop(cancel_on_drop);
+        // The one before stays until the new one is there; without permission nothing is lost.
+        if let Some(relay) = before
+            && sends()
+        {
+            relay.change(source, wanted);
+            return Ok(());
+        }
+        self.stop_capture(session, kind).await?;
+        let (relay, source) = Relay::new(source, wanted);
+        let mirror = relay.clone();
+        session.relays.lock().unwrap().insert(kind, relay);
+        let source: Box<dyn bridge_voice::video::VideoSource> = match &session.video {
+            Some(pictures) => {
+                let pictures = pictures.clone();
+                Box::new(Preview::new(Box::new(source), pictures, kind, move || {
+                    mirror.mirrored()
+                }))
+            }
+            None => Box::new(source),
+        };
         // Keep polling once SDP or signaling can change. A late acknowledgement
         // must still be handled so the server's producer can be closed.
         session
@@ -266,12 +567,45 @@ impl VoiceDriver for NativeVoice {
         Ok(())
     }
 
+    fn pause_capture(&self, session: &Self::Session, kind: VideoKind) {
+        if let Some(relay) = session.relays.lock().unwrap().get(&kind) {
+            relay.pause();
+        }
+    }
+
+    fn shared(&self, session: &Self::Session) -> Vec<(Share, bool)> {
+        let relays = session.relays.lock().unwrap();
+        relays.values().map(Relay::now).collect()
+    }
+
     async fn stop_capture(&self, session: &Self::Session, kind: VideoKind) -> Result<(), String> {
+        session.relays.lock().unwrap().remove(&kind);
         session
             .voice
             .stop_video(kind)
             .await
             .map_err(|error| error.to_string())
+    }
+
+    async fn tell_state(&self, session: &Self::Session) {
+        let stats = session.voice.stats();
+        let sends = |key| stats.video_producers.contains_key(key);
+        let (muted, deafened) = (self.controls.muted(), self.controls.deafened());
+        // Who enters later has not heard it, so it is said again.
+        let now = (
+            muted,
+            deafened,
+            sends("screen"),
+            sends("video"),
+            stats.people.len(),
+        );
+        if session.told.lock().unwrap().replace(now) != Some(now) {
+            let _ = session.voice.tell_state(muted, deafened).await;
+        }
+        let wanted = session.video.as_ref().map(|video| video.news());
+        for (producer, want) in wanted.into_iter().flatten() {
+            let _ = session.voice.want_video(&producer, want).await;
+        }
     }
 
     async fn reap_capture(&self, session: &Self::Session) {
@@ -285,10 +619,73 @@ impl VoiceDriver for NativeVoice {
                 let _ = session.voice.stop_video(kind).await;
             }
         }
+        let _ = session.voice.settle_codecs().await;
+    }
+
+    async fn round_trip(&self, session: &Self::Session) -> Option<Duration> {
+        session.voice.round_trip().await
     }
 
     fn stats(&self, session: &Self::Session) -> VoiceStats {
-        session.voice.stats()
+        let stats = session.voice.stats();
+        self.controls.set_owners(&stats.owners);
+        if let Some(video) = &session.video {
+            for (producer, user) in &stats.owners {
+                if let Some(name) = stats.people.get(user).filter(|name| !name.is_empty()) {
+                    video.of(producer, user, name);
+                }
+            }
+        }
+        stats
+    }
+}
+
+/// What was sent of each producer when it was looked at last.
+type Sent = HashMap<String, (Instant, u64, u64)>;
+
+fn capture_status(
+    stats: &VoiceStats,
+    shared: Vec<(Share, bool)>,
+    round_trip: Option<Duration>,
+    sent: &mut Sent,
+) -> CaptureStatus {
+    let producer = |kind: VideoKind| stats.video_producers.get(kind.producer_key());
+    let now = Instant::now();
+    let mut later = Sent::new();
+    let running = shared.into_iter().filter_map(|(share, paused)| {
+        let id = producer(share.target.kind())?;
+        let real = stats.flows.get(id).and_then(|flow| {
+            later.insert(id.clone(), (now, flow.frames, flow.bytes));
+            let (at, frames, bytes) = sent.get(id)?;
+            let took = now.duration_since(*at).as_secs_f64();
+            let each = |now: u64, then: u64| now.saturating_sub(then) as f64 / took.max(0.001);
+            Some(Real {
+                size: flow.size,
+                fps: each(flow.frames, *frames).round() as u32,
+                kbps: (each(flow.bytes, *bytes) * 8. / 1000.).round() as u32,
+                codec: stats
+                    .sends_in
+                    .get(&share.target.kind())
+                    .copied()
+                    .unwrap_or_default(),
+                round_trip,
+            })
+        });
+        Some(Running {
+            share,
+            paused,
+            real: real.filter(|real| real.size != (0, 0)),
+        })
+    });
+    let mut running: Vec<_> = running.collect();
+    running.sort_by_key(|r| r.share.target.kind() == VideoKind::Camera);
+    *sent = later;
+    CaptureStatus {
+        camera: producer(VideoKind::Camera).is_some(),
+        screen: producer(VideoKind::Screen).is_some(),
+        running,
+        most_kbps: stats.limits,
+        codec: stats.would_send,
     }
 }
 
@@ -305,6 +702,41 @@ pub(crate) fn room_of(request: &JoinVoice, generation: u32, stats: &VoiceStats) 
     }
 }
 
+/// Somebody is shown as speaking until this long after the last sound: words have gaps.
+const SPEAKS: Duration = Duration::from_millis(600);
+
+/// The others in the room by name, and who of them can be heard.
+fn people_of(stats: &VoiceStats) -> Vec<VoicePerson> {
+    let speaks = |id: &str| {
+        let lately = |at: &Instant| at.elapsed() < SPEAKS;
+        let mut heard = stats.heard.iter().filter(|(_, at)| lately(at));
+        heard.any(|(producer, _)| stats.owners.get(producer).is_some_and(|user| user == id))
+    };
+    let about = |id: &str| stats.about.get(id);
+    let color = |id: &str| {
+        let color = about(id)?.color.as_deref()?.strip_prefix('#')?;
+        (color.len() == 6).then(|| u32::from_str_radix(color, 16).ok())?
+    };
+    let sends = |id: &str, kind| {
+        let mut sent = stats.pictures.iter().filter(|(_, sent)| **sent == kind);
+        sent.any(|(producer, _)| stats.owners.get(producer).is_some_and(|user| user == id))
+    };
+    let mut people: Vec<_> = (stats.people.iter())
+        .map(|(id, name)| VoicePerson {
+            id: id.clone(),
+            name: name.clone(),
+            color: color(id),
+            muted: about(id).is_some_and(|about| about.muted),
+            deafened: about(id).is_some_and(|about| about.deafened),
+            speaking: speaks(id),
+            shares: sends(id, VideoKind::Screen),
+            camera: sends(id, VideoKind::Camera),
+        })
+        .collect();
+    people.sort_by(|a, b| (a.name.to_lowercase(), &a.id).cmp(&(b.name.to_lowercase(), &b.id)));
+    people
+}
+
 fn publish(
     ui: &mpsc::UnboundedSender<NetEvent>,
     request: &JoinVoice,
@@ -319,6 +751,7 @@ fn publish(
             sent_frames: stats.sent_frames,
             peers: stats.consumers,
             received_rtp: stats.received_rtp.values().sum(),
+            lost_rtp: stats.lost_rtp.values().sum(),
         },
     });
 }
@@ -401,6 +834,7 @@ pub(crate) async fn run_voice<D: VoiceDriver>(
             let still_current = *control.borrow() == current && control.has_changed().is_ok();
             match result {
                 Ok(session) => {
+                    let mut lost = false;
                     if still_current {
                         let stats = driver.stats(&session);
                         let room = room_of(request, current.generation, &stats);
@@ -414,7 +848,7 @@ pub(crate) async fn run_voice<D: VoiceDriver>(
                         );
                         // After "connected", or the view would drop what follows from it.
                         driver.set_room(Some(room));
-                        poll_session(
+                        lost = poll_session(
                             &driver,
                             &session,
                             request,
@@ -433,6 +867,15 @@ pub(crate) async fn run_voice<D: VoiceDriver>(
                     let generation = (next.online && next.generation == current.generation)
                         .then_some(current.generation);
                     driver.release(session, generation).await;
+                    if lost {
+                        last_attempt = None;
+                        publish(&ui, request, VoicePhase::Joining, VoiceStats::default());
+                        tokio::select! {
+                            biased;
+                            _ = control.changed() => control.mark_changed(),
+                            () = tokio::time::sleep(LOST_PAUSE) => {}
+                        }
+                    }
                 }
                 Err(error) if still_current => {
                     publish(
@@ -457,6 +900,7 @@ struct PendingCapture<'a> {
     cancel_open: Option<watch::Sender<bool>>,
 }
 
+/// Until the room is to be left. `true`: it was lost, and is still wanted.
 #[allow(clippy::too_many_arguments)]
 async fn poll_session<D: VoiceDriver>(
     driver: &D,
@@ -467,13 +911,17 @@ async fn poll_session<D: VoiceDriver>(
     signals: &mut mpsc::Receiver<ProducerEvent>,
     captures: &mut mpsc::UnboundedReceiver<CaptureCommand>,
     ui: &mpsc::UnboundedSender<NetEvent>,
-) {
+) -> bool {
     let mut tick =
         tokio::time::interval_at(tokio::time::Instant::now() + STATS_INTERVAL, STATS_INTERVAL);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let mut listen = tokio::time::interval(LISTEN_EVERY);
+    listen.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let mut people: Vec<VoicePerson> = vec![];
     let mut capture: Option<PendingCapture<'_>> = None;
     let mut producer: Option<Pin<Box<dyn Future<Output = ()> + Send + '_>>> = None;
     let mut stops = VecDeque::new();
+    let (mut looks, mut sent, mut status) = (0u32, Sent::new(), CaptureStatus::default());
     loop {
         if capture.is_none()
             && let Some(kind) = stops.pop_front()
@@ -485,17 +933,17 @@ async fn poll_session<D: VoiceDriver>(
         }
         tokio::select! {
             biased;
-            _ = control.changed() => return,
+            _ = control.changed() => return false,
             command = captures.recv() => {
-                let Some(command) = command else { return };
+                let Some(command) = command else { return false };
                 if command.attempt != request.attempt || command.generation != generation {
                     continue;
                 }
                 match command.action {
-                    CaptureAction::Start(target) if capture.is_none() => {
+                    CaptureAction::Start(share) if capture.is_none() => {
                         let (cancel, receiver) = watch::channel(false);
                         capture = Some(PendingCapture {
-                            done: Box::pin(driver.start_capture(session, target, receiver)),
+                            done: Box::pin(driver.start_capture(session, share, receiver)),
                             cancel_open: Some(cancel),
                         });
                     }
@@ -505,6 +953,7 @@ async fn poll_session<D: VoiceDriver>(
                             error: crate::i18n::t(crate::i18n::Msg::ShareAlreadyOpen).into(),
                         });
                     }
+                    CaptureAction::Pause(kind) => driver.pause_capture(session, kind),
                     CaptureAction::Stop(kind) => {
                         if let Some(cancel) = capture.as_ref().and_then(|pending| pending.cancel_open.as_ref()) {
                             cancel.send_replace(true);
@@ -523,23 +972,56 @@ async fn poll_session<D: VoiceDriver>(
                     let _ = ui.send(NetEvent::CaptureError { attempt: request.attempt, error });
                 }
             }
+            // Said only when it changes: a silent room draws nothing.
+            _ = listen.tick() => {
+                let now = people_of(&driver.stats(session));
+                if people != now {
+                    let event = NetEvent::VoicePeople { attempt: request.attempt, people: now.clone() };
+                    let _ = ui.send(event);
+                    people = now;
+                }
+                tokio::select! {
+                    biased;
+                    _ = control.changed() => return false,
+                    _ = driver.tell_state(session) => {}
+                }
+            }
             _ = tick.tick() => {
+                if driver.lost(session) {
+                    return true;
+                }
                 if capture.is_none() {
                     tokio::select! {
                         biased;
-                        _ = control.changed() => return,
+                        _ = control.changed() => return false,
                         _ = driver.reap_capture(session) => {}
                     }
                 }
                 let stats = driver.stats(session);
-                let status = CaptureStatus {
-                    camera: stats.video_producers.contains_key("video"),
-                    screen: stats.video_producers.contains_key("screen"),
-                };
+                // Over a second, or the figures jump.
+                looks += 1;
+                if looks % 2 == 0 {
+                    let shared = driver.shared(session);
+                    let trip = match shared.is_empty() {
+                        true => None,
+                        false => driver.round_trip(session).await,
+                    };
+                    status = capture_status(&stats, shared, trip, &mut sent);
+                } else {
+                    let real = |kind| status.running(kind).and_then(|r| r.real);
+                    let (screen, camera) = (real(VideoKind::Screen), real(VideoKind::Camera));
+                    status = capture_status(&stats, driver.shared(session), None, &mut sent.clone());
+                    for one in &mut status.running {
+                        one.real = match one.share.target.kind() {
+                            VideoKind::Screen => screen,
+                            VideoKind::Camera => camera,
+                        };
+                    }
+                }
                 let room = room_of(request, generation, &stats);
                 publish_connected(ui, control, request, generation, stats, || {});
                 driver.set_room(Some(room));
-                let _ = ui.send(NetEvent::CaptureStatus { attempt: request.attempt, status });
+                let _ = ui.send(NetEvent::CaptureStatus { attempt: request.attempt, status: status.clone() });
                 if let Some(levels) = driver.levels() {
                     let _ = ui.send(NetEvent::AudioLevels(levels));
                 }
@@ -548,7 +1030,7 @@ async fn poll_session<D: VoiceDriver>(
                 producer = None;
             }
             signal = signals.recv(), if producer.is_none() => {
-                let Some(signal) = signal else { return };
+                let Some(signal) = signal else { return false };
                 if signal.attempt != request.attempt || signal.generation != generation {
                     continue;
                 }
@@ -567,7 +1049,53 @@ mod tests {
     use super::*;
     use tokio::sync::oneshot;
 
+    #[test]
+    fn who_was_heard_lately_speaks() {
+        let mut stats = VoiceStats::default();
+        for (id, name) in [("u1", "Zoe"), ("u2", "ada"), ("u3", "Bora")] {
+            stats.people.insert(id.into(), name.into());
+        }
+        stats.owners.insert("p1".into(), "u1".into());
+        stats.owners.insert("p2".into(), "u2".into());
+        stats.heard.insert("p1".into(), Instant::now());
+        let long_ago = Instant::now().checked_sub(SPEAKS * 2).unwrap();
+        stats.heard.insert("p2".into(), long_ago);
+        let silent = bridge_voice::About {
+            color: Some("#1ac59e".into()),
+            muted: true,
+            deafened: false,
+        };
+        stats.about.insert("u3".into(), silent);
+        let people = people_of(&stats);
+        assert_eq!((people[1].color, people[1].muted), (Some(0x1ac59e), true));
+        let seen: Vec<_> = people.iter().map(|p| (&*p.name, p.speaking)).collect();
+        assert_eq!(seen, [("ada", false), ("Bora", false), ("Zoe", true)]);
+
+        stats.pictures.insert("shown".into(), VideoKind::Screen);
+        stats.owners.insert("shown".into(), "u3".into());
+        let people = people_of(&stats);
+        assert!(
+            people
+                .iter()
+                .all(|p| p.shares == (p.id == "u3") && !p.camera)
+        );
+
+        // What nobody is known to send is not told of.
+        stats.producer_id = "own".into();
+        for producer in ["own", "shown", "stranger"] {
+            stats
+                .flows
+                .insert(producer.into(), bridge_voice::Flow::default());
+        }
+        let look = media_look(&stats, None);
+        let told = look.flows.iter().map(|f| (&*f.producer, f.picture));
+        let told: Vec<_> = told.collect();
+        assert_eq!(told, [("own", None), ("shown", Some(VideoKind::Screen))]);
+    }
+
     type TestResult = Result<u64, String>;
+    /// A session whose own connection is gone.
+    const LOST_SESSION: u64 = 404;
 
     enum Call {
         Join(JoinVoice, u32, oneshot::Sender<TestResult>),
@@ -648,7 +1176,7 @@ mod tests {
         async fn start_capture(
             &self,
             _session: &Self::Session,
-            _target: CaptureTarget,
+            _share: Share,
             mut cancel: watch::Receiver<bool>,
         ) -> Result<(), String> {
             let (opened, wait_open) = oneshot::channel();
@@ -685,6 +1213,10 @@ mod tests {
 
         fn set_room(&self, room: Option<Room>) {
             self.room.send_replace(room);
+        }
+
+        fn lost(&self, session: &Self::Session) -> bool {
+            *session == LOST_SESSION
         }
     }
 
@@ -749,6 +1281,8 @@ mod tests {
                     attempt,
                     server_id: "server".into(),
                     channel_id: format!("channel-{attempt}"),
+                    bitrate: None,
+                    listen: false,
                 });
                 control.revoked = false;
             });
@@ -891,7 +1425,9 @@ mod tests {
         let mut scenario = Scenario::new();
         scenario.request(1);
         scenario.connected(1, 1).await;
-        scenario.capture(CaptureAction::Start(CaptureTarget::DesktopPortal));
+        scenario.capture(CaptureAction::Start(
+            crate::media::CaptureTarget::DesktopPortal.into(),
+        ));
         let Call::OpenCapture(opened) = scenario.next_call().await else {
             panic!("expected capture device open");
         };
@@ -920,7 +1456,9 @@ mod tests {
         let mut scenario = Scenario::new();
         scenario.request(1);
         scenario.connected(1, 1).await;
-        scenario.capture(CaptureAction::Start(CaptureTarget::DesktopPortal));
+        scenario.capture(CaptureAction::Start(
+            crate::media::CaptureTarget::DesktopPortal.into(),
+        ));
         let Call::OpenCapture(opened) = scenario.next_call().await else {
             panic!("expected capture device open");
         };
@@ -1209,5 +1747,27 @@ mod tests {
         scenario.stop();
         scenario.runner.await.unwrap();
         assert!(scenario.calls.try_recv().is_err());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_room_whose_own_connection_is_gone_is_entered_again() {
+        let mut scenario = Scenario::new();
+        scenario.request(1);
+        scenario.connected(1, LOST_SESSION).await;
+        let released = scenario.release(LOST_SESSION, Some(1)).await;
+        assert!(scenario.room.borrow().is_none(), "control ends with it");
+        released.send(()).unwrap();
+        assert_eq!(scenario.status(1).await.phase, VoicePhase::Joining);
+        scenario.connected(1, 2).await;
+        // Leaving in the pause before the next attempt is not forgotten.
+        scenario.request(2);
+        scenario.release(2, Some(1)).await.send(()).unwrap();
+        scenario.connected(2, LOST_SESSION).await;
+        let released = scenario.release(LOST_SESSION, Some(1)).await;
+        scenario.control.send_modify(|c| c.requested = None);
+        released.send(()).unwrap();
+        scenario.settle().await;
+        assert!(scenario.calls.try_recv().is_err());
+        scenario.stop();
     }
 }

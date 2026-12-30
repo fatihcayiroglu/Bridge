@@ -46,7 +46,7 @@ jest.mock('../lib/captcha', () => ({
   progressiveCaptchaMiddleware:   (_req: Request, _res: Response, next: NextFunction) => next(),
   captchaMiddleware:              (_req: Request, _res: Response, next: NextFunction) => next(),
   registrationThrottleMiddleware: (_req: Request, _res: Response, next: NextFunction) => next(),
-  recordFailedLogin:              jest.fn().mockResolvedValue(undefined),
+  takeLoginTry: jest.fn().mockResolvedValue(0), recordFailedLogin:              jest.fn().mockResolvedValue(undefined),
   recordSuccessfulLogin:          jest.fn().mockResolvedValue(undefined),
   checkSuspiciousLogin:           jest.fn().mockResolvedValue(undefined),
   recordRegistration:             jest.fn().mockResolvedValue(undefined),
@@ -56,7 +56,7 @@ jest.mock('../lib/captcha', () => ({
 }));
 
 const disconnectLiveUserSessions = jest.fn().mockResolvedValue(0);
-jest.mock('../lib/sessionRevocation', () => ({ disconnectLiveUserSessions }));
+jest.mock('../lib/sessionRevocation', () => ({ tellLiveSessions: jest.fn(async () => undefined), disconnectLiveUserSessions }));
 
 jest.mock('../middleware/rateLimit', () => ({
   rateLimit: () => (_req: Request, _res: Response, next: NextFunction) => next(),
@@ -82,7 +82,7 @@ beforeEach(() => { _db._reset?.(); });
 const PAROLA = 'ilkParola123';
 
 async function kayit(username: string) {
-  const r = await request(app).post('/api/register').send({ username, password: PAROLA });
+  const r = await request(app).post('/api/register').send({ birthDate: '1990-01-01', username, password: PAROLA });
   return { token: r.body.token as string, userId: (r.body.user?._id ?? r.body.user?.id) as string };
 }
 
@@ -181,7 +181,7 @@ describe('POST /api/change-password — başarı ve oturum iptali', () => {
     await request(app).post('/api/change-password')
       .set('Authorization', `Bearer ${token}`)
       .send({ currentPassword: PAROLA, newPassword: 'yeniParola123' });
-    expect(disconnectLiveUserSessions).toHaveBeenCalledWith(userId, 'password_changed');
+    expect(disconnectLiveUserSessions).toHaveBeenCalledWith(userId, 'password_changed', expect.stringMatching(/^[0-9a-f-]{36}$/));
   });
 
   it('ESKİ erişim jetonu artık KABUL EDİLMEZ', async () => {

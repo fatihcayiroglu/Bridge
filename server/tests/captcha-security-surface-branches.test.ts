@@ -99,7 +99,7 @@ function makeReq(over: Partial<Request> = {}): Request {
 function makeRes(): { res: Response; status: jest.Mock; json: jest.Mock } {
   const json = jest.fn();
   const status = jest.fn(() => ({ json }));
-  return { res: { status, json } as unknown as Response, status, json };
+  return { res: { status, json, setHeader: jest.fn() } as unknown as Response, status, json };
 }
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -304,10 +304,10 @@ describe('şüpheli giriş uyarısı', () => {
   });
 
   it('BİLİNEN cihazda uyarı gönderilmez', async () => {
-    await checkSuspiciousLogin(req(), { _id: 'u1', email: 'a@x.test' });
+    await checkSuspiciousLogin(req(), { _id: 'u1', email: 'a@x.test', emailVerified: true });
     sendAlert.mockClear();
 
-    await checkSuspiciousLogin(req(), { _id: 'u1', email: 'a@x.test' });
+    await checkSuspiciousLogin(req(), { _id: 'u1', email: 'a@x.test', emailVerified: true });
 
     expect(sendAlert).not.toHaveBeenCalled();
   });
@@ -315,7 +315,7 @@ describe('şüpheli giriş uyarısı', () => {
   it('cihaz deposu PATLARSA uyarı yağmaz ve giriş etkilenmez', async () => {
     cacheMock.setIfAbsentAuthoritative.mockRejectedValueOnce(new Error('sensitive:IP=203.0.113.7 user=a@x.test'));
 
-    await expect(checkSuspiciousLogin(req(), { _id: 'u2', email: 'a@x.test' })).resolves.toBeUndefined();
+    await expect(checkSuspiciousLogin(req(), { _id: 'u2', email: 'a@x.test', emailVerified: true })).resolves.toBeUndefined();
 
     expect(sendAlert).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith(
@@ -332,7 +332,7 @@ describe('şüpheli giriş uyarısı', () => {
   });
 
   it('YENİ cihazda uyarı gönderilir ve ad için yedekler kullanılır', async () => {
-    await checkSuspiciousLogin(req(), { _id: 'u4', email: 'sadece@eposta.test' });
+    await checkSuspiciousLogin(req(), { _id: 'u4', email: 'sadece@eposta.test', emailVerified: true });
 
     expect(sendAlert).toHaveBeenCalledWith(expect.objectContaining({
       to: 'sadece@eposta.test', username: 'sadece@eposta.test', ip: IP,
@@ -342,7 +342,7 @@ describe('şüpheli giriş uyarısı', () => {
   it('a normal new-device alert keeps PII out of INFO logs while retaining bounded security state', async () => {
     const username = 'sensitive_login_name';
     const priorInfoCalls = (logger.info as jest.Mock).mock.calls.length;
-    await checkSuspiciousLogin(req(), { _id: 'privacy-user', email: 'private@example.test', username });
+    await checkSuspiciousLogin(req(), { _id: 'privacy-user', email: 'private@example.test', emailVerified: true, username });
 
     // Only the user's own notification receives IP/name; no ordinary event
     // may persist those values in broadly collected application INFO logs.
@@ -356,21 +356,21 @@ describe('şüpheli giriş uyarısı', () => {
   });
 
   it('görünen ad varsa uyarıda o kullanılır', async () => {
-    await checkSuspiciousLogin(req(), { _id: 'u5', email: 'a@x.test', displayName: 'Görünen', username: 'kadi' });
+    await checkSuspiciousLogin(req(), { _id: 'u5', email: 'a@x.test', emailVerified: true, displayName: 'Görünen', username: 'kadi' });
 
     expect(sendAlert).toHaveBeenCalledWith(expect.objectContaining({ username: 'Görünen' }));
   });
 
-  it('kullanıcı ajanı yoksa uyarıda BİLİNMİYOR yazar', async () => {
-    await checkSuspiciousLogin(makeReq(), { _id: 'u6', email: 'a@x.test' });
+  it('kullanıcı ajanı yoksa uyarı uydurma bir ad yazmaz', async () => {
+    await checkSuspiciousLogin(makeReq(), { _id: 'u6', email: 'a@x.test', emailVerified: true });
 
-    expect(sendAlert).toHaveBeenCalledWith(expect.objectContaining({ userAgent: 'Bilinmiyor' }));
+    expect(sendAlert).toHaveBeenCalledWith(expect.objectContaining({ userAgent: '—' }));
   });
 
   it('uyarı gönderimi PATLARSA giriş yine tamamlanır', async () => {
     sendAlert.mockRejectedValueOnce(new Error('sensitive:SMTP a@x.test IP=203.0.113.7'));
 
-    await expect(checkSuspiciousLogin(req(), { _id: 'u7', email: 'a@x.test' })).resolves.toBeUndefined();
+    await expect(checkSuspiciousLogin(req(), { _id: 'u7', email: 'a@x.test', emailVerified: true })).resolves.toBeUndefined();
     expect(logger.warn).toHaveBeenCalledWith(
       { event: 'captcha.suspicious_login_alert_failed' },
       '[CAPTCHA] Suspicious-login alert could not be delivered',

@@ -36,6 +36,7 @@ const PANEL = '<div id="app" style="display:none"></div><div id="my-avatar"></di
 
 type AuthModule = typeof import('../js/core/auth-compat.ts');
 const fetchMock = vi.fn();
+let rules: Record<string, unknown> = {};
 const pageErrors: unknown[] = [];
 const onPageError = (event: ErrorEvent) => { pageErrors.push(event.error ?? event.message); };
 
@@ -76,8 +77,12 @@ const user = { _id: 'u1', username: 'alice', displayName: 'Alice Doe' };
 beforeEach(() => {
   localStorage.clear();
   document.body.innerHTML = AUTH_SCREEN + PANEL;
-  fetchMock.mockReset();
-  vi.stubGlobal('fetch', fetchMock);
+  // A real one always answers, also what nobody waits for (giving up a pairing code).
+  fetchMock.mockReset().mockImplementation(async () => reply(200, {}));
+  rules = {};
+  // What the server asks of a new account is asked for apart from what this suite counts.
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+    String(url).endsWith('/api/captcha-config') ? Promise.resolve(reply(200, rules)) : fetchMock(url, init));
   pageErrors.length = 0;
   window.addEventListener('error', onPageError);
   vi.spyOn(document, 'addEventListener').mockImplementation((type, listener, options) => {
@@ -98,8 +103,8 @@ describe('the real auth shell exposes every control it renders', () => {
   it('every data-auth-action / data-auth-enter in index.html is one this suite drives', () => {
     const actions = [...new Set([...AUTH_SCREEN.matchAll(/data-auth-action="([^"]+)"/g)].map(m => m[1]))].sort();
     const enters = [...new Set([...AUTH_SCREEN.matchAll(/data-auth-enter="([^"]+)"/g)].map(m => m[1]))].sort();
-    expect(actions).toEqual(['cancel-2fa', 'complete-2fa', 'forgot', 'forgot-send', 'login', 'passkey-login',
-      'passkey-register', 'recovery-back', 'register', 'reset-save']);
+    expect(actions).toEqual(['cancel-2fa', 'complete-2fa', 'forgot', 'forgot-send', 'login', 'pair', 'pair-again', 'passkey-login',
+      'passkey-register', 'recovery-back', 'register', 'reset-save', 'retry-connection', 'reveal', 'verify-resend']);
     expect(enters).toEqual(['complete-2fa', 'forgot-send', 'login', 'register', 'reset-save']);
   });
 });
@@ -122,17 +127,18 @@ describe('sign in', () => {
     expect(pageErrors).toEqual([]);
   });
 
-  it('Enter in the password field signs in; other keys and fields without an Enter action do not', async () => {
+  it('Enter signs in from both fields, one request at a time; other keys do not', async () => {
     await freshModule();
     fetchMock.mockResolvedValue(reply(401, { error: 'Invalid credentials for alice from 10.0.0.1' }));
     input('l-username', 'alice');
     input('l-password', 'wrong');
     enter('l-password', 'a');
-    enter('l-username');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     await settle();
     expect(fetchMock).not.toHaveBeenCalled();
 
+    enter('l-password');
+    enter('l-username');
     enter('l-password');
     await settle();
     expect(posts()).toEqual([{ url: 'http://test.local/api/login', body: { username: 'alice', password: 'wrong' } }]);
@@ -241,6 +247,7 @@ describe('registration', () => {
     input('r-displayname', 'Alice');
     input('r-username', 'alice_1');
     input('r-password', 'long-enough-pw');
+    input('r-birthdate', '1990-01-01');
     press('#register-form [data-auth-action="register"]');
     await settle();
     expect(message()).toBe(t('auth_username_taken', 'Bu kullanıcı adı zaten kullanılıyor.'));
@@ -250,8 +257,8 @@ describe('registration', () => {
     enter('r-password');
     await settle();
     expect(posts()).toEqual([
-      { url: 'http://test.local/api/register', body: { username: 'alice_1', password: 'long-enough-pw', displayName: 'Alice' } },
-      { url: 'http://test.local/api/register', body: { username: 'alice_1', password: 'long-enough-pw', displayName: 'Alice' } },
+      { url: 'http://test.local/api/register', body: { username: 'alice_1', password: 'long-enough-pw', displayName: 'Alice', birthDate: '1990-01-01' } },
+      { url: 'http://test.local/api/register', body: { username: 'alice_1', password: 'long-enough-pw', displayName: 'Alice', birthDate: '1990-01-01' } },
     ]);
     expect(localStorage.getItem('token')).toBe('access-3');
 
@@ -276,6 +283,117 @@ describe('registration', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('asks for a date of birth before any request, and says plainly when the account is too young', async () => {
+    await freshModule();
+    press('[data-auth-tab="register"]');
+    input('r-username', 'alice_1');
+    input('r-password', 'long-enough-pw');
+    press('#register-form [data-auth-action="register"]');
+    expect(message()).toBe(t('auth_birth_required'));
+    await settle();
+    expect(fetchMock).not.toHaveBeenCalled();
+    fetchMock.mockResolvedValueOnce(reply(403, { error: 'too young', code: 'AGE_TOO_YOUNG', minimumAge: 13 }));
+    input('r-birthdate', '2020-01-01');
+    press('#register-form [data-auth-action="register"]');
+    await settle();
+    expect(message()).toContain('13');
+    expect(localStorage.getItem('token')).toBeNull();
+  });
+
+  it('says before any request what is wrong with a password everybody tries, and with an address', async () => {
+    await freshModule();
+    press('[data-auth-tab="register"]');
+    input('r-username', 'alice_1');
+    input('r-password', 'P@ssw0rd1');
+    input('r-birthdate', '1990-01-01');
+    enter('r-username');
+    expect(message()).toBe(t('auth_err_password_common'));
+    expect($('#r-password').getAttribute('aria-invalid')).toBe('true');
+    input('r-password', 'long-enough-pw');
+    input('r-email', 'not an address');
+    enter('r-email');
+    expect(message()).toBe(t('auth_forgot_invalid'));
+    await settle();
+    expect(fetchMock).not.toHaveBeenCalled();
+    // In front of the button, below the fields: nothing that was written moves.
+    expect($('#auth-msg').nextElementSibling).toBe($('#register-form .btn-primary'));
+  });
+
+  it('a server that verifies addresses first: asks for one, says to look into the mail, and sends the link again', async () => {
+    rules = { emailRequired: true, termsUrl: 'https://rules.example/terms', privacyUrl: 'javascript:alert(1)' };
+    await freshModule();
+    press('[data-auth-tab="register"]');
+    await settle(); await settle();
+    expect($<HTMLInputElement>('#r-email').required).toBe(true);
+    expect([...$('#auth-terms').querySelectorAll('a')].map((a) => a.href)).toEqual(['https://rules.example/terms']);
+    input('r-username', 'alice_1');
+    input('r-password', 'long-enough-pw');
+    input('r-birthdate', '1990-01-01');
+    press('#register-form [data-auth-action="register"]');
+    expect(message()).toBe(t('auth_forgot_invalid'));
+    input('r-email', 'alice@example.test');
+    fetchMock.mockResolvedValueOnce(reply(202, { requiresEmailVerification: true, resendToken: 'ticket' }));
+    press('#register-form [data-auth-action="register"]');
+    await settle();
+    expect(shown('verify-form')).toBe(true);
+    expect($('#verify-text').textContent).toContain('alice@example.test');
+    expect($<HTMLInputElement>('#r-password').value).toBe('');
+    expect(localStorage.getItem('token')).toBeNull();
+    fetchMock.mockResolvedValueOnce(reply(429, { code: 'MAIL_PAUSE', retryAfter: 60 }));
+    press('[data-auth-action="verify-resend"]');
+    await settle();
+    expect(message()).toBe(t('auth_mail_pause'));
+    expect(posts().at(-1)).toEqual({ url: 'http://test.local/api/email/resend', body: { resendToken: 'ticket' } });
+    press('#verify-form [data-auth-action="recovery-back"]');
+    expect(shown('login-credentials')).toBe(true);
+  });
+
+  it('another device signs this one in: code, new code, the way back, and the session', async () => {
+    await freshModule();
+    const asked = (code: string) => reply(200, { secret: 's'.repeat(43), code, rows: ['1'], seconds: 120 });
+    fetchMock.mockResolvedValueOnce(asked('BCDFGHJK'));
+    press('[data-auth-action="pair"]');
+    await settle();
+    expect([shown('pair-form'), shown('login-credentials')]).toEqual([true, false]);
+    expect($('#pair-code').textContent).toBe('BCDF-GHJK');
+    expect(document.activeElement?.id).toBe('pair-title');
+    fetchMock.mockResolvedValueOnce(asked('LMNPQRST'));
+    press('[data-auth-action="pair-again"]');
+    await settle();
+    expect($('#pair-code').textContent).toBe('LMNP-QRST');
+    press('#pair-form [data-auth-action="recovery-back"]');
+    expect(shown('login-credentials')).toBe(true);
+
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockResolvedValueOnce(asked('BCDFGHJK')).mockResolvedValueOnce(reply(200, { token: 'paired-1', user }));
+      press('[data-auth-action="pair"]');
+      await vi.advanceTimersByTimeAsync(2100);
+      expect(localStorage.getItem('token')).toBe('paired-1');
+      expect($('#auth-screen').style.display).toBe('none');
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('opens the form an address asks for, and says when a link of a mail is too old', async () => {
+    await freshModule('/?auth=register');
+    expect(shown('register-form')).toBe(true);
+    expect(window.location.search).toBe('');
+    await freshModule('/?email=expired');
+    expect(message()).toBe(t('email_link_expired'));
+  });
+
+  it('shows how good a password is while it is written', async () => {
+    await freshModule();
+    const write = (value: string) => { input('r-password', value); $('#r-password').dispatchEvent(new Event('input', { bubbles: true })); };
+    write('password1');
+    expect($('#r-password-strength').dataset.level).toBe('weak');
+    write('mavi kapı yağmur saat');
+    expect($('#r-password-strength').dataset.level).toBe('strong');
+    expect($('#r-password-strength').textContent).toContain(t('auth_strength_strong'));
+    write('');
+    expect($('#r-password-strength').dataset.level).toBeUndefined();
+  });
+
   it('a registration that fails after the person switched tabs shows nothing', async () => {
     await freshModule();
     press('[data-auth-tab="register"]');
@@ -283,7 +401,9 @@ describe('registration', () => {
     fetchMock.mockReturnValueOnce(pending.promise);
     input('r-username', 'alice');
     input('r-password', 'long-enough-pw');
+    input('r-birthdate', '1990-01-01');
     press('#register-form [data-auth-action="register"]');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     press('[data-auth-tab="login"]');
     pending.reject(new TypeError('Failed to fetch'));
     await settle();

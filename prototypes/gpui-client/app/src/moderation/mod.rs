@@ -5,8 +5,14 @@
 //! Every route is permission-checked server-side; permission gates (403s) surface as
 //! notices, never as hidden client-side gates pretending authority.
 
+pub mod automod;
+mod role_view;
+pub(crate) use role_view::{
+    COMMAND_PERMISSIONS, NEW_ROLE_PERMISSIONS, permission_called, permission_names,
+};
+
 use bridge_net::{
-    AutomodRule, BanEntry, DataAccessRequest, DiscoverServer, ModerationAuditEntry,
+    AutomodRule, BanEntry, DataAccessRequest, DiscoverServer, LogReport, ModerationAuditEntry,
     ModerationAuditLog, ModerationReportEvidence, ModerationReportResolution, ModerationReports,
     PortabilityExport, Role,
 };
@@ -211,6 +217,8 @@ pub enum Cmd {
         limit: u32,
         offset: u32,
     },
+    /// `GET /servers/:serverId/audit-log/verify` — whether the log is what was written.
+    VerifyAuditLog { server_id: String, generation: u64 },
     /// `POST /servers/:serverId/members/:user_id/timeout` — apply timeout.
     TimeoutMember {
         server_id: String,
@@ -223,6 +231,21 @@ pub enum Cmd {
         server_id: String,
         user_id: String,
         reason: String,
+        generation: u64,
+    },
+    /// Mute someone for everyone in a call, or lift it.
+    VoiceMute {
+        server_id: String,
+        channel_id: String,
+        user_id: String,
+        muted: bool,
+        generation: u64,
+    },
+    /// End someone's place in a call.
+    VoiceRemove {
+        server_id: String,
+        channel_id: String,
+        user_id: String,
         generation: u64,
     },
     /// Load ban list for a server.
@@ -324,6 +347,8 @@ pub enum Cmd {
     DownloadServerPortabilityAttested { server_id: String, generation: u64 },
     /// Submit the password for the active step-up prompt.
     SubmitStepUp {
+        /// `password` is a code of the second factor.
+        code: bool,
         password: String,
         scope: String,
         generation: u64,
@@ -352,6 +377,10 @@ pub enum Event {
     AuditLog {
         generation: u64,
         log: ModerationAuditLog,
+    },
+    AuditLogVerified {
+        generation: u64,
+        report: LogReport,
     },
     AuditLogFailed {
         generation: u64,
@@ -453,6 +482,9 @@ pub enum Event {
         scope: String,
         generation: u64,
     },
+    StepUpNeedsCode {
+        generation: u64,
+    },
     StepUpFailed {
         error: String,
         generation: u64,
@@ -511,6 +543,7 @@ impl Event {
             | Self::ReportResolved { generation, .. }
             | Self::ReportResolveFailed { generation, .. }
             | Self::AuditLog { generation, .. }
+            | Self::AuditLogVerified { generation, .. }
             | Self::AuditLogFailed { generation, .. }
             | Self::MemberActioned { generation, .. }
             | Self::MemberActionFailed { generation, .. }
@@ -543,6 +576,7 @@ impl Event {
             | Self::DataAccessRequestFailed { generation, .. }
             | Self::StepUpRequired { generation, .. }
             | Self::StepUpGranted { generation, .. }
+            | Self::StepUpNeedsCode { generation }
             | Self::StepUpFailed { generation, .. } => *generation,
         }
     }
@@ -553,9 +587,17 @@ impl Event {
 pub enum StepUpRetry {
     PortabilitySummary,
     DownloadPersonal,
-    DownloadServer { server_id: String },
-    DownloadServerAttested { server_id: String },
-    CreateDataAccessRequest { categories: Vec<String> },
+    DownloadServer {
+        server_id: String,
+    },
+    DownloadServerAttested {
+        server_id: String,
+    },
+    CreateDataAccessRequest {
+        categories: Vec<String>,
+    },
+    /// Something deleted for everybody.
+    Server(crate::social::ServerChange),
 }
 
 /// Active password step-up prompt (password itself lives only in the UI field and
@@ -564,6 +606,8 @@ pub enum StepUpRetry {
 pub struct StepUpPrompt {
     pub action: String,
     pub scope: String,
+    /// The account has a second factor, whose code is asked for in place of the password.
+    pub code: bool,
     pub busy: bool,
     pub error: Option<String>,
     pub retry: Option<StepUpRetry>,
@@ -701,6 +745,8 @@ pub struct Moderation {
     pub audit_total: u64,
     pub audit_loading: bool,
     pub audit_error: Option<String>,
+    /// The last answer to "is the log what was written?", until it is loaded again.
+    pub audit_report: Option<LogReport>,
     pub bans: Vec<BanEntry>,
     pub bans_loading: bool,
     pub bans_error: Option<String>,
@@ -726,10 +772,8 @@ pub struct Moderation {
     pub editing_role_idx: Option<usize>,
     /// Original role data for cancel/restore when editing.
     pub editing_role_original: Option<Role>,
-    /// Index of the AutoMod rule currently being edited (inline edit mode).
-    pub editing_automod_idx: Option<usize>,
-    /// Original AutoMod rule data for cancel/restore when editing.
-    pub editing_automod_original: Option<AutomodRule>,
+    /// The AutoMod rule that is being written.
+    pub rule: Option<automod::RuleDraft>,
 }
 
 /// What the server's word for an action on a member is called.
@@ -742,6 +786,9 @@ pub(crate) fn action_name(action: &str) -> &'static str {
         "unban" => Msg::UnbanMember,
         "assign_role" => Msg::ModerationAssignRole,
         "remove_role" => Msg::ModerationRemoveRole,
+        "voice_mute" => Msg::VoiceMuteForAll,
+        "voice_unmute" => Msg::VoiceUnmuteForAll,
+        "voice_remove" => Msg::VoiceRemoveFromCall,
         _ => Msg::Moderation,
     })
 }
@@ -808,6 +855,7 @@ impl crate::state::AppState {
         self.moderation = Some(Moderation {
             audit_loading: true,
             audit_error: None,
+            audit_report: None,
             current_generation: generation,
             ..self.moderation.take().unwrap_or_else(|| Moderation {
                 generation_floor: generation,
@@ -818,6 +866,21 @@ impl crate::state::AppState {
             server_id: server_id.to_string(),
             limit,
             offset,
+            generation,
+        })]
+    }
+
+    /// Ask whether the audit log is still what was written.
+    pub fn verify_audit_log(&mut self, server_id: &str) -> Vec<Command> {
+        let generation = next_generation();
+        let Some(moderation) = self.moderation.as_mut() else {
+            return vec![];
+        };
+        moderation.audit_error = None;
+        moderation.audit_report = None;
+        moderation.current_generation = generation;
+        vec![m(Cmd::VerifyAuditLog {
+            server_id: server_id.to_string(),
             generation,
         })]
     }
@@ -861,6 +924,47 @@ impl crate::state::AppState {
             reason: reason.to_string(),
             generation,
         })]
+    }
+
+    /// Mute someone in the call this person is in, for everyone, or lift it. The server decides.
+    pub fn voice_mute(&mut self, user_id: &str, muted: bool) -> Vec<Command> {
+        let (Some(server_id), Some(channel_id)) =
+            (self.selected_server.clone(), self.voice_channel_id())
+        else {
+            return vec![];
+        };
+        vec![m(Cmd::VoiceMute {
+            server_id,
+            channel_id,
+            user_id: user_id.to_string(),
+            muted,
+            generation: next_generation(),
+        })]
+    }
+
+    /// Remove someone from the call this person is in. They may join again.
+    pub fn voice_remove(&mut self, user_id: &str) -> Vec<Command> {
+        let (Some(server_id), Some(channel_id)) =
+            (self.selected_server.clone(), self.voice_channel_id())
+        else {
+            return vec![];
+        };
+        vec![m(Cmd::VoiceRemove {
+            server_id,
+            channel_id,
+            user_id: user_id.to_string(),
+            generation: next_generation(),
+        })]
+    }
+
+    fn voice_channel_id(&self) -> Option<String> {
+        let voice = self.voice.as_ref()?;
+        let here = self.selected_server.as_deref()?;
+        // The call has to be in the community on screen, whose permissions are known.
+        let of = self.channels.get(here)?;
+        of.iter()
+            .any(|c| c.id == voice.channel_id)
+            .then(|| voice.channel_id.clone())
     }
 
     /// Load the ban list for a server.
@@ -1142,6 +1246,11 @@ impl crate::state::AppState {
 
     /// Submit the password for the active step-up prompt. The password is carried only by
     /// the transient command; reducer state never stores it.
+    pub fn asks_step_up(&self) -> bool {
+        let moderation = self.moderation.as_ref();
+        moderation.is_some_and(|m| m.step_up_prompt.is_some())
+    }
+
     pub fn submit_step_up(&mut self, password: &str) -> Vec<Command> {
         let Some(moderation) = self.moderation.as_mut() else {
             return vec![];
@@ -1166,11 +1275,26 @@ impl crate::state::AppState {
             p.busy = true;
             p.error = None;
         }
+        let code = moderation.step_up_prompt.as_ref().is_some_and(|p| p.code);
         vec![m(Cmd::SubmitStepUp {
+            code,
             password: password.to_string(),
             scope,
             generation,
         })]
+    }
+
+    /// Ask for the password, then do what `retry` says.
+    pub(crate) fn ask_password(&mut self, action: String, scope: String, retry: StepUpRetry) {
+        let moderation = self.moderation.get_or_insert_default();
+        moderation.step_up_prompt = Some(StepUpPrompt {
+            code: false,
+            action,
+            scope,
+            busy: false,
+            error: None,
+            retry: Some(retry),
+        });
     }
 
     /// Dismiss the active step-up prompt without retrying.
@@ -1265,7 +1389,7 @@ impl crate::state::AppState {
         server_id: &str,
         name: &str,
         color: &str,
-        permissions_str: &str,
+        permissions: u64,
     ) -> Vec<Command> {
         let Some(m) = self.moderation.as_mut() else {
             return vec![];
@@ -1279,22 +1403,13 @@ impl crate::state::AppState {
         // Validate
         if !is_valid_role_color(color) {
             m.roles_error = Some(crate::i18n::t(crate::i18n::Msg::RoleColorInvalid).into());
-            // Clear editing state on validation error
-            m.editing_role_idx = None;
-            m.editing_role_original = None;
             return vec![];
         }
-        let permissions = match permissions_str.trim().parse::<u64>() {
-            Ok(p) if is_valid_permissions(p) => p,
-            _ => {
-                m.roles_error =
-                    Some(crate::i18n::t(crate::i18n::Msg::RolePermissionsInvalid).into());
-                // Clear editing state on validation error
-                m.editing_role_idx = None;
-                m.editing_role_original = None;
-                return vec![];
-            }
-        };
+        if !is_valid_permissions(permissions) {
+            m.roles_error = Some(crate::i18n::t(crate::i18n::Msg::RolePermissionsInvalid).into());
+            return vec![];
+        }
+        m.roles_error = None;
         let role_id = m.roles[idx].id.clone();
         // Clear editing state
         m.editing_role_idx = None;
@@ -1309,6 +1424,32 @@ impl crate::state::AppState {
         )
     }
 
+    /// Save the role that is changed, or make a new one.
+    pub(crate) fn submit_role(
+        &mut self,
+        server_id: &str,
+        name: &str,
+        color: &str,
+        permissions: u64,
+    ) -> Vec<Command> {
+        let Some(m) = self.moderation.as_mut() else {
+            return vec![];
+        };
+        if name.is_empty() {
+            m.roles_error = Some(crate::i18n::t(crate::i18n::Msg::AssetNameNeeded).into());
+            return vec![];
+        }
+        if m.editing_role_idx.is_some() {
+            return self.save_role_edit(server_id, name, color, permissions);
+        }
+        if !is_valid_role_color(color) {
+            m.roles_error = Some(crate::i18n::t(crate::i18n::Msg::RoleColorInvalid).into());
+            return vec![];
+        }
+        m.roles_error = None;
+        self.create_role(server_id, name, color, permissions)
+    }
+
     /// Cancel role edit and restore original values.
     pub(crate) fn cancel_role_edit(&mut self) -> Vec<Command> {
         if let Some(m) = self.moderation.as_mut()
@@ -1318,74 +1459,6 @@ impl crate::state::AppState {
         {
             m.roles[idx] = original;
             m.editing_role_idx = None;
-        }
-        vec![]
-    }
-
-    /// Enter inline edit mode for an AutoMod rule. Pre-fills form with current values.
-    pub(crate) fn start_automod_edit(&mut self, idx: usize) -> Vec<Command> {
-        if let Some(m) = self.moderation.as_mut()
-            && idx < m.automod_rules.len()
-        {
-            m.editing_automod_idx = Some(idx);
-            m.editing_automod_original = Some(m.automod_rules[idx].clone());
-        }
-        vec![]
-    }
-
-    /// Save the edited AutoMod rule and exit edit mode.
-    pub(crate) fn save_automod_edit(
-        &mut self,
-        server_id: &str,
-        config_str: &str,
-        enabled_str: &str,
-    ) -> Vec<Command> {
-        let Some(m) = self.moderation.as_mut() else {
-            return vec![];
-        };
-        let Some(idx) = m.editing_automod_idx else {
-            return vec![];
-        };
-        if idx >= m.automod_rules.len() {
-            return vec![];
-        }
-        // Validate config JSON
-        let config: serde_json::Value = match serde_json::from_str(config_str.trim()) {
-            Ok(v) => v,
-            Err(_) => {
-                m.automod_error = Some(crate::i18n::t(crate::i18n::Msg::RuleConfigInvalid).into());
-                m.editing_automod_idx = None;
-                m.editing_automod_original = None;
-                return vec![];
-            }
-        };
-        // Validate enabled boolean
-        let enabled = match enabled_str.trim().parse::<bool>() {
-            Ok(b) => b,
-            Err(_) => {
-                m.automod_error = Some(crate::i18n::t(crate::i18n::Msg::RuleEnabledInvalid).into());
-                m.editing_automod_idx = None;
-                m.editing_automod_original = None;
-                return vec![];
-            }
-        };
-        let rule_id = m.automod_rules[idx].id.clone();
-        // Clear editing state
-        m.editing_automod_idx = None;
-        m.editing_automod_original = None;
-        // Send update command
-        self.update_automod_rule(server_id, &rule_id, config, enabled)
-    }
-
-    /// Cancel AutoMod edit and restore original values.
-    pub(crate) fn cancel_automod_edit(&mut self) -> Vec<Command> {
-        if let Some(m) = self.moderation.as_mut()
-            && let Some(idx) = m.editing_automod_idx
-            && let Some(original) = m.editing_automod_original.take()
-            && idx < m.automod_rules.len()
-        {
-            m.automod_rules[idx] = original;
-            m.editing_automod_idx = None;
         }
         vec![]
     }
@@ -1487,7 +1560,7 @@ impl crate::state::AppState {
         vec![m(Cmd::UpdateAutoModRule {
             server_id: server_id.to_string(),
             rule_id: rule_id.to_string(),
-            config,
+            config: automod::without_bindings(config),
             enabled,
             generation,
         })]
@@ -1688,6 +1761,15 @@ impl crate::state::AppState {
                 m.audit_loading = false;
                 m.audit_log = log.entries;
                 m.audit_total = log.total;
+                vec![]
+            }
+            Event::AuditLogVerified {
+                generation: _,
+                report,
+            } => {
+                if let Some(m) = self.moderation.as_mut() {
+                    m.audit_report = Some(report);
+                }
                 vec![]
             }
             Event::AuditLogFailed {
@@ -2026,6 +2108,7 @@ impl crate::state::AppState {
                 };
                 if let Some(m) = self.moderation.as_mut() {
                     m.step_up_prompt = Some(StepUpPrompt {
+                        code: false,
                         action: action.clone(),
                         scope: scope.clone(),
                         busy: false,
@@ -2059,8 +2142,22 @@ impl crate::state::AppState {
                     Some(StepUpRetry::CreateDataAccessRequest { categories }) => {
                         self.create_data_access_request(categories)
                     }
+                    Some(StepUpRetry::Server(change)) => self.retry_server(change),
                     None => vec![],
                 }
+            }
+            Event::StepUpNeedsCode { .. } => {
+                if let Some(prompt) = self
+                    .moderation
+                    .as_mut()
+                    .and_then(|m| m.step_up_prompt.as_mut())
+                {
+                    prompt.busy = false;
+                    prompt.code = true;
+                    prompt.error =
+                        Some(crate::i18n::t(crate::i18n::Msg::TwoFactorCodeNeeded).into());
+                }
+                vec![]
             }
             Event::StepUpFailed {
                 error,
@@ -2252,6 +2349,7 @@ mod tests {
             audit_total: 0,
             audit_loading: false,
             audit_error: None,
+            audit_report: None,
             bans: vec![],
             bans_loading: false,
             bans_error: None,
@@ -2265,8 +2363,7 @@ mod tests {
             automod_generation: 0,
             editing_role_idx: None,
             editing_role_original: None,
-            editing_automod_idx: None,
-            editing_automod_original: None,
+            rule: None,
             ..Moderation::default()
         });
         let reports = ModerationReports {
@@ -2384,6 +2481,68 @@ mod tests {
             assert_eq!(commands.len(), reads, "{action}");
         }
         assert_eq!(s.moderation.unwrap().last_action_error, None);
+    }
+
+    #[test]
+    fn a_moderator_mutes_or_removes_somebody_in_the_call_they_are_in() {
+        use crate::state::{NetEvent, VoicePhase, VoiceUi};
+        let mut s = AppState::default();
+        s.me = Some(
+            serde_json::from_value(serde_json::json!({"_id": "u1", "username": "u1"})).unwrap(),
+        );
+        s.selected_server = Some("s1".into());
+        assert!(s.voice_mute("u2", true).is_empty(), "not in a call");
+        let channels =
+            serde_json::json!([{"_id": "v1", "serverId": "s1", "name": "lobi", "type": "voice"}]);
+        s.channels
+            .insert("s1".into(), serde_json::from_value(channels).unwrap());
+        s.voice = Some(VoiceUi {
+            channel_id: "v1".into(),
+            phase: VoicePhase::Connected,
+            sent_frames: 0,
+            peers: 1,
+            received_rtp: 0,
+            lost_rtp: 0,
+        });
+        assert!(
+            !s.mutes_members() && !s.moves_members(),
+            "nothing is offered without the permission"
+        );
+        s.social.permissions = Some(("s1".into(), 1 << 18));
+        assert!(s.mutes_members() && !s.moves_members());
+        let sent = s.voice_mute("u2", true);
+        assert!(
+            matches!(&sent[..], [Command::Moderation(Cmd::VoiceMute { server_id, channel_id, user_id, muted: true, .. })]
+            if server_id == "s1" && channel_id == "v1" && user_id == "u2")
+        );
+        let sent = s.voice_remove("u2");
+        assert!(
+            matches!(&sent[..], [Command::Moderation(Cmd::VoiceRemove { channel_id, user_id, .. })]
+            if channel_id == "v1" && user_id == "u2")
+        );
+        // What the room is told.
+        let told = |muted, user: &str, channel: &str| NetEvent::VoiceServerMuted {
+            channel_id: channel.into(),
+            user_id: user.into(),
+            muted,
+        };
+        s.apply(told(true, "u2", "v9"));
+        assert!(s.voice_server_muted.is_empty(), "another call");
+        s.apply(told(true, "u2", "v1"));
+        assert!(s.voice_server_muted.contains("u2"));
+        assert!(s.inbox.notice.is_none(), "only the one muted is told");
+        s.apply(told(true, "u1", "v1"));
+        assert_eq!(
+            s.inbox.notice.as_deref(),
+            Some(crate::i18n::t(crate::i18n::Msg::VoiceMutedByModerator))
+        );
+        s.apply(told(false, "u2", "v1"));
+        assert!(!s.voice_server_muted.contains("u2"));
+        s.selected_server = Some("s2".into());
+        assert!(
+            s.voice_mute("u2", false).is_empty(),
+            "the call is in another community"
+        );
     }
 
     #[test]
@@ -3226,7 +3385,7 @@ mod tests {
         });
         s.start_role_edit(0);
         // Try to save with invalid color
-        let cmds = s.save_role_edit("s1", "NewName", "invalid-color", "1");
+        let cmds = s.save_role_edit("s1", "NewName", "invalid-color", 1);
         assert!(cmds.is_empty());
         let m = s.moderation.as_ref().unwrap();
         assert!(m.roles_error.is_some());
@@ -3234,8 +3393,8 @@ mod tests {
             m.roles_error.as_deref(),
             Some(crate::i18n::t(crate::i18n::Msg::RoleColorInvalid))
         );
-        // Editing state should be cleared on validation error
-        assert_eq!(m.editing_role_idx, None);
+        // What was written stays, to be corrected.
+        assert_eq!(m.editing_role_idx, Some(0));
     }
 
     #[test]
@@ -3257,7 +3416,7 @@ mod tests {
         });
         s.start_role_edit(0);
         // Try to save with invalid permissions (exceeds u32)
-        let cmds = s.save_role_edit("s1", "NewName", "#00ff00", "5000000000");
+        let cmds = s.save_role_edit("s1", "NewName", "#00ff00", 5000000000);
         assert!(cmds.is_empty());
         let m = s.moderation.as_ref().unwrap();
         assert!(m.roles_error.is_some());
@@ -3265,8 +3424,8 @@ mod tests {
             m.roles_error.as_deref(),
             Some(crate::i18n::t(crate::i18n::Msg::RolePermissionsInvalid))
         );
-        // Editing state should be cleared on validation error
-        assert_eq!(m.editing_role_idx, None);
+        // What was written stays, to be corrected.
+        assert_eq!(m.editing_role_idx, Some(0));
     }
 
     #[test]
@@ -3288,7 +3447,7 @@ mod tests {
         });
         s.start_role_edit(0);
         // Save with valid inputs
-        let cmds = s.save_role_edit("s1", "NewName", "#00ff00", "2");
+        let cmds = s.save_role_edit("s1", "NewName", "#00ff00", 2);
         assert_eq!(cmds.len(), 1);
         assert!(
             matches!(&cmds[0], Command::Moderation(Cmd::UpdateRole { server_id, role_id, name, color, permissions, generation }) if server_id == "s1" && role_id == "r1" && *name == Some("NewName".to_string()) && *color == Some("#00ff00".to_string()) && *permissions == Some(2) && *generation > 1)
@@ -3317,7 +3476,7 @@ mod tests {
         });
         s.start_role_edit(0);
         // Try to save with invalid color - editing state cleared but we can check error
-        let cmds = s.save_role_edit("s1", "NewName", "not-a-color", "1");
+        let cmds = s.save_role_edit("s1", "NewName", "not-a-color", 1);
         assert!(cmds.is_empty());
         let m = s.moderation.as_ref().unwrap();
         assert!(m.roles_error.is_some());
@@ -3363,7 +3522,7 @@ mod tests {
         });
         s.start_role_edit(0);
         // Try to save with invalid permissions (too large for u32)
-        let cmds = s.save_role_edit("s1", "NewName", "#00ff00", "5000000000");
+        let cmds = s.save_role_edit("s1", "NewName", "#00ff00", 5000000000);
         assert!(cmds.is_empty());
         let m = s.moderation.as_ref().unwrap();
         assert!(m.roles_error.is_some());
@@ -3391,7 +3550,7 @@ mod tests {
         });
         s.start_role_edit(0);
         // Try to save with invalid color (not hex)
-        let cmds = s.save_role_edit("s1", "NewName", "not-a-color", "1");
+        let cmds = s.save_role_edit("s1", "NewName", "not-a-color", 1);
         assert!(cmds.is_empty());
         let m = s.moderation.as_ref().unwrap();
         assert!(m.roles_error.is_some());
@@ -3419,7 +3578,7 @@ mod tests {
         });
         s.start_role_edit(0);
         // Test #RGB format
-        let cmds = s.save_role_edit("s1", "NewName", "#abc", "1");
+        let cmds = s.save_role_edit("s1", "NewName", "#abc", 1);
         assert_eq!(cmds.len(), 1);
         // Reset
         s.moderation = Some(Moderation {
@@ -3438,80 +3597,7 @@ mod tests {
         });
         s.start_role_edit(0);
         // Test #RRGGBB format
-        let cmds = s.save_role_edit("s1", "NewName", "#aabbcc", "1");
-        assert_eq!(cmds.len(), 1);
-    }
-
-    #[test]
-    fn automod_edit_rejects_invalid_json() {
-        let mut s = AppState::default();
-        s.moderation = Some(Moderation {
-            current_generation: 1,
-            generation_floor: 1,
-            automod_rules: vec![AutomodRule {
-                id: "ar1".to_string(),
-                server_id: "s1".to_string(),
-                rule_type: "keyword".to_string(),
-                config: serde_json::json!({"keyword": "test"}),
-                enabled: true,
-                created_by: "u1".to_string(),
-                updated_at: 1234567890,
-            }],
-            ..Moderation::default()
-        });
-        s.start_automod_edit(0);
-        // Try to save with invalid JSON
-        let cmds = s.save_automod_edit("s1", "not valid json", "true");
-        assert!(cmds.is_empty());
-        let m = s.moderation.as_ref().unwrap();
-        assert!(m.automod_error.is_some());
-    }
-
-    #[test]
-    fn automod_edit_rejects_invalid_enabled() {
-        let mut s = AppState::default();
-        s.moderation = Some(Moderation {
-            current_generation: 1,
-            generation_floor: 1,
-            automod_rules: vec![AutomodRule {
-                id: "ar1".to_string(),
-                server_id: "s1".to_string(),
-                rule_type: "keyword".to_string(),
-                config: serde_json::json!({"keyword": "test"}),
-                enabled: true,
-                created_by: "u1".to_string(),
-                updated_at: 1234567890,
-            }],
-            ..Moderation::default()
-        });
-        s.start_automod_edit(0);
-        // Try to save with invalid enabled value
-        let cmds = s.save_automod_edit("s1", "{}", "not-a-bool");
-        assert!(cmds.is_empty());
-        let m = s.moderation.as_ref().unwrap();
-        assert!(m.automod_error.is_some());
-    }
-
-    #[test]
-    fn automod_edit_valid_config_accepted() {
-        let mut s = AppState::default();
-        s.moderation = Some(Moderation {
-            current_generation: 1,
-            generation_floor: 1,
-            automod_rules: vec![AutomodRule {
-                id: "ar1".to_string(),
-                server_id: "s1".to_string(),
-                rule_type: "keyword".to_string(),
-                config: serde_json::json!({"keyword": "test"}),
-                enabled: true,
-                created_by: "u1".to_string(),
-                updated_at: 1234567890,
-            }],
-            ..Moderation::default()
-        });
-        s.start_automod_edit(0);
-        // Save with valid JSON and boolean
-        let cmds = s.save_automod_edit("s1", r#"{"keyword": "updated"}"#, "false");
+        let cmds = s.save_role_edit("s1", "NewName", "#aabbcc", 1);
         assert_eq!(cmds.len(), 1);
     }
 
@@ -3870,6 +3956,7 @@ mod tests {
                 password,
                 scope,
                 generation,
+                code: false,
             }) => (password.clone(), scope.clone(), *generation),
             _ => panic!("expected SubmitStepUp"),
         };

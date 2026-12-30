@@ -50,6 +50,8 @@
   let name      = $state('');
   type ChannelKind = 'text' | 'voice' | 'announcement' | 'forum' | 'stage';
   let type      = $state<ChannelKind>('text');
+  /** Set when it was opened from a category's own button. */
+  let categoryId: string | null = null;
 
   // Etiketler render anında çevrilir (çeviri işlevi reaktiftir) — dil değişince seçenekler de değişir.
   const KINDS: ReadonlyArray<{ id: ChannelKind; glyph: string; title: () => string; desc: () => string }> = [
@@ -84,7 +86,7 @@
       const res = await apiFetch(`${apiBase()}/api/servers/${encodeURIComponent(server._id)}/channels`, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ name: slug, type }),
+        body:    JSON.stringify({ name: slug, type, ...(categoryId ? { categoryId } : {}) }),
       });
 
       if (res.status === 403) { error = t("ui_bu_sunucuda_kanal_olusturma_yetkiniz_yok", "Bu sunucuda kanal oluşturma yetkiniz yok."); return; }
@@ -109,7 +111,8 @@
     }
   }
 
-  function open(): void { isVisible = true; error = ''; name = ''; type = 'text'; }
+  function open(): void { isVisible = true; error = ''; name = ''; type = 'text'; categoryId = null; }
+  function openInCategory(id: string): void { open(); categoryId = id; }
   function close(): void { isVisible = false; }
 
   function onKeyDown(e: KeyboardEvent): void {
@@ -120,10 +123,12 @@
 
   onMount(() => {
     BridgeRegistry.register('openCreateChannel', open);
+    BridgeRegistry.register('createChannelInCategory', openInCategory);
     BridgeRegistry.register('closeCreateChannel', close);
   });
   onDestroy(() => {
     BridgeRegistry.unregister?.('openCreateChannel');
+    BridgeRegistry.unregister?.('createChannelInCategory');
     BridgeRegistry.unregister?.('closeCreateChannel');
   });
 </script>
@@ -202,7 +207,7 @@
   .cc-head h2 { margin: 0; flex: 1; font-size: var(--type-title-sm); }
   .cc-x {
     border: 0; background: transparent; color: var(--text-muted);
-    font-size: 20px; line-height: 1; cursor: pointer;
+    font-size: var(--text-xl); line-height: 1; cursor: pointer;
     border-radius: var(--radius-control); padding: 2px 6px;
   }
   .cc-x:hover { background: var(--surface-hover); color: var(--text-primary); }
@@ -239,7 +244,7 @@
     cursor: pointer; font-weight: 600; border: 0;
     transition: background var(--duration-fast);
   }
-  .cc-go { background: var(--brand); color: var(--text-on-solid); }
+  .cc-go { background: var(--brand-ink); color: var(--text-on-solid); }
   .cc-go:hover:not(:disabled) { background: var(--brand-hover); }
   .cc-go:disabled { opacity: .55; cursor: default; }
   .cc-ghost { background: transparent; color: var(--text-2); border: 1px solid var(--border-subtle); }

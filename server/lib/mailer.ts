@@ -6,6 +6,7 @@ import nodemailer from 'nodemailer';
 import type { SendMailOptions } from 'nodemailer';
 import logger from './logger';
 import { envSafeInt } from './envNumbers';
+import { mailWords, type MailKind } from './mailTexts';
 
 /**
  * Bu modülün gerçekten kullandığı YÜZEY.
@@ -65,80 +66,48 @@ function getTransporter(): MailSender {
 const FROM = process.env.SMTP_FROM || '"Bridge" <noreply@bridge.local>';
 const BASE = process.env.INSTANCE_URL || 'http://localhost:3001';
 
-async function sendVerificationEmail(email: string, token: string, username: string): Promise<void> {
-  const url = `${BASE}/api/email/verify?token=${encodeURIComponent(token)}`;
-  const safeUsername = escapeHtml(username);
+/** One look for every mail: the mark, what happened, one button, what else to know. Nothing is loaded from anywhere. */
+async function send(kind: MailKind, to: string, username: string, url: string, locale: unknown, facts: Array<[string, string]> = []): Promise<void> {
+  const words = mailWords(locale);
+  const [subject, body, button, note] = words.mails[kind];
+  const hello = escapeHtml(words.hello).replace('{name}', () => `<strong>${escapeHtml(username)}</strong>`);
+  const rows = facts.map(([name, value]) => `<tr><td style="padding:6px 12px 6px 0;color:#5b6470;">${escapeHtml(name)}</td><td style="padding:6px 0;">${escapeHtml(value)}</td></tr>`).join('');
   await getTransporter().sendMail({
-    from:    FROM,
-    to:      email,
-    subject: 'Bridge — E-posta Adresinizi Doğrulayın',
-    html: `
-      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px;">
-        <h2 style="color:#2d9cdb;">🌉 Bridge</h2>
-        <p>Merhaba <strong>${safeUsername}</strong>,</p>
-        <p>E-posta adresinizi doğrulamak için aşağıdaki butona tıklayın:</p>
-        <a href="${url}" style="display:inline-block;background:#2d9cdb;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:600;margin:16px 0;">
-          ✅ E-postamı Doğrula
-        </a>
-        <p style="color:#666;font-size:13px;">Link 24 saat geçerlidir. Tıklamazsanız hesabınız çalışmaya devam eder ancak bazı özellikler kısıtlanabilir.</p>
-        <hr style="border:none;border-top:1px solid #eee;margin:16px 0;">
-        <p style="color:#999;font-size:12px;">Bu e-postayı siz almadıysanız görmezden gelebilirsiniz.</p>
-      </div>`,
+    from: FROM,
+    to,
+    subject: `Bridge — ${subject}`,
+    text: [words.hello.replace('{name}', () => username), body, ...facts.map(([name, value]) => `${name}: ${value}`), `${button}: ${url}`, note].join('\n\n'),
+    html: `<div style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#1b1f24;line-height:1.5;">
+      <p style="font-size:20px;font-weight:700;margin:0 0 20px;">Bridge</p>
+      <p>${hello}</p>
+      <p>${escapeHtml(body)}</p>
+      ${rows ? `<table style="border-collapse:collapse;font-size:14px;margin:12px 0;">${rows}</table>` : ''}
+      <p style="margin:24px 0;"><a href="${escapeHtml(url)}" style="display:inline-block;background:#0b6bcb;color:#ffffff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:600;">${escapeHtml(button)}</a></p>
+      <p style="color:#5b6470;font-size:13px;">${escapeHtml(note)}</p>
+    </div>`,
   });
 }
 
-async function sendPasswordResetEmail(email: string, token: string, username: string): Promise<void> {
-  const url = `${BASE}/reset-password?token=${encodeURIComponent(token)}`;
-  const safeUsername = escapeHtml(username);
-  await getTransporter().sendMail({
-    from:    FROM,
-    to:      email,
-    subject: 'Bridge — Şifre Sıfırlama',
-    html: `
-      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px;">
-        <h2 style="color:#2d9cdb;">🌉 Bridge</h2>
-        <p>Merhaba <strong>${safeUsername}</strong>,</p>
-        <p>Şifrenizi sıfırlamak için aşağıdaki butona tıklayın:</p>
-        <a href="${url}" style="display:inline-block;background:#e8432d;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:600;margin:16px 0;">
-          🔑 Şifremi Sıfırla
-        </a>
-        <p style="color:#666;font-size:13px;">Link 1 saat geçerlidir. Siz talep etmediyseniz bu e-postayı görmezden gelin.</p>
-      </div>`,
-  });
-}
+const sendVerificationEmail = (email: string, token: string, username: string, locale?: unknown): Promise<void> =>
+  send('verify', email, username, `${BASE}/api/email/verify?token=${encodeURIComponent(token)}`, locale);
 
-async function sendSuspiciousLoginAlert({ to, username, ip, userAgent, time }: {
+const sendPasswordResetEmail = (email: string, token: string, username: string, locale?: unknown): Promise<void> =>
+  send('reset', email, username, `${BASE}/reset-password?token=${encodeURIComponent(token)}`, locale);
+
+/** Something happened to an account that its owner should know, whoever did it. */
+const sendSecurityNotice = (kind: Exclude<MailKind, 'verify' | 'reset' | 'device'>, email: string, username: string, locale?: unknown): Promise<void> =>
+  send(kind, email, username, `${BASE}/`, locale);
+
+async function sendSuspiciousLoginAlert({ to, username, ip, userAgent, time, locale }: {
   to: string;
   username: string;
   ip: string;
   userAgent: string;
   time: string;
+  locale?: unknown;
 }): Promise<void> {
-  const safeUsername = escapeHtml(username);
-  const safeIp = escapeHtml(ip);
-  const safeUserAgent = escapeHtml(userAgent);
-  const safeTime = escapeHtml(time);
-  await getTransporter().sendMail({
-    from:    FROM,
-    to,
-    subject: 'Bridge — Yeni Cihazdan Giriş Yapıldı',
-    html: `
-      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px;">
-        <h2 style="color:#2d9cdb;">🌉 Bridge — Güvenlik Uyarısı</h2>
-        <p>Merhaba <strong>${safeUsername}</strong>,</p>
-        <p>Hesabınıza <strong>yeni bir cihaz veya konumdan</strong> giriş yapıldı:</p>
-        <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:14px;">
-          <tr><td style="padding:8px;color:#666;width:120px;">🕐 Zaman</td><td style="padding:8px;"><strong>${safeTime}</strong></td></tr>
-          <tr style="background:#f5f5f5;"><td style="padding:8px;color:#666;">🌐 IP Adresi</td><td style="padding:8px;"><strong>${safeIp}</strong></td></tr>
-          <tr><td style="padding:8px;color:#666;">💻 Cihaz</td><td style="padding:8px;font-size:12px;color:#555;">${safeUserAgent}</td></tr>
-        </table>
-        <p style="color:#e8432d;font-weight:600;">Bu giriş siz değilseniz şifrenizi hemen değiştirin!</p>
-        <a href="${BASE}/settings" style="display:inline-block;background:#e8432d;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:600;margin:8px 0;">
-          🔒 Şifremi Değiştir
-        </a>
-        <p style="color:#999;font-size:12px;margin-top:16px;">Bu giriş sizin tarafınızdan yapıldıysa bu e-postayı görmezden gelebilirsiniz.</p>
-      </div>`,
-  });
+  const words = mailWords(locale);
+  await send('device', to, username, `${BASE}/`, locale, [[words.time, time], [words.ip, ip], [words.device, userAgent]]);
 }
 
-export { sendVerificationEmail, sendPasswordResetEmail, sendSuspiciousLoginAlert };
+export { sendVerificationEmail, sendPasswordResetEmail, sendSecurityNotice, sendSuspiciousLoginAlert };

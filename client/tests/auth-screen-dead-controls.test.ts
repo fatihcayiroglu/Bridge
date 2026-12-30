@@ -208,11 +208,18 @@ describe('giris ekrani — CALISAN denetimler bozulmamali', () => {
       'forgot',
       'forgot-send',
       'login',
+      // Signing in with the help of a device that is signed in.
+      'pair',
+      'pair-again',
       'passkey-login',
       'passkey-register',
       'recovery-back',
       'register',
       'reset-save',
+      'retry-connection',
+      'reveal',
+      // Directive 22: the link of an address that has to be verified first, once more.
+      'verify-resend',
     ]);
   });
 

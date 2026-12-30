@@ -141,6 +141,10 @@ describe('P7 C4 internal mapped atomic category/role/channel importer', () => {
       expect.stringContaining('UPDATE channel_categories'),
       expect.stringContaining('UPDATE roles'),
       expect.stringContaining('UPDATE channels'),
+      // The record is sealed over the one before it in this community, under its lock.
+      expect.stringContaining('pg_advisory_xact_lock'),
+      expect.stringContaining('FROM audit_logs WHERE'),
+      expect.stringContaining('FROM audit_log_cuts WHERE'),
       expect.stringContaining('INSERT INTO audit_logs'),
       expect.stringContaining('AS "hasTombstone"'),
       'COMMIT',
@@ -161,12 +165,12 @@ describe('P7 C4 internal mapped atomic category/role/channel importer', () => {
       expect.objectContaining({ targetGrantDigest: digest('g') }));
     expect(grants).toHaveBeenCalledWith(expect.objectContaining({ client: f.client }));
     const audited = f.calls.find(c => c.sql.startsWith('INSERT INTO audit_logs'));
-    expect(audited?.params?.[3]).toBe('portable.mapped_metadata.apply');
-    expect(JSON.parse(audited?.params?.[5] as string)).toEqual({
+    expect(audited?.params?.[5]).toBe('portable.mapped_metadata.apply');
+    expect(JSON.parse(audited?.params?.[12] as string)).toEqual({
       mode: 'existing-mapped-metadata-only', categories: 1, roles: 1, channels: 1,
       grantsPreserved: true, membershipsImported: false,
     });
-    const auditDetails = String(audited?.params?.[5]);
+    const auditDetails = String(audited?.params?.[12]);
     for (const sensitive of ['owner', input.approvalToken, 'https://src.example', 'operator-pinned']) {
       expect(auditDetails).not.toContain(sensitive);
     }

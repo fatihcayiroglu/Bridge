@@ -15,15 +15,17 @@
   import MembersTab    from './tabs/MembersTab.svelte';
   import HealthTab    from './tabs/HealthTab.svelte';
   import AnalyticsTab from './tabs/AnalyticsTab.svelte';
+  import DashboardsTab from './tabs/DashboardsTab.svelte';
   import BoostTab     from './tabs/BoostTab.svelte';
   import AutomationTab from './tabs/AutomationTab.svelte';
+  import WorkflowsTab from './tabs/WorkflowsTab.svelte';
   import SsoTab       from './tabs/SsoTab.svelte';
   import PluginTab    from './tabs/PluginTab.svelte';
   import PortableTab  from './tabs/PortableTab.svelte';
   import { createServerSettingsStore, getCurrentServerFromRegistry } from './stores/serverSettingsStore';
   import { BridgeRegistry } from '../bridge-registry.js';
 
-  type TabId = 'general' | 'members' | 'roles' | 'media' | 'emoji' | 'webhooks' | 'audit' | 'moderation' | 'analytics' | 'boost' | 'automation' | 'health' | 'sso' | 'plugins' | 'portable' | 'onboarding';
+  type TabId = 'general' | 'members' | 'roles' | 'media' | 'emoji' | 'webhooks' | 'audit' | 'moderation' | 'analytics' | 'dashboards' | 'boost' | 'automation' | 'workflows' | 'health' | 'sso' | 'plugins' | 'portable' | 'onboarding';
 
   interface Props {
     initialTab?: TabId;
@@ -80,8 +82,10 @@
     // görünür; içeride yetki kanıtlanamazsa eylem DEĞİL, gerekçe gösterilir.
     { id: 'moderation', label: t('srv_tab_moderation', 'Moderasyon'), icon: 'M10 3l5.5 2.2v4.3c0 3.2-2.2 6-5.5 7-3.3-1-5.5-3.8-5.5-7V5.2z'  },
     { id: 'analytics',  label: t('srv_tab_analytics',  'Analitik'),    icon: 'M4.5 16V10M8.5 16V5.5M12.5 16V8M16.5 16v-4M3 16.5h14'   },
+    { id: 'dashboards', label: t('dash_title'),   icon: 'M3.5 3.5h5.5v6h-5.5zM11 3.5h5.5v3.5H11zM11 9h5.5v7.5H11zM3.5 11.5h5.5v5h-5.5z' },
     { id: 'boost',      label: t('srv_tab_boost',      'Boost'),       icon: 'M10 3l1.8 4.2L16 9l-4.2 1.8L10 15l-1.8-4.2L4 9l4.2-1.8z'   },
     { id: 'automation', label: t('srv_tab_automation', 'Otomasyon'),   icon: 'M11 2.5 5 11h4.5l-1 6.5L15 9h-4.5z'  },
+    { id: 'workflows', label: t('wf_title'),   icon: 'M4 4.5h5v4H4zM11 11.5h5v4h-5zM6.5 8.5v3.5H11'  },
     { id: 'health',     label: t('srv_tab_health',     'Sistem'),     icon: 'M3 10.5h3l2-4.5 3 8.5 2-4h4'   },
     { id: 'sso',        label: t('srv_tab_sso',        'SSO'),        icon: 'M3.5 10a3 3 0 1 0 6 0a3 3 0 1 0-6 0M9.5 10h7M14 10v2.5M16.5 10v2'  },
     { id: 'plugins',    label: t('srv_tab_plugins',    'Pluginler'),  icon: 'M4 7h3a1.5 1.5 0 1 1 3 0h3v3a1.5 1.5 0 1 1 0 3v3H4z'  },
@@ -95,8 +99,8 @@
   const GROUPS: NavGroup[] = $derived([
     { id: 'server',       label: t('ssm_group_server', 'Sunucu'),               tabs: ['general', 'media', 'emoji', 'portable'] },
     { id: 'people',       label: t('ssm_group_people', 'Üyeler ve güvenlik'),    tabs: ['members', 'roles', 'moderation', 'audit'] },
-    { id: 'integrations', label: t('ssm_group_integrations', 'Entegrasyonlar'), tabs: ['webhooks', 'automation', 'plugins', 'sso'] },
-    { id: 'status',       label: t('ssm_group_status', 'Durum'),                 tabs: ['analytics', 'boost', 'health'] },
+    { id: 'integrations', label: t('ssm_group_integrations', 'Entegrasyonlar'), tabs: ['webhooks', 'automation', 'workflows', 'plugins', 'sso'] },
+    { id: 'status',       label: t('ssm_group_status', 'Durum'),                 tabs: ['analytics', 'dashboards', 'boost', 'health'] },
   ]);
 
   // activeTab starts from the prop; user clicks update it independently.
@@ -206,10 +210,14 @@
             <ModerationTab />
           {:else if activeTab === 'analytics'}
             <AnalyticsTab {store} />
+          {:else if activeTab === 'dashboards'}
+            <DashboardsTab {store} />
           {:else if activeTab === 'boost'}
             <BoostTab />
           {:else if activeTab === 'automation'}
             <AutomationTab />
+          {:else if activeTab === 'workflows'}
+            <WorkflowsTab />
           {:else if activeTab === 'health'}
             <HealthTab />
           {:else if activeTab === 'sso'}
@@ -239,7 +247,7 @@
     position: fixed;
     inset: 0;
     z-index: var(--layer-modal);
-    padding: var(--space-6);
+    padding: max(var(--space-6), var(--safe-top)) max(var(--space-6), var(--safe-right)) max(var(--space-6), var(--safe-bottom)) max(var(--space-6), var(--safe-left));
     background: color-mix(in srgb, var(--bg-0) 82%, transparent);
     backdrop-filter: blur(6px);
     align-items: center;
@@ -250,7 +258,7 @@
   .ss-card {
     width: min(920px, calc(100vw - (var(--space-6) * 2)));
     height: min(720px, calc(var(--bridge-visual-viewport-height, 100dvh) - (var(--space-6) * 2)));
-    min-height: 0;
+    min-height: 0; max-width: 100%; max-height: 100%;
     background: var(--bg-primary, #1e1f22);
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-modal);
@@ -269,33 +277,40 @@
     border-bottom: 1px solid var(--border, #3f4147);
     flex-shrink: 0;
   }
-  .ss-title { margin: 0; font-size: 16px; font-weight: 700; }
+  .ss-title { margin: 0; font-size: var(--text-lg); font-weight: 700; }
   .ss-close {
     display: grid;
     width: 36px; height: 36px; padding: 0; place-items: center;
     background: var(--bg-3); border: none;
     color: var(--text-muted); cursor: pointer;
-    font-size: 16px; border-radius: var(--radius-pill);
+    font-size: var(--text-lg); border-radius: var(--radius-pill);
   }
   .ss-close:hover { background: var(--bg-3); color: var(--text-primary); }
 
   /* ── Body (sidebar + content) ──────────────────────────────── */
+  /* min-height 0: a long page scrolls inside the window instead of making the window taller than the screen. */
   .ss-body {
     display: flex;
     flex: 1;
+    min-height: 0;
     overflow: hidden;
   }
 
   /* ── Sidebar nav ───────────────────────────────────────────── */
   .ss-nav {
-    width: 148px;
+    /* As wide as its longest word in any language, up to a third of the window of the settings. */
+    width: max-content; min-width: 164px; max-width: 250px;
     flex-shrink: 0;
     background: var(--bg-secondary, #2b2d31);
     padding: 8px 6px;
     display: flex;
     flex-direction: column;
     gap: 2px;
+    /* Only the long list scrolls, and its bar has a place of its own: a bar that comes and goes
+       would change the width of a list as wide as its words, and the tabs would never hold still. */
+    overflow-x: hidden;
     overflow-y: auto;
+    scrollbar-gutter: stable;
     border-right: 1px solid var(--border, #3f4147);
   }
   .ss-nav-btn {
@@ -308,7 +323,7 @@
     cursor: pointer;
     padding: 7px 10px;
     border-radius: 6px;
-    font-size: 13px;
+    font-size: var(--text-sm-p);
     text-align: left;
     width: 100%;
     transition: background .1s, color .1s;
@@ -318,9 +333,10 @@
      kontrast 3.5:1 idi (WCAG 1.4.3 AA = 4.5:1). `--brand-ink` koyu temada
      `--brand`e eşittir, dolayısıyla koyu tema görünümü değişmez. */
   .ss-nav-btn.active     { background: var(--brand-alpha, rgba(45,156,219,.2)); color: var(--brand-ink, var(--brand, #2d9cdb)); font-weight: 600; }
+  .ss-nav-label          { min-width: 0; overflow-wrap: anywhere; }
   .ss-nav-icon           { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .ss-nav-group {
-    margin: 12px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: .04em;
+    margin: 12px 10px 4px; font-size: var(--text-xs); font-weight: 700; letter-spacing: .04em;
     text-transform: uppercase; color: var(--text-muted);
   }
   .ss-nav-group:first-child { margin-top: 4px; }
@@ -329,6 +345,8 @@
   /* ── Tab content ───────────────────────────────────────────── */
   .ss-content {
     flex: 1;
+    min-width: 0;
+    min-height: 0;
     overflow-y: auto;
     padding: 20px;
   }
@@ -340,7 +358,7 @@
     gap: 12px;
     padding: 8px 0;
   }
-  .ss-delegated p { color: var(--text-muted); font-size: 13px; margin: 0; }
+  .ss-delegated p { color: var(--text-muted); font-size: var(--text-sm-p); margin: 0; }
 
   .ss-nav-btn:focus-visible,
   .ss-close:focus-visible {
@@ -349,7 +367,7 @@
   }
 
   @media (max-width: 720px) {
-    .ss-overlay { padding: var(--space-3); align-items: stretch; }
+    .ss-overlay { padding: max(var(--space-3), var(--safe-top)) max(var(--space-3), var(--safe-right)) max(var(--space-3), var(--safe-bottom)) max(var(--space-3), var(--safe-left)); align-items: stretch; }
     .ss-card {
       width: 100%;
       height: calc(var(--bridge-visual-viewport-height, 100dvh) - (var(--space-3) * 2));
@@ -357,6 +375,7 @@
     .ss-header { padding: var(--space-3) 52px var(--space-3) var(--space-4); }
     .ss-body { flex-direction: column; }
     .ss-nav {
+      min-width: 0; max-width: none;
       width: 100%;
       flex: none;
       flex-direction: row;
@@ -364,6 +383,7 @@
       padding: var(--space-2) var(--space-3);
       overflow-x: auto;
       overflow-y: hidden;
+      scrollbar-gutter: auto;
       border-right: 0;
       border-bottom: 1px solid var(--border);
       scrollbar-width: thin;
@@ -384,7 +404,8 @@
       border-radius: 0;
       padding-bottom: env(safe-area-inset-bottom);
     }
-    .ss-header { padding-top: max(var(--space-3), env(safe-area-inset-top)); }
+    .ss-header { padding-top: max(var(--space-3), var(--safe-top)); }
+    .ss-close { top: max(var(--space-3), var(--safe-top)); }
     .ss-nav { padding-inline: max(var(--space-3), env(safe-area-inset-left)) max(var(--space-3), env(safe-area-inset-right)); }
     .ss-content { padding: var(--space-4); }
   }

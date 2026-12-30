@@ -4,6 +4,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::voice_messages::{VoiceInfo, voice_from};
+
 fn id_from(map: &Map<String, Value>) -> Option<String> {
     ["_id", "id"].iter().find_map(|k| match map.get(*k) {
         Some(Value::String(s)) if !s.is_empty() => Some(s.clone()),
@@ -50,11 +52,14 @@ lenient!(User {
     username: String = |m| str_field(m, &["username"]).unwrap_or_default(),
     display_name: String = |m| str_field(m, &["displayName", "username"]).unwrap_or_default(),
     avatar_color: Option<String> = |m| str_field(m, &["avatarColor"]),
+    avatar_url: Option<String> = |m| str_field(m, &["avatarUrl"]),
 });
 
 lenient!(Server {
     name: String = |m| str_field(m, &["name"]).unwrap_or_default(),
     owner_id: Option<String> = |m| str_field(m, &["ownerId", "owner"]),
+    icon: Option<String> = |m| str_field(m, &["icon"]),
+    icon_url: Option<String> = |m| str_field(m, &["iconUrl"]),
 });
 
 lenient!(Channel {
@@ -63,7 +68,58 @@ lenient!(Channel {
     kind: String = |m| str_field(m, &["type"]).unwrap_or_else(|| "text".into()),
     position: f64 = |m| num_field(m, &["position"]).unwrap_or(0.0),
     topic: Option<String> = |m| str_field(m, &["topic"]),
+    category_id: Option<String> = |m| str_field(m, &["categoryId"]),
+    // The heading it is listed under; see `ChannelList::new`.
+    section: String = |m| str_field(m, &["category"]).unwrap_or_else(|| "GENERAL".into()),
 });
+
+lenient!(Category {
+    name: String = |m| str_field(m, &["name"]).unwrap_or_default(),
+    position: f64 = |m| num_field(m, &["position"]).unwrap_or(0.0),
+});
+
+/// The channels of a server in the order they are shown in.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ChannelList {
+    pub channels: Vec<Channel>,
+    pub categories: Vec<Category>,
+}
+
+impl ChannelList {
+    /// Channels without a category come first and have no heading. A server that has no categories
+    /// may still have an older kind, a mere text on each channel; one such text for all of them
+    /// says nothing.
+    pub fn new(mut channels: Vec<Channel>, mut categories: Vec<Category>) -> Self {
+        channels.sort_by(|a, b| a.position.total_cmp(&b.position));
+        categories.sort_by(|a, b| a.position.total_cmp(&b.position));
+        if categories.is_empty() {
+            let mut texts: Vec<String> = vec![];
+            for channel in &channels {
+                if !texts.contains(&channel.section) {
+                    texts.push(channel.section.clone());
+                }
+            }
+            channels.sort_by_key(|c| texts.iter().position(|text| *text == c.section));
+            if texts.len() < 2 {
+                channels.iter_mut().for_each(|c| c.section.clear());
+            }
+        } else {
+            let place = |channel: &Channel| {
+                let id = channel.category_id.as_ref()?;
+                categories.iter().position(|category| &category.id == id)
+            };
+            for channel in &mut channels {
+                let name = place(channel).map(|at| categories[at].name.clone());
+                channel.section = name.unwrap_or_default();
+            }
+            channels.sort_by_key(place);
+        }
+        ChannelList {
+            channels,
+            categories,
+        }
+    }
+}
 
 lenient!(Message {
     channel_id: String = |m| str_field(m, &["channelId"]).unwrap_or_default(),
@@ -83,6 +139,9 @@ lenient!(Message {
     reactions: Reactions = |m| reactions_from(m.get("reactions")),
     attachment: Option<Attachment> = attachment_from,
     client_nonce: Option<String> = |m| str_field(m, &["clientNonce"]),
+    voice: Option<VoiceInfo> = voice_from,
+    transcript: Option<String> = |m| str_field(m, &["transcript"]).filter(|t| !t.is_empty()),
+    sticker: Option<Sticker> = sticker_from,
 });
 
 /// `emoji → user ids`, as every reaction broadcast and stored message carries it. Ordered by
@@ -120,6 +179,10 @@ pub struct Attachment {
 }
 
 impl Attachment {
+    pub fn is_sound(&self) -> bool {
+        self.file_type.starts_with("audio/")
+    }
+
     pub fn is_image(&self) -> bool {
         matches!(
             self.file_type.as_str(),
@@ -137,6 +200,21 @@ fn attachment_from(m: &Map<String, Value>) -> Option<Attachment> {
     })
 }
 
+/// A sticker as it was when it was sent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sticker {
+    pub name: String,
+    pub url: String,
+}
+
+fn sticker_from(m: &Map<String, Value>) -> Option<Sticker> {
+    let sticker = m.get("sticker")?.as_object()?;
+    Some(Sticker {
+        name: str_field(sticker, &["name"]).unwrap_or_default(),
+        url: str_field(sticker, &["url"]).filter(|url| !url.is_empty())?,
+    })
+}
+
 fn user_from(v: Option<&Value>) -> Option<User> {
     v.and_then(|v| serde_json::from_value(v.clone()).ok())
 }
@@ -146,14 +224,17 @@ lenient!(DmConversation {
     participants: Vec<String> = |m| m.get("participants").and_then(Value::as_array).map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default(),
     unread_count: u64 = |m| num_field(m, &["unreadCount"]).map(|n| n.max(0.0) as u64).unwrap_or(0),
     last_message_at: f64 = |m| num_field(m, &["lastMessageAt", "createdAt"]).unwrap_or(0.0),
+    encrypted: bool = |m| m.get("encrypted").and_then(Value::as_bool) == Some(true),
 });
 
 lenient!(GroupDm {
     name: String = |m| str_field(m, &["name"]).unwrap_or_default(),
+    icon: Option<String> = |m| str_field(m, &["icon"]),
     owner_id: Option<String> = |m| str_field(m, &["ownerId"]),
     members: Vec<User> = |m| m.get("members").and_then(Value::as_array).map(|a| a.iter().filter_map(|v| serde_json::from_value(v.clone()).ok()).collect()).unwrap_or_default(),
     unread_count: u64 = |m| num_field(m, &["unreadCount"]).map(|n| n.max(0.0) as u64).unwrap_or(0),
     last_message_at: f64 = |m| num_field(m, &["lastMessageAt", "createdAt"]).unwrap_or(0.0),
+    encrypted: bool = |m| m.get("encrypted").and_then(Value::as_bool) == Some(true),
 });
 
 lenient!(Thread {
@@ -162,8 +243,31 @@ lenient!(Thread {
     parent_message_id: Option<String> = |m| str_field(m, &["parentMessageId"]),
     name: String = |m| str_field(m, &["name"]).unwrap_or_default(),
     message_count: u64 = |m| num_field(m, &["messageCount"]).map(|n| n.max(0.0) as u64).unwrap_or(0),
-    locked: bool = |m| m.get("locked").is_some_and(|v| v.as_bool() == Some(true) || v.as_i64() == Some(1)),
+    created_by: Option<String> = |m| str_field(m, &["createdBy"]),
+    locked: bool = |m| flag(m, "locked"),
+    pinned: bool = |m| flag(m, "pinned"),
+    first_message: String = |m| str_field(m, &["firstMessage"]).unwrap_or_default(),
+    tags: Vec<String> = |m| tags_from(m.get("tags")),
+    last_message_at: f64 = |m| num_field(m, &["lastMessageAt", "createdAt"]).unwrap_or(0.0),
 });
+
+/// Booleans of threads are stored as 0 and 1.
+fn flag(m: &Map<String, Value>, name: &str) -> bool {
+    m.get(name)
+        .is_some_and(|v| v.as_bool() == Some(true) || v.as_i64() == Some(1))
+}
+
+/// A list of the forum has them as an array, a single thread as the stored JSON text.
+fn tags_from(v: Option<&Value>) -> Vec<String> {
+    match v {
+        Some(Value::String(s)) => serde_json::from_str(s).unwrap_or_default(),
+        Some(Value::Array(a)) => a
+            .iter()
+            .filter_map(|t| t.as_str().map(str::to_string))
+            .collect(),
+        _ => vec![],
+    }
+}
 
 /// `POST /upload` answer (`routes/upload.ts`).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -186,6 +290,21 @@ impl Message {
 impl Channel {
     pub fn is_text(&self) -> bool {
         matches!(self.kind.as_str(), "text" | "announcement" | "forum")
+    }
+
+    pub fn age_limited(&self) -> bool {
+        flag(&self.extra, "nsfw")
+    }
+
+    /// Bits of sound a second, for each speaker.
+    pub fn bitrate(&self) -> Option<u32> {
+        let bits = self.extra.get("bitrate")?.as_u64()?;
+        u32::try_from(bits).ok()
+    }
+
+    /// Has posts, each with its own thread, instead of messages.
+    pub fn is_forum(&self) -> bool {
+        self.kind == "forum"
     }
 }
 
@@ -322,6 +441,27 @@ pub struct ResolvedReport {
 pub struct ModerationAuditLog {
     pub entries: Vec<ModerationAuditEntry>,
     pub total: u64,
+}
+
+/// `GET /servers/:serverId/audit-log/verify`: whether the log is still what was written.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LogReport {
+    pub intact: bool,
+    pub sealed: u64,
+    pub before_seals: u64,
+    pub let_go: u64,
+    /// Seals from outside the database; with none, a missing end does not show.
+    pub heads_compared: u64,
+    pub head: Option<LogHead>,
+    pub problem_count: u64,
+}
+
+/// The newest row of a sealed log.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct LogHead {
+    pub seq: u64,
+    pub seal: String,
 }
 
 /// One audit log entry.

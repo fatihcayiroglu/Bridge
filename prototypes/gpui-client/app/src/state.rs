@@ -1,23 +1,33 @@
 //! Shell-independent client state: a reducer from network events and user intents to state
 //! changes plus backend commands. No GPUI here, so every rule is unit-testable.
 
+use crate::i18n::Said;
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, SystemTime};
 
-use bridge_net::{ActivitySession, Channel, Message, MessagePage, Server, User};
+use bridge_net::{
+    ActivitySession, Category, Channel, ChannelList, Message, MessagePage, Server, User, timeline,
+};
 use bridge_shell::deeplink::{self, DeepLink};
 use bridge_shell::global_hotkeys::{Event as HotkeyEvent, HotkeyAction};
 use bridge_voice::video::VideoKind;
 
+use crate::calls;
 use crate::control::{ControlCommand, ControlUi};
 use crate::control_ui::ControlChoice;
 use crate::draw_ui::{ActivityStroke, DrawActivityUi, DrawParticipant, DrawUi, StrokePoint};
 use crate::i18n::{self, Locale, Msg};
-use crate::media::{CaptureAction, CaptureChoices, CaptureStatus, CaptureTarget};
+use crate::media::{CaptureAction, CaptureChoices, CaptureStatus, Share};
 use crate::messaging::{self, Inbox, RowMeta};
 use crate::moderation;
+use crate::notes;
 use crate::notifications;
+use crate::sealed;
 use crate::search;
+use crate::social;
+use crate::stage;
+use crate::world::game::Phase;
 use crate::world::{Outcome, WorldCommand, WorldEvent, WorldNotice, WorldUi};
 use bridge_game_core::avatar::Appearance;
 
@@ -54,18 +64,80 @@ pub enum SignIn {
     Pending,
     /// Ask for username and password; `error` explains the last failure.
     Credentials {
-        error: Option<String>,
+        error: Option<Said>,
     },
     /// The password was accepted; ask for the TOTP or backup code.
     TwoFactor {
-        error: Option<String>,
+        error: Option<Said>,
     },
+    /// A device that is signed in lets this one in.
+    Pairing(Pairing),
     SignedIn,
+}
+
+/// The code this device shows. With neither, it is being got.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Pairing {
+    /// As it is read, and as squares.
+    pub shown: Option<(String, Vec<String>)>,
+    /// Until when the server says it is valid.
+    pub until: Option<SystemTime>,
+    /// The server does not answer now; it is asked again.
+    pub lost: bool,
+    /// Somebody has opened the code on the other device.
+    pub read: bool,
+    /// Why this try is over.
+    pub error: Option<Said>,
+}
+
+impl Pairing {
+    /// How it stands, while there is a code.
+    pub fn stands(&self) -> Msg {
+        match (self.lost, self.read) {
+            (true, _) => Msg::PairLost,
+            (_, true) => Msg::PairSeen,
+            _ => Msg::PairWaiting,
+        }
+    }
+
+    /// Seconds the code is still valid.
+    pub fn left(&self, now: SystemTime) -> Option<u64> {
+        let left = self.until?.duration_since(now).unwrap_or_default();
+        Some(left.as_secs() + u64::from(left.subsec_nanos() > 0))
+    }
+}
+
+/// What the server lets nobody try again before some time has gone by. It alone decides; this only
+/// spares somebody presses that would be refused.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SignInWait {
+    pub seconds: u64,
+    /// A code, not a password.
+    pub code: bool,
+    /// Only this name waits, any other may be tried.
+    pub name: Option<String>,
+    pub since: SystemTime,
+}
+
+impl SignInWait {
+    /// Seconds left for `name`, if any. A clock that is set back makes it no longer.
+    pub fn left(&self, name: &str, now: SystemTime) -> Option<u64> {
+        let other = |only: &String| *only != name.trim().to_lowercase();
+        if self.name.as_ref().is_some_and(other) {
+            return None;
+        }
+        let gone = now.duration_since(self.since).unwrap_or_default();
+        let left = Duration::from_secs(self.seconds).checked_sub(gone)?;
+        // The second that has begun counts.
+        Some(left.as_secs() + u64::from(left.subsec_nanos() > 0)).filter(|left| *left > 0)
+    }
 }
 
 /// Work for the backend (network). The UI never talks to the network directly.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
+    /// See how long the server takes to answer.
+    Reach,
     /// A decision or an input event for Controller Pass.
     Control(ControlCommand),
     /// Something this person does in the 3D world of `channel_id`.
@@ -73,6 +145,13 @@ pub enum Command {
         channel_id: String,
         command: WorldCommand,
     },
+    /// Ask one member to a game.
+    Invite {
+        of: SeekOf,
+        user_id: String,
+    },
+    /// Look for others to play with until told otherwise.
+    Seek(Option<SeekOf>),
     /// Sign in with credentials typed into the app.
     SignIn {
         username: String,
@@ -82,8 +161,12 @@ pub enum Command {
     TwoFactorCode {
         code: Secret,
     },
-    /// Abandon the pending two-factor challenge and ask for the password again.
+    /// Get a code with which a signed-in device lets this one in, and wait for its answer.
+    PairDevice,
+    /// Abandon the pending two-factor challenge or pairing and ask for the password again.
     CancelSignIn,
+    /// Look now whether the server answers, on the sign-in form.
+    LookForServer,
     LoadServers {
         query: u64,
     },
@@ -106,11 +189,17 @@ pub enum Command {
         channel_id: String,
         content: String,
         ack_id: String,
+        /// The message it answers.
+        reply_to: Option<String>,
     },
     JoinVoice {
         attempt: u64,
         server_id: String,
         channel_id: String,
+        /// Bits of sound a second the channel gives each speaker.
+        bitrate: Option<u32>,
+        /// Without a microphone: the audience of a stage.
+        listen: bool,
     },
     LeaveVoice,
     LoadVoiceActivity {
@@ -136,6 +225,13 @@ pub enum Command {
     Notifications(notifications::Cmd),
     /// Moderation: reports, audit log, timeout, kick, ban (workstream G7, `moderation`).
     Moderation(moderation::Cmd),
+    /// Friends, pinned and saved messages (`social`).
+    Social(social::Cmd),
+    Call(calls::Cmd),
+    Note(notes::Cmd),
+    Stage(stage::Cmd),
+    /// Encrypted conversations.
+    Sealed(sealed::Cmd),
     /// `POST /servers/invites/<code>/use` for a `bridge://invite/<code>` deep link.
     UseInvite {
         generation: u64,
@@ -282,7 +378,34 @@ pub enum Command {
     WatchSyncRequest {
         channel_id: String,
     },
+    /// Anyone watching: add a video to the queue.
+    WatchQueueAdd {
+        channel_id: String,
+        video_id: String,
+    },
+    /// The host any item, others their own.
+    WatchQueueRemove {
+        channel_id: String,
+        item_id: String,
+    },
+    /// Host only: move an item to `to_index`.
+    WatchQueueMove {
+        channel_id: String,
+        item_id: String,
+        to_index: usize,
+    },
+    /// Host only: load the first item of the queue.
+    WatchNext {
+        channel_id: String,
+    },
+    /// Host only: hand control to another person watching.
+    WatchHandover {
+        channel_id: String,
+        to_user_id: String,
+    },
     Shutdown,
+    /// End this session, here and on the server.
+    SignOut,
 }
 
 /// Promotion choices from the arbiter's chess move contract.
@@ -525,10 +648,20 @@ pub enum WatchEvent {
         updated_at: u64,
         revision: u64,
         participants: Vec<String>,
+        /// Who is watching, by name (user id, display name).
+        names: Vec<(String, String)>,
         host_user_id: Option<String>,
+        queue: Vec<WatchQueued>,
     },
     Load {
         video_id: String,
+        revision: u64,
+        /// What is left in the queue when this was loaded from it.
+        queue: Option<Vec<WatchQueued>>,
+    },
+    /// What plays next changed (D10-21-09).
+    Queue {
+        queue: Vec<WatchQueued>,
         revision: u64,
     },
     Play {
@@ -548,6 +681,7 @@ pub enum WatchEvent {
     },
     ParticipantJoined {
         user_id: String,
+        display_name: Option<String>,
     },
     ParticipantLeft {
         user_id: String,
@@ -573,10 +707,21 @@ pub struct WatchUi {
     pub updated_at: u64,
     pub revision: u64,
     pub participants: Vec<String>,
+    /// Display names of who is watching, by user id.
+    pub names: std::collections::BTreeMap<String, String>,
     pub host_user_id: Option<String>,
     pub notice: Option<String>,
-    /// Draft video id typed in the panel (validated on load).
-    pub video_draft: String,
+    /// What plays next, in order (D10-21-09).
+    pub queue: Vec<WatchQueued>,
+}
+
+/// One video waiting in the Watch Together queue.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WatchQueued {
+    pub id: String,
+    pub video_id: String,
+    pub added_by: String,
+    pub added_by_name: String,
 }
 
 pub const WATCH_MAX_POSITION_MS: u64 = 86_400_000;
@@ -584,6 +729,14 @@ pub const WATCH_MAX_POSITION_MS: u64 = 86_400_000;
 impl WatchUi {
     pub fn is_host(&self, me: &str) -> bool {
         self.host_user_id.as_deref() == Some(me)
+    }
+
+    /// A name to show for someone watching: their display name, or their id when none was given.
+    pub fn name_of(&self, user_id: &str) -> String {
+        self.names
+            .get(user_id)
+            .cloned()
+            .unwrap_or_else(|| user_id.to_string())
     }
 
     /// Extrapolated authoritative position at `now_ms` (server clock):
@@ -600,6 +753,27 @@ impl WatchUi {
     }
 }
 
+/// One sound or picture of the voice channel, as counted since it began.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MediaFlow {
+    pub producer: String,
+    /// Whose it is; empty for what this client sends.
+    pub name: String,
+    /// `None`: sound.
+    pub picture: Option<bridge_voice::video::VideoKind>,
+    pub flow: bridge_voice::Flow,
+    pub packets: u64,
+    pub lost: u64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct MediaLook {
+    pub at: std::time::Instant,
+    /// To the server that has the channel and back, as its reports say.
+    pub round_trip: Option<std::time::Duration>,
+    pub flows: Vec<MediaFlow>,
+}
+
 /// The user's voice preferences (sent to the backend whole on every change).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct VoicePrefs {
@@ -609,6 +783,8 @@ pub struct VoicePrefs {
     /// Device ids from [`AudioDevices`]; `None` is the system default.
     pub input_device: Option<String>,
     pub output_device: Option<String>,
+    /// How loud a person is heard, in percent, by user id. Who is not named is heard as sent.
+    pub volumes: BTreeMap<String, u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -650,6 +826,23 @@ pub struct VoiceUi {
     /// Remote audio producers currently consumed.
     pub peers: usize,
     pub received_rtp: u64,
+    /// Sound packets that never came.
+    pub lost_rtp: u64,
+}
+
+/// Somebody else in the voice channel this person is in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VoicePerson {
+    pub id: String,
+    pub name: String,
+    /// Behind their initials.
+    pub color: Option<u32>,
+    pub muted: bool,
+    pub deafened: bool,
+    pub speaking: bool,
+    /// Their screen, their camera.
+    pub shares: bool,
+    pub camera: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -661,7 +854,14 @@ pub enum ConnState {
     Offline,
 }
 
-/// The world, and the match in it, that a lost connection ended.
+/// A game that others are looked for, in one community.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SeekOf {
+    pub server_id: String,
+    pub game: &'static str,
+}
+
+/// The world, and the match in it, that a lost connection ended or that this person was asked to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct WorldReturn {
     channel_id: String,
@@ -688,6 +888,10 @@ impl Features {
 /// Network → UI.
 #[derive(Debug, Clone)]
 pub enum NetEvent {
+    /// How long the server took to answer.
+    Reached(std::time::Duration),
+    /// What was measured of the sound and the pictures of the voice channel.
+    Media(MediaLook),
     /// Sent by the server after each connection.
     Features(Features),
     /// News from the 3D world of `channel_id`.
@@ -695,6 +899,8 @@ pub enum NetEvent {
         channel_id: String,
         event: WorldEvent,
     },
+    /// News for somebody who looks for others to play with.
+    Seek(crate::social::SeekEvent),
     /// Controller Pass as it is now in this voice attempt; `None` after the room was left.
     Control {
         attempt: Option<u64>,
@@ -702,14 +908,23 @@ pub enum NetEvent {
     },
     /// No usable credentials: show the sign-in form.
     SignInNeeded,
+    /// Whether the server answers, on the sign-in form.
+    ServerThere(bool),
     /// The password was accepted and the account needs its second factor.
     TwoFactorNeeded,
     /// The code was not accepted; the same challenge takes another code.
-    TwoFactorRejected(String),
+    TwoFactorRejected(Said),
+    Pairing(Pairing),
+    /// The session is over; `error` says why, if this person did not end it.
+    SignedOut {
+        error: Option<Said>,
+    },
     LoggedIn {
         user: User,
     },
-    LoginFailed(String),
+    LoginFailed(Said),
+    /// How long the server refuses to look at another try. The reason comes on its own.
+    SignInHeld(SignInWait),
     Connection(ConnState),
     Servers {
         query: u64,
@@ -718,7 +933,7 @@ pub enum NetEvent {
     Channels {
         query: u64,
         server_id: String,
-        result: Result<Vec<Channel>, String>,
+        result: Result<ChannelList, String>,
     },
     AccessChanged(AccessChange),
     History {
@@ -748,6 +963,12 @@ pub enum NetEvent {
         attempt: u64,
         channel_id: String,
     },
+    /// A moderator muted somebody in a call for everyone, or lifted it.
+    VoiceServerMuted {
+        channel_id: String,
+        user_id: String,
+        muted: bool,
+    },
     VoiceActivity {
         attempt: u64,
         query: u64,
@@ -756,6 +977,11 @@ pub enum NetEvent {
     },
     AudioDevices(AudioDevices),
     AudioLevels(AudioLevels),
+    /// Who else is in the voice channel, and who of them speaks.
+    VoicePeople {
+        attempt: u64,
+        people: Vec<VoicePerson>,
+    },
     CaptureTargets(CaptureChoices),
     CaptureStatus {
         attempt: u64,
@@ -798,6 +1024,14 @@ pub enum NetEvent {
     Notifications(notifications::Event),
     /// Moderation events (workstream G7).
     Moderation(moderation::Event),
+    /// Friends, pinned and saved messages.
+    Social(social::Event),
+    Call(calls::Event),
+    Note(notes::Event),
+    Stage(stage::Event),
+    Sealed(sealed::Event),
+    /// Somebody mentioned this person or answered them in a channel.
+    Attention(crate::alerts::Attention),
     InviteResult {
         generation: u64,
         result: Result<String, String>,
@@ -809,7 +1043,7 @@ pub enum NetEvent {
     DeepLinkChannels {
         generation: u64,
         server_id: String,
-        result: Result<Vec<Channel>, String>,
+        result: Result<ChannelList, String>,
     },
     Error(String),
 }
@@ -841,6 +1075,8 @@ pub struct ChannelLog {
     pub meta: HashMap<String, RowMeta>,
     /// Image attachments seen for the first time (drained into fetch commands).
     pub(crate) new_images: Vec<String>,
+    /// Voice messages that do not say how long they are.
+    pub(crate) new_voices: Vec<String>,
 }
 
 impl ChannelLog {
@@ -848,22 +1084,38 @@ impl ChannelLog {
     /// ack id) replaces the pending row, whatever order the ack and the broadcast arrive in.
     pub fn upsert_message(&mut self, m: &Message) {
         if let Some(n) = m.client_nonce.as_deref()
-            && let Some(i) = self.rows.iter().position(|r| {
-                matches!(&r.delivery, Delivery::Sending { ack_id } | Delivery::Failed { ack_id, .. } if ack_id == n)
-            })
+            && let Some(echo) = timeline::take_echo(&mut self.rows, n)
         {
-            self.rows.remove(i);
+            self.meta.remove(&echo.id);
         }
         if let Some(a) = m.attachment.as_ref().filter(|a| a.is_image()) {
             self.new_images.push(a.url.clone());
         }
-        self.meta.insert(m.id.clone(), RowMeta::of(m));
+        if let Some(sticker) = &m.sticker {
+            self.new_images.push(sticker.url.clone());
+        }
+        if m.kind == "voice_message" && m.voice.is_none() {
+            self.new_voices.push(m.id.clone());
+        }
+        let meta = RowMeta::of(m);
+        self.new_images.extend(meta.face.picture.clone());
+        self.meta.insert(m.id.clone(), meta);
         self.upsert(row_from(m));
+    }
+
+    /// What answers a message shows how it began: as it reads now, and nothing of it once it is gone.
+    pub(crate) fn requote(&mut self, id: &str, words: Option<&str>) {
+        let quotes = self.meta.values_mut().filter_map(|m| m.quote.as_mut());
+        for quote in quotes.filter(|q| q.id == id && !q.gone) {
+            quote.gone = words.is_none();
+            quote.words = messaging::Quote::beginning(words.unwrap_or_default());
+        }
     }
 
     /// Drop a message (deleted on the server). Returns whether it was here.
     pub fn remove_message(&mut self, id: &str) -> bool {
         self.meta.remove(id);
+        self.requote(id, None);
         let before = self.rows.len();
         self.rows.retain(|r| r.id != id);
         self.rows.len() != before
@@ -883,46 +1135,39 @@ impl ChannelLog {
 
     /// The oldest delivered row, as the composite history cursor of DM/group/thread pages.
     pub fn oldest_cursor(&self) -> Option<bridge_net::BeforeCursor> {
-        self.rows
-            .iter()
-            .find(|r| matches!(r.delivery, Delivery::Sent))
-            .map(|r| bridge_net::BeforeCursor {
-                created_at: r.created_at,
-                id: r.id.clone(),
-            })
+        timeline::oldest(&self.rows).map(|r| bridge_net::BeforeCursor {
+            created_at: r.created_at,
+            id: r.id.clone(),
+        })
     }
 
-    fn index_of(&self, id: &str) -> Option<usize> {
+    pub(crate) fn index_of(&self, id: &str) -> Option<usize> {
         self.rows.iter().position(|r| r.id == id)
     }
 
-    /// Sent rows are kept in chronological order and always above local pending/failed rows,
-    /// which stay at the bottom in submit order until acknowledged. Same id → replace.
     fn upsert(&mut self, row: Row) {
-        if let Some(i) = self.index_of(&row.id) {
-            // Same message again (history refetch, own broadcast after the ack). Its authoritative
-            // server timestamp may differ from the local submit time the acked echo carried, so a
-            // replaced row is re-placed, not overwritten in position (RED: [m1, m3, m2]).
-            let old = self.rows.remove(i);
-            if old.created_at == row.created_at && old.delivery == row.delivery {
-                self.rows.insert(i, row);
-                return;
-            }
-        }
-        if !matches!(row.delivery, Delivery::Sent) {
-            self.rows.push(row);
-            return;
-        }
-        let pending = self.first_pending();
-        let at = self.rows[..pending].partition_point(|r| r.created_at <= row.created_at);
-        self.rows.insert(at, row);
+        timeline::put(&mut self.rows, row);
+    }
+}
+
+impl timeline::Entry for Row {
+    fn id(&self) -> &str {
+        &self.id
     }
 
-    fn first_pending(&self) -> usize {
-        self.rows
-            .iter()
-            .position(|r| !matches!(r.delivery, Delivery::Sent))
-            .unwrap_or(self.rows.len())
+    fn created_at(&self) -> f64 {
+        self.created_at
+    }
+
+    fn sent(&self) -> bool {
+        matches!(self.delivery, Delivery::Sent)
+    }
+
+    fn nonce(&self) -> Option<&str> {
+        match &self.delivery {
+            Delivery::Sent => None,
+            Delivery::Sending { ack_id } | Delivery::Failed { ack_id, .. } => Some(ack_id),
+        }
     }
 }
 
@@ -964,6 +1209,32 @@ pub enum Panel {
     AutoMod,
     Community,
     Portability,
+    Friends,
+    Pins,
+    Saved,
+    /// Who plays along, and how the games ended.
+    Games,
+    /// Pages and tasks of the open channel.
+    Pages,
+    Polls,
+    Later,
+    Events,
+    Servers,
+    Groups,
+    Profile,
+    Appearance,
+    /// The control center.
+    Center,
+    Stickers,
+    Sounds,
+    Bots,
+    Marketplace,
+    Security,
+    /// What moderators decided about this account, and appeals.
+    Appeals,
+    Members,
+    /// How the open conversation is encrypted.
+    Sealed,
 }
 
 /// A destructive moderation request is bound to its originating identity and scope.
@@ -980,12 +1251,25 @@ pub struct PendingModeration {
 #[derive(Debug, Default)]
 pub struct AppState {
     pub(crate) hidden_in_tray: bool,
+    /// For the notices of the operating system.
+    pub alerts: crate::alerts::Alerts,
+    /// Sounds of messages, mentions, calls and the connection, and what a screen reader is told of them.
+    pub cues: crate::cues::Cues,
+    /// The voice attempt whose people are known, so that those already there make no sound.
+    pub(crate) cue_people_of: Option<u64>,
     pub(crate) refresh_history_on_restore: bool,
     pub me: Option<User>,
     pub sign_in: SignIn,
+    pub sign_in_wait: Option<SignInWait>,
+    /// Whether the server answers, as far as was looked before signing in.
+    pub server_here: Option<bool>,
+    /// Of the server: `https://…`.
+    pub address: String,
     pub conn: Option<ConnState>,
     pub servers: Vec<Server>,
+    /// In the order they are shown in.
     pub channels: BTreeMap<String, Vec<Channel>>,
+    pub categories: BTreeMap<String, Vec<Category>>,
     pub selected_server: Option<String>,
     pub selected_channel: Option<String>,
     pending_deep_link: Option<DeepLinkRequest>,
@@ -1002,7 +1286,23 @@ pub struct AppState {
     /// This person asked for that launch now.
     pub restart_wanted: bool,
     pub voice: Option<VoiceUi>,
+    pub stage: Option<stage::Stage>,
+    pub sealed: sealed::Sealed,
+    /// The same of the voice channel; `None` outside of one.
+    pub media_look: Option<MediaLook>,
+    /// How long the server took to answer the last [`Command::Reach`].
+    pub(crate) reach: Option<std::time::Duration>,
+    /// The call with another person, ringing or not.
+    pub call: Option<calls::Call>,
+    pub notes: notes::Notes,
+    pub call_seconds: u64,
     voice_attempt: u64,
+    /// The others in the voice channel. Empty while it is not connected.
+    pub voice_people: Vec<VoicePerson>,
+    /// Who a moderator muted for everyone in this call, as far as this client heard.
+    pub voice_server_muted: std::collections::BTreeSet<String>,
+    /// The attempt that was connected once: joining again in it is coming back.
+    voice_heard: Option<u64>,
     local_talk_held: bool,
     global_talk_held: bool,
     activity_query: u64,
@@ -1028,6 +1328,14 @@ pub struct AppState {
     /// A refusal that arrived before any Chess panel existed.
     pub chess_notice: Option<String>,
     pub voice_prefs: VoicePrefs,
+    pub sound_loudness: social::Loudness,
+    pub(crate) sound: crate::sound_prefs::SoundPrefs,
+    pub(crate) parts: crate::parts::Parts,
+    /// Where the choice of colours is kept.
+    pub looks: crate::appearance::Looks,
+    pub studio: crate::appearance::Studio,
+    /// Pictures that no message brought: stickers, servers, this person.
+    pub(crate) pictures: Vec<String>,
     pub audio_devices: AudioDevices,
     pub audio_levels: AudioLevels,
     pub capture_targets: CaptureChoices,
@@ -1046,24 +1354,40 @@ pub struct AppState {
     world_return: Option<WorldReturn>,
     /// This person's own avatar.
     pub world_look: Appearance,
+    /// People in the world are heard from where they stand, and less from afar.
+    pub world_near: bool,
+    /// Which key and which button of a gamepad does what there.
+    pub world_controls: crate::world::controls::Controls,
     /// People this person does not want to see in any world.
     pub world_hidden: BTreeSet<String>,
     /// The host's choices for the request on screen.
     pub control_choice: ControlChoice,
     pub capture_error: Option<String>,
+    /// What this person ended; anything else that ends is told.
+    capture_ending: Vec<VideoKind>,
+    /// How this person shares, kept on this computer.
+    pub share_how: crate::media::How,
     /// Direct/group conversations, threads, attachments and edits (workstream G2).
     pub inbox: Inbox,
     /// Native message search results (workstream G7).
     pub search: Option<search::Search>,
+    /// The message that is looked for, and the one that was found and stands out.
+    pub(crate) seeking: Option<search::Seek>,
+    pub shown: Option<String>,
+    /// The whole server is searched, not only the open channel.
+    pub search_widely: bool,
     /// Attention inbox and notification preferences (workstream G7).
     pub notifications: Option<notifications::Notifications>,
     /// Moderation state: reports, audit log, bans (workstream G7).
     pub moderation: Option<moderation::Moderation>,
+    /// Friends, pinned and saved messages.
+    pub social: social::Social,
     /// In-flight/failed file uploads by ack_id, so a failed row's retry resumes the same
     /// chunk session instead of re-sending the "📎 name" row as text. Cleared on SendAcked.
     pub pending_uploads: HashMap<String, PendingUpload>,
     /// Active GPUI panel (workstream G7).
     pub active_panel: Option<Panel>,
+    pub layout: crate::layout::Layout,
     /// Pending destructive action requiring confirmation (workstream G7).
     pub confirm_action: Option<PendingModeration>,
     next_local: u64,
@@ -1107,6 +1431,38 @@ fn row_from(m: &Message) -> Row {
 }
 
 impl AppState {
+    /// Everything but what belongs to this computer and not to the person.
+    pub(crate) fn forget_account(&mut self) {
+        let old = std::mem::take(self);
+        self.hidden_in_tray = old.hidden_in_tray;
+        self.alerts = old.alerts.of_another_account();
+        self.cues = old.cues.of_another_account();
+        self.update_ready = old.update_ready;
+        self.restart_wanted = old.restart_wanted;
+        self.voice_prefs = old.voice_prefs;
+        self.sound_loudness = old.sound_loudness;
+        self.sound = old.sound;
+        self.parts = old.parts;
+        self.audio_devices = old.audio_devices;
+        self.world_look = old.world_look;
+        self.world_near = old.world_near;
+        self.world_controls = old.world_controls;
+        // Nothing the last session still answers may be taken for an answer to the next.
+        self.voice_attempt = old.voice_attempt;
+        self.next_local = old.next_local;
+        self.social = old.social;
+        self.social.reset();
+    }
+
+    /// Let go of the messages of channels that are not shown; opening one loads them again. A
+    /// message that is not sent yet keeps its channel.
+    pub(crate) fn forget_quiet_channels(&mut self) {
+        let shown = self.selected_channel.as_deref();
+        let sent = |log: &ChannelLog| log.rows.iter().all(|r| r.delivery == Delivery::Sent);
+        self.logs
+            .retain(|id, log| Some(id.as_str()) == shown || !sent(log) || log.loading_older);
+    }
+
     pub fn channel(&self, id: &str) -> Option<&Channel> {
         self.servers
             .iter()
@@ -1124,7 +1480,7 @@ impl AppState {
     pub fn voice_channels(&self, server_id: &str) -> Vec<&Channel> {
         self.allowed_channels(server_id)
             .iter()
-            .filter(|c| c.kind == "voice")
+            .filter(|c| matches!(c.kind.as_str(), "voice" | "stage"))
             .collect()
     }
 
@@ -1141,8 +1497,30 @@ impl AppState {
         if !self.voice_channels(&sid).iter().any(|c| c.id == channel_id) {
             return vec![];
         }
+        // One conversation at a time; a slip of the hand should not end a call.
+        if self.call.is_some() {
+            self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::CallBusy).into());
+            return vec![];
+        }
+        if let Some(commands) = self.enter_stage(channel_id) {
+            return commands;
+        }
+        let mut commands = Vec::from_iter(self.leave_stage());
+        commands.extend(self.start_voice(channel_id, false));
+        commands
+    }
+
+    /// Connect to the room of a channel; who only listens opens no microphone.
+    pub(crate) fn start_voice(&mut self, channel_id: &str, listen: bool) -> Vec<Command> {
+        let mut servers = self.channels.iter();
+        let server = servers.find(|(_, channels)| channels.iter().any(|c| c.id == channel_id));
+        let Some(server_id) = server.map(|(id, _)| id.clone()) else {
+            return vec![];
+        };
         self.voice_attempt += 1;
         self.world_return = None;
+        self.voice_people.clear();
+        self.voice_server_muted.clear();
         self.clear_talk_keys();
         self.clear_voice_activity();
         self.capture_status = CaptureStatus::default();
@@ -1153,29 +1531,67 @@ impl AppState {
             sent_frames: 0,
             peers: 0,
             received_rtp: 0,
+            lost_rtp: 0,
         });
+        let bitrate = self.channel(channel_id).and_then(Channel::bitrate);
         vec![Command::JoinVoice {
             attempt: self.voice_attempt,
-            server_id: sid,
+            server_id,
             channel_id: channel_id.to_string(),
+            bitrate,
+            listen,
         }]
     }
 
+    /// The others in the voice channel `id`, as far as this person can know: only while they are in it.
+    pub fn people_in(&self, id: &str) -> &[VoicePerson] {
+        if self.voice_here(id) {
+            &self.voice_people
+        } else {
+            &[]
+        }
+    }
+
+    pub fn voice_here(&self, id: &str) -> bool {
+        self.voice_connected() && (self.voice.as_ref()).is_some_and(|v| v.channel_id == id)
+    }
+
+    /// Whether what this person says goes out and can be heard.
+    pub fn speaks(&self) -> bool {
+        const LEAST: u8 = 4;
+        self.voice_connected() && self.audio_levels.transmitting && self.audio_levels.mic >= LEAST
+    }
+
+    /// The voice channel was heard, and is being joined again after the connection was lost.
+    pub fn voice_returns(&self) -> bool {
+        self.voice_heard == Some(self.voice_attempt)
+            && (self.voice.as_ref()).is_some_and(|v| v.phase == VoicePhase::Joining)
+    }
+
     pub fn leave_voice(&mut self) -> Vec<Command> {
+        let mut commands = self.end_voice();
+        commands.extend(self.leave_stage());
+        commands
+    }
+
+    pub(crate) fn end_voice(&mut self) -> Vec<Command> {
         if self.voice.take().is_some() {
+            self.cue_own_voice(false);
             self.world_return = None;
             self.clear_talk_keys();
             self.clear_voice_activity();
             self.audio_levels = AudioLevels::default();
             self.capture_status = CaptureStatus::default();
             self.capture_error = None;
-            vec![Command::LeaveVoice]
+            let mut commands = vec![Command::LeaveVoice];
+            commands.extend(self.hush());
+            commands
         } else {
             vec![]
         }
     }
 
-    fn prefs_changed(&self) -> Vec<Command> {
+    pub(crate) fn prefs_changed(&self) -> Vec<Command> {
         vec![Command::VoicePrefs(self.voice_prefs.clone())]
     }
 
@@ -1185,7 +1601,15 @@ impl AppState {
             .is_some_and(|voice| voice.phase == VoicePhase::Connected)
     }
 
+    /// In the room of a voice channel, where activities and the world are. A stage has none.
+    pub(crate) fn in_voice_room(&self) -> bool {
+        self.voice_connected() && self.stage.is_none()
+    }
+
     fn load_voice_activity(&mut self) -> Vec<Command> {
+        if self.stage.is_some() {
+            return vec![];
+        }
         let Some(voice) = self
             .voice
             .as_ref()
@@ -1228,7 +1652,9 @@ impl AppState {
 
     /// Entering the 3D world makes sense: the server has it, and this person is in a voice room.
     pub fn world_offered(&self) -> bool {
-        self.features.social_world && self.voice_connected()
+        self.features.social_world
+            && self.part_on(crate::ui::modules::Module::World)
+            && self.in_voice_room()
     }
 
     pub fn world_shown(&self) -> bool {
@@ -1266,6 +1692,22 @@ impl AppState {
         }
     }
 
+    /// Into the world of the voice room `channel_id`, once this person is in it, and to `game`.
+    pub(crate) fn go_to_game(&mut self, channel_id: String, game: &'static str) -> Vec<Command> {
+        if self
+            .world
+            .as_ref()
+            .is_some_and(|w| w.channel_id == channel_id)
+        {
+            return self.world_command(WorldCommand::Portal(game));
+        }
+        self.world_return = Some(WorldReturn {
+            channel_id,
+            game: Some(game),
+        });
+        self.return_to_world()
+    }
+
     pub fn leave_world(&mut self) -> Vec<Command> {
         self.world_return = None;
         self.close_world(None);
@@ -1283,12 +1725,13 @@ impl AppState {
                 revision,
                 can_remove,
                 avatars,
+                room,
             } => {
                 // An answer that comes after this person changed their mind.
                 if !self.world_joining {
                     return vec![];
                 }
-                let world = WorldUi::new(channel_id, you, revision, can_remove, avatars);
+                let world = WorldUi::new(channel_id, you, revision, can_remove, avatars, room);
                 let notice = world.is_none().then_some(WorldNotice::Failed);
                 self.close_world(notice);
                 self.world = world;
@@ -1321,10 +1764,19 @@ impl AppState {
                 if matches!(event, WorldEvent::Game(_)) {
                     self.world_return = None;
                 }
-                if let Some(world) = &mut self.world
-                    && let Outcome::Out(notice) = world.apply(event)
-                {
+                let over = |world: &WorldUi| {
+                    let game = world.game.as_ref();
+                    game.is_some_and(|g| g.state.phase == Phase::Finished)
+                };
+                let Some(world) = &mut self.world else {
+                    return vec![];
+                };
+                let before = over(world);
+                if let Outcome::Out(notice) = world.apply(event) {
                     self.close_world(notice);
+                } else if world.results.is_some() && !before && over(world) {
+                    // What is being looked at has just changed.
+                    return self.ask_game_results();
                 }
             }
         }
@@ -1636,7 +2088,8 @@ impl AppState {
             participants: Vec::new(),
             host_user_id: Some(host_user_id),
             notice: None,
-            video_draft: String::new(),
+            names: Default::default(),
+            queue: Vec::new(),
         });
         self.watch_join_pending = true;
         vec![
@@ -1973,6 +2426,93 @@ impl AppState {
         };
         vec![Command::WatchSyncRequest {
             channel_id: panel.channel_id.clone(),
+        }]
+    }
+
+    /// Anyone watching may add a video (11-character id) to the queue; the server keeps the limits.
+    pub fn watch_queue_add(&mut self, video_id: &str) -> Vec<Command> {
+        let valid = video_id.len() == 11
+            && video_id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+        let Some(panel) = self
+            .watch
+            .as_ref()
+            .filter(|p| valid && !p.session_id.is_empty())
+        else {
+            return vec![];
+        };
+        vec![Command::WatchQueueAdd {
+            channel_id: panel.channel_id.clone(),
+            video_id: video_id.to_string(),
+        }]
+    }
+
+    /// The host removes any item; anyone else only what they added.
+    pub fn watch_queue_remove(&mut self, item_id: &str) -> Vec<Command> {
+        let Some(me) = self.my_id() else {
+            return vec![];
+        };
+        let Some(panel) = self.watch.as_ref() else {
+            return vec![];
+        };
+        let Some(item) = panel.queue.iter().find(|q| q.id == item_id) else {
+            return vec![];
+        };
+        if !panel.is_host(&me) && item.added_by != me {
+            return vec![];
+        }
+        vec![Command::WatchQueueRemove {
+            channel_id: panel.channel_id.clone(),
+            item_id: item_id.to_string(),
+        }]
+    }
+
+    /// Host only: move an item one place earlier.
+    pub fn watch_queue_up(&mut self, item_id: &str) -> Vec<Command> {
+        let Some(channel_id) = self.watch_host_command(None) else {
+            return vec![];
+        };
+        let at = self
+            .watch
+            .as_ref()
+            .and_then(|p| p.queue.iter().position(|q| q.id == item_id));
+        match at {
+            Some(at) if at > 0 => vec![Command::WatchQueueMove {
+                channel_id,
+                item_id: item_id.to_string(),
+                to_index: at - 1,
+            }],
+            _ => vec![],
+        }
+    }
+
+    /// Host only: load the first video of the queue.
+    pub fn watch_next(&mut self) -> Vec<Command> {
+        let Some(channel_id) = self.watch_host_command(None) else {
+            return vec![];
+        };
+        if self.watch.as_ref().is_none_or(|p| p.queue.is_empty()) {
+            return vec![];
+        }
+        vec![Command::WatchNext { channel_id }]
+    }
+
+    /// Host only: hand control to someone else watching.
+    pub fn watch_handover(&mut self, to_user_id: &str) -> Vec<Command> {
+        let Some(channel_id) = self.watch_host_command(None) else {
+            return vec![];
+        };
+        let watching = self
+            .watch
+            .as_ref()
+            .is_some_and(|p| p.participants.iter().any(|id| id == to_user_id));
+        if !watching || self.my_id().as_deref() == Some(to_user_id) {
+            return vec![];
+        }
+        vec![Command::WatchHandover {
+            channel_id,
+            to_user_id: to_user_id.to_string(),
         }]
     }
 
@@ -2406,7 +2946,9 @@ impl AppState {
                 updated_at,
                 revision,
                 participants,
+                names,
                 host_user_id,
+                queue,
             } => {
                 let bound = self.watch.as_ref().is_some_and(|panel| {
                     panel.channel_id == channel_id && panel.session_id == session_id
@@ -2435,9 +2977,10 @@ impl AppState {
                         updated_at: 0,
                         revision: 0,
                         participants: Vec::new(),
+                        names: Default::default(),
                         host_user_id: None,
                         notice: None,
-                        video_draft: String::new(),
+                        queue: Vec::new(),
                     });
                 }
                 if let Some(panel) = self.watch.as_mut() {
@@ -2447,6 +2990,8 @@ impl AppState {
                     panel.updated_at = updated_at;
                     panel.revision = revision;
                     panel.participants = participants;
+                    panel.names = names.into_iter().collect();
+                    panel.queue = queue;
                     if host_user_id.is_some() {
                         panel.host_user_id = host_user_id;
                     }
@@ -2455,7 +3000,11 @@ impl AppState {
                 self.watch_join_pending = false;
                 vec![]
             }
-            WatchEvent::Load { video_id, revision } => {
+            WatchEvent::Load {
+                video_id,
+                revision,
+                queue,
+            } => {
                 if let Some(panel) = self
                     .watch
                     .as_mut()
@@ -2467,6 +3016,22 @@ impl AppState {
                     panel.playing = false;
                     panel.position_ms = 0;
                     panel.revision = revision;
+                    if let Some(queue) = queue {
+                        panel.queue = queue;
+                    }
+                }
+                vec![]
+            }
+            WatchEvent::Queue { queue, revision } => {
+                if let Some(panel) = self
+                    .watch
+                    .as_mut()
+                    .filter(|panel| panel.channel_id == channel_id)
+                    && revision > panel.revision
+                {
+                    panel.queue = queue;
+                    panel.revision = revision;
+                    panel.notice = None;
                 }
                 vec![]
             }
@@ -2511,14 +3076,21 @@ impl AppState {
                 }
                 vec![]
             }
-            WatchEvent::ParticipantJoined { user_id } => {
+            WatchEvent::ParticipantJoined {
+                user_id,
+                display_name,
+            } => {
                 if let Some(panel) = self
                     .watch
                     .as_mut()
                     .filter(|panel| panel.channel_id == channel_id)
-                    && !panel.participants.contains(&user_id)
                 {
-                    panel.participants.push(user_id);
+                    if let Some(name) = display_name {
+                        panel.names.insert(user_id.clone(), name);
+                    }
+                    if !panel.participants.contains(&user_id) {
+                        panel.participants.push(user_id);
+                    }
                 }
                 vec![]
             }
@@ -2672,7 +3244,8 @@ impl AppState {
                                 participants: Vec::new(),
                                 host_user_id: Some(host_user_id.clone()),
                                 notice: None,
-                                video_draft: String::new(),
+                                names: Default::default(),
+                                queue: Vec::new(),
                             });
                             self.watch_join_pending = true;
                             return vec![
@@ -2854,32 +3427,72 @@ impl AppState {
         chess.notice = None;
     }
 
-    pub fn start_capture(&mut self, target: CaptureTarget) -> Vec<Command> {
-        if !self.voice_connected()
-            || self.capture_status.active(target.kind())
-            || !self
-                .capture_targets
-                .choices
-                .iter()
-                .any(|choice| choice.target == target)
-        {
-            return vec![];
+    /// Shares this. What was shared of the same kind before ends when this one is there.
+    pub fn start_capture(&mut self, share: impl Into<Share>) -> Vec<Command> {
+        let mut share = share.into();
+        if self.call.is_some() {
+            return self.show_in_call(Some(share));
         }
+        let mut choices = self.capture_targets.choices.iter();
+        let choice = choices.find(|choice| choice.target == share.target);
+        let Some(choice) = choice.filter(|_| self.voice_connected()) else {
+            return vec![];
+        };
+        share.name.clone_from(&choice.name);
+        share.most_kbps = self.most_kbps(share.target.kind());
         self.capture_error = None;
         vec![Command::Capture {
             attempt: self.voice_attempt,
-            action: CaptureAction::Start(target),
+            action: CaptureAction::Start(share),
         }]
     }
 
     pub fn stop_capture(&mut self, kind: VideoKind) -> Vec<Command> {
+        if self.call.is_some() {
+            return self.show_in_call(None);
+        }
         if !self.voice_connected() || !self.capture_status.active(kind) {
             return vec![];
         }
         self.capture_error = None;
+        self.capture_ending.push(kind);
         vec![Command::Capture {
             attempt: self.voice_attempt,
             action: CaptureAction::Stop(kind),
+        }]
+    }
+
+    /// What the server plans for this, in kilobits a second, where it says so.
+    pub(crate) fn most_kbps(&self, kind: VideoKind) -> Option<u32> {
+        let (camera, screen) = self.capture_status.most_kbps?;
+        Some(match kind {
+            VideoKind::Camera => camera,
+            VideoKind::Screen => screen,
+        })
+    }
+
+    /// Nothing is captured until it goes on, and the others see that it rests.
+    pub fn pause_capture(&mut self, kind: VideoKind) -> Vec<Command> {
+        let running = self.capture_status.running(kind);
+        if !self.voice_connected() || running.is_none_or(|r| r.paused) {
+            return vec![];
+        }
+        vec![Command::Capture {
+            attempt: self.voice_attempt,
+            action: CaptureAction::Pause(kind),
+        }]
+    }
+
+    pub fn resume_capture(&mut self, kind: VideoKind) -> Vec<Command> {
+        let running = self.capture_status.running(kind).filter(|r| r.paused);
+        let Some(share) = running.map(|r| r.share.clone()) else {
+            return vec![];
+        };
+        self.capture_error = None;
+        // Asked anew whether it is still there: the list may be old.
+        vec![Command::Capture {
+            attempt: self.voice_attempt,
+            action: CaptureAction::Start(share),
         }]
     }
 
@@ -2903,6 +3516,7 @@ impl AppState {
             return vec![];
         }
         *selected = id;
+        self.keep_devices();
         self.prefs_changed()
     }
 
@@ -2917,8 +3531,25 @@ impl AppState {
         self.prefs_changed()
     }
 
+    /// Hear somebody louder or quieter. The others hear them as before.
+    pub fn set_volume_of(&mut self, user: &str, percent: u8) -> Vec<Command> {
+        let volumes = &mut self.voice_prefs.volumes;
+        match percent.min(200) {
+            100 => volumes.remove(user),
+            percent => volumes.insert(user.to_string(), percent),
+        };
+        self.keep_sound();
+        self.prefs_changed()
+    }
+
+    /// How loud somebody is heard, in percent.
+    pub fn volume_of(&self, user: &str) -> u8 {
+        self.voice_prefs.volumes.get(user).copied().unwrap_or(100)
+    }
+
     pub fn toggle_push_to_talk(&mut self) -> Vec<Command> {
         self.voice_prefs.push_to_talk = !self.voice_prefs.push_to_talk;
+        self.keep_sound();
         let mut cmds = self.prefs_changed();
         cmds.extend(self.release_talk());
         cmds
@@ -2967,6 +3598,7 @@ impl AppState {
                 Some(ConnState::Connecting | ConnState::Reconnecting | ConnState::Offline)
             ))
         .then_some(self.voice_attempt)
+        .or_else(|| self.call_attempt())
     }
 
     fn clear_talk_keys(&mut self) {
@@ -2997,6 +3629,7 @@ impl AppState {
         }
         self.voice_prefs.input_device =
             Self::cycle(&self.voice_prefs.input_device, &self.audio_devices.inputs);
+        self.keep_devices();
         self.prefs_changed()
     }
 
@@ -3006,6 +3639,7 @@ impl AppState {
         }
         self.voice_prefs.output_device =
             Self::cycle(&self.voice_prefs.output_device, &self.audio_devices.outputs);
+        self.keep_devices();
         self.prefs_changed()
     }
 
@@ -3042,8 +3676,11 @@ impl AppState {
         let username = username.trim();
         if username.is_empty() || password.is_empty() {
             self.sign_in = SignIn::Credentials {
-                error: Some(crate::i18n::t(crate::i18n::Msg::SignInMissing).into()),
+                error: Some(crate::i18n::Msg::SignInMissing.into()),
             };
+            return None;
+        }
+        if self.sign_in_left(username).is_some() {
             return None;
         }
         self.sign_in = SignIn::Pending;
@@ -3061,8 +3698,11 @@ impl AppState {
         let code = code.trim();
         if code.is_empty() {
             self.sign_in = SignIn::TwoFactor {
-                error: Some(crate::i18n::t(crate::i18n::Msg::CodeMissing).into()),
+                error: Some(crate::i18n::Msg::CodeMissing.into()),
             };
+            return None;
+        }
+        if self.sign_in_left("").is_some() {
             return None;
         }
         self.sign_in = SignIn::Pending;
@@ -3071,9 +3711,47 @@ impl AppState {
         })
     }
 
-    /// Leave the code step for the password form.
+    /// Seconds until the form that shows may be sent again with `name`.
+    pub fn sign_in_left(&self, name: &str) -> Option<u64> {
+        let wait = self.sign_in_wait.as_ref()?;
+        let code = matches!(self.sign_in, SignIn::TwoFactor { .. });
+        (wait.code == code).then(|| wait.left(name, SystemTime::now()))?
+    }
+
+    /// The time is over: what said so goes with it. Whether it was.
+    pub fn end_sign_in_wait(&mut self) -> bool {
+        let over = |wait: &mut SignInWait| {
+            let name = wait.name.clone().unwrap_or_default();
+            wait.left(&name, SystemTime::now()).is_none()
+        };
+        let Some(ended) = self.sign_in_wait.take_if(over) else {
+            return false;
+        };
+        match &mut self.sign_in {
+            SignIn::Credentials { error } if !ended.code => *error = None,
+            SignIn::TwoFactor { error } if ended.code => *error = None,
+            _ => {}
+        }
+        true
+    }
+
+    /// Show a code for another device, or a new one when that is over.
+    pub fn pair_device(&mut self) -> Option<Command> {
+        let ready = match &self.sign_in {
+            SignIn::Credentials { .. } => true,
+            SignIn::Pairing(pairing) => pairing.error.is_some(),
+            _ => false,
+        };
+        if !ready {
+            return None;
+        }
+        self.sign_in = SignIn::Pairing(Pairing::default());
+        Some(Command::PairDevice)
+    }
+
+    /// Leave the code step, or the code for another device, for the password form.
     pub fn cancel_two_factor(&mut self) -> Option<Command> {
-        if !matches!(self.sign_in, SignIn::TwoFactor { .. }) {
+        if !matches!(self.sign_in, SignIn::TwoFactor { .. } | SignIn::Pairing(_)) {
             return None;
         }
         self.sign_in = SignIn::Credentials { error: None };
@@ -3087,22 +3765,83 @@ impl AppState {
             &ev,
             NetEvent::LoggedIn { .. }
                 | NetEvent::LoginFailed(_)
-                | NetEvent::AccessChanged(_)
                 | NetEvent::Connection(
                     ConnState::Connecting | ConnState::Reconnecting | ConnState::Offline
                 )
         ) {
             self.invalidate_moderation_scope();
+            self.social.interrupted();
+        }
+        // Answers on their way still count: only the connection can lose them.
+        if matches!(&ev, NetEvent::AccessChanged(change) if change.touches_permissions()) {
+            self.invalidate_moderation_scope();
+            self.social.ask_permissions_again();
+        }
+        if matches!(ev, NetEvent::LoggedIn { .. } | NetEvent::LoginFailed(_)) {
+            self.social.reset();
+            // Their sound went with the connection of the last session.
+            self.notes = notes::Notes::default();
         }
         let prev_conn = self.conn;
         let is_online = matches!(ev, NetEvent::Connection(ConnState::Online));
         let reconnected = is_online && prev_conn == Some(ConnState::Reconnecting);
         let from_offline = is_online && prev_conn == Some(ConnState::Offline);
         let mut cmds = match ev {
-            NetEvent::Messaging(ev) => self.apply_messaging(ev),
+            NetEvent::Messaging(ev) => {
+                self.alert_message(&ev);
+                let private = matches!(
+                    &ev,
+                    messaging::Event::Live(
+                        bridge_net::MessagingEvent::Dm(_) | bridge_net::MessagingEvent::Group(_)
+                    )
+                );
+                let mut cmds = self.apply_messaging(ev);
+                if private {
+                    cmds.extend(self.inbox_grew());
+                }
+                cmds
+            }
+            NetEvent::Attention(attention) => {
+                self.alert_attention(attention);
+                self.inbox_grew()
+            }
             NetEvent::Search(ev) => self.apply_search(ev),
             NetEvent::Notifications(ev) => self.apply_notifications(ev),
             NetEvent::Moderation(ev) => self.apply_moderation(ev),
+            NetEvent::Social(ev) => self.apply_social(ev),
+            NetEvent::Call(ev) => {
+                let cmds = self.apply_call(ev);
+                self.alert_call();
+                cmds
+            }
+            NetEvent::Note(ev) => {
+                let ready = match &ev {
+                    crate::notes::Event::Ready { to, file } => Some((to.clone(), file.clone())),
+                    _ => None,
+                };
+                self.apply_note(ev);
+                ready.map_or_else(Vec::new, |(to, file)| {
+                    self.attach_sealed(to, file, crate::ui::now_ms())
+                })
+            }
+            NetEvent::Stage(ev) => self.apply_stage(ev),
+            NetEvent::Reached(took) => {
+                self.reach = Some(took);
+                vec![]
+            }
+            NetEvent::Media(look) => {
+                self.media_look = Some(look);
+                vec![]
+            }
+            NetEvent::Sealed(ev) => self.apply_sealed(ev),
+            NetEvent::Connection(now) => {
+                if self.me.is_some() {
+                    self.cue_connection(now == ConnState::Online, std::time::Instant::now());
+                }
+                let mut cmds = self.apply_core(NetEvent::Connection(now));
+                cmds.extend(self.stage_connection(now));
+                cmds
+            }
             ev => self.apply_core(ev),
         };
         if self.selected_server != prev_server {
@@ -3139,16 +3878,14 @@ impl AppState {
             cmds.push(Command::CanvasJoin { channel_id });
         }
         cmds.extend(self.drain_image_fetches());
+        cmds.extend(self.tell_stage());
         cmds
     }
 
-    pub(crate) fn refresh_open_history(&self) -> Vec<Command> {
+    pub(crate) fn refresh_open_history(&mut self) -> Vec<Command> {
         let mut cmds = Vec::new();
         if let Some(key) = self.inbox.selected.clone() {
-            cmds.push(Command::Messaging(messaging::Cmd::LoadConv {
-                key,
-                before: None,
-            }));
+            cmds.extend(self.load_conversation(&key));
         } else if let Some(channel_id) = &self.selected_channel
             && self.channel_is_accessible(channel_id)
         {
@@ -3178,6 +3915,18 @@ impl AppState {
             NetEvent::Search(_) => vec![],
             NetEvent::Notifications(_) => vec![],
             NetEvent::Moderation(_) => vec![],
+            NetEvent::Social(_)
+            | NetEvent::Call(_)
+            | NetEvent::Note(_)
+            | NetEvent::Reached(_)
+            | NetEvent::Media(_)
+            | NetEvent::Stage(_)
+            | NetEvent::Sealed(_)
+            | NetEvent::Attention(_) => vec![],
+            NetEvent::SignInHeld(wait) => {
+                self.sign_in_wait = Some(wait);
+                vec![]
+            }
             NetEvent::SignInNeeded => {
                 // After a failure the form is there already, and says what went wrong.
                 if !matches!(self.sign_in, SignIn::Credentials { .. }) {
@@ -3185,8 +3934,25 @@ impl AppState {
                 }
                 vec![]
             }
+            NetEvent::ServerThere(there) => {
+                let back = there && self.server_here == Some(false);
+                self.server_here = Some(there);
+                // It said that nobody answered, which is over.
+                if back && let SignIn::Credentials { error } = &mut self.sign_in {
+                    let gone = Said::Msg(crate::i18n::Msg::ServerUnreachable);
+                    error.take_if(|error| *error == gone);
+                }
+                vec![]
+            }
             NetEvent::TwoFactorNeeded => {
                 self.sign_in = SignIn::TwoFactor { error: None };
+                vec![]
+            }
+            NetEvent::Pairing(pairing) => {
+                // Whoever went back meanwhile is not brought here again.
+                if matches!(self.sign_in, SignIn::Pairing(_)) {
+                    self.sign_in = SignIn::Pairing(pairing);
+                }
                 vec![]
             }
             NetEvent::TwoFactorRejected(e) => {
@@ -3195,19 +3961,27 @@ impl AppState {
             }
             NetEvent::LoggedIn { user } => {
                 self.sign_in = SignIn::SignedIn;
+                self.sign_in_wait = None;
+                self.server_here = None;
                 // Account/endpoint switch: drop any canvas state from the previous account.
                 self.draw = None;
                 self.clear_draw_activity_panel();
                 self.clear_watch_panel();
+                self.pictures.extend(user.avatar_url.clone());
                 self.me = Some(user);
                 vec![self.reload_servers()]
+            }
+            NetEvent::SignedOut { error } => {
+                self.forget_account();
+                self.sign_in = SignIn::Credentials { error };
+                vec![]
             }
             NetEvent::LoginFailed(e) => {
                 self.pending_deep_link = None;
                 self.sign_in = SignIn::Credentials {
                     error: Some(e.clone()),
                 };
-                self.last_error = Some(e);
+                self.last_error = Some(e.to_string());
                 vec![]
             }
             NetEvent::Error(e) => {
@@ -3230,7 +4004,12 @@ impl AppState {
                     if let (Some(world), Some(voice)) = (&self.world, &self.voice) {
                         self.world_return = Some(WorldReturn {
                             channel_id: voice.channel_id.clone(),
-                            game: world.game.as_ref().map(|game| game.state.info.id),
+                            // Only a seat waits. Who watched stands in the world again.
+                            game: world
+                                .game
+                                .as_ref()
+                                .filter(|game| !game.state.watching)
+                                .map(|game| game.state.info.id),
                         });
                     }
                     self.clear_talk_keys();
@@ -3242,9 +4021,11 @@ impl AppState {
                     && voice.phase == VoicePhase::Connected
                 {
                     voice.phase = VoicePhase::Joining;
+                    self.voice_people.clear();
                     voice.sent_frames = 0;
                     voice.peers = 0;
                     voice.received_rtp = 0;
+                    voice.lost_rtp = 0;
                 }
                 if c == ConnState::Online {
                     self.start_waiting_invite()
@@ -3301,8 +4082,12 @@ impl AppState {
                     if let Some(i) = log.rows.iter().position(|r| matches!(&r.delivery, Delivery::Sending { ack_id: a } if *a == ack_id)
                         || matches!(&r.delivery, Delivery::Failed { ack_id: a, .. } if *a == ack_id)) {
                         let mut row = log.rows.remove(i);
+                        let meta = log.meta.remove(&row.id);
                         if log.index_of(&message_id).is_some() {
                             break; // message:new arrived first; drop the local echo
+                        }
+                        if let Some(meta) = meta {
+                            log.meta.entry(message_id.clone()).or_insert(meta);
                         }
                         row.id = message_id;
                         row.delivery = Delivery::Sent;
@@ -3313,12 +4098,12 @@ impl AppState {
                 vec![]
             }
             NetEvent::AudioDevices(devices) => {
-                // A chosen device that disappeared falls back to the default.
+                // A chosen device that disappeared falls back to the default until it is there again.
                 let keep = |id: &Option<String>, list: &[DeviceChoice]| {
                     id.clone().filter(|id| list.iter().any(|d| &d.id == id))
                 };
-                let input = keep(&self.voice_prefs.input_device, &devices.inputs);
-                let output = keep(&self.voice_prefs.output_device, &devices.outputs);
+                let input = keep(&self.sound.input, &devices.inputs);
+                let output = keep(&self.sound.output, &devices.outputs);
                 self.audio_devices = devices;
                 if (input.clone(), output.clone())
                     != (
@@ -3348,9 +4133,14 @@ impl AppState {
             }
             NetEvent::Features(features) => {
                 self.features = features;
-                self.return_to_world()
+                let mut commands = self.return_to_world();
+                if !features.social_world {
+                    commands.extend(self.stop_seeking());
+                }
+                commands
             }
             NetEvent::World { channel_id, event } => self.apply_world(channel_id, event),
+            NetEvent::Seek(event) => self.apply_seek(event),
             NetEvent::Control { attempt, mut ui } => {
                 if !self.features.controller_pass {
                     ui.can_ask.clear();
@@ -3365,6 +4155,15 @@ impl AppState {
             }
             NetEvent::CaptureStatus { attempt, status } => {
                 if attempt == self.voice_attempt && self.voice_connected() {
+                    let ending = &mut self.capture_ending;
+                    let before = self.capture_status.running.iter();
+                    let mut gone = before.filter(|r| !status.active(r.share.target.kind()));
+                    let by_itself = gone.find(|r| !ending.contains(&r.share.target.kind()));
+                    if let Some(gone) = by_itself {
+                        let name = &gone.share.name;
+                        self.capture_error = Some(i18n::tf(Msg::ShareEnded, &[("name", name)]));
+                    }
+                    ending.retain(|kind| status.active(*kind));
                     self.capture_status = status;
                 }
                 vec![]
@@ -3372,6 +4171,13 @@ impl AppState {
             NetEvent::CaptureError { attempt, error } => {
                 if attempt == self.voice_attempt && self.voice_connected() {
                     self.capture_error = Some(error);
+                }
+                vec![]
+            }
+            NetEvent::VoicePeople { attempt, people } => {
+                if attempt == self.voice_attempt && self.voice_connected() {
+                    self.cue_voice_people(attempt, &people);
+                    self.voice_people = people;
                 }
                 vec![]
             }
@@ -3391,18 +4197,48 @@ impl AppState {
                 {
                     let connected =
                         status.phase == VoicePhase::Connected && !self.voice_connected();
+                    if connected {
+                        self.cue_own_voice(true);
+                    }
                     if status.phase != VoicePhase::Connected {
+                        self.voice_people.clear();
                         self.clear_talk_keys();
                         self.clear_voice_activity();
                         self.capture_status = CaptureStatus::default();
+                        self.capture_ending.clear();
                         self.capture_error = None;
                     }
                     self.voice = Some(status);
                     if connected {
+                        self.voice_heard = Some(attempt);
                         let mut commands = self.load_voice_activity();
                         commands.extend(self.return_to_world());
                         return commands;
                     }
+                }
+                vec![]
+            }
+            NetEvent::VoiceServerMuted {
+                channel_id,
+                user_id,
+                muted,
+            } => {
+                if self.voice.as_ref().map(|v| v.channel_id.as_str()) != Some(channel_id.as_str()) {
+                    return vec![];
+                }
+                let me = self.me.as_ref().is_some_and(|me| me.id == user_id);
+                let changed = match muted {
+                    true => self.voice_server_muted.insert(user_id),
+                    false => self.voice_server_muted.remove(&user_id),
+                };
+                if me && changed {
+                    self.inbox.notice = Some(
+                        crate::i18n::t(match muted {
+                            true => crate::i18n::Msg::VoiceMutedByModerator,
+                            false => crate::i18n::Msg::VoiceUnmutedByModerator,
+                        })
+                        .to_string(),
+                    );
                 }
                 vec![]
             }
@@ -3585,6 +4421,12 @@ impl AppState {
         vec![Command::LoadDeepLinkServers { generation }]
     }
 
+    /// Open a server that was just created: it is in no list yet.
+    pub(crate) fn open_new_server(&mut self, id: String) -> Vec<Command> {
+        let generation = NEXT_DEEP_LINK_GENERATION.fetch_add(1, Ordering::Relaxed);
+        self.load_link_servers(generation, DeepLink::Server { id })
+    }
+
     fn select_default_server(&mut self) -> Vec<Command> {
         if self.selected_server.is_some() || self.pending_deep_link.is_some() {
             return vec![];
@@ -3729,7 +4571,7 @@ impl AppState {
         &mut self,
         generation: u64,
         server_id: &str,
-        result: Result<Vec<Channel>, String>,
+        result: Result<ChannelList, String>,
     ) -> Vec<Command> {
         let Some(DeepLinkRequest {
             generation: active,
@@ -3788,6 +4630,7 @@ impl AppState {
         }
         let mut cmds = vec![];
         if channel_changed {
+            self.shown = None;
             if let Some(old) = self.selected_channel.replace(channel_id.to_owned()) {
                 cmds.push(Command::LeaveChannel { channel_id: old });
             }
@@ -3917,13 +4760,30 @@ impl AppState {
         if content.is_empty() {
             return vec![];
         }
+        if self.forum_channel().is_some() {
+            self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::ForumChoosePost).into());
+            return vec![];
+        }
         let ack_id = bridge_net::random_id("gpui");
         let author = self
             .me
             .as_ref()
             .map(|u| u.display_name.clone())
             .unwrap_or_default();
-        self.logs.entry(cid.clone()).or_default().rows.push(Row {
+        let quote = self.answering().cloned();
+        if quote.is_some() {
+            self.inbox.answering = None;
+        }
+        let reply_to = quote.as_ref().map(|q| q.id.clone());
+        let log = self.logs.entry(cid.clone()).or_default();
+        if quote.is_some() {
+            let meta = RowMeta {
+                quote,
+                ..RowMeta::default()
+            };
+            log.meta.insert(format!("local:{ack_id}"), meta);
+        }
+        log.rows.push(Row {
             id: format!("local:{ack_id}"),
             author,
             content: content.to_string(),
@@ -3937,6 +4797,7 @@ impl AppState {
             channel_id: cid,
             content: content.to_string(),
             ack_id,
+            reply_to,
         }]
     }
 
@@ -4004,19 +4865,38 @@ impl AppState {
                     channel_id: cid.clone(),
                     content: r.content.clone(),
                     ack_id: ack_id.to_string(),
+                    reply_to: (log.meta.get(&r.id))
+                        .and_then(|m| m.quote.as_ref())
+                        .map(|q| q.id.clone()),
                 }];
             }
         }
         vec![]
     }
 
-    pub(crate) fn toggle_panel(&mut self, panel: Panel) {
+    pub fn toggle_panel(&mut self, panel: Panel) {
         self.confirm_destructive_cancel();
+        self.shown = None;
         if self.active_panel == Some(panel) {
             self.active_panel = None;
+        } else if !self.panel_on(panel) {
+            self.part_is_off(panel);
         } else {
             self.active_panel = Some(panel);
         }
+    }
+
+    /// Open this panel, or none.
+    pub fn show_panel(&mut self, panel: Panel) {
+        self.active_panel = (panel != Panel::None).then_some(panel);
+    }
+
+    /// Messages that have not got through yet, and are still tried.
+    pub(crate) fn waiting_to_send(&self) -> usize {
+        let logs = self.logs.values().chain(self.inbox.logs.values());
+        let rows = logs.flat_map(|log| &log.rows);
+        rows.filter(|r| matches!(r.delivery, Delivery::Sending { .. }))
+            .count()
     }
 
     pub(crate) fn is_panel_open(&self, panel: Panel) -> bool {
@@ -4106,6 +4986,14 @@ impl AppState {
                             .any(|r| r.id == target && r.server_id == server_id)
                     })
             }
+            "delete_reaction_role" => {
+                panel == Panel::Roles
+                    && self
+                        .social
+                        .reaction_roles
+                        .of(server_id)
+                        .any(|rule| rule.id == target)
+            }
             "resolve_report" | "dismiss_report" => {
                 panel == Panel::Moderation
                     && self.moderation.as_ref().is_some_and(|m| {
@@ -4153,6 +5041,7 @@ impl AppState {
             "remove_role" => self.remove_role(&server_id, &target, &details),
             "delete_role" => self.delete_role(&server_id, &target),
             "delete_automod" => self.delete_automod_rule(&server_id, &target),
+            "delete_reaction_role" => self.delete_reaction_role(&target),
             "resolve_report" => self.resolve_report(&server_id, &target, "resolved"),
             "dismiss_report" => self.resolve_report(&server_id, &target, "dismissed"),
             _ => vec![],

@@ -109,7 +109,7 @@ describe('NotificationRepository behavior and fail-safe branches',()=>{
 
     native.insert.mockClear();
     native.findOne.mockResolvedValueOnce({_id:'old'}); await Notifications.upsertNativeToken('u','ios','a');
-    expect(native.update).toHaveBeenCalledWith({_id:'old'},{$set:{platform:'ios',updatedAt:expect.any(Number)}});
+    expect(native.update).toHaveBeenCalledWith({_id:'old'},{$set:{platform:'ios',sessionId:null,updatedAt:expect.any(Number)}});
     expect(native.insert).not.toHaveBeenCalled();
 
     await Notifications.removeNativeToken('u','ios'); expect(native.remove).toHaveBeenCalledWith({userId:'u',platform:'ios'});

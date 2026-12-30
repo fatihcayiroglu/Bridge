@@ -140,43 +140,6 @@ describe('socket accounting answers three distinct questions', () => {
   });
 });
 
-describe('status writes are throttled but fail safe', () => {
-  it('writes the first time and suppresses an identical repeat', async () => {
-    const presence = await loadPresence();
-    await expect(presence.throttleStatusWrite('u1', 'online')).resolves.toBe(true);
-    await expect(presence.throttleStatusWrite('u1', 'online')).resolves.toBe(false);
-  });
-
-  it('writes again as soon as the status actually changes', async () => {
-    const presence = await loadPresence();
-    await presence.throttleStatusWrite('u1', 'online');
-    await expect(presence.throttleStatusWrite('u1', 'idle')).resolves.toBe(true);
-    await expect(presence.throttleStatusWrite('u1', 'idle')).resolves.toBe(false);
-  });
-
-  it('throttles each user separately', async () => {
-    const presence = await loadPresence();
-    await presence.throttleStatusWrite('u1', 'online');
-    // Baska kullanicinin ilk yazmasi u1 yuzunden BASTIRILMAZ.
-    await expect(presence.throttleStatusWrite('u2', 'online')).resolves.toBe(true);
-  });
-
-  it('falls back to writing when the cache read fails', async () => {
-    const presence = await loadPresence({
-      get: jest.fn(async () => { throw new Error('cache down'); }),
-    });
-    // Kaybolan bir durum guncellemesi, gereksiz bir yazmadan DAHA KOTUDUR.
-    await expect(presence.throttleStatusWrite('u1', 'online')).resolves.toBe(true);
-  });
-
-  it('still reports a write when persisting the throttle marker fails', async () => {
-    const presence = await loadPresence({
-      set: jest.fn(async () => { throw new Error('cache write down'); }),
-    });
-    await expect(presence.throttleStatusWrite('u1', 'online')).resolves.toBe(true);
-  });
-});
-
 describe('membership cache is an optimisation, never a gate', () => {
   it('fetches once and serves the cached value afterwards', async () => {
     const presence = await loadPresence();

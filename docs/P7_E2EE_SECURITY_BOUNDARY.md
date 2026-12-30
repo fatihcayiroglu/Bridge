@@ -1,5 +1,11 @@
 # P7 B4 — E2EE security boundary and acceptance gaps (2026-10-16)
 
+**Update 2026-12-24:** direct and group conversations, their files and voice messages can now be end-to-end encrypted
+on the native desktop client ([ADR-0016](ADR-0016-end-to-end-encryption-mls.md) has the design, the evidence and what is
+not protected). It is **not reviewed independently**, has not run on real key stores of Windows and macOS, and web and
+phone clients do not have it. B4 therefore stays **OPEN**, and Bridge as a whole makes no such promise. The audit below
+describes the older scaffolding, which is not used by it, as it was on 2026-10-16.
+
 **Status: NOT IMPLEMENTED as a user-facing end-to-end messaging guarantee.**
 This is a source-backed gap audit, not proof of cryptographic confidentiality or a closure certificate.
 

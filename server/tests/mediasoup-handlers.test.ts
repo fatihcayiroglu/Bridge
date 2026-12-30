@@ -291,6 +291,11 @@ describe('sfu:get-rtp-capabilities', () => {
     const ev = socket._getEmit('sfu:rtp-capabilities');
     expect(ev).toBeDefined();
     expect((ev!.data as RtpCapabilitiesPayload).rtpCapabilities).toBeDefined();
+    // What it says a client may send has to fit through the transport.
+    const { limits } = ev!.data as { limits: { video: number; screen: number } };
+    const { config } = require('../socket/handlers/mediasoup/config');
+    expect(limits.screen).toBeGreaterThan(0);
+    expect(config.webRtcTransport.maxIncomingBitrate).toBeGreaterThan((limits.video + limits.screen) * 1000);
   });
 
   it('oda başka node tarafından sahiplenilmişse capability isteğinde de redirect eder', async () => {
@@ -510,6 +515,7 @@ describe('sfu:join', () => {
     const io      = makeIo();
     registerSFUHandlers(socket1, io, makeUser({ _id: 'user-existing' }));
     await socket1._fire('sfu:join', { channelId: 'ch-peers', serverId: null, rtpCapabilities: DEFAULT_RTP_CAPS });
+    await socket1._fire('voice:state-update', { channelId: 'ch-peers', muted: true, deafened: false, screensharing: false, video: false });
 
     // Yeni peer katıl
     const socket2 = makeSocket('sock-new');
@@ -519,6 +525,8 @@ describe('sfu:join', () => {
     const joined = socket2._getEmit('sfu:joined');
     expect((joined!.data as JoinPayload).existingPeers).toHaveLength(1);
     expect((joined!.data as JoinPayload).existingPeers[0].userId).toBe('user-existing');
+    // Sonradan giren, kimin mikrofonunun kapalı olduğunu da bilir.
+    expect((joined!.data as JoinPayload).existingPeers[0]).toMatchObject({ muted: true, deafened: false });
   });
 });
 
@@ -778,6 +786,18 @@ describe('sfu:produce', () => {
     expect(ev).toBeDefined();
     expect((ev!.data as ProducerPayload).kind).toBe('audio');
     expect((ev!.data as ProducerPayload).producerId).toBeDefined();
+  });
+
+  it('directive 13: a moderator mute keeps the microphone off until it is lifted', async () => {
+    const { setServerMuted } = await import('../lib/voiceModeration');
+    await setServerMuted('ch-muted', 'user-1', true);
+    const { socket } = await setupWithTransport('sock-muted', 'ch-muted');
+    await socket._fire('sfu:produce', { channelId: 'ch-muted', kind: 'audio', rtpParameters: AUDIO_RTP });
+    expect(socket._getEmit('sfu:produced')).toBeUndefined();
+    expect(JSON.stringify(socket._getEmit('sfu:error')?.data)).toContain('SERVER_MUTED');
+    await setServerMuted('ch-muted', 'user-1', false);
+    await socket._fire('sfu:produce', { channelId: 'ch-muted', kind: 'audio', rtpParameters: AUDIO_RTP });
+    expect(socket._getEmit('sfu:produced')).toBeDefined();
   });
 
   it('sfu:new-producer broadcast edilir', async () => {
@@ -1119,6 +1139,43 @@ describe('sfu:resume-consumer', () => {
     await socket._fire('sfu:resume-consumer', { producerId });
     expect(consumer.resume).not.toHaveBeenCalled();
     expect(socket._getEmit('sfu:error')).toBeDefined();
+  });
+});
+
+describe('sfu:pause-consumer', () => {
+  const consuming = async (name: string, kind: string) => {
+    const socket = makeSocket(`sock-${name}`);
+    registerSFUHandlers(socket, makeIo(), makeUser());
+    const producerId = await seedRoomProducer(`ch-${name}`, name);
+    await socket._fire('sfu:join',             { channelId: `ch-${name}`, serverId: null, rtpCapabilities: DEFAULT_RTP_CAPS });
+    await socket._fire('sfu:create-transport', { channelId: `ch-${name}`, direction: 'recv' });
+    await socket._fire('sfu:consume',          { channelId: `ch-${name}`, producerId, rtpCapabilities: DEFAULT_RTP_CAPS });
+    const consumer = sfuPeers.get(`sock-${name}`)!.consumers.get(producerId)! as any;
+    consumer.kind = kind;
+    consumer.pause = jest.fn().mockResolvedValue(undefined);
+    return { socket, producerId, consumer };
+  };
+
+  it('pauses a picture nobody sees, and a resume brings it back', async () => {
+    const { socket, producerId, consumer } = await consuming('pause', 'video');
+    await socket._fire('sfu:pause-consumer', { producerId });
+    expect(consumer.pause).toHaveBeenCalledTimes(1);
+    await socket._fire('sfu:resume-consumer', { producerId });
+    expect(consumer.resume).toHaveBeenCalled();
+  });
+
+  it('never pauses sound', async () => {
+    const { socket, producerId, consumer } = await consuming('pause-audio', 'audio');
+    await socket._fire('sfu:pause-consumer', { producerId });
+    expect(consumer.pause).not.toHaveBeenCalled();
+  });
+
+  it('ignores what is not consumed and what is no request', async () => {
+    const { socket, consumer } = await consuming('pause-odd', 'video');
+    for (const payload of [{ producerId: 'other' }, { producerId: 7 }, {}, undefined, null]) {
+      await expect(socket._fire('sfu:pause-consumer', payload)).resolves.not.toThrow();
+    }
+    expect(consumer.pause).not.toHaveBeenCalled();
   });
 });
 

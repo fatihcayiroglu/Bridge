@@ -134,6 +134,15 @@ export function systemTheme(): ThemeId {
   }
 }
 
+/** Following the system is what happens while nothing is chosen; the boot script in index.html reads it the same way. */
+export function followsSystem(): boolean {
+  return readStoredTheme() === null;
+}
+
+export function forgetStoredTheme(): void {
+  try { storage()?.removeItem(THEME_STORAGE_KEY); storage()?.removeItem(LEGACY_STORAGE_KEY); } catch { /* kapalı */ }
+}
+
 /** Uygulanacak başlangıç teması: kayıtlı tercih → sistem → varsayılan. */
 export function resolveInitialTheme(): ThemeId {
   return readStoredTheme() ?? systemTheme();
@@ -154,12 +163,17 @@ export function applyTheme(theme: ThemeId): void {
   const root = document.documentElement;
   const body = document.body;
 
+  // All at once: buttons that fade while the page around them has changed already show colours of no theme, and for a moment
+  // text that cannot be read. The styles are worked out before the fades are let go again.
+  root.classList.add('theme-changing');
   root.setAttribute('data-theme', theme);
   root.style.colorScheme = theme === 'light' ? 'light' : 'dark';
   if (body) {
     body.setAttribute('data-theme', theme);
     body.classList.toggle('theme-light', theme === 'light');
+    void getComputedStyle(body).color;
   }
+  root.classList.remove('theme-changing');
 }
 
 /** Döngüdeki bir sonraki tema. */

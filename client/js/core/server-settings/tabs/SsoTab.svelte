@@ -93,21 +93,21 @@ SAML_ISSUER=https://bridge.example.com</pre>
 </div>
 
 <style>
-  .sso-loading { color: var(--text-muted); padding: 16px 0; font-size: 13px; }
+  .sso-loading { color: var(--text-muted); padding: 16px 0; font-size: var(--text-sm-p); }
   .sso-card {
     background: var(--bg-1);
     border-radius: 10px;
     padding: 14px;
     margin-bottom: 12px;
   }
-  .sso-section-title { font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+  .sso-section-title { font-size: var(--text-sm-p); font-weight: 700; margin-bottom: 8px; }
   .sso-status-row    { display: flex; gap: 16px; }
-  .sso-hint          { font-size: 12px; color: var(--text-muted); margin: 0 0 6px; }
+  .sso-hint          { font-size: var(--text-sm); color: var(--text-muted); margin: 0 0 6px; }
   .sso-pre {
     background: var(--bg-3);
     padding: 10px;
     border-radius: 8px;
-    font-size: 11px;
+    font-size: var(--text-xs);
     overflow-x: auto;
     margin: 0;
     white-space: pre;
@@ -116,14 +116,14 @@ SAML_ISSUER=https://bridge.example.com</pre>
     background: var(--bg-3);
     padding: 2px 6px;
     border-radius: 4px;
-    font-size: 11px;
+    font-size: var(--text-xs);
   }
-  .sso-link  { color: var(--brand, #2d9cdb); }
+  .sso-link  { color: var(--brand-ink); }
   .sso-info {
     background: var(--bg-3);
     border-radius: 8px;
     padding: 10px;
-    font-size: 12px;
+    font-size: var(--text-sm);
     color: var(--text-muted);
   }
 </style>

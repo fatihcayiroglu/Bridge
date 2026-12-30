@@ -21,6 +21,8 @@ export function openSocket(token: string): Promise<Socket> {
       transports:   ['websocket'],
       reconnection: false,
       timeout:      8_000,
+      // A lab on this very computer has a certificate of its own, as in the pages (ignoreHTTPSErrors).
+      ...(BASE_URL.startsWith('https://localhost') ? { rejectUnauthorized: false } : {}),
     });
     // `connect` YETMEZ: sunucu, soket→kullanici eslemesini (`socketUsers`)
     // bir DB okumasindan SONRA kurar (socket/index.ts) ve bitince

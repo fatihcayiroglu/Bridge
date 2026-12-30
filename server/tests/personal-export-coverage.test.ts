@@ -13,7 +13,7 @@ const routeSrc = fs.readFileSync(path.join(__dirname, '..', 'routes', 'account.t
 function exportSourceTables(): string[] {
   const start = routeSrc.indexOf('const EXPORT_SOURCES');
   const block = routeSrc.slice(start, routeSrc.indexOf('];', start));
-  return [...block.matchAll(/table: '([a-z_]+)'/g)].map(m => m[1]);
+  return [...block.matchAll(/table: '([a-z0-9_]+)'/g)].map(m => m[1]);
 }
 
 const personTables = [...new Set(LIFECYCLE.map(r => r.table))];

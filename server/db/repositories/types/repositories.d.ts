@@ -261,6 +261,8 @@ export declare class ThreadRepository {
   insertMessage(data: Partial<ThreadMessage>): Promise<ThreadMessage>;
   removeMessages(threadId: UUID): Promise<void>;
   listAllMessages(threadId: UUID): Promise<ThreadMessage[]>;
+  createForumAtomic(data: Partial<Thread>, firstPost: Partial<ThreadMessage> | null): Promise<Thread>;
+  appendReplyAtomic(data: Partial<ThreadMessage>): Promise<{ message: ThreadMessage; created: boolean }>;
   recordReply(threadId: UUID, parentMessageId: UUID | null): Promise<void>;
   deleteThread(id: UUID): Promise<void>;
 }
@@ -317,7 +319,7 @@ export declare class AutomodRepository {
 
 export declare class ReactionRoleRepository {
   findByServer(serverId: UUID): Promise<ReactionRole[]>;
-  findByMessageAndEmoji(messageId: UUID, emoji: string): Promise<ReactionRole | null>;
+  findByMessage(messageId: UUID): Promise<ReactionRole[]>;
   findDuplicate(serverId: UUID, messageId: UUID, emoji: string, roleId: UUID): Promise<ReactionRole | null>;
   insert(data: Partial<ReactionRole>): Promise<ReactionRole>;
   delete(id: UUID, serverId: UUID): Promise<void>;

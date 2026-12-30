@@ -87,7 +87,7 @@ class FakeSocket {
 beforeEach(() => {
   stopSoundboard(); closeSoundboardPanel();
   const resetSocket = new FakeSocket(); initSoundboardSocket(resetSocket)();
-  document.body.innerHTML = '<button id="return-focus">Open</button><div class="chat-area"></div>';
+  document.body.innerHTML = '<button id="return-focus">Open</button><div class="main-content"></div>';
   localStorage.clear();
   toast.mockReset(); apiFetch.mockReset(); socketEmit.mockReset();
   rtc.isInVoice.mockReset(); rtc.isInVoice.mockReturnValue(true); rtc.currentChannelId = 'voice-1';
@@ -294,7 +294,7 @@ describe('soundboard popup, paging and accessibility', () => {
 
       const volume = document.getElementById('soundboard-volume') as HTMLInputElement;
       volume.value = '25'; volume.dispatchEvent(new Event('input', { bubbles: true }));
-      expect(volume).toHaveAttribute('aria-valuetext', '25%');
+      expect(volume).toHaveAttribute('aria-valuetext', '%25');
       const mute = document.querySelector('[data-soundboard-action="mute"]') as HTMLButtonElement;
       expect(mute).toHaveAttribute('aria-label', expect.stringContaining('kapat'));
       mute.click(); expect(mute).toHaveAttribute('aria-pressed', 'true');
@@ -388,7 +388,7 @@ describe('soundboard popup, paging and accessibility', () => {
   it('routes click/input/keyboard edge events without accidental playback or requests', async () => {
     vi.useFakeTimers();
     try {
-      document.querySelector('.chat-area')?.remove(); // body fallback is a supported shell state
+      document.querySelector('.main-content')?.remove(); // body fallback is a supported shell state
       apiFetch.mockResolvedValueOnce(response(200, page([sound(1), sound(2)])));
       await openSoundboard();
       expect(document.getElementById('soundboard-panel')?.parentElement).toBe(document.body);

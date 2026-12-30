@@ -23,7 +23,10 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import ForumChannelPanel from '../js/core/ForumChannelPanel.svelte';
 import { BridgeRegistry } from '../js/core/bridge-registry.ts';
+import { confirmProductAction } from '../js/core/product-dialog.ts';
 import { t } from '../js/core/i18n/index.ts';
+
+vi.mock('../js/core/product-dialog.ts', () => ({ confirmProductAction: vi.fn(async () => true) }));
 
 function response(body: unknown, status = 200, canManage = false): Response {
   return {
@@ -34,7 +37,7 @@ function response(body: unknown, status = 200, canManage = false): Response {
   } as unknown as Response;
 }
 
-const OWNED_KEYS = ['apiFetch', 'socket', 'openExistingThread'];
+const OWNED_KEYS = ['apiFetch', 'socket', 'openExistingThread', 'getMe'];
 const CH = 'ch-forum';
 
 let apiFetch: ReturnType<typeof vi.fn>;
@@ -85,6 +88,7 @@ function mount(props: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  vi.mocked(confirmProductAction).mockReset().mockResolvedValue(true);
   apiFetch = vi.fn(async () => response([threadRow()]));
   openExistingThread = vi.fn();
   BridgeRegistry.register('apiFetch', apiFetch as never);
@@ -550,6 +554,73 @@ describe('ForumChannelPanel — ileti oluşturma', () => {
 });
 
 // ════════════════════════════════════════════════════════════════════════════
+describe('ForumChannelPanel — düzenleme', () => {
+  const buttons = () => [...cards()[0]!.querySelectorAll<HTMLButtonElement>('.thread-manage button')];
+  const field = (selector: string) => document.querySelector<HTMLInputElement>(`.create-box ${selector}`);
+  const save = () => document.querySelector<HTMLButtonElement>('.create-actions .primary')!;
+
+  const mountOwn = async (author = 'me-1') => {
+    BridgeRegistry.register('getMe', (() => ({ _id: 'me-1' })) as never);
+    apiFetch = vi.fn(async () => response([threadRow({ createdBy: author })]));
+    BridgeRegistry.register('apiFetch', apiFetch as never);
+    const view = mount();
+    await flush();
+    return view;
+  };
+
+  it('yazar yalnız DÜZENLEYEBİLİR; başkasının iletisinde düğme yoktur', async () => {
+    await mountOwn();
+    expect(buttons().map((button) => button.textContent)).toEqual([t('edit')]);
+    cleanup();
+    await mountOwn('someone');
+    expect(document.querySelector('.thread-manage')).toBeNull();
+  });
+
+  it('başlık ve etiketler mevcut hâliyle açılır ve kaydedilir', async () => {
+    await mountOwn();
+    buttons()[0]!.click();
+    await flush();
+    expect(field('input')!.value).toBe('Duyuru başlığı');
+    expect(field('textarea')).toBeNull();
+    apiFetch.mockClear();
+
+    await fireEvent.input(field('input')!, { target: { value: '  Yeni başlık ' } });
+    await fireEvent.input(field('input[maxlength="120"]')!, { target: { value: '' } });
+    save().click();
+    await flush();
+
+    const [url, init] = apiFetch.mock.calls[0]! as [string, RequestInit];
+    expect([url, init.method]).toEqual(['/api/threads/thr-1', 'PATCH']);
+    expect(JSON.parse(String(init.body))).toEqual({ name: 'Yeni başlık', tags: [] });
+    expect(document.querySelector('.create-box')).toBeNull();
+  });
+
+  it('boş başlık gönderilmez; reddedilen düzenleme yazılanı SİLMEZ', async () => {
+    await mountOwn();
+    buttons()[0]!.click();
+    await flush();
+    apiFetch.mockClear();
+    await fireEvent.input(field('input')!, { target: { value: ' ' } });
+    save().click();
+    await flush();
+    expect(apiFetch).not.toHaveBeenCalled();
+    expect(errorText()).toBe(t('ui_ileti_basligi_gerekli'));
+
+    await fireEvent.input(field('input')!, { target: { value: 'Korunan' } });
+    apiFetch.mockImplementation(async () => response({ error: 'x' }, 403));
+    save().click();
+    await flush();
+    expect(errorText()).toBe(t('ui_bu_forumu_kullanma_yetkin_yok'));
+    expect(field('input')!.value).toBe('Korunan');
+
+    apiFetch.mockImplementation(async () => { throw new Error('offline'); });
+    save().click();
+    await flush();
+    expect(errorText()).toBe(t('ui_forum_iletisi_guncellenemedi'));
+  });
+});
+
+// ════════════════════════════════════════════════════════════════════════════
 describe('ForumChannelPanel — moderasyon', () => {
   const manageButtons = () => [...cards()[0]!.querySelectorAll<HTMLButtonElement>('.thread-manage button')];
 
@@ -608,6 +679,34 @@ describe('ForumChannelPanel — moderasyon', () => {
     await flush();
 
     expect(errorText()).toBe(expected());
+  });
+
+  it('onaylanan silme isteği gider; vazgeçilirse GİTMEZ', async () => {
+    await mountManaged();
+    apiFetch.mockClear();
+    vi.mocked(confirmProductAction).mockResolvedValueOnce(false);
+    manageButtons()[3]!.click();
+    await flush();
+    expect(apiFetch).not.toHaveBeenCalled();
+
+    manageButtons()[3]!.click();
+    await flush();
+    expect(apiFetch.mock.calls[0]).toEqual(['/api/threads/thr-1', { method: 'DELETE' }]);
+    expect(apiFetch.mock.calls.length).toBeGreaterThan(1);
+  });
+
+  it('reddedilen ve yarıda kalan silmenin nedeni görünür', async () => {
+    await mountManaged();
+    apiFetch.mockImplementation(async (_url: string, init?: RequestInit) =>
+      (init?.method === 'DELETE' ? response({ error: 'x' }, 403) : response([threadRow()], 200, true)));
+    manageButtons()[3]!.click();
+    await flush();
+    expect(errorText()).toBe(t('ui_bu_forumu_kullanma_yetkin_yok'));
+
+    apiFetch.mockImplementation(async () => { throw new Error('offline'); });
+    manageButtons()[3]!.click();
+    await flush();
+    expect(errorText()).toBe(t('forum_delete_failed'));
   });
 
   it('moderasyon taşıma hatası sabit metne düşer', async () => {

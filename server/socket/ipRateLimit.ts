@@ -4,6 +4,7 @@
 // Orijinal implementasyon sprint 97'de yazıldı; bu dosya saf bir taşıma (davranış değişikliği yok).
 
 import logger from '../lib/logger';
+import { networkForLog } from '../lib/logAddress';
 import { envSafeInt } from '../lib/envNumbers';
 import { getBan, banIp } from '../middleware/ipBan';
 
@@ -151,7 +152,7 @@ async function rejectWithViolation(ip: string, event: string): Promise<boolean> 
   try { violationCount = await _incrementIpViolation(ip, now); }
   catch { return false; }
 
-  logger.warn(`[SocketRL] IP rate limit aşıldı: ip=${ip} event=${event} ihlal=${violationCount}`);
+  logger.warn(`[SocketRL] IP rate limit aşıldı: network=${networkForLog(ip)} event=${event} ihlal=${violationCount}`);
 
   // Eşik aşıldıysa otomatik geçici ban
   if (violationCount >= AUTO_BAN_THRESHOLD) {
@@ -163,7 +164,7 @@ async function rejectWithViolation(ip: string, event: string): Promise<boolean> 
           durationMs: AUTO_BAN_DURATION_MS,
           adminId:    'system',
         });
-        logger.warn(`[SocketRL] Otomatik IP ban uygulandı: ip=${ip} süre=${AUTO_BAN_DURATION_MS / 60_000}dk`);
+        logger.warn(`[SocketRL] Otomatik IP ban uygulandı: network=${networkForLog(ip)} süre=${AUTO_BAN_DURATION_MS / 60_000}dk`);
         await _clearIpViolation(ip); // sıfırla
       }
     } catch (err) {

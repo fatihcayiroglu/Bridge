@@ -5,13 +5,18 @@ import { readableTextOn } from './avatar-color.ts';
 import { getAPI } from './globals.ts';
 import { createLogger } from './logger.ts';
 import { BridgeRegistry } from './bridge-registry.ts';
+import { captchaToken, hideCaptcha, knownSignUpRules, showCaptcha, signUpRules } from './auth-captcha.ts';
+import { atButton, checkConnection, drawStrength, drawTerms, toggleReveal, unreachableText } from './auth-screen.ts';
+import { drawWait, noteRefusal, waitOf } from './auth-wait.ts';
 import { t } from './i18n/index.ts';
 import { ApiResponseError, isNetworkFailure, safeApiErrorMessage } from './api-error.ts';
 import {
   clearOfflineSession, recordOfflineSession, tokenAccountId, unlockOfflineSession, type OfflineUser,
 } from './local-first/offline-session.ts';
-import { registrationProblem, type RegistrationProblem } from './registration-rules.ts';
-import { pushTargetsForLogout } from './push-installation.ts';
+import { startPairing, stopPairing } from './pairing.ts';
+import { passwordProblem } from './password-policy.ts';
+import { noteLeaked, registrationProblem } from './registration-rules.ts';
+import { ACCOUNTS_KEY, pushTargetsForLogout } from './push-installation.ts';
 import { rememberSignInGrants } from './step-up.ts';
 import { sessionAuthority as currentAuthority, setSessionAuthority } from './session-authority.ts';
 
@@ -40,6 +45,17 @@ type AuthPayload = {
   message?: unknown;
   requiresTwoFactor?: unknown;
   tempToken?: unknown;
+  code?: unknown;
+  /** The minimum age of the installation, with AGE_TOO_YOUNG. */
+  minimumAge?: unknown;
+  /** Seconds until it is worth trying again. */
+  retryAfter?: unknown;
+  /** The same from an address that is shut out altogether. */
+  remainingSeconds?: unknown;
+  requireCaptcha?: unknown;
+  requiresEmailVerification?: unknown;
+  /** Lets somebody who gave the right password ask for the link again without being signed in. */
+  resendToken?: unknown;
   /** P7 B2: one short-lived step-up grant per scope; kept in memory only. */
   stepUp?: unknown;
 };
@@ -56,11 +72,50 @@ function text(id: string): string {
 
 /** Oturum token'ı — SocketManager.svelte de aynı depolama anahtarlarını kullanır. */
 export function readToken(): string | null {
+  const token = storedToken();
+  // Another tab may have changed to another account: what this page shows and asks is never sent with that one's token.
+  return token && isOfAnother(token) ? null : token;
+}
+
+function storedToken(): string | null {
   try {
     return localStorage.getItem('token') || localStorage.getItem('bridge_token');
   } catch {
     return null;
   }
+}
+
+function isOfAnother(token: string): boolean {
+  const shown = currentAuthority() === 'none' ? null : sessionUserId();
+  const owner = shown ? tokenAccountId(token) : null;
+  return owner !== null && owner !== shown;
+}
+
+/** Whose page this is: the account that is shown, or, before anything is shown, the one that is stored. */
+export function accountHere(): string | null {
+  return sessionUserId() ?? tokenAccountId(storedToken() ?? '');
+}
+
+/** Everything of an account goes with the page itself: no store, socket or cache outlives it. */
+export const page = {
+  startOver(): void {
+    document.dispatchEvent(new CustomEvent('bridge:account-left'));
+    window.location.replace('/');
+  },
+};
+
+/** This page is done with its account; the next one starts from nothing, with `token` or at the sign-in screen (accounts.ts). */
+export async function leaveAccount(token: string | null): Promise<void> {
+  await clearOfflineSession(sessionUserId()).catch(error => log.warn('Offline grant could not be removed', error));
+  if (token) writeToken(token); else clearToken();
+  page.startOver();
+}
+
+/** Another tab signed out or uses another account now. */
+function followOtherTabs(): void {
+  if (!sessionUserId() || _loggingOut) return;
+  const token = storedToken();
+  if (!token || isOfAnother(token)) page.startOver();
 }
 
 /** The user of the current server-validated or local-only session (session-authority.ts). */
@@ -81,16 +136,20 @@ function recordCurrentOfflineSession(user: AuthUser, token: string): Promise<voi
 
 /** Access token'ı mevcut depolama sözleşmesiyle yazar — api-fetch.ts yenileme sonrası kullanır. */
 export function saveToken(token: string): void {
+  writeToken(token);
+  // A refresh inside a server-validated session moves the offline grant to the
+  // new token; the grant always names the token stored now.
+  if (currentAuthority() === 'server' && sessionUser) {
+    void recordCurrentOfflineSession(sessionUser, token).catch(error => log.warn('Offline grant could not be renewed', error));
+  }
+}
+
+function writeToken(token: string): void {
   try {
     localStorage.setItem('token', token);
     localStorage.setItem('bridge_token', token);
   } catch {
     // Depolama kapalıysa geçerli sayfa oturumu yine çalışabilir.
-  }
-  // A refresh inside a server-validated session moves the offline grant to the
-  // new token; the grant always names the token stored now.
-  if (currentAuthority() === 'server' && sessionUser) {
-    void recordCurrentOfflineSession(sessionUser, token).catch(error => log.warn('Offline grant could not be renewed', error));
   }
 }
 
@@ -130,7 +189,14 @@ class AuthFlowError extends Error {
  * reflecting arbitrary backend `error`/`message` bodies into the DOM. This is
  * both safer (no stack/SQL/proxy leakage) and clearer than generic HTTP text.
  */
-function authResponseText(response: Response, fallback: string, flow: AuthFlowKind): string {
+function authResponseText(response: Response, fallback: string, flow: AuthFlowKind, payload: AuthPayload = {}): string {
+  if (payload.code === 'MAIL_PAUSE') return t('auth_mail_pause');
+  if (payload.code === 'EMAIL_INVALID') return t('auth_forgot_invalid');
+  const refused = problemText(payload.code);
+  if (refused) return refused;
+  const wait = Number(payload.retryAfter ?? payload.remainingSeconds);
+  if ((response.status === 429 || payload.remainingSeconds !== undefined) && wait > 90)
+    return t('auth_retry_minutes', undefined, { count: Math.ceil(wait / 60) });
   if (response.status === 429) return t('auth_too_many_attempts', 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.');
   if (response.status >= 500) return t('auth_service_unavailable', 'Kimlik doğrulama hizmeti şu anda kullanılamıyor. Birazdan tekrar dene.');
 
@@ -149,6 +215,8 @@ function authResponseText(response: Response, fallback: string, flow: AuthFlowKi
 
 function authExceptionText(error: unknown, fallback: string): string {
   if (error instanceof AuthFlowError) return error.message;
+  // No answer at all: is it this device or the server?
+  if (isNetworkFailure(error) || (error as { name?: string } | null)?.name === 'TimeoutError') { void checkConnection(); return unreachableText(); }
   return safeApiErrorMessage(error, fallback, { report: true });
 }
 
@@ -165,6 +233,7 @@ function isUser(value: unknown): value is AuthUser {
 export function showAuthMsg(message: string, type: 'error' | 'success' = 'error'): void {
   const node = el<HTMLElement>('auth-msg');
   if (!node) return;
+  atButton()?.before(node);
   node.className = type === 'success' ? 'auth-success' : 'auth-error';
   node.textContent = message;
   node.style.display = '';
@@ -232,6 +301,7 @@ function setTwoFactorStep(active: boolean): void {
   if (credentials) credentials.style.display = active ? 'none' : '';
   if (secondFactor) secondFactor.style.display = active ? '' : 'none';
   if (active) el<HTMLInputElement>('l-2fa-code')?.focus();
+  drawWait();
 }
 
 export function cancelTwoFactorLogin(): void {
@@ -243,6 +313,7 @@ export function cancelTwoFactorLogin(): void {
 }
 
 export async function completeTwoFactorLogin(): Promise<void> {
+  if (waitOf('complete-2fa')) return;
   const code = text('l-2fa-code');
   if (!pendingTwoFactorToken || !code) {
     showAuthMsg(t('ui_dogrulama_kodunu_girin', 'Doğrulama kodunu girin.'));
@@ -258,7 +329,7 @@ export async function completeTwoFactorLogin(): Promise<void> {
     });
     if (!isCurrentAuthTransition(transition)) return;
     if (!response.ok) {
-      showAuthMsg(authResponseText(response, t('auth_twofactor_failed', 'İki adımlı doğrulama başarısız.'), 'twoFactor'));
+      showAuthMsg(authResponseText(response, t('auth_twofactor_failed', 'İki adımlı doğrulama başarısız.'), 'twoFactor', payload));
       return;
     }
     if (typeof payload.token !== 'string' || !isUser(payload.user)) {
@@ -278,14 +349,20 @@ export async function completeTwoFactorLogin(): Promise<void> {
 export function switchAuthTab(tab: AuthTab): void {
   cancelTwoFactorLogin();
   document.querySelectorAll<HTMLElement>('.auth-tab').forEach((node, index) => {
-    node.classList.toggle('active', (tab === 'login' && index === 0) || (tab === 'register' && index === 1));
+    const chosen = (tab === 'login' && index === 0) || (tab === 'register' && index === 1);
+    node.classList.toggle('active', chosen);
+    node.setAttribute('aria-selected', String(chosen));
+    node.tabIndex = chosen ? 0 : -1;
   });
   const loginForm = el<HTMLElement>('login-form');
   const registerForm = el<HTMLElement>('register-form');
   if (loginForm) loginForm.style.display = tab === 'login' ? '' : 'none';
   if (registerForm) registerForm.style.display = tab === 'register' ? '' : 'none';
+  hideCaptcha();
+  if (tab === 'register') void prepareRegistration();
   const message = el<HTMLElement>('auth-msg');
   if (message) message.style.display = 'none';
+  drawWait();
 }
 
 // NOT: `label` MUTLAKA cevrilmis metin olmalidir. Bu cagrilar eskiden sabit
@@ -294,11 +371,21 @@ export function switchAuthTab(tab: AuthTab): void {
 function setBusy(selector: string, busy: boolean, label: string): void {
   const button = document.querySelector<HTMLButtonElement>(selector);
   if (!button) return;
+  // A button that is disabled loses the keyboard; it gets it back, unless it has gone elsewhere meanwhile.
+  if (busy && document.activeElement === button) button.dataset.focused = '';
   button.disabled = busy;
+  if (!busy && 'focused' in button.dataset) {
+    delete button.dataset.focused;
+    if (document.activeElement === document.body) button.focus();
+  }
+  if (busy) button.setAttribute('aria-busy', 'true'); else button.removeAttribute('aria-busy');
   button.textContent = busy
     ? (selector.includes('login') ? t('auth_signing_in', 'Giriş yapılıyor…') : t('auth_creating_account', 'Hesap oluşturuluyor…'))
     : label;
 }
+
+/** A server that does not answer for this long is treated like one that is not there. */
+const ANSWER_MS = 20_000;
 
 async function postAuth(path: string, body: Record<string, string>): Promise<{ response: Response; payload: AuthPayload }> {
   const response = await fetch(`${getAPI()}${path}`, {
@@ -307,6 +394,7 @@ async function postAuth(path: string, body: Record<string, string>): Promise<{ r
     credentials: 'include',
     redirect: 'error',
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(ANSWER_MS),
   });
 
   let payload: AuthPayload = {};
@@ -315,6 +403,7 @@ async function postAuth(path: string, body: Record<string, string>): Promise<{ r
   } catch {
     // Sunucu JSON dışı hata döndürürse genel mesaj kullanılacak.
   }
+  noteRefusal(path, response, payload);
   return { response, payload };
 }
 
@@ -445,6 +534,8 @@ export async function startApp(token: string, user: AuthUser, stepUp?: unknown):
   if (authScreen) authScreen.style.display = 'none';
   if (app) app.style.display = 'flex';
 
+  // Nobody who signs out here later may leave a password or a name to the next person.
+  document.querySelectorAll<HTMLInputElement>('#auth-screen input').forEach((input) => { input.value = ''; });
   document.dispatchEvent(new CustomEvent('bridge:auth-success', { detail: user }));
 }
 
@@ -487,6 +578,7 @@ async function enterLocalSession(token: string, transition: number): Promise<voi
 }
 
 export async function login(): Promise<void> {
+  if (waitOf('login')) return;
   const username = text('l-username');
   const password = el<HTMLInputElement>('l-password')?.value ?? '';
   if (!username || !password) {
@@ -497,7 +589,7 @@ export async function login(): Promise<void> {
   const transition = beginAuthTransition();
   setBusy('#login-form .btn-primary', true, t('sign_in'));
   try {
-    const { response, payload } = await postAuth('/api/login', { username, password });
+    const { response, payload } = await postAuth('/api/login', { username, password, ...solved() });
     if (!isCurrentAuthTransition(transition)) return;
     if (response.status === 202 && payload.requiresTwoFactor === true && typeof payload.tempToken === 'string') {
       pendingTwoFactorToken = payload.tempToken;
@@ -505,8 +597,21 @@ export async function login(): Promise<void> {
       showAuthMsg(t('auth_enter_2fa_or_backup', 'Doğrulama uygulamanızdaki kodu veya yedek kodu girin.'), 'success');
       return;
     }
+    if (response.status === 403 && payload.error === 'EMAIL_NOT_VERIFIED') {
+      askToVerify('', payload.resendToken);
+      return;
+    }
+    if (payload.requireCaptcha === true || (!response.ok && captchaToken())) {
+      const drawn = await showCaptcha(atButton());
+      if (payload.requireCaptcha === true) {
+        showAuthMsg(drawn ? t('auth_captcha_needed') : t('auth_captcha_unavailable'));
+        return;
+      }
+    }
     if (!response.ok) {
-      showAuthMsg(authResponseText(response, t('auth_login_failed', 'Giriş başarısız.'), 'login'));
+      showAuthMsg(authResponseText(response, t('auth_login_failed', 'Giriş başarısız.'), 'login', payload));
+      // Both, always: which of them was wrong is not told.
+      if (response.status === 400 || response.status === 401) for (const id of ['l-username', 'l-password']) el(id)?.setAttribute('aria-invalid', 'true');
       return;
     }
     if (typeof payload.token !== 'string' || !isUser(payload.user)) {
@@ -523,21 +628,80 @@ export async function login(): Promise<void> {
 }
 
 /** Anahtarlar LİTERAL kalır: i18n kullanım kapısı her anahtarın kaynakta görünmesini ister. */
-function registrationProblemText(problem: RegistrationProblem): string {
+function problemText(problem: unknown): string | null {
   switch (problem) {
-    case 'username_length': return t('auth_err_username_length');
-    case 'username_chars':  return t('auth_err_username_chars');
-    case 'password_short':  return t('auth_err_password_short');
-    case 'password_long':   return t('auth_err_password_long');
+    case 'username_length':  return t('auth_err_username_length');
+    case 'username_chars':   return t('auth_err_username_chars');
+    case 'PASSWORD_SHORT':   return t('auth_err_password_short');
+    case 'PASSWORD_LONG':    return t('auth_err_password_long');
+    case 'PASSWORD_COMMON':  return t('auth_err_password_common');
+    case 'PASSWORD_IS_NAME': return t('auth_err_password_is_name');
+    case 'PASSWORD_LEAKED':  return t('auth_err_password_leaked');
+    default: return null;
+  }
+}
+
+/** What is wrong, said once, and the field it is about. */
+function complain(message: string, ...fields: string[]): void {
+  showAuthMsg(message);
+  for (const id of fields) el(id)?.setAttribute('aria-invalid', 'true');
+  if (fields[0]) el<HTMLInputElement>(fields[0])?.focus();
+}
+
+const solved = (): Record<string, string> => {
+  const token = captchaToken();
+  return token ? { captchaToken: token } : {};
+};
+
+/** What this server asks of a new account; drawn when the form is opened. */
+async function prepareRegistration(): Promise<void> {
+  const rules = await signUpRules();
+  const form = el<HTMLElement>('register-form');
+  if (!rules || !form || form.style.display === 'none') return;
+  drawTerms(rules);
+  const hint = el<HTMLElement>('r-email-hint');
+  if (rules.emailRequired && hint) { hint.dataset.i18n = 'auth_email_needed'; hint.textContent = t('auth_email_needed'); }
+  el('r-email')?.toggleAttribute('required', rules.emailRequired);
+  if (rules.enabled) await showCaptcha(form.querySelector('.btn-primary'));
+}
+
+// ── An address that has to be verified first ────────────────────────────────
+let resendTicket: string | null = null;
+
+function askToVerify(email: string, ticket: unknown): void {
+  resendTicket = typeof ticket === 'string' && ticket ? ticket : null;
+  setRecoveryView('verify');
+  const words = el<HTMLElement>('verify-text');
+  if (words) words.textContent = email ? t('auth_check_mail_text', undefined, { email }) : t('auth_unverified');
+  const again = document.querySelector<HTMLElement>('[data-auth-action="verify-resend"]');
+  if (again) again.hidden = !resendTicket;
+}
+
+export async function resendVerification(): Promise<void> {
+  if (waitOf('verify-resend')) return;
+  const button = document.querySelector<HTMLButtonElement>('[data-auth-action="verify-resend"]');
+  if (!resendTicket || !button || button.disabled) return;
+  button.disabled = true;
+  try {
+    const { response, payload } = await postAuth('/api/email/resend', { resendToken: resendTicket });
+    if (response.ok) showAuthMsg(t('tfa_mail_sent', 'Doğrulama e-postası gönderildi'), 'success');
+    else showAuthMsg(authResponseText(response, t('auth_service_unavailable'), 'recovery', payload));
+  } catch (error) {
+    showAuthMsg(authExceptionText(error, t('auth_service_unavailable')));
+  } finally {
+    button.disabled = false;
   }
 }
 
 export async function register(): Promise<void> {
+  if (waitOf('register')) return;
   const username = text('r-username');
   const displayName = text('r-displayname');
+  const email = text('r-email');
   const password = el<HTMLInputElement>('r-password')?.value ?? '';
+  const birthDate = el<HTMLInputElement>('r-birthdate')?.value ?? '';
   if (!username || !password) {
-    showAuthMsg(t('adm_all_required'));
+    complain(t('adm_all_required'), username ? 'r-password' : 'r-username');
     return;
   }
   // Sunucunun kuralları istek atılmadan denetlenir ve HANGİ kuralın ihlal edildiği
@@ -545,17 +709,48 @@ export async function register(): Promise<void> {
   // "Kayıt bilgileri geçersiz" görüyordu (Final21 Faz 18, canlı doğrulandı).
   const problem = registrationProblem(username, password);
   if (problem) {
-    showAuthMsg(registrationProblemText(problem));
+    complain(problemText(problem) ?? '', problem.startsWith('username') ? 'r-username' : 'r-password');
+    return;
+  }
+  // The age policy: a date of birth is asked for and is not kept (server/lib/ageAssurance.ts).
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) {
+    complain(t('auth_birth_required', 'Enter your date of birth.'), 'r-birthdate');
+    return;
+  }
+  const required = el<HTMLInputElement>('r-email')?.required === true;
+  if ((email || required) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    complain(t('auth_forgot_invalid', 'Geçerli bir e-posta adresi gir.'), 'r-email');
+    return;
+  }
+  const rules = knownSignUpRules();
+  if (rules?.enabled && !captchaToken()) {
+    const there = el<HTMLElement>('captcha-widget-wrap')?.hidden === false || await showCaptcha(atButton());
+    showAuthMsg(there ? t('auth_captcha_needed') : t('auth_captcha_unavailable'));
     return;
   }
 
   const transition = beginAuthTransition();
   setBusy('#register-form .btn-primary', true, t('create_account'));
   try {
-    const { response, payload } = await postAuth('/api/register', { username, password, displayName });
+    const { response, payload } = await postAuth('/api/register', { username, password, displayName, birthDate, ...(email ? { email } : {}), ...solved() });
     if (!isCurrentAuthTransition(transition)) return;
     if (!response.ok) {
-      showAuthMsg(authResponseText(response, t('auth_register_failed', 'Kayıt oluşturulamadı.'), 'register'));
+      if (rules?.enabled) await showCaptcha(atButton());
+      const why = authResponseText(response, t('auth_register_failed', 'Kayıt oluşturulamadı.'), 'register', payload);
+      if (payload.code === 'AGE_TOO_YOUNG') {
+        const age = typeof payload.minimumAge === 'number' ? payload.minimumAge : 13;
+        complain(t('auth_age_too_young', 'Bridge is for people aged {age} and over.', { age }), 'r-birthdate');
+      } else if (payload.code === 'AGE_INVALID') complain(t('auth_birth_required', 'Enter your date of birth.'), 'r-birthdate');
+      else if (response.status === 409) complain(why, 'r-username');
+      else if (payload.code === 'PASSWORD_LEAKED') { noteLeaked(password); drawStrength(); complain(why, 'r-password'); }
+      else showAuthMsg(why);
+      return;
+    }
+    if (payload.requiresEmailVerification === true) {
+      const secret = el<HTMLInputElement>('r-password');
+      if (secret) secret.value = '';
+      switchAuthTab('login');
+      askToVerify(email, payload.resendToken);
       return;
     }
     if (typeof payload.token !== 'string' || !isUser(payload.user)) {
@@ -612,10 +807,10 @@ export function logout(): void {
   // yaşıyordu. İstek artık doğrudan kapsamlı uca gider. Gövde, bu kurulumun
   // push hedeflerini adlandırır; sunucu yalnızca oturumun KENDİ kullanıcısına
   // ait olanları siler (bkz. server/routes/auth.ts endPushForInstallation).
-  void fetch(`${getAPI()}/api/refresh/logout`, {
+  const sent = fetch(`${getAPI()}/api/refresh/logout`, {
     method: 'POST', credentials: 'include', redirect: 'error',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ push: pushTargetsForLogout() }),
+    body: JSON.stringify({ push: pushTargetsForLogout(), ...(endedUserId ? { account: endedUserId } : {}) }),
   }).catch(() => {});
   clearToken();
 
@@ -632,7 +827,15 @@ export function logout(): void {
   if (authScreen) authScreen.style.display = '';
 
   switchAuthTab('login');
-  document.dispatchEvent(new CustomEvent('bridge:auth-logout'));
+  document.dispatchEvent(new CustomEvent('bridge:auth-logout', { detail: { account: endedUserId } }));
+  void Promise.resolve(sent).then(offerAccounts);
+}
+
+/** Accounts that wait in this browser can go on from the sign-in screen. Nothing is asked where there never was a second one. */
+async function offerAccounts(): Promise<void> {
+  try { if (!localStorage.getItem(ACCOUNTS_KEY)) return; } catch { return; }
+  const { offerWaiting } = await import('./accounts.ts');
+  await offerWaiting(() => currentAuthority() === 'none' && !storedToken());
 }
 
 async function restoreSession(): Promise<void> {
@@ -800,7 +1003,7 @@ export async function consumeSsoSessionHandoff(): Promise<boolean> {
 // istemcide HİÇBİR giriş noktası yoktu: girişte "şifremi unuttum" yoktu, e-postadaki
 // `/reset-password?token=…` bağlantısı API 404 JSON'una düşüyordu ve kullanıcının e-posta
 // ekleyebileceği bir yer de yoktu. Şifresini unutan herkes hesabını KAYBEDİYORDU.
-type RecoveryView = 'none' | 'forgot' | 'reset';
+type RecoveryView = 'none' | 'forgot' | 'reset' | 'verify' | 'pair';
 let resetToken: string | null = null;
 
 function setRecoveryView(view: RecoveryView): void {
@@ -808,17 +1011,33 @@ function setRecoveryView(view: RecoveryView): void {
   show('login-credentials', view === 'none');
   show('forgot-form', view === 'forgot');
   show('reset-form', view === 'reset');
+  show('verify-form', view === 'verify');
+  show('pair-form', view === 'pair');
+  el<HTMLElement>('auth-screen')?.setAttribute('data-view', view);
+  if (view !== 'pair') stopPairing();
+  hideCaptcha();
   const tabs = document.querySelector<HTMLElement>('.auth-tabs');
   if (tabs) tabs.style.display = view === 'none' ? '' : 'none';
   const message = el<HTMLElement>('auth-msg');
   if (message) message.style.display = 'none';
-  const focusId = view === 'forgot' ? 'f-email' : view === 'reset' ? 'rp-password' : 'l-username';
+  drawWait();
+  const focusId = view === 'forgot' ? 'f-email' : view === 'reset' ? 'rp-password' : view === 'verify' ? 'verify-title' : view === 'pair' ? 'pair-title' : 'l-username';
   el<HTMLInputElement>(focusId)?.focus();
 }
 
 export function openForgotPassword(): void {
   switchAuthTab('login');
   setRecoveryView('forgot');
+}
+
+/** A session that another device has allowed; from here on it is a sign-in like any other. */
+function openPairing(): void {
+  setRecoveryView('pair');
+  void startPairing(async ({ token, user }) => {
+    if (typeof token !== 'string' || !isUser(user)) { showAuthMsg(t('auth_service_unavailable')); return; }
+    setRecoveryView('none');
+    await startApp(token, user);
+  });
 }
 
 function leaveRecovery(): void {
@@ -830,6 +1049,7 @@ function leaveRecovery(): void {
 }
 
 export async function sendResetLink(): Promise<void> {
+  if (waitOf('forgot-send')) return;
   const email = text('f-email');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     showAuthMsg(t('auth_forgot_invalid', 'Geçerli bir e-posta adresi gir.'));
@@ -838,10 +1058,10 @@ export async function sendResetLink(): Promise<void> {
   const button = document.querySelector<HTMLButtonElement>('#forgot-form .btn-primary');
   if (button) button.disabled = true;
   try {
-    const { response } = await postAuth('/api/email/forgot', { email });
+    const { response, payload } = await postAuth('/api/email/forgot', { email });
     // Sunucu yanıtı adres kayıtlı olsa da olmasa da AYNIDIR (hesap var mı sızdırılmaz);
     // kullanıcıya da aynı, dürüst mesaj gösterilir.
-    if (!response.ok) { showAuthMsg(authResponseText(response, t('auth_service_unavailable', 'Kimlik doğrulama hizmeti şu anda kullanılamıyor. Birazdan tekrar dene.'), 'recovery')); return; }
+    if (!response.ok) { showAuthMsg(authResponseText(response, t('auth_service_unavailable', 'Kimlik doğrulama hizmeti şu anda kullanılamıyor. Birazdan tekrar dene.'), 'recovery', payload)); return; }
     showAuthMsg(t('auth_forgot_sent', 'Bu adres doğrulanmış bir hesaba aitse sıfırlama bağlantısı gönderildi (1 saat geçerli). Kurtarma e-postası eklemediysen bu Bridge sunucusunun yöneticisine başvur.'), 'success');
   } catch (error) {
     showAuthMsg(authExceptionText(error, t('auth_service_unavailable', 'Kimlik doğrulama hizmeti şu anda kullanılamıyor. Birazdan tekrar dene.')));
@@ -851,10 +1071,10 @@ export async function sendResetLink(): Promise<void> {
 }
 
 export async function saveNewPassword(): Promise<void> {
+  if (waitOf('reset-save')) return;
   const password = el<HTMLInputElement>('rp-password')?.value ?? '';
-  // Sunucuyla aynı sınırlar (routes/email.ts): 8–128 karakter.
-  if (password.length < 8) { showAuthMsg(t('auth_err_password_short', 'Şifre en az 8 karakter olmalı.')); return; }
-  if (password.length > 128) { showAuthMsg(t('auth_err_password_long', 'Şifre en fazla 128 karakter olabilir.')); return; }
+  const problem = passwordProblem(password);
+  if (problem) { complain(problemText(problem) ?? '', 'rp-password'); return; }
   if (!resetToken) {
     showAuthMsg(t('auth_reset_invalid', 'Bu bağlantı geçersiz ya da süresi dolmuş. Yeni bir sıfırlama bağlantısı iste.'));
     return;
@@ -862,15 +1082,17 @@ export async function saveNewPassword(): Promise<void> {
   const button = document.querySelector<HTMLButtonElement>('#reset-form .btn-primary');
   if (button) button.disabled = true;
   try {
-    const { response } = await postAuth('/api/email/reset-password', { token: resetToken, newPassword: password });
+    const { response, payload } = await postAuth('/api/email/reset-password', { token: resetToken, newPassword: password });
     if (!response.ok) {
-      showAuthMsg(response.status === 400
+      if (payload.code === 'PASSWORD_LEAKED') { noteLeaked(password); drawStrength(); }
+      showAuthMsg(problemText(payload.code) ?? (response.status === 400
         ? t('auth_reset_invalid', 'Bu bağlantı geçersiz ya da süresi dolmuş. Yeni bir sıfırlama bağlantısı iste.')
-        : authResponseText(response, t('auth_service_unavailable', 'Kimlik doğrulama hizmeti şu anda kullanılamıyor. Birazdan tekrar dene.'), 'recovery'));
+        : authResponseText(response, t('auth_service_unavailable', 'Kimlik doğrulama hizmeti şu anda kullanılamıyor. Birazdan tekrar dene.'), 'recovery', payload)));
       return;
     }
     const input = el<HTMLInputElement>('rp-password');
     if (input) input.value = '';
+    drawStrength();
     leaveRecovery();
     showAuthMsg(t('auth_reset_done', 'Şifren güncellendi. Yeni şifrenle giriş yap.'), 'success');
   } catch (error) {
@@ -892,16 +1114,25 @@ function consumeResetLink(): boolean {
   return true;
 }
 
-/** Doğrulama bağlantısı uygulamaya `/?email=verified` ile döner. */
-function consumeEmailVerifiedFlag(): void {
+/**
+ * What an address can ask for: `?email=verified|expired` comes from the link in a mail, `?auth=register|forgot` from
+ * the desktop app, which leaves both to the browser. The form opens only for somebody who is not signed in.
+ */
+function consumeAddress(): void {
   const params = new URLSearchParams(window.location.search);
-  if (params.get('email') !== 'verified') return;
+  const [email, form] = [params.get('email'), params.get('auth')];
+  if (!email && !form) return;
   params.delete('email');
+  params.delete('auth');
   const rest = params.toString();
   window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : ''));
-  const message = t('email_verified_toast', 'E-posta adresin doğrulandı.');
-  if (BridgeRegistry.has('toast')) BridgeRegistry.call('toast', message, 'success');
-  else showAuthMsg(message, 'success');
+  const out = currentAuthority() === 'none';
+  if (out && form === 'register') switchAuthTab('register');
+  if (out && form === 'forgot') openForgotPassword();
+  if (email !== 'verified' && email !== 'expired') return;
+  const message = email === 'verified' ? t('email_verified_toast', 'E-posta adresin doğrulandı.') : t('email_link_expired');
+  if (!out && BridgeRegistry.has('toast')) BridgeRegistry.call('toast', message, email === 'verified' ? 'success' : 'error');
+  else showAuthMsg(message, email === 'verified' ? 'success' : 'error');
 }
 
 let authShellEventsBound = false;
@@ -924,6 +1155,10 @@ function bindAuthShellEvents(): void {
       case 'forgot-send': void sendResetLink(); break;
       case 'reset-save': void saveNewPassword(); break;
       case 'recovery-back': leaveRecovery(); break;
+      case 'pair': case 'pair-again': openPairing(); break;
+      case 'verify-resend': void resendVerification(); break;
+      case 'reveal': toggleReveal(target); break;
+      case 'retry-connection': void checkConnection(); break;
       case 'passkey-login': {
         const api = (globalThis as typeof globalThis & { BridgeWebAuthn?: { passkeyLogin?: () => unknown } }).BridgeWebAuthn;
         void api?.passkeyLogin?.();
@@ -938,7 +1173,8 @@ function bindAuthShellEvents(): void {
   });
 
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter') return;
+    // Enter works while a button does not: one request at a time.
+    if (event.key !== 'Enter' || (atButton() as HTMLButtonElement | null)?.disabled) return;
     const target = event.target instanceof HTMLElement ? event.target : null;
     switch (target?.dataset.authEnter) {
       case 'login': void login(); break;
@@ -953,8 +1189,14 @@ function bindAuthShellEvents(): void {
 async function bootstrapAuthentication(): Promise<void> {
   if (consumeResetLink()) return;
   if (!await consumeSsoSessionHandoff()) await restoreSession();
-  consumeEmailVerifiedFlag();
+  consumeAddress();
+  await offerAccounts();
 }
+
+window.addEventListener('storage', (event) => { if (event.key === 'token' || event.key === null) followOtherTabs(); });
+// A page that was frozen, or comes back from the history, was told nothing.
+window.addEventListener('pageshow', (event) => { if (event.persisted) followOtherTabs(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') followOtherTabs(); });
 
 Object.assign(globalThis as Record<string, unknown>, {
   switchAuthTab,

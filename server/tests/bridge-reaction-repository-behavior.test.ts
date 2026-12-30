@@ -67,7 +67,7 @@ describe('ReactionRoleRepository duplicate authority', () => {
     const id = String(first.rule._id);
     expect(await ReactionRoleRepository.findByIdAndServer(id, 's-1')).not.toBeNull();
     expect(await ReactionRoleRepository.findByIdAndServer(id, 'other')).toBeNull();
-    expect(await ReactionRoleRepository.findByMessageAndEmoji('m-1', '✅')).toHaveLength(1);
+    expect(await ReactionRoleRepository.findByMessage('m-1')).toHaveLength(1);
     expect(await ReactionRoleRepository.findDuplicate('m-1', '✅', 'r-1')).not.toBeNull();
     await ReactionRoleRepository.delete(id);
     expect(await ReactionRoleRepository.findByIdAndServer(id, 's-1')).toBeNull();

@@ -32,7 +32,7 @@
   cursor: pointer;
   padding: 4px 8px;
   border-radius: 6px;
-  font-size: 18px;
+  font-size: var(--text-lg-p);
   transition: color 0.15s, background 0.15s;
 }
 .emoji-manager-btn:hover {

@@ -171,8 +171,7 @@ describe('data export hands the server file to the browser and nothing else', ()
 
 // ── AI assistance opt-in ───────────────────────────────────────────────────
 describe('AI assistance is a local opt-in that starts off', () => {
-  const turnOn = () => t('surface_yapay_zeka_yard_m_n_ac_8580b4');
-  const turnOff = () => t('surface_yapay_zeka_yard_m_n_kapat_6b0305');
+  const name = () => t('privacy_ai_opt_in');
 
   beforeEach(() => {
     localStorage.removeItem('bridge_ai_assistance');
@@ -190,17 +189,17 @@ describe('AI assistance is a local opt-in that starts off', () => {
     document.addEventListener('bridge:ai-assistance-changed', onChange);
     try {
       const v = view();
-      const toggle = v.getByRole('button', { name: turnOn() });
-      expect(toggle.getAttribute('aria-pressed')).toBe('false');
+      const toggle = v.getByRole('switch', { name: name() });
+      expect(toggle.getAttribute('aria-checked')).toBe('false');
 
       await fireEvent.click(toggle);
-      expect(toggle.getAttribute('aria-pressed')).toBe('true');
-      expect(toggle.getAttribute('aria-label')).toBe(turnOff());
+      expect(toggle.getAttribute('aria-checked')).toBe('true');
+      expect(toggle.getAttribute('aria-label')).toBe(name());
       expect(localStorage.getItem('bridge_ai_assistance')).toBe('enabled');
       expect(document.documentElement.dataset.aiAssistance).toBe('enabled');
 
       await fireEvent.click(toggle);
-      expect(toggle.getAttribute('aria-pressed')).toBe('false');
+      expect(toggle.getAttribute('aria-checked')).toBe('false');
       expect(localStorage.getItem('bridge_ai_assistance')).toBe('disabled');
       expect(document.documentElement.dataset.aiAssistance).toBe('disabled');
       expect(announced).toEqual([true, false]);
@@ -213,7 +212,7 @@ describe('AI assistance is a local opt-in that starts off', () => {
   it('a stored opt-in is shown as on when the tab opens again', () => {
     localStorage.setItem('bridge_ai_assistance', 'enabled');
     const v = view();
-    expect(v.getByRole('button', { name: turnOff() }).getAttribute('aria-pressed')).toBe('true');
+    expect(v.getByRole('switch', { name: name() }).getAttribute('aria-checked')).toBe('true');
   });
 });
 

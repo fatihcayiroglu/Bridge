@@ -52,6 +52,7 @@ import { getMemberPerms, hasPermission, PERMS } from '../roles';
 import { resolvePermissions, viewableChannelIds } from '../../lib/permissions';
 import { limits } from '../../middleware/rateLimit';
 import { cache } from '../../lib/redisAdapter';
+import { channelListKey, invalidateChannelList } from '../../lib/channelListCache';
 import { envSafeInt } from '../../lib/envNumbers';
 import type { ChannelType } from '../../db/repositories/types/entities';
 import db from '../../db/loader';
@@ -66,15 +67,12 @@ const VALID_CHANNEL_TYPES = new Set<ChannelType>(['text', 'voice', 'announcement
 export const SLOWMODE_ALLOWED = Object.freeze([0, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 21600]);
 const CHANNEL_LIST_TTL_S = 30;
 
-function channelListKey(serverId: string): string { return `channels:list:${serverId}`; }
 
 function isChannelType(value: string): value is ChannelType {
   return VALID_CHANNEL_TYPES.has(value as ChannelType);
 }
 
-export async function invalidateChannelList(serverId: string): Promise<void> {
-  try { await cache.del(channelListKey(serverId)); } catch { /* cache is optional */ }
-}
+export { invalidateChannelList };
 
 function serverChannelCap(): number {
   return envSafeInt('MAX_CHANNELS_PER_SERVER', 500, { min: 1, max: 2_000 });
@@ -108,6 +106,9 @@ function readForumTags(value: unknown): unknown[] {
  */
 type ChannelRow = Record<string, unknown>;
 
+/** PostgreSQL `integer`. */
+const MAX_PLACE = 2_147_483_647;
+
 function presentChannel<T extends ChannelRow | null | undefined>(
   channel: T,
 ): T extends null | undefined ? T : ChannelRow {
@@ -124,6 +125,12 @@ function presentChannel<T extends ChannelRow | null | undefined>(
 function listedAsLive(channel: unknown, now = Date.now()): boolean {
   // The classifier never throws: corrupt input is already `invalid`.
   return classifyChannelExpiryWithTombstone(channel, null, now).accessible;
+}
+
+/** Nothing given, null for no category, or one of this server's categories. */
+async function isCategoryChoice(categoryId: unknown, serverId: string): Promise<boolean> {
+  if (categoryId === undefined || categoryId === null) return true;
+  return typeof categoryId === 'string' && Boolean(await Channels.findCategoryByIdAndServer(categoryId, serverId));
 }
 
 // GET /api/servers/:sid/channels
@@ -173,6 +180,7 @@ router.post('/', authMiddleware, limits.channels(), async (req, res) => {
     if (body.nsfw !== undefined && typeof body.nsfw !== 'boolean' && body.nsfw !== 0 && body.nsfw !== 1) return void res.status(400).json({ error: 'Invalid nsfw value' });
     if (body.bitrate !== undefined && (typeof body.bitrate !== 'number' || !Number.isSafeInteger(body.bitrate))) return void res.status(400).json({ error: 'Invalid bitrate' });
     if (body.slowmode !== undefined && (typeof body.slowmode !== 'number' || !Number.isSafeInteger(body.slowmode) || !SLOWMODE_ALLOWED.includes(body.slowmode))) return void res.status(400).json({ error: 'Invalid slowmode' });
+    if (!(await isCategoryChoice(body.categoryId, sid))) return void res.status(400).json({ error: 'Invalid categoryId' });
     if (body.forumTags !== undefined && !Array.isArray(body.forumTags)) return void res.status(400).json({ error: 'Invalid forumTags' });
 
     const cap = serverChannelCap();
@@ -183,6 +191,7 @@ router.post('/', authMiddleware, limits.channels(), async (req, res) => {
       type: body.type,
       topic: typeof body.topic === 'string' ? body.topic.trim().slice(0, 1024) : '',
       category: typeof body.category === 'string' && body.category.trim() ? body.category.trim().toUpperCase().slice(0, 32) : 'GENERAL',
+      categoryId: typeof body.categoryId === 'string' ? body.categoryId : null,
       nsfw: body.nsfw ? 1 : 0,
       bitrate: body.type === 'voice' && typeof body.bitrate === 'number' ? Math.min(384000, Math.max(8000, body.bitrate)) : 64000,
       slowmode: typeof body.slowmode === 'number' ? body.slowmode : 0,
@@ -199,6 +208,70 @@ router.post('/', authMiddleware, limits.channels(), async (req, res) => {
     // announcement above carries only the server id; each client refetches
     // its own authorized list.
     return void res.status(201).json(presentChannel(created.channel as unknown as ChannelRow));
+  } catch {
+    return void res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+/**
+ * @openapi
+ * /servers/{sid}/channels/arrange:
+ *   post:
+ *     summary: Kanalların sırasını ve kategorilerini birlikte değiştir
+ *     tags: [Channels]
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - { name: sid, in: path, required: true, schema: { type: string } }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [channels]
+ *             properties:
+ *               channels:
+ *                 type: array
+ *                 items:
+ *                   type: object
+ *                   required: [id, order]
+ *                   properties:
+ *                     id:         { type: string }
+ *                     order:      { type: integer, minimum: 0 }
+ *                     categoryId: { type: string, nullable: true }
+ *     responses:
+ *       200: { description: Hepsi uygulandı }
+ *       400: { description: Geçersiz liste }
+ *       403: { description: İzin yok }
+ *       404: { description: Kanal ya da kategori bu sunucuda değil; hiçbiri uygulanmadı }
+ */
+// POST /api/servers/:sid/channels/arrange
+router.post('/arrange', authMiddleware, limits.channels(), async (req, res) => {
+  try {
+    const userId = castAuthed(req).user.id;
+    const sid = String(req.params.sid ?? '');
+    const perms = await getMemberPerms(userId, sid);
+    if (!hasPermission(perms, PERMS.MANAGE_CHANNELS)) return void res.status(403).json({ error: 'Missing permission: MANAGE_CHANNELS' });
+    const list = (req.body as { channels?: unknown } | undefined)?.channels;
+    if (!Array.isArray(list) || !list.length || list.length > serverChannelCap()) return void res.status(400).json({ error: 'Invalid channels' });
+    const items: Array<{ id: string; order: number; categoryId: string | null }> = [];
+    for (const raw of list as unknown[]) {
+      const { id, order, categoryId = null } = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+      if (typeof id !== 'string' || !id || items.some((item) => item.id === id)
+        || typeof order !== 'number' || !Number.isInteger(order) || order < 0 || order > MAX_PLACE
+        || (categoryId !== null && (typeof categoryId !== 'string' || !categoryId))) {
+        return void res.status(400).json({ error: 'Invalid channels' });
+      }
+      items.push({ id, order, categoryId });
+    }
+    // Somebody who may not see a channel cannot find out by moving it that it exists.
+    const visible = await viewableChannelIds(userId, sid, items.map((item) => item.id));
+    if (items.some((item) => !visible.has(item.id)) || !await Channels.arrangeChannelsAtomic(sid, items)) {
+      return void res.status(404).json({ error: 'Channel or category not found' });
+    }
+    await invalidateChannelList(sid);
+    announceChannelListChanged(req.app.get('io'), sid);
+    return void res.json({ ok: true });
   } catch {
     return void res.status(500).json({ error: 'Internal server error' });
   }
@@ -228,6 +301,10 @@ router.patch('/:cid', authMiddleware, limits.channels(), async (req, res) => {
     if (body.category !== undefined) {
       if (typeof body.category !== 'string' || !body.category.trim()) return void res.status(400).json({ error: 'Invalid category' });
       updates.category = body.category.trim().toUpperCase().slice(0, 32);
+    }
+    if (body.categoryId !== undefined) {
+      if (!(await isCategoryChoice(body.categoryId, sid))) return void res.status(400).json({ error: 'Invalid categoryId' });
+      updates.categoryId = body.categoryId;
     }
     if (body.order !== undefined) {
       if (typeof body.order !== 'number' || !Number.isSafeInteger(body.order) || body.order < 0) return void res.status(400).json({ error: 'Invalid order' });

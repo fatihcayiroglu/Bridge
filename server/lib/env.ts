@@ -9,6 +9,9 @@ import { auditProxyConfig } from './clientIp';
 import { validateWebAuthnOriginConfiguration } from './webauthn-origin';
 import { sharedUploadStorageProblem } from './uploadStorageTopology';
 import { parseRegionConfig } from './regionConfig';
+import { parseDatabaseUrls } from '../db/postgres/primaryFinder';
+import { parseContacts } from './securityTxt';
+import { redisName, sentinelsOf } from './redisSentinelSettings';
 
 const IS_TEST = process.env.NODE_ENV === 'test';
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -84,6 +87,7 @@ const rules = [
   // Sunucu ayarları
   int('PORT',           { min: 1, max: 65535, default: 3001 }),
   int('PG_POOL_MAX',    { min: 1, max: 100 }),
+  int('PG_POOL_IDLE_MS', { min: 100, max: 600_000 }),
   int('MAX_FILE_SIZE_MB', { min: 1, max: 10240 }),  // max 10 GB hardcap
   int('MAX_CHANNELS_PER_SERVER', { min: 1, max: 2000, default: 500 }),
   int('MAX_SERVERS_PER_USER',   { min: 1, max: 1000, default: 100 }),
@@ -234,6 +238,16 @@ const rules = [
     return { name: 'REDIS_URL', ok: true };
   })(),
 
+  // Wrong sentinel settings must stop the start: later they would look like a Redis that cannot be reached.
+  (() => {
+    try {
+      if (sentinelsOf()) redisName();
+      return { name: 'REDIS_SENTINELS', ok: true };
+    } catch (err) {
+      return { name: 'REDIS_SENTINELS', ok: false, message: (err as Error).message };
+    }
+  })(),
+
   // Production: Federation/AP key encryption
   (() => {
     if (!IS_PROD) return { name: 'AP_ENCRYPTION_KEY', ok: true };
@@ -314,6 +328,40 @@ const rules = [
       };
     }
     return { name: 'METRICS_SECRET', ok: true };
+  })(),
+
+  // ── Who to tell about a security hole (lib/securityTxt.ts, /.well-known/security.txt) ──
+  // A contact that is not a URI would be published as it is; better to stop and say so.
+  ((): EnvResult => {
+    try {
+      const contacts = parseContacts(process.env.SECURITY_CONTACT);
+      return { name: 'SECURITY_CONTACT', ok: true, value: contacts.length ? contacts.join(',') : null };
+    } catch (err) {
+      return { name: 'SECURITY_CONTACT', ok: false, message: err instanceof Error ? err.message : 'invalid' };
+    }
+  })(),
+
+  // ── How much free disk uploads leave (lib/diskSpace.ts) ──────────────────────────
+  // A value that is not a number would quietly fall back to 512 MB; better to say so at the start.
+  ((): EnvResult => {
+    const raw = process.env.DISK_MIN_FREE_MB;
+    if (raw === undefined || raw === '') return { name: 'DISK_MIN_FREE_MB', ok: true, value: null };
+    const n = Number(raw);
+    return Number.isFinite(n) && n >= 0
+      ? { name: 'DISK_MIN_FREE_MB', ok: true, value: String(n) }
+      : { name: 'DISK_MIN_FREE_MB', ok: false, message: 'DISK_MIN_FREE_MB must be a number of megabytes, 0 or more' };
+  })(),
+
+  // ── Several regions of one PostgreSQL cluster (db/postgres/primaryFinder.ts) ──────
+  // Unlike BRIDGE_REGION below, this one is used: a malformed list could send writes to a guessed server,
+  // so it stops the start.
+  ((): EnvResult => {
+    try {
+      const endpoints = parseDatabaseUrls(process.env.DATABASE_URLS);
+      return { name: 'DATABASE_URLS', ok: true, value: endpoints ? endpoints.map((e) => e.region).join(',') : null };
+    } catch (err) {
+      return { name: 'DATABASE_URLS', ok: false, message: err instanceof Error ? err.message : 'invalid' };
+    }
   })(),
 
   // ── P9: regional configuration (optional, ADVISORY ONLY) ─────

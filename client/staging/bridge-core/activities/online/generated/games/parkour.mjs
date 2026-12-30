@@ -5,6 +5,7 @@
  */
 import { at, parseStick, round4, steer, collideCircles } from './kit.mjs';
 import { avatar, box, colorFor } from './scene.mjs';
+import { atan2, sin } from './trig.mjs';
 export const COURSE = Object.freeze([
     { x: -4, z: -4, w: 8, d: 8, top: 0, checkpoint: true },
     { x: 6, z: -2, w: 3, d: 4, top: 0.6 },
@@ -33,7 +34,7 @@ const TIME_LIMIT = 240;
 export function platformOffset(p, t) {
     if (!p.move)
         return { x: 0, z: 0 };
-    const o = Math.sin((t / p.move.period) * Math.PI * 2) * p.move.amp;
+    const o = sin((t / p.move.period) * Math.PI * 2) * p.move.amp;
     return p.move.axis === 'x' ? { x: o, z: 0 } : { x: 0, z: o };
 }
 function onPlatform(pos, p, t, pad = 0) {
@@ -61,7 +62,7 @@ export function stepRunner(r, t, dt) {
     }
     steer(r.vel, { x: r.input.x, z: r.input.z }, RUN_SPEED, r.ground !== null ? ACCEL : AIR_ACCEL, dt);
     if (Math.hypot(r.input.x, r.input.z) > 0.1)
-        r.facing = Math.atan2(r.input.z, r.input.x);
+        r.facing = atan2(r.input.z, r.input.x);
     if (r.input.jump && !r.jumpHeld && r.ground !== null) {
         r.vy = JUMP_V;
         r.ground = null;

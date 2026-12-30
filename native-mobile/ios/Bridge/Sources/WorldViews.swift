@@ -1,0 +1,306 @@
+import CoreGraphics
+import SwiftUI
+
+/// The size the core draws the picture in; the screen scales it up. Thirty times a second on the main actor.
+private let drawnWidth = 400
+private let drawnHeight = 225
+
+extension Frame {
+    /// The core's RGBA rows as an image.
+    var image: CGImage? {
+        guard let provider = CGDataProvider(data: rgba as CFData) else { return nil }
+        return CGImage(
+            width: Int(width), height: Int(height), bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: Int(width) * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+            provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent
+        )
+    }
+}
+
+extension PlayNotice {
+    var text: String {
+        switch self {
+        case .notOpen: return String(localized: "world_closed")
+        case .forbidden: return String(localized: "world_err_forbidden")
+        case .full: return String(localized: "world_err_full")
+        case .removed: return String(localized: "world_err_removed")
+        case .replaced: return String(localized: "world_err_replaced")
+        case .lost: return String(localized: "world_err_lost")
+        case .failed: return String(localized: "world_err_failed")
+        case .gameFull: return String(localized: "world_err_game_full")
+        case .gameFailed: return String(localized: "world_err_game")
+        case .nobodyPlays: return String(localized: "world_nobody_plays")
+        case .watchEnded: return String(localized: "world_watch_ended")
+        case .tooFar: return String(localized: "world_too_far")
+        }
+    }
+}
+
+extension GameInfo {
+    var players: String {
+        minPlayers == maxPlayers
+            ? String(format: String(localized: "games_players_exactly"), String(minPlayers))
+            : String(format: String(localized: "games_players"), String(minPlayers), String(maxPlayers))
+    }
+}
+
+/// The 3D world of a voice channel and its ten games (D47-01-09). The shared core (rust/bridge-mobile/src/play.rs)
+/// walks, plays, reads the server and draws the picture; this shows it and turns presses into what is held.
+struct WorldView: View {
+    let serverId: String
+    let channelId: String
+    let name: String
+    @EnvironmentObject private var session: Session
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                if let problem = session.problem { Text(problem.text).foregroundStyle(.red) }
+                if let notice = session.play?.notice { Text(notice.text).foregroundStyle(.red) }
+                content
+            }
+            .padding()
+        }
+        .navigationTitle("🔊 " + name)
+        .task(id: channelId) {
+            session.playLanguage(Locale.preferredLanguages.first ?? "en")
+            await session.enterWorld(serverId: serverId, channelId: channelId)
+        }
+        .onChange(of: session.play?.notice) { _, notice in
+            if let notice { AccessibilityNotification.Announcement(notice.text).post() }
+        }
+        .onDisappear {
+            session.hold(x: 0, z: 0)
+            session.leaveWorld()
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        let view = session.play
+        switch view?.stage {
+        case .none, .some(.out):
+            Button(String(localized: "world_enter")) {
+                Task { await session.enterWorld(serverId: serverId, channelId: channelId) }
+            }
+            .buttonStyle(.borderedProminent)
+        case .some(.entering):
+            HStack(spacing: 12) {
+                ProgressView()
+                Text(String(localized: "world_entering"))
+            }
+        case .some(.world):
+            WorldPicture()
+            Text(String(format: String(localized: "world_people"), String(view?.people ?? 0)))
+            if let heading = view?.heading {
+                Text(String(format: String(localized: "world_play"), heading.title))
+            }
+            Pad()
+            GameList()
+            Button(String(localized: "world_leave")) {
+                session.leaveWorld()
+                dismiss()
+            }
+            .buttonStyle(.bordered)
+        case .some(.game):
+            if let match = view?.playing {
+                WorldPicture()
+                MatchPanel(match: match)
+            }
+        }
+    }
+}
+
+/// The picture the core draws, the names over the people, and the game's own lines under it.
+private struct WorldPicture: View {
+    @EnvironmentObject private var session: Session
+    @Environment(\.accessibilityReduceMotion) private var calm
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { _ in
+            let frame = session.picture(width: drawnWidth, height: drawnHeight, calm: calm)
+            VStack(alignment: .leading, spacing: 8) {
+                GeometryReader { geo in
+                    if let frame, let image = frame.image {
+                        ZStack(alignment: .topLeading) {
+                            // A picture of moving shapes says nothing to VoiceOver; the lines and names below do.
+                            Image(decorative: image, scale: 1)
+                                .resizable()
+                                .frame(width: geo.size.width, height: geo.size.height)
+                            ForEach(Array(frame.labels.enumerated()), id: \.offset) { _, label in
+                                Text(label.text)
+                                    .font(.caption2)
+                                    .padding(.horizontal, 4)
+                                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 4))
+                                    .position(x: CGFloat(label.x) * geo.size.width, y: CGFloat(label.y) * geo.size.height - 10)
+                            }
+                        }
+                    }
+                }
+                .aspectRatio(16 / 9, contentMode: .fit)
+                if let lines = frame?.lines, !lines.isEmpty {
+                    Text(lines.joined(separator: "\n")).font(.body)
+                }
+            }
+        }
+    }
+}
+
+/// Four buttons that stay held while pressed: walking, and in the aimed games turning and power.
+private struct Pad: View {
+    var body: some View {
+        VStack(spacing: 4) {
+            Way(symbol: "arrow.up", text: "world_up", x: 0, z: -1)
+            HStack(spacing: 56) {
+                Way(symbol: "arrow.left", text: "world_left", x: -1, z: 0)
+                Way(symbol: "arrow.right", text: "world_right", x: 1, z: 0)
+            }
+            Way(symbol: "arrow.down", text: "world_down", x: 0, z: 1)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// One way to go, held while pressed. VoiceOver's double tap takes a short step that way.
+private struct Way: View {
+    let symbol: String
+    let text: String.LocalizationValue
+    let x: Double
+    let z: Double
+    @EnvironmentObject private var session: Session
+    @State private var held = false
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.title2)
+            .frame(width: 56, height: 56)
+            .background(held ? Color.accentColor.opacity(0.4) : Color.secondary.opacity(0.2), in: RoundedRectangle(cornerRadius: 12))
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { _ in
+                        if !held {
+                            held = true
+                            session.hold(x: x, z: z)
+                        }
+                    }
+                    .onEnded { _ in
+                        held = false
+                        session.hold(x: 0, z: 0)
+                    }
+            )
+            .accessibilityElement()
+            .accessibilityLabel(String(localized: text))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction {
+                session.hold(x: x, z: z)
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(300))
+                    session.hold(x: 0, z: 0)
+                }
+            }
+    }
+}
+
+private struct GameList: View {
+    @EnvironmentObject private var session: Session
+
+    var body: some View {
+        Text(String(localized: "games_title")).font(.headline).accessibilityAddTraits(.isHeader)
+        ForEach(session.games(), id: \.id) { game in
+            VStack(alignment: .leading, spacing: 4) {
+                Text(game.title)
+                Text(game.players).font(.caption).foregroundStyle(.secondary)
+                HStack {
+                    Button(String(format: String(localized: "world_play"), game.title)) {
+                        session.goToGame(game.id, watch: false)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    if game.watchable {
+                        Button(String(localized: "world_watch")) { session.goToGame(game.id, watch: true) }
+                            .buttonStyle(.bordered)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct MatchPanel: View {
+    let match: MatchView
+    @EnvironmentObject private var session: Session
+
+    var body: some View {
+        let game = match.game
+        Text(game.title).font(.headline).accessibilityAddTraits(.isHeader)
+        if match.phase == .finished { Text(String(localized: "game_over")) }
+        Text(String(format: String(localized: "game_seats"), String(match.players.count), String(game.maxPlayers), String(game.minPlayers)))
+        if let host = match.players.first(where: { $0.host }) {
+            Text(String(format: String(localized: "game_host"), host.name))
+        }
+        let winners = match.players.filter(\.won).map(\.name).joined(separator: ", ")
+        if !winners.isEmpty { Text(String(format: String(localized: "game_winner"), winners)) }
+        if match.watching {
+            Text(String(localized: "world_watching"))
+            if let follows = match.follows { Text(String(format: String(localized: "world_follows"), follows)) }
+        }
+        if match.watchers > 0 { Text(String(format: String(localized: "world_watchers"), String(match.watchers))) }
+        VStack(alignment: .leading, spacing: 8) {
+            if match.canStart {
+                Button(match.phase == .finished ? String(localized: "game_again") : String(localized: "game_start")) { session.startRound() }
+                    .buttonStyle(.borderedProminent)
+            }
+            if match.canJoin {
+                Button(String(localized: "game_join")) { session.joinMatch() }.buttonStyle(.borderedProminent)
+            }
+            if match.canFollow {
+                Button(String(localized: "world_follow_next")) { session.followNext() }.buttonStyle(.bordered)
+            }
+            Button(match.watching ? String(localized: "world_watch_stop") : String(localized: "game_leave")) { session.leaveGame() }
+                .buttonStyle(.bordered)
+        }
+        if !match.watching && match.phase == .playing { Controls(match: match) }
+    }
+}
+
+/// The buttons of the game being played: a stick and two buttons, aim and power, or one button.
+private struct Controls: View {
+    let match: MatchView
+    @EnvironmentObject private var session: Session
+
+    var body: some View {
+        switch match.game.control {
+        case .stick:
+            Pad()
+            HStack {
+                Button(String(localized: "game_main")) { session.press(.main) }.buttonStyle(.borderedProminent)
+                Button(String(localized: "game_action")) { session.press(.action) }.buttonStyle(.bordered)
+            }
+            if match.atKeypad {
+                Text(String(format: String(localized: "game_code"), match.digits))
+                ForEach([0..<5, 5..<10], id: \.lowerBound) { digits in
+                    HStack(spacing: 4) {
+                        ForEach(Array(digits), id: \.self) { d in
+                            Button(String(d)) { session.press(.digit(digit: UInt8(d))) }
+                                .buttonStyle(.bordered)
+                                .frame(minWidth: 44)
+                        }
+                    }
+                }
+            }
+        case .aim:
+            Pad()
+            HStack {
+                Button(String(localized: "game_shoot")) { session.press(.main) }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!match.canShoot)
+                if match.canPlace {
+                    Button(String(localized: "game_place")) { session.press(.place) }.buttonStyle(.bordered)
+                }
+            }
+        case .drop:
+            Button(String(localized: "game_drop")) { session.press(.main) }
+                .buttonStyle(.borderedProminent)
+                .disabled(!match.canDrop)
+        }
+    }
+}

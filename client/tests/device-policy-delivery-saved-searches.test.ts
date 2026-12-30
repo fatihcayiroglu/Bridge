@@ -234,6 +234,9 @@ describe('teslim hatası ürün metni', () => {
       ['RATE_LIMITED', t('delivery_rate_limit', 'Çok hızlı mesaj gönderiyorsunuz. Biraz sonra yeniden deneyin.')],
       ['NONCE_CONFLICT', t('delivery_idempotency_failed', 'Bu gönderim güvenli biçimde yeniden kullanılamadı. Mesajı yeniden gönderin.')],
       ['INVALID_PAYLOAD', t('delivery_invalid_request', 'Mesaj gönderme isteği geçersizdi. Yeniden deneyin.')],
+      ['TOO_MANY_MENTIONS', t('delivery_too_many_mentions', 'Bir mesajda çok fazla kişiyi etiketledin. Daha az kişi etiketleyip yeniden gönder.')],
+      ['DM_NEW_CONVERSATION_LIMIT', t('delivery_dm_new_limit', 'Kısa sürede çok fazla yeni konuşma başlattın. Birkaç dakika sonra yeniden dene.')],
+      ['ENCRYPTED_CONVERSATION', t('dm_encrypted_here', 'Bu konuşma uçtan uca şifreli. Yeni mesajlar burada okunamaz ve yazılamaz; Bridge masaüstü uygulamasını kullanın.')],
     ];
     for (const [code, expected] of cases) {
       expect(messageDeliveryError(code, 'dm')).toBe(expected);

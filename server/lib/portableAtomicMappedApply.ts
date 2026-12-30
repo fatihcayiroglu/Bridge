@@ -8,6 +8,7 @@ import { deriveVerifiedPortableApprovalBinding } from './portableVerifiedApprova
 import { claimPortableImportApproval, type ApprovalPool, type ApprovalClient } from './portableImportApprovalLedger';
 import { requireMappedDestinationGrantParity } from './portableTargetGrantParity';
 import { liveChannelWindowsForRead } from './channelReadExpiryGuard';
+import { insertSealedAudit, type Queries } from '../db/repositories/sealedAudit';
 import { performance } from 'node:perf_hooks';
 
 const HEX64 = /^[0-9a-f]{64}$/;
@@ -216,13 +217,11 @@ export async function applyApprovedPortableCommunityMapping(input: {
       grantsPreserved: true,
       membershipsImported: false,
     });
-    const audit = await client.query(
-      'INSERT INTO audit_logs (_id, "serverId", "actorId", action, target, detail, "createdAt") ' +
-      'VALUES ($1,$2,$3,$4,$5,$6,(EXTRACT(EPOCH FROM clock_timestamp()) * 1000)::bigint) RETURNING _id',
-      [auditId, input.targetServerId, input.ownerId,
-        'portable.mapped_metadata.apply', input.targetServerId, detail],
-    );
-    if (!audit || audit.rows.length !== 1 || audit.rows[0]?._id !== auditId) refuse();
+    const audit = await insertSealedAudit(client as unknown as Queries, {
+      _id: auditId, serverId: input.targetServerId, actorId: input.ownerId,
+      action: 'portable.mapped_metadata.apply', target: input.targetServerId, detail,
+    });
+    if (audit._id !== auditId) refuse();
     maybeFail('before_commit', input.failpoint);
     // Metadata/FK/index/audit writes may themselves wait. Expiry rolls back
     // every mapped update, consumed approval and replay/audit row together.

@@ -8,8 +8,8 @@ use std::ops::Range;
 
 use gpui::{
     App, AvailableSpace, Bounds, ClipboardItem, Context, CursorStyle, Element, ElementId,
-    ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable,
-    GlobalElementId, KeyBinding, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
+    ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable, Global,
+    GlobalElementId, Hsla, KeyBinding, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, PaintQuad, Pixels, Point, SharedString, Style, TextAlign, TextRun,
     UTF16Selection, UnderlineStyle, Window, WrappedLine, actions, div, fill, hsla, point,
     prelude::*, px, relative, rgb, rgba, size,
@@ -191,6 +191,8 @@ pub struct TextField {
     pub multiline: bool,
     /// Let a consumer commit a submission before clearing the editor.
     pub defer_submit_clear: bool,
+    /// It stands in something that has a ground and a margin already.
+    pub bare: bool,
     layout: Option<FieldLayout>,
     is_selecting: bool,
     goal_x: Option<Pixels>,
@@ -199,6 +201,9 @@ pub struct TextField {
     log_to_stderr: bool,
     /// Password mode: see [`TextField::masked`].
     masked: bool,
+    /// The person looks at what they wrote in it. Drawing only: it stays a secret for copying,
+    /// for the input handler and for assistive technology.
+    revealed: bool,
 }
 
 impl EventEmitter<TextFieldEvent> for TextField {}
@@ -218,12 +223,14 @@ impl TextField {
             case_locale: CaseLocale::Turkish,
             multiline: true,
             defer_submit_clear: false,
+            bare: false,
             layout: None,
             is_selecting: false,
             goal_x: None,
             ime_log: Vec::new(),
             log_to_stderr: std::env::var_os("BRIDGE_TEXT_LOG").is_some(),
             masked: false,
+            revealed: false,
         }
     }
 
@@ -244,9 +251,18 @@ impl TextField {
         self.masked
     }
 
+    pub fn is_revealed(&self) -> bool {
+        self.revealed
+    }
+
+    pub fn reveal(&mut self, revealed: bool, cx: &mut Context<Self>) {
+        self.revealed = self.masked && revealed;
+        cx.notify();
+    }
+
     /// What the field draws for its value: the text, or its mask in password mode.
     pub fn display_text(&self) -> Cow<'_, str> {
-        if self.masked {
+        if self.masked && !self.revealed {
             Cow::Owned(mask::masked(self.model.text()))
         } else {
             Cow::Borrowed(self.model.text())
@@ -255,6 +271,11 @@ impl TextField {
 
     pub fn text(&self) -> &str {
         self.model.text()
+    }
+
+    /// Where the next letter goes.
+    pub fn cursor(&self) -> usize {
+        self.model.cursor()
     }
 
     pub fn layout(&self) -> Option<&FieldLayout> {
@@ -305,6 +326,7 @@ impl TextField {
     /// Finish an accepted deferred submission.
     pub fn clear_submitted_text(&mut self, cx: &mut Context<Self>) {
         self.model.reset("");
+        self.revealed = false;
         self.changed(cx);
     }
 
@@ -746,11 +768,40 @@ impl IntoElement for TextFieldElement {
     }
 }
 
-fn runs_for(field: &TextField, window: &Window) -> (SharedString, Vec<TextRun>) {
+/// The colours of every field, for an application that has themes.
+#[derive(Debug, Clone, Copy)]
+pub struct FieldColors {
+    pub ground: Hsla,
+    /// Around a field, and around the one that is written in.
+    pub edge: Hsla,
+    pub focus: Hsla,
+    pub text: Hsla,
+    pub placeholder: Hsla,
+}
+
+impl Global for FieldColors {}
+
+impl FieldColors {
+    fn of(cx: &App) -> Self {
+        cx.try_global().copied().unwrap_or(FieldColors {
+            ground: rgb(0x383a40).into(),
+            edge: rgb(0x4e5058).into(),
+            focus: rgb(0x5865f2).into(),
+            text: rgb(0xdbdee1).into(),
+            placeholder: hsla(0., 0., 0.5, 0.6),
+        })
+    }
+}
+
+fn runs_for(
+    field: &TextField,
+    colors: FieldColors,
+    window: &Window,
+) -> (SharedString, Vec<TextRun>) {
     let style = window.text_style();
     let empty = field.model.text().is_empty();
     let (text, color) = if empty {
-        (field.placeholder.clone(), hsla(0., 0., 0.5, 0.6))
+        (field.placeholder.clone(), colors.placeholder)
     } else {
         (
             SharedString::from(field.display_text().into_owned()),
@@ -813,7 +864,7 @@ impl Element for TextFieldElement {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, ()) {
-        let (text, runs) = runs_for(self.field.read(cx), window);
+        let (text, runs) = runs_for(self.field.read(cx), FieldColors::of(cx), window);
         let font_size = window.text_style().font_size.to_pixels(window.rem_size());
         let line_height = window.line_height();
         let mut style = Style::default();
@@ -852,7 +903,7 @@ impl Element for TextFieldElement {
         cx: &mut App,
     ) -> Prepaint {
         let field = self.field.read(cx);
-        let (text, runs) = runs_for(field, window);
+        let (text, runs) = runs_for(field, FieldColors::of(cx), window);
         let font_size = window.text_style().font_size.to_pixels(window.rem_size());
         let lh = window.line_height();
         let shaped = window
@@ -869,7 +920,8 @@ impl Element for TextFieldElement {
             start += len + 1;
             y += h;
         }
-        let mask_bounds = field.masked.then(|| mask::boundaries(field.model.text()));
+        let hidden = field.masked && !field.revealed;
+        let mask_bounds = hidden.then(|| mask::boundaries(field.model.text()));
         let layout = FieldLayout {
             lines: lines.clone(),
             bounds,
@@ -973,6 +1025,7 @@ impl Element for TextFieldElement {
 
 impl Render for TextField {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let colors = FieldColors::of(cx);
         div()
             .id("bridge-text-field")
             .key_context(KEY_CONTEXT)
@@ -1021,8 +1074,11 @@ impl Render for TextField {
             .w_full()
             .p(px(8.))
             .rounded(px(6.))
-            .bg(rgb(0x383a40))
-            .text_color(rgb(0xdbdee1))
+            .when(!self.bare, |d| {
+                let edge = d.bg(colors.ground).border_1().border_color(colors.edge);
+                edge.focus(|d| d.border_color(colors.focus))
+            })
+            .text_color(colors.text)
             .text_size(px(16.))
             .line_height(px(22.))
             .child(TextFieldElement { field: cx.entity() })

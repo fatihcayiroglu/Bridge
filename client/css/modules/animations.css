@@ -30,7 +30,7 @@
 
 /* ── CATEGORY CHANNEL LIST ───────────────────────────────────── */
 .ch-category { user-select: none; }
-.cat-arrow { color: var(--text-3); font-size: 9px; margin-right: 2px; }
+.cat-arrow { color: var(--text-3); font-size: calc(9px * var(--font-scale, 1)); margin-right: 2px; }
 
 /* ── STATUS DOT CLICKABLE ────────────────────────────────────── */
 #my-status-dot { cursor: pointer; transition: transform .15s; }
@@ -66,18 +66,18 @@
   border-bottom: 1px solid var(--bg-tertiary, #202225);
   background: var(--bg-secondary, #2f3136);
 }
-.thread-icon { font-size: 16px; }
+.thread-icon { font-size: var(--text-lg); }
 .thread-title {
   flex: 1;
   font-weight: 600;
-  font-size: 15px;
+  font-size: var(--text-md);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text-primary, #dcddde);
 }
 .thread-count {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--text-muted, #72767d);
   white-space: nowrap;
 }
@@ -86,7 +86,7 @@
   border: none;
   color: var(--text-muted, #72767d);
   cursor: pointer;
-  font-size: 16px;
+  font-size: var(--text-lg);
   padding: 2px 6px;
   border-radius: 4px;
   transition: color .15s, background .15s;
@@ -102,7 +102,7 @@
 }
 .thread-loading, .thread-empty {
   color: var(--text-muted, #72767d);
-  font-size: 13px;
+  font-size: var(--text-sm-p);
   text-align: center;
   padding: 24px 12px;
 }
@@ -118,14 +118,14 @@
   width: 32px; height: 32px;
   border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
-  font-size: 12px; font-weight: 700; color: #fff;
+  font-size: var(--text-sm); font-weight: 700; color: #fff;
   flex-shrink: 0;
 }
 .tmsg-body { flex: 1; min-width: 0; }
 .tmsg-header { display: flex; align-items: baseline; gap: 6px; margin-bottom: 2px; }
-.tmsg-author { font-weight: 600; font-size: 13px; }
-.tmsg-time { font-size: 11px; color: var(--text-muted, #72767d); }
-.tmsg-text { font-size: 14px; color: var(--text-primary, #dcddde); word-break: break-word; line-height: 1.5; }
+.tmsg-author { font-weight: 600; font-size: var(--text-sm-p); }
+.tmsg-time { font-size: var(--text-xs); color: var(--text-muted, #72767d); }
+.tmsg-text { font-size: var(--text-base); color: var(--text-primary, #dcddde); word-break: break-word; line-height: 1.5; }
 .thread-input-wrap {
   display: flex;
   align-items: flex-end;
@@ -140,7 +140,7 @@
   border: none;
   border-radius: 8px;
   color: var(--text-primary, #dcddde);
-  font-size: 14px;
+  font-size: var(--text-base);
   padding: 8px 12px;
   resize: none;
   outline: none;
@@ -149,12 +149,12 @@
   font-family: inherit;
 }
 .thread-send-btn {
-  background: var(--brand, #2d9cdb);
+  background: var(--brand-ink);
   border: none;
   border-radius: 50%;
   width: 32px; height: 32px;
-  color: #fff;
-  font-size: 16px;
+  color: var(--text-on-solid);
+  font-size: var(--text-lg);
   cursor: pointer;
   display: flex; align-items: center; justify-content: center;
   flex-shrink: 0;

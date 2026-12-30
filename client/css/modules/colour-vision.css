@@ -1,0 +1,88 @@
+/* ── Bridge · colour-vision.css ─────────────────────────────────────────────
+   Colours for people who tell some colours apart less well (D29-02-06), chosen in Settings > Appearance and kept on
+   this device (js/core/product-preferences.ts). They take the place of red, green and yellow wherever these say
+   something: online, away, do not disturb, success, warning and danger. The colours come from the Okabe–Ito set,
+   which stays apart for the common kinds of colour blindness; words on them keep 4.5:1 and the dots keep 3:1
+   (tests/colour-vision.test.ts). Status is told by shape too, in every palette (components.css).
+   ─────────────────────────────────────────────────────────────────────────── */
+
+/* Red and green look alike (protanopia, deuteranopia): blue for good, orange for danger, yellow for away. */
+:root[data-colour-vision="red-green"],
+:root[data-colour-vision="red-green"] body {
+  --green: #56B4E9;
+  --green-bg: rgba(86, 180, 233, 0.14);
+  --online: #56B4E9;
+  --status-online: #56B4E9;
+  --red: #E69F00;
+  --red-bg: rgba(230, 159, 0, 0.14);
+  --red-rgb: 230, 159, 0;
+  --danger: #E69F00;
+  --status-dnd: #E69F00;
+  --yellow: #F0E442;
+  --yellow-bg: rgba(240, 228, 66, 0.14);
+  --status-idle: #F0E442;
+}
+:root[data-colour-vision="red-green"][data-theme="light"],
+:root[data-colour-vision="red-green"][data-theme="light"] body {
+  --green: #0067A3;
+  --online: #0067A3;
+  --status-online: #0067A3;
+  --red: #A35A00;
+  --red-rgb: 163, 90, 0;
+  --danger: #A35A00;
+  --status-dnd: #A35A00;
+  --yellow: #7A6500;
+  --status-idle: #7A6500;
+}
+
+/* Blue and yellow look alike (tritanopia): bluish green for good, vermilion for danger, reddish purple for away. */
+:root[data-colour-vision="blue-yellow"],
+:root[data-colour-vision="blue-yellow"] body {
+  --green: #2EC4A0;
+  --green-bg: rgba(46, 196, 160, 0.14);
+  --online: #2EC4A0;
+  --status-online: #2EC4A0;
+  --red: #F57F3D;
+  --red-bg: rgba(245, 127, 61, 0.14);
+  --red-rgb: 245, 127, 61;
+  --danger: #F57F3D;
+  --status-dnd: #F57F3D;
+  --yellow: #E58FC0;
+  --yellow-bg: rgba(229, 143, 192, 0.14);
+  --status-idle: #E58FC0;
+}
+:root[data-colour-vision="blue-yellow"][data-theme="light"],
+:root[data-colour-vision="blue-yellow"][data-theme="light"] body {
+  --green: #007A5A;
+  --online: #007A5A;
+  --status-online: #007A5A;
+  --red: #B84A00;
+  --red-rgb: 184, 74, 0;
+  --danger: #B84A00;
+  --status-dnd: #B84A00;
+  --yellow: #A8457E;
+  --status-idle: #A8457E;
+}
+
+/* What is worked out from these is worked out again here, where they changed. */
+:root[data-colour-vision] ,
+:root[data-colour-vision] body {
+  --success: var(--green);
+  --warning: var(--yellow);
+  --danger-bg: var(--red-bg);
+  --danger-hover: color-mix(in srgb, var(--danger) 86%, black);
+  --success-hover: color-mix(in srgb, var(--green) 86%, black);
+}
+
+/* The swatches of Settings > Appearance show each palette as it is, whichever one is worn. */
+.cv-swatch { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+.cv-swatch[data-kind="away"] { -webkit-mask: radial-gradient(circle at 22% 22%, transparent 42%, #000 46%); mask: radial-gradient(circle at 22% 22%, transparent 42%, #000 46%); }
+.cv-swatch[data-vision="typical"][data-kind="good"] { background: #2ecc9a; }
+.cv-swatch[data-vision="typical"][data-kind="away"] { background: #f5a623; }
+.cv-swatch[data-vision="typical"][data-kind="danger"] { background: #e05260; }
+.cv-swatch[data-vision="red-green"][data-kind="good"] { background: #56B4E9; }
+.cv-swatch[data-vision="red-green"][data-kind="away"] { background: #F0E442; }
+.cv-swatch[data-vision="red-green"][data-kind="danger"] { background: #E69F00; }
+.cv-swatch[data-vision="blue-yellow"][data-kind="good"] { background: #2EC4A0; }
+.cv-swatch[data-vision="blue-yellow"][data-kind="away"] { background: #E58FC0; }
+.cv-swatch[data-vision="blue-yellow"][data-kind="danger"] { background: #F57F3D; }

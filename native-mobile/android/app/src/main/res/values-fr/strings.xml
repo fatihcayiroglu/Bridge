@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native-mobile/tools/strings.mjs from the catalogue of ten languages. Do not edit. -->
+<resources>
+    <string name="sign_in" formatted="false">Se connecter</string>
+    <string name="username" formatted="false">Nom d\'utilisateur</string>
+    <string name="password" formatted="false">Mot de passe</string>
+    <string name="show_password" formatted="false">Afficher le mot de passe</string>
+    <string name="hide_password" formatted="false">Masquer le mot de passe</string>
+    <string name="server_address" formatted="false">Adresse du serveur</string>
+    <string name="address_plain" formatted="false">Cette adresse n’est pas chiffrée. Utilise une adresse qui commence par https://.</string>
+    <string name="address_bad" formatted="false">Ce n’est pas l’adresse d’un serveur.</string>
+    <string name="two_factor_code" formatted="false">Code à deux facteurs</string>
+    <string name="verify" formatted="false">Vérifier</string>
+    <string name="back" formatted="false">Retour</string>
+    <string name="sign_out" formatted="false">Se déconnecter</string>
+    <string name="sign_in_missing" formatted="false">Le nom d\'utilisateur et le mot de passe sont requis.</string>
+    <string name="wrong_credentials" formatted="false">Le nom d’utilisateur ou le mot de passe est incorrect.</string>
+    <string name="wrong_code" formatted="false">Ce code n’est pas le bon.</string>
+    <string name="code_expired" formatted="false">Trop tard pour ce code. Reconnecte-toi.</string>
+    <string name="session_ended" formatted="false">Votre session est terminée. Reconnectez-vous.</string>
+    <string name="server_unreachable" formatted="false">Serveur injoignable. Vérifiez son adresse et votre connexion.</string>
+    <string name="too_many">Trop de tentatives. Réessayez dans %1$s s.</string>
+    <string name="vault_closed" formatted="false">Le téléphone n’a pas pu conserver la connexion en sécurité. Tu te reconnecteras la prochaine fois.</string>
+    <string name="unverified" formatted="false">Confirme d’abord ton adresse e-mail avec le lien qui y a été envoyé.</string>
+    <string name="not_allowed" formatted="false">Tu n’as pas le droit de faire cela ici.</string>
+    <string name="gone" formatted="false">Ceci n’existe plus.</string>
+    <string name="too_long" formatted="false">Le message dépasse 2000 caractères.</string>
+    <string name="refused">Refusé par le serveur : %1$s</string>
+    <string name="unexpected" formatted="false">Le serveur a donné une réponse que cette application ne comprend pas.</string>
+    <string name="keys_elsewhere" formatted="false">Cette conversation est chiffrée de bout en bout et ses clés ne sont pas sur ce téléphone.</string>
+    <string name="servers" formatted="false">Serveurs</string>
+    <string name="direct_messages" formatted="false">Messages privés</string>
+    <string name="composer" formatted="false">Message</string>
+    <string name="send" formatted="false">Envoyer</string>
+    <string name="sending" formatted="false">Envoi…</string>
+    <string name="failed" formatted="false">Envoi impossible</string>
+    <string name="waiting_for_line" formatted="false">En attente de connexion ; le message partira à ce moment-là.</string>
+    <string name="retry" formatted="false">Réessayer</string>
+    <string name="discard" formatted="false">Abandonner</string>
+    <string name="edit" formatted="false">Modifier</string>
+    <string name="edited" formatted="false">(modifié)</string>
+    <string name="delete" formatted="false">Supprimer</string>
+    <string name="reply" formatted="false">Répondre</string>
+    <string name="replying" formatted="false">Réponse à</string>
+    <string name="cancel_reply" formatted="false">Annuler la réponse</string>
+    <string name="cancel" formatted="false">Annuler</string>
+    <string name="save" formatted="false">Enregistrer</string>
+    <string name="copy_text" formatted="false">Copier le texte</string>
+    <string name="loading" formatted="false">Chargement…</string>
+    <string name="no_messages" formatted="false">Aucun message pour l’instant</string>
+    <string name="older" formatted="false">Messages plus anciens</string>
+    <string name="connecting" formatted="false">Connexion…</string>
+    <string name="offline_waiting" formatted="false">Pas de connexion Internet. Nous reprendrons dès que la connexion sera rétablie.</string>
+    <string name="settings" formatted="false">Paramètres</string>
+    <string name="theme" formatted="false">Thème</string>
+    <string name="theme_system" formatted="false">Comme le système</string>
+    <string name="theme_light" formatted="false">Clair</string>
+    <string name="theme_dark" formatted="false">Sombre</string>
+    <string name="theme_midnight" formatted="false">Minuit</string>
+    <string name="theme_aurora" formatted="false">Aurore</string>
+    <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="second_factor" formatted="false">Il faut pour cela un code de ton application d’authentification ou un code de secours.</string>
+    <string name="pair_code" formatted="false">Code sur l’autre appareil</string>
+    <string name="pair_open" formatted="false">Se connecter avec un autre appareil</string>
+    <string name="pair_help" formatted="false">Sur un appareil où vous êtes connecté, scannez ceci avec l’appareil photo ou saisissez le code dans Paramètres › Sécurité. Autorisez ensuite la connexion.</string>
+    <string name="pair_getting" formatted="false">Obtention d’un code…</string>
+    <string name="pair_waiting" formatted="false">En attente de l’autre appareil.</string>
+    <string name="pair_over" formatted="false">Le code a expiré. Demandez-en un nouveau.</string>
+    <string name="pair_refused" formatted="false">Refusé sur l’autre appareil.</string>
+    <string name="pair_again" formatted="false">Nouveau code</string>
+    <string name="pair_enter" formatted="false">Connecter un nouvel appareil</string>
+    <string name="pair_enter_help" formatted="false">Sur l’écran de connexion du nouvel appareil, choisissez « Se connecter avec un autre appareil » et saisissez ici le code affiché.</string>
+    <string name="pair_ask_title" formatted="false">Autoriser cet appareil à accéder à votre compte ?</string>
+    <string name="pair_ask">%1$s souhaite se connecter à votre compte.</string>
+    <string name="pair_allow" formatted="false">Autoriser</string>
+    <string name="pair_refuse" formatted="false">Refuser</string>
+    <string name="pair_allowed">Autorisé : %1$s. La connexion se fera dans un instant.</string>
+    <string name="pair_refused_here" formatted="false">Refusé ; ce code n’est plus valable.</string>
+    <string name="pair_unknown" formatted="false">Ce code n’existe pas ou a expiré. Demandez-en un nouveau sur l’autre appareil.</string>
+    <string name="pair_lost" formatted="false">Pas de connexion au serveur. Nouvel essai…</string>
+    <string name="pair_other_network" formatted="false">Attention : cet appareil est sur un autre réseau que celui-ci.</string>
+    <string name="pair_ask_only">N’autorisez que si vous voyez le code %1$s sur votre propre appareil, devant vous. Si quelqu’un vous a envoyé ce code, refusez : on tente peut-être de prendre le contrôle de votre compte.</string>
+    <string name="pair_seen" formatted="false">Votre autre appareil a lu le code. Confirmez sur celui-ci.</string>
+    <string name="pair_taken" formatted="false">Ce code est déjà ouvert sur un autre appareil. Seul cet appareil peut le valider.</string>
+    <string name="pair_sign_in_again" formatted="false">Reconnectez-vous sur cet appareil pour valider de nouveaux appareils.</string>
+    <string name="session_desktop" formatted="false">Bridge pour ordinateur</string>
+    <string name="session_mobile" formatted="false">Bridge mobile</string>
+    <string name="session_unknown" formatted="false">Application inconnue</string>
+    <string name="cue_message">Message de %1$s</string>
+    <string name="cue_connect_lost" formatted="false">Connexion perdue. Nouvelle tentative…</string>
+    <string name="cue_connect_back" formatted="false">Reconnecté</string>
+    <string name="cue_somebody" formatted="false">Quelqu’un</string>
+    <string name="friends" formatted="false">Amis</string>
+    <string name="friends_none" formatted="false">Vous n’avez pas encore d’amis.</string>
+    <string name="friends_pending">En attente (%1$s)</string>
+    <string name="friends_pending_none" formatted="false">Aucune demande en attente.</string>
+    <string name="add_friend" formatted="false">Ajouter un ami</string>
+    <string name="friend_name" formatted="false">Nom d’utilisateur</string>
+    <string name="friend_send" formatted="false">Envoyer la demande</string>
+    <string name="friend_sent" formatted="false">Demande d’ami envoyée.</string>
+    <string name="friend_accept" formatted="false">Accepter</string>
+    <string name="friend_decline" formatted="false">Refuser</string>
+    <string name="friend_remove" formatted="false">Retirer des amis</string>
+    <string name="block_user" formatted="false">Bloquer l’utilisateur</string>
+    <string name="blocked_users" formatted="false">Utilisateurs bloqués</string>
+    <string name="unblock" formatted="false">Débloquer</string>
+    <string name="presence_online" formatted="false">En ligne</string>
+    <string name="presence_idle" formatted="false">Inactif</string>
+    <string name="presence_dnd" formatted="false">Ne pas déranger</string>
+    <string name="presence_offline" formatted="false">Hors ligne</string>
+    <string name="world_title" formatted="false">Monde 3D</string>
+    <string name="world_enter" formatted="false">Entrer dans le monde 3D</string>
+    <string name="world_entering" formatted="false">Entrée dans le monde 3D</string>
+    <string name="world_leave" formatted="false">Quitter le monde</string>
+    <string name="world_people">%1$s personnes ici</string>
+    <string name="world_play">Jouer à %1$s</string>
+    <string name="world_watch" formatted="false">Regarder</string>
+    <string name="world_watch_stop" formatted="false">Ne plus regarder</string>
+    <string name="world_watching" formatted="false">Tu regardes</string>
+    <string name="world_watchers">%1$s en spectateur</string>
+    <string name="world_follows">L\'image suit %1$s</string>
+    <string name="world_follow_next" formatted="false">Suivre le joueur suivant</string>
+    <string name="world_up" formatted="false">Avancer</string>
+    <string name="world_down" formatted="false">Reculer</string>
+    <string name="world_left" formatted="false">À gauche</string>
+    <string name="world_right" formatted="false">À droite</string>
+    <string name="world_closed" formatted="false">Le monde 3D n\'est pas ouvert sur ce serveur</string>
+    <string name="world_too_far" formatted="false">Impossible d\'atteindre l\'entrée du jeu. Réessaie.</string>
+    <string name="world_err_full" formatted="false">Le monde est plein (16 personnes au maximum)</string>
+    <string name="world_err_removed" formatted="false">Un modérateur t\'a retiré du monde. Réessaie plus tard.</string>
+    <string name="world_err_forbidden" formatted="false">Tu n\'as pas accès au monde de ce salon</string>
+    <string name="world_err_replaced" formatted="false">Le monde a été ouvert sur un autre de tes appareils</string>
+    <string name="world_err_lost" formatted="false">La connexion au monde a été perdue</string>
+    <string name="world_err_failed" formatted="false">L\'action a échoué</string>
+    <string name="world_err_game_full" formatted="false">La partie a déjà commencé ou est complète</string>
+    <string name="world_err_game" formatted="false">Impossible d\'ouvrir la partie pour l\'instant</string>
+    <string name="world_nobody_plays" formatted="false">Personne ne joue ici en ce moment</string>
+    <string name="world_watch_ended" formatted="false">La partie que tu regardais est fermée : tout le monde est parti</string>
+    <string name="game_start" formatted="false">Lancer la partie</string>
+    <string name="game_again" formatted="false">Rejouer</string>
+    <string name="game_leave" formatted="false">Quitter la partie</string>
+    <string name="game_join" formatted="false">Rejoindre et jouer</string>
+    <string name="game_main" formatted="false">Jouer ou sauter</string>
+    <string name="game_action" formatted="false">Utiliser</string>
+    <string name="game_shoot" formatted="false">Tirer</string>
+    <string name="game_drop" formatted="false">Lâcher le bloc</string>
+    <string name="game_place" formatted="false">Placer la bille</string>
+    <string name="game_code">Code : %1$s</string>
+    <string name="game_seats">%1$s joueurs sur %2$s, %3$s au minimum</string>
+    <string name="game_host">%1$s lance la partie</string>
+    <string name="game_winner">Victoire : %1$s</string>
+    <string name="game_over" formatted="false">Partie terminée</string>
+    <string name="games_title" formatted="false">Jeux</string>
+    <string name="games_players">%1$s à %2$s joueurs</string>
+    <string name="games_players_exactly">%1$s joueurs</string>
+</resources>

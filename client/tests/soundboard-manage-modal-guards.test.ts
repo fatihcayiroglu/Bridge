@@ -71,7 +71,7 @@ const manageModal = () => document.getElementById('sound-manage-modal');
 beforeEach(() => {
   stopSoundboard(); closeSoundboardPanel();
   initSoundboardSocket(new FakeSocket())();
-  document.body.innerHTML = '<div class="chat-area"></div>';
+  document.body.innerHTML = '<div class="main-content"></div>';
   localStorage.clear();
   toast.mockReset(); apiFetch.mockReset();
   vi.stubGlobal('toast', toast); vi.stubGlobal('apiFetch', apiFetch); BridgeRegistry.register('apiFetch', apiFetch as never); vi.stubGlobal('API', 'https://bridge.test');

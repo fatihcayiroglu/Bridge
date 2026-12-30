@@ -1,6 +1,8 @@
 <!-- client/js/core/server-settings/tabs/MediaTab.svelte -->
 <!-- ADR-0008 Faz 2 — server-settings.ts banner/icon upload → Svelte 5 Runes  -->
 <script lang="ts">
+  import { confirmProductAction } from '../../product-dialog.ts';
+  import FilePick from '../../ui/FilePick.svelte';
   import { t } from '../../i18n/reactive.svelte.ts';
   import { isStillCurrentServer, type ServerSettingsStore } from '../stores/serverSettingsStore';
   import { getAPI } from '../../globals.js';
@@ -64,6 +66,7 @@
   }
 
   async function removeBanner(): Promise<void> {
+    if (!await confirmProductAction({ title: t('med_banner', 'Sunucu Banner\'ı'), message: t('med_banner_remove_ask'), confirmLabel: t('ui_kaldir'), tone: 'danger' })) return;
     const sid = mediaServerId(); if (!sid) return;
     try {
       const r = await apiFetch(`${API}/api/servers/${encodeURIComponent(sid)}/banner`, { method: 'DELETE' });
@@ -117,12 +120,9 @@
         : 'background: linear-gradient(135deg,#2d9cdb,#3ba55c);'}
     ></div>
     <div class="media-btn-row">
-      <label class="btn" class:disabled={bannerUploading}>
-        {bannerUploading ? t("loading") : t("surface_banner_yukle_408299")}
-        <input id="server-banner-upload" type="file" accept="image/*" style="display:none" onchange={uploadBanner} />
-      </label>
+      <FilePick id="server-banner-upload" label={bannerUploading ? t("loading") : t("surface_banner_yukle_408299")} accept="image/*" disabled={bannerUploading} onpick={(event) => void uploadBanner(event)} />
       {#if store.bannerUrl}
-        <button type="button" class="btn btn-sm" onclick={removeBanner}>
+        <button type="button" class="ui-btn" onclick={removeBanner}>
           {t('ui_kaldir')}
         </button>
       {/if}
@@ -144,10 +144,7 @@
           {store.server?.name?.[0] ?? '?'}
         </div>
       {/if}
-      <label class="btn" class:disabled={iconUploading}>
-        {iconUploading ? t("loading") : t("surface_ikon_yukle_1e806f")}
-        <input id="server-icon-upload" type="file" accept="image/*" style="display:none" onchange={uploadIcon} />
-      </label>
+      <FilePick id="server-icon-upload" label={iconUploading ? t("loading") : t("surface_ikon_yukle_1e806f")} accept="image/*" disabled={iconUploading} onpick={(event) => void uploadIcon(event)} />
     </div>
     <p class="media-hint">{t('med_icon_hint', 'Max 8MB • Kare, PNG/WebP önerilir')}</p>
   </div>
@@ -162,7 +159,7 @@
     margin-bottom: 8px;
   }
   .media-btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
-  .media-hint    { font-size: 11px; color: var(--text-muted); margin: 4px 0 0; }
+  .media-hint    { font-size: var(--text-xs); color: var(--text-muted); margin: 4px 0 0; }
 
   .media-icon-wrap { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
   .media-icon-preview {
@@ -175,10 +172,9 @@
   }
   .media-icon-preview--letter {
     display: flex; align-items: center; justify-content: center;
-    font-size: 20px; font-weight: 700;
-    background: var(--brand, #2d9cdb);
+    font-size: var(--text-xl); font-weight: 700;
+    background: var(--brand-ink);
     color: var(--text-on-solid);
   }
 
-  label.btn.disabled { opacity: .5; pointer-events: none; }
 </style>

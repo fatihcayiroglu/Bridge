@@ -30,6 +30,8 @@ function session(): WatchSession {
     participants: new Map([['sock-a', { userId: 'u1', displayName: 'A' }]]),
     hostSocketId: 'sock-a',
     createdAt: 500,
+    queue: [{ id: 'q1', videoId: 'aaaaaaaaaaa', addedBy: 'u1', addedByName: 'A' }],
+    handedOver: true,
   };
 }
 
@@ -67,6 +69,20 @@ describe('watchStore authoritative session contract', () => {
     });
     expect(restored?.participants).toBeInstanceOf(Map);
     expect(restored?.participants.get('sock-a')?.userId).toBe('u1');
+    expect(restored).toMatchObject({ queue: [{ id: 'q1', videoId: 'aaaaaaaaaaa', addedBy: 'u1', addedByName: 'A' }], handedOver: true });
+  });
+
+  it('a session kept before the queue existed has none; a broken queue is refused', async () => {
+    available = true;
+    const old = { sessionId: 'sess-1', channelId: 'ch-1', videoId: null, playing: false, positionMs: 0, updatedAt: 1, revision: 0, participants: [], hostSocketId: 's', createdAt: 1 };
+    get.mockResolvedValueOnce(old);
+    expect(await watchStore.get('ch-1')).toMatchObject({ queue: [], handedOver: false });
+    get.mockResolvedValueOnce({ ...old, queue: 'x' });
+    await expect(watchStore.get('ch-1')).rejects.toThrow(/Invalid persisted watch queue/);
+    get.mockResolvedValueOnce({ ...old, queue: [{ id: 'q', videoId: 1 }] });
+    await expect(watchStore.get('ch-1')).rejects.toThrow(/Invalid persisted watch queue item/);
+    get.mockResolvedValueOnce({ ...old, queue: [null] });
+    await expect(watchStore.get('ch-1')).rejects.toThrow(/Invalid persisted watch queue item/);
   });
 
   it('corrupt shared state is rejected instead of falling back to an empty session', async () => {

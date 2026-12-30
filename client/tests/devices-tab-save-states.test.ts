@@ -106,7 +106,8 @@ describe('save state machine', () => {
     await fireEvent.click(saveButton());
     await vi.waitFor(() => expect(saveButton().textContent?.trim()).toBe('✓ Kaydedildi'));
     expect(saveButton().classList.contains('btn--saved')).toBe(true);
-    expect(setDevicePreference).toHaveBeenCalledTimes(7);
+    // Seven before sound profiles; the automatic gain switch (D15-04-11) is the eighth.
+    expect(setDevicePreference).toHaveBeenCalledTimes(8);
     expect(registryCall).toHaveBeenCalledWith('voice:applyDeviceSettings', expect.objectContaining({
       noiseSuppression: expect.any(Boolean),
       echoCancellation: expect.any(Boolean),
@@ -155,18 +156,20 @@ describe('save state machine', () => {
     await waitFor(() => expect(saveButton()).not.toBeNull());
 
     const toggles = [...document.querySelectorAll<HTMLButtonElement>('.toggle-btn')];
-    expect(toggles).toHaveLength(2);
-    const before = toggles.map(toggle => toggle.getAttribute('aria-pressed'));
+    // Noise suppression, echo cancellation and, since sound profiles (D15-04-11), automatic gain.
+    expect(toggles).toHaveLength(3);
+    const before = toggles.map(toggle => toggle.getAttribute('aria-checked'));
     await fireEvent.click(toggles[0]!);
     await fireEvent.click(toggles[1]!);
+    await fireEvent.click(toggles[2]!);
     const after = [...document.querySelectorAll<HTMLButtonElement>('.toggle-btn')]
-      .map(toggle => toggle.getAttribute('aria-pressed'));
+      .map(toggle => toggle.getAttribute('aria-checked'));
     expect(after).not.toEqual(before);
 
     await fireEvent.click(saveButton());
     await waitFor(() => expect(registryCall).toHaveBeenCalledWith(
       'voice:applyDeviceSettings',
-      expect.objectContaining({ noiseSuppression: after[0] === 'true', echoCancellation: after[1] === 'true' }),
+      expect.objectContaining({ noiseSuppression: after[0] === 'true', echoCancellation: after[1] === 'true', autoGainControl: after[2] === 'true' }),
     ));
   });
 

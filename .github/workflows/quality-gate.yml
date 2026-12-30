@@ -310,6 +310,12 @@ jobs:
       # run 51043560634). With `workerIdleMemoryLimit` Jest restarts the worker
       # after any file that leaves it above the limit; coverage is collected per
       # file, so nothing is lost. `--logHeapUsage` records each file's heap.
+      # ADR-0019: server/tests/game-engine.test.ts plays the TypeScript and the Rust rules side by side; it needs the
+      # Rust rules as WebAssembly and fails (not skips) without them.
+      - name: The Rust game rules as WebAssembly
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --target wasm32-unknown-unknown
+          cd rust && cargo +1.100.1 build --locked -p bridge-game-rules --release --target wasm32-unknown-unknown
       - name: Run server tests (full suite, with coverage)
         run: cd server && npx jest --coverage --maxWorkers=1 --workerIdleMemoryLimit=1536MB --logHeapUsage --forceExit --json --outputFile=jest-results.json
       # Yesil olmak yetmez: kosunun ne kadarini OLCTUGU de dogrulanir.
@@ -776,6 +782,19 @@ jobs:
       - name: Tear down isolated S3 test service
         if: ${{ always() }}
         run: docker rm -f bridge-ci-s3 || true
+      - name: Give Firefox a silent sound device
+        if: ${{ !cancelled() }}
+        run: |
+          # The runner has no sound card. Firefox ends every sound there with OnMediaSinkAudioError, while Chromium and
+          # WebKit bring a silent device of their own. A PulseAudio sink that plays into nothing gives Firefox one too;
+          # no test and no check changes.
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq pulseaudio
+          pulseaudio --check || pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=ci_silent sink_properties=device.description=CI-silent
+          pactl set-default-sink ci_silent
+          pactl info | grep -E 'Server String|Default Sink'
+          echo "PULSE_SERVER=unix:$(pactl info | sed -n 's/^Server String: //p')" >> "$GITHUB_ENV"
       - name: Firefox compatibility suite
         if: ${{ !cancelled() }}
         run: cd e2e && npx playwright test --project=firefox --retries=0 --output=test-results/firefox --reporter=list

@@ -8,6 +8,8 @@
   import { createLogger } from './logger.js';
   import { getAPI } from './globals.js';
   import { apiFetch } from './api-fetch.js';
+  import { intentLabel, statusLine } from './presence/status-words.ts';
+  import { labOnLive } from './labs/labs-live.svelte.ts';
   import { isSessionChangeCancellation } from './session-cancellation.ts';
 
   const log = createLogger('MemberListPanel');
@@ -23,6 +25,9 @@
     status?: 'online' | 'idle' | 'dnd' | 'offline' | string;
     activity?: string;
     badge?: string;
+    statusText?: string;
+    statusEmoji?: string;
+    intent?: string;
   }
 
   let members = $state<Member[]>([]);
@@ -30,17 +35,28 @@
   let loadError = $state('');
   let requestSeq = 0;
   let currentServerId: string | null = null;
+  /** The server on screen while one session follows another. A page load starts its session after the rail has asked for the members. */
+  let serverBetweenSessions: string | null = null;
 
   type PresenceStatus = 'online' | 'idle' | 'dnd' | 'offline';
-  type PresencePayload = { userId: string; status: PresenceStatus; statusText?: string; statusEmoji?: string };
+  type PresencePayload = { userId: string; status: PresenceStatus; statusText?: string; statusEmoji?: string; intent?: string };
   type SocketLike = {
     on(event: 'user:status', handler: (payload: PresencePayload) => void): void;
     off(event: 'user:status', handler: (payload: PresencePayload) => void): void;
   };
   let boundSocket: SocketLike | null = null;
 
-  const online = $derived(members.filter(member => member.status !== 'offline'));
-  const offline = $derived(members.filter(member => member.status === 'offline'));
+  // Directive 11 (member list): search, groups that fold, and no more rows drawn than are useful at once.
+  const PAGE = 150;
+  let query = $state('');
+  let folded = $state<{ online: boolean; offline: boolean }>({ online: false, offline: false });
+  let shown = $state<{ online: number; offline: number }>({ online: PAGE, offline: PAGE });
+  const needle = $derived(query.trim().toLocaleLowerCase());
+  const matches = (member: Member): boolean => !needle
+    || [member.displayName, member.nickname, member.username].some((v) => typeof v === 'string' && v.toLocaleLowerCase().includes(needle));
+  const online = $derived(members.filter(member => member.status !== 'offline' && matches(member)));
+  const offline = $derived(members.filter(member => member.status === 'offline' && matches(member)));
+  $effect(() => { void needle; shown = { online: PAGE, offline: PAGE }; });
 
   /**
    * UX — ÜYEDEN DOĞRUDAN MESAJ (P0).
@@ -135,7 +151,13 @@
     const next = members.map(member => {
       if (memberId(member) !== payload.userId) return member;
       changed = true;
-      return { ...member, status: payload.status };
+      // The words come with every change of status; a payload without them (an older server) leaves them as they were.
+      return {
+        ...member, status: payload.status,
+        ...(typeof payload.statusText === 'string' ? { statusText: payload.statusText } : {}),
+        ...(typeof payload.statusEmoji === 'string' ? { statusEmoji: payload.statusEmoji } : {}),
+        ...(typeof payload.intent === 'string' ? { intent: payload.intent } : {}),
+      };
     });
     if (changed) members = next;
   }
@@ -148,7 +170,16 @@
     boundSocket?.on('user:status', onPresenceUpdate);
   }
 
-  async function loadMembers(serverId: string): Promise<void> {
+  /**
+   * The connection is there, for the first time or again. Who came and went before nobody told this panel, the person's own arrival
+   * included: the server says it before the client may listen.
+   */
+  function onConnected(): void {
+    syncSocketBinding();
+    if (currentServerId) void loadMembers(currentServerId, true);
+  }
+
+  async function loadMembers(serverId: string, again = false): Promise<void> {
     if (!serverId) return;
     currentServerId = serverId;
     const seq = ++requestSeq;
@@ -174,6 +205,7 @@
       members = normalizeMembers(data);
     } catch (error) {
       if (seq !== requestSeq) return;
+      if (again && members.length) return; // what was there stays; the list was not asked for by anybody
       members = [];
       log.error('Üye listesi yüklenemedi', error);
       loadError = t('members_load_failed', 'Üyeler yüklenemedi.');
@@ -209,9 +241,21 @@
     loadError = '';
   }
 
-  function onSessionRenewed(): void {
-    const serverId = currentServerId;
+  function onSessionTransition(): void {
+    const serverId = currentServerId ?? serverBetweenSessions;
     clearSessionMembers();
+    serverBetweenSessions = serverId;
+  }
+
+  function onSessionEnded(): void {
+    clearSessionMembers();
+    serverBetweenSessions = null; // the next account chooses its own; the rail says which
+  }
+
+  function onSessionRenewed(): void {
+    const serverId = currentServerId ?? serverBetweenSessions;
+    clearSessionMembers();
+    serverBetweenSessions = null;
     // Session restore can complete after the initial list request. Re-request
     // under the new session; the old request sequence can no longer retry or commit.
     if (serverId) void loadMembers(serverId);
@@ -219,10 +263,10 @@
 
   onMount(() => {
     document.addEventListener('bridge:load-members', onLoadMembers);
-    document.addEventListener('bridge:socket-ready', syncSocketBinding);
-    document.addEventListener('bridge:socket-reconnected', syncSocketBinding);
-    document.addEventListener('bridge:auth-transition', clearSessionMembers, { capture: true });
-    document.addEventListener('bridge:auth-logout', clearSessionMembers, { capture: true });
+    document.addEventListener('bridge:socket-ready', onConnected);
+    document.addEventListener('bridge:socket-reconnected', onConnected);
+    document.addEventListener('bridge:auth-transition', onSessionTransition, { capture: true });
+    document.addEventListener('bridge:auth-logout', onSessionEnded, { capture: true });
     document.addEventListener('bridge:auth-success', onSessionRenewed, { capture: true });
     syncSocketBinding();
     BridgeRegistry.register('loadMembers', (serverId?: string) => void loadMembers(serverId ?? currentServerId ?? ''));
@@ -243,10 +287,10 @@
     requestSeq += 1;
     currentServerId = null;
     document.removeEventListener('bridge:load-members', onLoadMembers);
-    document.removeEventListener('bridge:socket-ready', syncSocketBinding);
-    document.removeEventListener('bridge:socket-reconnected', syncSocketBinding);
-    document.removeEventListener('bridge:auth-transition', clearSessionMembers, true);
-    document.removeEventListener('bridge:auth-logout', clearSessionMembers, true);
+    document.removeEventListener('bridge:socket-ready', onConnected);
+    document.removeEventListener('bridge:socket-reconnected', onConnected);
+    document.removeEventListener('bridge:auth-transition', onSessionTransition, true);
+    document.removeEventListener('bridge:auth-logout', onSessionEnded, true);
     document.removeEventListener('bridge:auth-success', onSessionRenewed, true);
     boundSocket?.off('user:status', onPresenceUpdate);
     boundSocket = null;
@@ -279,49 +323,54 @@
   {:else if members.length === 0}
     <div class="member-state">{t('members_empty', 'Gösterilecek üye yok.')}</div>
   {:else}
-    {#if online.length > 0}
-      <div class="member-cat">{t('members_online', 'Çevrimiçi')} — {online.length}</div>
-      {#each online as member (memberId(member))}
-        {@const name = memberName(member)}
-        {@const avatar = safeAvatar(member.avatarUrl)}
-        <button class="member-row" type="button" onclick={() => openProfile(member)}
-                title={`${name} — ${statusLabel(member.status)} · ${t('open_profile', 'Profili aç')}`}
-                aria-label={`${name} — ${t('open_profile', 'Profili aç')}`}>
-          <span class="member-avatar" style={avatarStyle(member.avatarColor)}>
-            {#if avatar}<img src={avatar} alt="" loading="lazy" />{:else}{initials(name)}{/if}
-            <span class="m-status {member.status || 'online'}"></span>
-          </span>
-          <span class="member-copy">
-            <span class="member-name is-online">{name}</span>
-            {#if member.activity}<span class="member-activity">{member.activity}</span>{/if}
-          </span>
-          {#if member.badge}<span class="member-badge">{member.badge}</span>{/if}
-        </button>
-      {/each}
+    <div class="member-search">
+      <input type="search" class="member-search-input" bind:value={query}
+             placeholder={t('members_search', 'Üye ara')} aria-label={t('members_search', 'Üye ara')} />
+    </div>
+    {#if online.length === 0 && offline.length === 0}
+      <div class="member-state" role="status">{t('members_no_match', 'Bu aramaya uyan üye yok.')}</div>
     {/if}
-
-    {#if offline.length > 0}
-      <div class="member-cat member-cat-offline">{t('members_offline', 'Çevrimdışı')} — {offline.length}</div>
-      {#each offline as member (memberId(member))}
-        {@const name = memberName(member)}
-        {@const avatar = safeAvatar(member.avatarUrl)}
-        <button class="member-row member-row-offline" type="button" onclick={() => openProfile(member)}
-                title={`${name} — ${statusLabel(member.status)} · ${t('open_profile', 'Profili aç')}`}
-                aria-label={`${name} — ${t('open_profile', 'Profili aç')}`}>
-          <span class="member-avatar" style={avatarStyle(member.avatarColor)}>
-            {#if avatar}<img src={avatar} alt="" loading="lazy" />{:else}{initials(name)}{/if}
-            <span class="m-status offline"></span>
-          </span>
-          <span class="member-copy"><span class="member-name">{name}</span></span>
-          {#if member.badge}<span class="member-badge">{member.badge}</span>{/if}
+    {#each [{ key: 'online' as const, list: online, label: t('members_online', 'Çevrimiçi') }, { key: 'offline' as const, list: offline, label: t('members_offline', 'Çevrimdışı') }] as group (group.key)}
+      {#if group.list.length > 0}
+        <button type="button" class="member-cat" class:member-cat-offline={group.key === 'offline'}
+                aria-expanded={!folded[group.key]} onclick={() => { folded = { ...folded, [group.key]: !folded[group.key] }; }}>
+          <span class="member-cat-arrow" aria-hidden="true">{folded[group.key] ? '▸' : '▾'}</span>{group.label} — {group.list.length}
         </button>
-      {/each}
-    {/if}
+        {#if !folded[group.key]}
+          {#each group.list.slice(0, shown[group.key]) as member (memberId(member))}
+            {@const name = memberName(member)}
+            {@const avatar = safeAvatar(member.avatarUrl)}
+            {@const isOffline = group.key === 'offline'}
+            <button class="member-row" class:member-row-offline={isOffline} type="button" onclick={() => openProfile(member)}
+                    title={`${name} — ${statusLabel(member.status)} · ${t('open_profile', 'Profili aç')}`}
+                    aria-label={`${name} — ${t('open_profile', 'Profili aç')}`}>
+              <span class="member-avatar" style={avatarStyle(member.avatarColor)}>
+                {#if avatar}<img src={avatar} alt="" loading="lazy" />{:else}{initials(name)}{/if}
+                <span class="m-status {isOffline ? 'offline' : (member.status || 'online')}"></span>
+              </span>
+              <span class="member-copy">
+                <span class="member-name" class:is-online={!isOffline}>{name}</span>
+                {#if !isOffline && member.activity}<span class="member-activity">{member.activity}</span>
+                {:else if !isOffline && statusLine(member.statusEmoji, member.statusText)}<span class="member-activity member-words">{statusLine(member.statusEmoji, member.statusText)}</span>{/if}
+                {#if !isOffline && labOnLive('status-intent') && intentLabel(member.intent)}<span class="member-intent" data-intent={member.intent}>{intentLabel(member.intent)}</span>{/if}
+              </span>
+              {#if member.badge}<span class="member-badge">{member.badge}</span>{/if}
+            </button>
+          {/each}
+          {#if group.list.length > shown[group.key]}
+            <button type="button" class="member-more" onclick={() => { shown = { ...shown, [group.key]: shown[group.key] + PAGE }; }}>
+              {t('members_show_more', '{count} üye daha göster', { count: Math.min(PAGE, group.list.length - shown[group.key]) })}
+            </button>
+          {/if}
+        {/if}
+      {/if}
+    {/each}
   {/if}
 </div>
 
 <style>
   .member-panel { min-height: 100%; color: var(--text-primary); }
+  .member-intent { display: block; margin-top: 1px; font-size: var(--text-xs); color: var(--brand); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .member-panel-head {
     min-height: 58px; padding: 12px 14px 10px;
     display: flex; align-items: center; justify-content: space-between;
@@ -338,9 +387,16 @@
     color: var(--text-muted); background: var(--bg-3); font-size: var(--type-caption); font-weight: 700;
   }
   .member-cat {
+    display: flex; align-items: center; gap: 4px; width: 100%; border: 0; background: none; text-align: start; cursor: pointer;
     padding: 18px 14px 6px; color: var(--text-muted); font-size: var(--type-caption);
     font-weight: 750; letter-spacing: .075em; text-transform: uppercase;
   }
+  .member-cat:hover, .member-cat:focus-visible { color: var(--text-2); }
+  .member-cat-arrow { width: 1em; }
+  .member-search { padding: 10px 12px 0; }
+  .member-search-input { width: 100%; box-sizing: border-box; padding: 6px 9px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--bg-3); color: var(--text-primary); font-size: var(--type-body-sm); }
+  .member-search-input:focus-visible { outline: 2px solid var(--focus-ring, var(--brand)); outline-offset: 1px; }
+  .member-more { margin: 6px 14px; border: 0; background: none; color: var(--brand-ink, var(--brand)); font-size: var(--type-body-sm); cursor: pointer; }
   .member-cat-offline { padding-top: 22px; }
   .member-row {
     width: calc(100% - 12px); min-height: 42px; margin: 1px 6px; padding: 5px 8px;
@@ -371,14 +427,15 @@
     position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px;
     border: 2px solid var(--bg-1); border-radius: 50%; background: var(--status-online);
   }
-  .m-status.idle { background: var(--status-idle); }
-  .m-status.dnd { background: var(--status-dnd); }
-  .m-status.offline { background: var(--status-offline); }
+  /* Told apart by shape as well as by colour, as everywhere else (components.css). */
+  .m-status.idle { background: radial-gradient(circle at 25% 25%, var(--bg-1) 38%, transparent 40%), var(--status-idle); }
+  .m-status.dnd { background: linear-gradient(var(--bg-1), var(--bg-1)) center / 60% 24% no-repeat, var(--status-dnd); }
+  .m-status.offline { background: var(--bg-1); box-shadow: inset 0 0 0 2px var(--status-offline); }
   .member-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; }
   .member-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--type-body-sm); font-weight: 560; }
   .member-name.is-online { color: var(--text-2); }
   .member-activity { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--type-caption); }
-  .member-badge { flex: none; max-width: 54px; overflow: hidden; text-overflow: ellipsis; padding: 2px 5px; border-radius: var(--radius-chip); background: var(--brand-subtle); color: var(--brand); font-size: var(--type-badge); font-weight: 750; }
+  .member-badge { flex: none; max-width: 54px; overflow: hidden; text-overflow: ellipsis; padding: 2px 5px; border-radius: var(--radius-chip); background: var(--brand-subtle); color: var(--brand-ink); font-size: var(--type-badge); font-weight: 750; }
   .member-state { margin: 18px 12px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-surface); color: var(--text-muted); background: var(--bg-3); font-size: var(--type-body-sm); display: flex; align-items: center; gap: 8px; }
   .member-state-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--brand); animation: memberPulse 1.2s ease-in-out infinite; }
   .member-state-error { color: var(--danger); flex-wrap: wrap; }

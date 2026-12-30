@@ -97,7 +97,7 @@ async function openWith(first: unknown): Promise<void> {
 beforeEach(() => {
   stopSoundboard(); closeSoundboardPanel();
   initSoundboardSocket(new FakeSocket())();
-  document.body.innerHTML = '<div class="chat-area"></div>';
+  document.body.innerHTML = '<div class="main-content"></div>';
   localStorage.clear();
   toast.mockReset(); apiFetch.mockReset();
   AudioStub.instances.length = 0;

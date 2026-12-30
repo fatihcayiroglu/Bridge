@@ -16,8 +16,9 @@ use bridge_gpu3d::GpuRenderer;
 use bridge_soft3d::{Camera, Framebuffer, Meshes, view_projection};
 use gpui::RenderImage;
 
-pub const WIDTH: u32 = 720;
-pub const HEIGHT: u32 = 405;
+/// Of the room the picture has in the window; every size it is drawn in has the same form.
+pub const WIDTH: f32 = 576.;
+pub const HEIGHT: f32 = 324.;
 
 /// One picture and the names in it.
 pub struct Frame {
@@ -29,6 +30,7 @@ pub struct Frame {
 struct Job {
     scene: Scene,
     labels: Vec<(String, [f64; 3])>,
+    size: (u32, u32),
 }
 
 /// Dropping it ends its thread and waits for that: a graphics driver still in use while the process
@@ -68,13 +70,22 @@ impl Renderer {
     }
 
     /// Hands over the scene; `false` while another one is still being drawn.
-    pub fn draw(&mut self, scene: &Scene, labels: Vec<(String, [f64; 3])>) -> bool {
+    pub fn draw(
+        &mut self,
+        scene: &Scene,
+        labels: Vec<(String, [f64; 3])>,
+        size: (u32, u32),
+    ) -> bool {
         if self.busy {
             return false;
         }
-        let scene = scene.clone();
+        let job = Job {
+            scene: scene.clone(),
+            labels,
+            size,
+        };
         let jobs = self.jobs.as_ref();
-        self.busy = jobs.is_some_and(|jobs| jobs.try_send(Job { scene, labels }).is_ok());
+        self.busy = jobs.is_some_and(|jobs| jobs.try_send(job).is_ok());
         self.busy
     }
 
@@ -94,9 +105,15 @@ impl Renderer {
 fn run(queue: &Receiver<Job>, done: &SyncSender<Frame>) {
     let meshes = Meshes::new(12, 14);
     let camera = Camera::default();
-    let mut gpu = GpuRenderer::new(WIDTH, HEIGHT, &meshes).ok();
-    let mut cpu = Framebuffer::new(WIDTH, HEIGHT);
+    let mut size = (0, 0);
+    let mut gpu = None;
+    let mut cpu = Framebuffer::new(0, 0);
     while let Ok(job) = queue.recv() {
+        if size != job.size {
+            size = job.size;
+            gpu = GpuRenderer::new(size.0, size.1, &meshes).ok();
+            cpu = Framebuffer::new(size.0, size.1);
+        }
         let drawn = gpu
             .as_mut()
             .is_some_and(|gpu| gpu.render(&job.scene, &camera).is_ok());
@@ -109,7 +126,7 @@ fn run(queue: &Receiver<Job>, done: &SyncSender<Frame>) {
         for px in pixels.as_chunks_mut::<4>().0 {
             px.swap(0, 2);
         }
-        let Some(buffer) = image::RgbaImage::from_raw(WIDTH, HEIGHT, pixels) else {
+        let Some(buffer) = image::RgbaImage::from_raw(size.0, size.1, pixels) else {
             return;
         };
         let frame = Frame {
@@ -124,7 +141,7 @@ fn run(queue: &Receiver<Job>, done: &SyncSender<Frame>) {
 
 /// Where the labels are in the picture; those behind the camera or outside are dropped.
 fn place(job: &Job, camera: &Camera) -> Vec<(String, [f32; 2])> {
-    let m = view_projection(&job.scene, camera, WIDTH as f32 / HEIGHT as f32);
+    let m = view_projection(&job.scene, camera, WIDTH / HEIGHT);
     let labels = job.labels.iter().filter_map(|(text, p)| {
         let p = p.map(|v| v as f32);
         let row = |r: usize| m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r];
@@ -153,9 +170,13 @@ mod tests {
         let centre = Vec2::new(0.0, 0.0);
         let scene = |people: &[_]| world::scene(centre, people);
         let person = (Pose::default(), Appearance::default(), true);
-        let mut picture = |people: &[_], labels: Vec<_>| {
-            assert!(renderer.draw(&scene(people), labels));
-            assert!(!renderer.draw(&scene(people), vec![]), "one at a time");
+        let size = (720, 405);
+        let mut picture = |people: &[_], labels: Vec<_>, size| {
+            assert!(renderer.draw(&scene(people), labels, size));
+            assert!(
+                !renderer.draw(&scene(people), vec![], size),
+                "one at a time"
+            );
             let started = Instant::now();
             loop {
                 if let Some(frame) = renderer.frame().unwrap() {
@@ -171,8 +192,8 @@ mod tests {
             over("far to the side", [90.0, 0.0, 0.0]),
             over("behind the camera", [0.0, 0.0, 300.0]),
         ];
-        let with = picture(&[person], labels);
-        let without = picture(&[], vec![]);
+        let with = picture(&[person], labels, size);
+        let without = picture(&[], vec![], size);
         let [(name, [x, y])] = &with.labels[..] else {
             panic!("{:?}", with.labels)
         };
@@ -188,11 +209,14 @@ mod tests {
             "the avatar is drawn: {}",
             changed.len()
         );
-        let top = changed[0] / WIDTH as usize;
-        let label_row = (y * HEIGHT as f32) as usize;
+        let top = changed[0] / size.0 as usize;
+        let label_row = (y * size.1 as f32) as usize;
         assert!(
             (label_row..label_row + 40).contains(&top),
             "{top} {label_row}"
         );
+        // Another number of points, chosen while the world is open.
+        let fine = picture(&[person], vec![], (1152, 648));
+        assert_eq!(bytes(&fine).len(), 1152 * 648 * 4);
     }
 }

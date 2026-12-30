@@ -22,16 +22,23 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+use bridge_net::InboxDestination;
 use bridge_text_field::{TextField, TextFieldEvent};
 use bridge_voice::video::VideoKind;
 use gpui::{
-    App, Bounds, Context, Entity, FocusHandle, Focusable, FontWeight, Image, ImageFormat,
-    KeyBinding, ListAlignment, ListState, MouseButton, PathPromptOptions, Pixels, SharedString,
-    Window, actions, canvas, div, img, list, prelude::*, px, rgb,
+    App, Bounds, Context, Entity, FocusHandle, Focusable, FontWeight, KeyBinding, ListAlignment,
+    ListState, MouseButton, PathPromptOptions, Pixels, SharedString, Window, actions, canvas, div,
+    img, list, prelude::*, px,
 };
 use tokio::sync::mpsc::UnboundedSender;
 
+use crate::appearance::{self, Pick};
+use crate::icons::Icon;
+use crate::kit;
+use crate::notes::Notes;
+use crate::pictures::Pictures;
 use crate::press::{self, Press, Presses, RowCursor};
+use crate::theme;
 use crate::{
     a11y,
     backend::TalkControl,
@@ -39,42 +46,43 @@ use crate::{
     control_ui,
     drafts::{DraftOpener, Drafts},
     forms,
-    i18n::{self, Msg, isolate},
+    i18n::{self, Msg},
+    icons,
     messaging::{
         ComposerTarget, ConvKey,
         list_plan::{self, ListPlan, Rendered},
         mentions::{self, Segment},
         report::DETAIL_MAX,
     },
-    outbox::ChannelOutbox,
+    outbox::{ChannelOutbox, More},
     search::Hit,
     state::{AppState, ChannelLog, Command, ConnState, Delivery, NetEvent, Panel, SignIn},
     video::VideoGrid,
 };
 
+mod keeping;
+mod manage;
+mod menu;
+mod message;
+pub mod modules;
+mod notices;
+mod room;
+mod share;
+mod shell;
+#[cfg(feature = "shots")]
+pub mod shots;
+mod sign_in;
+pub(crate) use shell::{in_settings, panel_title};
+mod center;
+mod studio;
+mod vitals;
+mod watch;
+
 /// Quick reactions offered on every row that has a reaction contract.
 const QUICK_REACTIONS: [&str; 3] = ["👍", "❤️", "😂"];
 /// Inline images are shown at most this tall.
 const IMAGE_MAX_H: f32 = 240.;
-
-/// Unicode glyph for a server piece id (`"wK"`, `"bP"`, …). Unknown ids stay visible as `·`.
-fn chess_glyph(piece: &str) -> &'static str {
-    match piece {
-        "wK" => "♔",
-        "wQ" => "♕",
-        "wR" => "♖",
-        "wB" => "♗",
-        "wN" => "♘",
-        "wP" => "♙",
-        "bK" => "♚",
-        "bQ" => "♛",
-        "bR" => "♜",
-        "bB" => "♝",
-        "bN" => "♞",
-        "bP" => "♟",
-        _ => "·",
-    }
-}
+const STICKER: f32 = 160.;
 
 /// Which list a row belongs to.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -126,12 +134,30 @@ impl SyncedList {
 }
 
 /// What a row shows, hashed: any change re-measures exactly that row.
-fn fingerprint(log: &ChannelLog, ix: usize, images: &HashMap<String, Arc<Image>>) -> Rendered {
+fn fingerprint(
+    log: &ChannelLog,
+    ix: usize,
+    images: &Pictures,
+    notes: &Notes,
+    fresh: Option<&str>,
+) -> Rendered {
     let r = &log.rows[ix];
     let meta = log.meta.get(&r.id);
-    let image = meta
-        .and_then(|m| m.attachment.as_ref())
-        .map(|a| images.contains_key(&a.url));
+    let image = meta.and_then(picture).map(|url| images.knows(url));
+    let face = meta.map(|m| {
+        let picture = m.face.picture.as_ref();
+        (picture.map(|url| images.knows(url)), m.face.color)
+    });
+    let voice = meta.and_then(|m| {
+        let sound = m.attachment.as_ref().filter(|a| a.is_sound());
+        let refused = notes.unplayable.as_ref().filter(|(of, _)| *of == r.id);
+        sound.map(|_| {
+            let info = notes.info(&r.id, m).map(|i| (i.seconds, &i.bars));
+            let playing = notes.of(&r.id);
+            let playing = playing.map(|p| (p.at, p.length, p.paused));
+            (info, playing, refused, &m.transcript)
+        })
+    });
     Rendered::new(
         &r.id,
         (
@@ -147,8 +173,48 @@ fn fingerprint(log: &ChannelLog, ix: usize, images: &HashMap<String, Arc<Image>>
                 )
             }),
             image,
+            face,
+            (
+                voice,
+                message::place(log, ix, fresh),
+                ix + 1 == log.rows.len(),
+            ),
         ),
     )
+}
+
+/// When a message was written: the hour if it was today, otherwise the day too.
+fn hour_of(ms: i64) -> String {
+    let at = chrono::DateTime::from_timestamp_millis(ms).unwrap_or_default();
+    let at = at.with_timezone(&chrono::Local);
+    at.format("%H:%M").to_string()
+}
+
+/// The date and the hour, in the order of the language and in the time of this computer.
+pub(crate) fn date_of(ms: i64) -> String {
+    let at = chrono::DateTime::from_timestamp_millis(ms).unwrap_or_default();
+    let at = at.with_timezone(&chrono::Local);
+    format!(
+        "{} {}",
+        message::date_name(at.date_naive()),
+        at.format("%H:%M")
+    )
+}
+
+fn time_of(ms: i64) -> String {
+    let at = chrono::DateTime::from_timestamp_millis(ms).unwrap_or_default();
+    let at = at.with_timezone(&chrono::Local);
+    let hour = at.format("%H:%M").to_string();
+    match at.date_naive() == chrono::Local::now().date_naive() {
+        true => hour,
+        false => format!("{} {hour}", message::day_name(at.date_naive())),
+    }
+}
+
+/// Where the picture of a message is.
+fn picture(meta: &crate::messaging::RowMeta) -> Option<&String> {
+    let file = meta.attachment.as_ref().map(|a| &a.url);
+    file.or(meta.sticker.as_ref().map(|s| &s.url))
 }
 
 actions!(
@@ -213,15 +279,25 @@ actions!(
         ToggleAutoMod,
         ToggleCommunity,
         TogglePortability,
-        ToggleSearch
+        ToggleSearch,
+        OpenPalette,
+        ToggleSidebar,
+        OpenModules,
+        WatchFull,
+        SafeLook,
+        OverlayClose
     ]
 );
 
 pub const CTX_ROOT: &str = "BridgeClient";
 pub const CTX_CHANNELS: &str = "BridgeChannelList";
 pub const CTX_MESSAGES: &str = "BridgeMessageList";
+/// In the place of the message list. It holds text fields, so no letter may be a shortcut here.
+pub const CTX_FORUM: &str = "BridgeForum";
 pub const CTX_THREAD: &str = "BridgeThreadList";
 pub const CTX_SEARCH: &str = "BridgeSearchList";
+/// Menus and the palette of commands.
+pub const CTX_OVERLAY: &str = "BridgeOverlay";
 
 pub fn bind_keys(cx: &mut App) {
     bridge_text_field::bind_keys(cx);
@@ -246,6 +322,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("pagedown", ListPageDown, Some(CTX_MESSAGES)),
         KeyBinding::new("home", ListHome, Some(CTX_MESSAGES)),
         KeyBinding::new("end", ListEnd, Some(CTX_MESSAGES)),
+        KeyBinding::new("pageup", ListPageUp, Some(CTX_FORUM)),
+        KeyBinding::new("pagedown", ListPageDown, Some(CTX_FORUM)),
         KeyBinding::new("up", ListUp, Some(CTX_THREAD)),
         KeyBinding::new("down", ListDown, Some(CTX_THREAD)),
         KeyBinding::new("pageup", ListPageUp, Some(CTX_THREAD)),
@@ -262,6 +340,26 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("down", SearchDown, Some(CTX_SEARCH)),
         KeyBinding::new("enter", SearchSelect, Some(CTX_SEARCH)),
         KeyBinding::new("escape", SearchClose, Some(CTX_SEARCH)),
+        KeyBinding::new("secondary-k", OpenPalette, r),
+        KeyBinding::new("secondary-j", OpenModules, r),
+        KeyBinding::new("secondary-b", ToggleSidebar, r),
+        KeyBinding::new("secondary-shift-f", WatchFull, r),
+        // The way out of a look nobody can read. It works on every keyboard and in every field.
+        KeyBinding::new("secondary-shift-f9", SafeLook, None),
+    ]);
+    // Also while the field of the palette has the keyboard.
+    let field = format!("{CTX_OVERLAY} > {}", bridge_text_field::KEY_CONTEXT);
+    for ctx in [CTX_OVERLAY, field.as_str()] {
+        cx.bind_keys([
+            KeyBinding::new("up", ListUp, Some(ctx)),
+            KeyBinding::new("down", ListDown, Some(ctx)),
+            KeyBinding::new("enter", ListActivate, Some(ctx)),
+            KeyBinding::new("escape", OverlayClose, Some(ctx)),
+        ]);
+    }
+    cx.bind_keys([
+        KeyBinding::new("left", RowLeft, Some(CTX_OVERLAY)),
+        KeyBinding::new("right", RowRight, Some(CTX_OVERLAY)),
     ]);
     // Escape is a key of the game there; Tab leaves.
     cx.bind_keys([KeyBinding::new(
@@ -311,27 +409,81 @@ pub fn now_ms() -> f64 {
 
 pub type BoundsMap = Rc<RefCell<HashMap<u64, Bounds<Pixels>>>>;
 
+/// Where the messages begin that were unread when a list was opened.
+struct Fresh {
+    key: Option<String>,
+    unread: usize,
+    /// The last message that was known before.
+    last: Option<String>,
+    row: Option<String>,
+}
+
 pub struct ClientView {
     pub state: AppState,
     commands: UnboundedSender<Command>,
-    talk_control: Option<TalkControl>,
+    pub(crate) talk_control: Option<TalkControl>,
     pub composer: Entity<TextField>,
     pub moderation_target: Entity<TextField>,
     pub moderation_reason: Entity<TextField>,
     pub watch_words_text_field: Entity<TextField>,
-    pub automod_rule_type: Entity<TextField>,
+    pub rule_words: Entity<TextField>,
     pub role_name_text_field: Entity<TextField>,
     pub role_color_text_field: Entity<TextField>,
-    pub role_permissions_text_field: Entity<TextField>,
-    pub automod_config_text_field: Entity<TextField>,
-    pub automod_enabled_text_field: Entity<TextField>,
+    /// What the role in the form may do.
+    pub role_permissions: u64,
+    pub rule_limit: Entity<TextField>,
+    pub rule_window: Entity<TextField>,
+    pub rule_minutes: Entity<TextField>,
     /// Step-up password field (single line; cleared after each submit/cancel).
     pub step_up_password: Entity<TextField>,
     pub report_detail: Entity<TextField>,
+    pub friend_name: Entity<TextField>,
+    /// Title, first message and tags of a new forum post.
+    pub post_fields: [Entity<TextField>; 3],
+    pub forum_search: Entity<TextField>,
+    pub member_filter: Entity<TextField>,
+    pub search_text: Entity<TextField>,
+    /// Question and options of a new poll.
+    pub poll_fields: [Entity<TextField>; 2],
+    pub cup_field: Entity<TextField>,
+    /// Title and text of a page.
+    pub page_fields: [Entity<TextField>; 2],
+    pub task_field: Entity<TextField>,
+    /// Title and day of a task that is being changed.
+    pub task_fields: [Entity<TextField>; 2],
+    /// Text and time of a message to send later.
+    pub later_fields: [Entity<TextField>; 2],
+    /// The name of a new server or channel, or an invite.
+    /// Title, about, place, start, end, how many times.
+    pub event_fields: [Entity<TextField>; 6],
+    pub event_guest: Entity<TextField>,
+    pub asset_name: Entity<TextField>,
+    pub sound_search: Entity<TextField>,
+    pub stage_topic: Entity<TextField>,
+    /// Name, description, an address, and what signs the deliveries to it.
+    pub bot_fields: [Entity<TextField>; 4],
+    /// What is looked for in the marketplace, and what is written about one package.
+    pub package_fields: [Entity<TextField>; 2],
+    /// The password, a new one twice, a code, and an address or a name.
+    pub security_fields: [Entity<TextField>; 5],
+    /// An appeal, or the answer to one.
+    pub appeal_field: Entity<TextField>,
+    pub reaction_role_field: Entity<TextField>,
+    pub sealed_field: Entity<TextField>,
+    pub server_field: Entity<TextField>,
+    pub topic_field: Entity<TextField>,
+    /// Name, about, pronouns, the words of the status.
+    pub profile_fields: [Entity<TextField>; 4],
+    pub forum_scroll: gpui::ScrollHandle,
+    /// Where the caret of the page that is being written was seen last.
+    /// What had the keyboard in the last picture.
+    pub(crate) last_focus: Option<gpui::accessibility::accesskit::NodeId>,
+    pub(crate) page_caret: std::rc::Rc<std::cell::Cell<usize>>,
     pub(crate) report_shown: bool,
     /// Sign-in form: username, masked password, and the second-factor code.
     pub sign_in_user: Entity<TextField>,
     pub sign_in_password: Entity<TextField>,
+    pub(crate) sign_in: sign_in::Look,
     pub sign_in_code: Entity<TextField>,
     pub(crate) moderation_confirm_focus: FocusHandle,
     pub(crate) moderation_cancel_focus: FocusHandle,
@@ -340,9 +492,10 @@ pub struct ClientView {
     thread_list: SyncedList,
     channel_list: SyncedList,
     video_grid: Option<Entity<VideoGrid>>,
-    media_picker: bool,
+    room_part: Option<room::Part>,
+    pub(crate) watch_video: Entity<TextField>,
     /// Decoded inline images by attachment URL (built once per URL).
-    images: HashMap<String, Arc<Image>>,
+    pub(crate) images: Pictures,
     pub channels_focus: FocusHandle,
     pub messages_focus: FocusHandle,
     pub thread_focus: FocusHandle,
@@ -366,8 +519,10 @@ pub struct ClientView {
     pub(crate) chess_cursor: usize,
     pub(crate) draw_canvas_focus: FocusHandle,
     pub(crate) draw_activity_focus: FocusHandle,
-    pub(crate) watch_panel_focus: FocusHandle,
     pub(crate) search_focus: FocusHandle,
+    /// The settings have the keyboard while they are open.
+    pub(crate) settings_focus: FocusHandle,
+    pub(crate) panel_before: Option<Panel>,
     last_draw_cursor_ms: f64,
     pub(crate) chess_control_focus: [FocusHandle; ChessControl::ALL.len()],
     pub drafts: Option<Drafts>,
@@ -375,9 +530,12 @@ pub struct ClientView {
     /// in-memory by default and in headless tests).
     draft_opener: DraftOpener,
     draft_read_failed: bool,
+    drafts_file: Option<std::path::PathBuf>,
+    unkept: Option<keeping::Unkept>,
     /// The signed-in account's encrypted channel outbox, when enabled for the
     /// connected backend (G8 offline messaging; durable like the drafts).
     outbox: Option<ChannelOutbox>,
+    vitals: vitals::Vitals,
     /// Backend the channel outbox was enabled for (`outbox` stays bound to it).
     outbox_base: Option<String>,
     /// Durable chunked-upload sessions for the signed-in account+endpoint (G2), opened
@@ -390,6 +548,10 @@ pub struct ClientView {
     outbox_dispatched: std::collections::HashSet<String>,
     pub bounds: BoundsMap,
     last_a11y: Option<String>,
+    shell: shell::Shell,
+    pub(crate) studio: studio::Studio,
+    watching: watch::Watching,
+    fresh: Option<Fresh>,
     /// Size of the command stream for diagnostics, without retaining payloads.
     pub commands_sent: usize,
 }
@@ -400,16 +562,23 @@ impl ClientView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        theme::look_at(window, cx);
+        cx.observe_window_appearance(window, |v, window, cx| {
+            theme::look_at(window, cx);
+            v.follow_rules(cx);
+        })
+        .detach();
         let composer = cx.new(|cx| {
             let mut f = TextField::new(cx);
             f.placeholder = i18n::t(Msg::ComposerPlaceholder).into();
+            f.bare = true;
             f.model.max_chars = Some(4000);
             f.defer_submit_clear = true;
             f
         });
         let moderation_target = cx.new(|cx| {
             let mut f = TextField::new(cx);
-            f.placeholder = i18n::text(i18n::locale(), Msg::ModerationMemberId).into();
+            f.placeholder = i18n::text(i18n::locale(), Msg::MemberFind).into();
             f.model.max_chars = Some(256);
             f.defer_submit_clear = true;
             f
@@ -424,13 +593,6 @@ impl ClientView {
         let watch_words_text_field = cx.new(|cx| {
             let mut f = TextField::new(cx);
             f.placeholder = i18n::text(i18n::locale(), Msg::WatchWordsPlaceholder).into();
-            f.model.max_chars = Some(256);
-            f.defer_submit_clear = true;
-            f
-        });
-        let automod_rule_type = cx.new(|cx| {
-            let mut f = TextField::new(cx);
-            f.placeholder = i18n::text(i18n::locale(), Msg::AutoMod).into();
             f.model.max_chars = Some(256);
             f.defer_submit_clear = true;
             f
@@ -450,38 +612,23 @@ impl ClientView {
             f.set_text("#99aab5", cx);
             f
         });
-        let role_permissions_text_field = cx.new(|cx| {
-            let mut f = TextField::new(cx);
-            f.placeholder = i18n::text(i18n::locale(), Msg::RolePermissions).into();
-            f.model.max_chars = Some(20);
-            f.defer_submit_clear = true;
-            f.set_text("0", cx);
-            f
-        });
-        let automod_config_text_field = cx.new(|cx| {
-            let mut f = TextField::new(cx);
-            f.placeholder = "{}".into();
-            f.model.max_chars = Some(4096);
-            f.defer_submit_clear = true;
-            f.set_text("{}", cx);
-            f
-        });
-        let automod_enabled_text_field = cx.new(|cx| {
-            let mut f = TextField::new(cx);
-            f.placeholder = "true".into();
-            f.model.max_chars = Some(5);
-            f.defer_submit_clear = true;
-            f.set_text("true", cx);
-            f
-        });
+        for field in [&role_name_text_field, &role_color_text_field] {
+            cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
+                if let TextFieldEvent::Submitted(_) = ev {
+                    this.submit_role(cx);
+                }
+            })
+            .detach();
+        }
         let step_up_password = cx.new(|cx| {
             // Masked: never drawn, copied, cut or put on PRIMARY in clear.
             let mut f = TextField::masked(cx);
-            f.placeholder = i18n::t(Msg::StepUpPassword).into();
+            f.placeholder = "".into();
             f.model.max_chars = Some(128);
             f.defer_submit_clear = true;
             f
         });
+        // What a field is for stands above it; an example is all it says itself.
         let single_line = |placeholder: &'static str, max: usize| {
             move |cx: &mut Context<TextField>| {
                 let mut f = TextField::new(cx);
@@ -492,17 +639,323 @@ impl ClientView {
                 f
             }
         };
-        let report_detail = cx.new(single_line(i18n::t(Msg::ReportDetail), DETAIL_MAX));
-        let sign_in_user = cx.new(single_line(i18n::t(Msg::SignInUser), 64));
+        let report_detail = cx.new(single_line("", DETAIL_MAX));
+        let friend_name = cx.new(single_line("", 64));
+        let several_lines = |max: usize| {
+            move |cx: &mut Context<TextField>| {
+                let mut f = TextField::new(cx);
+                f.placeholder = "".into();
+                f.model.max_chars = Some(max);
+                f.defer_submit_clear = true;
+                f
+            }
+        };
+        let post_text = cx.new(several_lines(bridge_net::POST_TEXT_MAX));
+        let page_fields = [
+            cx.new(single_line("", bridge_net::PAGE_TITLE_MAX)),
+            cx.new(several_lines(bridge_net::PAGE_TEXT_MAX)),
+        ];
+        // Every edit is kept, as in the composer.
+        cx.subscribe(
+            &page_fields[0],
+            |this, _, ev: &TextFieldEvent, cx| match ev {
+                TextFieldEvent::Submitted(_) => this.submit_page(cx),
+                TextFieldEvent::Changed => this.keep_page(cx),
+            },
+        )
+        .detach();
+        // In the text of a page Enter is a new line; the button saves it.
+        cx.subscribe(
+            &page_fields[1],
+            |this, field, ev: &TextFieldEvent, cx| match ev {
+                TextFieldEvent::Submitted(_) => {
+                    field.update(cx, |f, cx| f.replace_selection("\n", cx));
+                }
+                TextFieldEvent::Changed => this.keep_page(cx),
+            },
+        )
+        .detach();
+        let task_fields = [
+            cx.new(single_line("", bridge_net::TASK_TITLE_MAX)),
+            cx.new(single_line("", 10)),
+        ];
+        for field in &task_fields {
+            cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
+                if let TextFieldEvent::Submitted(_) = ev {
+                    this.save_task(cx);
+                }
+            })
+            .detach();
+        }
+        let task_field = cx.new(single_line("", bridge_net::TASK_TITLE_MAX));
+        cx.subscribe(&task_field, |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_task(cx);
+            }
+        })
+        .detach();
+        let poll_fields = [
+            cx.new(single_line("", bridge_net::POLL_QUESTION_MAX)),
+            cx.new(several_lines(
+                (bridge_net::POLL_OPTION_MAX + 1) * bridge_net::POLL_OPTIONS.end(),
+            )),
+        ];
+        let cup_field = cx.new(single_line("", bridge_net::TOURNAMENT_NAME_MAX));
+        let later_fields = [
+            cx.new(several_lines(bridge_net::SCHEDULED_TEXT_MAX)),
+            cx.new(single_line("", 32)),
+        ];
+        let appeal_field = cx.new(several_lines(bridge_net::APPEAL_TEXT_MAX));
+        let reaction_role_field = cx.new(single_line("", bridge_net::REACTION_MAX));
+        let event_fields = [
+            cx.new(single_line("", bridge_net::EVENT_TITLE_MAX)),
+            cx.new(several_lines(bridge_net::EVENT_ABOUT_MAX)),
+            cx.new(single_line("", bridge_net::EVENT_PLACE_MAX)),
+            cx.new(single_line("", 32)),
+            cx.new(single_line("", 32)),
+            cx.new(single_line("", 2)),
+        ];
+        let event_guest = cx.new(single_line("", 64));
+        for field in &event_fields {
+            cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
+                if let TextFieldEvent::Submitted(_) = ev {
+                    this.submit_event(cx);
+                }
+            })
+            .detach();
+        }
+        cx.subscribe(&event_guest, |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_event_guest(cx);
+            }
+        })
+        .detach();
+        let masked = |cx: &mut Context<TextField>| {
+            let mut f = TextField::masked(cx);
+            f.placeholder = "".into();
+            f.model.max_chars = Some(bridge_net::PASSWORD_MAX);
+            f.defer_submit_clear = true;
+            f
+        };
+        let bot_fields = [
+            cx.new(single_line("", bridge_net::BOT_NAME_MAX)),
+            cx.new(single_line("", 500)),
+            cx.new(single_line("https://…", 2048)),
+            cx.new(masked),
+        ];
+        for field in &bot_fields {
+            cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
+                if let TextFieldEvent::Submitted(_) = ev {
+                    this.submit_bot(cx);
+                }
+            })
+            .detach();
+        }
+        let package_fields = [
+            cx.new(single_line(i18n::t(Msg::MktSearch), 100)),
+            cx.new(single_line("", bridge_net::PACKAGE_REPORT_MAX)),
+        ];
+        cx.subscribe(&package_fields[0], |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_package_search(cx);
+            }
+        })
+        .detach();
+        cx.subscribe(&package_fields[1], |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_package(cx);
+            }
+        })
+        .detach();
+        let security_fields = [
+            cx.new(masked),
+            cx.new(masked),
+            cx.new(masked),
+            cx.new(single_line("", 32)),
+            cx.new(single_line("", 254)),
+        ];
+        for field in &security_fields {
+            cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
+                if let TextFieldEvent::Submitted(_) = ev {
+                    // One field of a code serves both.
+                    if this.state.asks_step_up() {
+                        this.submit_step_up(cx);
+                    } else {
+                        this.submit_security(cx);
+                    }
+                }
+            })
+            .detach();
+        }
+        let sealed_field = cx.new(single_line("", 100));
+        cx.subscribe(&sealed_field, |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_sealed(cx);
+            }
+        })
+        .detach();
+        let stage_topic = cx.new(single_line("", crate::stage::TOPIC_MAX));
+        let watch_video = cx.new(single_line("", 200));
+        cx.subscribe(
+            &watch_words_text_field,
+            |this, _, ev: &TextFieldEvent, cx| {
+                if let TextFieldEvent::Submitted(_) = ev {
+                    this.submit_watch_words(cx);
+                }
+            },
+        )
+        .detach();
+        cx.subscribe(&watch_video, |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_watch(cx);
+            }
+        })
+        .detach();
+        cx.subscribe(&stage_topic, |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_stage_topic(cx);
+            }
+        })
+        .detach();
+        let asset_name = cx.new(single_line("", crate::social::STICKER_NAME_MAX));
+        cx.subscribe(&asset_name, |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_asset(cx);
+            }
+        })
+        .detach();
+        let sound_search = cx.new(|cx| {
+            let mut f = TextField::new(cx);
+            f.placeholder = i18n::text(i18n::locale(), Msg::SoundSearch).into();
+            f.model.max_chars = Some(64);
+            f.defer_submit_clear = true;
+            f
+        });
+        cx.subscribe(&sound_search, |this, field, ev: &TextFieldEvent, cx| {
+            match ev {
+                TextFieldEvent::Changed => {
+                    let text = field.read(cx).text().to_string();
+                    this.act(|s| s.sort_sounds(&text), cx);
+                }
+                TextFieldEvent::Submitted(_) => this.act(|s| s.find_sounds(), cx),
+            }
+            cx.notify();
+        })
+        .detach();
+        let server_field = cx.new(single_line("", 512));
+        let topic_field = cx.new(single_line("", 1024));
+        for field in [&server_field, &topic_field] {
+            cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
+                if let TextFieldEvent::Submitted(_) = ev {
+                    // Name and icon of a group are written in the same fields.
+                    if this.state.social.groups.writing.is_some() {
+                        return this.submit_group(cx);
+                    }
+                    this.submit_server(cx);
+                }
+            })
+            .detach();
+        }
+        let profile_fields = [
+            crate::social::NAME_MAX,
+            crate::social::BIO_MAX,
+            crate::social::PRONOUNS_MAX,
+            crate::social::STATUS_MAX,
+        ]
+        .map(|max| cx.new(single_line("", max)));
+        for (i, field) in profile_fields.iter().enumerate() {
+            cx.subscribe(field, move |this, _, ev: &TextFieldEvent, cx| {
+                if matches!(ev, TextFieldEvent::Changed) {
+                    let texts = this.profile_fields.each_ref();
+                    let texts = texts.map(|field| field.read(cx).text().to_string());
+                    this.state.social.profile.typing(texts);
+                    cx.notify();
+                }
+                if let TextFieldEvent::Submitted(_) = ev {
+                    match i {
+                        3 => this.save_status_text(cx),
+                        _ => this.save_profile(cx),
+                    }
+                }
+            })
+            .detach();
+        }
+        for field in &poll_fields {
+            cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
+                if let TextFieldEvent::Submitted(_) = ev {
+                    this.submit_poll(cx);
+                }
+            })
+            .detach();
+        }
+        cx.subscribe(&cup_field, |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_cup(cx);
+            }
+        })
+        .detach();
+        for field in &later_fields {
+            cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
+                if let TextFieldEvent::Submitted(_) = ev {
+                    this.submit_later(cx);
+                }
+            })
+            .detach();
+        }
+        let post_fields = [
+            cx.new(single_line("", bridge_net::POST_TITLE_MAX)),
+            post_text,
+            cx.new(single_line("", 120)),
+        ];
+        let forum_search = cx.new(single_line(i18n::t(Msg::ForumSearch), 100));
+        let [rule_words, rule_limit, rule_window, rule_minutes] =
+            [6000, 3, 3, 5].map(|most| cx.new(single_line("", most)));
+        for field in [&rule_words, &rule_limit, &rule_window, &rule_minutes] {
+            cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
+                if let TextFieldEvent::Submitted(_) = ev {
+                    this.submit_rule(cx);
+                }
+            })
+            .detach();
+        }
+        let member_filter = cx.new(single_line("", 64));
+        cx.subscribe(&member_filter, |_, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Changed = ev {
+                cx.notify();
+            }
+        })
+        .detach();
+        let search_text = cx.new(single_line("", 100));
+        cx.subscribe(&search_text, |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_search(cx);
+            }
+        })
+        .detach();
+        for field in &post_fields {
+            cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
+                if let TextFieldEvent::Submitted(_) = ev {
+                    this.submit_post(cx);
+                }
+            })
+            .detach();
+        }
+        cx.subscribe(&forum_search, |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_forum_search(cx);
+            }
+        })
+        .detach();
+        let sign_in_user = cx.new(single_line("", 64));
         let sign_in_password = cx.new(|cx| {
             let mut f = TextField::masked(cx);
-            f.placeholder = i18n::t(Msg::SignInPassword).into();
+            f.placeholder = "".into();
             f.model.max_chars = Some(128);
             f.defer_submit_clear = true;
             f
         });
         // TOTP or backup code; the server accepts at most 128 characters.
-        let sign_in_code = cx.new(single_line(i18n::t(Msg::TwoFactorCode), 128));
+        let sign_in_code = cx.new(single_line("", 128));
         cx.subscribe_in(
             &sign_in_user,
             window,
@@ -528,6 +981,12 @@ impl ClientView {
         cx.subscribe(&step_up_password, |this, _, ev: &TextFieldEvent, cx| {
             if let TextFieldEvent::Submitted(_) = ev {
                 this.submit_step_up(cx);
+            }
+        })
+        .detach();
+        cx.subscribe(&friend_name, |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_friend(cx);
             }
         })
         .detach();
@@ -592,6 +1051,7 @@ impl ClientView {
             me.update(cx, |v, cx| v.handle_a11y(req, window, cx)).ok();
         });
         cx.observe_window_activation(window, |view, window, cx| {
+            view.world_behind(!window.is_window_active());
             if !window.is_window_active() {
                 let commands = view.state.talk_key(false);
                 view.dispatch(commands, cx);
@@ -621,17 +1081,47 @@ impl ClientView {
             .detach();
         Self {
             watch_words_text_field,
-            automod_rule_type,
+            rule_words,
             role_name_text_field,
             role_color_text_field,
-            role_permissions_text_field,
-            automod_config_text_field,
-            automod_enabled_text_field,
+            role_permissions: crate::moderation::NEW_ROLE_PERMISSIONS,
+            rule_limit,
+            rule_window,
+            rule_minutes,
             step_up_password,
             report_detail,
+            friend_name,
+            post_fields,
+            forum_search,
+            member_filter,
+            search_text,
+            poll_fields,
+            cup_field,
+            page_fields,
+            task_field,
+            task_fields,
+            later_fields,
+            event_fields,
+            event_guest,
+            asset_name,
+            sound_search,
+            stage_topic,
+            bot_fields,
+            package_fields,
+            security_fields,
+            appeal_field,
+            reaction_role_field,
+            sealed_field,
+            server_field,
+            topic_field,
+            profile_fields,
+            forum_scroll: gpui::ScrollHandle::new(),
+            last_focus: None,
+            page_caret: Default::default(),
             report_shown: false,
             sign_in_user,
             sign_in_password,
+            sign_in: sign_in::Look::new(cx),
             sign_in_code,
             state: AppState::default(),
             commands,
@@ -646,8 +1136,9 @@ impl ClientView {
             thread_list,
             channel_list: SyncedList::new_top(),
             video_grid: None,
-            media_picker: false,
-            images: HashMap::new(),
+            room_part: None,
+            watch_video,
+            images: Pictures::default(),
             channels_focus: cx.focus_handle().tab_index(1).tab_stop(true),
             messages_focus: cx.focus_handle().tab_index(2).tab_stop(true),
             chess_board_focus: cx.focus_handle().tab_index(5).tab_stop(true),
@@ -662,10 +1153,11 @@ impl ClientView {
             pad_digits: Vec::new(),
             draw_canvas_focus: cx.focus_handle().tab_index(6).tab_stop(true),
             draw_activity_focus: cx.focus_handle().tab_index(20).tab_stop(true),
-            watch_panel_focus: cx.focus_handle().tab_index(21).tab_stop(true),
             thread_focus: cx.focus_handle().tab_index(22).tab_stop(true),
             presses: Default::default(),
             row_cursor: None,
+            settings_focus: cx.focus_handle(),
+            panel_before: None,
             search_focus: cx.focus_handle().tab_index(23).tab_stop(true),
             last_draw_cursor_ms: 0.0,
             chess_cursor: 56,
@@ -676,7 +1168,10 @@ impl ClientView {
             drafts: None,
             draft_opener: Drafts::in_memory_opener(),
             draft_read_failed: false,
+            drafts_file: None,
+            unkept: None,
             outbox: None,
+            vitals: vitals::Vitals::default(),
             outbox_base: None,
             upload_sessions: None,
             outbox_replaying: false,
@@ -685,45 +1180,18 @@ impl ClientView {
             outbox_dispatched: Default::default(),
             bounds: Rc::new(RefCell::new(HashMap::new())),
             last_a11y: None,
+            shell: shell::Shell::new(cx),
+            studio: studio::Studio::new(cx),
+            watching: watch::Watching::default(),
+            fresh: None,
             commands_sent: 0,
         }
     }
 
-    pub fn set_video_grid(&mut self, grid: Entity<VideoGrid>) {
+    pub fn set_video_grid(&mut self, grid: Entity<VideoGrid>, cx: &mut Context<Self>) {
+        cx.observe(&grid, |_, _, cx| cx.notify()).detach();
+        self.watching.tiles = Some(grid.read(cx).tiles().clone());
         self.video_grid = Some(grid);
-    }
-
-    fn chess_button(&self, control: ChessControl, cx: &Context<Self>) -> gpui::AnyElement {
-        let focus = &self.chess_control_focus[control as usize];
-        div()
-            .id(("chess-control", control as usize))
-            .relative()
-            .track_focus(focus)
-            .px_2()
-            .py_1()
-            .border_1()
-            .border_color(rgb(0x404249))
-            .focus(|style| style.border_color(rgb(0xf0b232)))
-            .rounded(px(4.))
-            .bg(rgb(0x404249))
-            .child(i18n::text(i18n::locale(), control.label()))
-            .child(a11y::track(a11y::chess_control_id(control).0, &self.bounds))
-            .on_click(cx.listener(move |v, _, window, cx| {
-                window.focus(&v.chess_control_focus[control as usize]);
-                v.activate_chess_control(control, window, cx);
-            }))
-            .on_key_down(
-                cx.listener(move |v, event: &gpui::KeyDownEvent, window, cx| {
-                    if !event.is_held
-                        && !event.keystroke.modifiers.modified()
-                        && matches!(event.keystroke.key.as_str(), "enter" | "space")
-                    {
-                        cx.stop_propagation();
-                        v.activate_chess_control(control, window, cx);
-                    }
-                }),
-            )
-            .into_any_element()
     }
 
     fn activate_chess_control(
@@ -759,1871 +1227,6 @@ impl ClientView {
         cx.notify();
     }
 
-    /// All input routes use the same reducer, and only the server applies a move.
-    fn chess_panel(&self, window: &Window, cx: &Context<Self>) -> Option<gpui::AnyElement> {
-        let locale = i18n::locale();
-        let chess = self.state.chess.as_ref();
-        let notice = chess
-            .and_then(|chess| chess.notice.as_deref())
-            .or(self.state.chess_notice.as_deref());
-        if chess.is_none() && notice.is_none() {
-            return None;
-        }
-        let mut panel = div()
-            .id("chess-panel")
-            .px_4()
-            .py_2()
-            .border_t_1()
-            .border_color(rgb(0x1f2023))
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(
-                div()
-                    .font_weight(FontWeight::BOLD)
-                    .child(i18n::text(locale, Msg::ChessActivity)),
-            );
-        let mut status = div()
-            .relative()
-            .text_size(px(12.))
-            .text_color(rgb(0xdbdee1));
-        if let Some(chess) = chess {
-            status = status.child(chess_ui::status(locale, chess));
-        }
-        if let Some(reason) = notice {
-            status = status.child(
-                div()
-                    .text_color(rgb(0xf0b232))
-                    .child(chess_ui::notice(locale, reason)),
-            );
-        }
-        panel = panel.child(status.child(a11y::track(a11y::CHESS_STATUS.0, &self.bounds)));
-        let Some((chess, game)) =
-            chess.and_then(|chess| chess.game.as_ref().map(|game| (chess, game)))
-        else {
-            return Some(panel.into_any_element());
-        };
-
-        let board_focused = self.chess_board_focus.is_focused(window);
-        let mut rows = div()
-            .id("chess-board")
-            .relative()
-            .track_focus(&self.chess_board_focus)
-            .flex()
-            .flex_col()
-            .child(a11y::track(a11y::CHESS_BOARD.0, &self.bounds))
-            .on_key_down(cx.listener(|view, event: &gpui::KeyDownEvent, window, cx| {
-                if event.keystroke.modifiers.modified() {
-                    return;
-                }
-                let key = event.keystroke.key.as_str();
-                if let Some(index) = chess_ui::adjacent_square(view.chess_cursor, key) {
-                    cx.stop_propagation();
-                    view.chess_cursor = index;
-                    cx.notify();
-                } else if !event.is_held && matches!(key, "enter" | "space") {
-                    cx.stop_propagation();
-                    view.activate_chess_square(view.chess_cursor, window, cx);
-                }
-            }));
-        for row in 0..8 {
-            let mut line = div().flex();
-            for col in 0..8 {
-                let index = row * 8 + col;
-                let glyph = game.board[index].as_deref().map(chess_glyph).unwrap_or(" ");
-                let light = (row + col) % 2 == 0;
-                let picked = chess.selected == Some((row, col));
-                let focused = board_focused && self.chess_cursor == index;
-                let background = rgb(if picked {
-                    0xa4bcff
-                } else if light {
-                    0xe8e8e8
-                } else {
-                    0x8b8b8b
-                });
-                line = line.child(
-                    div()
-                        .id(("chess-square", index))
-                        .relative()
-                        .w(px(28.))
-                        .h(px(28.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .text_size(px(20.))
-                        .text_color(rgb(0x1f2023))
-                        .bg(background)
-                        .border_2()
-                        .border_color(if focused { rgb(0x1b3686) } else { background })
-                        .child(glyph)
-                        .child(a11y::track(a11y::chess_square_id(index).0, &self.bounds))
-                        .on_click(cx.listener(move |v, _, window, cx| {
-                            v.activate_chess_square(index, window, cx);
-                        })),
-                );
-            }
-            rows = rows.child(line);
-        }
-        panel = panel.child(rows);
-        if chess.pending_promotion.is_some() {
-            panel = panel.child(i18n::text(locale, Msg::ChessPromotionChoose));
-        }
-        let mut controls = div().flex().flex_wrap().gap_2().text_size(px(12.));
-        for control in ChessControl::ALL
-            .into_iter()
-            .skip(2)
-            .filter(|control| control.visible(&self.state))
-        {
-            controls = controls.child(self.chess_button(control, cx));
-        }
-        Some(panel.child(controls).into_any_element())
-    }
-
-    fn activity_button(
-        &self,
-        button: crate::draw_ui::ActivityButton,
-        cx: &Context<Self>,
-    ) -> gpui::AnyElement {
-        {
-            let name = i18n::text(i18n::locale(), button.label());
-            self.press(
-                div()
-                    .px_2()
-                    .py_1()
-                    .border_1()
-                    .border_color(rgb(0x404249))
-                    .rounded(px(4.))
-                    .bg(rgb(0x404249))
-                    .child(name),
-                Press::new(format!("activity-control-{}", button as usize), name)
-                    .node(a11y::activity_control_id(button as usize).0),
-                cx,
-                move |v, _, cx| {
-                    v.act(|s| button.activate(s), cx);
-                    cx.notify();
-                },
-            )
-        }
-        .into_any_element()
-    }
-
-    /// Activity Draw Together panel (`draw:*` wire; the persistent channel
-    /// canvas below stays a separate feature). All input routes through the
-    /// same reducer methods the tests exercise; the server stays authority.
-    fn draw_activity_panel(&self, window: &Window, cx: &Context<Self>) -> Option<gpui::AnyElement> {
-        let locale = i18n::locale();
-        let panel = self.state.draw_activity.as_ref()?;
-        let tx = |msg: Msg| i18n::text(locale, msg).to_string();
-        let mut strokes = panel.strokes.clone();
-        if let Some(local) = panel.local_stroke.as_ref() {
-            strokes.push(local.clone());
-        }
-        let cursors: Vec<(f32, f32, u32)> = panel
-            .cursors
-            .values()
-            .map(|(nx, ny)| {
-                let color = panel
-                    .participants
-                    .first()
-                    .and_then(|p| u32::from_str_radix(p.color.trim_start_matches('#'), 16).ok())
-                    .unwrap_or(0x2d9cdb);
-                (
-                    (nx.clamp(0.0, 1.0) as f32) * 640.0,
-                    (ny.clamp(0.0, 1.0) as f32) * 480.0,
-                    color,
-                )
-            })
-            .collect();
-        let keyboard_cursor = panel.keyboard_cursor;
-        let cursor_focused = self.draw_activity_focus.is_focused(window);
-        let origin_cell = std::sync::Arc::new(std::sync::Mutex::new(None::<(f32, f32)>));
-        let origin_for_prepaint = origin_cell.clone();
-        let origin_for_mouse = origin_cell.clone();
-        let origin_for_move = origin_cell.clone();
-        let blended = |hex: &str, opacity: f64, eraser: bool| -> u32 {
-            if eraser {
-                return 0xffffff;
-            }
-            let v = u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap_or(0xffffff);
-            let a = opacity.clamp(0.0, 1.0);
-            let blend = |c: u32| ((c as f64) * a + 255.0 * (1.0 - a)).round() as u32;
-            (blend((v >> 16) & 0xff) << 16) | (blend((v >> 8) & 0xff) << 8) | blend(v & 0xff)
-        };
-        let canvas_el = canvas(
-            move |bounds, _window, _cx| {
-                if let Ok(mut cell) = origin_for_prepaint.lock() {
-                    *cell = Some((f32::from(bounds.origin.x), f32::from(bounds.origin.y)));
-                }
-                bounds
-            },
-            move |_bounds, _prepaint, window, _cx| {
-                for stroke in &strokes {
-                    if stroke.points.is_empty() {
-                        continue;
-                    }
-                    let pt = |p: &crate::draw_ui::StrokePoint| {
-                        gpui::point(px(p.x as f32), px(p.y as f32))
-                    };
-                    let color = rgb(blended(
-                        &stroke.color,
-                        stroke.opacity,
-                        stroke.tool == "eraser",
-                    ));
-                    let mut builder = if stroke.tool == "fill" {
-                        gpui::PathBuilder::fill()
-                    } else {
-                        gpui::PathBuilder::stroke(px(stroke.size.max(1) as f32))
-                    };
-                    match stroke.tool.as_str() {
-                        "line" => {
-                            if let (Some(first), Some(last)) =
-                                (stroke.points.first(), stroke.points.last())
-                            {
-                                builder.move_to(pt(first));
-                                builder.line_to(pt(last));
-                            }
-                        }
-                        "rect" => {
-                            if stroke.points.len() >= 2 {
-                                let first = &stroke.points[0];
-                                let last = &stroke.points[stroke.points.len() - 1];
-                                builder.move_to(pt(first));
-                                builder.line_to(gpui::point(px(last.x as f32), px(first.y as f32)));
-                                builder.line_to(pt(last));
-                                builder.line_to(gpui::point(px(first.x as f32), px(last.y as f32)));
-                                builder.close();
-                            }
-                        }
-                        "circle" => {
-                            if stroke.points.len() >= 2 {
-                                let first = &stroke.points[0];
-                                let last = &stroke.points[stroke.points.len() - 1];
-                                let ccx = (first.x + last.x) as f32 / 2.0;
-                                let ccy = (first.y + last.y) as f32 / 2.0;
-                                let rx = ((last.x - first.x).abs() as f32) / 2.0;
-                                let ry = ((last.y - first.y).abs() as f32) / 2.0;
-                                for i in 0..=32 {
-                                    let angle = (i as f32 / 32.0) * std::f32::consts::TAU;
-                                    let p = gpui::point(
-                                        px(ccx + rx * angle.cos()),
-                                        px(ccy + ry * angle.sin()),
-                                    );
-                                    if i == 0 {
-                                        builder.move_to(p);
-                                    } else {
-                                        builder.line_to(p);
-                                    }
-                                }
-                                builder.close();
-                            }
-                        }
-                        "text" => {
-                            if let Some(first) = stroke.points.first() {
-                                builder.move_to(pt(first));
-                                builder.line_to(gpui::point(
-                                    px(first.x as f32 + 0.5),
-                                    px(first.y as f32),
-                                ));
-                            }
-                        }
-                        _ => {
-                            if stroke.tool == "fill" {
-                                if let Some(first) = stroke.points.first() {
-                                    builder.move_to(pt(first));
-                                }
-                                for p in stroke.points.iter().skip(1) {
-                                    builder.line_to(pt(p));
-                                }
-                                builder.close();
-                            } else {
-                                if let Some(first) = stroke.points.first() {
-                                    builder.move_to(pt(first));
-                                }
-                                for p in stroke.points.iter().skip(1) {
-                                    builder.line_to(pt(p));
-                                }
-                                if stroke.points.len() == 1 {
-                                    let p0 = stroke.points[0];
-                                    builder.line_to(gpui::point(
-                                        px(p0.x as f32 + 0.5),
-                                        px(p0.y as f32),
-                                    ));
-                                }
-                            }
-                        }
-                    }
-                    if let Ok(path) = builder.build() {
-                        window.paint_path(path, color);
-                    }
-                }
-                for (x, y, color) in &cursors {
-                    let mut builder = gpui::PathBuilder::stroke(px(6.));
-                    builder.move_to(gpui::point(px(*x), px(*y)));
-                    builder.line_to(gpui::point(px(*x + 0.5), px(*y)));
-                    if let Ok(path) = builder.build() {
-                        window.paint_path(path, rgb(*color));
-                    }
-                }
-                if cursor_focused && let Some((kx, ky)) = keyboard_cursor {
-                    let mut builder = gpui::PathBuilder::stroke(px(1.5));
-                    builder.move_to(gpui::point(px(kx as f32 - 6.0), px(ky as f32 - 6.0)));
-                    builder.line_to(gpui::point(px(kx as f32 + 6.0), px(ky as f32 - 6.0)));
-                    builder.line_to(gpui::point(px(kx as f32 + 6.0), px(ky as f32 + 6.0)));
-                    builder.line_to(gpui::point(px(kx as f32 - 6.0), px(ky as f32 + 6.0)));
-                    builder.close();
-                    if let Ok(path) = builder.build() {
-                        window.paint_path(path, rgb(0xf0b232));
-                    }
-                }
-            },
-        )
-        .w(px(640.))
-        .h(px(480.));
-
-        let tools: [(&str, Msg); 7] = [
-            ("pen", Msg::DrawToolPen),
-            ("eraser", Msg::DrawToolEraser),
-            ("line", Msg::DrawToolLine),
-            ("rect", Msg::DrawToolRect),
-            ("circle", Msg::DrawToolCircle),
-            ("fill", Msg::DrawToolFill),
-            ("text", Msg::DrawToolText),
-        ];
-        let active_tool = panel.active_tool.clone();
-        let active_color = panel.active_color.clone();
-        let active_size = panel.active_size;
-        let swatches = [
-            "#1a1a2e", "#ff0000", "#00aa00", "#0000ff", "#f0b232", "#ff00ff", "#00cccc", "#ffffff",
-        ];
-        let me = self
-            .state
-            .me
-            .as_ref()
-            .map(|u| u.id.clone())
-            .unwrap_or_default();
-        let is_host = panel.is_host(&me);
-        let mut toolbar = div().flex().flex_wrap().gap_1().text_size(px(12.));
-        for (i, (tool, msg)) in tools.iter().enumerate() {
-            let tool_name = tool.to_string();
-            let label = tx(*msg);
-            let active = *tool == active_tool.as_str();
-            toolbar = toolbar.child({
-                let name = label;
-                self.press(
-                    div()
-                        .px_2()
-                        .py_1()
-                        .border_1()
-                        .border_color(if active { rgb(0xf0b232) } else { rgb(0x404249) })
-                        .bg(rgb(0x404249))
-                        .child(name.clone()),
-                    Press::new(format!("draw-activity-tool-{}", i), name.clone()),
-                    cx,
-                    move |v, _, cx| {
-                        v.act(
-                            |s| {
-                                let (color, size) = s
-                                    .draw_activity
-                                    .as_ref()
-                                    .map(|p| (p.active_color.clone(), p.active_size))
-                                    .unwrap_or_else(|| ("#1a1a2e".into(), 4));
-                                s.draw_set_tool(&tool_name, &color, size)
-                            },
-                            cx,
-                        );
-                        cx.notify();
-                    },
-                )
-            });
-        }
-        let mut swatch_row = div()
-            .flex()
-            .gap_1()
-            .items_center()
-            .child(tx(Msg::DrawColor));
-        for (i, hex) in swatches.iter().enumerate() {
-            let hex_owned = hex.to_string();
-            let tool_now = active_tool.clone();
-            let size_now = active_size;
-            let value = u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap_or(0xffffff);
-            swatch_row = swatch_row.child({
-                self.press(
-                    div()
-                        .w(px(18.))
-                        .h(px(18.))
-                        .border_1()
-                        .border_color(if *hex == active_color.as_str() {
-                            rgb(0xf0b232)
-                        } else {
-                            rgb(0x404249)
-                        })
-                        .bg(rgb(value)),
-                    Press::new(
-                        format!("draw-activity-color-{}", i),
-                        format!("{} {hex}", tx(Msg::DrawColor)),
-                    ),
-                    cx,
-                    move |v, _, cx| {
-                        let tool = tool_now.clone();
-                        v.act(|s| s.draw_set_tool(&tool, &hex_owned, size_now), cx);
-                        cx.notify();
-                    },
-                )
-            });
-        }
-        let sizes: [u8; 8] = [1, 2, 4, 6, 10, 16, 24, 40];
-        let size_index = sizes.iter().position(|s| *s >= active_size).unwrap_or(2);
-        let smaller = sizes[size_index.saturating_sub(1)];
-        let larger = sizes[(size_index + 1).min(sizes.len() - 1)];
-        let tool_for_size_down = active_tool.clone();
-        let color_for_size_down = active_color.clone();
-        let tool_for_size_up = active_tool.clone();
-        let color_for_size_up = active_color.clone();
-        let opacity_pct = (panel.active_opacity * 100.0).round() as u32;
-        let opacity_steps = [1.0f64, 0.75, 0.5, 0.25];
-        let opacity_index = opacity_steps
-            .iter()
-            .position(|o| (*o - panel.active_opacity).abs() < 0.01)
-            .unwrap_or(0);
-        let next_opacity = opacity_steps[(opacity_index + 1) % opacity_steps.len()];
-
-        let participants_line = panel
-            .participants
-            .iter()
-            .map(|p| {
-                if panel.host_user_id.as_deref() == Some(p.user_id.as_str()) {
-                    format!("{} ({})", p.display_name, tx(Msg::WatchHostBadge))
-                } else {
-                    p.display_name.clone()
-                }
-            })
-            .collect::<Vec<_>>()
-            .join(" · ");
-
-        let mut canvas_wrap = div()
-            .relative()
-            .track_focus(&self.draw_activity_focus)
-            .w(px(640.))
-            .h(px(480.))
-            .bg(rgb(0xffffff))
-            .border_1()
-            .border_color(rgb(0x404249))
-            .child(canvas_el)
-            .child(a11y::track(a11y::DRAW_ACTIVITY_BOARD.0, &self.bounds));
-        for stroke in &panel.strokes {
-            if stroke.tool != "text" {
-                continue;
-            }
-            if let (Some(first), Some(text)) = (stroke.points.first(), stroke.text.as_ref()) {
-                canvas_wrap = canvas_wrap.child(
-                    div()
-                        .absolute()
-                        .left(px(first.x.max(0) as f32))
-                        .top(px(first.y.max(0) as f32))
-                        .text_color(rgb(u32::from_str_radix(
-                            stroke.color.trim_start_matches('#'),
-                            16,
-                        )
-                        .unwrap_or(0x1a1a2e)))
-                        .child(text.clone()),
-                );
-            }
-        }
-        let canvas_wrap = canvas_wrap
-            .on_key_down(
-                cx.listener(|view, event: &gpui::KeyDownEvent, _window, cx| {
-                    let modifiers = event.keystroke.modifiers;
-                    let key = event.keystroke.key.as_str();
-                    if modifiers.control && key == "z" && !event.is_held {
-                        view.act(|s| s.draw_undo(), cx);
-                        cx.notify();
-                        return;
-                    }
-                    if modifiers.modified() {
-                        return;
-                    }
-                    let step = 8;
-                    let cur = view
-                        .state
-                        .draw_activity
-                        .as_ref()
-                        .and_then(|p| p.keyboard_cursor)
-                        .unwrap_or((320, 240));
-                    match key {
-                        "arrowup" | "arrowdown" | "arrowleft" | "arrowright" => {
-                            let (nx, ny) = match key {
-                                "arrowup" => (cur.0, cur.1 - step),
-                                "arrowdown" => (cur.0, cur.1 + step),
-                                "arrowleft" => (cur.0 - step, cur.1),
-                                _ => (cur.0 + step, cur.1),
-                            };
-                            if let Some(p) = view.state.draw_activity.as_mut() {
-                                p.keyboard_cursor = Some((nx.clamp(0, 640), ny.clamp(0, 480)));
-                            }
-                            cx.notify();
-                        }
-                        "enter" | "space" if !event.is_held => {
-                            cx.stop_propagation();
-                            let (x, y) = (cur.0, cur.1);
-                            view.act(
-                                |s| {
-                                    let is_text = s
-                                        .draw_activity
-                                        .as_ref()
-                                        .is_some_and(|p| p.active_tool == "text");
-                                    if is_text {
-                                        s.draw_commit_text(x, y)
-                                    } else {
-                                        let mut cmds = s.draw_begin_stroke(x, y);
-                                        cmds.extend(s.draw_end_stroke());
-                                        cmds
-                                    }
-                                },
-                                cx,
-                            );
-                            cx.notify();
-                        }
-                        "backspace" => {
-                            view.state.draw_backspace_text();
-                            cx.notify();
-                        }
-                        other if !event.is_held && other.chars().count() == 1 => {
-                            let ch = other.chars().next().unwrap();
-                            let is_text = view
-                                .state
-                                .draw_activity
-                                .as_ref()
-                                .is_some_and(|p| p.active_tool == "text");
-                            if is_text {
-                                let text = ch.to_string();
-                                view.state.draw_type_text(&text);
-                                cx.notify();
-                            } else if let Some(tool) = match ch {
-                                '1' | 'p' => Some("pen"),
-                                '2' | 'e' => Some("eraser"),
-                                '3' | 'l' => Some("line"),
-                                '4' | 'r' => Some("rect"),
-                                '5' | 'c' => Some("circle"),
-                                '6' | 'f' => Some("fill"),
-                                '7' | 't' => Some("text"),
-                                _ => None,
-                            } {
-                                view.act(
-                                    |s| {
-                                        let (color, size) = s
-                                            .draw_activity
-                                            .as_ref()
-                                            .map(|p| (p.active_color.clone(), p.active_size))
-                                            .unwrap_or_else(|| ("#1a1a2e".into(), 4));
-                                        s.draw_set_tool(tool, &color, size)
-                                    },
-                                    cx,
-                                );
-                                cx.notify();
-                            }
-                        }
-                        _ => {}
-                    }
-                }),
-            )
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |view, event: &gpui::MouseDownEvent, _window, cx| {
-                    let (ox, oy) = origin_for_mouse
-                        .lock()
-                        .ok()
-                        .and_then(|c| *c)
-                        .unwrap_or((0.0, 0.0));
-                    let x = ((f32::from(event.position.x) - ox).round() as i32).clamp(0, 640);
-                    let y = ((f32::from(event.position.y) - oy).round() as i32).clamp(0, 480);
-                    view.act(
-                        |s| {
-                            let is_text = s
-                                .draw_activity
-                                .as_ref()
-                                .is_some_and(|p| p.active_tool == "text");
-                            if is_text {
-                                s.draw_commit_text(x, y)
-                            } else {
-                                s.draw_begin_stroke(x, y)
-                            }
-                        },
-                        cx,
-                    );
-                    cx.notify();
-                }),
-            )
-            .on_mouse_move(
-                cx.listener(move |view, event: &gpui::MouseMoveEvent, _window, cx| {
-                    let (ox, oy) = origin_for_move
-                        .lock()
-                        .ok()
-                        .and_then(|c| *c)
-                        .unwrap_or((0.0, 0.0));
-                    let x = ((f32::from(event.position.x) - ox).round() as i32).clamp(0, 640);
-                    let y = ((f32::from(event.position.y) - oy).round() as i32).clamp(0, 480);
-                    let now = now_ms();
-                    let send_cursor = now - view.last_draw_cursor_ms >= 50.0;
-                    if send_cursor {
-                        view.last_draw_cursor_ms = now;
-                    }
-                    view.act(
-                        |s| {
-                            let point = crate::draw_ui::StrokePoint { x, y };
-                            let mut cmds = s.draw_append_points(vec![point]);
-                            if send_cursor {
-                                cmds.extend(s.draw_cursor(x as f64 / 640.0, y as f64 / 480.0));
-                            }
-                            cmds
-                        },
-                        cx,
-                    );
-                    cx.notify();
-                }),
-            )
-            .on_mouse_up(
-                MouseButton::Left,
-                cx.listener(|view, _event: &gpui::MouseUpEvent, _window, cx| {
-                    view.act(|s| s.draw_end_stroke(), cx);
-                    cx.notify();
-                }),
-            );
-
-        let mut panel_el = div()
-            .id("draw-activity-panel")
-            .px_4()
-            .py_2()
-            .border_t_1()
-            .border_color(rgb(0x1f2023))
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(
-                div()
-                    .flex()
-                    .gap_2()
-                    .items_center()
-                    .relative()
-                    .child(
-                        div()
-                            .font_weight(FontWeight::BOLD)
-                            .child(tx(Msg::DrawTogetherActivity)),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(12.))
-                            .text_color(rgb(0xdbdee1))
-                            .child(format!(
-                                "{}: {}",
-                                tx(Msg::DrawParticipants),
-                                participants_line
-                            )),
-                    )
-                    .child(a11y::track(a11y::DRAW_ACTIVITY_STATUS.0, &self.bounds)),
-            )
-            .child(toolbar)
-            .child(
-                swatch_row
-                    .child({
-                        let name = "−";
-                        self.press(
-                            div()
-                                .px_2()
-                                .border_1()
-                                .border_color(rgb(0x404249))
-                                .child(name),
-                            Press::new(
-                                "draw-activity-size-down",
-                                format!("{} −", tx(Msg::DrawSizeLabel)),
-                            ),
-                            cx,
-                            move |v, _, cx| {
-                                let tool = tool_for_size_down.clone();
-                                let color = color_for_size_down.clone();
-                                v.act(|s| s.draw_set_tool(&tool, &color, smaller), cx);
-                                cx.notify();
-                            },
-                        )
-                    })
-                    .child(div().text_size(px(12.)).child(format!(
-                        "{} {}",
-                        tx(Msg::DrawSizeLabel),
-                        active_size
-                    )))
-                    .child({
-                        let name = "+";
-                        self.press(
-                            div()
-                                .px_2()
-                                .border_1()
-                                .border_color(rgb(0x404249))
-                                .child(name),
-                            Press::new(
-                                "draw-activity-size-up",
-                                format!("{} +", tx(Msg::DrawSizeLabel)),
-                            ),
-                            cx,
-                            move |v, _, cx| {
-                                let tool = tool_for_size_up.clone();
-                                let color = color_for_size_up.clone();
-                                v.act(|s| s.draw_set_tool(&tool, &color, larger), cx);
-                                cx.notify();
-                            },
-                        )
-                    })
-                    .child({
-                        let name = format!("{} {}%", tx(Msg::DrawOpacity), opacity_pct);
-                        self.press(
-                            div()
-                                .px_2()
-                                .border_1()
-                                .border_color(rgb(0x404249))
-                                .child(name.clone()),
-                            Press::new("draw-activity-opacity", name.clone()),
-                            cx,
-                            move |v, _, cx| {
-                                v.act(|s| s.draw_set_opacity(next_opacity), cx);
-                                cx.notify();
-                            },
-                        )
-                    }),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap_1()
-                    .text_size(px(12.))
-                    .child({
-                        let name = tx(Msg::DrawUndo);
-                        self.press(
-                            div()
-                                .px_2()
-                                .py_1()
-                                .border_1()
-                                .border_color(rgb(0x404249))
-                                .bg(rgb(0x404249))
-                                .child(name.clone()),
-                            Press::new("draw-activity-undo", name.clone()),
-                            cx,
-                            move |v, _, cx| {
-                                v.act(|s| s.draw_undo(), cx);
-                                cx.notify();
-                            },
-                        )
-                    })
-                    .when(is_host, |row| {
-                        row.child({
-                            let name = tx(Msg::DrawClear);
-                            self.press(
-                                div()
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x404249))
-                                    .child(name.clone()),
-                                Press::new("draw-activity-clear", name.clone()),
-                                cx,
-                                move |v, _, cx| {
-                                    v.act(|s| s.draw_clear(), cx);
-                                    cx.notify();
-                                },
-                            )
-                        })
-                    })
-                    .child({
-                        let name = tx(Msg::Leave);
-                        self.press(
-                            div()
-                                .px_2()
-                                .py_1()
-                                .border_1()
-                                .border_color(rgb(0x404249))
-                                .bg(rgb(0x404249))
-                                .child(name.clone()),
-                            Press::new("draw-activity-leave", name.clone()),
-                            cx,
-                            move |v, _, cx| {
-                                v.act(|s| s.leave_draw_activity(), cx);
-                                cx.notify();
-                            },
-                        )
-                    }),
-            )
-            .child(canvas_wrap);
-        if panel.active_tool == "text" {
-            panel_el = panel_el.child(div().text_size(px(12.)).child(panel.text_draft.clone()));
-        }
-        if let Some(notice) = panel.notice.as_ref() {
-            panel_el = panel_el.child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(rgb(0xf0b232))
-                    .child(notice.clone()),
-            );
-        }
-        Some(panel_el.into_any_element())
-    }
-
-    /// Watch Together panel: synchronized playback state and host controls.
-    /// No media is embedded (owner restriction); playback itself stays in
-    /// the browser/web client, this panel carries the shared clock state.
-    fn watch_panel(&self, _window: &Window, cx: &Context<Self>) -> Option<gpui::AnyElement> {
-        let locale = i18n::locale();
-        let panel = self.state.watch.as_ref()?;
-        let tx = |msg: Msg| i18n::text(locale, msg).to_string();
-        let me = self
-            .state
-            .me
-            .as_ref()
-            .map(|u| u.id.clone())
-            .unwrap_or_default();
-        let is_host = panel.is_host(&me);
-        let now = now_ms() as u64;
-        let position = panel.position_at(now);
-        let fmt = |ms: u64| {
-            let total = ms / 1000;
-            let (h, m, s) = (total / 3600, (total % 3600) / 60, total % 60);
-            if h > 0 {
-                format!("{h}:{m:02}:{s:02}")
-            } else {
-                format!("{m:02}:{s:02}")
-            }
-        };
-        let position_label = match panel.video_id.as_deref() {
-            Some(id) => format!(
-                "{id} · {} · {}",
-                fmt(position),
-                tx(if panel.playing {
-                    Msg::WatchPlay
-                } else {
-                    Msg::WatchPause
-                })
-            ),
-            None => tx(Msg::WatchNoVideo),
-        };
-        let draft = panel.video_draft.clone();
-        let mut el = div()
-            .id("watch-panel")
-            .px_4()
-            .py_2()
-            .border_t_1()
-            .border_color(rgb(0x1f2023))
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(
-                div()
-                    .flex()
-                    .gap_2()
-                    .items_center()
-                    .relative()
-                    .track_focus(&self.watch_panel_focus)
-                    .child(
-                        div()
-                            .font_weight(FontWeight::BOLD)
-                            .child(tx(Msg::WatchTogetherActivity)),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(12.))
-                            .text_color(rgb(0xdbdee1))
-                            .child(format!(
-                                "{} · {} {} · r{}",
-                                position_label,
-                                tx(Msg::DrawParticipants),
-                                panel.participants.len(),
-                                panel.revision,
-                            )),
-                    )
-                    .when(is_host, |row| {
-                        row.child(
-                            div()
-                                .text_size(px(12.))
-                                .text_color(rgb(0xf0b232))
-                                .child(tx(Msg::WatchHostBadge)),
-                        )
-                    })
-                    .child(a11y::track(a11y::WATCH_PANEL_STATUS.0, &self.bounds))
-                    .on_key_down(
-                        cx.listener(|view, event: &gpui::KeyDownEvent, _window, cx| {
-                            if event.keystroke.modifiers.modified() {
-                                return;
-                            }
-                            let key = event.keystroke.key.as_str();
-                            match key {
-                                "backspace" => {
-                                    if let Some(p) = view.state.watch.as_mut() {
-                                        p.video_draft.pop();
-                                    }
-                                    cx.notify();
-                                }
-                                "enter" if !event.is_held => {
-                                    cx.stop_propagation();
-                                    view.act(
-                                        |s| {
-                                            let draft = s
-                                                .watch
-                                                .as_ref()
-                                                .map(|p| p.video_draft.clone())
-                                                .unwrap_or_default();
-                                            let cmds = s.watch_load(&draft);
-                                            if !cmds.is_empty()
-                                                && let Some(p) = s.watch.as_mut()
-                                            {
-                                                p.video_draft.clear();
-                                            }
-                                            cmds
-                                        },
-                                        cx,
-                                    );
-                                    cx.notify();
-                                }
-                                "space" if !event.is_held => {
-                                    cx.stop_propagation();
-                                    let now = now_ms() as u64;
-                                    view.act(
-                                        |s| {
-                                            let pos = s
-                                                .watch
-                                                .as_ref()
-                                                .map(|p| p.position_at(now))
-                                                .unwrap_or(0);
-                                            let playing =
-                                                s.watch.as_ref().is_some_and(|p| p.playing);
-                                            if playing {
-                                                s.watch_pause(pos)
-                                            } else {
-                                                s.watch_play(pos)
-                                            }
-                                        },
-                                        cx,
-                                    );
-                                    cx.notify();
-                                }
-                                other if !event.is_held && other.chars().count() == 1 => {
-                                    if let Some(p) = view.state.watch.as_mut()
-                                        && p.video_draft.len() < 32
-                                    {
-                                        p.video_draft.push_str(other);
-                                    }
-                                    cx.notify();
-                                }
-                                _ => {}
-                            }
-                        }),
-                    ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .gap_2()
-                    .items_center()
-                    .text_size(px(12.))
-                    .child(if draft.is_empty() {
-                        tx(Msg::WatchLoad)
-                    } else {
-                        draft.clone()
-                    }),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap_1()
-                    .text_size(px(12.))
-                    .when(is_host, |row| {
-                        row.child({
-                            let name = tx(Msg::WatchLoad);
-                            self.press(
-                                div()
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x404249))
-                                    .child(name.clone()),
-                                Press::new("watch-load-btn", name.clone()),
-                                cx,
-                                move |v, _, cx| {
-                                    v.act(
-                                        |s| {
-                                            let draft = s
-                                                .watch
-                                                .as_ref()
-                                                .map(|p| p.video_draft.clone())
-                                                .unwrap_or_default();
-                                            let cmds = s.watch_load(&draft);
-                                            if !cmds.is_empty()
-                                                && let Some(p) = s.watch.as_mut()
-                                            {
-                                                p.video_draft.clear();
-                                            }
-                                            cmds
-                                        },
-                                        cx,
-                                    );
-                                    cx.notify();
-                                },
-                            )
-                        })
-                        .child({
-                            let name = tx(Msg::WatchPlay);
-                            self.press(
-                                div()
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x404249))
-                                    .child(name.clone()),
-                                Press::new("watch-play-btn", name.clone()),
-                                cx,
-                                move |v, _, cx| {
-                                    let now = now_ms() as u64;
-                                    v.act(
-                                        |s| {
-                                            let pos = s
-                                                .watch
-                                                .as_ref()
-                                                .map(|p| p.position_at(now))
-                                                .unwrap_or(0);
-                                            s.watch_play(pos)
-                                        },
-                                        cx,
-                                    );
-                                    cx.notify();
-                                },
-                            )
-                        })
-                        .child({
-                            let name = tx(Msg::WatchPause);
-                            self.press(
-                                div()
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x404249))
-                                    .child(name.clone()),
-                                Press::new("watch-pause-btn", name.clone()),
-                                cx,
-                                move |v, _, cx| {
-                                    let now = now_ms() as u64;
-                                    v.act(
-                                        |s| {
-                                            let pos = s
-                                                .watch
-                                                .as_ref()
-                                                .map(|p| p.position_at(now))
-                                                .unwrap_or(0);
-                                            s.watch_pause(pos)
-                                        },
-                                        cx,
-                                    );
-                                    cx.notify();
-                                },
-                            )
-                        })
-                        .child({
-                            let name = tx(Msg::WatchSeekBack);
-                            self.press(
-                                div()
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x404249))
-                                    .child(name.clone()),
-                                Press::new("watch-seek-back-btn", name.clone()),
-                                cx,
-                                move |v, _, cx| {
-                                    let now = now_ms() as u64;
-                                    v.act(
-                                        |s| {
-                                            let pos = s
-                                                .watch
-                                                .as_ref()
-                                                .map(|p| p.position_at(now).saturating_sub(10_000))
-                                                .unwrap_or(0);
-                                            s.watch_seek(pos)
-                                        },
-                                        cx,
-                                    );
-                                    cx.notify();
-                                },
-                            )
-                        })
-                        .child({
-                            let name = tx(Msg::WatchSeekForward);
-                            self.press(
-                                div()
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x404249))
-                                    .child(name.clone()),
-                                Press::new("watch-seek-forward-btn", name.clone()),
-                                cx,
-                                move |v, _, cx| {
-                                    let now = now_ms() as u64;
-                                    v.act(
-                                        |s| {
-                                            let pos = s
-                                                .watch
-                                                .as_ref()
-                                                .map(|p| {
-                                                    (p.position_at(now) + 10_000)
-                                                        .min(crate::state::WATCH_MAX_POSITION_MS)
-                                                })
-                                                .unwrap_or(0);
-                                            s.watch_seek(pos)
-                                        },
-                                        cx,
-                                    );
-                                    cx.notify();
-                                },
-                            )
-                        })
-                    })
-                    .child({
-                        let name = i18n::t(Msg::SyncNow);
-                        self.press(
-                            div()
-                                .px_2()
-                                .py_1()
-                                .border_1()
-                                .border_color(rgb(0x404249))
-                                .bg(rgb(0x404249))
-                                .child(name),
-                            Press::new("watch-sync-btn", name),
-                            cx,
-                            move |v, _, cx| {
-                                v.act(|s| s.watch_sync_request(), cx);
-                                cx.notify();
-                            },
-                        )
-                    })
-                    .child({
-                        let name = tx(Msg::Leave);
-                        self.press(
-                            div()
-                                .px_2()
-                                .py_1()
-                                .border_1()
-                                .border_color(rgb(0x404249))
-                                .bg(rgb(0x404249))
-                                .child(name.clone()),
-                            Press::new("watch-leave-btn", name.clone()),
-                            cx,
-                            move |v, _, cx| {
-                                v.act(|s| s.leave_watch(), cx);
-                                cx.notify();
-                            },
-                        )
-                    }),
-            );
-        if let Some(notice) = panel.notice.as_ref() {
-            el = el.child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(rgb(0xf0b232))
-                    .child(notice.clone()),
-            );
-        }
-        Some(el.into_any_element())
-    }
-
-    /// Native notifications panel (workstream G7): attention inbox entries with mark-read.
-    fn notifications_panel(
-        &self,
-        _window: &Window,
-        cx: &Context<Self>,
-    ) -> Option<gpui::AnyElement> {
-        let notifications = self.state.notifications.as_ref()?;
-        let locale = i18n::locale();
-        let tx = |msg: Msg| i18n::text(locale, msg).to_string();
-        let mut panel = div()
-            .id("notifications-panel")
-            .w_full()
-            .h_full()
-            .flex()
-            .flex_col()
-            .bg(rgb(0x2b2d31))
-            .child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .border_b_1()
-                    .border_color(rgb(0x1f2023))
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(
-                        div()
-                            .font_weight(FontWeight::BOLD)
-                            .child(tx(Msg::Notifications)),
-                    ),
-            );
-        if notifications.loading {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(px(12.))
-                    .text_color(rgb(0x949ba4))
-                    .child(tx(Msg::Loading)),
-            );
-        } else if let Some(e) = notifications.error.as_deref() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(px(12.))
-                    .text_color(rgb(0xf0b232))
-                    .child(format!(
-                        "{}: {e}",
-                        tx(Msg::LabeledError).replace("{label}", &tx(Msg::Notifications))
-                    )),
-            );
-        } else if notifications.items.is_empty() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(px(12.))
-                    .text_color(rgb(0x949ba4))
-                    .child(tx(Msg::SearchNoResults)),
-            );
-        } else {
-            let counts = &notifications.counts;
-            let total = counts.all;
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_1()
-                    .text_size(px(11.))
-                    .text_color(rgb(0x949ba4))
-                    .child(format!("{total} {}", tx(Msg::SearchResults))),
-            );
-            let items: Vec<_> = notifications
-                .items
-                .iter()
-                .enumerate()
-                .map(|(ix, item)| {
-                    let label = match item.kind.as_str() {
-                        "mention" => format!(
-                            "@{}",
-                            item.sender
-                                .as_ref()
-                                .map(|s| s.display_name.clone())
-                                .unwrap_or_default()
-                        ),
-                        "reply" => item
-                            .sender
-                            .as_ref()
-                            .map(|s| s.display_name.clone())
-                            .unwrap_or_default(),
-                        "watch" => item
-                            .sender
-                            .as_ref()
-                            .map(|s| s.display_name.clone())
-                            .unwrap_or_default(),
-                        "dm" => format!(
-                            "DM: {}",
-                            item.sender
-                                .as_ref()
-                                .map(|s| s.display_name.clone())
-                                .unwrap_or_default()
-                        ),
-                        "gdm" => format!(
-                            "GDM: {}",
-                            item.sender
-                                .as_ref()
-                                .map(|s| s.display_name.clone())
-                                .unwrap_or_default()
-                        ),
-                        "reminder" => i18n::t(Msg::ReminderItem).to_string(),
-                        _ => item.kind.clone(),
-                    };
-                    let preview = item.preview.as_deref().unwrap_or("");
-                    let item_id = item.id.clone();
-                    {
-                        let name = format!("{label}: {preview}");
-                        self.press(
-                            div()
-                                .px_2()
-                                .py_1()
-                                .border_b_1()
-                                .border_color(rgb(0x1f2023))
-                                .text_size(px(12.))
-                                .child(name.clone()),
-                            Press::new(format!("notification-item-{}", ix), name.clone()),
-                            cx,
-                            move |v, _, cx| {
-                                let cmds = v.state.mark_inbox_read(&item_id);
-                                v.dispatch(cmds, cx);
-                                cx.notify();
-                            },
-                        )
-                    }
-                })
-                .collect();
-            panel = panel.child(div().flex_1().children(items));
-            panel = panel.child({
-                let name = tx(Msg::OpReadReceipt).to_string();
-                self.press(
-                    div()
-                        .px_3()
-                        .py_1()
-                        .text_size(px(12.))
-                        .text_color(rgb(0x949ba4))
-                        .child(name.clone()),
-                    Press::new("notifications-read-all", name.clone()),
-                    cx,
-                    move |v, _, cx| {
-                        let cmds = v.state.mark_inbox_read_all();
-                        v.dispatch(cmds, cx);
-                        cx.notify();
-                    },
-                )
-            });
-        }
-        Some(panel.into_any_element())
-    }
-
-    /// Native notification preferences panel (workstream G7): channel/server mute levels
-    /// and watch words.
-    fn notification_prefs_panel(
-        &self,
-        _window: &Window,
-        cx: &Context<Self>,
-    ) -> Option<gpui::AnyElement> {
-        let notifications = self.state.notifications.as_ref()?;
-        let locale = i18n::locale();
-        let tx = |msg: Msg| i18n::text(locale, msg).to_string();
-        let mut panel = div()
-            .id("notification-prefs-panel")
-            .w_full()
-            .h_full()
-            .flex()
-            .flex_col()
-            .bg(rgb(0x2b2d31))
-            .child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .border_b_1()
-                    .border_color(rgb(0x1f2023))
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(
-                        div()
-                            .font_weight(FontWeight::BOLD)
-                            .child(tx(Msg::ServerPref)),
-                    ),
-            );
-        if notifications.prefs_loading {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(px(12.))
-                    .text_color(rgb(0x949ba4))
-                    .child(tx(Msg::Loading)),
-            );
-            return Some(panel.into_any_element());
-        }
-        if let Some(e) = notifications.prefs_error.as_deref() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(px(12.))
-                    .text_color(rgb(0xf0b232))
-                    .child(format!(
-                        "{}: {e}",
-                        tx(Msg::LabeledError).replace("{label}", &tx(Msg::ServerPref))
-                    )),
-            );
-            return Some(panel.into_any_element());
-        }
-        let prefs = notifications.prefs.as_ref();
-        let level = prefs.map(|p| p.server_level.as_str()).unwrap_or("all");
-        let mute_until = prefs.and_then(|p| p.server_mute_until);
-        let muted = mute_until.is_some_and(|t| t > 0.0);
-        let level_el = div()
-            .text_size(px(12.))
-            .text_color(rgb(0xdbdee1))
-            .child(format!("{}: {}", tx(Msg::MuteServer), level));
-        let status_el = div()
-            .text_size(px(11.))
-            .text_color(rgb(0x949ba4))
-            .child(if muted {
-                format!("{} {}", tx(Msg::MuteServer), mute_until.unwrap_or(0.0))
-            } else {
-                tx(Msg::UnmuteServer).to_string()
-            });
-        let mute_btn = {
-            let name = tx(Msg::MuteServer);
-            self.press(
-                div()
-                    .px_2()
-                    .py_1()
-                    .border_1()
-                    .border_color(rgb(0x404249))
-                    .bg(rgb(0x404249))
-                    .text_size(px(11.))
-                    .child(name.clone()),
-                Press::new("mute-server-btn", name.clone()),
-                cx,
-                move |v, _, cx| {
-                    let server_id = v.state.selected_server.clone().unwrap_or_default();
-                    let cmds = v.state.put_server_pref(&server_id, "mute", None);
-                    v.dispatch(cmds, cx);
-                    cx.notify();
-                },
-            )
-        };
-        let unmute_btn = {
-            let name = tx(Msg::UnmuteServer);
-            self.press(
-                div()
-                    .px_2()
-                    .py_1()
-                    .border_1()
-                    .border_color(rgb(0x404249))
-                    .bg(rgb(0x404249))
-                    .text_size(px(11.))
-                    .child(name.clone()),
-                Press::new("unmute-server-btn", name.clone()),
-                cx,
-                move |v, _, cx| {
-                    let server_id = v.state.selected_server.clone().unwrap_or_default();
-                    let cmds = v.state.put_server_pref(&server_id, "all", None);
-                    v.dispatch(cmds, cx);
-                    cx.notify();
-                },
-            )
-        };
-        let prefs_section = div()
-            .px_3()
-            .py_2()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(level_el)
-            .child(status_el)
-            .child(mute_btn)
-            .child(unmute_btn);
-        panel = panel.child(prefs_section);
-        // Channel mute section
-        let channel_id = self.state.selected_channel.clone().unwrap_or_default();
-        let channel_pref = notifications
-            .prefs
-            .as_ref()
-            .and_then(|p| p.channels.iter().find(|cp| cp.channel_id == channel_id));
-        let channel_level = channel_pref.map(|cp| cp.level.as_str()).unwrap_or("all");
-        let channel_mute_until = channel_pref.and_then(|cp| cp.mute_until);
-        let channel_muted = channel_mute_until.is_some_and(|t| t > 0.0);
-        let channel_level_el = div()
-            .text_size(px(12.))
-            .text_color(rgb(0xdbdee1))
-            .child(format!("{}: {}", tx(Msg::MuteChannel), channel_level));
-        let channel_status_el =
-            div()
-                .text_size(px(11.))
-                .text_color(rgb(0x949ba4))
-                .child(if channel_muted {
-                    format!(
-                        "{} {}",
-                        tx(Msg::MuteChannel),
-                        channel_mute_until.unwrap_or(0.0)
-                    )
-                } else {
-                    tx(Msg::UnmuteChannel).to_string()
-                });
-        let channel_mute_btn = {
-            let name = tx(Msg::MuteChannel);
-            self.press(
-                div()
-                    .px_2()
-                    .py_1()
-                    .border_1()
-                    .border_color(rgb(0x404249))
-                    .bg(rgb(0x404249))
-                    .text_size(px(11.))
-                    .child(name.clone()),
-                Press::new("mute-channel-btn", name.clone()),
-                cx,
-                move |v, _, cx| {
-                    let cid = v.state.selected_channel.clone().unwrap_or_default();
-                    let cmds = v.state.put_channel_pref(&cid, "mute", None);
-                    v.dispatch(cmds, cx);
-                    cx.notify();
-                },
-            )
-        };
-        let channel_unmute_btn = {
-            let name = tx(Msg::UnmuteChannel);
-            self.press(
-                div()
-                    .px_2()
-                    .py_1()
-                    .border_1()
-                    .border_color(rgb(0x404249))
-                    .bg(rgb(0x404249))
-                    .text_size(px(11.))
-                    .child(name.clone()),
-                Press::new("unmute-channel-btn", name.clone()),
-                cx,
-                move |v, _, cx| {
-                    let cid = v.state.selected_channel.clone().unwrap_or_default();
-                    let cmds = v.state.put_channel_pref(&cid, "all", None);
-                    v.dispatch(cmds, cx);
-                    cx.notify();
-                },
-            )
-        };
-        let channel_prefs_section = div()
-            .px_3()
-            .py_2()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(channel_level_el)
-            .child(channel_status_el)
-            .child(channel_mute_btn)
-            .child(channel_unmute_btn);
-        panel = panel.child(channel_prefs_section);
-        // Watch words section
-        let watch_words: Vec<String> = notifications
-            .prefs
-            .as_ref()
-            .map(|p| p.watch_words.clone())
-            .unwrap_or_default();
-        let watch_header = div()
-            .px_3()
-            .py_2()
-            .border_t_1()
-            .border_color(rgb(0x1f2023))
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(
-                div()
-                    .font_weight(FontWeight::BOLD)
-                    .child(tx(Msg::WatchWords)),
-            );
-        panel = panel.child(watch_header);
-        // Check if we're currently editing a word (needs to be available in outer scope)
-        let editing_idx = notifications.editing_watch_word_idx;
-        let editing_original = notifications.editing_watch_word_original.as_ref();
-
-        if watch_words.is_empty() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(px(12.))
-                    .text_color(rgb(0x949ba4))
-                    .child(i18n::text(i18n::locale(), Msg::WatchWordsPlaceholder).to_string()),
-            );
-        } else {
-            // Clone watch_words for the map closure
-            let watch_words_for_map = watch_words.clone();
-            let words_el: Vec<_> = watch_words_for_map
-                .iter()
-                .enumerate()
-                .map(|(idx, w)| {
-                    let word = w.clone();
-                    let is_editing = editing_idx == Some(idx);
-
-                    if is_editing {
-                        // Editing mode: show input field with Save/Cancel buttons
-                        let original = editing_original.cloned().unwrap_or_default();
-                        div()
-                            .px_2()
-                            .py_1()
-                            .border_1()
-                            .border_color(rgb(0x404249))
-                            .bg(rgb(0x383a3f))
-                            .text_size(px(11.))
-                            .flex()
-                            .items_center()
-                            .gap_1()
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x383a3f))
-                                    .text_size(px(11.))
-                                    .child(self.watch_words_text_field.clone()),
-                            )
-                            .child({
-                                let name = tx(Msg::SaveRole);
-                                self.press(
-                                    div()
-                                        .px_1()
-                                        .py_0p5()
-                                        .border_1()
-                                        .border_color(rgb(0x404249))
-                                        .bg(rgb(0x404249))
-                                        .text_size(px(10.))
-                                        .child(name.clone()),
-                                    Press::new(format!("watch-word-save-{idx}"), name.clone()),
-                                    cx,
-                                    move |v, _, cx| {
-                                        let server_id =
-                                            v.state.selected_server.clone().unwrap_or_default();
-                                        let new_word = v
-                                            .watch_words_text_field
-                                            .read(cx)
-                                            .text()
-                                            .trim()
-                                            .to_string();
-                                        let current_words = v
-                                            .state
-                                            .notifications
-                                            .as_ref()
-                                            .and_then(|n| n.prefs.as_ref())
-                                            .map(|p| p.watch_words.clone())
-                                            .unwrap_or_default();
-                                        if idx < current_words.len() && !new_word.is_empty() {
-                                            let mut words = current_words;
-                                            words[idx] = new_word;
-                                            // Deduplicate and limit to 10
-                                            words.sort();
-                                            words.dedup();
-                                            words.truncate(10);
-                                            // Do NOT clear editing state here - server response will handle it
-                                            let cmds = v.state.put_watch_words(&server_id, words).0;
-                                            v.dispatch(cmds, cx);
-                                        }
-                                        cx.notify();
-                                    },
-                                )
-                            })
-                            .child({
-                                let name = tx(Msg::ModerationCancel);
-                                self.press(
-                                    div()
-                                        .px_1()
-                                        .py_0p5()
-                                        .border_1()
-                                        .border_color(rgb(0x404249))
-                                        .bg(rgb(0x404249))
-                                        .text_size(px(10.))
-                                        .text_color(rgb(0xf04747))
-                                        .child(name.clone()),
-                                    Press::new(format!("watch-word-cancel-{idx}"), name.clone()),
-                                    cx,
-                                    move |v, _, cx| {
-                                        // Cancel: restore original word in input, clear editing state
-                                        v.watch_words_text_field
-                                            .update(cx, |f, cx| f.set_text(&original, cx));
-                                        if let Some(n) = v.state.notifications.as_mut() {
-                                            n.editing_watch_word_idx = None;
-                                            n.editing_watch_word_original = None;
-                                        }
-                                        cx.notify();
-                                    },
-                                )
-                            })
-                    } else {
-                        // Normal mode: show word with Edit/Remove buttons
-                        div()
-                            .px_2()
-                            .py_1()
-                            .border_1()
-                            .border_color(rgb(0x404249))
-                            .bg(rgb(0x383a3f))
-                            .text_size(px(11.))
-                            .flex()
-                            .items_center()
-                            .gap_1()
-                            .child(word.clone())
-                            .child({
-                                let name = tx(Msg::EditWatchWord);
-                                self.press(
-                                    div()
-                                        .px_1()
-                                        .py_0p5()
-                                        .border_1()
-                                        .border_color(rgb(0x404249))
-                                        .bg(rgb(0x404249))
-                                        .text_size(px(10.))
-                                        .child(name.clone()),
-                                    Press::new(
-                                        format!("watch-word-edit-{idx}"),
-                                        format!("{}: {word}", tx(Msg::EditWatchWord)),
-                                    ),
-                                    cx,
-                                    move |v, _, cx| {
-                                        let current_words = v
-                                            .state
-                                            .notifications
-                                            .as_ref()
-                                            .and_then(|n| n.prefs.as_ref())
-                                            .map(|p| p.watch_words.clone())
-                                            .unwrap_or_default();
-                                        if idx < current_words.len() {
-                                            // Enter editing mode: pre-fill input, set editing state
-                                            v.watch_words_text_field.update(cx, |f, cx| {
-                                                f.set_text(&current_words[idx], cx)
-                                            });
-                                            if let Some(n) = v.state.notifications.as_mut() {
-                                                n.editing_watch_word_idx = Some(idx);
-                                                n.editing_watch_word_original =
-                                                    Some(current_words[idx].clone());
-                                            }
-                                        }
-                                        cx.notify();
-                                    },
-                                )
-                            })
-                            .child({
-                                let name = tx(Msg::RemoveWatchWord);
-                                self.press(
-                                    div()
-                                        .px_1()
-                                        .py_0p5()
-                                        .border_1()
-                                        .border_color(rgb(0x404249))
-                                        .bg(rgb(0x404249))
-                                        .text_size(px(10.))
-                                        .text_color(rgb(0xf04747))
-                                        .child(name.clone()),
-                                    Press::new(
-                                        format!("watch-word-remove-{idx}"),
-                                        format!("{}: {word}", tx(Msg::RemoveWatchWord)),
-                                    ),
-                                    cx,
-                                    move |v, _, cx| {
-                                        let server_id =
-                                            v.state.selected_server.clone().unwrap_or_default();
-                                        let current_words = v
-                                            .state
-                                            .notifications
-                                            .as_ref()
-                                            .and_then(|n| n.prefs.as_ref())
-                                            .map(|p| p.watch_words.clone())
-                                            .unwrap_or_default();
-                                        if idx < current_words.len() {
-                                            let mut words = current_words;
-                                            words.remove(idx);
-                                            let cmds = v.state.put_watch_words(&server_id, words).0;
-                                            v.dispatch(cmds, cx);
-                                        }
-                                        cx.notify();
-                                    },
-                                )
-                            })
-                    }
-                })
-                .collect();
-            panel = panel.child(div().flex().flex_wrap().gap_1().children(words_el));
-            // Clear all button (disabled while editing)
-            if editing_idx.is_none() {
-                panel = panel.child(div().px_3().py_1().child({
-                    let name = tx(Msg::ClearWatchWords);
-                    self.press(
-                        div()
-                            .px_2()
-                            .py_1()
-                            .border_1()
-                            .border_color(rgb(0x404249))
-                            .bg(rgb(0x404249))
-                            .text_size(px(11.))
-                            .text_color(rgb(0xf04747))
-                            .child(name.clone()),
-                        Press::new("watch-words-clear", name.clone()),
-                        cx,
-                        move |v, _, cx| {
-                            let server_id = v.state.selected_server.clone().unwrap_or_default();
-                            let cmds = v.state.put_watch_words(&server_id, vec![]).0;
-                            v.dispatch(cmds, cx);
-                            cx.notify();
-                        },
-                    )
-                }));
-            }
-        }
-        // Watch words input (only for adding new words, not when editing)
-        if editing_idx.is_none() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .flex()
-                    .gap_1()
-                    .child(
-                        div()
-                            .flex_1()
-                            .px_2()
-                            .py_1()
-                            .border_1()
-                            .border_color(rgb(0x404249))
-                            .bg(rgb(0x383a3f))
-                            .text_size(px(11.))
-                            .child(self.watch_words_text_field.clone()),
-                    )
-                    .child({
-                        let name = i18n::t(Msg::Add);
-                        self.press(
-                            div()
-                                .px_2()
-                                .py_1()
-                                .border_1()
-                                .border_color(rgb(0x404249))
-                                .bg(rgb(0x404249))
-                                .text_size(px(11.))
-                                .child(name),
-                            Press::new("watch-words-add", name),
-                            cx,
-                            move |v, _, cx| {
-                                let server_id = v.state.selected_server.clone().unwrap_or_default();
-                                let watch_words_text =
-                                    v.watch_words_text_field.read(cx).text().trim().to_string();
-                                let new_words: Vec<String> = watch_words_text
-                                    .split_whitespace()
-                                    .map(|w| w.to_string())
-                                    .collect();
-                                if !new_words.is_empty() {
-                                    let current_words = v
-                                        .state
-                                        .notifications
-                                        .as_ref()
-                                        .and_then(|n| n.prefs.as_ref())
-                                        .map(|p| p.watch_words.clone())
-                                        .unwrap_or_default();
-                                    let mut all_words = current_words;
-                                    all_words.extend(new_words);
-                                    // Deduplicate and limit to 10
-                                    all_words.sort();
-                                    all_words.dedup();
-                                    all_words.truncate(10);
-                                    let cmds = v.state.put_watch_words(&server_id, all_words).0;
-                                    v.dispatch(cmds, cx);
-                                    // Clear input after adding
-                                    v.watch_words_text_field
-                                        .update(cx, |f, cx| f.set_text("", cx));
-                                }
-                                cx.notify();
-                            },
-                        )
-                    }),
-            );
-        }
-        Some(panel.into_any_element())
-    }
-
     /// Native moderation panel (workstream G7): reports, audit log, member actions.
     fn clear_moderation_inputs(&mut self, cx: &mut Context<Self>) {
         self.moderation_target
@@ -2633,7 +1236,9 @@ impl ClientView {
     }
 
     fn request_member_confirmation(&mut self, action: &str, cx: &mut Context<Self>) {
-        let target = self.moderation_target.read(cx).text().trim().to_string();
+        let target = self
+            .state
+            .member_meant(self.moderation_target.read(cx).text());
         let reason = self.moderation_reason.read(cx).text().trim().to_string();
         let server_id = self.state.selected_server.clone().unwrap_or_default();
         let details = match action {
@@ -2659,7 +1264,9 @@ impl ClientView {
         role_id: &str,
         cx: &mut Context<Self>,
     ) {
-        let member_id = self.moderation_target.read(cx).text().trim().to_string();
+        let member_id = self
+            .state
+            .member_meant(self.moderation_target.read(cx).text());
         self.state
             .confirm_destructive(action, server_id, &member_id, role_id);
         if self.state.confirm_action.is_none() {
@@ -2708,7 +1315,7 @@ impl ClientView {
             "assign_role" => Msg::ModerationAssignRole,
             "remove_role" => Msg::ModerationRemoveRole,
             "delete_role" => Msg::ModerationDeleteRole,
-            "delete_automod" => Msg::ModerationDeleteRule,
+            "delete_automod" | "delete_reaction_role" => Msg::ModerationDeleteRule,
             "resolve_report" => Msg::ResolveReport,
             "dismiss_report" => Msg::DismissReport,
             _ => return None,
@@ -2722,29 +1329,15 @@ impl ClientView {
             .flex_col()
             .gap_1()
             .border_1()
-            .border_color(rgb(0xf0b232))
+            .border_color(theme::rgb(theme::WARN))
             .child(div().font_weight(FontWeight::BOLD).child(tx(label)))
-            .child(format!(
-                "{}: {}",
-                tx(Msg::ModerationServerId),
-                pending.server_id
-            ))
-            .child(format!(
-                "{}: {}",
-                tx(Msg::ModerationTargetId),
-                pending.target
-            ));
+            .children(self.state.meant_by(pending));
         if matches!(pending.action.as_str(), "kick" | "ban") {
             panel = panel.child(format!(
                 "{}: {}",
                 tx(Msg::ModerationReason),
                 pending.details
             ));
-        }
-        if matches!(pending.action.as_str(), "assign_role" | "remove_role") {
-            panel = panel
-                .child(format!("{}: {}", tx(Msg::RoleName), pending.details))
-                .child(tx(Msg::ModerationRoleUnavailable));
         }
         let buttons = [
             (false, Msg::ModerationCancel, &self.moderation_cancel_focus),
@@ -2765,8 +1358,8 @@ impl ClientView {
                     .px_2()
                     .py_1()
                     .border_1()
-                    .border_color(rgb(0x404249))
-                    .focus(|style| style.border_color(rgb(0xf0b232)))
+                    .border_color(theme::rgb(theme::EDGE))
+                    .focus(|style| style.border_color(theme::rgb(theme::WARN)))
                     .cursor_pointer()
                     .child(tx(msg))
                     .on_click(cx.listener(move |v, _, _, cx| {
@@ -2790,1772 +1383,6 @@ impl ClientView {
         Some(panel.into_any_element())
     }
 
-    fn moderation_panel(&self, _window: &Window, cx: &Context<Self>) -> Option<gpui::AnyElement> {
-        let moderation = self.state.moderation.as_ref()?;
-        let locale = i18n::locale();
-        let tx = |msg: Msg| i18n::text(locale, msg).to_string();
-        let mut panel = div()
-            .id("moderation-panel")
-            .w_full()
-            .h_full()
-            .flex()
-            .flex_col()
-            .bg(rgb(0x2b2d31))
-            .child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .border_b_1()
-                    .border_color(rgb(0x1f2023))
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(
-                        div()
-                            .font_weight(FontWeight::BOLD)
-                            .child(tx(Msg::Moderation)),
-                    ),
-            );
-        panel = panel.child(
-            div()
-                .px_3()
-                .py_2()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(tx(Msg::ModerationMemberId))
-                .child(self.moderation_target.clone())
-                .child(tx(Msg::ModerationReason))
-                .child(self.moderation_reason.clone())
-                .child(
-                    div().flex().flex_wrap().gap_1().children(
-                        [
-                            ("timeout", Msg::ModerationTimeoutFive),
-                            ("kick", Msg::KickMember),
-                            ("ban", Msg::BanMember),
-                            ("unban", Msg::UnbanMember),
-                        ]
-                        .into_iter()
-                        .enumerate()
-                        .map(|(index, (action, msg))| {
-                            let name = tx(msg);
-                            self.press(
-                                div()
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .child(name.clone()),
-                                Press::new(
-                                    format!("moderation-member-action-{}", index),
-                                    name.clone(),
-                                ),
-                                cx,
-                                move |v, _, cx| v.request_member_confirmation(action, cx),
-                            )
-                        }),
-                    ),
-                ),
-        );
-        if moderation.reports_loading {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(px(12.))
-                    .text_color(rgb(0x949ba4))
-                    .child(tx(Msg::Loading)),
-            );
-        } else if let Some(e) = moderation.reports_error.as_deref() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(px(12.))
-                    .text_color(rgb(0xf0b232))
-                    .child(format!(
-                        "{}: {e}",
-                        tx(Msg::LabeledError).replace("{label}", &tx(Msg::Moderation))
-                    )),
-            );
-        } else if moderation.reports.is_empty() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(px(12.))
-                    .text_color(rgb(0x949ba4))
-                    .child(tx(Msg::SearchNoResults)),
-            );
-        } else {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_1()
-                    .text_size(px(11.))
-                    .text_color(rgb(0x949ba4))
-                    .child(format!(
-                        "{} {}",
-                        moderation.reports.len(),
-                        tx(Msg::SearchResults)
-                    )),
-            );
-            let rows: Vec<_> = moderation
-                .reports
-                .iter()
-                .enumerate()
-                .map(|(ix, report)| {
-                    {
-                        self.press(
-                            div()
-                                .px_2()
-                                .py_1()
-                                .border_b_1()
-                                .border_color(rgb(0x1f2023))
-                                .text_size(px(12.))
-                                .when(moderation.selected_report_idx == Some(ix), |d| {
-                                    d.bg(rgb(0x404249))
-                                })
-                                .children(report.lines(locale).into_iter().enumerate().map(
-                                    |(line, text)| {
-                                        div()
-                                            .when(line != 1, |d| {
-                                                d.text_size(px(11.)).text_color(rgb(0x949ba4))
-                                            })
-                                            .child(text)
-                                    },
-                                )),
-                            Press::new(
-                                format!("moderation-report-{}", ix),
-                                report.lines(locale).join(", "),
-                            ),
-                            cx,
-                            move |v, _, cx| {
-                                // Selection alone never resolves a report.
-                                v.state.confirm_destructive_cancel();
-                                if let Some(m) = v.state.moderation.as_mut() {
-                                    m.selected_report_idx = Some(ix);
-                                }
-                                cx.notify();
-                            },
-                        )
-                    }
-                })
-                .collect();
-            panel = panel.child(div().flex_1().children(rows));
-            panel = panel.child(
-                div().flex().gap_2().px_3().py_1().children(
-                    [
-                        ("resolve_report", Msg::ResolveReport),
-                        ("dismiss_report", Msg::DismissReport),
-                    ]
-                    .into_iter()
-                    .enumerate()
-                    .map(|(index, (action, msg))| {
-                        let name = tx(msg);
-                        self.press(
-                            div()
-                                .px_2()
-                                .py_1()
-                                .border_1()
-                                .border_color(rgb(0x404249))
-                                .child(name.clone()),
-                            Press::new(format!("moderation-report-action-{}", index), name.clone()),
-                            cx,
-                            move |v, _, cx| v.request_report_confirmation(action, cx),
-                        )
-                    }),
-                ),
-            );
-            // Audit log section
-            if !moderation.audit_log.is_empty() {
-                panel = panel.child(
-                    div()
-                        .px_3()
-                        .py_1()
-                        .border_t_1()
-                        .border_color(rgb(0x1f2023))
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .child(
-                            div()
-                                .font_weight(FontWeight::BOLD)
-                                .text_size(px(11.))
-                                .child(tx(Msg::AuditLog)),
-                        ),
-                );
-                let entries: Vec<_> = moderation
-                    .audit_log
-                    .iter()
-                    .enumerate()
-                    .map(|(ix, entry)| {
-                        div()
-                            .id(("audit-log-entry", ix))
-                            .px_2()
-                            .py_1()
-                            .border_b_1()
-                            .border_color(rgb(0x1f2023))
-                            .text_size(px(11.))
-                            .text_color(rgb(0x949ba4))
-                            .child(format!(
-                                "{} · {} · {}",
-                                entry.action.as_deref().unwrap_or("action"),
-                                entry.target_name.as_deref().unwrap_or("?"),
-                                entry.detail.as_deref().unwrap_or("")
-                            ))
-                    })
-                    .collect();
-                panel = panel.child(div().flex().flex_col().gap_0p5().children(entries));
-            }
-            // Bans section
-            if !moderation.bans.is_empty() {
-                panel = panel.child(
-                    div()
-                        .px_3()
-                        .py_1()
-                        .border_t_1()
-                        .border_color(rgb(0x1f2023))
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .child(
-                            div()
-                                .font_weight(FontWeight::BOLD)
-                                .text_size(px(11.))
-                                .child(tx(Msg::BanMember)),
-                        ),
-                );
-                let ban_entries: Vec<_> = moderation
-                    .bans
-                    .iter()
-                    .enumerate()
-                    .map(|(ix, ban)| {
-                        div()
-                            .id(("ban-entry", ix))
-                            .px_2()
-                            .py_1()
-                            .border_b_1()
-                            .border_color(rgb(0x1f2023))
-                            .text_size(px(11.))
-                            .text_color(rgb(0x949ba4))
-                            .child(format!(
-                                "{} · {}",
-                                ban.name(),
-                                ban.reason.as_deref().unwrap_or("")
-                            ))
-                            .into_any_element()
-                    })
-                    .collect();
-                panel = panel.child(div().flex().flex_col().gap_0p5().children(ban_entries));
-            }
-        }
-        Some(panel.into_any_element())
-    }
-
-    /// Native roles panel (workstream G7): server role list with create/edit/delete,
-    /// member assignment and permission display.
-    fn roles_panel(&self, _window: &Window, cx: &Context<Self>) -> Option<gpui::AnyElement> {
-        let locale = i18n::locale();
-        let tx = |msg: Msg| i18n::text(locale, msg).to_string();
-        let moderation = self.state.moderation.as_ref()?;
-        let server_id = self.state.selected_server.clone().unwrap_or_default();
-        let mut panel = div()
-            .id("roles-panel")
-            .w_full()
-            .h_full()
-            .flex()
-            .flex_col()
-            .bg(rgb(0x2b2d31))
-            .child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .border_b_1()
-                    .border_color(rgb(0x1f2023))
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(div().font_weight(FontWeight::BOLD).child(tx(Msg::Roles))),
-            );
-        panel = panel.child(
-            div()
-                .px_3()
-                .py_2()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(tx(Msg::ModerationMemberId))
-                .child(self.moderation_target.clone())
-                .child(tx(Msg::ModerationRoleUnavailable)),
-        );
-        if moderation.roles_error.as_deref().is_some() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(px(12.))
-                    .text_color(rgb(0xf0b232))
-                    .child(format!(
-                        "{}: {}",
-                        tx(Msg::LabeledError).replace("{label}", &tx(Msg::Roles)),
-                        moderation.roles_error.as_deref().unwrap_or("")
-                    )),
-            );
-        } else {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(
-                        div()
-                            .text_size(px(12.))
-                            .text_color(rgb(0xdbdee1))
-                            .child(format!("{}: {}", tx(Msg::ServerPref), server_id)),
-                    )
-                    .child({
-                        let name = tx(Msg::Loading);
-                        self.press(
-                            div()
-                                .px_2()
-                                .py_1()
-                                .border_1()
-                                .border_color(rgb(0x404249))
-                                .bg(rgb(0x404249))
-                                .text_size(px(11.))
-                                .child(name.clone()),
-                            Press::new("load-roles-btn", name.clone()),
-                            cx,
-                            move |v, _, cx| {
-                                let sid = v.state.selected_server.clone().unwrap_or_default();
-                                let cmds = v.state.load_roles(&sid);
-                                v.dispatch(cmds, cx);
-                                cx.notify();
-                            },
-                        )
-                    }),
-            );
-            // Role list
-            if moderation.roles.is_empty() {
-                panel = panel.child(
-                    div()
-                        .px_3()
-                        .py_2()
-                        .text_size(px(12.))
-                        .text_color(rgb(0x949ba4))
-                        .child(i18n::t(Msg::NoRolesFound)),
-                );
-            } else {
-                let header_row = div()
-                    .px_2()
-                    .py_1()
-                    .flex()
-                    .gap_2()
-                    .text_size(px(11.))
-                    .text_color(rgb(0x949ba4))
-                    .child(i18n::t(Msg::ColumnName))
-                    .child(i18n::t(Msg::ColumnColor))
-                    .child(i18n::t(Msg::ColumnPosition))
-                    .child(i18n::t(Msg::Permissions))
-                    .child(i18n::t(Msg::ColumnActions));
-                panel = panel.child(header_row);
-
-                // Check if we're currently editing a role
-                let editing_idx = moderation.editing_role_idx;
-                let editing_original = moderation.editing_role_original.clone();
-
-                // Filter roles for this server and collect OWNED data for closures
-                let server_roles: Vec<(usize, String, String, String, u64, i32)> = moderation
-                    .roles
-                    .iter()
-                    .filter(|role| role.server_id == server_id)
-                    .enumerate()
-                    .map(|(ix, role)| {
-                        (
-                            ix,
-                            role.id.clone(),
-                            role.name.clone(),
-                            role.color.clone(),
-                            role.permissions,
-                            role.position,
-                        )
-                    })
-                    .collect();
-
-                let role_rows: Vec<_> = server_roles
-                    .into_iter()
-                    .map(
-                        |(
-                            server_ix,
-                            role_id,
-                            role_name,
-                            role_color,
-                            role_permissions,
-                            role_position,
-                        )| {
-                            let role_id = role_id.clone();
-                            let role_name = role_name.clone();
-                            let role_color = role_color.clone();
-                            let assign_role_id = role_id.clone();
-                            let remove_role_id = role_id.clone();
-                            let assign_server_id = server_id.clone();
-                            let remove_server_id = server_id.clone();
-                            let delete_server_id = server_id.clone();
-                            let delete_role_id = role_id.clone();
-                            let is_editing = editing_idx == Some(server_ix);
-                            let editing_original = editing_original.clone();
-
-                            if is_editing {
-                                // Editing mode: show inline form with Save/Cancel
-                                div()
-                                    .id(("role-row-edit", server_ix))
-                                    .px_2()
-                                    .py_1()
-                                    .border_b_1()
-                                    .border_color(rgb(0x1f2023))
-                                    .flex()
-                                    .items_center()
-                                    .gap_2()
-                                    .text_size(px(12.))
-                                    .text_color(rgb(0xdbdee1))
-                                    .child(
-                                        div()
-                                            .w(px(16.))
-                                            .h(px(16.))
-                                            .rounded(px(8.))
-                                            .bg(rgb(u32::from_str_radix(
-                                                role_color.trim_start_matches('#'),
-                                                16,
-                                            )
-                                            .unwrap_or(0x99aab5)))
-                                            .child(format!("  {}", role_name)),
-                                    )
-                                    .child(
-                                        div()
-                                            .w(px(80.))
-                                            .px_2()
-                                            .py_1()
-                                            .border_1()
-                                            .border_color(rgb(0x404249))
-                                            .bg(rgb(0x383a3f))
-                                            .text_size(px(11.))
-                                            .child(self.role_color_text_field.clone()),
-                                    )
-                                    .child(
-                                        div()
-                                            .w(px(100.))
-                                            .px_2()
-                                            .py_1()
-                                            .border_1()
-                                            .border_color(rgb(0x404249))
-                                            .bg(rgb(0x383a3f))
-                                            .text_size(px(11.))
-                                            .child(self.role_permissions_text_field.clone()),
-                                    )
-                                    .child(
-                                        div()
-                                            .flex()
-                                            .gap_1()
-                                            .child({
-                                                let name = tx(Msg::SaveRole);
-                                                self.press(
-                                                    div()
-                                                        .px_1()
-                                                        .py_0p5()
-                                                        .border_1()
-                                                        .border_color(rgb(0x404249))
-                                                        .bg(rgb(0x404249))
-                                                        .text_size(px(10.))
-                                                        .child(name.clone()),
-                                                    Press::new(
-                                                        format!("role-save-{server_ix}"),
-                                                        name.clone(),
-                                                    ),
-                                                    cx,
-                                                    move |v, _, cx| {
-                                                        let sid = v
-                                                            .state
-                                                            .selected_server
-                                                            .clone()
-                                                            .unwrap_or_default();
-                                                        let name = v
-                                                            .role_name_text_field
-                                                            .read(cx)
-                                                            .text()
-                                                            .trim()
-                                                            .to_string();
-                                                        let color = v
-                                                            .role_color_text_field
-                                                            .read(cx)
-                                                            .text()
-                                                            .trim()
-                                                            .to_string();
-                                                        let perms_str = v
-                                                            .role_permissions_text_field
-                                                            .read(cx)
-                                                            .text()
-                                                            .trim()
-                                                            .to_string();
-                                                        let cmds = v.state.save_role_edit(
-                                                            &sid, &name, &color, &perms_str,
-                                                        );
-                                                        v.dispatch(cmds, cx);
-                                                        cx.notify();
-                                                    },
-                                                )
-                                            })
-                                            .child({
-                                                let name = tx(Msg::ModerationCancel);
-                                                self.press(
-                                                    div()
-                                                        .px_1()
-                                                        .py_0p5()
-                                                        .border_1()
-                                                        .border_color(rgb(0x8b0000))
-                                                        .bg(rgb(0x8b0000))
-                                                        .text_size(px(10.))
-                                                        .text_color(rgb(0xf04747))
-                                                        .child(name.clone()),
-                                                    Press::new(
-                                                        format!("role-cancel-{server_ix}"),
-                                                        name.clone(),
-                                                    ),
-                                                    cx,
-                                                    move |v, _, cx| {
-                                                        // Restore original values in form fields
-                                                        if let Some(orig) = &editing_original {
-                                                            v.role_name_text_field
-                                                                .update(cx, |f, cx| {
-                                                                    f.set_text(&orig.name, cx)
-                                                                });
-                                                            v.role_color_text_field
-                                                                .update(cx, |f, cx| {
-                                                                    f.set_text(&orig.color, cx)
-                                                                });
-                                                            v.role_permissions_text_field.update(
-                                                                cx,
-                                                                |f, cx| {
-                                                                    f.set_text(
-                                                                        &orig
-                                                                            .permissions
-                                                                            .to_string(),
-                                                                        cx,
-                                                                    )
-                                                                },
-                                                            );
-                                                        }
-                                                        let cmds = v.state.cancel_role_edit();
-                                                        v.dispatch(cmds, cx);
-                                                        cx.notify();
-                                                    },
-                                                )
-                                            }),
-                                    )
-                                    .into_any_element()
-                            } else {
-                                // Normal mode: show role with Edit/Delete buttons
-                                div()
-                                    .id(("role-row", server_ix))
-                                    .px_2()
-                                    .py_1()
-                                    .border_b_1()
-                                    .border_color(rgb(0x1f2023))
-                                    .flex()
-                                    .items_center()
-                                    .gap_2()
-                                    .text_size(px(12.))
-                                    .text_color(rgb(0xdbdee1))
-                                    .child(
-                                        div()
-                                            .w(px(16.))
-                                            .h(px(16.))
-                                            .rounded(px(8.))
-                                            .bg(rgb(u32::from_str_radix(
-                                                role_color.trim_start_matches('#'),
-                                                16,
-                                            )
-                                            .unwrap_or(0x99aab5)))
-                                            .child(format!("  {}", role_name)),
-                                    )
-                                    .child(role_color.clone())
-                                    .child(role_position.to_string())
-                                    .child(role_permissions.to_string())
-                                    .child(
-                                        div()
-                                            .flex()
-                                            .gap_1()
-                                            .child({
-                                                let name = tx(Msg::ModerationAssignRole);
-                                                self.press(
-                                                    div().px_1().py_1().child(name.clone()),
-                                                    Press::new(
-                                                        format!("assign-role-{}", server_ix),
-                                                        format!(
-                                                            "{}: {role_name}",
-                                                            tx(Msg::ModerationAssignRole)
-                                                        ),
-                                                    ),
-                                                    cx,
-                                                    move |v, _, cx| {
-                                                        v.request_role_confirmation(
-                                                            "assign_role",
-                                                            &assign_server_id,
-                                                            &assign_role_id,
-                                                            cx,
-                                                        );
-                                                    },
-                                                )
-                                            })
-                                            .child({
-                                                let name = tx(Msg::ModerationRemoveRole);
-                                                self.press(
-                                                    div().px_1().py_1().child(name.clone()),
-                                                    Press::new(
-                                                        format!("remove-role-{}", server_ix),
-                                                        format!(
-                                                            "{}: {role_name}",
-                                                            tx(Msg::ModerationRemoveRole)
-                                                        ),
-                                                    ),
-                                                    cx,
-                                                    move |v, _, cx| {
-                                                        v.request_role_confirmation(
-                                                            "remove_role",
-                                                            &remove_server_id,
-                                                            &remove_role_id,
-                                                            cx,
-                                                        );
-                                                    },
-                                                )
-                                            }),
-                                    )
-                                    .child(
-                                        div()
-                                            .flex()
-                                            .gap_1()
-                                            .child({
-                                                let role_name = role_name.clone();
-                                                let name = tx(Msg::EditRole);
-                                                self.press(
-                                                    div()
-                                                        .px_1()
-                                                        .py_0p5()
-                                                        .border_1()
-                                                        .border_color(rgb(0x404249))
-                                                        .bg(rgb(0x404249))
-                                                        .text_size(px(10.))
-                                                        .child(name.clone()),
-                                                    Press::new(
-                                                        format!("role-edit-{server_ix}"),
-                                                        format!(
-                                                            "{}: {role_name}",
-                                                            tx(Msg::EditRole)
-                                                        ),
-                                                    ),
-                                                    cx,
-                                                    move |v, _, cx| {
-                                                        let cmds =
-                                                            v.state.start_role_edit(server_ix);
-                                                        // Pre-fill form fields with current values
-                                                        v.role_name_text_field
-                                                            .update(cx, |f, cx| {
-                                                                f.set_text(&role_name, cx)
-                                                            });
-                                                        v.role_color_text_field
-                                                            .update(cx, |f, cx| {
-                                                                f.set_text(&role_color, cx)
-                                                            });
-                                                        v.role_permissions_text_field.update(
-                                                            cx,
-                                                            |f, cx| {
-                                                                f.set_text(
-                                                                    &role_permissions.to_string(),
-                                                                    cx,
-                                                                )
-                                                            },
-                                                        );
-                                                        v.dispatch(cmds, cx);
-                                                        cx.notify();
-                                                    },
-                                                )
-                                            })
-                                            .child({
-                                                let name = i18n::t(Msg::Delete);
-                                                self.press(
-                                                    div()
-                                                        .px_1()
-                                                        .py_0p5()
-                                                        .border_1()
-                                                        .border_color(rgb(0x8b0000))
-                                                        .bg(rgb(0x8b0000))
-                                                        .text_size(px(10.))
-                                                        .child(name),
-                                                    Press::new(
-                                                        format!("role-delete-{server_ix}"),
-                                                        format!("{}: {role_name}", tx(Msg::Delete)),
-                                                    ),
-                                                    cx,
-                                                    move |v, _, cx| {
-                                                        let sid = delete_server_id.clone();
-                                                        let rid = delete_role_id.clone();
-                                                        v.state.confirm_destructive(
-                                                            "delete_role",
-                                                            &sid,
-                                                            &rid,
-                                                            "",
-                                                        );
-                                                        cx.notify();
-                                                    },
-                                                )
-                                            }),
-                                    )
-                                    .into_any_element()
-                            }
-                        },
-                    )
-                    .collect();
-                panel = panel.child(div().flex().flex_col().gap_0p5().children(role_rows));
-            }
-            // Create role form
-            panel = panel.child(
-                div()
-                    .id("create-role-form")
-                    .px_3()
-                    .py_2()
-                    .border_t_1()
-                    .border_color(rgb(0x1f2023))
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(
-                        div()
-                            .font_weight(FontWeight::BOLD)
-                            .text_size(px(12.))
-                            .child(tx(Msg::CreateRole)),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .gap_1()
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x383a3f))
-                                    .text_size(px(11.))
-                                    .child(self.role_name_text_field.clone()),
-                            )
-                            .child(
-                                div()
-                                    .w(px(80.))
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x383a3f))
-                                    .text_size(px(11.))
-                                    .child(self.role_color_text_field.clone()),
-                            )
-                            .child(
-                                div()
-                                    .w(px(100.))
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x383a3f))
-                                    .text_size(px(11.))
-                                    .child(self.role_permissions_text_field.clone()),
-                            )
-                            .child({
-                                let name = tx(Msg::CreateRole);
-                                self.press(
-                                    div()
-                                        .px_2()
-                                        .py_1()
-                                        .border_1()
-                                        .border_color(rgb(0x404249))
-                                        .bg(rgb(0x404249))
-                                        .text_size(px(11.))
-                                        .child(name.clone()),
-                                    Press::new("role-create", name.clone()),
-                                    cx,
-                                    move |v, _, cx| {
-                                        let sid =
-                                            v.state.selected_server.clone().unwrap_or_default();
-                                        let name = v
-                                            .role_name_text_field
-                                            .read(cx)
-                                            .text()
-                                            .trim()
-                                            .to_string();
-                                        let color = v
-                                            .role_color_text_field
-                                            .read(cx)
-                                            .text()
-                                            .trim()
-                                            .to_string();
-                                        let perms_str = v
-                                            .role_permissions_text_field
-                                            .read(cx)
-                                            .text()
-                                            .trim()
-                                            .to_string();
-                                        let permissions = perms_str.parse::<u64>().unwrap_or(0);
-                                        if !name.is_empty() && !color.is_empty() {
-                                            let cmds = v.state.create_role(
-                                                &sid,
-                                                &name,
-                                                &color,
-                                                permissions,
-                                            );
-                                            v.dispatch(cmds, cx);
-                                            // Clear name field after creating
-                                            v.role_name_text_field
-                                                .update(cx, |f, cx| f.set_text("", cx));
-                                        }
-                                        cx.notify();
-                                    },
-                                )
-                            }),
-                    ),
-            );
-        }
-        Some(panel.into_any_element())
-    }
-
-    /// Native AutoMod panel (workstream G7): AutoMod rule list and management.
-    fn automod_panel(&self, _window: &Window, cx: &Context<Self>) -> Option<gpui::AnyElement> {
-        let locale = i18n::locale();
-        let tx = |msg: Msg| i18n::text(locale, msg).to_string();
-        let moderation = self.state.moderation.as_ref()?;
-        let server_id = self.state.selected_server.clone().unwrap_or_default();
-        let mut panel = div()
-            .id("automod-panel")
-            .w_full()
-            .h_full()
-            .flex()
-            .flex_col()
-            .bg(rgb(0x2b2d31))
-            .child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .border_b_1()
-                    .border_color(rgb(0x1f2023))
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(div().font_weight(FontWeight::BOLD).child(tx(Msg::AutoMod))),
-            );
-        if moderation.automod_error.as_deref().is_some() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(px(12.))
-                    .text_color(rgb(0xf0b232))
-                    .child(format!(
-                        "{}: {}",
-                        tx(Msg::LabeledError).replace("{label}", &tx(Msg::AutoMod)),
-                        moderation.automod_error.as_deref().unwrap_or("")
-                    )),
-            );
-        } else {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(
-                        div()
-                            .text_size(px(12.))
-                            .text_color(rgb(0xdbdee1))
-                            .child(format!("{}: {}", tx(Msg::ServerPref), server_id)),
-                    )
-                    .child({
-                        let name = tx(Msg::Loading);
-                        self.press(
-                            div()
-                                .px_2()
-                                .py_1()
-                                .border_1()
-                                .border_color(rgb(0x404249))
-                                .bg(rgb(0x404249))
-                                .text_size(px(11.))
-                                .child(name.clone()),
-                            Press::new("load-automod-btn", name.clone()),
-                            cx,
-                            move |v, _, cx| {
-                                let sid = v.state.selected_server.clone().unwrap_or_default();
-                                let cmds = v.state.load_automod(&sid);
-                                v.dispatch(cmds, cx);
-                                cx.notify();
-                            },
-                        )
-                    }),
-            );
-            // Rule list
-            if moderation.automod_rules.is_empty() {
-                panel = panel.child(
-                    div()
-                        .px_3()
-                        .py_2()
-                        .text_size(px(12.))
-                        .text_color(rgb(0x949ba4))
-                        .child(i18n::t(Msg::NoAutoModRules)),
-                );
-            } else {
-                let header_row = div()
-                    .px_2()
-                    .py_1()
-                    .flex()
-                    .gap_2()
-                    .text_size(px(11.))
-                    .text_color(rgb(0x949ba4))
-                    .child(i18n::t(Msg::ColumnType))
-                    .child(i18n::t(Msg::ColumnEnabled))
-                    .child(i18n::t(Msg::ColumnConfig))
-                    .child(i18n::t(Msg::ColumnActions));
-                panel = panel.child(header_row);
-
-                // Check if we're currently editing an AutoMod rule
-                let editing_idx = moderation.editing_automod_idx;
-                let editing_original = moderation.editing_automod_original.clone();
-
-                // Filter rules for this server and collect OWNED data for closures
-                let server_rules: Vec<(usize, String, String, bool, serde_json::Value)> =
-                    moderation
-                        .automod_rules
-                        .iter()
-                        .filter(|rule| rule.server_id == server_id)
-                        .enumerate()
-                        .map(|(ix, rule)| {
-                            (
-                                ix,
-                                rule.id.clone(),
-                                rule.rule_type.clone(),
-                                rule.enabled,
-                                rule.config.clone(),
-                            )
-                        })
-                        .collect();
-
-                let rule_rows: Vec<_> = server_rules
-                    .into_iter()
-                    .map(|(server_ix, rule_id, rule_type, enabled, rule_config)| {
-                        let rule_id = rule_id.clone();
-                        let rule_type = rule_type.clone();
-                        let rule_config = rule_config.clone();
-                        let enable_server_id = server_id.clone();
-                        let delete_server_id = server_id.clone();
-                        let enable_rule_id = rule_id.clone();
-                        let delete_rule_id = rule_id.clone();
-                        let is_editing = editing_idx == Some(server_ix);
-                        let editing_original = editing_original.clone();
-
-                        if is_editing {
-                            // Editing mode: show inline form with Save/Cancel
-                            div()
-                                .id(("automod-row-edit", server_ix))
-                                .px_2()
-                                .py_1()
-                                .border_b_1()
-                                .border_color(rgb(0x1f2023))
-                                .flex()
-                                .items_center()
-                                .gap_2()
-                                .text_size(px(12.))
-                                .text_color(rgb(0xdbdee1))
-                                .child(rule_type.clone())
-                                .child(
-                                    div()
-                                        .w(px(80.))
-                                        .px_2()
-                                        .py_1()
-                                        .border_1()
-                                        .border_color(rgb(0x404249))
-                                        .bg(rgb(0x383a3f))
-                                        .text_size(px(11.))
-                                        .child(self.automod_enabled_text_field.clone()),
-                                )
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .px_2()
-                                        .py_1()
-                                        .border_1()
-                                        .border_color(rgb(0x404249))
-                                        .bg(rgb(0x383a3f))
-                                        .text_size(px(11.))
-                                        .child(self.automod_config_text_field.clone()),
-                                )
-                                .child(
-                                    div()
-                                        .flex()
-                                        .gap_1()
-                                        .child({
-                                            let name = tx(Msg::SaveRole);
-                                            self.press(
-                                                div()
-                                                    .px_1()
-                                                    .py_0p5()
-                                                    .border_1()
-                                                    .border_color(rgb(0x404249))
-                                                    .bg(rgb(0x404249))
-                                                    .text_size(px(10.))
-                                                    .child(name.clone()),
-                                                Press::new(
-                                                    format!("automod-save-{server_ix}"),
-                                                    name.clone(),
-                                                ),
-                                                cx,
-                                                move |v, _, cx| {
-                                                    let sid = v
-                                                        .state
-                                                        .selected_server
-                                                        .clone()
-                                                        .unwrap_or_default();
-                                                    let config_str = v
-                                                        .automod_config_text_field
-                                                        .read(cx)
-                                                        .text()
-                                                        .trim()
-                                                        .to_string();
-                                                    let enabled_str = v
-                                                        .automod_enabled_text_field
-                                                        .read(cx)
-                                                        .text()
-                                                        .trim()
-                                                        .to_string();
-                                                    let cmds = v.state.save_automod_edit(
-                                                        &sid,
-                                                        &config_str,
-                                                        &enabled_str,
-                                                    );
-                                                    v.dispatch(cmds, cx);
-                                                    cx.notify();
-                                                },
-                                            )
-                                        })
-                                        .child({
-                                            let name = tx(Msg::ModerationCancel);
-                                            self.press(
-                                                div()
-                                                    .px_1()
-                                                    .py_0p5()
-                                                    .border_1()
-                                                    .border_color(rgb(0x8b0000))
-                                                    .bg(rgb(0x8b0000))
-                                                    .text_size(px(10.))
-                                                    .text_color(rgb(0xf04747))
-                                                    .child(name.clone()),
-                                                Press::new(
-                                                    format!("automod-cancel-{server_ix}"),
-                                                    name.clone(),
-                                                ),
-                                                cx,
-                                                move |v, _, cx| {
-                                                    // Restore original values in form fields
-                                                    if let Some(orig) = &editing_original {
-                                                        v.automod_config_text_field.update(
-                                                            cx,
-                                                            |f, cx| {
-                                                                f.set_text(
-                                                                    &orig.config.to_string(),
-                                                                    cx,
-                                                                )
-                                                            },
-                                                        );
-                                                        v.automod_enabled_text_field.update(
-                                                            cx,
-                                                            |f, cx| {
-                                                                f.set_text(
-                                                                    &orig.enabled.to_string(),
-                                                                    cx,
-                                                                )
-                                                            },
-                                                        );
-                                                    }
-                                                    let cmds = v.state.cancel_automod_edit();
-                                                    v.dispatch(cmds, cx);
-                                                    cx.notify();
-                                                },
-                                            )
-                                        }),
-                                )
-                                .into_any_element()
-                        } else {
-                            // Normal mode: show rule with Enable/Disable/Delete buttons
-                            // Clone for both closures to avoid move errors
-                            let rule_config_for_toggle = rule_config.clone();
-                            let rule_config_for_edit = rule_config.clone();
-                            div()
-                                .id(("automod-row", server_ix))
-                                .px_2()
-                                .py_1()
-                                .border_b_1()
-                                .border_color(rgb(0x1f2023))
-                                .flex()
-                                .items_center()
-                                .gap_2()
-                                .text_size(px(12.))
-                                .text_color(rgb(0xdbdee1))
-                                .child(rule_type.clone())
-                                .child(if enabled {
-                                    i18n::t(Msg::StateOn)
-                                } else {
-                                    i18n::t(Msg::StateOff)
-                                })
-                                .child(
-                                    div()
-                                        .w(px(300.))
-                                        .text_size(px(11.))
-                                        .text_color(rgb(0x949ba4))
-                                        .child(rule_config.to_string()),
-                                )
-                                .child(
-                                    div()
-                                        .flex()
-                                        .gap_1()
-                                        .child({
-                                            let name = if enabled {
-                                                i18n::t(Msg::Disable)
-                                            } else {
-                                                i18n::t(Msg::Enable)
-                                            };
-                                            self.press(
-                                                div()
-                                                    .px_1()
-                                                    .py_0p5()
-                                                    .border_1()
-                                                    .border_color(rgb(0x404249))
-                                                    .bg(rgb(0x404249))
-                                                    .text_size(px(10.))
-                                                    .child(name),
-                                                Press::new(
-                                                    format!("automod-toggle-{server_ix}"),
-                                                    name,
-                                                ),
-                                                cx,
-                                                move |v, _, cx| {
-                                                    let sid = enable_server_id.clone();
-                                                    let rid = enable_rule_id.clone();
-                                                    let cmds = v.state.update_automod_rule(
-                                                        &sid,
-                                                        &rid,
-                                                        rule_config_for_toggle.clone(),
-                                                        !enabled,
-                                                    );
-                                                    v.dispatch(cmds, cx);
-                                                    cx.notify();
-                                                },
-                                            )
-                                        })
-                                        .child({
-                                            let name = tx(Msg::EditRole);
-                                            self.press(
-                                                div()
-                                                    .px_1()
-                                                    .py_0p5()
-                                                    .border_1()
-                                                    .border_color(rgb(0x404249))
-                                                    .bg(rgb(0x404249))
-                                                    .text_size(px(10.))
-                                                    .child(name.clone()),
-                                                Press::new(
-                                                    format!("automod-edit-{server_ix}"),
-                                                    format!("{}: {rule_type}", tx(Msg::EditRole)),
-                                                ),
-                                                cx,
-                                                move |v, _, cx| {
-                                                    let cmds =
-                                                        v.state.start_automod_edit(server_ix);
-                                                    // Pre-fill form fields with current values
-                                                    v.automod_config_text_field.update(
-                                                        cx,
-                                                        |f, cx| {
-                                                            f.set_text(
-                                                                &rule_config_for_edit.to_string(),
-                                                                cx,
-                                                            )
-                                                        },
-                                                    );
-                                                    v.automod_enabled_text_field.update(
-                                                        cx,
-                                                        |f, cx| {
-                                                            f.set_text(&enabled.to_string(), cx)
-                                                        },
-                                                    );
-                                                    v.dispatch(cmds, cx);
-                                                    cx.notify();
-                                                },
-                                            )
-                                        })
-                                        .child({
-                                            let name = i18n::t(Msg::Delete);
-                                            self.press(
-                                                div()
-                                                    .px_1()
-                                                    .py_0p5()
-                                                    .border_1()
-                                                    .border_color(rgb(0x8b0000))
-                                                    .bg(rgb(0x8b0000))
-                                                    .text_size(px(10.))
-                                                    .child(name),
-                                                Press::new(
-                                                    format!("automod-delete-{server_ix}"),
-                                                    format!("{}: {rule_type}", tx(Msg::Delete)),
-                                                ),
-                                                cx,
-                                                move |v, _, cx| {
-                                                    let sid = delete_server_id.clone();
-                                                    let rid = delete_rule_id.clone();
-                                                    v.state.confirm_destructive(
-                                                        "delete_automod",
-                                                        &sid,
-                                                        &rid,
-                                                        "",
-                                                    );
-                                                    cx.notify();
-                                                },
-                                            )
-                                        }),
-                                )
-                                .into_any_element()
-                        }
-                    })
-                    .collect();
-                panel = panel.child(div().flex().flex_col().gap_0p5().children(rule_rows));
-            }
-            // Create rule form
-            panel = panel.child(
-                div()
-                    .id("create-automod-form")
-                    .px_3()
-                    .py_2()
-                    .border_t_1()
-                    .border_color(rgb(0x1f2023))
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(
-                        div()
-                            .font_weight(FontWeight::BOLD)
-                            .text_size(px(12.))
-                            .child(i18n::t(Msg::AddAutoModRule)),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .gap_1()
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x383a3f))
-                                    .text_size(px(11.))
-                                    .child(self.automod_rule_type.clone()),
-                            )
-                            .child({
-                                let name = i18n::t(Msg::Create);
-                                self.press(
-                                    div()
-                                        .px_2()
-                                        .py_1()
-                                        .border_1()
-                                        .border_color(rgb(0x404249))
-                                        .bg(rgb(0x404249))
-                                        .text_size(px(11.))
-                                        .child(name),
-                                    Press::new("automod-create", name),
-                                    cx,
-                                    move |v, _, cx| {
-                                        let sid =
-                                            v.state.selected_server.clone().unwrap_or_default();
-                                        let rule_type =
-                                            v.automod_rule_type.read(cx).text().trim().to_string();
-                                        let cmds = v.state.create_automod_rule(
-                                            &sid,
-                                            &rule_type,
-                                            serde_json::json!({}),
-                                            true,
-                                        );
-                                        v.dispatch(cmds, cx);
-                                        cx.notify();
-                                    },
-                                )
-                            }),
-                    ),
-            );
-        }
-        Some(panel.into_any_element())
-    }
-
-    /// Native community panel (workstream G7): discoverable community servers.
-    fn community_panel(&self, _window: &Window, cx: &Context<Self>) -> Option<gpui::AnyElement> {
-        let locale = i18n::locale();
-        let tx = |msg: Msg| i18n::text(locale, msg).to_string();
-        let moderation = self.state.moderation.as_ref()?;
-        let mut panel = div()
-            .id("community-panel")
-            .w_full()
-            .h_full()
-            .flex()
-            .flex_col()
-            .bg(rgb(0x2b2d31))
-            .child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .border_b_1()
-                    .border_color(rgb(0x1f2023))
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(
-                        div()
-                            .font_weight(FontWeight::BOLD)
-                            .child(tx(Msg::Community)),
-                    ),
-            );
-        if moderation.community_error.as_deref().is_some() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(px(12.))
-                    .text_color(rgb(0xf0b232))
-                    .child(format!(
-                        "{}: {}",
-                        tx(Msg::LabeledError).replace("{label}", &tx(Msg::Community)),
-                        moderation.community_error.as_deref().unwrap_or("")
-                    )),
-            );
-        } else {
-            panel = panel.child(div().px_3().py_2().flex().flex_col().gap_1().child({
-                let name = tx(Msg::Loading);
-                self.press(
-                    div()
-                        .px_2()
-                        .py_1()
-                        .border_1()
-                        .border_color(rgb(0x404249))
-                        .bg(rgb(0x404249))
-                        .text_size(px(11.))
-                        .child(name.clone()),
-                    Press::new("load-community-btn", name.clone()),
-                    cx,
-                    move |v, _, cx| {
-                        let cmds = v.state.load_community();
-                        v.dispatch(cmds, cx);
-                        cx.notify();
-                    },
-                )
-            }));
-            if moderation.community_loading {
-                panel = panel.child(
-                    div()
-                        .px_3()
-                        .py_2()
-                        .text_size(px(12.))
-                        .text_color(rgb(0x949ba4))
-                        .child(tx(Msg::Loading)),
-                );
-            }
-            // Community server list
-            if moderation.community_servers.is_empty() && !moderation.community_loading {
-                panel = panel.child(
-                    div()
-                        .px_3()
-                        .py_2()
-                        .text_size(px(12.))
-                        .text_color(rgb(0x949ba4))
-                        .child(i18n::t(Msg::NoCommunityServers)),
-                );
-            } else if !moderation.community_servers.is_empty() {
-                let header_row = div()
-                    .px_2()
-                    .py_1()
-                    .flex()
-                    .gap_2()
-                    .text_size(px(11.))
-                    .text_color(rgb(0x949ba4))
-                    .child(i18n::t(Msg::ColumnServer))
-                    .child(i18n::t(Msg::ColumnCategory))
-                    .child(i18n::t(Msg::ColumnMembers))
-                    .child(i18n::t(Msg::ColumnFeatured))
-                    .child(i18n::t(Msg::ColumnActions));
-                panel = panel.child(header_row);
-                let server_rows: Vec<_> = moderation
-                    .community_servers
-                    .iter()
-                    .enumerate()
-                    .map(|(ix, server)| {
-                        let server_id = server.id.clone();
-                        let joined = moderation
-                            .community_joined_ids
-                            .iter()
-                            .any(|id| id == &server.id)
-                            || self.state.servers.iter().any(|s| s.id == server.id);
-                        let pending = moderation.community_join_pending.as_deref()
-                            == Some(server.id.as_str());
-                        let busy = moderation.community_join_pending.is_some();
-                        let join_label = if joined {
-                            i18n::t(Msg::Joined)
-                        } else if pending {
-                            i18n::t(Msg::Joining)
-                        } else {
-                            i18n::t(Msg::Join)
-                        };
-                        let join_enabled = !joined && !busy;
-                        div()
-                            .id(("community-server", ix))
-                            .px_2()
-                            .py_1()
-                            .border_b_1()
-                            .border_color(rgb(0x1f2023))
-                            .flex()
-                            .items_center()
-                            .gap_2()
-                            .text_size(px(12.))
-                            .text_color(rgb(0xdbdee1))
-                            .child(server.name.clone())
-                            .child(server.category.clone().unwrap_or_default())
-                            .child(server.member_count.to_string())
-                            .child(if server.featured { "★" } else { "" })
-                            .child(div().flex().gap_1().child({
-                                let look = div()
-                                    .px_1()
-                                    .py_0p5()
-                                    .bg(rgb(0x404249))
-                                    .text_size(px(10.))
-                                    .child(join_label);
-                                if join_enabled {
-                                    self.press(
-                                        look,
-                                        Press::new(
-                                            format!("community-join-{ix}"),
-                                            format!("{join_label}: {}", server.name),
-                                        ),
-                                        cx,
-                                        move |v, _, cx| {
-                                            // The server decides whether this account may join.
-                                            let cmds = v.state.join_community_server(&server_id);
-                                            v.dispatch(cmds, cx);
-                                        },
-                                    )
-                                    .into_any_element()
-                                } else {
-                                    look.opacity(0.6).into_any_element()
-                                }
-                            }))
-                            .into_any_element()
-                    })
-                    .collect();
-                panel = panel.child(div().flex().flex_col().gap_0p5().children(server_rows));
-            }
-        }
-        Some(panel.into_any_element())
-    }
-
-    /// Native portability panel (workstream G7): personal data export summary.
-    fn portability_panel(&self, _window: &Window, cx: &Context<Self>) -> Option<gpui::AnyElement> {
-        let locale = i18n::locale();
-        let tx = |msg: Msg| i18n::text(locale, msg).to_string();
-        let moderation = self.state.moderation.as_ref()?;
-        let mut panel = div()
-            .id("portability-panel")
-            .w_full()
-            .h_full()
-            .flex()
-            .flex_col()
-            .bg(rgb(0x2b2d31))
-            .child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .border_b_1()
-                    .border_color(rgb(0x1f2023))
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(
-                        div()
-                            .font_weight(FontWeight::BOLD)
-                            .child(tx(Msg::Portability)),
-                    ),
-            );
-        if moderation.portability_error.as_deref().is_some() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(px(12.))
-                    .text_color(rgb(0xf0b232))
-                    .child(format!(
-                        "{}: {}",
-                        tx(Msg::LabeledError).replace("{label}", &tx(Msg::Portability)),
-                        moderation.portability_error.as_deref().unwrap_or("")
-                    )),
-            );
-        } else {
-            panel = panel.child(div().px_3().py_2().flex().flex_col().gap_1().child({
-                let name = tx(Msg::Loading);
-                self.press(
-                    div()
-                        .px_2()
-                        .py_1()
-                        .border_1()
-                        .border_color(rgb(0x404249))
-                        .bg(rgb(0x404249))
-                        .text_size(px(11.))
-                        .child(name.clone()),
-                    Press::new("load-portability-btn", name.clone()),
-                    cx,
-                    move |v, _, cx| {
-                        let cmds = v.state.load_portability();
-                        v.dispatch(cmds, cx);
-                        cx.notify();
-                    },
-                )
-            }));
-            if let Some(export) = &moderation.portability {
-                let export_card = div()
-                    .px_3()
-                    .py_2()
-                    .border_t_1()
-                    .border_color(rgb(0x1f2023))
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(
-                        div()
-                            .font_weight(FontWeight::BOLD)
-                            .text_size(px(12.))
-                            .child(i18n::t(Msg::ExportSummary)),
-                    )
-                    .child(i18n::tf(
-                        Msg::ExportAccount,
-                        &[("value", &export.username.to_string())],
-                    ))
-                    .child(i18n::tf(
-                        Msg::ExportServers,
-                        &[("value", &export.servers.len().to_string())],
-                    ))
-                    .child(i18n::tf(
-                        Msg::ExportChannels,
-                        &[("value", &export.channels.len().to_string())],
-                    ))
-                    .child(i18n::tf(
-                        Msg::ExportMessages,
-                        &[("value", &export.messages_count.to_string())],
-                    ))
-                    .child(i18n::tf(
-                        Msg::ExportWithheld,
-                        &[("value", &export.withheld.len().to_string())],
-                    ))
-                    .child(div().flex().gap_2().mt_2().child({
-                        let name = i18n::t(Msg::DownloadExport);
-                        self.press(
-                            div()
-                                .px_2()
-                                .py_1()
-                                .border_1()
-                                .border_color(rgb(0x404249))
-                                .bg(rgb(0x404249))
-                                .text_size(px(11.))
-                                .child(name),
-                            Press::new("download-portability-btn", name),
-                            cx,
-                            move |v, _, cx| {
-                                let cmds = v.state.download_portability();
-                                v.dispatch(cmds, cx);
-                                cx.notify();
-                            },
-                        )
-                    }));
-                panel = panel.child(export_card);
-            } else {
-                panel = panel.child(
-                    div()
-                        .px_3()
-                        .py_2()
-                        .text_size(px(12.))
-                        .text_color(rgb(0x949ba4))
-                        .child(i18n::t(Msg::NoExportData)),
-                );
-            }
-            // Show download status/errors
-            if let Some((data, filename)) = &moderation.portability_download {
-                panel =
-                    panel.child(
-                        div()
-                            .px_3()
-                            .py_2()
-                            .border_t_1()
-                            .border_color(rgb(0x1f2023))
-                            .bg(rgb(0x1a3c1a))
-                            .flex()
-                            .gap_2()
-                            .items_center()
-                            .child(div().text_size(px(11.)).text_color(rgb(0x4ade80)).child(
-                                format!(
-                                    "✓ {}",
-                                    i18n::tf(
-                                        Msg::DownloadComplete,
-                                        &[("file", filename), ("bytes", &data.len().to_string())]
-                                    )
-                                ),
-                            ))
-                            .child({
-                                let name = i18n::t(Msg::SaveToDownloads);
-                                self.press(
-                                    div()
-                                        .px_2()
-                                        .py_1()
-                                        .border_1()
-                                        .border_color(rgb(0x404249))
-                                        .bg(rgb(0x404249))
-                                        .text_size(px(11.))
-                                        .child(name),
-                                    Press::new("save-portability-btn", name),
-                                    cx,
-                                    move |v, _, cx| {
-                                        let cmds = v.state.save_portability_download();
-                                        v.dispatch(cmds, cx);
-                                        cx.notify();
-                                    },
-                                )
-                            }),
-                    );
-            }
-            if let Some(error) = &moderation.portability_download_error {
-                panel = panel.child(
-                    div()
-                        .px_3()
-                        .py_2()
-                        .border_t_1()
-                        .border_color(rgb(0x1f2023))
-                        .bg(rgb(0x3c1a1a))
-                        .text_size(px(11.))
-                        .text_color(rgb(0xf87171))
-                        .child(format!(
-                            "✗ {}",
-                            i18n::tf(Msg::DownloadFailed, &[("error", error)])
-                        )),
-                );
-            }
-            if let Some(saved_path) = &moderation.portability_download_saved {
-                panel = panel.child(
-                    div()
-                        .px_3()
-                        .py_2()
-                        .border_t_1()
-                        .border_color(rgb(0x1f2023))
-                        .bg(rgb(0x1a3c1a))
-                        .text_size(px(11.))
-                        .text_color(rgb(0x4ade80))
-                        .child(format!(
-                            "✓ {}",
-                            i18n::tf(Msg::SavedTo, &[("path", saved_path)])
-                        )),
-                );
-            }
-            // Server export download status
-            if let Some((data, filename)) = &moderation.server_portability_download {
-                panel =
-                    panel.child(
-                        div()
-                            .px_3()
-                            .py_2()
-                            .border_t_1()
-                            .border_color(rgb(0x1f2023))
-                            .bg(rgb(0x1a3c1a))
-                            .flex()
-                            .gap_2()
-                            .items_center()
-                            .child(div().text_size(px(11.)).text_color(rgb(0x4ade80)).child(
-                                format!(
-                                    "✓ {} · {}",
-                                    i18n::t(Msg::ServerExport),
-                                    i18n::tf(
-                                        Msg::DownloadComplete,
-                                        &[("file", filename), ("bytes", &data.len().to_string())]
-                                    )
-                                ),
-                            ))
-                            .child({
-                                let name = i18n::t(Msg::SaveToDownloads);
-                                self.press(
-                                    div()
-                                        .px_2()
-                                        .py_1()
-                                        .border_1()
-                                        .border_color(rgb(0x404249))
-                                        .bg(rgb(0x404249))
-                                        .text_size(px(11.))
-                                        .child(name),
-                                    Press::new("save-server-portability-btn", name),
-                                    cx,
-                                    move |v, _, cx| {
-                                        let cmds = v.state.save_server_portability_download();
-                                        v.dispatch(cmds, cx);
-                                        cx.notify();
-                                    },
-                                )
-                            }),
-                    );
-            }
-            if let Some(error) = &moderation.server_portability_download_error {
-                panel = panel.child(
-                    div()
-                        .px_3()
-                        .py_2()
-                        .border_t_1()
-                        .border_color(rgb(0x1f2023))
-                        .bg(rgb(0x3c1a1a))
-                        .text_size(px(11.))
-                        .text_color(rgb(0xf87171))
-                        .child(format!(
-                            "✗ {} · {}",
-                            i18n::t(Msg::ServerExport),
-                            i18n::tf(Msg::DownloadFailed, &[("error", error)])
-                        )),
-                );
-            }
-            if let Some(saved_path) = &moderation.server_portability_download_saved {
-                panel = panel.child(
-                    div()
-                        .px_3()
-                        .py_2()
-                        .border_t_1()
-                        .border_color(rgb(0x1f2023))
-                        .bg(rgb(0x1a3c1a))
-                        .text_size(px(11.))
-                        .text_color(rgb(0x4ade80))
-                        .child(format!(
-                            "✓ {} · {}",
-                            i18n::t(Msg::ServerExport),
-                            i18n::tf(Msg::SavedTo, &[("path", saved_path)])
-                        )),
-                );
-            }
-        }
-        Some(panel.into_any_element())
-    }
-
     /// The password, asked again: the server refused a protected action with 403
     /// STEP_UP_REQUIRED. Shown whichever panel is open. The password lives only in the transient
     /// text field and command; it is cleared after submit/cancel.
@@ -4566,613 +1393,11 @@ impl ClientView {
             div()
                 .px_3()
                 .py_2()
-                .border_t_1()
-                .border_color(rgb(0x1f2023))
-                .bg(rgb(0x3a2f1a))
+                .border_t(kit::line())
+                .border_color(theme::rgb(theme::LINE))
+                .bg(theme::rgb(theme::WARN_BACK))
                 .child(self.form_view(&form, cx)),
         )
-    }
-
-    /// Native message search panel (workstream G7): shown while a search is in
-    /// progress or has results; clicking a message hit switches to its channel.
-    fn search_panel(&self, window: &Window, cx: &Context<Self>) -> Option<gpui::AnyElement> {
-        let search = self.state.search.as_ref()?;
-        let locale = i18n::locale();
-        let tx = |msg: Msg| i18n::text(locale, msg).to_string();
-        let focused = self.search_focus.is_focused(window);
-        let header = div()
-            .px_3()
-            .py_2()
-            .border_b_1()
-            .border_color(rgb(0x1f2023))
-            .flex()
-            .items_center()
-            .gap_2()
-            .child(i18n::text(locale, Msg::SearchPanel))
-            .child(
-                div()
-                    .text_size(px(11.))
-                    .text_color(rgb(0x949ba4))
-                    .child(format!("– {}", isolate(&search.query))),
-            )
-            .child({
-                let name = "✕";
-                self.press(
-                    div()
-                        .px_1()
-                        .py_1()
-                        .rounded(px(4.))
-                        .when(focused, |d| d.bg(rgb(0x404249)))
-                        .child(name),
-                    Press::new("search-close", i18n::t(Msg::Close)).node(a11y::SEARCH_PANEL.0),
-                    cx,
-                    move |v, _, cx| {
-                        v.state.clear_search();
-                        cx.notify();
-                    },
-                )
-            });
-        let mut panel = div()
-            .id("search-panel")
-            .key_context(CTX_SEARCH)
-            .track_focus(&self.search_focus)
-            .w_full()
-            .h_full()
-            .flex()
-            .flex_col()
-            .bg(rgb(0x2b2d31))
-            .child(header);
-        if search.loading {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(px(12.))
-                    .text_color(rgb(0x949ba4))
-                    .child(tx(Msg::Searching)),
-            );
-        } else if let Some(e) = search.error.as_deref() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(px(12.))
-                    .text_color(rgb(0xf0b232))
-                    .child(format!("{}: {e}", tx(Msg::SearchFailed))),
-            );
-        } else if search.hits.is_empty() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(px(12.))
-                    .text_color(rgb(0x949ba4))
-                    .child(tx(Msg::SearchNoResults)),
-            );
-        } else {
-            let count_line = div()
-                .px_3()
-                .py_1()
-                .text_size(px(11.))
-                .text_color(rgb(0x949ba4))
-                .child(format!("{} {}", search.hits.len(), tx(Msg::SearchResults)));
-            panel = panel.child(count_line);
-            // Own the data each hit needs so the click closure can be 'static.
-            let hit_rows: Vec<(String, Option<String>, Option<String>)> = search
-                .hits
-                .iter()
-                .map(|hit| {
-                    let (label, server_id, channel_id) = match hit {
-                        Hit::Message { message } => {
-                            let chan = message.channel_name.as_deref().unwrap_or("kanal");
-                            (
-                                format!(
-                                    "{} {}",
-                                    i18n::text(locale, Msg::SearchInChannel)
-                                        .replace("{channel}", chan),
-                                    message.message.content
-                                ),
-                                message.message.server_id.clone(),
-                                Some(message.message.channel_id.clone()),
-                            )
-                        }
-                        Hit::Channel { channel } => (
-                            channel.name.clone(),
-                            Some(channel.server_id.clone()),
-                            Some(channel.id.clone()),
-                        ),
-                        Hit::Member { user } => (
-                            user.display_name.clone(),
-                            self.state.selected_server.clone(),
-                            None,
-                        ),
-                    };
-                    (label, server_id, channel_id)
-                })
-                .collect();
-            let hit_els: Vec<_> = hit_rows
-                .into_iter()
-                .enumerate()
-                .map(|(ix, (label, server_id, channel_id))| {
-                    let selected = search.selected == ix;
-                    {
-                        let name = label;
-                        self.press(
-                            div()
-                                .key_context(CTX_SEARCH)
-                                .px_2()
-                                .py_1()
-                                .border_b_1()
-                                .border_color(rgb(0x1f2023))
-                                .when(selected, |d| d.bg(rgb(0x404249)).text_color(rgb(0xffffff)))
-                                .when(!selected, |d| d.cursor_pointer().text_color(rgb(0xdbdee1)))
-                                .text_size(px(12.))
-                                .child(name.clone()),
-                            Press::new(format!("search-hit-{}", ix), name.clone())
-                                .node(a11y::search_hit_id(ix)),
-                            cx,
-                            move |v, _, cx| {
-                                let need_switch =
-                                    server_id.as_deref() != v.state.selected_server.as_deref();
-                                if need_switch && let Some(sid) = server_id.as_deref() {
-                                    v.select_server(sid, cx);
-                                }
-                                let mut cmds = vec![];
-                                if let Some(cid) = channel_id.as_deref() {
-                                    cmds.extend(v.state.select_channel(cid));
-                                }
-                                v.dispatch(cmds, cx);
-                                cx.notify();
-                            },
-                        )
-                    }
-                })
-                .collect();
-            panel = panel.child(div().flex_1().children(hit_els));
-            if search.has_more {
-                panel = panel.child({
-                    let name = i18n::t(Msg::MoreResults);
-                    self.press(
-                        div()
-                            .px_3()
-                            .py_1()
-                            .text_size(px(12.))
-                            .text_color(rgb(0x949ba4))
-                            .child(name),
-                        Press::new("search-more", name),
-                        cx,
-                        move |v, _, cx| {
-                            let cmds = v.state.load_older_search();
-                            v.dispatch(cmds, cx);
-                            cx.notify();
-                        },
-                    )
-                });
-            }
-        }
-        Some(panel.into_any_element())
-    }
-
-    fn draw_panel(&self, _window: &Window, cx: &Context<Self>) -> Option<gpui::AnyElement> {
-        let draw = self.state.draw.as_ref()?;
-        if !draw.joined {
-            return None;
-        }
-        let strokes = draw.strokes.clone();
-        let origin_cell = std::sync::Arc::new(std::sync::Mutex::new(None::<(f32, f32)>));
-        let origin_for_prepaint = origin_cell.clone();
-        let origin_for_mouse = origin_cell.clone();
-        let origin_for_mouse_move = origin_cell.clone();
-        let canvas_el = canvas(
-            move |bounds, _window, _cx| {
-                if let Ok(mut cell) = origin_for_prepaint.lock() {
-                    *cell = Some((f32::from(bounds.origin.x), f32::from(bounds.origin.y)));
-                }
-                bounds
-            },
-            move |_bounds, _prepaint, window, _cx| {
-                for stroke in &strokes {
-                    if stroke.points.is_empty() {
-                        continue;
-                    }
-                    let color = if stroke.tool == crate::draw_ui::Tool::Eraser {
-                        gpui::rgb(0x1f2023) // background color acts as eraser
-                    } else {
-                        gpui::rgb(if stroke.color.starts_with('#') {
-                            u32::from_str_radix(stroke.color.trim_start_matches('#'), 16)
-                                .unwrap_or(0xffffff)
-                        } else {
-                            0xffffff
-                        })
-                    };
-                    // Use PathBuilder for proper stroke rendering.
-                    let mut builder = gpui::PathBuilder::stroke(px(stroke.width.max(1) as f32));
-                    match stroke.tool {
-                        crate::draw_ui::Tool::Line => {
-                            if let (Some(first), Some(last)) =
-                                (stroke.points.first(), stroke.points.last())
-                            {
-                                builder
-                                    .move_to(gpui::point(px(first.x as f32), px(first.y as f32)));
-                                builder.line_to(gpui::point(px(last.x as f32), px(last.y as f32)));
-                            }
-                        }
-                        crate::draw_ui::Tool::Rect => {
-                            if stroke.points.len() >= 2 {
-                                let first = &stroke.points[0];
-                                let last = &stroke.points[stroke.points.len() - 1];
-                                builder
-                                    .move_to(gpui::point(px(first.x as f32), px(first.y as f32)));
-                                builder.line_to(gpui::point(px(last.x as f32), px(first.y as f32)));
-                                builder.line_to(gpui::point(px(last.x as f32), px(last.y as f32)));
-                                builder.line_to(gpui::point(px(first.x as f32), px(last.y as f32)));
-                                builder.close();
-                            }
-                        }
-                        crate::draw_ui::Tool::Circle => {
-                            if stroke.points.len() >= 2 {
-                                let first = &stroke.points[0];
-                                let last = &stroke.points[stroke.points.len() - 1];
-                                let cx = (first.x + last.x) as f32 / 2.0;
-                                let cy = (first.y + last.y) as f32 / 2.0;
-                                let rx = ((last.x - first.x).abs() as f32) / 2.0;
-                                let ry = ((last.y - first.y).abs() as f32) / 2.0;
-                                // Approximate circle with 32 line segments.
-                                let steps = 32;
-                                for i in 0..=steps {
-                                    let angle = (i as f32 / steps as f32) * std::f32::consts::TAU;
-                                    let px_ = cx + rx * angle.cos();
-                                    let py_ = cy + ry * angle.sin();
-                                    if i == 0 {
-                                        builder.move_to(gpui::point(gpui::px(px_), gpui::px(py_)));
-                                    } else {
-                                        builder.line_to(gpui::point(gpui::px(px_), gpui::px(py_)));
-                                    }
-                                }
-                                builder.close();
-                            }
-                        }
-                        _ => {
-                            if let Some(first) = stroke.points.first() {
-                                builder
-                                    .move_to(gpui::point(px(first.x as f32), px(first.y as f32)));
-                            }
-                            for p in stroke.points.iter().skip(1) {
-                                builder.line_to(gpui::point(px(p.x as f32), px(p.y as f32)));
-                            }
-                        }
-                    }
-                    if let Ok(path) = builder.build() {
-                        window.paint_path(path, color);
-                    }
-                }
-            },
-        )
-        .w(px(640.))
-        .h(px(480.))
-        .border_1()
-        .border_color(rgb(0x1f2023));
-        let panel = div()
-            .id("draw-panel")
-            .px_4()
-            .py_2()
-            .border_t_1()
-            .border_color(rgb(0x1f2023))
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(div().font_weight(FontWeight::BOLD).child(i18n::t(Msg::DrawTogetherActivity)))
-            .child(div().flex().gap_2().children([i18n::t(Msg::DrawToolPen), i18n::t(Msg::DrawToolEraser)].iter().enumerate().map(|(i, label)| {
-                let tool = if *label == "Eraser" { crate::draw_ui::Tool::Eraser } else { crate::draw_ui::Tool::Pen };
-                { let name = *label; self.press(div().px_2().py_1().border_1().border_color(rgb(0x1f2023)).child(name), Press::new(format!("tool-{}", i), name), cx, move |view, _, cx| {
-                        view.act(|s| {
-                            if let Some(draw) = s.draw.as_mut() {
-                                draw.active_tool = tool;
-                            }
-                            vec![]
-                        }, cx);
-                        cx.notify();
-                    }) }
-            })))
-            .child(div().relative().track_focus(&self.draw_canvas_focus).child(canvas_el)
-                .on_key_down(cx.listener(|view, event: &gpui::KeyDownEvent, _window, cx| {
-                    if event.keystroke.modifiers.modified() { return; }
-                    let key = event.keystroke.key.as_str();
-                    // Arrow-key navigation for accessibility.
-                    let step = 8;
-                    let cur = view.state.draw.as_ref().map(|d| d.cursor.unwrap_or((320, 240))).unwrap_or((320, 240));
-                    let (nx, ny) = match key {
-                        "arrowup" => (cur.0, cur.1 - step),
-                        "arrowdown" => (cur.0, cur.1 + step),
-                        "arrowleft" => (cur.0 - step, cur.1),
-                        "arrowright" => (cur.0 + step, cur.1),
-                        "space" | "enter" => {
-                            let Some(me) = view.state.me.as_ref().map(|u| u.id.clone()) else { return; };
-                            let me2 = me.clone();
-                            let (cx_, cy_) = (cur.0, cur.1);
-                            view.act(move |s| {
-                                let (finished, channel_id) = match s.draw.as_mut() {
-                                    Some(draw) => {
-                                        draw.begin_stroke_as(&me2, cx_, cy_);
-                                        let st = draw.end_stroke();
-                                        let cid = draw.channel_id.clone();
-                                        (st, cid)
-                                    }
-                                    None => (None, None),
-                                };
-                                match (finished, channel_id) {
-                                    (Some(st), Some(cid)) => {
-                                        let tool_str = match st.tool {
-                                            crate::draw_ui::Tool::Pen => "pen",
-                                            crate::draw_ui::Tool::Eraser => "eraser",
-                                            crate::draw_ui::Tool::Line => "line",
-                                            crate::draw_ui::Tool::Rect => "rect",
-                                            crate::draw_ui::Tool::Circle => "circle",
-                                        };
-                                        let payload = serde_json::json!({
-                                            "id": st.id,
-                                            "tool": tool_str,
-                                            "color": st.color,
-                                            "width": st.width,
-                                            "points": st.points.iter().map(|p| serde_json::json!({"x": p.x, "y": p.y})).collect::<Vec<_>>(),
-                                            "userId": st.user_id,
-                                            "ts": st.ts,
-                                        });
-                                        vec![crate::state::Command::CanvasDraw { channel_id: cid, stroke: payload }]
-                                    }
-                                    _ => vec![],
-                                }
-                            }, cx);
-                            (cur.0, cur.1)
-                        }
-                        _ => return,
-                    };
-                    // Clamp cursor to canvas bounds.
-                    let nx = nx.clamp(0, 640);
-                    let ny = ny.clamp(0, 480);
-                    if let Some(draw) = view.state.draw.as_mut() {
-                        draw.cursor = Some((nx, ny));
-                    }
-                    cx.notify();
-                }))
-                .on_mouse_down(MouseButton::Left, cx.listener(move |view, event: &gpui::MouseDownEvent, _window, cx| {
-                    let (ox, oy) = origin_for_mouse.lock().ok().and_then(|c| *c).unwrap_or((0.0, 0.0));
-                    let x = (f32::from(event.position.x) - ox) as i32;
-                    let y = (f32::from(event.position.y) - oy) as i32;
-                    let Some(me) = view.state.me.as_ref().map(|u| u.id.clone()) else { return; };
-                    view.act(|s| {
-                        if let Some(draw) = s.draw.as_mut() {
-                            draw.begin_stroke_as(&me, x, y);
-                        }
-                        vec![]
-                    }, cx);
-                    cx.notify();
-                }))
-                .on_mouse_move(cx.listener(move |view, event: &gpui::MouseMoveEvent, _window, cx| {
-                    let (ox, oy) = origin_for_mouse_move.lock().ok().and_then(|c| *c).unwrap_or((0.0, 0.0));
-                    let x = (f32::from(event.position.x) - ox) as i32;
-                    let y = (f32::from(event.position.y) - oy) as i32;
-                    view.act(|s| {
-                        if let Some(draw) = s.draw.as_mut() {
-                            draw.append_point(x, y);
-                        }
-                        vec![]
-                    }, cx);
-                    cx.notify();
-                }))
-                .on_mouse_up(MouseButton::Left, cx.listener(|view, _event: &gpui::MouseUpEvent, _window, cx| {
-                    view.act(|s| {
-                        let finished = s.draw.as_mut().and_then(|d| d.end_stroke());
-                        let channel_id = s.draw.as_ref().and_then(|d| d.channel_id.clone());
-                        match (finished, channel_id) {
-                            (Some(st), Some(cid)) => {
-                                let tool_str = match st.tool {
-                                    crate::draw_ui::Tool::Pen => "pen",
-                                    crate::draw_ui::Tool::Eraser => "eraser",
-                                    crate::draw_ui::Tool::Line => "line",
-                                    crate::draw_ui::Tool::Rect => "rect",
-                                    crate::draw_ui::Tool::Circle => "circle",
-                                };
-                                let payload = serde_json::json!({
-                                    "id": st.id,
-                                    "tool": tool_str,
-                                    "color": st.color,
-                                    "width": st.width,
-                                    "points": st.points.iter().map(|p| serde_json::json!({"x": p.x, "y": p.y})).collect::<Vec<_>>(),
-                                    "userId": st.user_id,
-                                    "ts": st.ts,
-                                });
-                                vec![crate::state::Command::CanvasDraw { channel_id: cid, stroke: payload }]
-                            }
-                            _ => vec![],
-                        }
-                    }, cx);
-                    cx.notify();
-                })))
-            .child(div().text_size(px(12.)).text_color(rgb(0xdbdee1)).child(i18n::tf(Msg::DrawStrokes, &[("n", &draw.strokes.len().to_string())])))
-            .child(div().flex().gap_2().child(
-                { let name = i18n::t(Msg::DrawUndo); self.press(div().px_2().py_1().border_1().border_color(rgb(0x1f2023)).child(name), Press::new("draw-undo", name), cx, move |view, _, cx| {
-                        view.act(|s| {
-                            let me = s.me.as_ref().map(|u| u.id.clone()).unwrap_or_default();
-                            let (stroke_id, channel_id) = match s.draw.as_mut() {
-                                Some(d) => (d.undo_last(&me), d.channel_id.clone()),
-                                None => (None, None),
-                            };
-                            match (stroke_id, channel_id) {
-                                (Some(id), Some(cid)) => vec![crate::state::Command::CanvasStrokeDelete { channel_id: cid, stroke_id: id }],
-                                _ => vec![],
-                            }
-                        }, cx);
-                        cx.notify();
-                    }) }
-            ).child(
-                { let name = i18n::t(Msg::DrawClear); self.press(div().px_2().py_1().border_1().border_color(rgb(0x1f2023)).child(name), Press::new("draw-clear", name), cx, move |view, _, cx| {
-                        view.act(|s| {
-                            if let Some(draw) = s.draw.as_mut() {
-                                draw.clear();
-                            }
-                            let channel_id = s.draw.as_ref().and_then(|d| d.channel_id.clone());
-                            match channel_id {
-                                Some(cid) => vec![crate::state::Command::CanvasClear { channel_id: cid }],
-                                None => vec![],
-                            }
-                        }, cx);
-                        cx.notify();
-                    }) }
-            ));
-        Some(panel.into_any_element())
-    }
-
-    fn media_controls(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
-        if self.state.voice.as_ref()?.phase != crate::state::VoicePhase::Connected {
-            return None;
-        }
-        let control = |label: String| {
-            div()
-                .px_2()
-                .py_1()
-                .rounded(px(4.))
-                .bg(rgb(0x404249))
-                .child(label)
-        };
-        let mut row = div().flex().flex_wrap().gap_1();
-        row = row.child({
-            let name = i18n::t(Msg::MediaDevices).to_string();
-            self.press(
-                control(name.clone()),
-                Press::new("media-pickers", name.clone()),
-                cx,
-                move |view, _, cx| {
-                    view.media_picker = !view.media_picker;
-                    if view.media_picker {
-                        view.dispatch(
-                            vec![Command::ListAudioDevices, Command::ListCaptureTargets],
-                            cx,
-                        );
-                    }
-                    cx.notify();
-                },
-            )
-        });
-        for (kind, id, label) in [
-            (VideoKind::Camera, "stop-camera", Msg::CameraStop),
-            (VideoKind::Screen, "stop-screen", Msg::ShareStop),
-        ] {
-            if self.state.capture_status.active(kind) {
-                row = row.child({
-                    let name = i18n::t(label).to_string();
-                    self.press(
-                        control(name.clone()),
-                        Press::new(id, name.clone()),
-                        cx,
-                        move |view, _, cx| {
-                            let commands = view.state.stop_capture(kind);
-                            view.dispatch(commands, cx);
-                        },
-                    )
-                });
-            }
-        }
-        let mut panel = div().flex().flex_col().gap_1().px_1().child(row);
-        if let Some(error) = &self.state.capture_error {
-            panel = panel.child(div().child(error.clone()));
-        }
-        if !self.media_picker {
-            return Some(panel.into_any_element());
-        }
-        let mut choices = div()
-            .id("media-device-list")
-            .max_h(px(170.))
-            .overflow_y_scroll();
-        choices = choices.child({
-            let name = i18n::t(Msg::ReloadDevices).to_string();
-            self.press(
-                control(name.clone()),
-                Press::new("reload-media-devices", name.clone()),
-                cx,
-                move |view, _, cx| {
-                    view.dispatch(
-                        vec![Command::ListAudioDevices, Command::ListCaptureTargets],
-                        cx,
-                    );
-                },
-            )
-        });
-        for (label, input, devices, selected) in [
-            (
-                Msg::InputDevice,
-                true,
-                &self.state.audio_devices.inputs,
-                &self.state.voice_prefs.input_device,
-            ),
-            (
-                Msg::OutputDevice,
-                false,
-                &self.state.audio_devices.outputs,
-                &self.state.voice_prefs.output_device,
-            ),
-        ] {
-            let mut options = vec![(None, i18n::t(Msg::DefaultDevice).to_string())];
-            options.extend(
-                devices
-                    .iter()
-                    .map(|device| (Some(device.id.clone()), device.name.clone())),
-            );
-            let mut list = div()
-                .flex()
-                .flex_wrap()
-                .gap_1()
-                .child(i18n::tf(Msg::FromNextJoin, &[("kind", i18n::t(label))]));
-            for (index, (target, name)) in options.into_iter().enumerate() {
-                let name = if target == *selected {
-                    format!("✓ {name}")
-                } else {
-                    name
-                };
-                list = list.child({
-                    self.press(
-                        control(name.clone()),
-                        Press::new(format!("audio-{input}-{index}"), name.clone()),
-                        cx,
-                        move |view, _, cx| {
-                            let commands = view.state.choose_audio_device(input, target.clone());
-                            view.dispatch(commands, cx);
-                        },
-                    )
-                });
-            }
-            choices = choices.child(list);
-        }
-        if bridge_voice::video::VIDEO_CODEC_BUILT {
-            // Elsewhere there is nothing to capture with yet: a target cannot exist.
-            #[cfg(any(windows, target_os = "linux"))]
-            for (index, choice) in self.state.capture_targets.choices.iter().enumerate() {
-                let target = choice.target.clone();
-                if self.state.capture_status.active(target.kind()) {
-                    continue;
-                }
-                let label = match target.kind() {
-                    VideoKind::Camera => i18n::tf(Msg::CameraStart, &[("name", &choice.name)]),
-                    VideoKind::Screen => i18n::tf(Msg::ShareStart, &[("name", &choice.name)]),
-                };
-                choices = choices.child({
-                    let name = label;
-                    self.press(
-                        control(name.clone()),
-                        Press::new(format!("capture-target-{index}"), name.clone()),
-                        cx,
-                        move |view, _, cx| {
-                            let commands = view.state.start_capture(target.clone());
-                            view.dispatch(commands, cx);
-                        },
-                    )
-                });
-            }
-            for error in &self.state.capture_targets.errors {
-                choices = choices.child(div().child(error.clone()));
-            }
-        }
-        Some(panel.child(choices).into_any_element())
     }
 
     pub fn set_talk_control(&mut self, talk_control: TalkControl) {
@@ -5267,6 +1492,7 @@ impl ClientView {
                 outbox.mark_queued(&ack_id);
             }
         }
+        self.take_pictures(cx);
         self.sync_list();
         cx.notify();
     }
@@ -5275,26 +1501,10 @@ impl ClientView {
     pub fn on_net_event(&mut self, ev: NetEvent, cx: &mut Context<Self>) {
         if let NetEvent::LoggedIn { user } = &ev {
             if self.state.me.as_ref().is_some_and(|old| old.id != user.id) {
-                if let Some(control) = &self.talk_control {
-                    control.set_admission(None);
-                }
-                self.save_draft(cx);
-                self.invalidate_outbox();
-                let hidden_in_tray = self.state.hidden_in_tray;
-                let world_look = self.state.world_look;
-                self.state = AppState::default();
-                self.state.hidden_in_tray = hidden_in_tray;
-                // Kept per computer, in the avatar file.
-                self.state.world_look = world_look;
-                self.composer.update(cx, |field, cx| {
-                    field.model.reset("");
-                    cx.notify();
-                });
+                self.leave_account(cx);
+                self.state.forget_account();
             }
-            self.drafts = (self.draft_opener)(&user.id);
-            if self.outbox_base.is_some() {
-                self.open_channel_outbox(&user.id);
-            }
+            self.open_drafts(&user.id);
         }
         // The encrypted outbox tracks the send lifecycle durably (G8): ACK
         // removes the entry, a final failure records it, and a reconnect
@@ -5339,6 +1549,12 @@ impl ClientView {
                     outbox.requeue_in_flight();
                 }
             }
+            NetEvent::SignedOut { .. } => {
+                self.leave_account(cx);
+                self.drafts = None;
+                self.outbox = None;
+                self.upload_sessions = None;
+            }
             NetEvent::LoginFailed(_) => {
                 self.invalidate_outbox();
                 self.drafts = None;
@@ -5353,6 +1569,7 @@ impl ClientView {
         let clear_mod_inputs = matches!(
             &ev,
             NetEvent::LoggedIn { .. }
+                | NetEvent::SignedOut { .. }
                 | NetEvent::LoginFailed(_)
                 | NetEvent::AccessChanged(_)
                 | NetEvent::Connection(
@@ -5360,7 +1577,15 @@ impl ClientView {
                 )
         );
         let prev_server = self.state.selected_server.clone();
+        let held = match &ev {
+            NetEvent::SignInHeld(_) => true,
+            NetEvent::Pairing(pairing) => pairing.until.is_some(),
+            _ => false,
+        };
         let cmds = self.state.apply(ev);
+        if held {
+            self.count_sign_in_wait(cx);
+        }
         if clear_mod_inputs || prev_server != self.state.selected_server {
             self.clear_moderation_inputs(cx);
         }
@@ -5371,9 +1596,21 @@ impl ClientView {
             self.restore_draft(cx);
         }
         self.dispatch(cmds, cx);
+        let due = self.state.social_due();
+        self.dispatch(due, cx);
+        if std::mem::take(&mut self.state.social.name_sent) {
+            self.friend_name.update(cx, |f, cx| f.set_text("", cx));
+        }
+        self.clear_used_fields(cx);
+        if std::mem::take(&mut self.state.social.packages.look_changed) {
+            self.look_came(cx);
+        }
         self.sync_world(cx);
         if became_online {
             self.start_outbox_replay(cx);
+        }
+        if channels_arrived {
+            self.forget_pages();
         }
         if became_online || channels_arrived {
             self.recover_upload_sessions(cx);
@@ -5435,6 +1672,20 @@ impl ClientView {
         }
     }
 
+    /// What is being written is kept for this person; nobody else finds it on the screen.
+    fn leave_account(&mut self, cx: &mut Context<Self>) {
+        if let Some(control) = &self.talk_control {
+            control.set_admission(None);
+        }
+        self.save_draft(cx);
+        self.forget_pictures(cx);
+        self.invalidate_outbox();
+        self.composer.update(cx, |field, cx| {
+            field.model.reset("");
+            cx.notify();
+        });
+    }
+
     fn invalidate_outbox(&mut self) {
         self.outbox_epoch = self.outbox_epoch.wrapping_add(1);
         self.outbox_replaying = false;
@@ -5467,6 +1718,7 @@ impl ClientView {
             // again and is replayed with the SAME ackId (idempotent).
             if let Err(error) = outbox.restore_after_restart() {
                 eprintln!("{error}");
+                self.not_kept();
             }
         }
     }
@@ -5484,7 +1736,7 @@ impl ClientView {
     /// Returns the commands to keep and whether a send was refused (storage).
     fn queue_channel_sends(&mut self, cmds: Vec<Command>, submitted: &str) -> (Vec<Command>, bool) {
         let online = self.state.conn == Some(ConnState::Online);
-        let mut refused = false;
+        let (mut refused, mut failed) = (false, false);
         let mut kept = Vec::with_capacity(cmds.len());
         for cmd in cmds {
             let Command::Send {
@@ -5492,6 +1744,7 @@ impl ClientView {
                 channel_id,
                 content,
                 ack_id,
+                reply_to,
             } = &cmd
             else {
                 kept.push(cmd);
@@ -5512,13 +1765,16 @@ impl ClientView {
                     .snapshot(server_id, channel_id, now_ms())
                     .map_err(|_| "draft revision unavailable".to_owned())
                     .and_then(|draft| {
-                        outbox.queue_with_draft(
+                        outbox.queue_with(
                             server_id,
                             channel_id,
                             content,
                             ack_id,
                             now_ms(),
-                            draft.as_ref().filter(|draft| draft.text == submitted),
+                            More {
+                                draft: draft.as_ref().filter(|draft| draft.text == submitted),
+                                reply_to: reply_to.as_deref(),
+                            },
                         )
                     }) {
                     Ok(()) => {
@@ -5530,11 +1786,16 @@ impl ClientView {
                     }
                     Err(error) => {
                         eprintln!("{error}");
+                        failed = true;
                         self.state.fail_send(ack_id, &Self::outbox_refused());
                         refused = true;
                     }
                 },
             }
+        }
+        // A queue that is merely full reads well.
+        if failed && self.outbox.as_ref().is_some_and(|o| o.read().is_err()) {
+            self.not_kept();
         }
         (kept, refused)
     }
@@ -5552,6 +1813,7 @@ impl ClientView {
                 channel_id,
                 content,
                 ack_id,
+                reply_to,
             } = &cmd
             else {
                 kept.push(cmd);
@@ -5568,7 +1830,17 @@ impl ClientView {
                         .is_ok_and(|entries| entries.iter().any(|entry| entry.ack_id() == ack_id));
                     if !known
                         && outbox
-                            .queue_send(server_id, channel_id, content, ack_id, now_ms())
+                            .queue_with(
+                                server_id,
+                                channel_id,
+                                content,
+                                ack_id,
+                                now_ms(),
+                                More {
+                                    reply_to: reply_to.as_deref(),
+                                    ..More::default()
+                                },
+                            )
                             .is_err()
                     {
                         self.state.fail_send(ack_id, &Self::outbox_refused());
@@ -5666,6 +1938,7 @@ impl ClientView {
                             channel_id: entry.channel_id().to_owned(),
                             content: entry.content().to_owned(),
                             ack_id: entry.ack_id().to_owned(),
+                            reply_to: crate::outbox::reply_to(entry).map(str::to_owned),
                         };
                         view.dispatch(vec![cmd], cx);
                         true
@@ -5696,14 +1969,15 @@ impl ClientView {
         self.save_draft_for(&ids, cx);
     }
 
-    fn save_draft_for(&self, ids: &(Option<String>, Option<String>), cx: &mut Context<Self>) {
+    fn save_draft_for(&mut self, ids: &(Option<String>, Option<String>), cx: &mut Context<Self>) {
         if let (Some(d), (Some(s), Some(c))) = (&self.drafts, ids) {
             let text = self.composer.read(cx).text().to_string();
             if self.draft_read_failed && text.is_empty() {
                 return;
             }
-            if d.save(s, c, &text, now_ms()).is_err() {
-                eprintln!("draft not saved");
+            match d.save(s, c, &text, now_ms()) {
+                Ok(()) => self.kept_again(),
+                Err(_) => self.not_kept(),
             }
         }
     }
@@ -5745,19 +2019,7 @@ impl ClientView {
     /// Keep the virtual lists in step with the logs without losing the scroll anchor: only rows
     /// that were added, removed or changed (edit, reaction, delivery, image) are spliced; a reset
     /// happens only when another channel or conversation is shown (`messaging::list_plan`).
-    fn sync_list(&mut self) {
-        // Decode newly fetched images once.
-        for (url, st) in &self.state.inbox.attachments {
-            if let crate::messaging::AttachmentState::Loaded { mime, bytes } = st
-                && !self.images.contains_key(url)
-                && let Some(format) = ImageFormat::from_mime_type(mime)
-            {
-                self.images.insert(
-                    url.clone(),
-                    Arc::new(Image::from_bytes(format, bytes.as_ref().clone())),
-                );
-            }
-        }
+    pub(crate) fn sync_list(&mut self) {
         let key = match &self.state.inbox.selected {
             Some(ConvKey::Dm(id)) => Some(format!("dm:{id}")),
             Some(ConvKey::Group(id)) => Some(format!("gdm:{id}")),
@@ -5767,28 +2029,34 @@ impl ClientView {
                 .as_ref()
                 .map(|c| format!("ch:{c}")),
         };
+        self.find_fresh(key.as_deref());
+        let fresh = self.fresh.as_ref().filter(|f| f.key == key);
+        let fresh = fresh.and_then(|f| f.row.as_deref());
         let rows = self
             .state
             .current_log()
             .map(|l| {
                 (0..l.rows.len())
-                    .map(|i| fingerprint(l, i, &self.images))
+                    .map(|i| fingerprint(l, i, &self.images, &self.state.notes, fresh))
                     .collect()
             })
             .unwrap_or_default();
         self.main_list.sync(key, rows);
+        if let Some(at) = self.state.sought() {
+            self.main_list.state.scroll_to_reveal_item(at);
+        }
         let pane = self.state.inbox.thread.as_ref();
         let tkey = pane.map(|p| {
             format!(
                 "th:{}:{}",
-                p.parent_message_id,
+                p.root_id,
                 p.thread.as_ref().map(|t| t.id.as_str()).unwrap_or("")
             )
         });
         let trows = pane
             .map(|p| {
                 (0..p.log.rows.len())
-                    .map(|i| fingerprint(&p.log, i, &self.images))
+                    .map(|i| fingerprint(&p.log, i, &self.images, &self.state.notes, None))
                     .collect()
             })
             .unwrap_or_default();
@@ -5800,27 +2068,33 @@ impl ClientView {
             .selected_server
             .as_ref()
             .map(|s| format!("srv:{s}"));
-        let crows: Vec<Rendered> = self
-            .state
-            .selected_server
-            .as_ref()
-            .map(|sid| {
-                self.state
-                    .text_channels(sid)
-                    .iter()
-                    .map(|c| {
-                        let selected = self.state.inbox.selected.is_none()
-                            && self.state.selected_channel.as_deref() == Some(c.id.as_str());
-                        let unread = if selected {
-                            0
-                        } else {
-                            self.state.channel_unread.get(&c.id).copied().unwrap_or(0)
-                        };
-                        Rendered::new(&c.id, (&c.name, unread, selected))
-                    })
-                    .collect()
+        let side = match &self.state.selected_server {
+            Some(server) => shell::side_rows(&self.state, server),
+            None => vec![],
+        };
+        let server = self.state.selected_server.as_deref().unwrap_or_default();
+        let text = self.state.text_channels(server);
+        let spoken = self.state.voice_channels(server);
+        let at_home = self.state.inbox.selected.is_some();
+        let crows: Vec<Rendered> = (side.iter())
+            .map(|row| {
+                let channel = match row.item {
+                    Some(shell::SideItem::Text(i)) => text.get(i),
+                    Some(shell::SideItem::Voice(i)) => spoken.get(i),
+                    None => None,
+                };
+                let heading = row.heading.as_ref();
+                let id = match channel {
+                    Some(c) => c.id.clone(),
+                    None => heading.map(|h| h.key.clone()).unwrap_or_default(),
+                };
+                let selected = !at_home && self.state.selected_channel.as_ref() == Some(&id);
+                let unread = self.state.channel_unread.get(&id).copied();
+                let name = channel.map(|c| (&c.name, &c.kind, c.age_limited()));
+                Rendered::new(&id, (name, row, unread, selected))
             })
-            .unwrap_or_default();
+            .collect();
+        self.shell.side = side;
         self.channel_list.sync(ckey, crows);
     }
 
@@ -5874,15 +2148,128 @@ impl ClientView {
         cx.notify();
     }
 
-    fn act(&mut self, f: impl FnOnce(&mut AppState) -> Vec<Command>, cx: &mut Context<Self>) {
+    /// The next message answers this one. What was written stays; an edit is given up.
+    pub(crate) fn begin_answer(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let was_editing = self.state.inbox.editing.is_some();
+        if self.state.begin_answer(id) {
+            if was_editing {
+                self.composer.update(cx, |f, cx| f.set_text("", cx));
+            }
+            window.focus(&self.composer.read(cx).focus_handle(cx));
+        }
+        cx.notify();
+    }
+
+    /// Whom the next message answers, above the field.
+    fn answer_bar(&self, cx: &Context<Self>) -> Option<gpui::AnyElement> {
+        let quote = self.state.answering()?;
+        let words = match quote.words.as_str() {
+            "" => i18n::t(Msg::QuoteFile),
+            words => words,
+        };
+        let look = div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .mx_4()
+            .px_2()
+            .py_1()
+            .text_size(kit::text(kit::LABEL))
+            .text_color(theme::rgb(theme::MUTED))
+            .child(icons::icon(Icon::Reply, 15., theme::rgb(theme::MENTION)))
+            .child(div().flex_none().child(i18n::t(Msg::Answering)))
+            .child(
+                div()
+                    .flex_none()
+                    .max_w(px(160.))
+                    .truncate()
+                    .text_color(theme::rgb(theme::TEXT))
+                    .child(quote.name.clone()),
+            )
+            .child(div().flex_1().min_w_0().truncate().child(words.to_string()))
+            .child(icons::icon(Icon::Close, 13., theme::rgb(theme::MUTED)));
+        let press = Press::new("answer-banner", i18n::t(Msg::AnswerCancel).to_string());
+        Some(
+            self.press(look, press, cx, |v, _, cx| {
+                v.state.cancel_answer();
+                cx.notify();
+            })
+            .into_any_element(),
+        )
+    }
+
+    pub(crate) fn act(
+        &mut self,
+        f: impl FnOnce(&mut AppState) -> Vec<Command>,
+        cx: &mut Context<Self>,
+    ) {
         let cmds = f(&mut self.state);
         let cmds = self.retry_channel_sends(cmds);
         self.dispatch(cmds, cx);
     }
 
     /// Open a conversation in the main list (the channel draft is saved first).
-    fn select_conversation(&mut self, key: ConvKey, cx: &mut Context<Self>) {
+    pub(crate) fn select_conversation(&mut self, key: ConvKey, cx: &mut Context<Self>) {
+        let conversation = self.state.inbox.convs.iter().find(|c| c.key == key);
+        let unread = conversation.map_or(0, |c| c.unread as usize);
+        let list = match &key {
+            ConvKey::Dm(id) => format!("dm:{id}"),
+            ConvKey::Group(id) => format!("gdm:{id}"),
+        };
+        self.mark_fresh(list, unread);
         self.navigate(move |s| s.select_conversation(&key), cx);
+    }
+
+    /// Remember where the unread messages begin in what is about to be opened.
+    fn mark_fresh(&mut self, key: String, unread: usize) {
+        let same = self
+            .fresh
+            .as_ref()
+            .is_some_and(|f| f.key.as_ref() == Some(&key));
+        if unread == 0 && same {
+            return;
+        }
+        let log = match key.split_once(':') {
+            Some(("dm", id)) => self.state.inbox.logs.get(&ConvKey::Dm(id.into())),
+            Some(("gdm", id)) => self.state.inbox.logs.get(&ConvKey::Group(id.into())),
+            Some((_, id)) => self.state.logs.get(id),
+            None => None,
+        };
+        let last = log.and_then(|l| l.rows.last()).map(|r| r.id.clone());
+        self.fresh = (unread > 0).then_some(Fresh {
+            key: Some(key),
+            unread,
+            last,
+            row: None,
+        });
+    }
+
+    /// The history has come: which message was the first new one?
+    fn find_fresh(&mut self, open: Option<&str>) {
+        let Some(fresh) = self.fresh.as_ref() else {
+            return;
+        };
+        if fresh.row.is_some() || fresh.key.as_deref() != open {
+            return;
+        }
+        let Some(log) = self.state.current_log() else {
+            return;
+        };
+        let known = |id: &String| log.rows.iter().position(|r| r.id == *id);
+        let from = match fresh.last.as_ref().and_then(known) {
+            Some(at) => at + 1,
+            None => log.rows.len().saturating_sub(fresh.unread),
+        };
+        let new = log.rows.iter().skip(from);
+        let first = new
+            .map(|r| &r.id)
+            .find(|id| !self.state.is_own(id))
+            .cloned();
+        if first.is_some()
+            && let Some(fresh) = &mut self.fresh
+        {
+            fresh.row = first;
+        }
     }
 
     /// The draft slot of what the composer writes to: drafts belong to channels; a conversation
@@ -5905,7 +2292,11 @@ impl ClientView {
 
     /// Channel/server switches go through here: save the composer draft for the channel being
     /// left (encrypted, bridge-core), restore the draft of the channel being entered.
-    fn navigate(&mut self, f: impl FnOnce(&mut AppState) -> Vec<Command>, cx: &mut Context<Self>) {
+    pub(crate) fn navigate(
+        &mut self,
+        f: impl FnOnce(&mut AppState) -> Vec<Command>,
+        cx: &mut Context<Self>,
+    ) {
         let before = self.current_ids();
         self.save_draft_for(&before, cx);
         let cmds = f(&mut self.state);
@@ -5913,10 +2304,21 @@ impl ClientView {
             self.restore_draft(cx);
         }
         self.dispatch(cmds, cx);
+        let due = self.state.social_due();
+        self.dispatch(due, cx);
+        self.clear_used_fields(cx);
+    }
+
+    pub(crate) fn open_saved(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.navigate(|s| s.open_saved(id), cx);
+        cx.notify();
     }
 
     pub fn select_channel(&mut self, id: &str, cx: &mut Context<Self>) {
         let id = id.to_string();
+        self.shell.home = false;
+        let unread = self.state.channel_unread.get(&id).copied().unwrap_or(0);
+        self.mark_fresh(format!("ch:{id}"), unread as usize);
         self.navigate(move |s| s.select_channel(&id), cx);
     }
 
@@ -5963,8 +2365,6 @@ impl ClientView {
                 | a11y::Intent::FocusChessSquare(_)
                 | a11y::Intent::FocusChessControl(_)
                 | a11y::Intent::FocusDrawActivity
-                | a11y::Intent::FocusWatchPanel
-                | a11y::Intent::FocusActivityButton(_)
                 | a11y::Intent::FocusControl(_)
                 | a11y::Intent::FocusControlPad
                 | a11y::Intent::FocusWorld(_)
@@ -6013,14 +2413,6 @@ impl ClientView {
                 let c = self.state.toggle_push_to_talk();
                 self.dispatch(c, cx);
             }
-            a11y::Intent::CycleInputDevice => {
-                let c = self.state.cycle_input_device();
-                self.dispatch(c, cx);
-            }
-            a11y::Intent::CycleOutputDevice => {
-                let c = self.state.cycle_output_device();
-                self.dispatch(c, cx);
-            }
             a11y::Intent::SetComposerText(t) => {
                 self.composer.update(cx, |f, cx| f.set_text(&t, cx))
             }
@@ -6045,25 +2437,12 @@ impl ClientView {
             a11y::Intent::ActivateControl(slot) => self.activate_control(slot, cx),
             a11y::Intent::FocusWorld(slot) => window.focus(&self.world_focus[slot]),
             a11y::Intent::FocusWorldWalk => window.focus(&self.world_walk_focus),
-            a11y::Intent::ActivateWorld(slot) => self.activate_world(slot, cx),
-            a11y::Intent::FocusDrawActivity => window.focus(&self.draw_activity_focus),
-            a11y::Intent::FocusWatchPanel => window.focus(&self.watch_panel_focus),
-            a11y::Intent::FocusActivityButton(button) => match button {
-                crate::draw_ui::ActivityButton::DrawStart
-                | crate::draw_ui::ActivityButton::DrawJoin
-                | crate::draw_ui::ActivityButton::DrawLeave => {
-                    window.focus(&self.draw_activity_focus)
-                }
-                crate::draw_ui::ActivityButton::WatchStart
-                | crate::draw_ui::ActivityButton::WatchJoin
-                | crate::draw_ui::ActivityButton::WatchLeave => {
-                    window.focus(&self.watch_panel_focus)
-                }
-            },
-            a11y::Intent::ActivateActivityButton(button) => {
-                let cmds = button.activate(&mut self.state);
-                self.dispatch(cmds, cx);
+            a11y::Intent::ActivateWorld(slot) => {
+                // As with the mouse: a key that is asked for goes to this button.
+                window.focus(&self.world_focus[slot]);
+                self.activate_world(slot, cx)
             }
+            a11y::Intent::FocusDrawActivity => window.focus(&self.draw_activity_focus),
             a11y::Intent::FocusModerationConfirm(confirm) => {
                 if confirm {
                     window.focus(&self.moderation_confirm_focus);
@@ -6081,104 +2460,99 @@ impl ClientView {
 
     /// One virtualised text-channel row (sidebar): same paint as the former eager list,
     /// rendered only when visible in the uniform list.
-    fn channel_row(&self, ix: usize, focused: bool, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let Some(sid) = self.state.selected_server.clone() else {
-            return div().into_any_element();
-        };
-        let channels = self.state.text_channels(&sid);
-        let Some(c) = channels.get(ix) else {
-            return div().into_any_element();
-        };
-        let id = c.id.clone();
-        let selected = self.state.inbox.selected.is_none()
-            && self.state.selected_channel.as_deref() == Some(c.id.as_str());
-        let unread = if selected {
-            0
-        } else {
-            self.state.channel_unread.get(&c.id).copied().unwrap_or(0)
-        };
-        div()
-            .id(SharedString::from(format!("channel-{ix}")))
-            .relative()
-            .px_2()
-            .py_1()
-            .rounded(px(4.))
-            .when(selected, |d| d.bg(rgb(0x404249)).text_color(rgb(0xffffff)))
-            .when(selected && focused, |d| {
-                d.border_1().border_color(rgb(0x5865f2))
-            })
-            .when(unread > 0, |d| {
-                d.font_weight(FontWeight::BOLD).text_color(rgb(0xf2f3f5))
-            })
-            .child(format!("# {}", c.name))
-            .when(unread > 0, |d| {
-                d.child(
-                    div()
-                        .px_1()
-                        .rounded(px(8.))
-                        .bg(rgb(0xda373c))
-                        .text_color(rgb(0xffffff))
-                        .text_size(px(11.))
-                        .child(unread.to_string()),
-                )
-            })
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |v, _, _, cx| v.select_channel(&id, cx)),
-            )
-            .child(a11y::track(a11y::channel_id(ix), &self.bounds))
-            .into_any_element()
-    }
-
     /// Open a panel, or close it when it is open.
     pub fn toggle_panel(&mut self, panel: Panel, cx: &mut Context<Self>) {
         self.state.toggle_panel(panel);
         if self.state.is_panel_open(panel) {
+            if let Some(module) = modules::Module::of(panel) {
+                self.used(module);
+            }
             let server = self.state.selected_server.clone().unwrap_or_default();
             let cmds = match panel {
-                Panel::None | Panel::Search => vec![],
+                Panel::None | Panel::Search | Panel::Appearance => vec![],
                 Panel::Notifications => self.state.load_inbox("all"),
                 Panel::NotificationPrefs => self.state.load_notification_prefs(&server),
-                Panel::Moderation => self.state.load_reports(&server),
-                Panel::Roles => self.state.load_roles(&server),
-                Panel::AutoMod => self.state.load_automod(&server),
+                Panel::Moderation => {
+                    let mut all = self.state.load_reports(&server);
+                    all.extend(self.state.load_bans(&server));
+                    all.extend(self.state.load_audit_log(&server, 50, 0));
+                    all.extend(self.state.load_members());
+                    all
+                }
+                Panel::Members => self.state.load_members(),
+                Panel::Roles => {
+                    self.write_role(None, cx);
+                    let mut all = self.state.load_roles(&server);
+                    all.extend(self.state.load_reaction_roles());
+                    all.extend(self.state.load_members());
+                    all
+                }
+                Panel::AutoMod => {
+                    // A rule can leave roles alone.
+                    let mut all = self.state.load_automod(&server);
+                    all.extend(self.state.load_roles(&server));
+                    all
+                }
                 Panel::Community => self.state.load_community(),
                 Panel::Portability => self.state.load_portability(),
+                Panel::Friends => self.state.load_friends(),
+                Panel::Pins => self.state.load_pins(),
+                Panel::Sealed => {
+                    self.ask_sealed(None, cx);
+                    self.state.refresh_sealed()
+                }
+                Panel::Saved => self.state.load_saved(),
+                Panel::Pages => self.state.open_pages(now_ms() as i64),
+                Panel::Polls => self.state.open_polls(now_ms() as i64),
+                Panel::Games => self.state.open_games(),
+                Panel::Servers => {
+                    self.write_server(None, cx);
+                    vec![]
+                }
+                Panel::Groups => {
+                    let commands = self.state.open_groups();
+                    self.fill_now(cx);
+                    commands
+                }
+                Panel::Profile => self.state.open_profile(),
+                Panel::Stickers | Panel::Sounds => {
+                    let commands = self.state.open_assets(now_ms() as i64);
+                    self.fill_now(cx);
+                    commands
+                }
+                Panel::Bots => {
+                    let commands = self.state.open_bots(now_ms() as i64);
+                    self.fill_now(cx);
+                    commands
+                }
+                Panel::Marketplace => {
+                    let commands = self.state.open_packages(now_ms() as i64);
+                    self.fill_now(cx);
+                    commands
+                }
+                Panel::Center => self.open_center(cx),
+                Panel::Appeals => {
+                    let commands = self.state.open_appeals(now_ms() as i64);
+                    self.fill_now(cx);
+                    commands
+                }
+                Panel::Security => {
+                    let commands = self.state.open_security(now_ms() as i64);
+                    self.fill_now(cx);
+                    commands
+                }
+                Panel::Events => {
+                    self.write_event(None, cx);
+                    self.state.open_events(now_ms() as i64)
+                }
+                Panel::Later => {
+                    self.offer_later_time(cx);
+                    self.state.open_later(now_ms() as i64)
+                }
             };
             self.dispatch(cmds, cx);
         }
         cx.notify();
-    }
-
-    /// The panels, each with a button. The letters they also have work in the lists.
-    fn panel_buttons(&self, cx: &Context<Self>) -> impl IntoElement {
-        let buttons = [
-            (Panel::Search, "🔎", Msg::SearchPanel),
-            (Panel::Notifications, "🔔", Msg::Notifications),
-            (Panel::NotificationPrefs, "🔕", Msg::NotificationSettings),
-            (Panel::Moderation, "🛡", Msg::Moderation),
-            (Panel::Roles, "🎭", Msg::Roles),
-            (Panel::AutoMod, "🤖", Msg::AutoMod),
-            (Panel::Community, "🌍", Msg::Community),
-            (Panel::Portability, "📦", Msg::Portability),
-        ];
-        div()
-            .flex()
-            .gap_1()
-            .text_size(px(12.))
-            .children(buttons.into_iter().map(|(panel, icon, label)| {
-                let open = self.state.is_panel_open(panel);
-                let look = div()
-                    .px_1()
-                    .rounded(px(4.))
-                    .bg(rgb(if open { 0x5865f2 } else { 0x2b2d31 }))
-                    .child(icon);
-                let press = Press::new(format!("panel-{panel:?}"), i18n::t(label));
-                self.press(look, press.on(open), cx, move |v, _, cx| {
-                    v.toggle_panel(panel, cx)
-                })
-                .tooltip(move |_, cx| cx.new(|_| Hint(i18n::t(label))).into())
-            }))
     }
 
     pub(crate) fn row_list(&self, in_thread: bool) -> &ListState {
@@ -6187,302 +2561,6 @@ impl ClientView {
         } else {
             &self.list_state
         }
-    }
-
-    /// Scroll the virtualised channel list to the selected channel (keyboard stepping).
-    fn reveal_selected_channel(&mut self) {
-        let Some(sid) = self.state.selected_server.clone() else {
-            return;
-        };
-        let Some(sel) = self.state.selected_channel.clone() else {
-            return;
-        };
-        if let Some(ix) = self
-            .state
-            .text_channels(&sid)
-            .iter()
-            .position(|c| c.id == sel)
-        {
-            self.channel_list.state.scroll_to_reveal_item(ix);
-        }
-    }
-
-    fn row_element(&self, ix: usize, pane: Pane, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let log = match pane {
-            Pane::Main => self.state.current_log(),
-            Pane::Thread => self.state.inbox.thread.as_ref().map(|p| &p.log),
-        };
-        let Some((row, meta)) = log.and_then(|l| l.rows.get(ix).map(|r| (r, l.meta.get(&r.id))))
-        else {
-            return div().into_any_element();
-        };
-        let (status, color) = match &row.delivery {
-            Delivery::Sent => (None, rgb(0xdbdee1)),
-            Delivery::Sending { .. } => (
-                Some(i18n::t(Msg::DeliverySending).to_string()),
-                rgb(0x949ba4),
-            ),
-            Delivery::Failed { error, .. } => (
-                Some(i18n::tf(Msg::DeliveryFailedWithError, &[("error", error)])),
-                rgb(0xf23f43),
-            ),
-        };
-        // Mentions: `<@id>` resolved to names, the signed-in user's highlighted.
-        let me = self.state.me.as_ref();
-        let me_ref = mentions::Me {
-            id: me.map(|u| u.id.as_str()).unwrap_or(""),
-            username: me.map(|u| u.username.as_str()).unwrap_or(""),
-        };
-        let names = &self.state.inbox.names;
-        let segments =
-            mentions::segments(&row.content, &me_ref, &|id: &str| names.get(id).cloned());
-        // Right-to-left messages are right-aligned (G4 R2b); glyph reordering is the text system's.
-        let content = div()
-            .flex()
-            .flex_wrap()
-            .text_color(color)
-            .when(crate::i18n::is_rtl(&row.content), |d| d.justify_end())
-            .children(segments.into_iter().map(|seg| {
-                match seg {
-                    Segment::Text(t) => div().child(t),
-                    Segment::Mention { label, me } => div()
-                        .px_0p5()
-                        .rounded(px(3.))
-                        .bg(rgb(if me { 0x5c4a1e } else { 0x3c4270 }))
-                        .text_color(rgb(if me { 0xf0b232 } else { 0xc9cdfb }))
-                        .child(label),
-                }
-            }));
-        let row_id = row.id.clone();
-        let sent = row.delivery == Delivery::Sent;
-        let in_conv = self.state.inbox.selected.is_some();
-        let in_group = matches!(self.state.inbox.selected, Some(ConvKey::Group(_)));
-        let main = pane == Pane::Main;
-        let my_id = me.map(|u| u.id.clone()).unwrap_or_default();
-        let button = |label: String| {
-            div()
-                .px_1()
-                .rounded(px(4.))
-                .bg(rgb(0x2b2d31))
-                .text_size(px(12.))
-                .child(label)
-        };
-        let mut actions = div().flex().flex_wrap().gap_1();
-        if sent && let Some(meta) = meta {
-            // Reactions: chips (mine highlighted) + quick picks; groups have no server contract.
-            if !in_group && main {
-                for (emoji, users) in &meta.reactions {
-                    let mine = users.contains(&my_id);
-                    let (rid, e) = (row_id.clone(), emoji.clone());
-                    actions = actions.child({
-                        let name = format!("{emoji} {}", users.len());
-                        self.press(
-                            button(name.clone()).when(mine, |d| d.bg(rgb(0x3c4270))),
-                            Press::new(
-                                format!("react-{}-{emoji}", row.id),
-                                format!("{emoji} {}", users.len()),
-                            )
-                            .of_row(!main, &row.id)
-                            .on(mine),
-                            cx,
-                            move |v, _, cx| v.act(|s| s.toggle_reaction(&rid, &e, now_ms()), cx),
-                        )
-                    });
-                }
-                for emoji in QUICK_REACTIONS
-                    .iter()
-                    .filter(|e| !meta.reactions.contains_key(**e))
-                {
-                    let (rid, e) = (row_id.clone(), emoji.to_string());
-                    actions = actions.child({
-                        let name = format!("+{emoji}");
-                        self.press(
-                            button(name.clone()),
-                            Press::new(
-                                format!("quick-{}-{emoji}", row.id),
-                                format!("{} {emoji}", i18n::t(Msg::AddReaction)),
-                            )
-                            .of_row(!main, &row.id),
-                            cx,
-                            move |v, _, cx| v.act(|s| s.toggle_reaction(&rid, &e, now_ms()), cx),
-                        )
-                    });
-                }
-            }
-            if main && !in_conv {
-                let rid = row_id.clone();
-                let label = if meta.thread_count > 0 {
-                    format!(
-                        "💬 {}",
-                        i18n::tf(Msg::ReplyCount, &[("n", &meta.thread_count.to_string())])
-                    )
-                } else {
-                    format!("💬 {}", i18n::t(Msg::Reply))
-                };
-                actions = actions.child({
-                    let name = label;
-                    self.press(
-                        button(name.clone()),
-                        Press::new(format!("thread-{}", row.id), name.clone())
-                            .of_row(!main, &row.id),
-                        cx,
-                        move |v, _, cx| v.act(|s| s.open_thread(&rid), cx),
-                    )
-                });
-                if self.state.is_own(&row.id) && (meta.kind == "normal" || meta.kind == "text") {
-                    let rid = row_id.clone();
-                    actions = actions.child({
-                        let name = i18n::t(Msg::Edit).to_string();
-                        self.press(
-                            button(name.clone()),
-                            Press::new(format!("edit-{}", row.id), name.clone())
-                                .of_row(!main, &row.id),
-                            cx,
-                            move |v, w, cx| v.begin_edit(&rid, w, cx),
-                        )
-                    });
-                }
-                if self.state.is_own(&row.id) || self.state.owns_selected_server() {
-                    let rid = row_id.clone();
-                    actions = actions.child({
-                        let name = i18n::t(Msg::Delete).to_string();
-                        self.press(
-                            button(name.clone()).text_color(rgb(0xf23f43)),
-                            Press::new(format!("delete-{}", row.id), name.clone())
-                                .of_row(!main, &row.id),
-                            cx,
-                            move |v, _, cx| v.act(|s| s.delete_row(&rid, now_ms()), cx),
-                        )
-                    });
-                }
-            }
-        }
-        if self.state.can_report(&row.id, !main) {
-            let rid = row_id.clone();
-            let label = i18n::t(Msg::ReportMessage).to_string();
-            actions = actions.child({
-                let name = label;
-                self.press(
-                    button(name.clone()),
-                    Press::new(format!("report-{}", row.id), name.clone()).of_row(!main, &row.id),
-                    cx,
-                    move |v, _, cx| v.begin_report(&rid, !main, cx),
-                )
-            });
-        }
-        if let Delivery::Failed { ack_id, .. } = &row.delivery {
-            let ack = ack_id.clone();
-            let conv_or_thread = in_conv || pane == Pane::Thread;
-            actions = actions.child({
-                let name = i18n::t(Msg::Retry).to_string();
-                self.press(
-                    button(name.clone()),
-                    Press::new(format!("retry-{}", row.id), name.clone()).of_row(!main, &row.id),
-                    cx,
-                    move |v, _, cx| {
-                        v.act(
-                            |s| {
-                                if conv_or_thread {
-                                    s.retry_messaging(&ack)
-                                } else {
-                                    s.retry(&ack)
-                                }
-                            },
-                            cx,
-                        )
-                    },
-                )
-            });
-            // Upload rows (in-memory or recovered) also get explicit terminal cancel.
-            if self.state.pending_uploads.contains_key(ack_id) {
-                let cancel_ack = ack_id.clone();
-                actions = actions.child({
-                    let name = i18n::t(Msg::ModerationCancel).to_string();
-                    self.press(
-                        button(name.clone()),
-                        Press::new(format!("cancel-upload-{}", row.id), name.clone())
-                            .of_row(!main, &row.id),
-                        cx,
-                        move |v, _, cx| v.cancel_upload(&cancel_ack, cx),
-                    )
-                });
-            }
-        }
-        // Attachment: inline image when loaded, else a file line; always downloadable.
-        let attachment = meta.and_then(|m| m.attachment.as_ref()).map(|a| {
-            let rid = row_id.clone();
-            let image = self.images.get(&a.url).cloned();
-            let state_line = match self.state.inbox.attachments.get(&a.url) {
-                Some(crate::messaging::AttachmentState::Loading) => {
-                    Some(i18n::t(Msg::Loading).to_string())
-                }
-                Some(crate::messaging::AttachmentState::Failed(e)) => {
-                    Some(i18n::tf(Msg::AttachmentPreviewFailed, &[("error", e)]))
-                }
-                _ => None,
-            };
-            div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .children(image.map(|i| img(i).max_h(px(IMAGE_MAX_H)).max_w(px(420.))))
-                .child(
-                    div()
-                        .flex()
-                        .gap_2()
-                        .child(format!("📎 {}", a.file_name))
-                        .children(state_line)
-                        .child({
-                            let name = i18n::t(Msg::Download).to_string();
-                            self.press(
-                                button(name.clone()),
-                                Press::new(format!("save-{}", row.id), name.clone())
-                                    .of_row(!main, &row.id),
-                                cx,
-                                move |v, _, cx| v.act(|s| s.save_attachment(&rid), cx),
-                            )
-                        }),
-                )
-        });
-        let edited = meta.is_some_and(|m| m.edited);
-        let here = self.on_row(!main, &row.id);
-        div()
-            .relative()
-            .px_4()
-            .py_1()
-            .when(here, |d| d.bg(rgb(0x3a3c43)))
-            .flex()
-            .flex_col()
-            .child(
-                div()
-                    .flex()
-                    .gap_2()
-                    .child(
-                        div()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgb(0xf2f3f5))
-                            .child(row.author.clone()),
-                    )
-                    .when(edited, |d| {
-                        d.child(
-                            div()
-                                .text_size(px(11.))
-                                .text_color(rgb(0x949ba4))
-                                .child(i18n::t(Msg::Edited).to_string()),
-                        )
-                    }),
-            )
-            .when(!row.content.is_empty(), |d| d.child(content))
-            .children(attachment)
-            .children(status.map(|s| div().text_size(px(11.)).text_color(rgb(0x949ba4)).child(s)))
-            .child(actions)
-            .when(main, |d| {
-                d.child(a11y::track(a11y::message_id(ix), &self.bounds))
-            })
-            .when(pane == Pane::Thread, |d| {
-                d.child(a11y::track(a11y::thread_message_id(ix), &self.bounds))
-            })
-            .into_any_element()
     }
 }
 
@@ -6517,6 +2595,13 @@ impl ClientView {
         cx.notify();
     }
 
+    pub(crate) fn pair_device(&mut self, cx: &mut Context<Self>) {
+        if let Some(cmd) = self.state.pair_device() {
+            self.dispatch(vec![cmd], cx);
+        }
+        cx.notify();
+    }
+
     pub fn cancel_two_factor(&mut self, cx: &mut Context<Self>) {
         self.sign_in_code
             .update(cx, |f, cx| f.clear_submitted_text(cx));
@@ -6526,51 +2611,9 @@ impl ClientView {
         cx.notify();
     }
 
-    /// Shown until the account is signed in: the username/password form, the code step, or
-    /// a "signing in" line while the backend works.
-    fn sign_in_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let form = forms::current(i18n::locale(), &self.state);
-        // The rest of the window is not shown, so the form owns the keyboard: whenever nothing
-        // in it has focus (first show, after a re-render, after the code step), take it.
-        if let Some(form) = &form
-            && let Some(first) = form.fields.first()
-            && self.form_focused(form, window, cx).is_none()
-        {
-            self.form_intent(forms::Intent::FocusField(*first), window, cx);
-        }
-        let this = cx.entity();
-        div()
-            .id("sign-in-view")
-            .key_context(CTX_ROOT)
-            .size_full()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(rgb(0x1e1f22))
-            .text_color(rgb(0xdbdee1))
-            .on_action(cx.listener(|_, _: &FocusNext, w, _| w.focus_next()))
-            .on_action(cx.listener(|_, _: &FocusPrev, w, _| w.focus_prev()))
-            .child(
-                div()
-                    .w(px(360.))
-                    .p_4()
-                    .flex()
-                    .flex_col()
-                    .gap_3()
-                    .bg(rgb(0x2b2d31))
-                    .rounded(px(8.))
-                    .child(div().text_size(px(20.)).child("Bridge"))
-                    .children(form.map(|f| self.form_view(&f, cx))),
-            )
-            .child(publish_tree(this))
-            .into_any_element()
-    }
-
     fn main_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let this = cx.entity();
         let map = self.bounds.clone();
-        let sel_server = self.state.selected_server.clone();
-        let sel_channel = self.state.selected_channel.clone();
         let has_board = self
             .state
             .chess
@@ -6609,310 +2652,20 @@ impl ClientView {
         if control_gone || world_gone {
             window.focus(&self.composer.read(cx).focus_handle(cx));
         }
-        let channels_focused = self.channels_focus.is_focused(window);
         let messages_focused = self.messages_focus.is_focused(window);
         let thread_focused = self.thread_focus.is_focused(window);
-        let channel_title = match self.state.selected_conversation() {
-            Some(c) => match c.key {
-                ConvKey::Dm(_) => format!("@ {}", c.title),
-                ConvKey::Group(_) => format!("👥 {}", c.title),
-            },
-            None => sel_channel
-                .as_ref()
-                .and_then(|c| self.state.channel(c))
-                .map(|c| format!("# {}", c.name))
-                .unwrap_or_else(|| "Bridge".into()),
-        };
-        let in_conv = self.state.inbox.selected.is_some();
-        let conn = match self.state.conn {
-            Some(ConnState::Online) => i18n::t(Msg::ConnOnline),
-            Some(ConnState::Connecting) | None => i18n::t(Msg::ConnConnecting),
-            Some(ConnState::Reconnecting) => i18n::t(Msg::ConnReconnecting),
-            Some(ConnState::Offline) => i18n::t(Msg::ConnOffline),
-        };
-        let status = match (&self.state.me, &self.state.last_error) {
-            (_, Some(e)) => i18n::tf(Msg::StatusWithError, &[("status", conn), ("error", e)]),
-            (Some(u), None) => format!("{conn} · {}", u.display_name),
-            (None, None) => conn.to_string(),
-        };
-
-        let update = self.state.update_ready.clone().map(|version| {
-            let name = i18n::tf(Msg::UpdateRestart, &[("version", &version)]);
-            self.press(
-                div()
-                    .px_2()
-                    .rounded(px(4.))
-                    .bg(rgb(0x248046))
-                    .child(name.clone()),
-                Press::new("update-restart", name),
-                cx,
-                |v, _, cx| {
-                    v.state.restart_wanted = true;
-                    cx.quit();
-                },
-            )
-        });
-        let servers = self.state.servers.iter().enumerate().map(|(i, s)| {
-            let id = s.id.clone();
-            let selected = sel_server.as_deref() == Some(s.id.as_str());
-            {
-                let name = s.name.clone();
-                self.press(
-                    div()
-                        .px_2()
-                        .py_1()
-                        .rounded(px(4.))
-                        .when(selected, |d| d.bg(rgb(0x404249)))
-                        .child(name.clone()),
-                    Press::new(format!("server-{i}"), name.clone()).node(a11y::server_id(i)),
-                    cx,
-                    move |v, _, cx| v.select_server(&id, cx),
-                )
-            }
-        });
-        // Text channels render through the virtualised channel_list (see channel_row);
-        // sync_list keeps its row count/fingerprints current.
-        let voice_channels = sel_server
-            .as_deref()
-            .map(|sid| self.state.voice_channels(sid))
-            .unwrap_or_default();
-        let voice_active = self.state.voice.as_ref().map(|v| v.channel_id.clone());
-        let voice_items = voice_channels.iter().enumerate().map(|(i, c)| {
-            let id = c.id.clone();
-            let active = voice_active.as_deref() == Some(c.id.as_str());
-            {
-                let name = format!("🔊 {}", c.name);
-                self.press(
-                    div()
-                        .px_2()
-                        .py_1()
-                        .rounded(px(4.))
-                        .when(active, |d| d.bg(rgb(0x404249)).text_color(rgb(0xffffff)))
-                        .child(name.clone()),
-                    Press::new(format!("voice-channel-{i}"), name.clone())
-                        .node(a11y::voice_channel_id(i)),
-                    cx,
-                    move |v, _, cx| {
-                        let cmds = v.state.join_voice(&id);
-                        v.dispatch(cmds, cx);
-                    },
-                )
-            }
-        });
-        // Chess entry point next to the voice channel line: start when the room is idle,
-        // join when someone already runs Chess. The server remains the permission authority.
-        let chess_button = [ChessControl::Start, ChessControl::Join]
-            .into_iter()
-            .find(|control| control.visible(&self.state))
-            .map(|control| self.chess_button(control, cx));
-        let activity_buttons = crate::draw_ui::ActivityButton::ALL
-            .into_iter()
-            .filter(|button| button.visible(&self.state))
-            .map(|button| self.activity_button(button, cx))
-            .collect::<Vec<_>>();
-        // Voice status line with a leave control; media counters only, never audio.
-        let voice_status = self.state.voice.as_ref().map(|v| {
-            let phase = a11y::voice_phase(i18n::locale(), &self.state, v);
-            let name = self
-                .state
-                .channel(&v.channel_id)
-                .map(|c| c.name.clone())
-                .unwrap_or_else(|| v.channel_id.clone());
-            let p = &self.state.voice_prefs;
-            let toggle = |label: String, on: bool| {
-                div()
-                    .px_1()
-                    .rounded(px(4.))
-                    .bg(rgb(if on { 0xda373c } else { 0x404249 }))
-                    .child(label)
-            };
-            let devices = &self.state.audio_devices;
-            let input = AppState::device_name(&devices.inputs, &p.input_device);
-            let output = AppState::device_name(&devices.outputs, &p.output_device);
-            div()
-                .relative()
-                .flex()
-                .flex_wrap()
-                .gap_2()
-                .child(format!("🔊 {name} · {phase}"))
-                .children(self.state.chess_activity_status(crate::i18n::locale()))
-                .children(self.state.draw_activity_status(crate::i18n::locale()))
-                .children(self.state.watch_activity_status(crate::i18n::locale()))
-                .children(chess_button)
-                .children(activity_buttons)
-                .child(a11y::track(a11y::VOICE_STATUS.0, &map))
-                .child({
-                    let name = if p.muted {
-                        i18n::t(Msg::Unmute).to_string()
-                    } else {
-                        i18n::t(Msg::Mute).to_string()
-                    };
-                    self.press(
-                        toggle(name.clone(), p.muted),
-                        Press::new("voice-mute", name.clone())
-                            .on(p.muted)
-                            .node(a11y::VOICE_MUTE.0),
-                        cx,
-                        move |v, _, cx| {
-                            let c = v.state.toggle_mute();
-                            v.dispatch(c, cx);
-                        },
-                    )
-                })
-                .child({
-                    let name = if p.deafened {
-                        i18n::t(Msg::Undeafen).to_string()
-                    } else {
-                        i18n::t(Msg::Deafen).to_string()
-                    };
-                    self.press(
-                        toggle(name.clone(), p.deafened),
-                        Press::new("voice-deafen", name.clone())
-                            .on(p.deafened)
-                            .node(a11y::VOICE_DEAFEN.0),
-                        cx,
-                        move |v, _, cx| {
-                            let c = v.state.toggle_deafen();
-                            v.dispatch(c, cx);
-                        },
-                    )
-                })
-                .child({
-                    let name = if p.push_to_talk {
-                        format!("{} (F8)", i18n::t(Msg::PushToTalk))
-                    } else {
-                        i18n::t(Msg::OpenMicrophone).to_string()
-                    };
-                    self.press(
-                        toggle(name.clone(), p.push_to_talk),
-                        Press::new("voice-ptt", name.clone())
-                            .on(p.push_to_talk)
-                            .node(a11y::VOICE_PTT.0),
-                        cx,
-                        move |v, _, cx| {
-                            let c = v.state.toggle_push_to_talk();
-                            v.dispatch(c, cx);
-                        },
-                    )
-                })
-                .child({
-                    let name = i18n::tf(
-                        Msg::DeviceChoice,
-                        &[("kind", i18n::t(Msg::InputDevice)), ("device", &input)],
-                    );
-                    self.press(
-                        toggle(name.clone(), false),
-                        Press::new("voice-input", name.clone())
-                            .on(false)
-                            .node(a11y::VOICE_INPUT.0),
-                        cx,
-                        move |v, _, cx| {
-                            let c = v.state.cycle_input_device();
-                            v.dispatch(c, cx);
-                        },
-                    )
-                })
-                .child({
-                    let name = i18n::tf(
-                        Msg::DeviceChoice,
-                        &[("kind", i18n::t(Msg::OutputDevice)), ("device", &output)],
-                    );
-                    self.press(
-                        toggle(name.clone(), false),
-                        Press::new("voice-output", name.clone())
-                            .on(false)
-                            .node(a11y::VOICE_OUTPUT.0),
-                        cx,
-                        move |v, _, cx| {
-                            let c = v.state.cycle_output_device();
-                            v.dispatch(c, cx);
-                        },
-                    )
-                })
-                .child({
-                    let name = i18n::t(Msg::Leave).to_string();
-                    self.press(
-                        div()
-                            .px_1()
-                            .rounded(px(4.))
-                            .bg(rgb(0x404249))
-                            .child(name.clone()),
-                        Press::new("voice-leave", name.clone()).node(a11y::VOICE_LEAVE.0),
-                        cx,
-                        move |v, _, cx| {
-                            let cmds = v.state.leave_voice();
-                            v.dispatch(cmds, cx);
-                        },
-                    )
-                })
-        });
-
-        let render_list = {
+        let messages = {
             let this = this.clone();
             list(self.list_state.clone(), move |ix, _, cx| {
                 this.update(cx, |v, cx| v.row_element(ix, Pane::Main, cx))
             })
         };
-        let channel_render = {
-            let this = this.clone();
-            list(self.channel_list.state.clone(), move |ix, _, cx| {
-                this.update(cx, |v, cx| v.channel_row(ix, channels_focused, cx))
-            })
-        };
-        // ── conversations (DMs and groups) ──
-        let sel_conv = self.state.inbox.selected.clone();
-        let conv_items = self.state.inbox.convs.iter().enumerate().map(|(i, c)| {
-            let key = c.key.clone();
-            let selected = sel_conv.as_ref() == Some(&c.key);
-            let icon = match c.key {
-                ConvKey::Dm(_) => "@",
-                ConvKey::Group(_) => "👥",
-            };
-            {
-                let name = format!("{icon} {}", c.title);
-                self.press(
-                    div()
-                        .px_2()
-                        .py_1()
-                        .rounded(px(4.))
-                        .flex()
-                        .justify_between()
-                        .when(selected, |d| d.bg(rgb(0x404249)).text_color(rgb(0xffffff)))
-                        .when(c.unread > 0 && !selected, |d| {
-                            d.font_weight(FontWeight::BOLD).text_color(rgb(0xf2f3f5))
-                        })
-                        .child(name.clone())
-                        .when(c.unread > 0, |d| {
-                            d.child(
-                                div()
-                                    .px_1()
-                                    .rounded(px(8.))
-                                    .bg(rgb(0xda373c))
-                                    .text_color(rgb(0xffffff))
-                                    .text_size(px(11.))
-                                    .child(c.unread.to_string()),
-                            )
-                        }),
-                    Press::new(format!("conv-{i}"), name.clone()),
-                    cx,
-                    move |v, _, cx| v.select_conversation(key.clone(), cx),
-                )
-            }
-        });
-        let mentions = self.state.inbox.mentions;
-        let notice = self.state.inbox.notice.clone();
         // ── thread side pane ──
         let thread_pane = self.state.inbox.thread.as_ref().map(|p| {
             let title = match (&p.thread, &p.error) {
                 (_, Some(e)) => i18n::tf(Msg::ThreadOpenFailed, &[("error", e)]),
-                (Some(t), None) => format!(
-                    "🧵 {}",
-                    if t.name.is_empty() {
-                        i18n::t(Msg::ThreadTitle)
-                    } else {
-                        t.name.as_str()
-                    }
-                ),
+                (Some(t), None) if t.name.is_empty() => i18n::t(Msg::ThreadTitle).to_string(),
+                (Some(t), None) => t.name.clone(),
                 (None, None) => i18n::t(Msg::ThreadOpening).to_string(),
             };
             let target_thread = self.state.inbox.target == ComposerTarget::Thread;
@@ -6927,25 +2680,20 @@ impl ClientView {
                 .h_full()
                 .flex()
                 .flex_col()
-                .border_l_1()
-                .border_color(rgb(0x1f2023))
+                .border_l(kit::line())
+                .border_color(theme::rgb(theme::LINE))
+                .bg(kit::ground(theme::CHAT))
                 .child(
-                    div()
-                        .px_3()
-                        .py_2()
-                        .flex()
-                        .justify_between()
-                        .font_weight(FontWeight::BOLD)
-                        .child(title)
-                        .child({
-                            let name = "✕";
-                            self.press(
-                                div().px_1().child(name),
-                                Press::new("thread-close", i18n::t(Msg::Close)),
-                                cx,
-                                move |v, _, cx| v.act(|s| s.close_thread(), cx),
-                            )
-                        }),
+                    shell::pane_head(Icon::Message, title)
+                        .child(self.icon_button(
+                            Press::new("thread-close", i18n::t(Msg::Close)),
+                            Icon::Close,
+                            false,
+                            cx,
+                            |v, _, cx| v.act(|s| s.close_thread(), cx),
+                        ))
+                        .border_b(kit::line())
+                        .border_color(theme::rgb(theme::LINE)),
                 )
                 .child(
                     div()
@@ -6954,7 +2702,9 @@ impl ClientView {
                         .track_focus(&self.thread_focus)
                         .relative()
                         .flex_1()
-                        .when(thread_focused, |d| d.border_1().border_color(rgb(0x5865f2)))
+                        .when(thread_focused, |d| {
+                            d.border_1().border_color(theme::rgb(theme::CHOSEN_EDGE))
+                        })
                         .on_action(cx.listener(|v, _: &ListUp, w, cx| {
                             if v.move_cursor(true, -1, w, cx) {
                                 let cmds = v.state.load_older_thread();
@@ -6990,50 +2740,379 @@ impl ClientView {
                         .child(thread_list.size_full())
                         .child(a11y::track(a11y::THREAD_LIST.0, &self.bounds)),
                 )
-                .child({
-                    let name = if target_thread {
-                        i18n::t(Msg::ComposerTargetThread)
-                    } else {
-                        i18n::t(Msg::ComposerTargetChannel)
-                    };
+                .children((!target_thread).then(|| {
+                    let name = i18n::t(Msg::ComposerTargetThread);
+                    let press = Press::new("thread-target", name);
+                    let look = kit::button(name, kit::Look::Soft);
+                    div().p_3().flex().justify_center().child(self.press(
+                        look,
+                        press,
+                        cx,
+                        |v, window, cx| {
+                            v.state.set_composer_target(true);
+                            window.focus(&v.composer.focus_handle(cx));
+                            cx.notify();
+                        },
+                    ))
+                }))
+        });
+        let in_forum = self.state.forum_channel().is_some();
+        let render_list = messages;
+        let list = div()
+            .id("message-list")
+            .key_context(if in_forum { CTX_FORUM } else { CTX_MESSAGES })
+            .track_focus(&self.messages_focus)
+            .relative()
+            .flex_1()
+            .border_1()
+            .when(messages_focused, |d| {
+                d.border_color(theme::rgb(theme::CHOSEN_EDGE))
+            })
+            .on_action(cx.listener(|v, _: &ListUp, w, cx| {
+                if v.move_cursor(false, -1, w, cx) {
+                    let cmds = v.state.load_older();
+                    v.dispatch(cmds, cx);
+                }
+            }))
+            .on_action(cx.listener(|v, _: &ListDown, w, cx| {
+                v.move_cursor(false, 1, w, cx);
+            }))
+            .on_action(cx.listener(|v, _: &RowLeft, _, cx| v.move_button(-1, cx)))
+            .on_action(cx.listener(|v, _: &RowRight, _, cx| v.move_button(1, cx)))
+            .on_action(cx.listener(|v, _: &ListActivate, w, cx| v.enter_row(w, cx)))
+            .on_action(cx.listener(|v, _: &ListPageUp, _, cx| {
+                v.scroll_main(-400., cx);
+            }))
+            .on_action(cx.listener(|v, _: &ListPageDown, _, cx| {
+                v.scroll_main(400., cx);
+            }))
+            .on_action(cx.listener(|v, _: &ListHome, _, cx| {
+                v.list_state.scroll_to_reveal_item(0);
+                let cmds = v.state.load_older();
+                v.dispatch(cmds, cx);
+            }))
+            .on_action(cx.listener(|v, _: &ListEnd, _, cx| {
+                let n = v.list_state.item_count();
+                if n > 0 {
+                    v.list_state.scroll_to_reveal_item(n - 1);
+                }
+                cx.notify();
+            }))
+            .map(|d| {
+                if in_forum {
+                    d.child(self.forum_view(cx))
+                } else {
+                    d.child(render_list.size_full())
+                        .children(self.empty_conversation())
+                }
+            })
+            .child(a11y::track(a11y::MESSAGES.0, &map));
+        let notice = self.state.inbox.notice.clone();
+        let editing = self.state.inbox.editing.is_some();
+        self.tidy_overlay(window, cx);
+        self.mind_picker(window, cx);
+        let videos = self.videos(window, cx);
+        // Warnings, the call and the voice channel stay: they are above the pictures.
+        let only = self.only_pictures();
+        let sidebar = (self.sidebar_shown(window) && !only).then(|| self.sidebar(window, cx));
+        // The card of the voice channel stays in reach without the sidebar.
+        let voice = if sidebar.is_none() {
+            self.voice_card(true, cx)
+        } else {
+            None
+        };
+        let call_media = self.call_media(cx);
+        let playing: Vec<gpui::AnyElement> = [
+            self.stage_panel(cx),
+            self.control_panel(window, cx),
+            self.chess_panel(window, cx).map(|p| p.into_any_element()),
+            self.draw_panel(window, cx).map(|p| p.into_any_element()),
+            self.draw_activity_panel(window, cx)
+                .map(|p| p.into_any_element()),
+            self.watch_panel(cx).map(|p| p.into_any_element()),
+            self.world_panel(window, cx),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        let playing = (!playing.is_empty()).then(|| {
+            div()
+                .id("activities")
+                .flex_none()
+                .max_h(gpui::relative(0.68))
+                .overflow_y_scroll()
+                .border_b(kit::line())
+                .border_color(theme::rgb(theme::LINE))
+                .children(playing)
+        });
+        self.list_fonts(cx);
+        let update = self.update_bar(cx);
+        let settings = self.settings(window, cx);
+        let aside = self.aside(window, cx).filter(|_| !only);
+        let main = div()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .flex()
+            .flex_col()
+            .bg(kit::ground(theme::CHAT))
+            .children((!only).then(|| self.header(window, cx)))
+            .children(update)
+            .children(self.trouble())
+            .children(self.sealed_strip(cx))
+            .children(self.unkept_bar(cx))
+            .children(self.call_bar(cx))
+            .children(call_media)
+            .children(voice)
+            .children(videos)
+            .children(playing)
+            .children((!only).then_some(list))
+            .children(notice.map(|n| {
+                let name = n;
+                self.press(
+                    div()
+                        .px_4()
+                        .text_size(kit::text(kit::LABEL))
+                        .text_color(theme::rgb(theme::WARN))
+                        .child(name.clone()),
+                    Press::new("notice", name.clone()),
+                    cx,
+                    move |v, _, cx| {
+                        v.state.inbox.notice = None;
+                        cx.notify();
+                    },
+                )
+            }))
+            .when(editing, |d| {
+                d.child({
+                    let name = i18n::t(Msg::EditingBanner);
                     self.press(
                         div()
-                            .mx_3()
-                            .mb_2()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .mx_4()
                             .px_2()
-                            .rounded(px(4.))
-                            .bg(rgb(if target_thread { 0x3c4270 } else { 0x2b2d31 }))
-                            .text_size(px(12.))
-                            .child(name),
-                        Press::new("thread-target", name),
+                            .py_1()
+                            .text_size(kit::text(kit::LABEL))
+                            .text_color(theme::rgb(theme::MUTED))
+                            .child(icons::icon(Icon::Edit, 15., theme::rgb(theme::MENTION)))
+                            .child(div().flex_1().min_w_0().child(name))
+                            .child(icons::icon(Icon::Close, 13., theme::rgb(theme::MUTED))),
+                        Press::new("edit-banner", name),
                         cx,
                         move |v, _, cx| {
-                            v.state.set_composer_target(!target_thread);
+                            if v.state.cancel_edit() {
+                                v.composer.update(cx, |f, cx| f.set_text("", cx));
+                            }
                             cx.notify();
                         },
                     )
                 })
-        });
-        let editing = self.state.inbox.editing.is_some();
-        let can_attach = !in_conv && sel_channel.is_some();
+            })
+            .children(self.answer_bar(cx).filter(|_| !only))
+            .children(self.report_view(cx))
+            .children(self.note_bar(cx))
+            .children((!only).then(|| self.composer_bar(window, cx)));
+        let place = appearance::picked;
+        let root = self.root_keys(cx);
+        let rail = |side: &str| (place(Pick::RAIL) == side && !only).then(|| self.rail(cx));
+        let (mut sidebar, mut aside) = (sidebar, aside);
+        let before = (place(Pick::SIDEBAR) == "left").then(|| sidebar.take());
+        let aside_before = (place(Pick::ASIDE) == "left").then(|| aside.take());
+        let middle = div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .w_full()
+            .flex()
+            .children(rail("left"))
+            .children(before.flatten())
+            .children(aside_before.flatten())
+            .child(main)
+            .children(thread_pane.filter(|_| !only))
+            .children(aside)
+            .children(sidebar)
+            .children(rail("right"));
+        root.children(self.trial_bar(cx))
+            .children(rail("top"))
+            .child(middle)
+            .children(rail("bottom"))
+            .children(settings)
+            .children(self.question(cx))
+            .children(self.floating(window, cx))
+            .children(self.overlay_view(window, cx))
+            // Publish the accessibility tree after every tracked bound of this frame is known.
+            .child(publish_tree(this))
+    }
 
+    fn update_bar(&self, cx: &Context<Self>) -> Option<gpui::Div> {
+        let version = self.state.update_ready.clone()?;
+        let name = i18n::tf(Msg::UpdateRestart, &[("version", &version)]);
+        let look = kit::button(name.clone(), kit::Look::Primary);
+        let press = Press::new("update-restart", name);
+        let button = self.press(look, press, cx, |v, _, cx| {
+            v.state.restart_wanted = true;
+            cx.quit();
+        });
+        Some(
+            div()
+                .flex_none()
+                .flex()
+                .px_4()
+                .py_1()
+                .bg(theme::rgb(theme::GOOD_BACK))
+                .child(button),
+        )
+    }
+
+    /// Where one writes, with everything that can go into a message.
+    fn composer_bar(&self, window: &Window, cx: &Context<Self>) -> impl IntoElement {
+        let original = kit::original();
+        let focused = self.composer.focus_handle(cx).is_focused(window) && !original;
+        let can_record =
+            self.state.voice_message_to().is_some() && self.state.notes.draft.is_none();
+        let adding = self.shell.overlay == Some(menu::Overlay::Compose);
+        let picking = self.shell.overlay == Some(menu::Overlay::Emoji);
+        let add = Press::new("compose-add", i18n::t(Msg::AddToMessage)).on(adding);
+        let add = self.icon_button(add, Icon::Plus, adding, cx, |v, w, cx| {
+            v.open_menu(menu::Overlay::Compose, w, cx)
+        });
+        let emoji = Press::new("compose-emoji", i18n::t(Msg::EmojiPick)).on(picking);
+        let emoji = self.icon_button(emoji, Icon::Smile, picking, cx, |v, w, cx| {
+            v.open_menu(menu::Overlay::Emoji, w, cx)
+        });
+        let record = can_record.then(|| {
+            let press = Press::new("note-record", i18n::t(Msg::NoteRecord));
+            self.icon_button(press, Icon::Mic, false, cx, |v, _, cx| {
+                v.act(|s| s.record_note(), cx)
+            })
+        });
+        let written = !self.composer.read(cx).text().trim().is_empty();
+        let color = match (written, original) {
+            (true, true) => theme::CHOSEN_EDGE,
+            (true, false) => theme::STRONG,
+            _ => theme::FAINT,
+        };
+        let send = Press::new("compose-send", i18n::t(Msg::SendNow));
+        let send = self.signed_button(send, Icon::Send, color, false, cx, |v, _, cx| {
+            v.composer.update(cx, |f, cx| f.request_submit(cx))
+        });
+        let send = send.when(written && !original, |d| d.bg(theme::rgb(theme::CHOSEN)));
+        let adds = !self.compose_items().is_empty();
+        let group = || div().flex().gap_1().py(px(3.));
+        let add = adds.then_some(add);
+        let (before, after) = match appearance::picked(Pick::COMPOSER) {
+            "right" => {
+                let all = group().children(add).child(emoji);
+                (None, all.children(record).child(send))
+            }
+            "left" => {
+                let all = group().children(add).child(emoji).children(record);
+                (Some(all), group().child(send))
+            }
+            _ => {
+                let after = group().child(emoji).children(record).child(send);
+                (add.map(|add| group().child(add)), after)
+            }
+        };
+        div()
+            .flex_none()
+            .px_4()
+            .pb_4()
+            .children(self.where_it_goes(cx))
+            .child(
+                div()
+                    .flex()
+                    .items_end()
+                    .gap_1()
+                    .p_1()
+                    .rounded(kit::corner(kit::CARD))
+                    .border_1()
+                    .border_color(match focused {
+                        true => kit::focus_line(),
+                        false => theme::rgb(theme::LINE),
+                    })
+                    .bg(theme::rgb(theme::COMPOSER))
+                    .children(before)
+                    .child(
+                        div()
+                            .relative()
+                            .flex_1()
+                            .min_w_0()
+                            .child(self.composer.clone())
+                            .child(a11y::track(a11y::COMPOSER.0, &self.bounds)),
+                    )
+                    .child(after),
+            )
+    }
+
+    /// Said above the composer while it does not write to what is in the middle of the window.
+    fn where_it_goes(&self, cx: &Context<Self>) -> Option<gpui::Div> {
+        let pane = self.state.inbox.thread.as_ref()?;
+        let forum = self.state.forum_channel().is_some();
+        if self.state.inbox.target != ComposerTarget::Thread || forum {
+            return None;
+        }
+        let name = pane.thread.as_ref().map(|t| t.name.as_str());
+        let name = name.filter(|name| !name.is_empty());
+        let name = name.unwrap_or(i18n::t(Msg::ThreadTitle));
+        let words = i18n::tf(Msg::ComposerInThread, &[("name", name)]);
+        let back = i18n::t(Msg::ComposerTargetChannel);
+        let press = Press::new("thread-target", back);
+        let look = kit::button(back, kit::Look::Soft).min_h(px(24.));
+        let back = self.press(look, press, cx, |v, window, cx| {
+            v.state.set_composer_target(false);
+            window.focus(&v.composer.focus_handle(cx));
+            cx.notify();
+        });
+        let words = kit::quiet(words).flex_1().min_w_0().truncate();
+        Some(
+            div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .px_2()
+                .pb_1()
+                .child(icons::icon(Icon::Reply, 15., theme::rgb(theme::MENTION)))
+                .child(words)
+                .child(back),
+        )
+    }
+
+    /// The window itself: what every key does in it.
+    fn root_keys(&self, cx: &mut Context<Self>) -> gpui::Div {
         div()
             .key_context(CTX_ROOT)
             .size_full()
             .flex()
-            .bg(rgb(0x313338))
-            .text_color(rgb(0xdbdee1))
-            .text_size(px(15.))
+            .flex_col()
+            .bg(theme::rgb(theme::GROUND))
+            .text_color(theme::rgb(theme::TEXT))
+            .text_size(kit::text(kit::WORDS))
+            .when_some(appearance::worn().fonts[0].clone(), |d, font| {
+                d.font_family(font)
+            })
+            .children(self.backdrop())
             .on_action(cx.listener(|_, _: &FocusNext, w, _| w.focus_next()))
             .on_action(cx.listener(|_, _: &FocusPrev, w, _| w.focus_prev()))
             .on_action(cx.listener(|v, _: &FocusComposer, w, cx| {
                 // Escape also abandons a report, or an edit in progress (the composer is emptied,
                 // nothing is sent).
+                if v.state.active_panel.is_some_and(shell::in_settings) {
+                    return v.close_panel(w, cx);
+                }
+                if v.only_pictures() {
+                    return v.leave_full(w, cx);
+                }
                 if v.state.cancel_report() {
                     cx.notify();
                 }
                 if v.state.cancel_edit() {
                     v.composer.update(cx, |f, cx| f.set_text("", cx));
+                    cx.notify();
+                }
+                if v.state.cancel_answer() {
                     cx.notify();
                 }
                 w.focus(&v.composer.read(cx).focus_handle(cx))
@@ -7066,30 +3145,9 @@ impl ClientView {
                 cx.notify();
             }))
             .on_action(cx.listener(|v, _: &SearchSelect, _, cx| {
-                // Extract owned data first so the mutable state borrows below don't
-                // conflict with the immutable `selected_hit()` borrow.
-                let Some(hit) = v.state.selected_hit().cloned() else {
-                    return;
-                };
-                let server_id = v.state.hit_server_id(&hit);
-                let need_switch = server_id.as_deref() != v.state.selected_server.as_deref();
-                if let Some(sid) = server_id.clone()
-                    && need_switch
-                {
-                    v.select_server(&sid, cx);
+                if let Some(search) = v.state.search.as_ref() {
+                    v.open_hit(search.selected, cx);
                 }
-                let mut cmds = vec![];
-                match hit {
-                    Hit::Message { message } => {
-                        cmds.extend(v.state.select_channel(&message.message.channel_id));
-                    }
-                    Hit::Channel { channel } => {
-                        cmds.extend(v.state.select_channel(&channel.id));
-                    }
-                    Hit::Member { .. } => {}
-                }
-                v.dispatch(cmds, cx);
-                cx.notify();
             }))
             .on_action(cx.listener(|v, _: &SearchClose, _, cx| {
                 v.state.clear_search();
@@ -7152,19 +3210,7 @@ impl ClientView {
                 v.dispatch(cmds, cx);
                 cx.notify();
             }))
-            .on_action(cx.listener(|v, _: &PutWatchWords, _, cx| {
-                let server_id = v.state.selected_server.clone().unwrap_or_default();
-                let watch_words_text = v.watch_words_text_field.read(cx).text().trim().to_string();
-                let words: Vec<String> = watch_words_text
-                    .split_whitespace()
-                    .map(|w| w.to_string())
-                    .collect();
-                if !words.is_empty() {
-                    let cmds = v.state.put_watch_words(&server_id, words).0;
-                    v.dispatch(cmds, cx);
-                }
-                cx.notify();
-            }))
+            .on_action(cx.listener(|v, _: &PutWatchWords, _, cx| v.submit_watch_words(cx)))
             .on_action(cx.listener(|v, _: &LoadRoles, _, cx| {
                 let server_id = v.state.selected_server.clone().unwrap_or_default();
                 let cmds = v.state.load_roles(&server_id);
@@ -7248,314 +3294,72 @@ impl ClientView {
                 }
             }))
             .on_action(cx.listener(|v, _: &PrevServer, _, cx| v.step_server(-1, cx)))
-            // ── sidebar ──
-            .child(
-                div()
-                    .w(px(240.))
-                    .h_full()
-                    .flex()
-                    .flex_col()
-                    .bg(rgb(0x2b2d31))
-                    .child(
-                        div()
-                            .relative()
-                            .px_3()
-                            .py_2()
-                            .font_weight(FontWeight::BOLD)
-                            .child(i18n::t(Msg::ServersList))
-                            .children(servers)
-                            .child(a11y::track(a11y::SERVERS.0, &map)),
-                    )
-                    .child(
-                        div()
-                            .id("channel-list")
-                            .key_context(CTX_CHANNELS)
-                            .track_focus(&self.channels_focus)
-                            .relative()
-                            .flex_1()
-                            .px_3()
-                            .py_2()
-                            .flex()
-                            .flex_col()
-                            .gap_0p5()
-                            .on_action(cx.listener(|v, _: &ListUp, _, cx| {
-                                v.navigate(|s| s.step_channel(-1), cx);
-                                v.reveal_selected_channel();
-                            }))
-                            .on_action(cx.listener(|v, _: &ListDown, _, cx| {
-                                v.navigate(|s| s.step_channel(1), cx);
-                                v.reveal_selected_channel();
-                            }))
-                            .on_action(cx.listener(|v, _: &ListActivate, w, cx| {
-                                w.focus(&v.composer.read(cx).focus_handle(cx))
-                            }))
-                            .child(
-                                div()
-                                    .font_weight(FontWeight::BOLD)
-                                    .child(i18n::t(Msg::ChannelsList)),
-                            )
-                            .child(div().flex_1().child(channel_render.size_full()))
-                            .child(a11y::track(a11y::CHANNELS.0, &map)),
-                    )
-                    .child(
-                        div()
-                            .id("voice-channel-list")
-                            .relative()
-                            .flex_1()
-                            .px_3()
-                            .py_2()
-                            .flex()
-                            .flex_col()
-                            .gap_0p5()
-                            .overflow_y_scroll()
-                            .child(
-                                div()
-                                    .font_weight(FontWeight::BOLD)
-                                    .child(i18n::t(Msg::VoiceChannelsList)),
-                            )
-                            .children(voice_items)
-                            .child(a11y::track(a11y::VOICE_CHANNELS.0, &map)),
-                    )
-                    .child(
-                        div()
-                            .id("conversation-list")
-                            .flex_1()
-                            .px_3()
-                            .py_2()
-                            .flex()
-                            .flex_col()
-                            .gap_0p5()
-                            .overflow_y_scroll()
-                            .child(
-                                div()
-                                    .flex()
-                                    .justify_between()
-                                    .font_weight(FontWeight::BOLD)
-                                    .child(i18n::t(Msg::ConversationsList))
-                                    .when(mentions > 0, |d| {
-                                        d.child({
-                                            let name = format!("@ {mentions}");
-                                            self.press(
-                                                div()
-                                                    .px_1()
-                                                    .rounded(px(8.))
-                                                    .bg(rgb(0xf0b232))
-                                                    .text_color(rgb(0x1f2023))
-                                                    .text_size(px(11.))
-                                                    .child(name.clone()),
-                                                Press::new("mentions-badge", name.clone()),
-                                                cx,
-                                                move |v, _, cx| {
-                                                    v.state.clear_mentions();
-                                                    cx.notify();
-                                                },
-                                            )
-                                        })
-                                    }),
-                            )
-                            .children(conv_items)
-                            .child(
-                                div()
-                                    .text_size(px(11.))
-                                    .text_color(rgb(0x949ba4))
-                                    .child(i18n::t(Msg::DmGroupHint)),
-                            ),
-                    ),
+            .on_action(cx.listener(|v, _: &OpenPalette, w, cx| v.open_palette(w, cx)))
+            .on_action(
+                cx.listener(|v, _: &OpenModules, w, cx| v.open_menu(menu::Overlay::Modules, w, cx)),
             )
-            // ── main ──
-            .child(
-                div()
-                    .flex_1()
-                    .h_full()
-                    .flex()
-                    .flex_col()
-                    .child(
-                        div()
-                            .px_4()
-                            .py_2()
-                            .border_b_1()
-                            .border_color(rgb(0x1f2023))
-                            .font_weight(FontWeight::BOLD)
-                            .flex()
-                            .flex_wrap()
-                            .justify_between()
-                            .gap_2()
-                            .child(channel_title)
-                            .child(self.panel_buttons(cx)),
-                    )
-                    .child(
-                        div()
-                            .id("message-list")
-                            .key_context(CTX_MESSAGES)
-                            .track_focus(&self.messages_focus)
-                            .relative()
-                            .flex_1()
-                            .when(messages_focused, |d| {
-                                d.border_1().border_color(rgb(0x5865f2))
-                            })
-                            .on_action(cx.listener(|v, _: &ListUp, w, cx| {
-                                if v.move_cursor(false, -1, w, cx) {
-                                    let cmds = v.state.load_older();
-                                    v.dispatch(cmds, cx);
-                                }
-                            }))
-                            .on_action(cx.listener(|v, _: &ListDown, w, cx| {
-                                v.move_cursor(false, 1, w, cx);
-                            }))
-                            .on_action(cx.listener(|v, _: &RowLeft, _, cx| v.move_button(-1, cx)))
-                            .on_action(cx.listener(|v, _: &RowRight, _, cx| v.move_button(1, cx)))
-                            .on_action(cx.listener(|v, _: &ListActivate, w, cx| v.enter_row(w, cx)))
-                            .on_action(cx.listener(|v, _: &ListPageUp, _, cx| {
-                                v.list_state.scroll_by(px(-400.));
-                                cx.notify();
-                            }))
-                            .on_action(cx.listener(|v, _: &ListPageDown, _, cx| {
-                                v.list_state.scroll_by(px(400.));
-                                cx.notify();
-                            }))
-                            .on_action(cx.listener(|v, _: &ListHome, _, cx| {
-                                v.list_state.scroll_to_reveal_item(0);
-                                let cmds = v.state.load_older();
-                                v.dispatch(cmds, cx);
-                            }))
-                            .on_action(cx.listener(|v, _: &ListEnd, _, cx| {
-                                let n = v.list_state.item_count();
-                                if n > 0 {
-                                    v.list_state.scroll_to_reveal_item(n - 1);
-                                }
-                                cx.notify();
-                            }))
-                            .child(render_list.size_full())
-                            .child(a11y::track(a11y::MESSAGES.0, &map)),
-                    )
-                    .children(notice.map(|n| {
-                        let name = n;
-                        self.press(
-                            div()
-                                .px_4()
-                                .text_size(px(12.))
-                                .text_color(rgb(0xf0b232))
-                                .child(name.clone()),
-                            Press::new("notice", name.clone()),
-                            cx,
-                            move |v, _, cx| {
-                                v.state.inbox.notice = None;
-                                cx.notify();
-                            },
-                        )
-                    }))
-                    .when(editing, |d| {
-                        d.child({
-                            let name = i18n::t(Msg::EditingBanner);
-                            self.press(
-                                div()
-                                    .px_4()
-                                    .text_size(px(12.))
-                                    .text_color(rgb(0x949ba4))
-                                    .child(name),
-                                Press::new("edit-banner", name),
-                                cx,
-                                move |v, _, cx| {
-                                    if v.state.cancel_edit() {
-                                        v.composer.update(cx, |f, cx| f.set_text("", cx));
-                                    }
-                                    cx.notify();
-                                },
-                            )
-                        })
-                    })
-                    .children(self.report_view(cx))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .when(can_attach, |d| {
-                                d.child({
-                                    let name = "📎";
-                                    self.press(
-                                        div().pl_4().child(name),
-                                        Press::new("attach", i18n::t(Msg::AttachFile)),
-                                        cx,
-                                        move |v, _, cx| v.pick_attachment(cx),
-                                    )
-                                })
-                            })
-                            .child(
-                                div()
-                                    .relative()
-                                    .flex_1()
-                                    .px_4()
-                                    .py_2()
-                                    .child(self.composer.clone())
-                                    .child(a11y::track(a11y::COMPOSER.0, &map)),
-                            ),
-                    )
-                    .children(self.moderation_confirm_panel(cx))
-                    .children(self.step_up_panel(cx))
-                    .children(self.chess_panel(window, cx))
-                    .children(self.draw_panel(window, cx))
-                    .children(self.draw_activity_panel(window, cx))
-                    .children(self.watch_panel(window, cx))
-                    .when(self.state.is_panel_open(Panel::Notifications), |d| {
-                        d.children(self.notifications_panel(window, cx))
-                    })
-                    .when(self.state.is_panel_open(Panel::NotificationPrefs), |d| {
-                        d.children(self.notification_prefs_panel(window, cx))
-                    })
-                    .when(self.state.is_panel_open(Panel::Moderation), |d| {
-                        d.children(self.moderation_panel(window, cx))
-                    })
-                    .when(self.state.is_panel_open(Panel::Roles), |d| {
-                        d.children(self.roles_panel(window, cx))
-                    })
-                    .when(self.state.is_panel_open(Panel::AutoMod), |d| {
-                        d.children(self.automod_panel(window, cx))
-                    })
-                    .when(self.state.is_panel_open(Panel::Community), |d| {
-                        d.children(self.community_panel(window, cx))
-                    })
-                    .when(self.state.is_panel_open(Panel::Portability), |d| {
-                        d.children(self.portability_panel(window, cx))
-                    })
-                    .when(self.state.is_panel_open(Panel::Search), |d| {
-                        d.children(self.search_panel(window, cx))
-                    })
-                    .children(self.control_panel(window, cx))
-                    .children(self.world_panel(window, cx))
-                    .children(voice_status)
-                    .children(self.media_controls(cx))
-                    .children(self.video_grid.clone())
-                    .child(
-                        div()
-                            .relative()
-                            .px_4()
-                            .pb_2()
-                            .text_size(px(12.))
-                            .text_color(rgb(0x949ba4))
-                            .child(status)
-                            .children(update)
-                            .child(a11y::track(a11y::STATUS.0, &map)),
-                    ),
-            )
-            .children(thread_pane)
-            // Publish the accessibility tree after every tracked bound of this frame is known.
-            .child(publish_tree(this))
+            .on_action(cx.listener(|v, _: &ToggleSidebar, w, cx| v.toggle_sidebar(w, cx)))
+            .on_action(cx.listener(|v, _: &SafeLook, _, cx| v.safe_look(cx)))
+            .child(Self::drags(cx))
+    }
+
+    /// Follows the mouse while it drags something, whatever it is over: a panel covers the root, so
+    /// the root's own listeners would not hear of it there.
+    fn drags(cx: &Context<Self>) -> impl IntoElement {
+        let (moved, released) = (cx.weak_entity(), cx.weak_entity());
+        gpui::canvas(
+            |_, _, _| {},
+            move |_, _, window, _| {
+                window.on_mouse_event(move |e: &gpui::MouseMoveEvent, phase, w, cx| {
+                    if phase.capture() {
+                        let held = e.pressed_button == Some(MouseButton::Left);
+                        let _ = moved.update(cx, |v, cx| v.drag(e.position, held, w, cx));
+                    }
+                });
+                window.on_mouse_event(move |e: &gpui::MouseUpEvent, phase, w, cx| {
+                    if phase.capture() && e.button == MouseButton::Left {
+                        let _ = released.update(cx, |v, cx| v.drag(e.position, false, w, cx));
+                    }
+                });
+            },
+        )
+        .absolute()
+        .size_0()
+    }
+
+    fn drag(
+        &mut self,
+        to: gpui::Point<Pixels>,
+        held: bool,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.drag_edge(to, held, window, cx);
+        self.drag_dial(to, held, cx);
+        self.drag_video(to, held, window, cx);
     }
 }
 
 /// The name of a button that shows only a picture.
-struct Hint(&'static str);
+pub(crate) struct Hint(SharedString);
+
+impl Hint {
+    pub(crate) fn show(name: impl Into<SharedString>, cx: &mut App) -> gpui::AnyView {
+        let name = name.into();
+        cx.new(|_| Hint(name)).into()
+    }
+}
 
 impl Render for Hint {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div()
+        kit::raised()
             .px_2()
             .py_1()
-            .rounded(px(4.))
-            .bg(rgb(0x111214))
-            .text_color(rgb(0xf2f3f5))
-            .text_size(px(12.))
-            .child(self.0)
+            .rounded(kit::corner(kit::SMALL))
+            .bg(theme::rgb(theme::HINT))
+            .text_color(theme::rgb(theme::STRONG))
+            .text_size(kit::text(kit::LABEL))
+            .child(self.0.clone())
     }
 }
 
@@ -7566,6 +3370,15 @@ fn publish_tree(view: Entity<ClientView>) -> impl IntoElement {
         move |_, _, window, cx| {
             let tree = a11y::build_tree(view.read(cx), window, cx);
             view.read(cx).end_presses();
+            if view.read(cx).last_focus != Some(tree.focus) {
+                let moved = a11y::reveal(tree.focus, &view.read(cx).bounds);
+                view.update(cx, |v, _| v.last_focus = Some(tree.focus));
+                if moved {
+                    let me = view.entity_id();
+                    cx.defer(move |cx| cx.notify(me));
+                }
+            }
+            a11y::end_scrollers();
             let key = format!("{tree:?}");
             if view.read(cx).last_a11y.as_deref() != Some(key.as_str()) {
                 window.set_accessibility_tree(tree);
@@ -7582,7 +3395,11 @@ impl Render for ClientView {
             return self.sign_in_view(window, cx);
         }
         self.keep_report_focus(window, cx);
+        self.keep_form_focus(window, cx);
+        self.name_composer(cx);
+        self.note_place();
         self.begin_presses();
+        self.begin_pictures(cx);
         self.main_view(window, cx).into_any_element()
     }
 }

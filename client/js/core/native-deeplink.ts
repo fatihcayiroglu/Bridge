@@ -159,7 +159,7 @@ export async function routeNativeDeepLink(link: NativeDeepLink, deps: NativeDeep
   }
 }
 
-const registryDeps: NativeDeepLinkDeps = {
+export const nativeDeepLinkRegistryDeps: NativeDeepLinkDeps = {
   ready: () => BridgeRegistry.has('selectServer') && BridgeRegistry.has('navigateToChannel') && BridgeRegistry.has('getAvailableServers'),
   servers: () => BridgeRegistry.call<ServerLike[]>('getAvailableServers') ?? [],
   selectServer: (server) => { BridgeRegistry.call('selectServer', server); },
@@ -239,7 +239,7 @@ function invalidateRoutes(): void {
  * Subscribes once. The bridge also parks every link in `window.__bridgePendingDeepLinks`
  * so a link delivered before this module ran (cold start, notification tap) is not lost.
  */
-export function initNativeDeepLinks(deps: NativeDeepLinkDeps = registryDeps): void {
+export function initNativeDeepLinks(deps: NativeDeepLinkDeps = nativeDeepLinkRegistryDeps): void {
   if (installed || typeof window === 'undefined') return;
   installed = true;
   const w = window as BridgeWindow;

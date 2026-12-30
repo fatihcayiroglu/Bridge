@@ -9,7 +9,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
-  PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN, registrationProblem,
+  USERNAME_MAX, USERNAME_MIN, passwordStrength, registrationProblem,
 } from '../js/core/registration-rules.ts';
 
 const SERVER_AUTH = readFileSync(resolve(__dirname, '../../server/routes/auth.ts'), 'utf8');
@@ -21,19 +21,29 @@ describe('registrationProblem — sunucuyla aynı sıra ve sınırlar', () => {
     ['a'.repeat(33), 'uzunparola1', 'username_length'],
     ['ayşe', 'uzunparola1', 'username_chars'],
     ['ali veli', 'uzunparola1', 'username_chars'],
-    ['ali_veli', 'abc1234', 'password_short'],          // formun eski ipucuna UYAN 7 karakter
-    ['ali_veli', 'x'.repeat(129), 'password_long'],
-    ['ali_veli', 'abcd1234', null],                     // tam 8: kabul
-    ['abc', 'x'.repeat(128), null],                     // alt/üst sınırlar dahil
+    ['ali_veli', 'abc1234', 'PASSWORD_SHORT'],          // formun eski ipucuna UYAN 7 karakter
+    ['ali_veli', 'x'.repeat(129), 'PASSWORD_LONG'],
+    ['ali_veli', 'abcd1234', 'PASSWORD_COMMON'],
+    ['ali_veli', 'Ali_Veli', 'PASSWORD_IS_NAME'],
+    ['ali_veli', 'kx7vqm2z', null],                     // tam 8: kabul
+    ['abc', 'kapı kolu 27 '.repeat(10).slice(0, 128), null],                     // alt/üst sınırlar dahil
   ])('%s / %s → %s', (u, p, expected) => {
     expect(registrationProblem(u, p)).toBe(expected);
   });
 });
 
+describe('passwordStrength — uzunluk ve tekrar', () => {
+  it.each([
+    ['password1', 'weak'], ['kx7vqm2z', 'fair'], ['kapı kolu ab', 'good'], ['mavi kapı yağmur saat', 'strong'],
+    ['ab7ab7ab7ab7ab7ab7', 'fair'], ['ali_veli_ali_veli_9', 'fair'],
+  ])('%s → %s', (password, level) => { expect(passwordStrength(password, 'ali_veli')).toBe(level); });
+});
+
 describe('istemci kuralları sunucu kaynağından SAPMAZ', () => {
-  it('parola alt/üst sınırı sunucunun kontrolüyle aynı', () => {
-    expect(SERVER_AUTH).toContain(`password.length < ${PASSWORD_MIN}`);
-    expect(SERVER_AUTH).toContain(`password.length > ${PASSWORD_MAX}`);
+  it('parola kuralları sunucununkiyle harfi harfine aynı dosyadır', () => {
+    const rules = (file: string) => readFileSync(resolve(__dirname, file), 'utf8').split('\n').slice(1).join('\n');
+    expect(rules('../js/core/password-policy.ts')).toBe(rules('../../server/lib/passwordPolicy.ts'));
+    expect(SERVER_AUTH).toContain('passwordProblem(password, username)');
   });
 
   it('kullanıcı adı sınırları ve karakter kümesi sunucununkiyle aynı', () => {
@@ -52,7 +62,7 @@ describe('kayıt ekranı işaretlemesi', () => {
   });
 
   it('her kayıt girdisinin bir <label for> ile ERİŞİLEBİLİR adı var', () => {
-    for (const id of ['r-displayname', 'r-username', 'r-password']) {
+    for (const id of ['r-displayname', 'r-username', 'r-email', 'r-password']) {
       expect(registerForm).toContain(`for="${id}"`);
     }
   });

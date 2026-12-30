@@ -161,7 +161,7 @@ fn main() {
                     let _ = tx.send(NetEvent::Channels {
                         query,
                         server_id,
-                        result: Ok(channels()),
+                        result: Ok(bridge_net::ChannelList::new(channels(), vec![])),
                     });
                 }
                 Command::LoadHistory { channel_id, cursor } => {

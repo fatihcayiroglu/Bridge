@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="/brand/bridge-mark.svg">
   <meta name="theme-color" content="#2d9cdb">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -33,6 +34,12 @@
   var root = document.documentElement;
   root.setAttribute('data-theme', theme);
   root.style.colorScheme = theme === 'light' ? 'light' : 'dark';
+  // The arrangement and the density too (layout-prefs.ts, product-preferences.ts): nothing jumps once the app has loaded.
+  try {
+    var layout = localStorage.getItem('bridge_ui_layout');
+    root.setAttribute('data-layout', layout === 'focus' || layout === 'compact' ? layout : 'classic');
+    root.setAttribute('data-ui-density', localStorage.getItem('bridge_ui_density') === 'compact' ? 'compact' : 'comfortable');
+  } catch (e) { /* depolama kapalı */ }
   // <body> henüz yok; hazır olur olmaz aynı sözleşme oraya da yazılır.
   document.addEventListener('DOMContentLoaded', function () {
     document.body.setAttribute('data-theme', theme);
@@ -120,76 +127,125 @@
 
 <!-- AUTH SCREEN -->
 <div id="auth-screen" class="auth-screen">
-  <div class="auth-bg">
-    <div class="auth-blob b1"></div>
-    <div class="auth-blob b2"></div>
-    <div class="auth-blob b3"></div>
+  <div class="auth-bg" aria-hidden="true">
+    <svg viewBox="0 0 1440 320" preserveAspectRatio="xMidYMax slice" fill="none" stroke="currentColor"><path d="M-40 236C180 220 320 150 420 40c120 150 480 150 600 0 100 110 240 180 460 196M-40 262h1520M420 40v280M1020 40v280"/><path d="M510 126v136M600 166v96M720 182v80M840 166v96M930 126v136M330 128v134M240 184v78M1110 128v134M1200 184v78"/></svg>
   </div>
-  <div class="auth-card">
-    <div class="auth-logo" aria-hidden="true">
-      <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M10 45V29m44 16V29M10 35c8-14 16-14 22 0 6-14 14-14 22 0"/>
-        <path d="M7 45h50M16 45V35m32 10V35M25 45V32m14 13V32"/>
-      </svg>
-    </div>
+  <main class="auth-card">
     <div class="auth-brand">
+      <div class="auth-logo" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M7 32h34M15.500 12v25M32.500 12v25"/><path d="M7 25.500c4.500-1.500 7-6 8.500-13.500 2.500 15 14.500 15 17 0 1.500 7.500 4 12 8.500 13.500"/></svg>
+      </div>
       <h1>Bridge</h1>
       <p data-i18n="tagline">Connect with anyone, anywhere</p>
     </div>
-    <div class="auth-tabs">
-      <button class="auth-tab active" data-auth-tab="login" data-i18n="sign_in" data-testid="auth-tab-login">Sign In</button>
-      <button class="auth-tab" data-auth-tab="register" data-i18n="create_account" data-testid="auth-tab-register">Create Account</button>
+    <div id="auth-connection" class="auth-connection" role="status" hidden>
+      <span id="auth-connection-text"></span>
+      <button type="button" class="auth-link" data-auth-action="retry-connection" data-i18n="retry">Try again</button>
     </div>
-    <div id="auth-msg" style="display:none" role="alert" aria-live="polite"></div>
-    <div id="login-form">
-      <div id="login-credentials">
-      <div class="form-group"><label for="l-username" data-i18n="username">Username</label><input type="text" id="l-username" autocomplete="username" aria-describedby="auth-msg"></div>
-      <div class="form-group"><label for="l-password" data-i18n="password">Password</label><input type="password" id="l-password" autocomplete="current-password" data-auth-enter="login" aria-describedby="auth-msg"></div>
-      <!-- Final21 UX (U-01): hesap kurtarma — sunucu akışı vardı ama istemciden erişilemiyordu. -->
-      <button type="button" class="auth-link" data-auth-action="forgot" data-i18n="auth_forgot_link">Forgot your password?</button>
-      <button class="btn btn-primary" data-auth-action="login" data-i18n="sign_in">Sign In</button>
-      <!-- Sprint 60: Passkey butonu -->
+    <section id="auth-accounts" class="auth-accounts" aria-labelledby="auth-accounts-title" hidden>
+      <h2 class="auth-accounts-title" id="auth-accounts-title" data-i18n="acc_continue_title">Signed in in this browser</h2>
+      <ul></ul>
       <div class="auth-divider"><span data-i18n="auth_divider_or">or</span></div>
-      <button class="btn btn-secondary passkey-btn" data-auth-action="passkey-login" data-i18n-title="passkey_login_title" title="Fingerprint, face recognition or a security key">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" style="margin-right:6px;vertical-align:-2px"><path d="M8 1a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 1a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/><path d="M6 8a2 2 0 1 1 4 0v.5a.5.5 0 0 1-1 0V8a1 1 0 0 0-2 0v4a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1V9.5a.5.5 0 0 1 1 0V12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8z"/></svg>
-        <span data-i18n="passkey_sign_in">Sign in with a passkey</span>
-      </button>
-      </div>
-      <div id="twofactor-login-form" style="display:none">
-        <div class="form-group"><label for="l-2fa-code" data-i18n="twofactor_code_label">Two-factor code</label><input type="text" id="l-2fa-code" inputmode="numeric" autocomplete="one-time-code" placeholder="123456 or a backup code" data-i18n-placeholder="twofactor_code_placeholder" data-auth-enter="complete-2fa" aria-describedby="auth-msg"></div>
-        <button class="btn btn-primary" data-auth-action="complete-2fa" data-i18n="auth_verify">Verify</button>
-        <button class="btn btn-secondary" data-auth-action="cancel-2fa" style="margin-top:8px" data-i18n="back">Back</button>
-      </div>
+    </section>
+    <div class="auth-tabs" role="tablist" data-i18n-aria-label="sign_in" aria-label="Sign In">
+      <button type="button" class="auth-tab active" role="tab" id="auth-tab-login" aria-selected="true" aria-controls="login-form" data-auth-tab="login" data-i18n="sign_in" data-testid="auth-tab-login">Sign In</button>
+      <button type="button" class="auth-tab" role="tab" id="auth-tab-register" aria-selected="false" aria-controls="register-form" tabindex="-1" data-auth-tab="register" data-i18n="create_account" data-testid="auth-tab-register">Create Account</button>
     </div>
-    <div id="forgot-form" class="auth-recovery" style="display:none">
+    <!-- Both go to the button of the form that shows, so that nothing written above it moves. -->
+    <div id="auth-msg" style="display:none" role="alert"></div>
+    <div id="captcha-widget-wrap" role="group" aria-labelledby="captcha-label" hidden><p class="auth-note" id="captcha-label" data-i18n="captcha_prove_human">Verify that you are not a bot</p><div id="captcha-widget"></div></div>
+    <div id="login-form" role="tabpanel" aria-labelledby="auth-tab-login">
+      <form id="login-credentials" novalidate>
+        <p class="auth-help" id="pair-scanned" data-i18n="pair_sign_in_first" data-testid="pair-scanned" hidden>Sign in here first; then you can let the other device in.</p>
+        <div class="form-group"><label for="l-username" data-i18n="username">Username</label><input type="text" id="l-username" name="username" autocomplete="username webauthn" autocapitalize="none" spellcheck="false" data-auth-enter="login" aria-describedby="auth-msg"></div>
+        <div class="form-group"><label for="l-password" data-i18n="password">Password</label><div class="auth-secret"><input type="password" id="l-password" name="password" autocomplete="current-password" data-auth-enter="login" aria-describedby="l-password-caps auth-msg"><button type="button" class="auth-reveal" data-auth-action="reveal" aria-controls="l-password" aria-pressed="false" data-i18n-aria-label="auth_show_password" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/><path class="auth-eye-off" d="M4 4l16 16"/></svg></button></div>
+        <div class="auth-below"><p class="auth-caps" id="l-password-caps" role="status" hidden data-i18n="auth_caps_lock">Caps Lock is on</p>
+        <button type="button" class="auth-link" data-auth-action="forgot" data-i18n="auth_forgot_link">Forgot your password?</button></div></div>
+        <button type="button" class="btn btn-primary" data-auth-action="login" data-i18n="sign_in">Sign In</button>
+        <!-- Sprint 60: Passkey butonu -->
+        <div class="auth-passkey">
+          <div class="auth-divider"><span data-i18n="auth_divider_or">or</span></div>
+          <button type="button" class="btn btn-secondary passkey-btn" data-auth-action="passkey-login" aria-describedby="passkey-login-help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="9" r="4.500"/><path d="M8 13.500V21M8 17.500h3M12.500 9H21v3.500M17 9v2.500"/></svg><span data-i18n="passkey_sign_in">Sign in with a passkey</span></button>
+          <p class="auth-note" id="passkey-login-help" data-i18n="passkey_login_title">Fingerprint, face recognition or a security key</p>
+        </div>
+        <!-- Not a part of the passkeys: it also works in a browser that has none. -->
+        <button type="button" class="auth-link auth-pair" data-auth-action="pair" data-i18n="pair_open" data-testid="pair-open">Sign in with another device</button>
+      </form>
+      <form id="twofactor-login-form" style="display:none" novalidate>
+        <div class="form-group"><label for="l-2fa-code" data-i18n="twofactor_code_label">Two-factor code</label><input type="text" id="l-2fa-code" inputmode="numeric" autocomplete="one-time-code" placeholder="123456 or a backup code" data-i18n-placeholder="twofactor_code_placeholder" data-auth-enter="complete-2fa" aria-describedby="auth-msg"></div>
+        <button type="button" class="btn btn-primary" data-auth-action="complete-2fa" data-i18n="auth_verify">Verify</button>
+        <button type="button" class="btn btn-secondary" data-auth-action="cancel-2fa" data-i18n="back">Back</button>
+      </form>
+    </div>
+    <form id="forgot-form" class="auth-recovery" style="display:none" novalidate>
       <p class="auth-help" data-i18n="auth_forgot_help">Enter the recovery email you added in Settings › Security and we will send you a link to set a new password.</p>
       <div class="form-group"><label for="f-email" data-i18n="markup_e_posta_0ff610b">Email</label><input type="email" id="f-email" autocomplete="email" data-auth-enter="forgot-send" aria-describedby="auth-msg"></div>
-      <button class="btn btn-primary" data-auth-action="forgot-send" data-i18n="auth_forgot_send">Send reset link</button>
-      <button class="btn btn-secondary" data-auth-action="recovery-back" style="margin-top:8px" data-i18n="back">Back</button>
+      <button type="button" class="btn btn-primary" data-auth-action="forgot-send" data-i18n="auth_forgot_send">Send reset link</button>
+      <p class="auth-help" data-i18n="auth_forgot_no_mail">No verified address on your account? Sign in with a passkey or use a device that is still signed in, add and verify an address under Settings › Security, then reset your password.</p>
+      <button type="button" class="btn btn-secondary" data-auth-action="recovery-back" data-i18n="back">Back</button>
+    </form>
+    <div id="verify-form" class="auth-recovery" style="display:none">
+      <h2 class="auth-title" id="verify-title" tabindex="-1" data-i18n="auth_check_mail_title">Check your email</h2>
+      <p class="auth-help" id="verify-text"></p>
+      <button type="button" class="btn btn-primary" data-auth-action="verify-resend" data-i18n="sec_recovery_resend">Resend the link</button>
+      <button type="button" class="btn btn-secondary" data-auth-action="recovery-back" data-i18n="back">Back</button>
     </div>
-    <div id="reset-form" class="auth-recovery" style="display:none">
-      <div class="form-group"><label for="rp-password"><span data-i18n="auth_new_password">New password</span> <span class="form-hint" id="rp-password-hint" data-i18n="password_hint">min. 8 characters</span></label><input type="password" id="rp-password" autocomplete="new-password" data-auth-enter="reset-save" aria-describedby="rp-password-hint auth-msg"></div>
-      <button class="btn btn-primary" data-auth-action="reset-save" data-i18n="auth_reset_save">Save new password</button>
-      <button class="btn btn-secondary" data-auth-action="recovery-back" style="margin-top:8px" data-i18n="back">Back</button>
+    <div id="pair-form" class="auth-recovery" style="display:none">
+      <h2 class="auth-title" id="pair-title" tabindex="-1" data-i18n="pair_title">Sign in with another device</h2>
+      <p class="auth-help" data-i18n="pair_help">On a device where you are signed in, scan this with the camera, or type the code under Settings › Security. Then allow it there.</p>
+      <div class="pair-squares" id="pair-squares"></div>
+      <p class="pair-code" id="pair-code" data-testid="pair-code"></p>
+      <p class="auth-note" id="pair-left" role="timer" data-testid="pair-left"></p>
+      <p class="auth-note" id="pair-state" role="status" data-testid="pair-state"></p>
+      <button type="button" class="btn btn-primary" id="pair-again" data-auth-action="pair-again" data-i18n="pair_again" hidden>New code</button>
+      <button type="button" class="btn btn-secondary" data-auth-action="recovery-back" data-i18n="back">Back</button>
     </div>
-    <div id="register-form" style="display:none">
-      <div class="form-group"><label for="r-displayname" data-i18n="display_name">Display Name</label><input type="text" id="r-displayname" placeholder="John Doe" autocomplete="nickname"></div>
-      <div class="form-group"><label for="r-username"><span data-i18n="username">Username</span> <span class="form-hint" id="r-username-hint" data-i18n="username_hint">letters, numbers, underscore only</span></label><input type="text" id="r-username" placeholder="johndoe" autocomplete="username" aria-describedby="r-username-hint auth-msg"></div>
-      <div class="form-group"><label for="r-password"><span data-i18n="password">Password</span> <span class="form-hint" id="r-password-hint" data-i18n="password_hint">min. 8 characters</span></label><input type="password" id="r-password" placeholder="At least 8 characters" data-i18n-placeholder="password_placeholder_min" autocomplete="new-password" data-auth-enter="register" aria-describedby="r-password-hint auth-msg"></div>
-      <!-- CAPTCHA widget — JS tarafından doldurulur, CAPTCHA_ENABLED=false ise gizli kalır -->
-      <div id="captcha-widget-wrap" style="display:none;margin:10px 0;">
-        <div id="captcha-widget"></div>
-        <p style="font-size:11px;color:var(--text-muted);margin-top:6px;">🤖 <span data-i18n="captcha_prove_human">Verify that you are not a bot</span></p>
+    <form id="reset-form" class="auth-recovery" style="display:none" novalidate>
+      <div class="form-group"><label for="rp-password"><span data-i18n="auth_new_password">New password</span> <span class="form-hint" id="rp-password-hint" data-i18n="password_hint">min. 8 characters</span></label><div class="auth-secret"><input type="password" id="rp-password" autocomplete="new-password" data-auth-enter="reset-save" aria-describedby="rp-password-hint rp-password-strength rp-password-caps auth-msg"><button type="button" class="auth-reveal" data-auth-action="reveal" aria-controls="rp-password" aria-pressed="false" data-i18n-aria-label="auth_show_password" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/><path class="auth-eye-off" d="M4 4l16 16"/></svg></button></div>
+        <div class="auth-below"><p class="auth-strength" id="rp-password-strength" data-strength-for="rp-password" role="status"><span class="auth-strength-bar" aria-hidden="true"><i></i></span><span class="auth-strength-text" data-i18n="auth_strength_tip">Length helps most: a few unrelated words make a good password.</span></p>
+        <p class="auth-caps" id="rp-password-caps" role="status" hidden data-i18n="auth_caps_lock">Caps Lock is on</p></div></div>
+      <button type="button" class="btn btn-primary" data-auth-action="reset-save" data-i18n="auth_reset_save">Save new password</button>
+      <button type="button" class="btn btn-secondary" data-auth-action="recovery-back" data-i18n="back">Back</button>
+    </form>
+    <form id="register-form" role="tabpanel" aria-labelledby="auth-tab-register" style="display:none" novalidate>
+      <div class="form-group"><label for="r-displayname" data-i18n="display_name">Display Name</label><input type="text" id="r-displayname" placeholder="John Doe" autocomplete="nickname" data-auth-enter="register" maxlength="64"></div>
+      <div class="form-group"><label for="r-username"><span data-i18n="username">Username</span> <span class="form-hint" id="r-username-hint" data-i18n="username_hint">letters, numbers, underscore only</span></label><input type="text" id="r-username" name="username" placeholder="johndoe" autocomplete="username" autocapitalize="none" spellcheck="false" data-auth-enter="register" aria-describedby="r-username-hint auth-msg"></div>
+      <div class="form-group"><label for="r-email"><span data-i18n="markup_e_posta_0ff610b">Email</span> <span class="form-hint" id="r-email-hint" data-i18n="auth_email_optional">optional; to get back in if you forget the password</span></label><input type="email" id="r-email" name="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" data-auth-enter="register" aria-describedby="r-email-hint auth-msg"></div>
+      <div class="form-group"><label for="r-password"><span data-i18n="password">Password</span> <span class="form-hint" id="r-password-hint" data-i18n="password_hint">min. 8 characters</span></label><div class="auth-secret"><input type="password" id="r-password" name="password" placeholder="At least 8 characters" data-i18n-placeholder="password_placeholder_min" autocomplete="new-password" data-auth-enter="register" aria-describedby="r-password-hint r-password-strength r-password-caps auth-msg"><button type="button" class="auth-reveal" data-auth-action="reveal" aria-controls="r-password" aria-pressed="false" data-i18n-aria-label="auth_show_password" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/><path class="auth-eye-off" d="M4 4l16 16"/></svg></button></div>
+        <div class="auth-below"><p class="auth-strength" id="r-password-strength" data-strength-for="r-password" data-strength-name="r-username" role="status"><span class="auth-strength-bar" aria-hidden="true"><i></i></span><span class="auth-strength-text" data-i18n="auth_strength_tip">Length helps most: a few unrelated words make a good password.</span></p>
+        <p class="auth-caps" id="r-password-caps" role="status" hidden data-i18n="auth_caps_lock">Caps Lock is on</p></div></div>
+      <div class="form-group"><label for="r-birthdate"><span data-i18n="auth_birth_date">Date of birth</span> <span class="form-hint" id="r-birthdate-hint" data-i18n="auth_birth_date_hint">not kept; it only decides whether you get the protections for people under 18</span></label><input type="date" id="r-birthdate" name="bday" autocomplete="bday" required data-auth-enter="register" aria-describedby="r-birthdate-hint auth-msg"></div>
+      <p class="auth-terms" id="auth-terms" hidden></p>
+      <button type="button" class="btn btn-primary" data-auth-action="register" aria-describedby="auth-msg" data-i18n="create_account">Create Account</button>
+      <!-- Creates the account with what is written above, then saves a passkey for it: the server gives none to somebody unknown. -->
+      <div class="auth-passkey">
+        <div class="auth-divider"><span data-i18n="auth_divider_or">or</span></div>
+        <button type="button" class="btn btn-secondary passkey-btn" data-auth-action="passkey-register" aria-describedby="passkey-register-help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="9" r="4.500"/><path d="M8 13.500V21M8 17.500h3M12.500 9H21v3.500M17 9v2.500"/></svg><span data-i18n="passkey_register">Create an account and add a passkey</span></button>
+        <p class="auth-note" id="passkey-register-help" data-i18n="passkey_register_title">Next time you sign in with a fingerprint, face recognition or a security key; the password stays as the second way</p>
       </div>
-      <button class="btn btn-primary" data-auth-action="register" aria-describedby="auth-msg" data-i18n="create_account">Create Account</button>
-      <!-- Sprint 60: Passkey ile kayıt butonu -->
-      <div class="auth-divider"><span data-i18n="auth_divider_or">or</span></div>
-      <button class="btn btn-secondary passkey-btn" data-auth-action="passkey-register" data-i18n-title="passkey_register_title" title="Create an account without a password — use a fingerprint, face recognition or a security key">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" style="margin-right:6px;vertical-align:-2px"><path d="M8 1a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 1a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/><path d="M6 8a2 2 0 1 1 4 0v.5a.5.5 0 0 1-1 0V8a1 1 0 0 0-2 0v4a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1V9.5a.5.5 0 0 1 1 0V12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8z"/></svg>
-        <span data-i18n="passkey_register">Sign up with a passkey</span>
-      </button>
-    </div>
+    </form>
+  </main>
+  <div class="auth-prefs">
+    <label class="auth-pref"><span data-i18n="auth_language">Language</span><select id="auth-language"><option value="tr">Türkçe</option><option value="en">English</option><option value="es">Español</option><option value="ru">Русский</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="zh">简体中文</option><option value="pt">Português</option><option value="de">Deutsch</option><option value="fr">Français</option></select></label>
+    <label class="auth-pref"><span data-i18n="auth_theme">Theme</span><select id="auth-theme"><option value="system" data-i18n="theme_system">Same as system</option><option value="dark" data-i18n="theme_dark">Dark</option><option value="light" data-i18n="theme_light">Light</option><option value="amoled" data-i18n="theme_amoled">AMOLED</option><option value="aurora" data-i18n="theme_aurora">Aurora</option><option value="midnight" data-i18n="theme_midnight">Midnight</option></select></label>
   </div>
+  <!-- What is chosen is shown at once: without this both lists stay empty until the app has loaded (auth-screen.ts), and for good when it cannot.
+       Read the same way as in i18n/index.ts and theme-store.ts. -->
+  <script>
+  (function () {
+    function choose(id, wanted) {
+      var select = document.getElementById(id);
+      for (var i = 0; i < wanted.length; i += 1) {
+        for (var j = 0; j < select.options.length; j += 1) {
+          if (select.options[j].value === wanted[i]) { select.selectedIndex = j; return; }
+        }
+      }
+    }
+    var saved = function (key) { try { return localStorage.getItem(key); } catch (e) { return null; } };
+    choose('auth-language', [saved('bridge_locale'), (navigator.language || 'en').split('-')[0], 'tr']);
+    choose('auth-theme', [saved('bridge:theme:v1'), saved('bridge_theme'), 'system']);
+  })();
+  </script>
 </div>
 
 <!-- MAIN APP -->
@@ -210,6 +266,8 @@
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 9.5 5 5 5-5"/></svg>
     </button>
     <div class="channel-list" id="channel-list"></div>
+    <!-- Bridge Spaces (D10-16): the bar of the space that is on; empty when none is. -->
+    <div id="space-bar"></div>
     <!--
       KULLANICI DOCK'U (Faz K1).
       Onceden kimlik IKI ayri butondu (.user-avatar-wrap + .user-info); ikisi de
@@ -285,6 +343,14 @@
   <!-- MAIN CONTENT -->
   <div class="main-content">
     <div class="channel-header" id="channel-header">
+      <!-- D29-09-05: back and forward through the places opened in this visit (core/navigation-history.ts), the same as
+           Alt+← / Alt+→ and a mouse's side buttons. Disabled while there is nowhere to go. -->
+      <button type="button" class="h-btn h-nav-btn tooltip" id="btn-nav-back" data-tip-i18n="nav_back" data-tip="Geri" data-i18n-aria-label="nav_back" aria-label="Geri" data-bridge-action="navigateBack" disabled aria-disabled="true">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg>
+      </button>
+      <button type="button" class="h-btn h-nav-btn tooltip" id="btn-nav-forward" data-tip-i18n="nav_forward" data-tip="İleri" data-i18n-aria-label="nav_forward" aria-label="İleri" data-bridge-action="navigateForward" disabled aria-disabled="true">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+      </button>
       <span class="ch-h-icon" id="ch-h-icon" data-channel-type="text" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <g data-icon-kind="text"><path d="M9 3 7 21M17 3l-2 18M4 9h16M3 15h16"/></g>
@@ -311,11 +377,15 @@
         <button type="button" class="h-btn tooltip" data-tip-i18n="tip_friends" data-tip="Arkadaşlar" data-i18n-aria-label="tip_friends" data-bridge-action="showFriendsPanel" aria-label="Arkadaşlar">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="3.2"/><path d="M4 19.5a6 6 0 0 1 9.6-4.8"/><path d="M18 20.5s-3.6-2.1-3.6-4.6a1.8 1.8 0 0 1 3.6-.6 1.8 1.8 0 0 1 3.6.6c0 2.5-3.6 4.6-3.6 4.6z"/></svg>
         </button>
+        <span class="h-sep" aria-hidden="true"></span>
         <button type="button" class="h-btn tooltip" id="btn-members" data-tip-i18n="tip_members" data-tip="Üyeler" data-bridge-action="toggleMemberList" data-i18n-aria-label="shell_toggle_members" aria-label="Üye listesini göster veya gizle" aria-pressed="false" aria-expanded="true">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.3"/><path d="M15.5 14.5a4.5 4.5 0 0 1 5 4.5"/></svg>
         </button>
         <button type="button" class="h-btn tooltip" data-tip-i18n="tip_pins" data-tip="Sabitlenmiş Mesajlar" id="btn-pins" data-bridge-action="openPinnedMessages" data-i18n-aria-label="shell_show_pins" aria-label="Sabitlenmiş mesajları göster">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14 4 6 6-3 1-4 4-1 4-2-2-3 3-1-1 3-3-2-2 4-1 4-4z"/></svg>
+        </button>
+        <button type="button" class="h-btn tooltip" data-tip-i18n="pg_title" data-tip="Notlar ve görevler" id="btn-pages" data-bridge-action="openChannelPages" data-i18n-aria-label="pg_show" aria-label="Bu kanalın notlarını, wikisini ve görevlerini aç">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h5"/></svg>
         </button>
         <button type="button" class="h-btn tooltip" id="btn-channel-search" data-tip-i18n="tip_channel_search" data-tip="Bu kanalda ara" data-bridge-action="openChannelSearch" data-i18n-aria-label="tip_channel_search" aria-label="Bu kanalda ara">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/><path d="M9.2 7.6 8.4 13.4M12.6 7.6l-.8 5.8M7.4 9.4h5.8M7 11.6h5.8" stroke-width="1.3"/></svg>
@@ -413,7 +483,7 @@
 <!-- MOBILE BOTTOM NAV -->
 <nav class="mobile-nav" id="mobile-nav" role="navigation" aria-label="Ana navigasyon">
 
-  <button class="mobile-nav-btn active" id="mnav-servers" data-bridge-action="mobileNav" data-bridge-arg="servers" data-i18n-aria-label="servers" aria-label="Sunucular" type="button">
+  <button class="mobile-nav-btn" id="mnav-servers" data-bridge-action="mobileNav" data-bridge-arg="servers" data-i18n-aria-label="servers" aria-label="Sunucular" type="button">
     <span class="mnav-icon" aria-hidden="true">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
@@ -440,7 +510,7 @@
     <span class="mnav-pip" aria-hidden="true"></span>
   </button>
 
-  <button class="mobile-nav-btn" id="mnav-chat" data-bridge-action="mobileNav" data-bridge-arg="chat" data-i18n-aria-label="chat" aria-label="Sohbet" type="button">
+  <button class="mobile-nav-btn active" id="mnav-chat" aria-current="page" data-bridge-action="mobileNav" data-bridge-arg="chat" data-i18n-aria-label="chat" aria-label="Sohbet" type="button">
     <span class="mnav-icon" aria-hidden="true">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>

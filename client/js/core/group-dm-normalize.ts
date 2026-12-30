@@ -18,6 +18,7 @@ export interface GdmGroup {
   members?: GdmMember[];
   lastMessage?: { content?: string };
   unreadCount?: number;
+  encrypted?: boolean;
 }
 
 export interface GdmMessage {
@@ -101,6 +102,7 @@ export function normalizeGdmGroup(value: unknown, color: ColorNormalizer): GdmGr
     members,
     lastMessage,
     unreadCount: typeof raw.unreadCount === 'number' ? normalizedCount(raw.unreadCount) : undefined,
+    ...(raw.encrypted === true && { encrypted: true }),
   };
 }
 

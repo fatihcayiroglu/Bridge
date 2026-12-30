@@ -327,6 +327,14 @@ describe('patching preserves the temporal invariant across the whole event', () 
     expect(mockServerEvents.update).not.toHaveBeenCalled();
   });
 
+  it('an empty endsAt removes the end; anything else that is no time is refused', async () => {
+    mockServerEvents.update.mockResolvedValue({ id: 'evt-1', server_id: 'srv-1', channel_id: null });
+    const res = await patch({ endsAt: '' }).send;
+    expect(res.status).toBe(200);
+    expect(mockServerEvents.update.mock.calls[0]?.[2]).toMatchObject({ endsAt: null });
+    expect((await patch({ endsAt: 'tomorrow' }).send).status).toBe(400);
+  });
+
   it('moving endsAt before the existing startsAt is refused', async () => {
     mockServerEvents.findOne.mockResolvedValue(makeEvent({
       starts_at: soon(7_200_000), ends_at: soon(10_800_000),

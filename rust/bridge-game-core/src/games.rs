@@ -43,6 +43,13 @@ pub struct Info {
     pub control: Control,
 }
 
+impl Info {
+    /// Not where what one player does not know of another decides it (`secret` in TypeScript).
+    pub fn watchable(&self) -> bool {
+        self.id != "hide-and-seek"
+    }
+}
+
 const fn info(
     id: &'static str,
     title: &'static str,
@@ -151,6 +158,25 @@ impl View {
             "last-one-standing" => View::LastOne(Deserialize::deserialize(view)?),
             _ => return Err(D::Error::custom("unknown game")),
         })
+    }
+
+    /// The same, looked at from where `player` is: for somebody who watches them.
+    pub fn seen_by(&self, player: &str) -> View {
+        let mut view = self.clone();
+        let viewer = match &mut view {
+            View::Golf(v) => &mut v.viewer,
+            View::Pool(v) => &mut v.viewer,
+            View::Tower(v) => &mut v.viewer,
+            View::Kart(v) => &mut v.viewer,
+            View::Parkour(v) => &mut v.viewer,
+            View::Football(v) => &mut v.viewer,
+            View::HideSeek(v) => &mut v.viewer,
+            View::Dodgeball(v) => &mut v.viewer,
+            View::Escape(v) => &mut v.viewer,
+            View::LastOne(v) => &mut v.viewer,
+        };
+        player.clone_into(viewer);
+        view
     }
 
     pub fn scene(&self) -> Scene {

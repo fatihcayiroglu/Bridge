@@ -22,6 +22,7 @@
 // Boot sırası önemlidir (Faz 1): state-svelte → socket-svelte → auth-compat.
 // AppState registry kayıtlarını yapmadan SocketManager bağlanırsa durum
 // güncellemeleri sessizce kaybolur.
+import './core/composition-guard.ts'; // before every other listener for keys
 import { BridgeState }               from './core/state-svelte.ts';
 // ─── YAN ETKİ IMPORT'U — SİLMEYİN, `{ socket }` ile DEĞİŞTİRMEYİN ──────────
 // KAPATILAN GERÇEK KUSUR (P0): burada yalnızca `import { socket } from
@@ -40,10 +41,14 @@ import { BridgeState }               from './core/state-svelte.ts';
 //
 // Yan etki import'u elision'a UĞRAMAZ; modül her zaman derlemeye girer.
 import './core/socket-svelte.ts';
+import './core/account-notice.ts';
 import './core/api-error-toast-svelte.ts'; // Faz 8: bildirim (toast) sunucusu — 199 çağrı yerinin alıcısı
 // App-level back/forward is registered before canonical channel/DM/GDM owners
 // mount, so their first successful destination can establish the baseline.
 import './core/navigation-history.ts';
+import './core/ui/reach-bar.ts'; // D10-34-16: one-handed use of a phone
+import './core/studio/studio-svelte.ts'; // D10-18: Bridge Studio, loaded when first opened
+import './core/calendar/calendar-svelte.ts'; // D10-11-05: a person's own calendar, loaded when first opened
 // Faz 8.1: bu iki bileşen gerçek implementasyona sahipti ama hiç import edilmediği
 // için kullanıcıya ulaşmıyordu (kod var, özellik yok).
 import './core/command-palette-svelte.ts';   // Ctrl/Cmd+K komut paleti
@@ -61,6 +66,11 @@ import './core/dead-control-guard.ts';
 // import edilmiyordu; kullanıcı bağlantı kaybında HİÇBİR gösterge görmüyordu.
 // Shim `_instance` koruması ile tek örnek garantisi verir.
 import './core/offline-banner-svelte.ts';
+// The age policy: an account made before it is asked for a date of birth (server/lib/ageAssurance.ts).
+import './core/age-prompt-svelte.ts';
+// Sounds of messages, mentions, calls and the connection, each also shown and said (core/cues).
+import { startCues } from './core/cues/cue-wiring.ts';
+startCues();
 // Faz 8.3: kanal sahne yönlendiricisi — seçili kanalın türüne göre hangi ana
 // içeriğin görüneceğine karar verir (mesaj/socket işini duplicate etmez).
 import './core/channel-stage-svelte.ts';
@@ -125,6 +135,7 @@ import { loadTheme }                 from './core/theme-svelte.ts';
 // docs/PHANTOM_COMPONENT_FINAL_AUDIT.md icinde ABSENT olarak kayitlidir.
 import { getAPI }                    from './core/globals.ts';
 import './core/auth-compat.ts';
+import './core/auth-screen.ts';
 // PASSKEY / WEBAUTHN — kabuktaki iki dugmenin GERCEK sahibi.
 // Olculdu: `index.html` "Passkey ile giris yap" / "Passkey ile kayit ol"
 // dugmelerini gosteriyordu ve `BridgeWebAuthn` global'ini cagiriyordu; o
@@ -153,6 +164,7 @@ import { initI18nDom } from './core/i18n-dom.ts';
 import { initDesktopUpdater } from './core/desktop-updater.ts'; // Desktop: Discord benzeri otomatik güncelleme UI
 import { initDesktopDeepLinks } from './core/desktop-deeplink.ts'; // Desktop: bridge:// bağlantılarını kanonik gezinmeye yönlendirir
 import { initNativePush } from './core/native-push.ts'; // P4: yerel cihaz jetonu uygulamanın kimlikli istemcisiyle kaydedilir
+import { applySpaceView } from './core/spaces/space-view.ts'; // D10-16: what the space left on hides, before the first paint
 import { initNativeDeepLinks } from './core/native-deeplink.ts'; // P4: bridge://… ve bildirim dokunuşu → izin denetimli gezinme
 import { bindWebPushToSession } from './core/notifications/web-push-client.ts'; // P4: çıkışta bu tarayıcının Web Push aboneliği biter
 // Sprint 82: Yeni özellik modülleri
@@ -216,6 +228,9 @@ import './core/global-search-svelte.ts';
 import './core/thread-svelte.ts';                                             // P1: production thread panel
 import './core/pinned-messages-svelte.ts';
 import './core/polls-svelte.ts';                                            // v1.125: safe reachable channel polls                                  // Faz 1: kanal sabitlenmiş mesajları
+import './core/channel-pages-svelte.ts';
+import './core/workspace/notes-svelte.ts';
+import './core/continuity/handoff-listen.ts';
 // FAZ K/4 — COMPOSER EMOJI SECICI BAGLANDI.
 // Composer'da emoji eklemenin HICBIR yolu yoktu: kabukta yalnizca dosya
 // ekle, textarea ve gonder vardi. Tepki seti (MessageRenderer) mesaja
@@ -299,7 +314,7 @@ document.addEventListener('bridge:auth-success', () => {
     .catch(() => {});
   // Kısa gecikme: app shell render ve oturum depolaması tamamlansın.
   setTimeout(() => {
-    void BridgeRegistry.call('checkEmptyServerStart');
+    void BridgeRegistry.call('checkEmptyServerStart', true);
   }, 800);
 });
 
@@ -319,6 +334,16 @@ export const bootReady: Promise<void> = errorBoundary.wrap(async () => {
   // önce uygulanır ki kullanıcı yanlış dilde bir kare görmesin.
   initI18nDom();
   BridgeState.initState();
+  // D10-16 / D10-23: spaces and digital wellbeing load after the first paint (the initial download budget); what a
+  // space hides and how much motion it allows are put on the page now, from what the space last set.
+  applySpaceView();
+  queueMicrotask(() => {
+    void import('./core/labs/labs-client.ts').then((m) => m.initLabs()).catch((err) => log.warn('Labs could not start', err));
+    void import('./core/spaces/space-runtime.ts').then((m) => m.initSpaces()).catch((err) => log.warn('Spaces could not start', err));
+    void import('./core/wellbeing/wellbeing-runtime.ts').then((m) => m.initWellbeing()).catch((err) => log.warn('Wellbeing could not start', err));
+    // D10-39-06/08: staff announcements and news of incidents at the top of the app.
+    void import('./core/status/system-notices.ts').then((m) => m.startSystemNotices()).catch((err) => log.warn('Notices could not start', err));
+  });
   // P7: finish any local-first erasure of a deleted account that a crash or
   // reload interrupted, and drop records a late write landed after it.
   void sweepErasedLocalAccounts();

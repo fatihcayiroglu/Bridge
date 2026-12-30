@@ -9,11 +9,13 @@ use reqwest::{Method, StatusCode, header};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use crate::kept::Cookies;
+use crate::session::Sessions;
 use crate::{
-    ApiError, AutomodRule, BanEntry, Channel, DataAccessRequest, DataAccessRequests,
-    DiscoverServer, MemberRole, Message, MessagePage, ModerationActionResult, ModerationAuditLog,
-    ModerationReportResolution, ModerationReports, PortabilityExport, Result, Role, RolePreview,
-    Server, Session, USER_AGENT, User,
+    ApiError, AutomodRule, BanEntry, Channel, ChannelList, DataAccessRequest, DataAccessRequests,
+    DiscoverServer, LogReport, MemberRole, Message, MessagePage, ModerationActionResult,
+    ModerationAuditLog, ModerationReportResolution, ModerationReports, PortabilityExport, Result,
+    Role, RolePreview, Server, Session, USER_AGENT, User,
 };
 
 /// Server step-up header (`server/lib/stepUp.ts::STEP_UP_HEADER`).
@@ -65,6 +67,8 @@ pub struct Api {
     /// Step-up grants by bearer token → scope. Never persisted; a new sign-in gets a new
     /// bearer token and therefore a fresh, isolated grant map.
     step_up: Arc<Mutex<HashMap<String, HashMap<String, StepUpGrant>>>>,
+    sessions: Arc<Sessions>,
+    cookies: Arc<Cookies>,
 }
 
 #[derive(Debug, Clone)]
@@ -94,7 +98,7 @@ fn two_factor_error(status: u16, body: &str) -> ApiError {
     let challenge_dead = status == 401 && msg.to_ascii_lowercase().contains("challenge");
     if challenge_dead {
         ApiError::TwoFactorChallengeExpired
-    } else if matches!(status, 400 | 401 | 429) {
+    } else if matches!(status, 400 | 401) {
         ApiError::TwoFactorCodeRejected(if msg.is_empty() {
             format!("http {status}")
         } else {
@@ -131,13 +135,16 @@ impl Api {
             header::CONNECTION,
             header::HeaderValue::from_static("keep-alive"),
         );
+        let cookies = Arc::<Cookies>::default();
         let http = reqwest::Client::builder()
             .user_agent(USER_AGENT)
             .default_headers(h)
             .gzip(true) // also sends Accept-Encoding
-            .cookie_store(true)
+            .cookie_provider(cookies.clone())
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(30))
+            // Node closes a connection that is idle for five seconds.
+            .pool_idle_timeout(Duration::from_secs(4))
             .build()
             .map_err(|e| ApiError::Transport(e.to_string()))?;
         Ok(Self {
@@ -145,10 +152,20 @@ impl Api {
             base: base.trim_end_matches('/').to_string(),
             csrf_tokens: Arc::new(Mutex::new(HashMap::new())),
             step_up: Arc::new(Mutex::new(HashMap::new())),
+            sessions: Arc::default(),
+            cookies,
         })
     }
 
-    fn now_ms() -> u64 {
+    pub(crate) fn sessions(&self) -> &Sessions {
+        &self.sessions
+    }
+
+    pub(crate) fn cookies(&self) -> &Cookies {
+        &self.cookies
+    }
+
+    pub(crate) fn now_ms() -> u64 {
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_millis() as u64)
@@ -169,7 +186,7 @@ impl Api {
     }
 
     /// A still-valid grant for `(bearer, scope)`, if one was obtained during this session.
-    fn step_up_token(&self, bearer: &str, scope: &str) -> Option<String> {
+    pub(crate) fn step_up_token(&self, bearer: &str, scope: &str) -> Option<String> {
         let now = Self::now_ms();
         let map = self.step_up.lock().ok()?;
         let grant = map.get(bearer)?.get(scope)?;
@@ -221,7 +238,70 @@ impl Api {
         &self.base
     }
 
+    /// How long the server takes to answer over the connection that everything else uses.
+    pub async fn round_trip(&self) -> Result<std::time::Duration> {
+        let url = format!("{}/api/health/live", self.base);
+        let start = std::time::Instant::now();
+        let sent = self.http.get(url).send().await;
+        let answer = sent.map_err(|e| ApiError::Transport(e.to_string()))?;
+        if !answer.status().is_success() {
+            let (status, body) = (answer.status().as_u16(), String::new());
+            return Err(ApiError::Http { status, body });
+        }
+        Ok(start.elapsed())
+    }
+
+    /// Sends a request. One that only reads is sent once more when the connection broke before any
+    /// answer: the server may close an idle one at the very moment it is used again.
+    pub(crate) async fn deliver(
+        req: reqwest::RequestBuilder,
+    ) -> reqwest::Result<reqwest::Response> {
+        let (http, req) = req.build_split();
+        let req = req?;
+        let again = (*req.method() == Method::GET)
+            .then(|| req.try_clone())
+            .flatten();
+        match (http.execute(req).await, again) {
+            (Err(e), Some(again)) if e.is_request() && !e.is_timeout() && !e.is_connect() => {
+                http.execute(again).await
+            }
+            (sent, _) => sent,
+        }
+    }
+
+    /// As the session `token` signed in with; a refused token is replaced once.
     pub(crate) async fn send<T: DeserializeOwned>(
+        &self,
+        method: Method,
+        path: &str,
+        token: Option<&str>,
+        csrf: Option<&str>,
+        step_up: Option<&str>,
+        body: Option<Value>,
+    ) -> Result<(StatusCode, T)> {
+        let Some(session) = token else {
+            return self.send_as(method, path, None, csrf, step_up, body).await;
+        };
+        let mut bearer = self.in_use(session);
+        let first = self
+            .send_as(
+                method.clone(),
+                path,
+                Some(&bearer),
+                csrf,
+                step_up,
+                body.clone(),
+            )
+            .await;
+        if !matches!(first, Err(ApiError::Http { status: 401, .. })) {
+            return first;
+        }
+        bearer = self.renew(session, &bearer).await?;
+        self.send_as(method, path, Some(&bearer), csrf, step_up, body)
+            .await
+    }
+
+    pub(crate) async fn send_as<T: DeserializeOwned>(
         &self,
         method: Method,
         path: &str,
@@ -243,8 +323,7 @@ impl Api {
         if let Some(b) = body {
             req = req.json(&b); // sets Content-Type
         }
-        let res = req
-            .send()
+        let res = Self::deliver(req)
             .await
             .map_err(|e| ApiError::Transport(e.to_string()))?;
         let status = res.status();
@@ -294,17 +373,22 @@ impl Api {
         scope: &str,
         max_bytes: usize,
     ) -> Result<Vec<u8>> {
-        let mut req = self
-            .http
-            .request(Method::GET, format!("{}/api/v1{}", self.base, path));
-        req = req.bearer_auth(token);
-        if let Some(grant) = self.step_up_token(token, scope) {
-            req = req.header(STEP_UP_HEADER, grant);
+        let ask = async |bearer: &str| {
+            let mut req = self
+                .http
+                .request(Method::GET, format!("{}/api/v1{}", self.base, path))
+                .bearer_auth(bearer);
+            if let Some(grant) = self.step_up_token(token, scope) {
+                req = req.header(STEP_UP_HEADER, grant);
+            }
+            let sent = Self::deliver(req).await;
+            sent.map_err(|e| ApiError::Transport(e.to_string()))
+        };
+        let bearer = self.in_use(token);
+        let mut res = ask(&bearer).await?;
+        if res.status() == StatusCode::UNAUTHORIZED {
+            res = ask(&self.renew(token, &bearer).await?).await?;
         }
-        let res = req
-            .send()
-            .await
-            .map_err(|e| ApiError::Transport(e.to_string()))?;
         let status = res.status();
         if !status.is_success() {
             let bytes = res
@@ -349,7 +433,7 @@ impl Api {
     }
 
     /// Like `mutate`, attaching the held step-up grant for `scope` when present.
-    async fn mutate_scoped<T: DeserializeOwned>(
+    pub(crate) async fn mutate_scoped<T: DeserializeOwned>(
         &self,
         method: Method,
         path: &str,
@@ -384,13 +468,14 @@ impl Api {
         unreachable!("attempt 0 always returns or falls through to attempt 1")
     }
 
-    fn session_from(v: Value) -> Result<Session> {
+    pub(crate) fn session_from(&self, v: Value) -> Result<Session> {
         let token = v
             .get("token")
             .and_then(Value::as_str)
             .ok_or_else(|| ApiError::Decode("no token".into()))?;
         let user: User = serde_json::from_value(v.get("user").cloned().unwrap_or(Value::Null))
             .map_err(|e| ApiError::Decode(format!("user: {e}")))?;
+        self.begin(token);
         Ok(Session {
             token: token.to_string(),
             user,
@@ -418,7 +503,7 @@ impl Api {
                 .to_string();
             return Ok(LoginOutcome::TwoFactorRequired { temp_token });
         }
-        let session = Self::session_from(v.clone())?;
+        let session = self.session_from(v.clone())?;
         // Sign-in grants are scoped to this bearer token only.
         self.store_sign_in_grants(&session.token, &v);
         Ok(LoginOutcome::Authenticated(session))
@@ -451,7 +536,7 @@ impl Api {
             }
             Err(e) => return Err(e),
         };
-        let session = Self::session_from(v.clone())?;
+        let session = self.session_from(v.clone())?;
         self.store_sign_in_grants(&session.token, &v);
         Ok(session)
     }
@@ -471,12 +556,14 @@ impl Api {
                 None,
                 None,
                 Some(
+                    // A fixture account is an adult one; the server's age policy asks every
+                    // registration for a date of birth (server/lib/ageAssurance.ts).
                     json!({ "username": username, "password": password, "displayName": display_name,
-                              "email": format!("{username}@gpui-client.test") }),
+                              "email": format!("{username}@gpui-client.test"), "birthDate": "1990-01-01" }),
                 ),
             )
             .await?;
-        let session = Self::session_from(v.clone())?;
+        let session = self.session_from(v.clone())?;
         self.store_sign_in_grants(&session.token, &v);
         Ok(session)
     }
@@ -485,7 +572,7 @@ impl Api {
     pub async fn refresh(&self) -> Result<String> {
         // Bridge sets its httpOnly refresh cookie with Path=/api/refresh.
         let (_, v): (StatusCode, Value) = self
-            .send(
+            .send_as(
                 Method::POST,
                 "/api/refresh",
                 None,
@@ -549,6 +636,14 @@ impl Api {
             serde_json::from_value(list).map_err(|e| ApiError::Decode(format!("channels: {e}")))?;
         channels.sort_by(|a, b| a.position.total_cmp(&b.position));
         Ok(channels)
+    }
+
+    /// With the categories they are listed under.
+    pub async fn channel_list(&self, token: &str, server_id: &str) -> Result<ChannelList> {
+        let path = format!("/servers/{}/categories", url_encode(server_id));
+        let categories = self.get(&path, token);
+        let (channels, categories) = tokio::try_join!(self.channels(token, server_id), categories)?;
+        Ok(ChannelList::new(channels, categories))
     }
 
     /// Newest page when `cursor` is None. Pass `MessagePage::older_cursor()` to go further back.
@@ -723,6 +818,19 @@ impl Api {
         self.get(&path, token).await
     }
 
+    /// `GET /servers/:serverId/audit-log/verify` — whether the log is still what was written.
+    pub async fn moderation_audit_log_verify(
+        &self,
+        token: &str,
+        server_id: &str,
+    ) -> Result<LogReport> {
+        let path = format!(
+            "/servers/{}/audit-log/verify",
+            crate::rest::url_encode(server_id),
+        );
+        self.get(&path, token).await
+    }
+
     /// `POST /servers/:serverId/members/:userId/timeout` — apply or remove timeout.
     pub async fn moderation_timeout(
         &self,
@@ -765,6 +873,45 @@ impl Api {
             serde_json::json!({ "reason": reason }),
         )
         .await
+    }
+
+    /// `POST /servers/:serverId/voice/:channelId/members/:userId/mute` — mute someone for everyone in a
+    /// call, or lift it. The server checks MUTE_MEMBERS in that channel and the rank.
+    pub async fn moderation_voice_mute(
+        &self,
+        token: &str,
+        server_id: &str,
+        channel_id: &str,
+        user_id: &str,
+        muted: bool,
+    ) -> Result<ModerationActionResult> {
+        let path = format!(
+            "/servers/{}/voice/{}/members/{}/mute",
+            crate::rest::url_encode(server_id),
+            crate::rest::url_encode(channel_id),
+            crate::rest::url_encode(user_id),
+        );
+        let body = serde_json::json!({ "muted": muted });
+        self.mutate(Method::POST, &path, token, body).await
+    }
+
+    /// `POST /servers/:serverId/voice/:channelId/members/:userId/remove` — end someone's place in a
+    /// call. They may join again. The server checks MOVE_MEMBERS in that channel and the rank.
+    pub async fn moderation_voice_remove(
+        &self,
+        token: &str,
+        server_id: &str,
+        channel_id: &str,
+        user_id: &str,
+    ) -> Result<ModerationActionResult> {
+        let path = format!(
+            "/servers/{}/voice/{}/members/{}/remove",
+            crate::rest::url_encode(server_id),
+            crate::rest::url_encode(channel_id),
+            crate::rest::url_encode(user_id),
+        );
+        self.mutate(Method::POST, &path, token, serde_json::json!({}))
+            .await
     }
 
     /// `GET /servers/:serverId/bans` — ban list.
@@ -1068,14 +1215,26 @@ impl Api {
                 "password must be 1..=128 bytes".into(),
             ));
         }
+        let body = json!({ "password": password, "scope": scope });
+        self.step_up(token, "/step-up/password", body, scope).await
+    }
+
+    /// The same for an account with two-factor sign-in, whose password alone proves too little: a
+    /// code of the authenticator app, or a backup code, which is used up.
+    pub async fn step_up_code(&self, token: &str, code: &str, scope: &str) -> Result<StepUpGrant> {
+        let body = json!({ "code": code.trim(), "scope": scope });
+        self.step_up(token, "/2fa/step-up", body, scope).await
+    }
+
+    async fn step_up(
+        &self,
+        token: &str,
+        path: &str,
+        body: Value,
+        scope: &str,
+    ) -> Result<StepUpGrant> {
         let v: Value = self
-            .mutate_scoped(
-                Method::POST,
-                "/step-up/password",
-                token,
-                json!({ "password": password, "scope": scope }),
-                None,
-            )
+            .mutate_scoped(Method::POST, path, token, body, None)
             .await?;
         let grant = v
             .get("stepUp")

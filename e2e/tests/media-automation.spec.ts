@@ -356,9 +356,8 @@ test.describe('SES — PTT / hassasiyet / cihaz', () => {
   /** Ayarlar acilir ve CIHAZLAR sekmesine gecilir — varsayilan sekme degil. */
   async function openDevicesTab(page: Page): Promise<void> {
     await page.locator('#btn-settings').first().click({ timeout: 15_000 });
-    const tab = page.locator('[data-tab="devices"], [role="tab"], .settings-nav button')
-      .filter({ hasText: /Cihaz|Device|Ses|Voice/i }).first();
-    if (await tab.count()) await tab.click({ timeout: 10_000 });
+    // By its id: a name like "Ses" is also a part of other words on the page behind the settings.
+    await page.locator('#tab-devices').click({ timeout: 10_000 });
   }
 
   /** Ayarlar → Cihazlar üzerinden GERÇEK ürün yolundan PTT yapılandır. */

@@ -165,10 +165,10 @@ describe('tasarım sistemi — canlı yüzeyler tema-güvenli olmalı', () => {
   //
   // Kalanlar dürüstçe kayıt altındadır ve YALNIZCA küçülebilir.
   const CSS_RATCHET: Record<string, number> = {
-    'css/modules/stage-onboarding.css':   28,
+    'css/modules/stage-onboarding.css':   19,
     'css/modules/profile-settings.css':   17,
     'css/modules/community-features.css': 11,
-    'css/modules/threads-badges.css':     10,
+    'css/modules/threads-badges.css':      5,
     'css/modules/dm-music.css':            7,
     'css/modules/reactions-micro.css':     5,
     'css/modules/bridge-features.css':     4,
@@ -179,6 +179,9 @@ describe('tasarım sistemi — canlı yüzeyler tema-güvenli olmalı', () => {
     // high-contrast: erişilebilirlik override'ı. Mutlak kontrast değerleri
     // KASITLIDIR — tema token'ına bağlanırsa yüksek kontrast garantisi kaybolur.
     'css/modules/high-contrast.css':       3,
+    // colour-vision (D29-02-06): the palettes ARE the absolute colours (Okabe–Ito), with their light-theme shades and the
+    // swatches that show each one whichever is worn; tests/colour-vision.test.ts holds their contrast.
+    'css/modules/colour-vision.css':      47,
     'css/modules/transitions-fx.css':      3,
     'css/modules/schedule-gifs.css':       2,
     'css/modules/semantic-search.css':     2,

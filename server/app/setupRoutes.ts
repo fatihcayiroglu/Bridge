@@ -3,6 +3,10 @@ import { errorHandler, notFoundHandler } from '../middleware/errorHandler';
 
 import { router as authRouter }             from '../routes/auth';
 import serversRouter                        from '../routes/servers';
+import { labsRouter }                       from '../routes/labs';
+import { statusRouter }                     from '../routes/status';
+import workspaceRouter                      from '../routes/workspace';
+import notesRouter                          from '../routes/notes';
 import messagesRouter, { messageItemRouter } from '../routes/messages';
 import uploadRouter                         from '../routes/upload';
 import { router as rolesRouter }            from '../routes/roles';
@@ -32,6 +36,15 @@ import bridgeRouter                         from '../routes/bridge';
 import botMarketplaceRouter                 from '../routes/bot-marketplace'; // Sprint 83
 import webhooksRouter                       from '../routes/webhooks';
 import pollsRouter                          from '../routes/polls';
+import channelPagesRouter                   from '../routes/channelPages';
+import channelFormsRouter                   from '../routes/channelForms';
+import worldRoomsRouter                     from '../routes/worldRooms';
+import accountMediaRouter                   from '../routes/mediaLibrary';
+import myCalendarRouter                     from '../routes/myCalendar';
+import channelPlaylistsRouter               from '../routes/channelPlaylists';
+import gamesRouter                          from '../routes/games';
+import serverGamesRouter                    from '../routes/serverGames';
+import serverTournamentsRouter              from '../routes/serverTournaments';
 import soundboardRouter                     from '../routes/soundboard';
 import discoverRouter, { adminDiscoverRouter } from '../routes/discover';
 import badgesRouter                         from '../routes/badges';
@@ -42,6 +55,8 @@ import { router as e2eRouter }              from '../lib/e2e';
 import federationRouter                     from '../routes/federation/index';
 import twoFactorRouter                      from '../routes/twoFactor';
 import stepUpRouter                         from '../routes/stepUp';
+import accountsRouter from '../routes/accounts';
+import pairingRouter from '../routes/pairing';
 import webauthnRouter                       from '../routes/webauthn';
 import emailRouter                          from '../routes/email';
 import adminRouter                          from '../routes/admin';
@@ -50,9 +65,16 @@ import invitePreviewRouter                  from '../routes/invitePreview';
 import mobilePushRouter                     from '../routes/mobilePush';
 import webpushRouter                        from '../routes/webpush';
 import accountRouter                        from '../routes/account';
+import guardianRouter                       from '../routes/guardian';
+import feedbackRouter                       from '../routes/feedback';
+import automationRouter                     from '../routes/automation';
+import dashboardsRouter                     from '../routes/dashboards';
+import { securityTxt }                      from '../lib/securityTxt';
 import { adminPersonalDataRequestsRouter }  from '../routes/personalDataRequests';
 import interactionsRouter                   from '../routes/interactions';
 import channelPermsRouter                   from '../routes/channelPerms';
+import e2eeRouter                           from '../routes/e2ee';
+import { appealsRouter, serverAppealsRouter } from '../routes/appeals';
 import groupDmRouter                        from '../routes/groupDm';
 import automodRouter                        from '../routes/automod';
 import userConnectionsRouter                from '../routes/userConnections';
@@ -69,6 +91,7 @@ import onboardingRouter                     from '../routes/onboarding';
 import reactionRolesRouter                  from '../routes/reactionRoles';
 import semanticRouter                       from '../routes/semantic';
 import serverProfileRouter                  from '../routes/serverProfile';
+import marketplaceRouter                    from '../routes/marketplace';
 import serverTemplatesRouter                from '../routes/serverTemplates';
 import clientErrorRouter                    from '../routes/client-error';
 import podcastRouter                        from '../routes/podcast';
@@ -80,7 +103,10 @@ import pkg                                 from '../../package.json';
 
 export function setupRoutes(app: Application): void {
   // Sprint D: /api/v1 canonical, /api versionless deprecated
-  const deprecationMiddleware = (_req: Request, res: Response, next: NextFunction): void => {
+  const deprecationMiddleware = (req: Request, res: Response, next: NextFunction): void => {
+    // The versionless mount of the auth router sits at `/api` itself, so it also sees every `/api/v1/...` request on
+    // its way to the canonical router: those are not deprecated (tests/api-versioning-contract.test.ts).
+    if (/^\/v1(\/|$)/.test(req.path)) { next(); return; }
     res.setHeader('Deprecation', 'true');
     res.setHeader('Link', '</api/v1>; rel="successor-version"');
     next();
@@ -95,6 +121,10 @@ export function setupRoutes(app: Application): void {
 
   mountApi('', authRouter);
   mountApi('/servers', serversRouter);
+  mountApi('/labs', labsRouter); // D10-24 Bridge Labs
+  mountApi('/status', statusRouter); // D10-39-01/07/08/09 public status and incidents
+  mountApi('/servers', workspaceRouter); // D10-11 Workspace across a community
+  mountApi('/notes', notesRouter); // D10-12 a person's own notes
   mountApi('/channels', messagesRouter);
   mountApi('/messages', messageItemRouter);
   mountApi('/upload', uploadRouter);
@@ -161,6 +191,15 @@ export function setupRoutes(app: Application): void {
   mountApi('/bots/marketplace', botMarketplaceRouter); // Sprint 83: marketplace catalog
   mountApi('/push', pushRouter);
   mountApi('/channels', pollsRouter);
+  mountApi('/channels', channelPagesRouter);
+  mountApi('/channels', channelFormsRouter); // D10-20-06 forms of a channel
+  mountApi('/channels', worldRoomsRouter); // D10-09-03 the room of a voice channel's world
+  mountApi('/channels', channelPlaylistsRouter); // D10-21-04 playlists shared to a channel
+  mountApi('/account/media', accountMediaRouter); // D10-21-05/06/08 a person's own media library
+  mountApi('/account/calendar', myCalendarRouter); // D10-11-05 a person's own calendar across their communities
+  mountApi('/servers', serverGamesRouter);
+  mountApi('/servers', serverTournamentsRouter);
+  mountApi('/games', gamesRouter);
   mountApi('/polls', pollsRouter);
   mountApi('/servers/:sid/soundboard', soundboardRouter);
   mountApi('/discover', discoverRouter);
@@ -174,6 +213,8 @@ export function setupRoutes(app: Application): void {
   mountApi('/2fa', twoFactorRouter);
   mountApi('/step-up', stepUpRouter);       // P7 B2: password step-up proof
   mountApi('/webauthn', webauthnRouter);
+  mountApi('/pair', pairingRouter);
+  mountApi('/refresh', accountsRouter);     // below the path of the refresh cookies, or the browser does not send them
   mountApi('/email', emailRouter);
   mountApi('/admin/data-requests', adminPersonalDataRequestsRouter); // P10: personal-data access requests
   mountApi('/admin', adminRouter);
@@ -183,6 +224,8 @@ export function setupRoutes(app: Application): void {
   mountApi('/webpush', webpushRouter);
   // Kisisel veri disa aktarma + hesap silme (FAZ 5/6).
   mountApi('/account', accountRouter);
+  mountApi('/guardian', guardianRouter);
+  mountApi('/feedback', feedbackRouter);
   mountApi('/interactions', interactionsRouter);
   mountApi('/servers/:sid/channels/:cid/permissions', channelPermsRouter);
   mountApi('/webhooks', botsRouter);
@@ -192,10 +235,15 @@ export function setupRoutes(app: Application): void {
   // OpenAPI aynı yolu ilan eder ve tests/webhooks.test.ts da onu kullanır.
   mountApi('/channels/:channelId/webhooks', webhooksRouter);
   mountApi('/gdm', groupDmRouter);
+  mountApi('/e2ee', e2eeRouter);
+  mountApi('/appeals', appealsRouter);
+  mountApi('/servers/:serverId/appeals', serverAppealsRouter);
   mountApi('/servers/:sid/automod', automodRouter);
   mountApi('', userConnectionsRouter);
   mountApi('/servers', outgoingWebhooksRouter);
   mountApi('/servers', onboardingRouter);
+  mountApi('/servers', automationRouter);    // D10-15: workflows of a community
+  mountApi('/servers', dashboardsRouter);    // D10-20-07: dashboards of a community
   mountApi('/servers', boostsRouter);        // Sprint 93: Boost ekonomisi + vanity URL
   mountApi('/oauth',   spotifyOAuthRouter);   // Sprint 93: Spotify OAuth
   mountApi('/channels', announcementRouter);    // Sprint 94: Announcement crosspost/follow
@@ -214,6 +262,7 @@ export function setupRoutes(app: Application): void {
   mountApi('/servers', serverProfileRouter);
   app.use('/s', serverProfileRouter);
   mountApi('/server-templates', serverTemplatesRouter);
+  mountApi('/marketplace', marketplaceRouter);
   mountApi('/client-error', clientErrorRouter);
   mountApi('/podcast', podcastRouter);
   mountApi('/link-preview', linkPreviewRouter);
@@ -233,6 +282,11 @@ export function setupRoutes(app: Application): void {
       federationRouter(req, res, next);
     }
   );
+
+  // RFC 9116: how to report a security hole (lib/securityTxt.ts; directive 44).
+  app.get('/.well-known/security.txt', (_req: Request, res: Response) => {
+    res.type('text/plain; charset=utf-8').set('Cache-Control', 'public, max-age=86400').send(securityTxt());
+  });
 
   app.get('/.well-known/nodeinfo', async (_req: Request, res: Response) => {
     const instanceUrl =

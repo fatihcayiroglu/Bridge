@@ -199,16 +199,24 @@ function preserveEvidence(stage, archiveRoot) {
   if (fs.existsSync(archive)) throw new Error(`archive already exists: ${archive}`);
   const list = `${archive}.files`;
   fs.writeFileSync(list, files.map((f) => `${f}\0`).join(''));
+  // Unpacked again and compared byte for byte. GNU tar could do that itself (--compare); the tar of macOS cannot, and it
+  // takes a list that ends in NUL literally without being told.
+  const back = `${archive}.check`;
+  const gnu = execFileSync('tar', ['--version']).toString().includes('GNU tar');
   try {
-    execFileSync('tar', ['-C', stage, '--null', '--verbatim-files-from', '-T', list, '-czf', archive]);
-    // --compare reads the archive back against the originals.
-    execFileSync('tar', ['-C', stage, '--compare', '-zf', archive]);
+    execFileSync('tar', ['-C', stage, '--null', ...(gnu ? ['--verbatim-files-from'] : []), '-T', list, '-czf', archive]);
     const listed = execFileSync('tar', ['-tzf', archive], { maxBuffer: 1 << 28 }).toString().split('\n').filter(Boolean);
     if (listed.length !== files.length) throw new Error(`archive holds ${listed.length} of ${files.length} files`);
+    fs.mkdirSync(back);
+    execFileSync('tar', ['-C', back, '-xzf', archive]);
+    for (const file of files) {
+      if (sha256File(path.join(back, file)) !== sha256File(path.join(stage, file))) throw new Error(`archive differs in ${file}`);
+    }
   } catch (error) {
     fs.rmSync(archive, { force: true });
     throw error;
   } finally {
+    fs.rmSync(back, { recursive: true, force: true });
     fs.rmSync(list, { force: true });
   }
   fs.writeFileSync(`${archive}.sha256`, `${sha256File(archive)} *${path.basename(archive)}\n`);

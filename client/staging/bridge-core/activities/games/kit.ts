@@ -3,6 +3,8 @@
  * Deterministic math, seeded randomness and collision helpers used by every
  * server-authoritative mini-game. Nothing here trusts client input.
  */
+import { cos, sin } from './trig.ts';
+
 export interface Vec2 { x: number; z: number }
 
 export const ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
@@ -17,7 +19,7 @@ export function dist(a: Vec2, b: Vec2): number { return Math.hypot(a.x - b.x, a.
 export function norm(a: Vec2): Vec2 { const l = len(a); return l > 1e-9 ? { x: a.x / l, z: a.z / l } : { x: 0, z: 0 }; }
 export function clamp(v: number, lo: number, hi: number): number { return v < lo ? lo : v > hi ? hi : v; }
 export function clampLen(a: Vec2, max: number): Vec2 { const l = len(a); return l > max ? scale(a, max / l) : a; }
-export function fromAngle(angle: number): Vec2 { return { x: Math.cos(angle), z: Math.sin(angle) }; }
+export function fromAngle(angle: number): Vec2 { return { x: cos(angle), z: sin(angle) }; }
 export function round4(v: number): number { return Math.round(v * 10_000) / 10_000; }
 export function r2(a: Vec2): Vec2 { return { x: round4(a.x), z: round4(a.z) }; }
 
@@ -34,6 +36,8 @@ export function at<T>(list: Readonly<Record<string | number, T>>, key: string | 
 export class Rng {
   private s: number;
   constructor(seed: number) { this.s = (seed >>> 0) || 0x9e3779b9; }
+  /** Where the sequence stands: a second engine started from it draws the same numbers (ADR-0019). */
+  state(): number { return this.s; }
   next(): number {
     this.s = (this.s + 0x6d2b79f5) >>> 0;
     let t = this.s;

@@ -6,6 +6,13 @@ let stillCurrent = true;
 let apiMock = vi.fn();
 const toastMock = vi.fn();
 
+// Whatever cannot be taken back is asked about first; `answer` is what the person says.
+let answer = true;
+const asked: string[] = [];
+vi.mock('../js/core/product-dialog.ts', () => ({
+  confirmProductAction: async (options: { message: string }) => { asked.push(options.message); return answer; },
+}));
+
 vi.mock('../js/core/server-settings/stores/serverSettingsStore', async () => {
   const actual = await vi.importActual<any>('../js/core/server-settings/stores/serverSettingsStore');
   return {
@@ -71,6 +78,17 @@ describe('EmojiTab behavior', () => {
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.emoji-del-btn')!);
     expect(apiMock.mock.calls.filter(c => (c[1] as RequestInit | undefined)?.method === 'DELETE')).toHaveLength(0);
     expect(toastMock).toHaveBeenCalledWith(expect.stringMatching(/Sunucu değişti/i), 'error');
+  });
+
+  it('does not delete an emoji when the person says no', async () => {
+    answer = false; asked.length = 0;
+    try {
+      render(EmojiTab);
+      await waitFor(() => expect(document.querySelector('.emoji-del-btn')).toBeTruthy());
+      await fireEvent.click(document.querySelector<HTMLButtonElement>('.emoji-del-btn')!);
+      await waitFor(() => expect(asked).toHaveLength(1));
+      expect(apiMock.mock.calls.filter(c => (c[1] as RequestInit | undefined)?.method === 'DELETE')).toHaveLength(0);
+    } finally { answer = true; }
   });
 
   it('surfaces safe upload/delete errors without reflecting raw server text', async () => {
@@ -173,6 +191,17 @@ describe('MediaTab behavior', () => {
       setError: vi.fn(), setBannerUrl: vi.fn(), setIconUrl: vi.fn(), ...overrides,
     } as any;
   }
+
+  it('keeps the banner when the person says no', async () => {
+    answer = false; asked.length = 0;
+    try {
+      render(MediaTab, { props: { store: store({ bannerUrl: '/b.png' }) as any } });
+      const remove = await waitFor(() => { const one = [...document.querySelectorAll('button')].find((b) => /Kaldır/.test(b.textContent ?? '')); expect(one).toBeTruthy(); return one!; });
+      await fireEvent.click(remove);
+      await waitFor(() => expect(asked).toHaveLength(1));
+      expect(apiMock.mock.calls.filter(c => (c[1] as RequestInit | undefined)?.method === 'DELETE')).toHaveLength(0);
+    } finally { answer = true; }
+  });
 
   it('renders fallback icon and refuses mutation after server switch', async () => {
     const s = store(); render(MediaTab, { props: { store: s } });

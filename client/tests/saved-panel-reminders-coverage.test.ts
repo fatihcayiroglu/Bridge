@@ -112,12 +112,12 @@ describe('SavedPanel reminder normalisation and labels', () => {
     const fallback = t('ui_hatirlat', 'Hatirlat');
     // Reddedilen dort deger de "hatirlatici yok" durumuna duser: temizle dugmesi de cikmaz.
     expect(labels.slice(0, 4)).toEqual([fallback, fallback, fallback, fallback]);
-    expect(labels[4]).toBe(`⏰ ${new Date(scheduledAt).toLocaleString()}`);
+    expect(labels[4]).toBe(`⏰ ${new Date(scheduledAt).toLocaleString(localeTag())}`);
     expect(labels[5]).toBe(t('saved_reminded_at', 'Hatirlatildi · {date}', {
       date: new Date(remindedAt).toLocaleString(localeTag()),
     }));
     // remindedAt reddedilince satir "hatirlatildi" degil, hala "planlandi" gorunur.
-    expect(labels[6]).toBe(`⏰ ${new Date(scheduledAt).toLocaleString()}`);
+    expect(labels[6]).toBe(`⏰ ${new Date(scheduledAt).toLocaleString(localeTag())}`);
     expect(clearButtons()).toHaveLength(3);
     // Etiket erisilebilirlik icin title olarak da yansitilir.
     expect(remindButtons()[4]!.title).toBe(labels[4]);
@@ -264,7 +264,7 @@ describe('SavedPanel setting a reminder', () => {
     await answerPrompt('2h');
 
     const { body } = reminderCall(api);
-    expect(remindButtons()[0]!.textContent).toBe(`⏰ ${new Date(body.remindAt as number).toLocaleString()}`);
+    expect(remindButtons()[0]!.textContent).toBe(`⏰ ${new Date(body.remindAt as number).toLocaleString(localeTag())}`);
     expect(clearButtons()).toHaveLength(1);
     expect(toast).toHaveBeenCalledWith(t('ui_hatirlatici_kuruldu', 'Hatirlatici kuruldu.'), 'success');
   });
@@ -330,7 +330,7 @@ describe('SavedPanel clearing a reminder', () => {
 
       expect(toast).toHaveBeenCalledWith(t('ui_hatirlatici_kaldirilamadi', 'Hatirlatici kaldirilamadi.'), 'error');
       expect(toast).toHaveBeenCalledTimes(1);
-      expect(remindButtons()[0]!.textContent).toBe(`⏰ ${new Date(remindAt).toLocaleString()}`);
+      expect(remindButtons()[0]!.textContent).toBe(`⏰ ${new Date(remindAt).toLocaleString(localeTag())}`);
       expect(clearButtons()).toHaveLength(1);
       reset();
     }

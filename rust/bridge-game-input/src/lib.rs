@@ -16,9 +16,12 @@
 //! loses the foreground, when the controller falls silent, and on drop. A failed release is an
 //! error, stays recorded, and is retried by [`GameHost::tick`].
 //!
-//! No drivers, no elevation, no anti-cheat evasion. Wayland and macOS have no backend:
-//! [`open_backend`] fails there, so control is unavailable rather than unchecked.
+//! No drivers, no elevation, no anti-cheat evasion. In a Wayland session only games that run through
+//! XWayland can be controlled. Where there is no backend [`open_backend`] fails, so control is
+//! unavailable rather than unchecked.
 
+#[cfg(target_os = "macos")]
+pub mod macos;
 pub mod stop;
 #[cfg(windows)]
 pub mod windows;
@@ -540,7 +543,9 @@ impl<B: Backend> GameHost<B> {
 pub type NativeBackend = windows::Windows;
 #[cfg(target_os = "linux")]
 pub type NativeBackend = x11::X11;
-#[cfg(not(any(windows, target_os = "linux")))]
+#[cfg(target_os = "macos")]
+pub type NativeBackend = macos::Macos;
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 pub type NativeBackend = Unsupported;
 
 /// The backend of this machine, or why there is none.
@@ -555,12 +560,26 @@ pub fn open_backend() -> Result<NativeBackend, String> {
     x11::X11::open()
 }
 
+/// The backend of this machine, or why there is none.
+#[cfg(target_os = "macos")]
+pub fn open_backend() -> Result<NativeBackend, String> {
+    macos::Macos::open()
+}
+
+/// A Wayland session: only games that run through XWayland can be chosen.
+pub fn xwayland_only() -> bool {
+    #[cfg(target_os = "linux")]
+    return x11::wayland_session();
+    #[cfg(not(target_os = "linux"))]
+    false
+}
+
 /// No backend exists here, so no value of this type does either.
-#[cfg(not(any(windows, target_os = "linux")))]
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 #[derive(Debug)]
 pub enum Unsupported {}
 
-#[cfg(not(any(windows, target_os = "linux")))]
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 impl Backend for Unsupported {
     fn foreground(&mut self) -> Result<Option<GameTarget>, String> {
         match *self {}
@@ -580,7 +599,7 @@ impl Backend for Unsupported {
 }
 
 /// The backend of this machine, or why there is none.
-#[cfg(not(any(windows, target_os = "linux")))]
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 pub fn open_backend() -> Result<NativeBackend, String> {
     Err("Controller Pass has no input backend on this system".into())
 }

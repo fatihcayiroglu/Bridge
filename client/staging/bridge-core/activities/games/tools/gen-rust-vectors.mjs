@@ -9,6 +9,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Rng, resolveCircleBox, collideCircles, segmentHitsBox } from '../kit.ts';
+import { atan2, cos, sin } from '../trig.ts';
 import { landBlock, towerGame, towerScene, craneX } from '../tower.ts';
 import { trackDistance, kartGame, kartScene, TRACK } from '../kart.ts';
 import { lastOneGame, lastOneScene } from '../lastone.ts';
@@ -551,8 +552,8 @@ for (let i = 0; i < 2000; i++) hypotPairs.push([hy.range(-40, 40), hy.range(-40,
 for (let i = 0; i < 200; i++) hypotPairs.push([hy.range(-1, 1) * 1e-6, hy.range(-1, 1)]);
 write('hypot.json', hypotPairs.map(([a, b]) => [bits(a), bits(b), bits(Math.hypot(a, b))]));
 
-// 14. Math.sin / Math.cos / Math.atan2 bits. V8 uses fdlibm; the platform libm differs in
-// the last bit for a few percent of inputs, which chaotic games (pool) amplify. Seeded angles
+// 14. Bits of ../trig.ts, which every client and the server compute alike, on ARM too (V8 itself does not);
+// the platform libm differs in the last bit for a few percent of inputs, which chaotic games (pool) amplify. Seeded angles
 // across the game range and a wider one, near multiples of pi/2 (reduction edge cases), and
 // atan2 pairs at several scales plus every signed-zero / infinity combination.
 const trigRng = new Rng(0x7419);
@@ -568,8 +569,8 @@ for (let i = 0; i < 1500; i++) {
   trigPairs.push([trigRng.range(-1, 1) * scale, trigRng.range(-1, 1) * [1, 40, 1e-3, 1e20, 1e-20][(i * 3) % 5]]);
 }
 write('trig.json', {
-  sincos: angles.map(a => [bits(a), bits(Math.sin(a)), bits(Math.cos(a))]),
-  atan2: trigPairs.map(([y, x]) => [bits(y), bits(x), bits(Math.atan2(y, x))]),
+  sincos: angles.map(a => [bits(a), bits(sin(a)), bits(cos(a))]),
+  atan2: trigPairs.map(([y, x]) => [bits(y), bits(x), bits(atan2(y, x))]),
 });
 // What the server sends for each game, and what the web client draws from it.
 {

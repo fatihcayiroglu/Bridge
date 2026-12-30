@@ -93,3 +93,8 @@ export function localeTag(): string {
   // `t()` ile aynı neden: okuma değeri kullanılarak yapılır, derleme onu silemez.
   return _tick < 0 ? 'und' : rawLocaleTag(locale.current);
 }
+
+/** 12.5 → "%12,5", "12.5%", "12,5 %": where the sign stands is a matter of the language. */
+export function percent(value: number): string {
+  return new Intl.NumberFormat(localeTag(), { style: 'percent', maximumFractionDigits: 1 }).format(value / 100);
+}

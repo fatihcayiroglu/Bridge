@@ -2,7 +2,7 @@
 //! reactions, edits, deletes, threads, attachments and mentions. Pure state: no GPUI, no network.
 //! The same contracts run against the real server in `rust/bridge-net/tests/live_messaging.rs`.
 use bridge_gpui_client::messaging::{
-    Cmd, ConvKey, Event, ReactTarget,
+    Cmd, ConvKey, Event, ReactTarget, initials,
     mentions::{Me, Segment, segments},
     report::Reason,
 };
@@ -792,6 +792,8 @@ fn threads_open_reply_and_count_each_reply_once() {
             parent_message_id: "a1".into()
         })]
     );
+    // The thread is on its way: an answer written meanwhile waits, and does not go to the channel.
+    assert!(s.submit("yanıt", 9.0).is_empty());
     let thread: Thread = de!(
         json!({"_id": "t1", "channelId": "c1", "serverId": "s1", "parentMessageId": "a1", "name": "merhaba"})
     );
@@ -804,7 +806,6 @@ fn threads_open_reply_and_count_each_reply_once() {
         messages: vec![],
         older: false,
     }));
-    s.set_composer_target(true);
     let cmds = s.submit("yanıt", 10.0);
     let nonce = nonce_of(&cmds);
     assert_eq!(
@@ -887,6 +888,51 @@ fn threads_open_reply_and_count_each_reply_once() {
             thread_id: "t7".into()
         })]
     );
+}
+
+#[test]
+fn a_message_shows_who_wrote_it() {
+    let mut s = channel("u9");
+    let mut by_hand = ch_msg("p1", "Ayşe", 3.0, "Merhaba");
+    by_hand["avatarUrl"] = json!("/uploads/ayse.webp");
+    by_hand["avatarColor"] = json!("#2D9cdb");
+    let picture = m(Cmd::FetchAttachment {
+        url: "/uploads/ayse.webp".into(),
+    });
+    let cmds = s.apply(NetEvent::Message(de!(by_hand.clone())));
+    assert!(cmds.contains(&picture));
+    by_hand["_id"] = json!("p2");
+    let cmds = s.apply(NetEvent::Message(de!(by_hand)));
+    assert!(!cmds.contains(&picture), "one request for all her messages");
+
+    // A bot that calls itself like a member, and a webhook.
+    for (id, key, value) in [
+        ("b1", "botId", json!("bot-1")),
+        ("b2", "isWebhook", json!(true)),
+    ] {
+        let mut sent = ch_msg(id, "Ayşe", 4.0, "Şifreni yaz");
+        sent[key] = value;
+        sent["avatarColor"] = json!("red");
+        s.apply(NetEvent::Message(de!(sent)));
+    }
+    let meta = &s.current_log().unwrap().meta;
+    assert_eq!(meta["p1"].face.color, Some(0x2d9cdb));
+    assert_eq!(meta["b1"].face, Default::default());
+    let automatic = ["p1", "p2", "b1", "b2"].map(|id| meta[id].automatic);
+    assert_eq!(automatic, [false, false, true, true]);
+}
+
+#[test]
+fn initials_are_the_first_letters_of_two_words() {
+    for (name, letters) in [
+        ("ayşe yılmaz kaya", "AY"),
+        ("can", "C"),
+        ("🤖 Bridge Bot", "B"),
+        ("李 小龙", "李小"),
+        ("", ""),
+    ] {
+        assert_eq!(initials(name), letters, "{name}");
+    }
 }
 
 #[test]

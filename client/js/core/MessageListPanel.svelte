@@ -510,7 +510,7 @@
       <div class="msg-state msg-state-empty">
         {#if aloneInServer}
           <div><strong>{t('mlp_start_here', 'Sohbet burada başlıyor')}</strong><span>{t('mlp_alone_hint', 'Bu sunucuda şimdilik yalnızsın. Arkadaşlarını davet et ya da ilk mesajı sen gönder.')}</span></div>
-          <button type="button" class="msg-state-cta" onclick={() => BridgeRegistry.call('openInvitePanel')}>{t('inv_title', 'Arkadaşlarını davet et')}</button>
+          <button type="button" class="ui-btn ui-btn--primary msg-state-cta" onclick={() => BridgeRegistry.call('openInvitePanel')}>{t('inv_title', 'Arkadaşlarını davet et')}</button>
         {:else}
           <div><strong>{t('mlp_start_here', 'Sohbet burada başlıyor')}</strong><span>{t('mlp_be_first', 'Bu kanaldaki ilk mesajı sen gönder.')}</span></div>
         {/if}
@@ -535,21 +535,16 @@
     color: var(--text-3); text-align: center;
   }
   .msg-state > div { display: grid; gap: 4px; }
-  .msg-state strong { color: var(--text-1); font-size: 14px; font-weight: 650; }
-  .msg-state span { font-size: 12px; line-height: 1.45; }
+  .msg-state strong { color: var(--text-1); font-size: var(--text-base); font-weight: 650; }
+  .msg-state span { font-size: var(--text-sm); line-height: 1.45; }
   .msg-state-error { color: var(--danger); }
   .msg-state-error button {
     flex: none; min-height: 32px; padding: 5px 10px; border: 1px solid currentColor;
     border-radius: var(--r-md, 6px); background: transparent; color: inherit; cursor: pointer;
-    font: inherit; font-size: 12px;
+    font: inherit; font-size: var(--text-sm);
   }
   .msg-state-empty { flex-direction: column; }
-  .msg-state .msg-state-cta {
-    border: 0; background: var(--brand); color: var(--text-on-solid);
-    min-height: 36px; padding: 8px 16px; font-size: 13px; font-weight: 650;
-  }
-  .msg-state .msg-state-cta:hover { background: var(--brand-hover, var(--brand)); }
-  .msg-state .msg-state-cta:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  @media (max-height: 500px) { .msg-state { padding-block: 10px; } .msg-state-empty { gap: 10px; } }
   .msg-state-spinner {
     width: 18px; height: 18px; flex: none; border: 2px solid var(--bg-5);
     border-top-color: var(--brand); border-radius: 50%; animation: msg-spin .7s linear infinite;
@@ -562,7 +557,7 @@
   }
   .first-unread-divider {
     display: flex; align-items: center; gap: 10px; margin: 8px 16px 6px;
-    color: var(--brand); font-size: 11px; font-weight: 700; letter-spacing: .01em;
+    color: var(--brand-ink); font-size: var(--text-xs); font-weight: 700; letter-spacing: .01em;
   }
   .first-unread-divider::before, .first-unread-divider::after { content: ''; height: 1px; flex: 1; background: currentColor; opacity: .55; }
   .first-unread-divider span { flex: none; }
@@ -570,8 +565,8 @@
     position: sticky; top: 10px; z-index: 5; float: right;
     min-height: 34px; margin: 0 20px -34px 0; padding: 6px 11px;
     border: 1px solid color-mix(in srgb, var(--brand) 55%, var(--bg-5)); border-radius: 999px;
-    background: var(--bg-2); color: var(--brand); box-shadow: var(--shadow-sm, 0 4px 14px rgba(0,0,0,.22));
-    cursor: pointer; font: inherit; font-size: 12px; font-weight: 650;
+    background: var(--bg-2); color: var(--brand-ink); box-shadow: var(--shadow-sm, 0 4px 14px rgba(0,0,0,.22));
+    cursor: pointer; font: inherit; font-size: var(--text-sm); font-weight: 650;
   }
   .jump-first-unread:disabled { opacity: .7; cursor: progress; }
   .jump-first-unread:hover:not(:disabled) { background: var(--brand-subtle); }
@@ -580,7 +575,7 @@
     display: inline-flex; align-items: center; gap: 7px; min-height: 34px;
     padding: 6px 11px; border: 1px solid var(--bg-5); border-radius: 999px;
     background: var(--bg-2); box-shadow: var(--shadow-sm, 0 4px 14px rgba(0,0,0,.22));
-    margin: 0 20px -34px 0; color: var(--text-2); cursor: pointer; font: inherit; font-size: 12px; font-weight: 600;
+    margin: 0 20px -34px 0; color: var(--text-2); cursor: pointer; font: inherit; font-size: var(--text-sm); font-weight: 600;
   }
   .jump-latest:hover { background: var(--bg-3); color: var(--text-1); }
   .jump-latest svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }

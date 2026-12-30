@@ -9,6 +9,7 @@
 import { at, exactKeys, round4, Rng } from './kit';
 import type { GameModule, GameResult } from './match';
 import { type Prim, type Scene, box, colorFor, cyl } from './scene';
+import { sin } from './trig';
 
 const BLOCK_H = 0.8;
 const BASE_W = 4;
@@ -30,7 +31,7 @@ export function craneX(s: TowerState): number {
   const level = s.stack.length;
   const speed = 1.1 + level * 0.07;
   const amp = 3.5 + Math.min(level * 0.08, 2);
-  return Math.sin(s.time * speed) * amp;
+  return sin(s.time * speed) * amp;
 }
 
 /** Returns 'miss' if the block does not rest on the top, 'collapse' if the stack topples, else 'ok'. */
@@ -124,16 +125,21 @@ export const towerGame: GameModule<TowerState, TowerInput> = {
   },
 };
 
+/** `y` (the centre's height) and `a` (the tilt) come only from the Rust rules with rigid bodies (ADR-0019). */
 export interface TowerView { order: string[]; turn: string; lives: Record<string, number>; placed: Record<string, number>; viewer: string; event: string;
-  crane: number; nextWidth: number; timeLeft: number; stack: { x: number; w: number; owner: string }[]; falling: { x: number; y: number; w: number; owner: string } | null }
+  crane: number; nextWidth: number; timeLeft: number; stack: { x: number; w: number; owner: string; y?: number; a?: number }[];
+  falling: { x: number; y: number; w: number; owner: string; a?: number } | null }
+
+/** A block that leans: the tilt is drawn only when there is one, so upright scenes stay as they were. */
+const leaning = (prim: Prim, a: number | undefined): Prim => (a ? { ...prim, t: a } : prim);
 
 export function towerScene(v: TowerView): Scene {
   const prims: Prim[] = [box(0, -0.25, 0, 16, 0.5, 8, [0.35, 0.4, 0.5])];
-  v.stack.forEach((b, i) => prims.push(box(b.x, i * BLOCK_H + BLOCK_H / 2, 0, b.w, BLOCK_H, 2.4, i === 0 ? [0.4, 0.4, 0.45] : colorFor(v.order.indexOf(b.owner)))));
+  v.stack.forEach((b, i) => prims.push(leaning(box(b.x, b.y ?? i * BLOCK_H + BLOCK_H / 2, 0, b.w, BLOCK_H, 2.4, i === 0 ? [0.4, 0.4, 0.45] : colorFor(v.order.indexOf(b.owner))), b.a)));
   const top = v.stack.length * BLOCK_H;
   const craneY = top + DROP_HEIGHT + 1.2;
   prims.push(box(0, craneY + 0.6, 0, 12, 0.25, 0.4, [0.95, 0.75, 0.1]), cyl(v.crane, craneY, 0, 0.12, 1.2, [0.2, 0.2, 0.2]));
-  if (v.falling) prims.push(box(v.falling.x, v.falling.y + BLOCK_H / 2, 0, v.falling.w, BLOCK_H, 2.4, colorFor(v.order.indexOf(v.falling.owner))));
+  if (v.falling) prims.push(leaning(box(v.falling.x, v.falling.y + BLOCK_H / 2, 0, v.falling.w, BLOCK_H, 2.4, colorFor(v.order.indexOf(v.falling.owner))), v.falling.a));
   else prims.push(box(v.crane, craneY - 1, 0, v.nextWidth, BLOCK_H, 2.4, colorFor(v.order.indexOf(v.turn))));
   const lives = v.order.map(p => `${p}${p === v.viewer ? ' (you)' : ''}: ${'♥'.repeat(Math.max(0, at(v.lives, p)))} ${at(v.placed, p)}`).join(' · ');
   return { prims, focus: { x: 0, y: top * 0.8, z: 0 }, zoom: 16 + top * 0.3,

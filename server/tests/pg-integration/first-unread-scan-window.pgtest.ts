@@ -42,6 +42,7 @@ RUN('gerçek PostgreSQL — ilk okunmamış ayracı taraması sınırlı', () =>
   const q = async (sql: string, params: unknown[] = []) => (await db._pool.query(sql, params)).rows;
 
   beforeAll(async () => {
+    await db._initSchema(); // this suite may be the first on an empty database
     await q('DELETE FROM messages WHERE "channelId" = $1 OR "channelId" LIKE $2', [CHANNEL, 'pgt-fu-bg-%']);
 
     // ── TEMSİLİ PLAN İÇİN ARKA PLAN HACMİ ────────────────────────────────

@@ -100,6 +100,15 @@ describe('group DM voice runtime owner', () => {
     expect(socket.emitted).toContainEqual({ event: 'gdm:call:start', payload: { groupId: 'g-1', type: 'voice' } });
   });
 
+  it('stops ringing for the group whose call is over, and only for that one', async () => {
+    const incoming = { groupId: 'g-1', type: 'voice', callerDisplayName: 'Ayşe' };
+    await socket.trigger('gdm:call:incoming', incoming);
+    await socket.trigger('gdm:call:over', { groupId: 'g-2' });
+    expect(document.getElementById('gdm-incoming-call')).not.toBeNull();
+    await socket.trigger('gdm:call:over', { groupId: 'g-1' });
+    expect(document.getElementById('gdm-incoming-call')).toBeNull();
+  });
+
   it('starts on the canonical socket after browser media is acquired', async () => {
     await mod.startGroupDmVoice('voice', 'g-1');
     expect(getUserMedia).toHaveBeenCalledWith(expect.objectContaining({ audio: expect.anything(), video: false }));

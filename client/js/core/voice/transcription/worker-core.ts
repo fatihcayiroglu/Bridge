@@ -85,6 +85,10 @@ export function createWorkerHandler(rt: WorkerRuntime, post: (reply: WorkerReply
         ...(language ? { language } : {}),
         chunk_length_s: 30,
         stride_length_s: 5,
+        // The model may lose its way and say one thing until it is stopped: nobody speaks faster than this, and
+        // the same four pieces of words do not follow each other twice.
+        max_new_tokens: Math.min(440, Math.ceil(req.pcm.length / 1000) + 16),
+        no_repeat_ngram_size: 4,
       });
       post({ id, ok: true, text: outputText(out) });
     } catch (e) {

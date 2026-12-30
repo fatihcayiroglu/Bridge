@@ -175,6 +175,20 @@ describe('successful creation delegates to the canonical owners', () => {
     expect(selectChannel).toHaveBeenCalledWith({ _id: 'c9', name: 'yeni-kanal' });
   });
 
+  it('creates the channel in the category whose button opened it, and only then', async () => {
+    apiFetch.mockResolvedValue(response(201, { _id: 'c9', name: 'plan' }));
+    render(CreateChannelPanel);
+    const sent = () => JSON.parse(String(apiFetch.mock.calls.at(-1)?.[1]?.body)) as Record<string, unknown>;
+    for (const [opener, categoryId] of [['createChannelInCategory', 'cat-1'], ['openCreateChannel', undefined]] as const) {
+      BridgeRegistry.call(opener, categoryId);
+      flushSync();
+      await type('plan');
+      submitButton().click();
+      await waitFor(() => expect(card()).toBeNull());
+      expect(sent().categoryId).toBe(categoryId);
+    }
+  });
+
   it('creates a voice channel when the voice type is chosen', async () => {
     open();
     const voice = [...document.querySelectorAll<HTMLInputElement>('input[name="cc-type"]')]

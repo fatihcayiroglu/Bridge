@@ -22,17 +22,51 @@
 //! Every call is async on tokio. A GPUI shell runs [`Runtime`] on its own thread and awaits the
 //! returned `JoinHandle`s / channel receivers from GPUI's executor (both are runtime-agnostic).
 
+mod appeals;
+mod assets;
+mod bots;
+mod calls;
+mod e2ee;
+pub mod events;
+pub mod forum;
 pub mod g7;
+pub mod games;
+mod kept;
 pub mod messaging;
 pub mod models;
+mod packages;
+pub mod pages;
+mod pairing;
+pub mod polls;
+mod reaction_roles;
 pub mod realtime;
 pub mod release;
 pub mod rest;
+mod security;
+mod session;
+mod settings;
+pub mod social;
+mod stage;
+pub mod timeline;
+mod voice_messages;
 
+pub use e2ee::{
+    Sealed, SealedAppend, SealedChange, SealedConversation, SealedDevice, SealedInvitation,
+    SealedLine, SealedLog, SealedState, refusal,
+};
+pub use events::{
+    Coming, EVENT_ABOUT_MAX, EVENT_PLACE_MAX, EVENT_TIMES, EVENT_TITLE_MAX, EventDraft,
+    EventPerson, EventScope, Repeat, ServerEvent,
+};
+pub use forum::{
+    ForumPosts, ForumQuery, ForumSort, NewPost, POST_TAG_LEN, POST_TAGS_MAX, POST_TEXT_MAX,
+    POST_TITLE_MAX, PostFlag,
+};
 pub use g7::{
-    ChannelPref, InboxCounts, InboxDestination, InboxItem, InboxResponse, InboxSender,
+    ChannelPref, InboxCounts, InboxDestination, InboxItem, InboxPlace, InboxResponse, InboxSender,
     NotificationPrefs, SearchChannel, SearchMessage, SearchQuery, SearchResults,
 };
+pub use kept::Keeper;
 pub use messaging::{
     BeforeCursor, ChunkResumeState, MessagingEvent, sha256_hex, stream_file_sha256_hex,
 };
@@ -45,6 +79,47 @@ pub use rest::{
     validate_community_attested_pair, validate_community_structure, validate_personal_export,
     validate_portable_identity,
 };
+
+pub use appeals::{
+    APPEAL_ANSWER_MAX, APPEAL_TEXT_MAX, Decision, OpenAppeal, OpenAppeals, OwnAppeal, Verdict,
+};
+pub use assets::{
+    PICTURE_BYTES, PictureOf, SOUND_BYTES, STICKER_BYTES, STICKERS_AT_ONCE, Sound, SoundPage,
+    SoundQuery, SoundView, StickerItem, StickerPack,
+};
+pub use bots::{
+    BOT_NAME_MAX, BotCommand, CommandGate, FEED_EVENTS, Feed, FeedDraft, ListedBot, ServerBot,
+    Webhook,
+};
+pub use calls::{IceConfig, IceServer};
+pub use games::{
+    Achievement, GameRecord, GameResults, Match, PairingState, Standing, TOURNAMENT_NAME_MAX,
+    TOURNAMENT_PLACES, Tournament, TournamentPlayer, TournamentState, Tournaments,
+};
+pub use packages::{
+    InstalledPackage, PACKAGE_REPORT_MAX, Package, PackageConsent, PackageDetail, PackageKind,
+    PackagePage, PackageQuery, Publisher,
+};
+pub use pages::{
+    ChannelNotes, ChannelPage, ChannelTask, MayWrite, PAGE_TEXT_MAX, PAGE_TITLE_MAX, PageHead,
+    PageVersion, TASK_TITLE_MAX, TaskPart, page_now, page_refusal,
+};
+pub use pairing::{
+    Answered, Pairing, PairingDevice, PairingOffer, PairingRefusal, shown_pair_code, tidy_pair_code,
+};
+pub use polls::{
+    NewPoll, POLL_OPTION_MAX, POLL_OPTIONS, POLL_QUESTION_MAX, Poll, PollOption,
+    SCHEDULED_TEXT_MAX, ScheduledMessage,
+};
+pub use reaction_roles::{NewReactionRule, REACTION_MAX, ReactionRule};
+pub use security::{
+    AccountActivity, AccountSession, AccountSessions, ActivityPage, Enrolment, PASSWORD_MAX,
+    PASSWORD_MIN, Passkey, Proof, TwoFactor,
+};
+pub use settings::{ChannelPlace, ChannelRule, ChannelRules, ChannelSetting, EVERYONE};
+pub use social::{BlockedUser, FriendRequest, MemberPage, SavedDestination, SavedItem, SavedKind};
+pub use stage::{StagePerson, StageRoom};
+pub use voice_messages::{FormFile, VoiceInfo, VoiceTo};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ApiError {
@@ -59,6 +134,9 @@ pub enum ApiError {
     /// A downloaded export failed client-side format/version/source validation.
     #[error("invalid export: {0}")]
     ExportInvalid(String),
+    /// The server takes neither the token nor the refresh cookie any more: sign in again.
+    #[error("the session has ended; sign in again")]
+    SessionEnded,
     #[error("transport: {0}")]
     Transport(String),
     #[error("decode: {0}")]
@@ -94,12 +172,36 @@ impl ApiError {
 
 pub type Result<T> = std::result::Result<T, ApiError>;
 
+macro_rules! user_agent {
+    ($system:literal) => {
+        user_agent!("BridgeDesktop-GPUI/", $system)
+    };
+    ($name:literal, $system:literal) => {
+        concat!(
+            $name,
+            env!("CARGO_PKG_VERSION"),
+            " (native; ",
+            $system,
+            "; +prototype)"
+        )
+    };
+}
+
 /// Identification sent with every request. Honest: no browser impersonation.
-pub const USER_AGENT: &str = concat!(
-    "BridgeDesktop-GPUI/",
-    env!("CARGO_PKG_VERSION"),
-    " (native; +prototype)"
-);
+/// The system is named so that the owner recognises the session among theirs.
+pub const USER_AGENT: &str = if cfg!(target_os = "windows") {
+    user_agent!("windows")
+} else if cfg!(target_os = "macos") {
+    user_agent!("macos")
+} else if cfg!(target_os = "linux") {
+    user_agent!("linux")
+} else if cfg!(target_os = "android") {
+    user_agent!("BridgeMobile/", "android")
+} else if cfg!(target_os = "ios") {
+    user_agent!("BridgeMobile/", "ios")
+} else {
+    user_agent!("other")
+};
 
 /// A dedicated multi-thread tokio runtime for shells that are not tokio-based (GPUI).
 pub struct Runtime {

@@ -6,7 +6,7 @@
 
 process.env.NODE_ENV = 'test';
 
-const mockBots = { findServerBot: jest.fn(), findByIdAndServer: jest.fn(), updateByIdAndServer: jest.fn() };
+const mockBots = { findServerBot: jest.fn(), findByIdAndServer: jest.fn(), updateByIdAndServer: jest.fn(), commandRules: jest.fn() };
 const mockMessages = { findById: jest.fn(), create: jest.fn() };
 const mockChannels = { findById: jest.fn() };
 const mockResolvePermissions = jest.fn();
@@ -62,6 +62,7 @@ beforeEach(() => {
   mockMessages.create.mockImplementation(async (row: Record<string, unknown>) => row);
   mockChannels.findById.mockImplementation(async (id: string) => ({ _id: id, serverId: invocation().serverId }));
   mockBots.findServerBot.mockResolvedValue(null);
+  mockBots.commandRules.mockResolvedValue([]);
   mockResolvePermissions.mockResolvedValue(PERMS.USE_BOT_COMMANDS);
   mockAutomod.findByServer.mockResolvedValue([]);
   mockIncrement.mockResolvedValue(1);
@@ -80,6 +81,20 @@ describe('replyToInvocation — canonical send guarantees that apply to a bot', 
     await replyToInvocation(HOME_BOT, 'inv-1', 'pong', NOW);
     expect(mockInvalidate).toHaveBeenCalledWith('ch-1');
     expect(mockInvalidate.mock.invocationCallOrder[0]).toBeGreaterThan(mockMessages.create.mock.invocationCallOrder[0]!);
+  });
+
+  it('does not answer a command from somebody without the permission it asks for', async () => {
+    const bot = { ...HOME_BOT, slashCommands: [{ name: 'ping', permission: 'BAN_MEMBERS' }] };
+    await expect(replyToInvocation(bot, 'inv-1', 'done', NOW)).resolves.toEqual({ ok: false, status: 403, error: 'not_invoked' });
+    expect(mockMessages.create).not.toHaveBeenCalled();
+    mockResolvePermissions.mockResolvedValue(PERMS.USE_BOT_COMMANDS | PERMS.BAN_MEMBERS);
+    await expect(replyToInvocation(bot, 'inv-1', 'done', NOW)).resolves.toMatchObject({ ok: true });
+  });
+
+  it('nor one the community asks a permission for', async () => {
+    mockBots.commandRules.mockResolvedValue([{ botId: 'bot-1', kind: 'slash', name: 'ping', permission: 'BAN_MEMBERS' }]);
+    await expect(replyToInvocation(HOME_BOT, 'inv-1', 'done', NOW)).resolves.toEqual({ ok: false, status: 403, error: 'not_invoked' });
+    expect(mockBots.commandRules).toHaveBeenCalledWith(HOME, 'bot-1');
   });
 
   it('refuses a reply AutoMod blocks, logs it, and stores nothing', async () => {

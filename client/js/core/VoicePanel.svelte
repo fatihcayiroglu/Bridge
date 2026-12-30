@@ -8,6 +8,8 @@
   import { avatarStyleFromResolved } from './avatar-color.ts';
   import { focusTrap } from './a11y/focusTrap.ts';
   import { onMount, onDestroy } from 'svelte';
+  import { labOnLive } from './labs/labs-live.svelte.ts';
+  import { ownKey } from './account-storage.ts';
   import { BridgeRegistry } from './bridge-registry.js';
   import { setSrcObject, remoteAudio } from './voice-actions.js';
   import { getRtc }         from './globals.js';
@@ -23,6 +25,9 @@
   import VoiceScreenShareController from './VoiceScreenShareController.svelte';
   import SpatialVoiceMap from './voice/SpatialVoiceMap.svelte';
   import { flushVoicePanelBuffer } from './voice-panel-adapter.ts';
+  import { closePictureInPictureOf, pictureInPictureAvailable, togglePictureInPicture, watchPictureInPicture } from './media/picture-in-picture.ts';
+  import { participantMatches } from './voice/participant-search.ts';
+  import { shortcutMatches } from './shortcuts/keymap.ts';
 
 
   // ── Tipler ────────────────────────────────────────────────────────────────
@@ -129,7 +134,7 @@
     const cached = peerVolumes.get(userId);
     if (cached !== undefined) return cached;
     try {
-      const raw = localStorage.getItem(`${PEER_VOLUME_PREFIX}${userId}`);
+      const raw = localStorage.getItem(ownKey(`${PEER_VOLUME_PREFIX}${userId}`));
       if (raw === null) return 1;
       return clampPeerVolume(Number(raw));
     } catch {
@@ -140,7 +145,7 @@
   function setPeerVolume(userId: string, value: number): void {
     const next = clampPeerVolume(value);
     peerVolumes = new Map(peerVolumes).set(userId, next);
-    try { localStorage.setItem(`${PEER_VOLUME_PREFIX}${userId}`, String(next)); } catch { /* best effort */ }
+    try { localStorage.setItem(ownKey(`${PEER_VOLUME_PREFIX}${userId}`), String(next)); } catch { /* best effort */ }
   }
 
   function baseAudioSocketId(key: string): string {
@@ -373,7 +378,7 @@
       if (ok !== false) {
         videoOn = true;
         const localStream = r.getLocalStream();
-        if (localStream) sfuAddVideoTile('local', localStream, currentUser()?.displayName ?? 'Ben', true, false);
+        if (localStream) sfuAddVideoTile('local', localStream, currentUser()?.displayName ?? t('voice_tile_you'), true, false);
       }
     }
   }
@@ -510,6 +515,53 @@
     ssMiniMode = !ssMiniMode;
     ssController?.toggleMini();
   }
+
+  // ── D12-05-12: picture-in-picture where the browser has it ───────────────
+  // The shared screen (or a tile's camera) goes into the browser's floating window; the call's sound keeps playing
+  // from `.remote-audio`. The button is shown only where the browser offers it.
+  const pipOffered = pictureInPictureAvailable();
+  let ssInPip = $state(false);
+  let pipTile = $state<string | null>(null);
+  // The element is kept here as well: when the share stops, the view (and with it the element) may be gone first.
+  let ssPipVideo: HTMLVideoElement | null = null;
+  $effect(() => {
+    const video = remoteScreenVideoEl;
+    if (!video) return;
+    ssPipVideo = video;
+    return watchPictureInPicture(video, (inside) => { ssInPip = inside; });
+  });
+  // When the share stops, its window goes with it instead of showing a frozen last picture.
+  $effect(() => {
+    if (remoteScreenStream || localScreenStream) return;
+    void closePictureInPictureOf(ssPipVideo);
+    ssInPip = false;
+  });
+  export async function toggleSSPictureInPicture(): Promise<void> {
+    const result = await togglePictureInPicture(remoteScreenVideoEl);
+    if (result === 'refused' || result === 'unavailable') BridgeRegistry.call('toast', t('pip_refused'), 'warning');
+  }
+  async function toggleTilePictureInPicture(event: MouseEvent, tileId: string): Promise<void> {
+    const video = (event.currentTarget as HTMLElement).closest('.sfu-tile')?.querySelector('video') ?? null;
+    const result = await togglePictureInPicture(video);
+    if (result === 'opened') {
+      pipTile = tileId;
+      if (video) { const stop = watchPictureInPicture(video, (inside) => { if (!inside) { if (pipTile === tileId) pipTile = null; stop(); } }); }
+    } else if (result === 'closed') pipTile = null;
+    else BridgeRegistry.call('toast', t('pip_refused'), 'warning');
+  }
+
+  // ── D13-03-12: finding someone in a full room ────────────────────────────
+  // From this many people on, a search field filters the tiles by name. Tiles that do not match are hidden, not
+  // removed: their audio, speaking ring and volume stay as they are.
+  const PEER_SEARCH_FROM = 6;
+  let peerQuery = $state('');
+  const peerMatches = $derived.by(() => {
+    const out = new Map<string, boolean>();
+    for (const [key, peer] of peers.entries()) out.set(key, participantMatches(peer.displayName, peerQuery));
+    return out;
+  });
+  const peerMatchCount = $derived([...peerMatches.values()].filter(Boolean).length);
+  $effect(() => { if (peers.size < PEER_SEARCH_FROM && peerQuery) peerQuery = ''; });
 
   // ── Leave Voice ───────────────────────────────────────────────────────────
 
@@ -811,8 +863,8 @@
     deafened = Boolean(rtc()?.deafened);
   }
 
-  function getControlState(): { inVoice: boolean; muted: boolean; deafened: boolean } {
-    return { inVoice, muted, deafened };
+  function getControlState(): { inVoice: boolean; muted: boolean; deafened: boolean; videoOn: boolean } {
+    return { inVoice, muted, deafened, videoOn };
   }
 
   /** Engine-originated state changes (device lost, session recovered). */
@@ -868,12 +920,14 @@
   }
 
   // ── Klavye kısayolları (a11y — B1) ──────────────────────────────────────
+  // D29-09-03: Ctrl+Shift+M and Ctrl+Shift+D by default, changed under Settings > Controls (shortcuts/keymap.ts).
   function _handleVoiceKeys(e: KeyboardEvent): void {
-    if (!e.ctrlKey || !e.shiftKey) return;
+    const mute = shortcutMatches('mute', e);
+    if (!mute && !shortcutMatches('deafen', e)) return;
     const tag = (document.activeElement as HTMLElement)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-    if (e.key === 'M' || e.key === 'm') { e.preventDefault(); toggleMute(); }
-    if (e.key === 'D' || e.key === 'd') { e.preventDefault(); toggleDeafen(); }
+    e.preventDefault();
+    if (mute) toggleMute(); else toggleDeafen();
   }
 
   function closeQualityModal(): void {
@@ -1101,12 +1155,25 @@
       </div>
     {/if}
 
+    {#if peers.size >= PEER_SEARCH_FROM}
+      <div class="voice-peer-search" role="search">
+        <label class="vp-sr-only" for="voice-peer-search-input">{t('ps_label')}</label>
+        <input id="voice-peer-search-input" type="search" class="voice-peer-search-input" data-testid="voice-peer-search"
+               placeholder={t('ps_placeholder')} autocomplete="off" spellcheck="false" bind:value={peerQuery}
+               onkeydown={(event) => { if (event.key === 'Escape' && peerQuery) { event.stopPropagation(); peerQuery = ''; } }} />
+        <span class="voice-peer-search-count" role="status" aria-live="polite">{peerQuery.trim()
+          ? (peerMatchCount === 0 ? t('ps_none', undefined, { query: peerQuery.trim() }) : t('ps_count', undefined, { shown: peerMatchCount, total: peers.size }))
+          : ''}</span>
+      </div>
+    {/if}
+
     <!-- Peer Listesi -->
     <div id="voice-peers" class="voice-peers">
       {#each [...peers.entries()] as [key, peer] (key)}
         {@const st = peerStates.get(peer.socketId) ?? {}}
         {@const isLocal = key === 'local'}
         <div
+          hidden={peerMatches.get(key) === false}
           class="voice-peer"
           class:local={isLocal}
           class:speaking={st.speaking === true && st.muted !== true}
@@ -1269,15 +1336,30 @@
             <div class="sfu-tile-name">
               {tile.isLocal ? `${t('voice_tile_you', 'Sen')} · ` : ''}{tile.isScreen ? `${t('voice_tile_screen', 'Ekran')} · ` : ''}{tile.label}
             </div>
+            {#if pipOffered && !tile.isLocal}
+              <button type="button" class="sfu-tile-pip" aria-pressed={pipTile === tile.tileId} data-testid="sfu-tile-pip"
+                      aria-label={pipTile === tile.tileId ? t('pip_close') : t('pip_open_of', undefined, { name: tile.label })}
+                      title={pipTile === tile.tileId ? t('pip_close') : t('pip_open')}
+                      onclick={(event) => toggleTilePictureInPicture(event, tile.tileId)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg>
+              </button>
+            {/if}
           </div>
         {/each}
       </div>
     {/if}
   </div>
 
+  <!-- Between the people and the controls, so that it covers neither. It ends with the visit to the room. -->
+  {#if inVoice && labOnLive('live-captions')}
+    {#await import('./voice/transcription/LiveCaptions.svelte') then mod}
+      <mod.default streams={remoteAudioStreams} userIdFor={(key) => peerForSocket(key)?.id} nameFor={displayNameForUser} />
+    {/await}
+  {/if}
+
   <!-- Canonical voice control dock -->
   <div class="vc-dock-wrap">
-  <div class="vc-controls" role="toolbar" aria-label={t('attr_voice_channel_controls_99bc7f5', "Voice channel controls")}>
+  <div class="vc-controls" role="toolbar" aria-label={t('attr_voice_channel_controls_99bc7f5', "Ses kanalı denetimleri")}>
     <button
       id="vc-mute"
       class="vc-btn"
@@ -1336,6 +1418,19 @@
     >
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="13" rx="2"/><path d="M8 21h8M12 16.5V21"/>{#if screenSharing}<path d="m9 10 2 2 4-4"/>{/if}</svg>
       <span class="vc-label">{t('voice_share', 'Paylaş')}</span>
+    </button>
+
+    <!-- D10-18: Bridge Studio composes what a share sends (scenes, overlays, a sound mix) and records it. -->
+    <button
+      id="vc-studio"
+      class="vc-btn"
+      onclick={() => BridgeRegistry.call('openStudio')}
+      title={t('st_open')}
+      aria-label={t('st_open')}
+      data-testid="vc-studio"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><circle cx="8" cy="11" r="2"/><path d="M13 9h5M13 13h3M8 21h8"/></svg>
+      <span class="vc-label">{t('st_title')}</span>
     </button>
 
     <button
@@ -1415,6 +1510,12 @@
       <button id="ss-fullscreen-btn" class="btn" onclick={toggleSSFullscreen} aria-label={isFullscreen ? t("surface_tam_ekrandan_c_k_5c1fca") : t('ui_tam_ekran')} aria-pressed={isFullscreen}>
         <svg viewBox="0 0 24 24" aria-hidden="true">{#if isFullscreen}<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>{:else}<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>{/if}</svg>
       </button>
+      {#if pipOffered}
+        <button id="ss-pip-btn" class="btn" onclick={toggleSSPictureInPicture} aria-pressed={ssInPip} data-testid="ss-pip"
+                aria-label={ssInPip ? t('pip_close') : t('pip_open')} title={ssInPip ? t('pip_close') : t('pip_open')}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg>
+        </button>
+      {/if}
       <button class="btn" onclick={toggleSSMiniMode} aria-label={ssMiniMode ? t("surface_tam_boyuta_don_f9b7a0") : t("surface_kucuk_moda_gec_0cfe03")} aria-pressed={ssMiniMode}>
         <svg viewBox="0 0 24 24" aria-hidden="true">{#if ssMiniMode}<path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/>{:else}<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M13 11h5v5"/>{/if}</svg>
       </button>
@@ -1553,6 +1654,7 @@
   .voice-stage-header {
     min-height: 66px;
     padding: 10px clamp(14px, 2vw, 24px);
+    container-type: inline-size;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1566,7 +1668,7 @@
     display: grid; place-items: center;
     border: 1px solid var(--brand-border);
     border-radius: var(--radius-surface);
-    color: var(--brand);
+    color: var(--brand-ink);
     background: var(--brand-bg-low);
   }
   .voice-stage-mark svg { width: 21px; height: 21px; }
@@ -1600,7 +1702,7 @@
   .voice-stage-content {
     position: relative; flex: 1; min-height: 0;
     display: flex; flex-direction: column;
-    overflow: hidden;
+    overflow: hidden auto;
   }
   .voice-empty {
     position: absolute; inset: 0;
@@ -1623,7 +1725,7 @@
   .voice-rejoin {
     margin-top: 16px; min-height: 36px; padding: 0 14px;
     border: 1px solid var(--brand-border); border-radius: var(--radius-control);
-    background: var(--brand); color: white; font: inherit; font-size: var(--type-body-sm); font-weight: 700; cursor: pointer;
+    background: var(--brand-ink); color: var(--text-on-solid); font: inherit; font-size: var(--type-body-sm); font-weight: 700; cursor: pointer;
     transition: background var(--duration-fast), transform var(--duration-fast);
   }
   .voice-rejoin:hover { background: var(--brand-hover); }
@@ -1634,6 +1736,7 @@
     display: flex; justify-content: center;
   }
   .vc-controls {
+    max-width: 100%;
     min-height: 62px;
     display: flex; align-items: center; gap: 6px;
     padding: 7px;
@@ -1644,7 +1747,7 @@
   }
 
   .vc-btn {
-    min-width: 58px; min-height: 48px; padding: 5px 8px;
+    flex: 0 1 58px; min-width: 40px; min-height: 48px; padding: 5px 4px;
     border: 1px solid transparent;
     border-radius: var(--radius-control);
     background: transparent;
@@ -1655,11 +1758,11 @@
     transition: background var(--duration-fast), color var(--duration-fast), border-color var(--duration-fast), transform var(--duration-fast);
   }
   .vc-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .vc-label { font-size: 10px; font-weight: 650; line-height: 1; }
+  .vc-label { font-size: var(--text-2xs); font-weight: 650; line-height: 1; }
   .vc-btn:hover { background: var(--surface-hover, var(--bg-4)); color: var(--text-primary); }
   .vc-btn:active { transform: translateY(1px); }
   .vc-btn:disabled { cursor: not-allowed; opacity: .45; transform: none; }
-  .vc-btn.active { border-color: var(--brand-border); background: var(--brand-subtle); color: var(--brand); }
+  .vc-btn.active { border-color: var(--brand-border); background: var(--brand-subtle); color: var(--brand-ink); }
   .vc-btn-danger { margin-left: 4px; color: var(--danger); background: var(--red-bg); }
   .vc-btn-danger:hover { background: var(--danger); color: white; }
 
@@ -1672,13 +1775,13 @@
   }
 
   .voice-peers {
-    flex: 1;
+    /* Never lower than the people in it: what comes after is scrolled to and does not lie over them. */
+    flex: 1 0 auto;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     align-content: start;
     gap: 10px;
     padding: clamp(16px, 2.5vw, 30px);
-    overflow-y: auto;
   }
 
   .voice-peer {
@@ -1726,7 +1829,7 @@
     text-overflow: ellipsis;
     color: var(--text-2);
   }
-  .peer-volume { width: 100%; display: grid; grid-template-columns: auto minmax(48px, 1fr) 34px; align-items: center; gap: 6px; color: var(--text-muted); font-size: 10px; }
+  .peer-volume { width: 100%; display: grid; grid-template-columns: auto minmax(48px, 1fr) 34px; align-items: center; gap: 6px; color: var(--text-muted); font-size: var(--text-2xs); }
   .peer-volume input { width: 100%; min-width: 0; accent-color: var(--brand); cursor: pointer; }
   .peer-volume output { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-3); }
   .peer-volume:focus-within { color: var(--text-1); }
@@ -1794,7 +1897,6 @@
     display: grid;
     gap: 10px;
     padding: clamp(16px, 2.5vw, 30px);
-    overflow-y: auto;
   }
   .sfu-tile {
     position: relative;
@@ -1818,6 +1920,20 @@
     padding: 3px 8px;
   }
   .sfu-tile-screen { border-color: var(--brand); }
+  .sfu-tile-pip {
+    position: absolute; top: 8px; right: 8px;
+    display: grid; place-items: center; width: 36px; height: 36px;
+    border: 1px solid color-mix(in srgb, var(--text-primary) 16%, transparent); border-radius: 50%;
+    background: color-mix(in srgb, var(--bg-0) 76%, transparent); color: var(--text-primary); cursor: pointer;
+  }
+  .sfu-tile-pip svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+  .sfu-tile-pip[aria-pressed="true"] { border-color: var(--brand); }
+  .sfu-tile-pip:focus-visible { outline: 3px solid var(--text-primary); outline-offset: 2px; }
+  .voice-peer-search { display: flex; align-items: center; gap: 10px; padding: 0 clamp(16px, 2.5vw, 30px) 10px; }
+  .voice-peer-search-input { flex: 1 1 auto; max-width: 320px; min-height: 40px; padding: 6px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: var(--bg-1); color: var(--text-primary); font: inherit; }
+  .voice-peer-search-input:focus-visible { outline: 3px solid var(--text-primary); outline-offset: 1px; }
+  .voice-peer-search-count { color: var(--text-muted); font-size: var(--type-caption); }
+  .voice-peer[hidden] { display: none !important; }
 
   .screen-share-view {
     position: fixed;
@@ -1856,7 +1972,7 @@
     display: inline-flex; align-items: center; gap: 4px;
     background: var(--brand-bg);
     border: 1px solid var(--brand-border);
-    color: var(--brand);
+    color: var(--brand-ink);
     border-radius: var(--radius-pill);
     padding: 2px 7px;
     font-size: var(--type-caption);
@@ -1894,7 +2010,7 @@
   }
   .ss-controls .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 40px; min-height: 40px; }
   .ss-controls .btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .ss-controls .btn.active { background: var(--brand-bg); border-color: var(--brand-border); color: var(--brand); }
+  .ss-controls .btn.active { background: var(--brand-bg); border-color: var(--brand-border); color: var(--brand-ink); }
   .ss-thumbnails {
     display: none;
     gap: 6px;
@@ -1964,6 +2080,23 @@
   .ptt-paused-icon { display: inline-grid; place-items: center; width: 16px; height: 16px; }
   .ptt-paused-icon svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 
+  /* The stage can be narrow in a wide window: there are channels on one side of it and members on the other. */
+  @container (max-width: 520px) {
+    .voice-stage-eyebrow { display: none; }
+    .voice-check-trigger { width: 34px; padding: 0; justify-content: center; font-size: 0; }
+    .voice-check-trigger svg { width: 17px; height: 17px; }
+    .voice-quality { padding-inline: 8px; }
+  }
+  /* A phone on its side: the controls first, then the people. */
+  @media (max-height: 480px) {
+    .voice-view { min-height: 232px; }
+    .voice-stage-header { min-height: 44px; padding-block: 4px; }
+    .voice-stage-mark { display: none; }
+    .vc-dock-wrap { padding: 0 8px 6px; }
+    .vc-controls { min-height: 50px; padding: 3px; }
+    .vc-btn { min-height: 42px; }
+  }
+
   @media (max-width: 720px) {
     .screen-share-view.ss-mini {
       bottom: calc(12px + env(safe-area-inset-bottom) + 60px);
@@ -1981,10 +2114,9 @@
     .voice-check-trigger svg { width: 17px; height: 17px; }
     .voice-connection { min-height: 26px; padding: 0 8px; font-size: var(--type-caption); }
     .voice-peers { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); padding: 14px; }
-    .voice-peer { min-height: 132px; }
-    .peer-volume { min-height: 40px; grid-template-columns: auto minmax(56px, 1fr) 38px; }
+    .voice-peer { width: auto; min-height: 132px; }
+    .peer-volume { min-height: 40px; grid-template-columns: auto minmax(36px, 1fr) 32px; gap: 4px; }
     .peer-volume input { min-height: 32px; touch-action: manipulation; }
-    .peer-volume output { min-width: 38px; }
     .vc-dock-wrap { padding: 0 8px 8px; }
     .vc-controls { width: 100%; justify-content: center; min-height: 56px; padding: 5px; }
     .vc-btn { flex: 1 1 0; min-width: 0; min-height: 44px; padding-inline: 4px; }

@@ -88,6 +88,12 @@ impl SvgRenderer {
             SvgSize::ScaleFactor(scale) => scale,
         };
 
+        // Bridge fork: a few bytes can ask for any size.
+        const MOST: f32 = 4096. * 4096.;
+        if svg_size.width() * scale * svg_size.height() * scale > MOST {
+            return Err(usvg::Error::InvalidSize);
+        }
+
         // Render the SVG to a pixmap with the specified width and height.
         let mut pixmap = resvg::tiny_skia::Pixmap::new(
             (svg_size.width() * scale) as u32,

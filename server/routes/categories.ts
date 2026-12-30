@@ -3,6 +3,7 @@ import express from 'express';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 const router = express.Router({ mergeParams: true });
 import { Channels, Members } from '../db/repositories';
+import { invalidateChannelList } from '../lib/channelListCache';
 import { authMiddleware} from '../middleware/auth';
 import { getMemberPerms, hasPermission, PERMS } from './roles';
 import { limits } from '../middleware/rateLimit';
@@ -71,7 +72,7 @@ router.post('/'
   if (typeof name !== 'string' || !name.trim()) return res.status(400).json({ error: 'Name required' });
   const count = await Channels.countCategories(serverId);
   const cat = await Channels.insertCategory({
-    serverId, name: name.trim().toUpperCase(), position: count, collapsed: false,
+    serverId, name: name.trim(), position: count, collapsed: false,
   });
   announceChannelListChanged(req.app.get('io'), serverId);
   res.json(cat);
@@ -114,7 +115,7 @@ router.patch('/:catId'
   const $set: Record<string, unknown> = {};
   if (name !== undefined) {
     if (typeof name !== 'string' || !name.trim()) return res.status(400).json({ error: 'name must be a non-empty string' });
-    $set.name = name.trim().toUpperCase();
+    $set.name = name.trim();
   }
   if (position !== undefined) {
     const parsed = parseNonNegativeSafeIntValue(position, 0);
@@ -156,6 +157,8 @@ router.delete('/:catId'
   if (!hasPermission(perms, PERMS.MANAGE_CHANNELS)) return res.status(403).json({ error: 'No permission' });
   const deleted = await Channels.deleteCategoryAtomic(catId, serverId);
   if (!deleted) return res.status(404).json({ error: 'Category not found' });
+  // Its channels are in no category now; a cached list would still name it.
+  await invalidateChannelList(serverId);
   announceChannelListChanged(req.app.get('io'), serverId);
   res.json({ ok: true });
 });

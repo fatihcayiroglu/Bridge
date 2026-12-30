@@ -12,7 +12,7 @@
   import { getAPI, safeServerUrl } from './globals.ts';
   import { createLogger } from './logger.ts';
   import { canManageMessages } from './permissions/myPermissions.ts';
-  import { t } from './i18n/reactive.svelte.ts';
+  import { localeTag, t } from './i18n/reactive.svelte.ts';
   import { messageText } from './messages/message-format.ts';
   import { focusTrap } from './a11y/focusTrap.ts';
 
@@ -52,7 +52,7 @@
     if (ts === undefined || ts === null || ts === '') return '';
     const d = new Date(Number(ts));
     if (Number.isNaN(d.getTime())) return '';
-    return `${d.toLocaleDateString([], { day: '2-digit', month: 'short' })} ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    return `${d.toLocaleDateString(localeTag(), { day: '2-digit', month: 'short' })} ${d.toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' })}`;
   }
 
   async function load(): Promise<void> {
@@ -215,7 +215,7 @@
     background: color-mix(in srgb, var(--bg-0, #1e1f22) 62%, transparent);
   }
   .pin-panel {
-    position: fixed; z-index: var(--z-modal); top: 64px; right: 24px;
+    position: fixed; z-index: var(--z-modal); top: max(64px, var(--safe-top)); right: max(24px, var(--safe-right));
     width: min(420px, calc(100vw - 32px));
     max-height: min(640px, calc(var(--bridge-visual-viewport-height, 100dvh) - 96px));
     display: flex; flex-direction: column;
@@ -228,8 +228,8 @@
     padding: 14px 16px; border-bottom: 1px solid var(--border);
   }
   .pin-head-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-  .pin-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3, #949ba4); }
-  .pin-chan { font-size: 15px; font-weight: 650; color: var(--text-1, #f2f3f5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pin-eyebrow { font-size: var(--text-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3, #949ba4); }
+  .pin-chan { font-size: var(--text-md); font-weight: 650; color: var(--text-1, #f2f3f5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pin-close {
     flex: none; width: 30px; height: 30px; display: grid; place-items: center;
     border: 0; border-radius: 8px; background: transparent; color: var(--text-3, #949ba4); cursor: pointer;
@@ -241,15 +241,15 @@
 
   .pin-state { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 40px 24px; color: var(--text-2, #b5bac1); }
   .pin-state-title { margin: 0; font-weight: 600; color: var(--text-1, #f2f3f5); }
-  .pin-state-hint { margin: 0; font-size: 13px; color: var(--text-3, #949ba4); max-width: 34ch; }
+  .pin-state-hint { margin: 0; font-size: var(--text-sm-p); color: var(--text-3, #949ba4); max-width: 34ch; }
   .pin-empty-icon { color: var(--text-3, #949ba4); }
   .pin-empty-icon svg { width: 34px; height: 34px; }
   .pin-retry, .pin-jump, .pin-unpin {
     border: 1px solid var(--border); background: var(--bg-3, #3f4147);
-    color: var(--text-1, #f2f3f5); border-radius: 7px; padding: 5px 12px; font-size: 13px;
+    color: var(--text-1, #f2f3f5); border-radius: 7px; padding: 5px 12px; font-size: var(--text-sm-p);
     font-weight: 600; cursor: pointer;
   }
-  .pin-retry:hover, .pin-jump:hover { background: var(--brand, #2d9cdb); border-color: transparent; color: var(--text-on-solid); }
+  .pin-retry:hover, .pin-jump:hover { background: var(--brand-ink); border-color: transparent; color: var(--text-on-solid); }
   .pin-spinner {
     width: 22px; height: 22px; border-radius: 50%;
     border: 2px solid var(--border); border-top-color: var(--brand, #2d9cdb);
@@ -270,20 +270,20 @@
        verilir (server-rail ile aynı desen): arka plan temadan bağımsız bir
        kullanıcı rengidir, bu yüzden tema-dönen `--text-on-solid` UYGUN DEĞİLDİR. */
     width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
-    font-size: 13px; font-weight: 700; overflow: hidden;
+    font-size: var(--text-sm-p); font-weight: 700; overflow: hidden;
   }
   .pin-avatar img { width: 100%; height: 100%; object-fit: cover; }
   .pin-item-main { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .pin-item-head { display: flex; align-items: baseline; gap: 8px; }
-  .pin-author { font-weight: 650; font-size: 14px; color: var(--text-1, #f2f3f5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pin-time { font-size: 11px; color: var(--text-3, #949ba4); flex: none; }
+  .pin-author { font-weight: 650; font-size: var(--text-base); color: var(--text-1, #f2f3f5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pin-time { font-size: var(--text-xs); color: var(--text-3, #949ba4); flex: none; }
   .pin-content {
-    margin: 0; font-size: 14px; line-height: 1.4; color: var(--text-2, #dbdee1);
+    margin: 0; font-size: var(--text-base); line-height: 1.4; color: var(--text-2, #dbdee1);
     overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; line-clamp: 4;
     -webkit-box-orient: vertical; overflow: hidden;
   }
   .pin-item-actions { display: flex; gap: 8px; margin-top: 4px; }
-  .pin-jump, .pin-unpin { padding: 3px 10px; font-size: 12px; }
+  .pin-jump, .pin-unpin { padding: 3px 10px; font-size: var(--text-sm); }
 
   @media (max-width: 560px) {
     .pin-overlay { background: color-mix(in srgb, var(--bg-0, #1e1f22) 72%, transparent); backdrop-filter: blur(5px); }

@@ -4,7 +4,7 @@
 // yerel Map kullanılır.
 import { cache, isRedisAvailable } from '../../../lib/redisAdapter';
 import logger from '../../../lib/logger';
-import type { WatchSession } from './watch-together';
+import type { WatchQueueItem, WatchSession } from './watch-together';
 
 const KEY_PREFIX = 'wt:session:';
 const SESSION_TTL_SECONDS = 6 * 60 * 60;
@@ -34,7 +34,20 @@ function encode(session: WatchSession): StoredSession {
     participants: [...session.participants.entries()].map(([socketId, p]) => [socketId, { userId: p.userId, displayName: p.displayName }]),
     hostSocketId: session.hostSocketId,
     createdAt: session.createdAt,
+    queue: session.queue.map((q) => ({ ...q })),
+    handedOver: session.handedOver,
   };
+}
+
+/** A session kept before the queue existed has none. */
+function decodeQueue(value: unknown): WatchQueueItem[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new TypeError('Invalid persisted watch queue');
+  return value.map((q) => {
+    if (!q || typeof q !== 'object' || typeof q.id !== 'string' || typeof q.videoId !== 'string' ||
+        typeof q.addedBy !== 'string' || typeof q.addedByName !== 'string') throw new TypeError('Invalid persisted watch queue item');
+    return { id: q.id, videoId: q.videoId, addedBy: q.addedBy, addedByName: q.addedByName };
+  });
 }
 
 function decode(value: unknown, expectedChannelId: string): WatchSession {
@@ -70,6 +83,8 @@ function decode(value: unknown, expectedChannelId: string): WatchSession {
     participants,
     hostSocketId: raw.hostSocketId!,
     createdAt: raw.createdAt!,
+    queue: decodeQueue(raw.queue),
+    handedOver: raw.handedOver === true,
   };
 }
 

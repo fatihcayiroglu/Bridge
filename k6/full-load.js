@@ -151,6 +151,7 @@ function doAuth() {
   const regRes = jsonPost('/api/register', {
     username: `${TEST_USER}_${randomString(6)}`,
     password: TEST_PASS,
+    birthDate: '1990-01-01',
   });
 
   // Login

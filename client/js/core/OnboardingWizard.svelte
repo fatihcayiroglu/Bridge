@@ -348,7 +348,7 @@
   role="dialog"
   use:focusTrap
   aria-modal="true"
-  aria-label={t('onb_wizard', 'Onboarding sihirbazı')}
+  aria-label={t('onb_wizard', 'Karşılama adımları')}
   tabindex="-1"
   onclick={(e) => { if ((e.target as HTMLElement).classList.contains('ow-backdrop')) hide(); }}
   onkeydown={_handleKey}
@@ -366,7 +366,7 @@
     <div
       class="ow-progress-bar"
       role="progressbar"
-      aria-label={t('attr_onboarding_ilerlemesi_8c8138f', "Onboarding ilerlemesi")}
+      aria-label={t('attr_onboarding_ilerlemesi_8c8138f', "Karşılama adımlarının ilerlemesi")}
       aria-valuemin={1}
       aria-valuenow={step + 1}
       aria-valuemax={total}
@@ -419,12 +419,12 @@
           {t('back')}
         </button>
       {:else}
-        <button class="ow-btn ow-btn-ghost" onclick={hide} aria-label={t('attr_onboarding_i_atla_daab9bd', "Onboarding'i atla")}>
+        <button class="ow-btn ow-btn-ghost" onclick={hide} aria-label={t('attr_onboarding_i_atla_daab9bd', "Karşılama adımlarını atla")}>
           {t('markup_atla_fd3df22', "Atla")}
         </button>
       {/if}
 
-      <button class="ow-btn ow-btn-primary" onclick={next} aria-label={isLast ? 'Tamamla' : t("surface_sonraki_ad_m_afa07d")}>
+      <button class="ow-btn ow-btn-primary" onclick={next} aria-label={isLast ? t("finish") : t("surface_sonraki_ad_m_afa07d")}>
         {isLast ? t("finish") : t('continue', 'Devam')}
       </button>
     </div>
@@ -487,7 +487,7 @@
   background: none;
   border: none;
   color: var(--muted);
-  font-size: 16px;
+  font-size: var(--text-lg);
   cursor: pointer;
   padding: 6px 8px;
   border-radius: 6px;
@@ -564,7 +564,7 @@
   text-align: center;
   margin-bottom: 16px;
   line-height: 1;
-  color: var(--brand);
+  color: var(--brand-ink);
   background: var(--brand-bg);
   border: 1px solid var(--brand-border);
   border-radius: var(--radius-surface);
@@ -572,7 +572,7 @@
 .ow-icon svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 .ow-title {
-  font-size: 22px;
+  font-size: calc(22px * var(--font-scale, 1));
   font-weight: 700;
   color: var(--text, #eeeeff);
   text-align: center;
@@ -581,7 +581,7 @@
 }
 
 .ow-text {
-  font-size: 14px;
+  font-size: var(--text-base);
   color: var(--muted);
   text-align: center;
   line-height: 1.65;
@@ -596,17 +596,17 @@
   border: 1px solid color-mix(in srgb, var(--brand) 20%, transparent);
   border-radius: 10px;
   padding: 10px 14px;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   color: var(--text, #ccc);
   line-height: 1.5;
   margin-bottom: 8px;
 }
-.ow-tip-icon { width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px; color: var(--brand); }
+.ow-tip-icon { width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px; color: var(--brand-ink); }
 .ow-tip-icon svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 .ow-counter {
   text-align: center;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--muted);
   margin: 12px 0 20px;
   letter-spacing: 0.5px;
@@ -623,7 +623,7 @@
   padding: 11px 20px;
   border-radius: 10px;
   border: none;
-  font-size: 14px;
+  font-size: var(--text-base);
   font-weight: 600;
   cursor: pointer;
   transition: opacity 0.15s, transform 0.15s, background 0.15s;
@@ -634,7 +634,7 @@
 .ow-btn-primary {
   /* Final21 UX (U-05): turuncu→mor gradyan uygulamanın hiçbir başka birincil
      düğmesinde yoktu; birincil eylem her yerde aynı marka dolgusudur. */
-  background: var(--brand);
+  background: var(--brand-ink);
   color: var(--text-on-solid);
 }
 .ow-btn-primary:hover { background: var(--brand-hover, var(--brand)); opacity: 1; }
@@ -658,7 +658,7 @@
     border-right: 0; border-bottom: 0; border-left: 0;
     border-radius: var(--radius-modal) var(--radius-modal) 0 0;
   }
-  .ow-title   { font-size: 19px; }
+  .ow-title   { font-size: calc(19px * var(--font-scale, 1)); }
   .ow-icon    { width: 52px; height: 52px; }
   .ow-close   { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; }
   .ow-btn     { min-height: 44px; }

@@ -19,15 +19,17 @@ import jwt from 'jsonwebtoken';
 import { v4 as uuidv4 } from 'uuid';
 
 jest.mock('../db/loader', () => require('./helpers/mockDb').createMockDb());
-jest.mock('../lib/sessionRevocation', () => ({ disconnectLiveUserSessions: jest.fn().mockResolvedValue(0) }));
+jest.mock('../lib/sessionRevocation', () => ({ tellLiveSessions: jest.fn(async () => undefined), disconnectLiveUserSessions: jest.fn().mockResolvedValue(0) }));
 jest.mock('../lib/mailer', () => ({ sendVerificationEmail: jest.fn().mockResolvedValue(true), sendPasswordResetEmail: jest.fn().mockResolvedValue(true) }));
 
 const request = require('supertest');
 import db from '../db/loader';
 import { makeToken } from '../middleware/auth';
 import { _resetRateLimitStoreForTest } from '../middleware/rateLimit';
+import { router as authRouter } from '../routes/auth';
 import emailRouter from '../routes/email';
 import webauthnRouter from '../routes/webauthn';
+import pairingRouter from '../routes/pairing';
 import twoFactorRouter from '../routes/twoFactor';
 import accountRouter from '../routes/account';
 import serversRouter from '../routes/servers';
@@ -41,8 +43,10 @@ function buildApp() {
   const app = express();
   app.use(express.json());
   // Production mount points (app/setupRoutes.ts mountApi).
+  app.use('/api', authRouter);
   app.use('/api/email', emailRouter);
   app.use('/api/webauthn', webauthnRouter);
+  app.use('/api/pair', pairingRouter);
   app.use('/api/2fa', twoFactorRouter);
   app.use('/api/account', accountRouter);
   app.use('/api/servers', serversRouter);
@@ -65,6 +69,9 @@ const MATRIX: Row403[] = [
   { method: 'post', path: () => '/api/email/add', body: { email: 'new@example.com' }, action: 'email.change', scope: 'account-security' },
   { method: 'post', path: () => '/api/webauthn/register/begin', body: {}, action: 'passkey.add', scope: 'account-security' },
   { method: 'post', path: () => '/api/webauthn/register/complete', body: {}, action: 'passkey.add', scope: 'account-security' },
+  { method: 'post', path: () => '/api/password/remove', body: {}, action: 'password.remove', scope: 'account-security' },
+  { method: 'post', path: () => '/api/password/set', body: { newPassword: 'kestane vapur 7' }, action: 'password.set', scope: 'account-security' },
+  { method: 'post', path: () => '/api/pair/allow', body: { code: 'BCDFGHJK' }, action: 'device.pair', scope: 'account-security' },
   { method: 'delete', path: () => '/api/webauthn/credentials/some-credential', action: 'passkey.remove', scope: 'account-security' },
   { method: 'post', path: () => '/api/2fa/setup', body: {}, action: 'two_factor.enable', scope: 'account-security' },
   { method: 'post', path: () => '/api/2fa/verify', body: { code: '123456' }, action: 'two_factor.enable', scope: 'account-security' },

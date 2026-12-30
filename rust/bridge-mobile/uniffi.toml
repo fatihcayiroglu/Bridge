@@ -1,0 +1,9 @@
+# Names of the generated bindings (ADR-0018).
+[bindings.kotlin]
+package_name = "com.bridge.core"
+cdylib_name = "bridge_mobile"
+
+[bindings.swift]
+module_name = "BridgeCore"
+ffi_module_name = "BridgeCoreFFI"
+ffi_module_filename = "BridgeCoreFFI"

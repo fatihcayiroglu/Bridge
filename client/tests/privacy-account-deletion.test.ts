@@ -142,9 +142,19 @@ describe('Gizlilik — hesabı sil', () => {
   });
 });
 
+let company = true;
 describe('P7 B2 — SSO-only account (no password)', () => {
+  it('says why there is no password: a company, or passkeys', async () => {
+    company = false;
+    replies['GET /api/account/deletion-preflight'] = [{ status: 200, body: { canDelete: true, blockers: [] } }];
+    const v = view();
+    await open(v);
+    await waitFor(() => expect(v.getByTestId('delete-account-sso-note').textContent).toBe(t('privacy_delete_passkey_note')));
+    company = true;
+  });
+
   beforeEach(() => {
-    BridgeRegistry.register('getMe', (() => ({ _id: 'u1', hasPassword: false })) as unknown as AnyFn);
+    BridgeRegistry.register('getMe', (() => ({ _id: 'u1', hasPassword: false, companyAccount: company })) as unknown as AnyFn);
   });
 
   it('offers deletion without a password field; the request carries no password (the sign-in grant proves it)', async () => {

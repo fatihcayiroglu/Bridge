@@ -30,7 +30,7 @@ const read = (rel) => fs.readFileSync(path.join(CLIENT, rel), 'utf8');
 const admin = read('js/admin/AdminPanel.svelte');
 const dmCall = read('js/core/DmCallPanel.svelte');
 
-test('AdminPanel log level and refresh never receive the DOM event as an epoch', () => {
+test('AdminPanel log check and refresh never receive the DOM event as an epoch', () => {
   assert.doesNotMatch(
     admin,
     /on(?:change|click)=\{fetchLogs\}/,
@@ -41,7 +41,8 @@ test('AdminPanel log level and refresh never receive the DOM event as an epoch',
     /function reloadLogs\s*\(/,
     'a dedicated reloadLogs() wrapper must capture the current session epoch',
   );
-  assert.match(admin, /onchange=\{reloadLogs\}/, 'log-level change must call reloadLogs');
+  assert.doesNotMatch(admin, /on(?:change|click)=\{verifyLogs\}/, 'verifyLogs takes an epoch as well');
+  assert.match(admin, /onclick=\{checkLogs\}/, 'the check of the log must call checkLogs');
   assert.match(admin, /onclick=\{reloadLogs\}/, 'log refresh must call reloadLogs');
 });
 

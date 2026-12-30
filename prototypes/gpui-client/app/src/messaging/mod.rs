@@ -11,6 +11,7 @@
 
 pub mod inbox;
 pub mod list_plan;
+pub mod markup;
 pub mod mentions;
 pub mod report;
 
@@ -19,7 +20,8 @@ pub use report::ReportDraft;
 use std::sync::Arc;
 
 use bridge_net::{
-    Attachment, BeforeCursor, DmConversation, GroupDm, Message, MessagingEvent, Reactions, Thread,
+    Attachment, BeforeCursor, DmConversation, GroupDm, Message, MessagingEvent, Reactions, Sticker,
+    Thread, VoiceInfo,
 };
 
 use crate::state::ChannelLog;
@@ -52,16 +54,70 @@ impl ConvKey {
 pub struct ConvSummary {
     pub key: ConvKey,
     pub title: String,
+    pub face: Face,
     /// The other participant of a DM (the `toUserId` of `dm:send`).
     pub peer_id: Option<String>,
     pub unread: u64,
     pub last_at: f64,
+    /// The server says that nothing readable is sent into it any more.
+    pub encrypted: bool,
+}
+
+/// What stands next to the name of somebody.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Face {
+    pub picture: Option<String>,
+    /// Behind the initials, while there is no picture.
+    pub color: Option<u32>,
+}
+
+impl Face {
+    /// From who caused a notice.
+    pub fn of_sender(sender: &bridge_net::InboxSender) -> Self {
+        let color = sender.avatar_color.as_deref();
+        let color = color.and_then(|c| c.strip_prefix('#'));
+        let color = color.filter(|c| c.len() == 6);
+        Self {
+            picture: sender.avatar_url.clone().filter(|url| !url.is_empty()),
+            color: color.and_then(|c| u32::from_str_radix(c, 16).ok()),
+        }
+    }
+
+    /// From anything the server describes a person in.
+    pub fn of(fields: &serde_json::Map<String, serde_json::Value>) -> Self {
+        let text = |key| fields.get(key).and_then(|v| v.as_str());
+        let color = text("avatarColor").and_then(|c| c.strip_prefix('#'));
+        let color = color.filter(|c| c.len() == 6);
+        Self {
+            picture: text("avatarUrl")
+                .filter(|url| !url.is_empty())
+                .map(str::to_string),
+            color: color.and_then(|c| u32::from_str_radix(c, 16).ok()),
+        }
+    }
+}
+
+/// The first letters of the first two words of `name`.
+pub fn initials(name: &str) -> String {
+    let words = name.split_whitespace().take(2);
+    let letters = words.filter_map(|word| word.chars().find(|c| c.is_alphanumeric()));
+    letters.flat_map(char::to_uppercase).collect()
+}
+
+/// Whether a bot or a webhook wrote it. They choose their own names, so the name does not tell; the
+/// server says it.
+fn automatic(m: &Message) -> bool {
+    let bot = m.extra.get("botId").and_then(|id| id.as_str());
+    bot.is_some_and(|id| !id.is_empty())
+        || m.extra.get("isWebhook").and_then(|w| w.as_bool()) == Some(true)
 }
 
 /// Row data beyond `state::Row`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct RowMeta {
     pub author_id: Option<String>,
+    pub face: Face,
+    pub automatic: bool,
     pub reactions: Reactions,
     pub attachment: Option<Attachment>,
     pub edited: bool,
@@ -69,18 +125,62 @@ pub struct RowMeta {
     pub version: f64,
     pub thread_count: u32,
     pub kind: String,
+    pub pinned: bool,
+    /// Length and waveform, when the message carries them itself.
+    pub voice: Option<VoiceInfo>,
+    /// What is said in a voice message.
+    pub transcript: Option<String>,
+    pub sticker: Option<Sticker>,
+    pub quote: Option<Quote>,
+}
+
+/// The message this one answers, as the server kept it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Quote {
+    pub id: String,
+    pub name: String,
+    /// The beginning of it, on one line. Nothing if it had no words.
+    pub words: String,
+    pub gone: bool,
+}
+
+impl Quote {
+    /// On one line, and no more than the server keeps of it.
+    pub(crate) fn beginning(words: &str) -> String {
+        let words = words.split_whitespace().collect::<Vec<_>>().join(" ");
+        words.chars().take(100).collect()
+    }
+
+    fn of(extra: &serde_json::Map<String, serde_json::Value>) -> Option<Self> {
+        let quote = extra.get("replyTo")?.as_object()?;
+        let text = |key: &str| quote.get(key).and_then(|v| v.as_str()).unwrap_or_default();
+        let words = text("content");
+        Some(Quote {
+            id: Some(text("_id")).filter(|id| !id.is_empty())?.to_string(),
+            name: text("displayName").to_string(),
+            words: Self::beginning(words),
+            gone: quote.get("deleted").and_then(|d| d.as_bool()) == Some(true),
+        })
+    }
 }
 
 impl RowMeta {
     pub fn of(m: &Message) -> Self {
         Self {
             author_id: m.author_id.clone(),
+            face: Face::of(&m.extra),
+            automatic: automatic(m),
             reactions: m.reactions.clone(),
             attachment: m.attachment.clone(),
             edited: m.edited,
             version: m.version(),
             thread_count: m.thread_count,
             kind: m.kind.clone(),
+            pinned: m.extra.get("pinned").and_then(|p| p.as_bool()) == Some(true),
+            voice: m.voice.clone(),
+            transcript: m.transcript.clone(),
+            sticker: m.sticker.clone(),
+            quote: Quote::of(&m.extra),
         }
     }
 }
@@ -163,6 +263,9 @@ pub enum Cmd {
     /// `POST /threads` then `thread:join` then the first page.
     OpenThread {
         parent_message_id: String,
+    },
+    OpenPost {
+        thread_id: String,
     },
     LoadThread {
         thread_id: String,
@@ -251,7 +354,7 @@ pub enum Event {
     },
     ThreadOpened(Thread),
     ThreadOpenFailed {
-        parent_message_id: String,
+        root_id: String,
         error: String,
     },
     ThreadHistory {
@@ -293,7 +396,8 @@ pub enum AttachmentState {
 /// The thread side panel.
 #[derive(Debug, Default)]
 pub struct ThreadPane {
-    pub parent_message_id: String,
+    /// The message the thread hangs on, or the thread itself when it is a forum post.
+    pub root_id: String,
     pub channel_id: String,
     pub thread: Option<Thread>,
     pub log: ChannelLog,
@@ -323,9 +427,13 @@ pub struct Inbox {
     /// Newest activity first.
     pub convs: Vec<ConvSummary>,
     pub logs: std::collections::HashMap<ConvKey, ChannelLog>,
+    /// With their members, by id.
+    pub groups: std::collections::HashMap<String, GroupDm>,
     pub selected: Option<ConvKey>,
     pub thread: Option<ThreadPane>,
     pub editing: Option<EditDraft>,
+    /// The channel, and the message there that the next one answers.
+    pub answering: Option<(String, Quote)>,
     pub report: Option<ReportDraft>,
     pub target: ComposerTarget,
     pub attachments: std::collections::HashMap<String, AttachmentState>,

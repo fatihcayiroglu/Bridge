@@ -8,6 +8,7 @@
 // post-commit effects.
 
 import { Members, Servers } from '../db/repositories';
+import { onMemberJoined as onAutomationMemberJoined } from './automation/hooks';
 import { cache } from './redisAdapter';
 import { invalidateMemberships } from './presenceCache';
 import { checkServerJoinMfa, type ServerMfaLevel } from './serverMfaPolicy';
@@ -80,6 +81,7 @@ export async function afterMemberJoined(actor: JoinActor, serverId: string): Pro
   const pluginModule = tryRequire<{
     hooks: { emit: (ev: string, data: unknown) => unknown };
   }>('../plugins/loader', require);
+  void onAutomationMemberJoined({ serverId, userId: actor.id, displayName: actor.displayName || actor.username || '' }).catch(() => undefined);
   if (pluginModule?.hooks) {
     try {
       const maybePromise = pluginModule.hooks.emit('member:joined', {

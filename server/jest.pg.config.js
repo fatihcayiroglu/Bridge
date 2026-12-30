@@ -22,6 +22,7 @@ module.exports = {
     '^.+\\.(ts|tsx)$': ['ts-jest', { tsconfig: 'tsconfig.jest.json', diagnostics: false }],
   },
   setupFiles: ['./tests/pg-integration/setup.ts'],
+  testSequencer: './tests/pg-integration/sequencer.cjs',
   // ── DİKKAT: BUNLAR JS DİZGELERİDİR, REGEX LİTERALİ DEĞİL ──────────────
   // Tek ters bölü dizge ayrıştırıcısı tarafından yutulur ve regex motoruna
   // yalnızca `.` — yani "HERHANGİ bir karakter" — olarak ulaşır.

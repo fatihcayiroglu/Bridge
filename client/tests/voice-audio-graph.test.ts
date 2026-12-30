@@ -85,9 +85,20 @@ describe('A — yerel mikrofon yerel olarak ÇALINMAZ', () => {
       '/js/core/DmCallPanel.svelte',
       '/js/core/EmptyServerStart.svelte',
       '/js/core/group-dm-voice.ts',
+      // Directive 28: reading the QR code of a new device (camera only, never sound).
+      '/js/core/settings/tabs/PairScan.svelte',
+      // D10-18-02: Bridge Studio draws the screen and the camera from two muted video elements; their sound goes
+      // only through its own mixer, never to the speakers (next test).
+      '/js/core/studio/StudioPanel.svelte',
       '/js/core/voice-actions.ts',
     ]);
   }, 60_000);
+
+  it('Studio\'s source video elements are muted and never shown or played aloud', () => {
+    const studio = read('js', 'core', 'studio', 'StudioPanel.svelte');
+    expect(studio).toMatch(/for \(const v of \[screenVideo, cameraVideo\]\) \{ v\.muted = true;/);
+    expect(studio).not.toMatch(/bind:this=\{(screenVideo|cameraVideo)\}/);
+  });
 
   it('DM aramasında YEREL video elemanı muted', () => {
     const dm = read('js', 'core', 'DmCallPanel.svelte');
@@ -99,6 +110,13 @@ describe('A — yerel mikrofon yerel olarak ÇALINMAZ', () => {
     const qr = read('js', 'core', 'EmptyServerStart.svelte');
     expect(qr).toMatch(/audio:\s*false/);
     const tag = qr.slice(qr.indexOf('bind:this={videoEl}'));
+    expect(tag.slice(0, 120)).toMatch(/\bmuted\b/);
+  });
+
+  it('the QR reader of a new device asks for no sound and its picture is muted', () => {
+    const qr = read('js', 'core', 'settings', 'tabs', 'PairScan.svelte');
+    expect(qr).toMatch(/audio:\s*false/);
+    const tag = qr.slice(qr.indexOf('<video'));
     expect(tag.slice(0, 120)).toMatch(/\bmuted\b/);
   });
 

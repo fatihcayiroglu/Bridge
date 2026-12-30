@@ -6,9 +6,14 @@
 
 #![forbid(unsafe_code)]
 
+pub mod battery;
 pub mod deeplink;
 pub mod fsutil;
 pub mod global_hotkeys;
+pub mod graphics;
+pub mod heat;
+pub mod load;
+pub mod notify;
 pub mod ptt;
 pub mod shortcuts;
 pub mod single_instance;

@@ -17,6 +17,7 @@
 
 import logger from './logger';
 import { sendPushToUser, type PushPayload } from './pushSender';
+import { wantsQuiet } from './presenceChoice';
 import { serverText, userLocale } from './serverLocale';
 
 export interface DmPushMessage {
@@ -63,7 +64,7 @@ function keyOf(recipientId: string, target: DmPushTarget): string {
 
 async function flush(recipientId: string, entry: Pending): Promise<void> {
   const last = entry.msgs[entry.msgs.length - 1];
-  if (!last) return;
+  if (!last || await wantsQuiet(recipientId)) return;
   const locale = await userLocale(recipientId);
   const target = entry.target;
   const conversation = target.kind === 'dm' ? senderName(last) : (target.groupName?.trim() || senderName(last));

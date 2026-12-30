@@ -1,0 +1,131 @@
+{
+  "about": "Resource budgets for active media workloads (D13-11-28), kept apart from the idle targets (D13-11-24 to D13-11-27, D13-11-29). Read with MEDIA-RESOURCE-BUDGETS.md. Checked by server/tests/media-budgets-contract.test.ts.",
+  "budgets": [
+    {
+      "id": "audio-send",
+      "workload": "audio call, what one person sends",
+      "resource": "bandwidth",
+      "budget": 64,
+      "unit": "kbit/s",
+      "status": "ceiling",
+      "code": "OPUS_MAX_KBPS",
+      "evidence": "docs/MEDIA_RELIABILITY.md#two-way-media-on-a-clean-network-e2e",
+      "measured": "64 kbit/s each way, 50 packets/s, 0 % loss"
+    },
+    {
+      "id": "audio-receive",
+      "workload": "audio call, what one person receives from n others",
+      "resource": "bandwidth",
+      "budget": 72,
+      "unit": "kbit/s per other person (Opus at 64 and its packet headers)",
+      "status": "measured",
+      "evidence": "docs/MEDIA_RELIABILITY.md#multi-user",
+      "measured": "2 streams 129 kbit/s, 4 streams 206 kbit/s, 5 streams 260 kbit/s"
+    },
+    {
+      "id": "sfu-cpu-audio",
+      "workload": "audio call, the server's media worker",
+      "resource": "CPU",
+      "budget": 1,
+      "unit": "% of one core per person",
+      "status": "measured",
+      "evidence": "docs/MEDIA_RELIABILITY.md#multi-user",
+      "measured": "1.5 % for 3, 2.7 % for 5, 3.1 % for 6 people"
+    },
+    {
+      "id": "sfu-ram-audio",
+      "workload": "audio call, the server process",
+      "resource": "RAM",
+      "budget": 200,
+      "unit": "MB for a room of 6",
+      "status": "measured",
+      "evidence": "docs/MEDIA_RELIABILITY.md#multi-user",
+      "measured": "about 150 MB for 3, 155 MB for 5, 160 MB for 6"
+    },
+    {
+      "id": "sfu-soak",
+      "workload": "a 20-minute call with churn",
+      "resource": "RAM drift",
+      "budget": 1,
+      "unit": "MB over 20 minutes (server and worker)",
+      "status": "measured",
+      "evidence": "docs/MEDIA_RELIABILITY.md#soak",
+      "measured": "node 160,280 to 160,296 kB, worker 14,192 to 14,192 kB"
+    },
+    {
+      "id": "web-heap-soak",
+      "workload": "a 20-minute call with churn, the web client",
+      "resource": "JS heap",
+      "budget": 16,
+      "unit": "MB",
+      "status": "measured",
+      "evidence": "docs/MEDIA_RELIABILITY.md#soak",
+      "measured": "9 to 11 MB"
+    },
+    {
+      "id": "camera-send",
+      "workload": "one camera, what one person sends (three layers)",
+      "resource": "bandwidth",
+      "budget": 3000,
+      "unit": "kbit/s for the top layer",
+      "status": "ceiling",
+      "code": "VIDEO_MAX_KBPS",
+      "evidence": "server/socket/handlers/mediasoup/config.ts",
+      "measured": "not on real cameras; synthetic noise runs 4 to 11 fps at the lab cap (MEDIA_RELIABILITY.md, video frame rate)"
+    },
+    {
+      "id": "camera-layers",
+      "workload": "one camera, the lower layers a receiver may take",
+      "resource": "bandwidth",
+      "budget": [
+        200,
+        500
+      ],
+      "unit": "kbit/s",
+      "status": "ceiling",
+      "code": "SIMULCAST_ENCODINGS",
+      "evidence": "server/socket/handlers/mediasoup/config.ts",
+      "measured": "layers chosen per receiver; not measured on real cameras"
+    },
+    {
+      "id": "screen-send",
+      "workload": "one screen share, what one person sends",
+      "resource": "bandwidth",
+      "budget": 2500,
+      "unit": "kbit/s",
+      "status": "ceiling",
+      "code": "SCREEN_MAX_KBPS",
+      "evidence": "server/socket/handlers/mediasoup/config.ts",
+      "measured": "not measured on real screens"
+    },
+    {
+      "id": "desktop-pictures",
+      "workload": "the desktop client with a channel of large photos open during a call",
+      "resource": "RAM",
+      "budget": 400,
+      "unit": "MB resident at the highest",
+      "status": "measured",
+      "evidence": "docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md#a-channel-full-of-photos",
+      "measured": "363 MB at the highest, 294 to 317 MB opened and scrolled (software drawing)"
+    },
+    {
+      "id": "desktop-picture-cache",
+      "workload": "the desktop client's decoded pictures",
+      "resource": "RAM",
+      "budget": [
+        48,
+        192
+      ],
+      "unit": "MB, a 64th of the computer's memory; 16 MB while memory is short",
+      "status": "ceiling",
+      "code": "pictures::budget",
+      "evidence": "prototypes/gpui-client/app/src/pictures.rs",
+      "measured": "the rule is tested (pictures_tests.rs); not measured on a 4 GB computer"
+    }
+  ],
+  "owed": [
+    "Client CPU, GPU, VRAM, frame times and battery for 1, 2, 4, 8 and 16 video streams on real cameras and machines (D13-11-02 to D13-11-16, D13-11-21, D13-11-22).",
+    "Video latency end to end (D13-11-19, D17-09-08).",
+    "Hardware and software encoding under equivalent conditions (D13-11-23)."
+  ]
+}

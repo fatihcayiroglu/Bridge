@@ -24,6 +24,9 @@ use crate::{Result, VoiceError};
 pub enum Target {
     /// A PipeWire node on the default PipeWire instance (a camera, or a lab `Video/Source`).
     Node(u32),
+    /// The camera that the session manager gives, through the remote of the camera portal or, without
+    /// one, the default PipeWire instance.
+    Camera(Option<OwnedFd>),
     /// A portal ScreenCast stream: the remote fd from `OpenPipeWireRemote` and the node id.
     Remote { fd: OwnedFd, node: u32 },
 }
@@ -52,7 +55,17 @@ fn err(e: impl std::fmt::Display) -> VoiceError {
     VoiceError::Video(format!("pipewire: {e}"))
 }
 
-fn format_pod() -> Vec<u8> {
+/// What to ask for first. Few cameras give a large picture without compression at 30 per second.
+fn preferred(role: &str) -> spa::utils::Rectangle {
+    let (width, height) = if role == "Camera" {
+        (640, 480)
+    } else {
+        (1920, 1080)
+    };
+    spa::utils::Rectangle { width, height }
+}
+
+fn format_pod(preferred: spa::utils::Rectangle) -> Vec<u8> {
     use spa::param::format::{FormatProperties, MediaSubtype, MediaType};
     use spa::param::video::VideoFormat;
     use spa::utils::{Fraction, Rectangle};
@@ -71,17 +84,16 @@ fn format_pod() -> Vec<u8> {
             VideoFormat::BGRA,
             VideoFormat::RGBx,
             VideoFormat::RGBA,
-            VideoFormat::I420
+            VideoFormat::I420,
+            VideoFormat::YUY2,
+            VideoFormat::NV12
         ),
         spa::pod::property!(
             FormatProperties::VideoSize,
             Choice,
             Range,
             Rectangle,
-            Rectangle {
-                width: 1920,
-                height: 1080
-            },
+            preferred,
             Rectangle {
                 width: 16,
                 height: 16
@@ -115,6 +127,8 @@ enum Layout {
     Bgrx,
     Rgbx,
     I420,
+    Yuy2,
+    Nv12,
 }
 
 impl PipeWireSource {
@@ -242,8 +256,10 @@ fn run_loop(
     let mainloop = pw::main_loop::MainLoop::new(None)?;
     let context = pw::context::Context::new(&mainloop)?;
     let (core, node) = match target {
-        Target::Node(n) => (context.connect(None)?, n),
-        Target::Remote { fd, node } => (context.connect_fd(fd, None)?, node),
+        Target::Node(n) => (context.connect(None)?, Some(n)),
+        Target::Camera(None) => (context.connect(None)?, None),
+        Target::Camera(Some(fd)) => (context.connect_fd(fd, None)?, None),
+        Target::Remote { fd, node } => (context.connect_fd(fd, None)?, Some(node)),
     };
     let _quit = quit_rx.attach(mainloop.loop_(), {
         let ml = mainloop.clone();
@@ -296,6 +312,8 @@ fn run_loop(
                 F::BGRx | F::BGRA => Layout::Bgrx,
                 F::RGBx | F::RGBA => Layout::Rgbx,
                 F::I420 => Layout::I420,
+                F::YUY2 => Layout::Yuy2,
+                F::NV12 => Layout::Nv12,
                 _ => return,
             };
             *l1.lock().unwrap() = Some((lay, info.size().width, info.size().height));
@@ -346,6 +364,30 @@ fn run_loop(
                         I420Frame::from_rgbx(w, h, src, stride, now)
                     }
                 }
+                Layout::Yuy2 => {
+                    let stride = if stride > 0 {
+                        stride as usize
+                    } else {
+                        w as usize * 2
+                    };
+                    let row = (w as usize & !1) * 2;
+                    if stride < row || src.len() < stride * (h as usize - 1) + row {
+                        return;
+                    }
+                    I420Frame::from_yuy2(w, h, src, stride, now)
+                }
+                Layout::Nv12 => {
+                    let stride = if stride > 0 {
+                        stride as usize
+                    } else {
+                        w as usize
+                    };
+                    let (h, rows) = (h as usize, h as usize / 2);
+                    if stride < w as usize || src.len() < stride * (h + rows) {
+                        return;
+                    }
+                    I420Frame::from_nv12(w, h as u32, src, stride, now)
+                }
                 Layout::I420 => {
                     let (w, h) = (w as usize, h as usize);
                     let ys = if stride > 0 { stride as usize } else { w };
@@ -373,11 +415,11 @@ fn run_loop(
             cv.notify_all();
         })
         .register()?;
-    let pod = format_pod();
+    let pod = format_pod(preferred(role));
     let mut params = [spa::pod::Pod::from_bytes(&pod).expect("format pod")];
     stream.connect(
         spa::utils::Direction::Input,
-        Some(node),
+        node,
         pw::stream::StreamFlags::AUTOCONNECT | pw::stream::StreamFlags::MAP_BUFFERS,
         &mut params,
     )?;

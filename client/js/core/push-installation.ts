@@ -7,6 +7,11 @@
 export const NATIVE_TOKEN_KEY = 'bridge_native_push_token';
 export const NATIVE_PLATFORM_KEY = 'bridge_native_push_platform';
 export const WEB_ENDPOINT_KEY = 'bridge_web_push_endpoint';
+/** The server holds the subscription of this browser for the account that is in use. */
+export const SERVER_SYNC_KEY = 'bridge_web_push_server_synced_v1';
+/** Set while more than one account is signed in in this browser (accounts.ts). */
+export const ACCOUNTS_KEY = 'bridge_accounts';
+const AGAIN = 'bridge_web_push_again:';
 
 export interface LogoutPushTargets {
   nativeToken?: string;
@@ -32,4 +37,18 @@ export function rememberWebEndpoint(endpoint: string | null): void {
     if (endpoint) localStorage.setItem(WEB_ENDPOINT_KEY, endpoint);
     else localStorage.removeItem(WEB_ENDPOINT_KEY);
   } catch { /* storage disabled */ }
+}
+
+/** Another account is used from now on: only one at a time is told about here, and this one again when it comes back. */
+export function pausePush(account: string): void {
+  try {
+    if (localStorage.getItem(SERVER_SYNC_KEY) === 'yes') localStorage.setItem(AGAIN + account, 'yes');
+    localStorage.removeItem(SERVER_SYNC_KEY);
+  } catch { /* storage disabled */ }
+  rememberWebEndpoint(null);
+}
+
+export const pushWasPaused = (account: string): boolean => read(AGAIN + account) === 'yes';
+export function forgetPausedPush(account: string): void {
+  try { localStorage.removeItem(AGAIN + account); } catch { /* storage disabled */ }
 }

@@ -244,7 +244,7 @@ async function apiRegisterOrLogin(fetch, user, cached) {
   const regRes = await fetch(`${BASE_URL}/api/register`, {
     method: 'POST',
     headers: BROWSER_HEADERS,
-    body: JSON.stringify({
+    body: JSON.stringify({ birthDate: '1990-01-01',
       username: user.username,
       email:    user.email,
       password: user.password,
@@ -381,7 +381,7 @@ async function ensureTwoFactorUser(fetch, cachedTwoFactor): Promise<{ username: 
     if (cachedTwoFactor?.username !== username) {
       const reg = await fetch(`${BASE_URL}/api/register`, {
         method: 'POST', headers: BROWSER_HEADERS,
-        body: JSON.stringify({ username, email: `${username}@bridge-e2e.test`, password, displayName: '2FA E2E' }),
+        body: JSON.stringify({ birthDate: '1990-01-01', username, email: `${username}@bridge-e2e.test`, password, displayName: '2FA E2E' }),
       });
       if (reg.ok) {
         const data = await reg.json().catch(() => ({}));

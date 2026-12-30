@@ -1,12 +1,17 @@
 <!-- client/js/core/CommandPalettePanel.svelte -->
 <!-- Sprint 115 — command-palette.ts (548 satır) → Svelte 5 Runes (ADR-0008 Faz 2) -->
 <script lang="ts">
+  import { currentShortcuts, formatCombo, shortcutMatches, type ShortcutAction } from './shortcuts/keymap.ts';
+  // The hint beside a command is the key a person set for it now, or none when they turned it off.
+  const keysFor = (action: ShortcutAction): string | undefined => formatCombo(currentShortcuts()[action]) || undefined;
   import { t } from './i18n/reactive.svelte.ts';
   import { focusTrap } from './a11y/focusTrap.ts';
   import { onMount, onDestroy } from 'svelte';
   import { BridgeRegistry } from './bridge-registry.js';
-  import { closeExclusivePeers } from './exclusive-surface.ts';
+  import { closeExclusivePeers, signInShown } from './exclusive-surface.ts';
   import { createLogger } from './logger.js';
+  import { apiFetch } from './api-fetch.ts';
+  import { getAPI } from './globals.ts';
   import {
     fetchMyPermissions,
     hasPerm,
@@ -48,6 +53,8 @@
   let panelEl = $state<HTMLDivElement | undefined>();
   let returnFocusEl: HTMLElement | null = null;
   let openSequence = 0;
+  /** Asked for this account, and whether it has a role on the installation without being its owner. */
+  let staff = $state({ id: '', yes: false });
 
   // ── Derived ────────────────────────────────────────────────────────────────
   let filtered = $derived.by(() => {
@@ -129,10 +136,25 @@
       const user = BridgeRegistry.has('getMe')
         ? BridgeRegistry.call<Record<string, unknown> | null>('getMe')
         : BridgeRegistry.has('me') ? BridgeRegistry.call<Record<string, unknown> | null>('me') : null;
-      return user?.isAdmin === true;
+      return user?.isAdmin === true || (staff.yes && staff.id === entityId(user));
     } catch (error) {
       log.warn('Komut paleti global admin durumunu okuyamadı', error);
       return false;
+    }
+  }
+
+  /** The profile only says who owns the installation; for everybody else the server is asked once per account. */
+  async function askForRoles(): Promise<void> {
+    const id = currentUserId();
+    if (!id || staff.id === id || currentUserIsSiteAdmin()) return;
+    staff = { id, yes: false };
+    try {
+      const answer = await apiFetch(`${getAPI()}/api/admin/me`);
+      const mine = answer.ok ? await answer.json() as { capabilities?: unknown } : null;
+      if (staff.id === id) staff = { id: mine ? id : '', yes: Array.isArray(mine?.capabilities) && mine.capabilities.length > 0 };
+    } catch (error) {
+      if (staff.id === id) staff = { id: '', yes: false };
+      log.warn('Platform rolleri okunamadı', error);
     }
   }
 
@@ -196,34 +218,34 @@
 
     if (BridgeRegistry.has('showFriendsPanel')) {
       navigation.push({
-        id: 'open-friends', label: t("ui_arkadaslari_ac", "Arkadaşları Aç"), category: 'Navigasyon', icon: 'people',
+        id: 'open-friends', label: t("ui_arkadaslari_ac", "Arkadaşları Aç"), category: t('cp_category_navigation'), icon: 'people',
         description: t("dm_friends_requests", "Arkadaşlar ve istekler"), keywords: ['friends', 'arkadaş', 'istek'],
         action: () => BridgeRegistry.call('showFriendsPanel'),
       });
     }
     if (BridgeRegistry.has('showInbox')) {
       navigation.push({
-        id: 'open-inbox', label: t("ui_gelen_kutusunu_ac", "Gelen Kutusunu Aç"), category: 'Navigasyon', icon: 'inbox',
+        id: 'open-inbox', label: t("ui_gelen_kutusunu_ac", "Gelen Kutusunu Aç"), category: t('cp_category_navigation'), icon: 'inbox',
         description: t("ui_okunmamislar_ve_bahsetmeler", "Okunmamışlar ve bahsetmeler"), keywords: ['inbox', 'gelen kutusu', 'mention', 'bahsetme'],
         action: () => BridgeRegistry.call('showInbox'),
       });
     }
     if (BridgeRegistry.has('showSaved')) {
       navigation.push({
-        id: 'open-saved', label: t("ui_kaydedilenler_takip", "Kaydedilenler / Takip"), category: 'Navigasyon', icon: 'saved',
+        id: 'open-saved', label: t("ui_kaydedilenler_takip", "Kaydedilenler / Takip"), category: t('cp_category_navigation'), icon: 'saved',
         description: t("ui_sonrasi_icin_kaydedilen_mesajlar", "Sonrası için kaydedilen mesajlar"), keywords: ['saved', 'follow-up', 'takip', 'kaydet'],
         action: () => BridgeRegistry.call('showSaved'),
       });
     }
     if (BridgeRegistry.has('showDmPanel')) {
       navigation.push({
-        id: 'open-dm-panel', label: t("ui_direkt_mesajlari_ac", "Direkt Mesajları Aç"), category: 'Navigasyon', icon: 'message',
+        id: 'open-dm-panel', label: t("ui_direkt_mesajlari_ac", "Direkt Mesajları Aç"), category: t('cp_category_navigation'), icon: 'message',
         keywords: ['dm', 'direct message', 'direkt mesaj'], action: () => BridgeRegistry.call('showDmPanel'),
       });
     }
     if (BridgeRegistry.has('showGroupDmPanel')) {
       navigation.push({
-        id: 'open-gdm-panel', label: t("ui_grup_dmleri_ac", "Grup DM’leri Aç"), category: 'Navigasyon', icon: 'people',
+        id: 'open-gdm-panel', label: t("ui_grup_dmleri_ac", "Grup DM’leri Aç"), category: t('cp_category_navigation'), icon: 'people',
         keywords: ['gdm', 'group dm', 'grup mesaj'], action: () => BridgeRegistry.call('showGroupDmPanel'),
       });
     }
@@ -238,7 +260,7 @@
           id: `channel-${commandKey(id)}`,
           label: t('palette_go_to_channel', 'Kanala Git: {name}', { name }),
           description: type === 'voice' ? t("ui_ses_kanali", "Ses kanalı") : t("ui_sunucu_kanali", "Sunucu kanalı"),
-          category: 'Navigasyon', icon: type === 'voice' ? 'headphones' : 'channel',
+          category: t('cp_category_navigation'), icon: type === 'voice' ? 'headphones' : 'channel',
           keywords: ['channel', 'kanal', name],
           action: () => BridgeRegistry.call('navigateToChannel', id),
         });
@@ -255,7 +277,7 @@
         navigation.push({
           id: `server-${commandKey(id)}`,
           label: t('palette_go_to_server', 'Sunucuya Git: {name}', { name }),
-          category: 'Navigasyon', icon: 'server', keywords: ['server', 'sunucu', name],
+          category: t('cp_category_navigation'), icon: 'server', keywords: ['server', 'sunucu', name],
           action: () => BridgeRegistry.call('selectServer', safeServer),
         });
       }
@@ -270,7 +292,7 @@
         seen.add(id);
         const name = personName(person);
         navigation.push({
-          id: `dm-${commandKey(id)}`, label: t('cp_open_dm_named', 'DM Aç: {name}', { name }), category: 'Navigasyon', icon: 'message',
+          id: `dm-${commandKey(id)}`, label: t('cp_open_dm_named', 'DM Aç: {name}', { name }), category: t('cp_category_navigation'), icon: 'message',
           keywords: ['dm', 'direct message', 'direkt mesaj', name, stringField(person, 'username')],
           action: () => BridgeRegistry.call('openDm', id, name, stringField(person, 'avatarColor') || undefined),
         });
@@ -286,7 +308,7 @@
         const safeGroup = { ...rawGroup, _id: id, name } as GroupSummary;
         navigation.push({
           id: `gdm-${commandKey(id)}`, label: t('cp_open_group_dm_named', 'Grup DM Aç: {name}', { name }),
-          category: 'Navigasyon', icon: 'people', keywords: ['gdm', 'group dm', 'grup', name],
+          category: t('cp_category_navigation'), icon: 'people', keywords: ['gdm', 'group dm', 'grup', name],
           action: () => BridgeRegistry.call('groupDmPanel:openGroupDm', safeGroup),
         });
       }
@@ -340,7 +362,7 @@
     if (sid && permissionBits !== null && hasPerm(permissionBits, PERM_MANAGE_SERVER)
       && BridgeRegistry.has('openServerSettings')) {
       serverActions.push({
-        id: 'server-health', label: 'Sistem Durumu', category: t('cp_category_server', 'Sunucu'), icon: 'diagnostics',
+        id: 'server-health', label: t('markup_sistem_durumu_c05e0f0'), category: t('cp_category_server', 'Sunucu'), icon: 'diagnostics',
         description: t("ui_veritabani_yuklemeler_realtime_ve_voice_servis_durum", "Veritabanı, yüklemeler, realtime ve voice servis durumunu aç"),
         keywords: ['health', 'status', 'sistem', 'durum', 'operator', 'servis'],
         action: () => BridgeRegistry.call('openServerSettings', 'health'),
@@ -359,13 +381,13 @@
     voice.push(
       {
         id: 'mute-toggle', label: t("ui_mikrofonu_ac_kapat", "Mikrofonu Aç/Kapat"), category: t('cp_category_voice', 'Ses'), icon: 'microphone',
-        shortcut: 'Ctrl+Shift+M', keywords: ['mute', 'mikrofon', 'ses', 'audio'],
+        shortcut: keysFor('mute'), keywords: ['mute', 'mikrofon', 'ses', 'audio'],
         action: () => BridgeRegistry.call('voicePanel:toggleMute'),
         available: () => voiceReady('voicePanel:toggleMute'),
       },
       {
         id: 'deafen-toggle', label: t("ui_hoparloru_ac_kapat", "Hoparlörü Aç/Kapat"), category: t('cp_category_voice', 'Ses'), icon: 'headphones',
-        shortcut: 'Ctrl+Shift+D', keywords: ['deafen', 'hoparlör', 'kulaklık', 'speaker'],
+        shortcut: keysFor('deafen'), keywords: ['deafen', 'hoparlör', 'kulaklık', 'speaker'],
         action: () => BridgeRegistry.call('voicePanel:toggleDeafen'),
         available: () => voiceReady('voicePanel:toggleDeafen'),
       },
@@ -378,7 +400,7 @@
     );
     if (BridgeRegistry.has('openVoiceCheck')) {
       voice.push({
-        id: 'voice-check', label: 'Voice Check', category: t('cp_category_voice', 'Ses'), icon: 'diagnostics',
+        id: 'voice-check', label: t('voice_check'), category: t('cp_category_voice', 'Ses'), icon: 'diagnostics',
         description: t("ui_mikrofon_cihaz_ve_baglanti_tanilamasi", "Mikrofon, cihaz ve bağlantı tanılaması"),
         keywords: ['voice check', 'diagnostics', 'tanılama', 'mikrofon testi', 'ses testi'],
         action: () => BridgeRegistry.call('openVoiceCheck'),
@@ -397,17 +419,25 @@
         // eklemez ve `available()` sayesinde kayit yoksa hic gorunmez.
         id: 'show-onboarding', label: t("ui_tanitim_turunu_goster", "Tanıtım Turunu Göster"),
         description: t("ui_bridgei_ilk_kez_kullananlar_icin_kisa_tur", "Bridge’i ilk kez kullananlar için kısa tur"),
-        icon: 'help', category: 'Uygulama',
+        icon: 'help', category: t('cp_category_app'),
         keywords: ['onboarding', 'tur', 'tanitim', 'tanıtım', 'yardim', 'yardım', 'help', 'tour'],
         action: () => BridgeRegistry.call('showOnboardingWizard'),
         available: () => BridgeRegistry.has('showOnboardingWizard'),
+      },
+      {
+        // D10-11-05: a person's own calendar across their communities (calendar/MyCalendarPanel.svelte).
+        id: 'open-my-calendar', label: t('cp_my_calendar'), description: t('cp_my_calendar_desc'),
+        icon: 'calendar', category: t('cp_category_app'),
+        keywords: ['calendar', 'takvim', 'events', 'etkinlik', 'ics', 'agenda'],
+        action: () => BridgeRegistry.call('openMyCalendar'),
+        available: () => BridgeRegistry.has('openMyCalendar'),
       },
       {
         // FAZ K/1 — KURESEL ARAMA. Dort kaynagi da kapsar (kanal, DM, grup DM,
         // konu yanitlari); sunucu secili olmasa da calisir.
         id: 'open-global-search', label: t("ui_tum_mesajlarda_ara", "Tüm Mesajlarda Ara"),
         description: t("ui_kanallar_dmler_grup_mesajlari_ve_konu_yanitlari", "Kanallar, DM’ler, grup mesajları ve konu yanıtları"),
-        icon: 'search', category: 'Uygulama', shortcut: 'Ctrl+F',
+        icon: 'search', category: t('cp_category_app'), shortcut: keysFor('search'),
         keywords: ['search', 'ara', 'bul', 'find', 'global', 'dm', 'mesaj'],
         action: () => BridgeRegistry.call('openGlobalSearch'),
         available: () => BridgeRegistry.has('openGlobalSearch'),
@@ -419,29 +449,47 @@
         // kuresel aramaya baglidir; sunucu ici arama kisayolsuz kalir.
         id: 'open-search', label: t("ui_sunucuda_ara", "Sunucuda Ara"),
         description: t("ui_bu_sunucunun_kanal_uye_ve_kanal_adlarinda_ara", "Bu sunucunun kanal, üye ve kanal adlarında ara"),
-        icon: 'search', category: 'Uygulama', keywords: ['search', 'ara', 'sunucu', 'üye', 'kanal'],
+        icon: 'search', category: t('cp_category_app'), keywords: ['search', 'ara', 'sunucu', 'üye', 'kanal'],
         action: () => { const currentSid = currentServerId(); if (currentSid) BridgeRegistry.call('openSearch', currentSid); },
         available: () => BridgeRegistry.has('openSearch') && Boolean(currentServerId()),
       },
       {
         id: 'open-polls', label: t("ui_kanal_anketleri", "Kanal Anketleri"),
         description: t("ui_bu_kanaldaki_anketleri_goruntule_olustur_ve_oy_ver", "Bu kanaldaki anketleri görüntüle, oluştur ve oy ver"),
-        icon: 'poll', category: 'Uygulama', keywords: ['poll', 'anket', 'vote', 'oy'],
+        icon: 'poll', category: t('cp_category_app'), keywords: ['poll', 'anket', 'vote', 'oy'],
         action: () => BridgeRegistry.call('openPolls'),
         available: () => BridgeRegistry.has('openPolls') && Boolean(BridgeRegistry.call<{ _id?: string } | null>('getCurrentChannel')?._id),
+      },
+      {
+        id: 'open-channel-pages', label: t('pg_title'), description: t('pg_show'),
+        icon: 'saved', category: t('cp_category_app'), keywords: ['not', 'note', 'wiki', 'görev', 'task', 'sayfa', 'page'],
+        action: () => BridgeRegistry.call('openChannelPages'),
+        available: () => BridgeRegistry.has('openChannelPages') && Boolean(BridgeRegistry.call<{ _id?: string } | null>('getCurrentChannel')?._id),
+      },
+      {
+        id: 'open-handoff', label: t('ho_title', 'Başka cihazda devam et'), description: t('ho_show', 'Bu sohbeti, görüşmeyi, oyunu ya da bir bağlantıyı kendi başka cihazına gönder'),
+        icon: 'people', category: t('cp_category_app'), keywords: ['handoff', 'continuity', 'device', 'cihaz', 'devam', 'telefon', 'phone', 'aktar'],
+        action: () => BridgeRegistry.call('openHandoff'),
+        available: () => BridgeRegistry.has('openHandoff'),
+      },
+      {
+        id: 'open-notes', label: t('nt_title', 'Notlarım'), description: t('nt_show', 'Yalnız senin gördüğün notlar, etiketler ve bağlantılar'),
+        icon: 'saved', category: t('cp_category_app'), keywords: ['not', 'note', 'notes', 'notlarım', 'bilgi', 'knowledge'],
+        action: () => BridgeRegistry.call('openNotes'),
+        available: () => BridgeRegistry.has('openNotes'),
       },
       {
         // FAZ K/5 — bildirim tercihleri artik GERCEK bir panel; acilis yolu da olmali.
         id: 'open-notification-prefs', label: t("ui_bildirim_ayarlari", "Bildirim Ayarları"),
         description: t("ui_sunucu_ve_kanal_bazli_bildirim_duzeyi_sessize_alma", "Sunucu ve kanal bazlı bildirim düzeyi, sessize alma"),
-        icon: 'inbox', category: 'Uygulama',
+        icon: 'inbox', category: t('cp_category_app'),
         keywords: ['bildirim', 'notification', 'sessiz', 'mute', 'snooze', 'erteleme'],
         action: () => BridgeRegistry.call('openNotificationPrefs'),
         available: () => BridgeRegistry.has('openNotificationPrefs') && Boolean(currentServerId()),
       },
       {
         id: 'open-plugin-marketplace', label: t("ui_bot_ve_eklenti_pazari", "Bot ve Eklenti Pazarı"),
-        description: t("ui_botlari_ve_eklentileri_kesfet", "Botları ve eklentileri keşfet"), icon: 'plugin', category: 'Uygulama',
+        description: t("ui_botlari_ve_eklentileri_kesfet", "Botları ve eklentileri keşfet"), icon: 'plugin', category: t('cp_category_app'),
         keywords: ['plugin', 'bot', 'marketplace', 'eklenti'],
         action: () => BridgeRegistry.call('openMarketplacePage'),
         available: () => BridgeRegistry.has('openMarketplacePage'),
@@ -455,19 +503,38 @@
       },
       {
         id: 'open-settings', label: t("ui_ayarlari_ac", "Ayarları Aç"), description: t("ui_kullanici_ayarlari_panelini_ac", "Kullanıcı ayarları panelini aç"),
-        icon: 'settings', category: 'Uygulama', shortcut: 'Ctrl+,',
+        icon: 'settings', category: t('cp_category_app'), shortcut: keysFor('settings'),
         keywords: ['settings', 'preferences', 'ayar', 'tercih', 'profil'],
         action: () => BridgeRegistry.call('openSettingsModal'),
         available: () => BridgeRegistry.has('openSettingsModal'),
       },
       {
         id: 'theme-toggle', label: t("tip_theme", "Temayı Değiştir"), description: t("ui_uygulama_temasini_degistir", "Uygulama temasını değiştir"),
-        icon: 'theme', category: 'Uygulama', shortcut: 'Ctrl+Shift+T',
+        icon: 'theme', category: t('cp_category_app'),
         keywords: ['switch theme', 'theme', 'dark', 'light', 'karanlık', 'aydınlık', 'tema'],
         action: () => BridgeRegistry.call('cycleTheme'),
         available: () => BridgeRegistry.has('cycleTheme'),
       },
     );
+
+    // D10-16: every space can be turned on from here, and the spaces left.
+    if (BridgeRegistry.has('spaces:store')) {
+      const spaceStore = BridgeRegistry.call<{ spaces: ReadonlyArray<{ id: string; name: string }>; activeId: string | null } | null>('spaces:store');
+      for (const space of spaceStore?.spaces ?? []) {
+        if (space.id === spaceStore?.activeId) continue;
+        app.push({
+          id: `space-${commandKey(space.id)}`, label: t('sp_cmd_switch', 'Alana geç: {name}', { name: space.name }),
+          icon: 'theme', category: t('cp_category_app'), keywords: ['space', 'alan', 'profile', space.name],
+          action: () => BridgeRegistry.call('spaces:activate', space.id),
+        });
+      }
+      if (spaceStore?.activeId) {
+        app.push({
+          id: 'space-leave', label: t('sp_leave', 'Alanlardan çık'), icon: 'theme', category: t('cp_category_app'),
+          keywords: ['space', 'alan', 'leave'], action: () => BridgeRegistry.call('spaces:leave'),
+        });
+      }
+    }
 
     const extras = BridgeRegistry.get<unknown>('extraCommands');
     return sanitizeCommands([...navigation, ...people, ...serverActions, ...voice, ...app,
@@ -512,6 +579,7 @@
     isVisible = true;
     query = '';
     selectedIdx = 0;
+    void askForRoles();
 
     const sid = currentServerId();
     if (sid) {
@@ -585,9 +653,19 @@
 
   function onGlobalKeyDown(e: KeyboardEvent) {
     // Ctrl/Cmd + K → aç
-    if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+    if (shortcutMatches('palette', e)) {
+      if (signInShown()) return;
       e.preventDefault();
       isVisible ? close() : open();
+      return;
+    }
+
+    if (shortcutMatches('settings', e) && BridgeRegistry.has('openSettingsModal')) {
+      if (signInShown()) return;
+      e.preventDefault();
+      // Ayarlar açık bir panelin ALTINDA açılmaz.
+      closeExclusivePeers('command'); close(false);
+      BridgeRegistry.call('openSettingsModal');
       return;
     }
 
@@ -748,6 +826,16 @@
                     <svg viewBox="0 0 24 24"><path d="M8 9a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0zM9 5 7 3m8 2 2-2M4 10h4m8 0h4M4 16h4m8 0h4"/><path d="M12 9v10"/></svg>
                   {:else if cmd.icon === 'keyboard'}
                     <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M6 10h.01M9 10h.01M12 10h.01M15 10h.01M18 10h.01M7 14h10"/></svg>
+                  {:else if cmd.icon === 'help'}
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1.9-1.1 1.8M12 16.5h.01"/></svg>
+                  {:else if cmd.icon === 'shield'}
+                    <svg viewBox="0 0 24 24"><path d="M12 3.5 5 6v5.5c0 4.2 2.9 7.4 7 9 4.1-1.6 7-4.8 7-9V6z"/></svg>
+                  {:else if cmd.icon === 'calendar'}
+                    <svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>
+                  {:else if cmd.icon === 'poll'}
+                    <svg viewBox="0 0 24 24"><path d="M6 19v-7M12 19V5M18 19v-10"/></svg>
+                  {:else if cmd.icon === 'plugin'}
+                    <svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0zM12 17v4"/></svg>
                   {:else if cmd.icon.startsWith('status-')}
                     <span class="cp-status-dot"></span>
                   {:else}
@@ -830,7 +918,7 @@
 
 .cp-icon {
   flex: 0 0 auto;
-  color: var(--brand);
+  color: var(--brand-ink);
   font-size: var(--text-lg);
   line-height: 1;
 }
@@ -848,6 +936,7 @@
 .cp-input {
   flex: 1;
   min-width: 0;
+  min-height: 28px;
   color: var(--text-primary);
   font: 600 var(--text-base)/1.4 var(--font-sans);
   background: transparent;
@@ -859,6 +948,7 @@
 
 .cp-esc {
   flex: 0 0 auto;
+  min-height: 24px;
   padding: 3px 7px;
   color: var(--text-secondary);
   font: 700 var(--text-2xs)/1.4 var(--font-mono);
@@ -935,7 +1025,7 @@
   stroke-width: 1.8;
 }
 
-.cp-item.selected .cp-item-icon { color: var(--brand); }
+.cp-item.selected .cp-item-icon { color: var(--brand-ink); }
 .cp-status-dot { width: 9px; height: 9px; background: var(--status-online); border: 2px solid var(--bg-2); border-radius: 50%; box-shadow: 0 0 0 1px var(--border-strong); }
 .icon-status-idle .cp-status-dot { background: var(--status-idle); }
 .icon-status-dnd .cp-status-dot { background: var(--status-dnd); }

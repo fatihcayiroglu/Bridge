@@ -6,6 +6,7 @@
 
 import { BridgeRegistry } from '../bridge-registry.ts';
 import { closeExclusivePeers } from '../exclusive-surface.ts';
+import { t } from '../i18n/index.ts';
 import { createLogger } from '../logger.ts';
 
 const log = createLogger('BotMarketplaceShim');
@@ -56,7 +57,7 @@ export async function openBotMarketplace(): Promise<void> {
     log.error('Bot Marketplace yüklenemedi', error);
     if (generation === myGeneration) {
       closeBotMarketplace();
-      void BridgeRegistry.call('toast', 'Bot Marketplace yüklenemedi. Tekrar deneyin.', 'error');
+      void BridgeRegistry.call('toast', t('mkt_open_failed'), 'error');
     }
   }
 }

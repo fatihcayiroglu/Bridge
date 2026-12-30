@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native-mobile/tools/strings.mjs from the catalogue of ten languages. Do not edit. -->
+<resources>
+    <string name="sign_in" formatted="false">Giriş Yap</string>
+    <string name="username" formatted="false">Kullanıcı Adı</string>
+    <string name="password" formatted="false">Şifre</string>
+    <string name="show_password" formatted="false">Şifreyi göster</string>
+    <string name="hide_password" formatted="false">Şifreyi gizle</string>
+    <string name="server_address" formatted="false">Sunucu adresi</string>
+    <string name="address_plain" formatted="false">Bu adres şifreli değil. https:// ile başlayan bir adres kullanın.</string>
+    <string name="address_bad" formatted="false">Bu bir sunucu adresi değil.</string>
+    <string name="two_factor_code" formatted="false">İki adımlı doğrulama kodu</string>
+    <string name="verify" formatted="false">Doğrula</string>
+    <string name="back" formatted="false">Geri</string>
+    <string name="sign_out" formatted="false">Çıkış yap</string>
+    <string name="sign_in_missing" formatted="false">Kullanıcı adı ve şifre gerekli.</string>
+    <string name="wrong_credentials" formatted="false">Kullanıcı adı veya şifre hatalı.</string>
+    <string name="wrong_code" formatted="false">Bu kod doğru değil.</string>
+    <string name="code_expired" formatted="false">Bu kod için çok geç. Yeniden giriş yapın.</string>
+    <string name="session_ended" formatted="false">Oturumun sona erdi. Yeniden giriş yap.</string>
+    <string name="server_unreachable" formatted="false">Sunucuya ulaşılamıyor. Adresi ve bağlantınızı denetleyin.</string>
+    <string name="too_many">Çok fazla deneme yapıldı. %1$s saniye sonra yeniden deneyin.</string>
+    <string name="vault_closed" formatted="false">Telefon oturumu güvenle saklayamadı. Bir dahaki sefere yeniden giriş yapacaksınız.</string>
+    <string name="unverified" formatted="false">Önce e-posta adresinizi, gönderilen bağlantıyla onaylayın.</string>
+    <string name="not_allowed" formatted="false">Bunu burada yapma izniniz yok.</string>
+    <string name="gone" formatted="false">Bu artık yok.</string>
+    <string name="too_long" formatted="false">Mesaj 2000 karakterden uzun.</string>
+    <string name="refused">Sunucu reddetti: %1$s</string>
+    <string name="unexpected" formatted="false">Sunucu, bu uygulamanın anlamadığı bir yanıt verdi.</string>
+    <string name="keys_elsewhere" formatted="false">Bu sohbet uçtan uca şifreli ve anahtarları bu telefonda değil.</string>
+    <string name="servers" formatted="false">Sunucular</string>
+    <string name="direct_messages" formatted="false">Direkt mesajlar</string>
+    <string name="composer" formatted="false">Mesaj gönder</string>
+    <string name="send" formatted="false">Gönder</string>
+    <string name="sending" formatted="false">Gönderiliyor…</string>
+    <string name="failed" formatted="false">Gönderilemedi</string>
+    <string name="waiting_for_line" formatted="false">Bağlantı bekleniyor; gelince gönderilecek.</string>
+    <string name="retry" formatted="false">Yeniden dene</string>
+    <string name="discard" formatted="false">Vazgeç</string>
+    <string name="edit" formatted="false">Düzenle</string>
+    <string name="edited" formatted="false">(düzenlendi)</string>
+    <string name="delete" formatted="false">Sil</string>
+    <string name="reply" formatted="false">Yanıtla</string>
+    <string name="replying" formatted="false">Yanıtlanıyor</string>
+    <string name="cancel_reply" formatted="false">Yanıtı iptal et</string>
+    <string name="cancel" formatted="false">Vazgeç</string>
+    <string name="save" formatted="false">Kaydet</string>
+    <string name="copy_text" formatted="false">Metni kopyala</string>
+    <string name="loading" formatted="false">Yükleniyor…</string>
+    <string name="no_messages" formatted="false">Burada henüz mesaj yok</string>
+    <string name="older" formatted="false">Daha eski mesajlar</string>
+    <string name="connecting" formatted="false">Bağlanıyor…</string>
+    <string name="offline_waiting" formatted="false">İnternet bağlantısı yok. Bağlantı geri geldiğinde devam edeceğiz.</string>
+    <string name="settings" formatted="false">Ayarlar</string>
+    <string name="theme" formatted="false">Tema</string>
+    <string name="theme_system" formatted="false">Sistemle aynı</string>
+    <string name="theme_light" formatted="false">Açık</string>
+    <string name="theme_dark" formatted="false">Koyu</string>
+    <string name="theme_midnight" formatted="false">Gece Yarısı</string>
+    <string name="theme_aurora" formatted="false">Aurora</string>
+    <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="second_factor" formatted="false">Bunun için doğrulama uygulamasındaki kod ya da bir yedek kod gerekiyor.</string>
+    <string name="pair_code" formatted="false">Diğer cihazdaki kod</string>
+    <string name="pair_open" formatted="false">Başka bir cihazla giriş yap</string>
+    <string name="pair_help" formatted="false">Oturumunun açık olduğu bir cihazda bunu kamerayla tara ya da kodu Ayarlar › Güvenlik altına yaz. Sonra orada izin ver.</string>
+    <string name="pair_getting" formatted="false">Kod alınıyor…</string>
+    <string name="pair_waiting" formatted="false">Diğer cihazdaki onay bekleniyor.</string>
+    <string name="pair_over" formatted="false">Kodun süresi doldu. Yeni bir kod al.</string>
+    <string name="pair_refused" formatted="false">Diğer cihazda reddedildi.</string>
+    <string name="pair_again" formatted="false">Yeni kod</string>
+    <string name="pair_enter" formatted="false">Yeni bir cihazı bağla</string>
+    <string name="pair_enter_help" formatted="false">Yeni cihazın giriş ekranında “Başka bir cihazla giriş yap”ı seç ve orada görünen kodu buraya yaz.</string>
+    <string name="pair_ask_title" formatted="false">Bu cihaz hesabına girsin mi?</string>
+    <string name="pair_ask">%1$s hesabına giriş yapmak istiyor.</string>
+    <string name="pair_allow" formatted="false">İzin ver</string>
+    <string name="pair_refuse" formatted="false">Reddet</string>
+    <string name="pair_allowed">İzin verildi: %1$s. Birazdan oturumu açılır.</string>
+    <string name="pair_refused_here" formatted="false">Reddedildi; o kod artık geçersiz.</string>
+    <string name="pair_unknown" formatted="false">Böyle bir kod yok ya da süresi dolmuş. Diğer cihazda yeni bir kod al.</string>
+    <string name="pair_lost" formatted="false">Sunucuya ulaşılamıyor. Yeniden deneniyor…</string>
+    <string name="pair_other_network" formatted="false">Dikkat: bu cihaz seninkinden farklı bir ağdan bağlanıyor.</string>
+    <string name="pair_ask_only">Yalnızca %1$s kodunu şu anda önündeki kendi cihazında görüyorsan izin ver. Kodu sana biri gönderdiyse reddet: hesabını ele geçirmeye çalışıyor olabilir.</string>
+    <string name="pair_seen" formatted="false">Diğer cihazın kodu okudu. Onayı orada ver.</string>
+    <string name="pair_taken" formatted="false">Bu kod başka bir cihazda açılmış. Onu yalnızca o cihaz onaylayabilir.</string>
+    <string name="pair_sign_in_again" formatted="false">Yeni cihazları onaylamak için bu cihazda yeniden giriş yap.</string>
+    <string name="session_desktop" formatted="false">Bridge masaüstü</string>
+    <string name="session_mobile" formatted="false">Bridge mobil</string>
+    <string name="session_unknown" formatted="false">Bilinmeyen uygulama</string>
+    <string name="cue_message">%1$s kişisinden mesaj</string>
+    <string name="cue_connect_lost" formatted="false">Bağlantı koptu. Yeniden deneniyor…</string>
+    <string name="cue_connect_back" formatted="false">Yeniden bağlandı</string>
+    <string name="cue_somebody" formatted="false">Biri</string>
+    <string name="friends" formatted="false">Arkadaşlar</string>
+    <string name="friends_none" formatted="false">Henüz arkadaşınız yok.</string>
+    <string name="friends_pending">Bekleyen (%1$s)</string>
+    <string name="friends_pending_none" formatted="false">Bekleyen istek yok.</string>
+    <string name="add_friend" formatted="false">Arkadaş ekle</string>
+    <string name="friend_name" formatted="false">Kullanıcı adı</string>
+    <string name="friend_send" formatted="false">İstek gönder</string>
+    <string name="friend_sent" formatted="false">Arkadaşlık isteği gönderildi.</string>
+    <string name="friend_accept" formatted="false">Kabul</string>
+    <string name="friend_decline" formatted="false">Reddet</string>
+    <string name="friend_remove" formatted="false">Arkadaşlıktan çıkar</string>
+    <string name="block_user" formatted="false">Kullanıcıyı engelle</string>
+    <string name="blocked_users" formatted="false">Engellenen kullanıcılar</string>
+    <string name="unblock" formatted="false">Engeli kaldır</string>
+    <string name="presence_online" formatted="false">Çevrimiçi</string>
+    <string name="presence_idle" formatted="false">Boşta</string>
+    <string name="presence_dnd" formatted="false">Rahatsız etmeyin</string>
+    <string name="presence_offline" formatted="false">Çevrimdışı</string>
+    <string name="world_title" formatted="false">3B dünya</string>
+    <string name="world_enter" formatted="false">3B dünyaya gir</string>
+    <string name="world_entering" formatted="false">3B dünyaya giriliyor</string>
+    <string name="world_leave" formatted="false">Dünyadan çık</string>
+    <string name="world_people">%1$s kişi burada</string>
+    <string name="world_play">%1$s oyna</string>
+    <string name="world_watch" formatted="false">İzle</string>
+    <string name="world_watch_stop" formatted="false">İzlemeyi bırak</string>
+    <string name="world_watching" formatted="false">İzliyorsun</string>
+    <string name="world_watchers">%1$s kişi izliyor</string>
+    <string name="world_follows">Görüntü %1$s ile gidiyor</string>
+    <string name="world_follow_next" formatted="false">Sonraki oyuncuyu izle</string>
+    <string name="world_up" formatted="false">İleri</string>
+    <string name="world_down" formatted="false">Geri</string>
+    <string name="world_left" formatted="false">Sola</string>
+    <string name="world_right" formatted="false">Sağa</string>
+    <string name="world_closed" formatted="false">Bu sunucuda 3B dünya açık değil</string>
+    <string name="world_too_far" formatted="false">Oyunun kapısına ulaşılamadı. Yeniden dene.</string>
+    <string name="world_err_full" formatted="false">Dünya dolu (en fazla 16 kişi)</string>
+    <string name="world_err_removed" formatted="false">Bir moderatör seni dünyadan çıkardı. Bir süre sonra yeniden deneyebilirsin.</string>
+    <string name="world_err_forbidden" formatted="false">Bu kanalın dünyasına girme iznin yok</string>
+    <string name="world_err_replaced" formatted="false">Dünya başka bir cihazında açıldı</string>
+    <string name="world_err_lost" formatted="false">Dünya bağlantısı koptu</string>
+    <string name="world_err_failed" formatted="false">İşlem yapılamadı</string>
+    <string name="world_err_game_full" formatted="false">Oyun başlamış veya dolu</string>
+    <string name="world_err_game" formatted="false">Oyun şu anda açılamıyor</string>
+    <string name="world_nobody_plays" formatted="false">Burada şu anda kimse oynamıyor</string>
+    <string name="world_watch_ended" formatted="false">İzlediğin oyun kapandı: herkes ayrıldı</string>
+    <string name="game_start" formatted="false">Oyunu başlat</string>
+    <string name="game_again" formatted="false">Yeniden oyna</string>
+    <string name="game_leave" formatted="false">Oyundan çık</string>
+    <string name="game_join" formatted="false">Katıl ve oyna</string>
+    <string name="game_main" formatted="false">Oyna ya da zıpla</string>
+    <string name="game_action" formatted="false">Kullan</string>
+    <string name="game_shoot" formatted="false">Vur</string>
+    <string name="game_drop" formatted="false">Bloğu bırak</string>
+    <string name="game_place" formatted="false">Topu yerleştir</string>
+    <string name="game_code">Kod: %1$s</string>
+    <string name="game_seats">%1$s/%2$s oyuncu, en az %3$s gerekli</string>
+    <string name="game_host">Oyunu %1$s başlatır</string>
+    <string name="game_winner">Kazanan: %1$s</string>
+    <string name="game_over" formatted="false">Oyun bitti</string>
+    <string name="games_title" formatted="false">Oyunlar</string>
+    <string name="games_players">%1$s–%2$s oyuncu</string>
+    <string name="games_players_exactly">%1$s oyuncu</string>
+</resources>

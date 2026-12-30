@@ -42,6 +42,29 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('a message that waits for an answer', () => {
+  const ask = (text: string) => BridgeRegistry.call('toast', text, 'warning', undefined, { label: 'Look', run: () => undefined });
+  const texts = () => visibleToasts().filter((one) => !one.classList.contains('fade-out')).map((one) => one.querySelector('.toast-text')!.textContent);
+
+  it('is shown once while it is there, and again after it was closed', () => {
+    ask('new device');
+    advance(60_000);
+    ask('new device');
+    expect(texts()).toEqual(['new device']);
+    visibleToasts()[0].querySelector<HTMLButtonElement>('.toast-close')!.click();
+    // At once: a second new device is a second warning.
+    ask('new device');
+    expect(texts()).toEqual(['new device']);
+  });
+
+  it('is never pushed out by what is only told', () => {
+    ask('new device');
+    ask('token used twice');
+    for (let n = 0; n < 9; n++) toast(`told ${n}`, 'info');
+    expect(texts()).toEqual(['new device', 'token used twice', 'told 7', 'told 8']);
+  });
+});
+
 describe('toast host (ApiErrorToast)', () => {
   it('mount olunca kendini BridgeRegistry\'ye kaydeder', () => {
     expect(BridgeRegistry.has('toast')).toBe(true);

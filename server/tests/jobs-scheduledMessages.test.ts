@@ -250,6 +250,18 @@ describe('scheduled message dispatcher', () => {
     expect(row.failureReason).toBe('membership_revoked');
   });
 
+  it('tells the author, and nobody else, that a message was given up on', async () => {
+    jest.useFakeTimers();
+    const scheduled = await seedScheduledMsg();
+    await mockDbInstance.members.remove({ userId: 'u1', serverId: 's1' });
+    const emit = jest.fn();
+    const io = { to: jest.fn().mockReturnValue({ emit }) };
+    startScheduledJob(io as any);
+    await tick();
+    expect(io.to.mock.calls).toEqual([['user:u1']]);
+    expect(emit.mock.calls).toEqual([['scheduled:failed', { id: scheduled._id, serverId: 's1', channelId: 'ch1' }]]);
+  });
+
   it('fails closed when channel send permission was revoked after scheduling', async () => {
     jest.useFakeTimers();
     const scheduled = await seedScheduledMsg();

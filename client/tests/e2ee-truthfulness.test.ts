@@ -157,7 +157,12 @@ describe('D0 — E2EE iddiası ürün yüzeyine bağlı DEĞİLDİR', () => {
 
     // P8-07 / X-P8-G (2026-11-24): integrity hashing (model download, chunk uploads) lives in ONE file that may only
     // compute SHA-256 digests. That is not encryption and holds no key; checked below.
-    expect(crypto).toEqual(['js/core/integrity/sha256.ts', 'js/core/local-first/crypto.ts']);
+    // Marketplace (2026-12-25): the signature of a package is checked in ONE file that may only import a public key and verify.
+    expect(crypto).toEqual(['js/core/integrity/sha256.ts', 'js/core/local-first/crypto.ts', 'js/core/marketplace/signature.ts']);
+    const signature = read('js/core/marketplace/signature.ts');
+    expect(signature.match(/crypto\.subtle\.[a-zA-Z]+/g)).toEqual(['crypto.subtle.importKey', 'crypto.subtle.verify']);
+    expect(signature).toContain("false, ['verify']");
+    expect(signature).not.toMatch(/encrypt|decrypt|generateKey|deriveKey|exportKey|wrapKey|\.sign\(|E2EE/i);
     const integrity = read('js/core/integrity/sha256.ts');
     expect(integrity.match(/crypto\.subtle\.[a-zA-Z]+/g)).toEqual(['crypto.subtle.digest']);
     expect(integrity).toContain("crypto.subtle.digest('SHA-256'");

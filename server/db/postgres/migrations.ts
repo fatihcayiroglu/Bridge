@@ -10,7 +10,7 @@
 //   4. Ek TypeScript sabitleri gerekiyorsa migrations_pg/NNN_..._inline.ts yaz
 //      ve import'u bu dosyanın BAŞINA ekle (diğer import'larla birlikte).
 
-import { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import logger from '../../lib/logger';
 import { BOT_MARKETPLACE_TABLES } from '../migrations_pg/010_bot_marketplace_inline';
 import {
@@ -841,6 +841,8 @@ const EXTRA_TABLES: string[] = [
   `ALTER TABLE server_bots ADD COLUMN IF NOT EXISTS "grantedScopes" JSONB NOT NULL DEFAULT '["commands"]'::jsonb`,
   // Migration 075 — the language a person reads; NULL until the client reports it.
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS locale TEXT`,
+  // 116: a new recovery address waits beside the verified one until its link is opened.
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS "emailPending" TEXT`,
   // Migration 103 — game SDK grants.
   `CREATE TABLE IF NOT EXISTS game_sdk_grants (
   _id TEXT PRIMARY KEY,
@@ -900,8 +902,624 @@ const EXTRA_TABLES: string[] = [
   `CREATE UNIQUE INDEX IF NOT EXISTS uniq_personal_data_requests_open ON personal_data_requests("userId") WHERE status = 'received'`,
   // Migration 102 — opt-in friend suggestions.
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS "friendSuggestions" BOOLEAN NOT NULL DEFAULT FALSE`,
+  // Migration 108 — the sessions of an account and its security activity.
+  `ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS client TEXT`,
+  `ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS "startedAt" BIGINT`,
+  `ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS "sessionId" TEXT`,
+  `ALTER TABLE native_push_tokens ADD COLUMN IF NOT EXISTS "sessionId" TEXT`,
+  `CREATE TABLE IF NOT EXISTS account_activity (
+  _id TEXT PRIMARY KEY,
+  "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  client TEXT,
+  "createdAt" BIGINT NOT NULL
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_account_activity_user ON account_activity("userId", "createdAt" DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_account_activity_age ON account_activity("createdAt")`,
+  // Migration 109 — delivery of end-to-end encrypted conversations.
+  `CREATE TABLE IF NOT EXISTS e2ee_devices (
+  _id TEXT PRIMARY KEY,
+  "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+  "sessionId" TEXT NOT NULL,
+  client TEXT,
+  "createdAt" BIGINT NOT NULL
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_e2ee_devices_user ON e2ee_devices("userId")`,
+  `CREATE TABLE IF NOT EXISTS e2ee_key_packages (
+  id BIGSERIAL PRIMARY KEY,
+  "deviceId" TEXT NOT NULL REFERENCES e2ee_devices(_id) ON DELETE CASCADE,
+  package TEXT NOT NULL,
+  "lastResort" BOOLEAN NOT NULL DEFAULT FALSE
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_e2ee_key_packages_device ON e2ee_key_packages("deviceId", "lastResort", id)`,
+  `CREATE TABLE IF NOT EXISTS e2ee_conversations (
+  _id TEXT PRIMARY KEY,
+  "mlsGroup" TEXT NOT NULL,
+  epoch BIGINT NOT NULL,
+  head BIGINT NOT NULL,
+  since BIGINT NOT NULL,
+  "createdAt" BIGINT NOT NULL
+)`,
+  `CREATE TABLE IF NOT EXISTS e2ee_log (
+  "conversationId" TEXT NOT NULL REFERENCES e2ee_conversations(_id) ON DELETE CASCADE,
+  position BIGINT NOT NULL,
+  "senderUser" TEXT,
+  "senderDevice" TEXT NOT NULL,
+  "messageId" TEXT NOT NULL,
+  change BOOLEAN NOT NULL,
+  bytes TEXT NOT NULL,
+  "createdAt" BIGINT NOT NULL,
+  PRIMARY KEY ("conversationId", position)
+)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_e2ee_log_once ON e2ee_log("conversationId", "senderDevice", "messageId")`,
+  `CREATE INDEX IF NOT EXISTS idx_e2ee_log_age ON e2ee_log("createdAt")`,
+  `CREATE INDEX IF NOT EXISTS idx_e2ee_log_sender ON e2ee_log("senderUser")`,
+  `CREATE TABLE IF NOT EXISTS e2ee_welcomes (
+  "conversationId" TEXT NOT NULL REFERENCES e2ee_conversations(_id) ON DELETE CASCADE,
+  "deviceId" TEXT NOT NULL REFERENCES e2ee_devices(_id) ON DELETE CASCADE,
+  position BIGINT NOT NULL,
+  bytes TEXT NOT NULL,
+  "createdAt" BIGINT NOT NULL,
+  PRIMARY KEY ("conversationId", "deviceId")
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_e2ee_welcomes_device ON e2ee_welcomes("deviceId")`,
+  `CREATE TABLE IF NOT EXISTS e2ee_files (
+  _id TEXT PRIMARY KEY,
+  "conversationId" TEXT NOT NULL REFERENCES e2ee_conversations(_id) ON DELETE CASCADE,
+  "senderUser" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+  bytes BYTEA NOT NULL,
+  "createdAt" BIGINT NOT NULL
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_e2ee_files_conversation ON e2ee_files("conversationId")`,
+  `CREATE INDEX IF NOT EXISTS idx_e2ee_files_sender ON e2ee_files("senderUser")`,
+  `CREATE INDEX IF NOT EXISTS idx_e2ee_files_age ON e2ee_files("createdAt")`,
+  // Migration 110 — appeals against moderation. (audit_logs."targetId" is added above.)
+  `CREATE TABLE IF NOT EXISTS moderation_appeals (
+  _id TEXT PRIMARY KEY,
+  "serverId" TEXT NOT NULL REFERENCES servers(_id) ON DELETE CASCADE,
+  "decisionId" TEXT NOT NULL,
+  action TEXT NOT NULL,
+  "appellantId" TEXT NOT NULL,
+  "originalActorId" TEXT,
+  statement TEXT NOT NULL,
+  "appealState" TEXT NOT NULL,
+  "decidedAt" BIGINT NOT NULL,
+  "submittedAt" BIGINT NOT NULL,
+  "reviewerId" TEXT,
+  "resolvedAt" BIGINT,
+  "reasonCode" TEXT,
+  answer TEXT
+)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_moderation_appeals_once ON moderation_appeals("decisionId")`,
+  `CREATE INDEX IF NOT EXISTS idx_moderation_appeals_server ON moderation_appeals("serverId", "appealState", "submittedAt")`,
+  `CREATE INDEX IF NOT EXISTS idx_moderation_appeals_appellant ON moderation_appeals("appellantId")`,
+  `CREATE INDEX IF NOT EXISTS idx_audit_target ON audit_logs("targetId", "createdAt" DESC)`,
+  // Migration 111 — the administration log shows when it was changed.
+  `ALTER TABLE admin_logs ADD COLUMN IF NOT EXISTS seq BIGINT`,
+  `ALTER TABLE admin_logs ADD COLUMN IF NOT EXISTS seal TEXT`,
+  `ALTER TABLE admin_logs ADD COLUMN IF NOT EXISTS "sealKey" TEXT`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_admin_logs_seq ON admin_logs(seq) WHERE seq IS NOT NULL`,
+  // Migration 112 — roles on the whole installation.
+  `CREATE TABLE IF NOT EXISTS platform_roles (
+  _id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  capabilities JSONB NOT NULL,
+  "createdBy" TEXT,
+  "createdAt" BIGINT NOT NULL,
+  "updatedAt" BIGINT NOT NULL
+)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_platform_roles_name ON platform_roles(LOWER(name))`,
+  `CREATE TABLE IF NOT EXISTS platform_role_grants (
+  "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+  "roleId" TEXT NOT NULL,
+  "grantedBy" TEXT,
+  "grantedAt" BIGINT NOT NULL,
+  "expiresAt" BIGINT,
+  PRIMARY KEY ("userId", "roleId")
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_platform_role_grants_role ON platform_role_grants("roleId")`,
+  // Migration 113 — reaction roles of which a person has only one; rules of the installation's staff.
+  `ALTER TABLE reaction_roles ADD COLUMN IF NOT EXISTS exclusive BOOLEAN NOT NULL DEFAULT FALSE`,
+  `ALTER TABLE reaction_roles ADD COLUMN IF NOT EXISTS "byPlatform" BOOLEAN NOT NULL DEFAULT FALSE`,
+  `CREATE INDEX IF NOT EXISTS idx_rr_server ON reaction_roles("serverId")`,
+  // Migration 118 — what a community asks for before a command of a bot may be used.
+  `CREATE TABLE IF NOT EXISTS bot_command_rules (
+    _id TEXT PRIMARY KEY,
+    "serverId" TEXT NOT NULL REFERENCES servers(_id) ON DELETE CASCADE,
+    "botId" TEXT NOT NULL REFERENCES bots(_id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('slash', 'context')),
+    name TEXT NOT NULL,
+    permission TEXT NOT NULL,
+    "updatedAt" BIGINT NOT NULL,
+    UNIQUE ("serverId", "botId", kind, name)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_bot_command_rules_bot ON bot_command_rules("botId")`,
+  // Migration 119 — pages and tasks of a channel.
+  `CREATE TABLE IF NOT EXISTS channel_pages (
+    _id TEXT PRIMARY KEY,
+    "serverId" TEXT NOT NULL REFERENCES servers(_id) ON DELETE CASCADE,
+    "channelId" TEXT NOT NULL REFERENCES channels(_id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+    "createdBy" TEXT,
+    "updatedBy" TEXT,
+    "createdAt" BIGINT NOT NULL,
+    "updatedAt" BIGINT NOT NULL
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS uq_channel_pages_title ON channel_pages("channelId", lower(title))`,
+  `CREATE INDEX IF NOT EXISTS idx_channel_pages_server ON channel_pages("serverId")`,
+  `CREATE INDEX IF NOT EXISTS idx_channel_pages_created_by ON channel_pages("createdBy")`,
+  `CREATE INDEX IF NOT EXISTS idx_channel_pages_updated_by ON channel_pages("updatedBy")`,
+  `CREATE TABLE IF NOT EXISTS channel_page_versions (
+    "pageId" TEXT NOT NULL REFERENCES channel_pages(_id) ON DELETE CASCADE,
+    version INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    "savedBy" TEXT,
+    "savedAt" BIGINT NOT NULL,
+    PRIMARY KEY ("pageId", version)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_channel_page_versions_saved_by ON channel_page_versions("savedBy")`,
+  `CREATE TABLE IF NOT EXISTS channel_tasks (
+    _id TEXT PRIMARY KEY,
+    "serverId" TEXT NOT NULL REFERENCES servers(_id) ON DELETE CASCADE,
+    "channelId" TEXT NOT NULL REFERENCES channels(_id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    done BOOLEAN NOT NULL DEFAULT FALSE,
+    "assigneeId" TEXT,
+    "dueAt" BIGINT,
+    version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+    "createdBy" TEXT,
+    "createdAt" BIGINT NOT NULL,
+    "updatedAt" BIGINT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_channel_tasks_channel ON channel_tasks("channelId", done, "createdAt")`,
+  `CREATE INDEX IF NOT EXISTS idx_channel_tasks_server ON channel_tasks("serverId")`,
+  `CREATE INDEX IF NOT EXISTS idx_channel_tasks_assignee ON channel_tasks("assigneeId")`,
+  `CREATE INDEX IF NOT EXISTS idx_channel_tasks_created_by ON channel_tasks("createdBy")`,
+  // Migration 131 — Bridge Workspace and Knowledge: board columns, tags and links of pages, a person's own notes.
+  `ALTER TABLE channel_tasks ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'todo'`,
+  `UPDATE channel_tasks SET status = 'done' WHERE done AND status <> 'done'`,
+  `ALTER TABLE channel_tasks DROP CONSTRAINT IF EXISTS channel_tasks_status_check`,
+  `ALTER TABLE channel_tasks ADD CONSTRAINT channel_tasks_status_check CHECK (status IN ('todo', 'doing', 'done'))`,
+  `ALTER TABLE channel_pages ADD COLUMN IF NOT EXISTS tags JSONB NOT NULL DEFAULT '[]'`,
+  `ALTER TABLE channel_pages ADD COLUMN IF NOT EXISTS links JSONB NOT NULL DEFAULT '[]'`,
+  `CREATE INDEX IF NOT EXISTS idx_channel_pages_links ON channel_pages USING GIN (links)`,
+  `CREATE INDEX IF NOT EXISTS idx_channel_pages_tags ON channel_pages USING GIN (tags)`,
+  `CREATE TABLE IF NOT EXISTS personal_notes (
+    _id TEXT PRIMARY KEY,
+    "ownerId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    tags JSONB NOT NULL DEFAULT '[]',
+    links JSONB NOT NULL DEFAULT '[]',
+    version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+    "createdAt" BIGINT NOT NULL,
+    "updatedAt" BIGINT NOT NULL
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS uq_personal_notes_title ON personal_notes("ownerId", lower(title))`,
+  `CREATE INDEX IF NOT EXISTS idx_personal_notes_owner ON personal_notes("ownerId", "updatedAt" DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_personal_notes_links ON personal_notes USING GIN (links)`,
+  `CREATE TABLE IF NOT EXISTS personal_note_versions (
+    "noteId" TEXT NOT NULL REFERENCES personal_notes(_id) ON DELETE CASCADE,
+    version INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    "savedAt" BIGINT NOT NULL,
+    PRIMARY KEY ("noteId", version)
+  )`,
+  // Migration 120 — how the rounds of the games ended.
+  `CREATE TABLE IF NOT EXISTS game_results (
+    _id TEXT PRIMARY KEY,
+    "serverId" TEXT NOT NULL REFERENCES servers(_id) ON DELETE CASCADE,
+    "channelId" TEXT NOT NULL REFERENCES channels(_id) ON DELETE CASCADE,
+    game TEXT NOT NULL,
+    reason TEXT,
+    "startedAt" BIGINT NOT NULL,
+    "endedAt" BIGINT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_game_results_server ON game_results("serverId", game, "endedAt")`,
+  `CREATE INDEX IF NOT EXISTS idx_game_results_channel ON game_results("channelId")`,
+  `CREATE TABLE IF NOT EXISTS game_result_players (
+    "resultId" TEXT NOT NULL REFERENCES game_results(_id) ON DELETE CASCADE,
+    "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+    score INTEGER,
+    won BOOLEAN NOT NULL,
+    PRIMARY KEY ("resultId", "userId")
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_game_result_players_user ON game_result_players("userId")`,
+  // Migration 121 — tournaments of the games.
+  `CREATE TABLE IF NOT EXISTS game_tournaments (
+    _id TEXT PRIMARY KEY,
+    "serverId" TEXT NOT NULL REFERENCES servers(_id) ON DELETE CASCADE,
+    "createdBy" TEXT REFERENCES users(_id) ON DELETE SET NULL,
+    name TEXT NOT NULL,
+    game TEXT NOT NULL,
+    places INTEGER NOT NULL CHECK (places BETWEEN 2 AND 32),
+    bracket INTEGER,
+    "createdAt" BIGINT NOT NULL,
+    "startedAt" BIGINT,
+    "endedAt" BIGINT,
+    "winnerId" TEXT REFERENCES users(_id) ON DELETE SET NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_game_tournaments_server ON game_tournaments("serverId", "createdAt")`,
+  `CREATE INDEX IF NOT EXISTS idx_game_tournaments_created_by ON game_tournaments("createdBy")`,
+  `CREATE INDEX IF NOT EXISTS idx_game_tournaments_winner ON game_tournaments("winnerId")`,
+  `CREATE TABLE IF NOT EXISTS game_tournament_players (
+    "tournamentId" TEXT NOT NULL REFERENCES game_tournaments(_id) ON DELETE CASCADE,
+    "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+    "joinedAt" BIGINT NOT NULL,
+    seed INTEGER,
+    "outAt" BIGINT,
+    PRIMARY KEY ("tournamentId", "userId")
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_game_tournament_players_user ON game_tournament_players("userId")`,
+  `CREATE TABLE IF NOT EXISTS game_tournament_wins (
+    "tournamentId" TEXT NOT NULL REFERENCES game_tournaments(_id) ON DELETE CASCADE,
+    round INTEGER NOT NULL,
+    slot INTEGER NOT NULL,
+    "winnerId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+    "resultId" TEXT REFERENCES game_results(_id) ON DELETE SET NULL,
+    PRIMARY KEY ("tournamentId", round, slot)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_game_tournament_wins_winner ON game_tournament_wins("winnerId")`,
+  `CREATE INDEX IF NOT EXISTS idx_game_tournament_wins_result ON game_tournament_wins("resultId")`,
+  // Migration 114 — the logs of the communities are sealed.
+  `ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS seq BIGINT`,
+  `ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS seal TEXT`,
+  `ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS "sealKey" TEXT`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_audit_logs_seq ON audit_logs("serverId", seq) WHERE seq IS NOT NULL`,
+  `CREATE TABLE IF NOT EXISTS audit_log_cuts (
+  "serverId" TEXT PRIMARY KEY,
+  seq BIGINT NOT NULL,
+  seal TEXT NOT NULL,
+  "cutSeal" TEXT NOT NULL,
+  "cutKey" TEXT NOT NULL,
+  "cutAt" BIGINT NOT NULL
+)`,
+  // Migration 115 — packages of the marketplace.
+  `CREATE TABLE IF NOT EXISTS marketplace_publishers (
+  _id TEXT PRIMARY KEY,
+  "userId" TEXT NOT NULL,
+  handle TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  "publicKey" TEXT NOT NULL,
+  domain TEXT,
+  "verifiedAt" BIGINT,
+  "suspendedAt" BIGINT,
+  reason TEXT,
+  "createdAt" BIGINT NOT NULL
+)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_marketplace_publishers_user ON marketplace_publishers("userId") WHERE "userId" <> 'deleted-user'`,
+  `CREATE TABLE IF NOT EXISTS marketplace_packages (
+  _id TEXT PRIMARY KEY,
+  "publisherId" TEXT NOT NULL REFERENCES marketplace_publishers(_id),
+  kind TEXT NOT NULL CONSTRAINT marketplace_packages_kind_valid CHECK (kind IN ('theme', 'plugin', 'game', 'template')),
+  state TEXT NOT NULL DEFAULT 'listed' CONSTRAINT marketplace_packages_state_valid CHECK (state IN ('listed', 'withdrawn', 'revoked')),
+  featured BOOLEAN NOT NULL DEFAULT FALSE,
+  "latestVersionId" TEXT,
+  uses INTEGER NOT NULL DEFAULT 0,
+  reason TEXT,
+  "createdAt" BIGINT NOT NULL,
+  "updatedAt" BIGINT NOT NULL
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_marketplace_packages_kind ON marketplace_packages(kind, state)`,
+  `CREATE TABLE IF NOT EXISTS marketplace_versions (
+  _id TEXT PRIMARY KEY,
+  "packageId" TEXT NOT NULL REFERENCES marketplace_packages(_id) ON DELETE CASCADE,
+  version TEXT NOT NULL,
+  state TEXT NOT NULL DEFAULT 'pending' CONSTRAINT marketplace_versions_state_valid CHECK (state IN ('pending', 'approved', 'rejected', 'revoked')),
+  digest TEXT NOT NULL,
+  signature TEXT NOT NULL,
+  "publicKey" TEXT NOT NULL,
+  manifest JSONB NOT NULL,
+  package TEXT NOT NULL,
+  "reviewedBy" TEXT,
+  "reviewedAt" BIGINT,
+  reason TEXT,
+  "createdAt" BIGINT NOT NULL,
+  UNIQUE ("packageId", version)
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_marketplace_versions_state ON marketplace_versions(state, "createdAt")`,
+  `CREATE TABLE IF NOT EXISTS marketplace_installs (
+  _id TEXT PRIMARY KEY,
+  "packageId" TEXT NOT NULL REFERENCES marketplace_packages(_id) ON DELETE CASCADE,
+  "versionId" TEXT NOT NULL REFERENCES marketplace_versions(_id) ON DELETE CASCADE,
+  "userId" TEXT REFERENCES users(_id) ON DELETE CASCADE,
+  "serverId" TEXT REFERENCES servers(_id) ON DELETE CASCADE,
+  permissions JSONB NOT NULL DEFAULT '[]',
+  "publicKey" TEXT NOT NULL,
+  "createdAt" BIGINT NOT NULL,
+  "updatedAt" BIGINT NOT NULL,
+  CONSTRAINT marketplace_installs_one_holder CHECK (("userId" IS NULL) <> ("serverId" IS NULL))
+)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_marketplace_installs_user ON marketplace_installs("userId", "packageId") WHERE "userId" IS NOT NULL`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_marketplace_installs_server ON marketplace_installs("serverId", "packageId") WHERE "serverId" IS NOT NULL`,
+  `CREATE INDEX IF NOT EXISTS idx_marketplace_installs_package ON marketplace_installs("packageId")`,
+  `CREATE TABLE IF NOT EXISTS marketplace_reports (
+  _id TEXT PRIMARY KEY,
+  "packageId" TEXT NOT NULL REFERENCES marketplace_packages(_id) ON DELETE CASCADE,
+  version TEXT,
+  "reporterId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+  reason TEXT NOT NULL,
+  detail TEXT NOT NULL DEFAULT '',
+  "closedAt" BIGINT,
+  outcome TEXT,
+  "createdAt" BIGINT NOT NULL
+)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_marketplace_reports_open ON marketplace_reports("packageId", "reporterId") WHERE "closedAt" IS NULL`,
   // Migration 107 — the account's avatar in the social world.
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS "worldAppearance" JSONB`,
+  // Migration 122 — the look of the interface kept for the person's other devices.
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS "savedLook" JSONB`,
+  // Migration 128 — the spaces a person keeps for their other devices (routes/accountSpaces.ts).
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS "savedSpaces" JSONB`,
+  // Migration 129 — what a person is open to now, and when their status goes (lib/presenceIntent.ts).
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS intent TEXT`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS "statusExpiresAt" BIGINT`,
+  `CREATE INDEX IF NOT EXISTS idx_users_status_expires ON users("statusExpiresAt") WHERE "statusExpiresAt" IS NOT NULL`,
+  // Migration 123 — the age policy (lib/ageAssurance.ts).
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS "adultOn" DATE`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS "ageAssurance" TEXT`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS "ageDeclaredAt" BIGINT`,
+  // Migration 124 — parental controls (lib/guardians.ts).
+  `CREATE TABLE IF NOT EXISTS guardian_links (
+    _id TEXT PRIMARY KEY,
+    "teenId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+    "guardianId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+    "linkState" TEXT NOT NULL CHECK ("linkState" IN ('invited', 'active', 'ended')),
+    "lockDmFriends" BOOLEAN NOT NULL DEFAULT TRUE,
+    "lockSuggestionsOff" BOOLEAN NOT NULL DEFAULT TRUE,
+    "createdAt" BIGINT NOT NULL,
+    "activeAt" BIGINT,
+    "endedAt" BIGINT,
+    CHECK ("teenId" <> "guardianId")
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_guardian_links_pair ON guardian_links("teenId", "guardianId")`,
+  `CREATE INDEX IF NOT EXISTS idx_guardian_links_guardian ON guardian_links("guardianId")`,
+  // Migration 125 — feedback to the operators (routes/feedback.ts).
+  `CREATE TABLE IF NOT EXISTS feedback (
+    _id TEXT PRIMARY KEY,
+    "userId" TEXT REFERENCES users(_id) ON DELETE SET NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('problem', 'idea', 'praise')),
+    area TEXT,
+    body TEXT NOT NULL,
+    diagnostics JSONB,
+    "createdAt" BIGINT NOT NULL,
+    "closedAt" BIGINT
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_feedback_open ON feedback("createdAt") WHERE "closedAt" IS NULL`,
+  `CREATE INDEX IF NOT EXISTS idx_feedback_user ON feedback("userId")`,
+  // Migration 126 — answers to feedback (support tickets).
+  `CREATE TABLE IF NOT EXISTS feedback_replies (
+    _id TEXT PRIMARY KEY,
+    "feedbackId" TEXT NOT NULL REFERENCES feedback(_id) ON DELETE CASCADE,
+    "fromSupport" BOOLEAN NOT NULL,
+    "authorId" TEXT REFERENCES users(_id) ON DELETE SET NULL,
+    body TEXT NOT NULL,
+    "createdAt" BIGINT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_feedback_replies_feedback ON feedback_replies("feedbackId", "createdAt")`,
+  `CREATE INDEX IF NOT EXISTS idx_feedback_replies_author ON feedback_replies("authorId")`,
+  `ALTER TABLE feedback ADD COLUMN IF NOT EXISTS "seenAt" BIGINT`,
+  `ALTER TABLE feedback ADD COLUMN IF NOT EXISTS "answeredAt" BIGINT`,
+  // Migration 127 — workflows of a community (lib/automation).
+  `CREATE TABLE IF NOT EXISTS automation_workflows (
+  _id TEXT PRIMARY KEY,
+  "serverId" TEXT NOT NULL REFERENCES servers(_id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  "createdBy" TEXT REFERENCES users(_id) ON DELETE SET NULL,
+  version INTEGER NOT NULL DEFAULT 1,
+  definition JSONB NOT NULL,
+  "triggerType" TEXT NOT NULL,
+  paused BOOLEAN NOT NULL DEFAULT TRUE,
+  "pauseReason" TEXT,
+  failures INTEGER NOT NULL DEFAULT 0,
+  "nextRunAt" BIGINT,
+  "createdAt" BIGINT NOT NULL,
+  "updatedAt" BIGINT NOT NULL
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_automation_workflows_server ON automation_workflows("serverId", "triggerType")`,
+  `CREATE INDEX IF NOT EXISTS idx_automation_workflows_due ON automation_workflows("nextRunAt") WHERE "nextRunAt" IS NOT NULL AND paused = FALSE`,
+  `CREATE TABLE IF NOT EXISTS automation_versions (
+  "workflowId" TEXT NOT NULL REFERENCES automation_workflows(_id) ON DELETE CASCADE,
+  version INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  definition JSONB NOT NULL,
+  "savedBy" TEXT REFERENCES users(_id) ON DELETE SET NULL,
+  "savedAt" BIGINT NOT NULL,
+  PRIMARY KEY ("workflowId", version)
+)`,
+  `CREATE TABLE IF NOT EXISTS automation_runs (
+  _id TEXT PRIMARY KEY,
+  "workflowId" TEXT NOT NULL REFERENCES automation_workflows(_id) ON DELETE CASCADE,
+  "serverId" TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  "triggerType" TEXT NOT NULL,
+  test BOOLEAN NOT NULL DEFAULT FALSE,
+  status TEXT NOT NULL CHECK (status IN ('running', 'waiting', 'done', 'failed', 'cancelled')),
+  state JSONB NOT NULL,
+  context JSONB NOT NULL,
+  log JSONB NOT NULL DEFAULT '[]'::jsonb,
+  code TEXT,
+  "resumeAt" BIGINT,
+  "claimOwner" TEXT,
+  "claimUntil" BIGINT,
+  "startedBy" TEXT,
+  "startedAt" BIGINT NOT NULL,
+  "finishedAt" BIGINT
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_automation_runs_workflow ON automation_runs("workflowId", "startedAt" DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_automation_runs_waiting ON automation_runs("resumeAt") WHERE status = 'waiting'`,
+  // Migration 130 — Bridge Labs switches, their history and each person's choice (lib/labs).
+  `CREATE TABLE IF NOT EXISTS lab_switches (
+  id TEXT PRIMARY KEY,
+  killed BOOLEAN NOT NULL DEFAULT false,
+  note TEXT NOT NULL DEFAULT '',
+  "updatedBy" TEXT REFERENCES users(_id) ON DELETE SET NULL,
+  "updatedAt" BIGINT NOT NULL,
+  signature TEXT NOT NULL
+)`,
+  `CREATE TABLE IF NOT EXISTS lab_switch_history (
+  _id TEXT PRIMARY KEY,
+  "featureId" TEXT NOT NULL,
+  killed BOOLEAN NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  "changedBy" TEXT REFERENCES users(_id) ON DELETE SET NULL,
+  "changedAt" BIGINT NOT NULL,
+  signature TEXT NOT NULL
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_lab_switch_history_feature ON lab_switch_history("featureId", "changedAt" DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_lab_switch_history_changed_by ON lab_switch_history("changedBy")`,
+  `CREATE INDEX IF NOT EXISTS idx_lab_switches_updated_by ON lab_switches("updatedBy")`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS labs JSONB`,
+  // Migration 132 — the other faces of a profile and who may see its fields (lib/profileFacets.ts).
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS facets JSONB`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS "profileAudience" JSONB`,
+  // Migration 133 — Bridge Continuity: offers between the sessions of an account, and the clipboard choice (lib/handoff.ts).
+  `CREATE TABLE IF NOT EXISTS handoffs (
+  _id TEXT PRIMARY KEY,
+  "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+  "fromSession" TEXT NOT NULL,
+  "fromClient" TEXT,
+  "toSession" TEXT NOT NULL,
+  kind TEXT NOT NULL CONSTRAINT handoffs_kind_check CHECK (kind IN ('conversation', 'message', 'link', 'call', 'game', 'clipboard')),
+  payload JSONB NOT NULL,
+  "createdAt" BIGINT NOT NULL,
+  "expiresAt" BIGINT NOT NULL
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_handoffs_to ON handoffs("toSession", "expiresAt")`,
+  `CREATE INDEX IF NOT EXISTS idx_handoffs_user ON handoffs("userId", "expiresAt")`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS continuity JSONB`,
+  // Migration 134 — verified links on a profile (lib/linkVerification.ts).
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS "verifiedLinks" JSONB`,
+  // Migration 135 — forms of a channel and their answers (lib/channelForms.ts).
+  `CREATE TABLE IF NOT EXISTS channel_forms (
+  _id TEXT PRIMARY KEY,
+  "serverId" TEXT NOT NULL REFERENCES servers(_id) ON DELETE CASCADE,
+  "channelId" TEXT NOT NULL REFERENCES channels(_id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  questions JSONB NOT NULL,
+  anonymous BOOLEAN NOT NULL DEFAULT FALSE,
+  closed BOOLEAN NOT NULL DEFAULT FALSE,
+  "createdBy" TEXT,
+  "createdAt" BIGINT NOT NULL,
+  "updatedAt" BIGINT NOT NULL
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_channel_forms_channel ON channel_forms("channelId", "createdAt" DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_channel_forms_server ON channel_forms("serverId")`,
+  `CREATE INDEX IF NOT EXISTS idx_channel_forms_created_by ON channel_forms("createdBy")`,
+  `CREATE TABLE IF NOT EXISTS channel_form_responses (
+  "formId" TEXT NOT NULL REFERENCES channel_forms(_id) ON DELETE CASCADE,
+  "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+  answers JSONB NOT NULL,
+  "createdAt" BIGINT NOT NULL,
+  "updatedAt" BIGINT NOT NULL,
+  PRIMARY KEY ("formId", "userId")
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_channel_form_responses_user ON channel_form_responses("userId")`,
+  // Migration 136 — a person's own playlists, albums and play history (lib/mediaLibrary.ts).
+  `CREATE TABLE IF NOT EXISTS media_collections (
+  _id TEXT PRIMARY KEY,
+  "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('playlist', 'album')),
+  name TEXT NOT NULL,
+  items JSONB NOT NULL DEFAULT '[]'::jsonb,
+  "channelId" TEXT REFERENCES channels(_id) ON DELETE SET NULL,
+  revision INTEGER NOT NULL DEFAULT 1,
+  "createdAt" BIGINT NOT NULL,
+  "updatedAt" BIGINT NOT NULL
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_media_collections_user ON media_collections("userId", "updatedAt" DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_media_collections_channel ON media_collections("channelId") WHERE "channelId" IS NOT NULL`,
+  `CREATE TABLE IF NOT EXISTS media_settings (
+  "userId" TEXT PRIMARY KEY REFERENCES users(_id) ON DELETE CASCADE,
+  history BOOLEAN NOT NULL DEFAULT FALSE
+)`,
+  `CREATE TABLE IF NOT EXISTS media_history (
+  id BIGSERIAL PRIMARY KEY,
+  "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+  source TEXT NOT NULL,
+  ref TEXT NOT NULL,
+  title TEXT,
+  at BIGINT NOT NULL
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_media_history_user ON media_history("userId", at DESC)`,
+  // Migration 137 — incidents, their updates and postmortems, and who wants to hear of them (lib/incidents.ts).
+  `CREATE TABLE IF NOT EXISTS incidents (
+  _id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  severity TEXT NOT NULL CHECK (severity IN ('minor', 'major', 'critical')),
+  stage TEXT NOT NULL CHECK (stage IN ('investigating', 'identified', 'monitoring', 'resolved')),
+  parts JSONB NOT NULL,
+  maintenance BOOLEAN NOT NULL DEFAULT FALSE,
+  updates JSONB NOT NULL DEFAULT '[]'::jsonb,
+  postmortem TEXT,
+  "createdBy" TEXT REFERENCES users(_id) ON DELETE SET NULL,
+  "startedAt" BIGINT NOT NULL,
+  "resolvedAt" BIGINT,
+  "updatedAt" BIGINT NOT NULL
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_incidents_open ON incidents("updatedAt" DESC) WHERE stage <> 'resolved'`,
+  `CREATE INDEX IF NOT EXISTS idx_incidents_resolved ON incidents("resolvedAt" DESC) WHERE stage = 'resolved'`,
+  `CREATE INDEX IF NOT EXISTS idx_incidents_created_by ON incidents("createdBy")`,
+  `CREATE TABLE IF NOT EXISTS incident_subscriptions (
+  "userId" TEXT PRIMARY KEY REFERENCES users(_id) ON DELETE CASCADE,
+  "createdAt" BIGINT NOT NULL
+)`,
+  // Migration 138 — creator discovery (D10-14-03): listed on request, held by staff; SQL only (CreatorDiscoveryRepository).
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS "creatorListedAt" BIGINT`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS "creatorHeldAt" BIGINT`,
+  `CREATE INDEX IF NOT EXISTS idx_users_creator_listed ON users("creatorListedAt" DESC) WHERE "creatorListedAt" IS NOT NULL`,
+  // Migration 139 — a person's own AI key (D10-13-03), sealed; SQL only (PersonalAiKeyRepository).
+  `CREATE TABLE IF NOT EXISTS personal_ai_keys (
+  "userId" TEXT PRIMARY KEY REFERENCES users(_id) ON DELETE CASCADE,
+  provider TEXT NOT NULL CHECK (provider IN ('openai', 'groq', 'openrouter', 'gemini')),
+  model TEXT NOT NULL CHECK (char_length(model) BETWEEN 1 AND 80),
+  sealed TEXT NOT NULL,
+  "lastFour" TEXT NOT NULL CHECK (char_length("lastFour") = 4),
+  "createdAt" BIGINT NOT NULL
+)`,
+  // Migration 140 — typing together in a channel's page (D10-11-11, D10-12-11), SQL only (ChannelPageRepository).
+  `CREATE TABLE IF NOT EXISTS channel_page_live (
+  "pageId" TEXT PRIMARY KEY REFERENCES channel_pages(_id) ON DELETE CASCADE,
+  seq BIGINT NOT NULL DEFAULT 0 CHECK (seq >= 0),
+  "compactedSeq" BIGINT NOT NULL DEFAULT 0 CHECK ("compactedSeq" >= 0),
+  state TEXT NOT NULL,
+  "historyAt" BIGINT NOT NULL,
+  "updatedAt" BIGINT NOT NULL
+)`,
+  `CREATE TABLE IF NOT EXISTS channel_page_ops (
+  "pageId" TEXT NOT NULL REFERENCES channel_pages(_id) ON DELETE CASCADE,
+  seq BIGINT NOT NULL CHECK (seq >= 1),
+  replica TEXT NOT NULL CHECK (replica ~ '^[A-Za-z0-9_-]{4,32}$'),
+  ops TEXT NOT NULL,
+  "createdAt" BIGINT NOT NULL,
+  PRIMARY KEY ("pageId", seq)
+)`,
+  // Migration 141 — dashboards of a community (D10-20-07), SQL only (DashboardRepository).
+  `CREATE TABLE IF NOT EXISTS community_dashboards (
+  _id TEXT PRIMARY KEY,
+  "serverId" TEXT NOT NULL REFERENCES servers(_id) ON DELETE CASCADE,
+  name TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 60),
+  tiles JSONB NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(tiles) = 'array' AND jsonb_array_length(tiles) <= 24),
+  version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+  "createdAt" BIGINT NOT NULL,
+  "updatedAt" BIGINT NOT NULL
+)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_community_dashboards_name ON community_dashboards ("serverId", lower(name))`,
+  // Migration 142 — the room of a voice channel's world (D10-09-03), SQL only (WorldRoomRepository).
+  `CREATE TABLE IF NOT EXISTS world_rooms (
+  "channelId" TEXT PRIMARY KEY REFERENCES channels(_id) ON DELETE CASCADE,
+  theme TEXT NOT NULL CHECK (theme IN ('classic', 'night', 'garden', 'festival', 'winter')),
+  decor JSONB NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(decor) = 'array' AND jsonb_array_length(decor) <= 24),
+  version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+  "updatedBy" TEXT REFERENCES users(_id) ON DELETE SET NULL,
+  "updatedAt" BIGINT NOT NULL
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_world_rooms_updated_by ON world_rooms("updatedBy")`,
   // Migration 074 — storage format of channel message text (0 legacy sanitized, 1 raw).
   // Mirrored here so a booting instance never writes `contentFormat` into a table without it.
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS "contentFormat" SMALLINT NOT NULL DEFAULT 0`,
@@ -1528,10 +2146,10 @@ function classifyMigrationError(msg: string): 'expected' | 'legacy' | 'defect' {
   return 'defect';
 }
 
-async function runMigrationList(pool: Pool, sqls: string[], label: string): Promise<void> {
+async function runMigrationList(db: Pool | PoolClient, sqls: string[], label: string): Promise<void> {
   for (const sql of sqls) {
     try {
-      await pool.query(sql);
+      await db.query(sql);
     } catch (e) {
       const msg = (e as Error).message;
       const kind = classifyMigrationError(msg);
@@ -1558,9 +2176,10 @@ async function runMigrationList(pool: Pool, sqls: string[], label: string): Prom
   }
 }
 
-export async function runInlineMigrations(pool: Pool): Promise<void> {
-  await runMigrationList(pool, COLUMN_MIGRATIONS, 'column-migration');
-  await runMigrationList(pool, EXTRA_TABLES, 'extra-table');
+/** Boot passes the session that holds the schema lock (schemaLock.ts), never the pool. */
+export async function runInlineMigrations(db: Pool | PoolClient): Promise<void> {
+  await runMigrationList(db, COLUMN_MIGRATIONS, 'column-migration');
+  await runMigrationList(db, EXTRA_TABLES, 'extra-table');
   // P5 FED-01: COLUMN_MIGRATIONS also alters tables that EXTRA_TABLES creates
   // (ap_follows "accepted"/"actorInbox", the messages FTS index). On a fresh
   // database those statements ran before the tables existed, were skipped as
@@ -1568,7 +2187,7 @@ export async function runInlineMigrations(pool: Pool): Promise<void> {
   // ActivityPub Follow failed with 500 until the process happened to restart.
   // The list is idempotent (IF NOT EXISTS), so a second pass makes the first
   // boot's schema identical to every later boot's.
-  await runMigrationList(pool, COLUMN_MIGRATIONS, 'column-migration');
+  await runMigrationList(db, COLUMN_MIGRATIONS, 'column-migration');
   // FK'ler EN SON: hedef tablolarin var oldugundan emin olunur.
-  await runMigrationList(pool, USER_FK_MIGRATIONS, 'user-fk');
+  await runMigrationList(db, USER_FK_MIGRATIONS, 'user-fk');
 }

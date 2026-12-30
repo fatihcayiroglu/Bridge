@@ -86,11 +86,11 @@ describe('production app entrypoint orchestration', () => {
     vi.useFakeTimers();
     await importFreshApp();
     document.dispatchEvent(new CustomEvent('bridge:auth-success'));
-    expect(registryCall).not.toHaveBeenCalledWith('checkEmptyServerStart');
+    expect(registryCall).not.toHaveBeenCalledWith('checkEmptyServerStart', true);
     vi.advanceTimersByTime(799);
-    expect(registryCall).not.toHaveBeenCalledWith('checkEmptyServerStart');
+    expect(registryCall).not.toHaveBeenCalledWith('checkEmptyServerStart', true);
     vi.advanceTimersByTime(1);
-    expect(registryCall).toHaveBeenCalledWith('checkEmptyServerStart');
+    expect(registryCall).toHaveBeenCalledWith('checkEmptyServerStart', true);
     vi.useRealTimers();
   });
 });

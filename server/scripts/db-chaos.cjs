@@ -156,7 +156,7 @@ function kaydet(senaryo, beklenen, gercek, ok, not = '') {
 
     const kayit = () => req('/api/register', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: 'kaos' + Math.random().toString(36).slice(2, 10), password: 'KaosParola123!' }),
+      body: JSON.stringify({ username: 'kaos' + Math.random().toString(36).slice(2, 10), password: 'KaosParola123!', birthDate: '1990-01-01' }),
     });
     const ilkKayit = await kayit();
     kaydet('1b. saglikli YAZMA', '2xx', ilkKayit.status,

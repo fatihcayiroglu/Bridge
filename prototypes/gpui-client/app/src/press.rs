@@ -10,12 +10,11 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use gpui::accessibility::accesskit::{Action, Node, NodeId, Role, Toggled};
-use gpui::{
-    ClickEvent, Context, Div, FocusHandle, SharedString, Stateful, Window, prelude::*, rgb,
-};
+use gpui::{ClickEvent, Context, Div, FocusHandle, SharedString, Stateful, Window, prelude::*};
 
 use crate::a11y;
 use crate::state::Row;
+use crate::theme;
 use crate::ui::ClientView;
 
 const BASE: u64 = 1_000_000_000;
@@ -23,6 +22,16 @@ const BASE: u64 = 1_000_000_000;
 const LAST: isize = 30;
 
 type Run = Rc<dyn Fn(&mut ClientView, &mut Window, &mut Context<ClientView>)>;
+/// One step down (-1) or up (1).
+type Step = Rc<dyn Fn(&mut ClientView, i32, &mut Context<ClientView>)>;
+
+/// A value that is chosen by sliding.
+struct Slide {
+    /// Now, least, most, step.
+    range: [f32; 4],
+    words: String,
+    step: Step,
+}
 
 /// What a button is.
 pub struct Press {
@@ -31,6 +40,9 @@ pub struct Press {
     on: Option<bool>,
     row: Option<(bool, String)>,
     node: Option<u64>,
+    slide: Option<Slide>,
+    cannot: Option<String>,
+    typed: bool,
 }
 
 impl Press {
@@ -42,12 +54,44 @@ impl Press {
             on: None,
             row: None,
             node: None,
+            slide: None,
+            cannot: None,
+            typed: false,
         }
+    }
+
+    /// A slider: `range` is the value now, the least, the most, and the step; `words` is how the
+    /// value is read. The arrow keys and assistive technology step it.
+    pub(crate) fn slides(
+        mut self,
+        range: [f32; 4],
+        words: String,
+        step: impl Fn(&mut ClientView, i32, &mut Context<ClientView>) + 'static,
+    ) -> Self {
+        let step: Step = Rc::new(step);
+        self.slide = Some(Slide { range, words, step });
+        self
+    }
+
+    pub(crate) fn name(&self) -> &str {
+        &self.label
     }
 
     /// A button that is on or off.
     pub fn on(mut self, on: bool) -> Self {
         self.on = Some(on);
+        self
+    }
+
+    /// A slider that can be pressed too, to type its value.
+    pub fn typed(mut self) -> Self {
+        self.typed = true;
+        self
+    }
+
+    /// It is there and does nothing, for this reason. `None`: it works.
+    pub fn cannot(mut self, why: Option<String>) -> Self {
+        self.cannot = why;
         self
     }
 
@@ -137,6 +181,8 @@ pub struct RowCursor {
 pub enum Intent {
     Press(String),
     Focus(String),
+    /// Move a slider.
+    Step(String, i32),
 }
 
 impl ClientView {
@@ -148,8 +194,13 @@ impl ClientView {
         cx: &Context<Self>,
         run: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
     ) -> Stateful<Div> {
-        let run: Run = Rc::new(run);
+        let cannot = press.cannot.clone();
+        let run: Run = match cannot {
+            Some(_) => Rc::new(|_, _, _| {}),
+            None => Rc::new(run),
+        };
         let key = press.key.clone();
+        let step = press.slide.as_ref().map(|s| s.step.clone());
         let chosen = self
             .row_cursor
             .as_ref()
@@ -163,12 +214,34 @@ impl ClientView {
             .relative()
             .cursor_pointer()
             .border_1()
-            .when(chosen, |d| d.border_color(rgb(0xf2f3f5)))
+            .when(chosen, |d| d.border_color(theme::rgb(theme::STRONG)))
             .when_some(focus, |d, focus| {
                 d.track_focus(&focus.tab_index(LAST).tab_stop(true))
-                    .focus(|s| s.border_color(rgb(0xf2f3f5)))
+                    .focus(|s| s.border_color(theme::rgb(theme::STRONG)))
             })
             .on_click(cx.listener(move |v, _: &ClickEvent, window, cx| run(v, window, cx)))
+            .when_some(step, |d, step| {
+                d.on_key_down(cx.listener(move |v, e: &gpui::KeyDownEvent, _, cx| {
+                    let by = match e.keystroke.key.as_str() {
+                        "left" | "down" => -1,
+                        "right" | "up" => 1,
+                        "pagedown" => -5,
+                        "pageup" => 5,
+                        _ => return,
+                    };
+                    cx.stop_propagation();
+                    step(v, by, cx);
+                }))
+            })
+            .when_some(cannot, |d, why| {
+                let why = SharedString::from(why);
+                // Told apart by its edge too: paler words alone are hard to read.
+                d.opacity(theme::OFF as f32)
+                    .border_dashed()
+                    .border_color(theme::rgb(theme::MUTED))
+                    .cursor_default()
+                    .tooltip(move |_, cx| crate::ui::Hint::show(why.clone(), cx))
+            })
             .child(a11y::track(id.0, &self.bounds))
     }
 
@@ -185,6 +258,16 @@ impl ClientView {
         let mut presses = self.presses.borrow_mut();
         let Presses { known, at, .. } = &mut *presses;
         known.retain(|key, _| at.contains_key(key));
+    }
+
+    /// Where a button is on screen.
+    pub(crate) fn press_bounds(&self, key: &str) -> Option<gpui::Bounds<gpui::Pixels>> {
+        let id = self.press_id(key)?;
+        self.bounds.borrow().get(&id.0).copied()
+    }
+
+    pub(crate) fn press_id(&self, key: &str) -> Option<NodeId> {
+        self.presses.borrow().get(key).map(|s| s.id)
     }
 
     /// Press a button by its name. False when it is not on screen.
@@ -207,6 +290,16 @@ impl ClientView {
             Intent::Press(key) => {
                 self.press_named(&key, window, cx);
             }
+            Intent::Step(key, by) => {
+                let step = {
+                    let presses = self.presses.borrow();
+                    let slide = presses.get(&key).and_then(|s| s.press.slide.as_ref());
+                    slide.map(|s| s.step.clone())
+                };
+                if let Some(step) = step {
+                    step(self, by, cx);
+                }
+            }
             Intent::Focus(key) => {
                 let (focus, row) = match self.presses.borrow().get(&key) {
                     Some(s) => (s.focus.clone(), s.press.row.clone()),
@@ -227,9 +320,12 @@ impl ClientView {
         let presses = self.presses.borrow();
         let shown = presses.shown.iter().find(|s| s.id == target)?;
         let key = shown.press.key.clone();
+        let slides = shown.press.slide.is_some();
         match action {
             Action::Click => Some(Intent::Press(key)),
             Action::Focus => Some(Intent::Focus(key)),
+            Action::Increment if slides => Some(Intent::Step(key, 1)),
+            Action::Decrement if slides => Some(Intent::Step(key, -1)),
             _ => None,
         }
     }
@@ -250,8 +346,25 @@ impl ClientView {
                 if let Some(on) = s.press.on {
                     node.set_toggled(if on { Toggled::True } else { Toggled::False });
                 }
+                if let Some(why) = &s.press.cannot {
+                    node.set_disabled();
+                    node.set_description(why.clone());
+                }
                 node.add_action(Action::Focus);
-                node.add_action(Action::Click);
+                if let Some(slide) = &s.press.slide {
+                    node.set_role(Role::Slider);
+                    node.set_value(slide.words.clone());
+                    let [now, least, most, step] = slide.range.map(f64::from);
+                    node.set_numeric_value(now);
+                    node.set_min_numeric_value(least);
+                    node.set_max_numeric_value(most);
+                    node.set_numeric_value_step(step);
+                    node.add_action(Action::Increment);
+                    node.add_action(Action::Decrement);
+                }
+                if s.press.slide.is_none() || s.press.typed {
+                    node.add_action(Action::Click);
+                }
                 if let Some(b) = bounds.get(&s.id.0) {
                     node.set_bounds(a11y::rect(b));
                 }
@@ -265,6 +378,26 @@ impl ClientView {
         let presses = self.presses.borrow();
         let focused = |s: &&Shown| s.focus.as_ref().is_some_and(|f| f.is_focused(window));
         presses.shown.iter().find(focused).map(|s| s.id)
+    }
+
+    /// Steps the slider that has the keyboard. Whether one has.
+    pub(crate) fn step_focused(
+        &mut self,
+        by: i32,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let step = {
+            let presses = self.presses.borrow();
+            let focused = |s: &&Shown| s.focus.as_ref().is_some_and(|f| f.is_focused(window));
+            let slide = presses.shown.iter().find(focused);
+            slide.and_then(|s| Some(s.press.slide.as_ref()?.step.clone()))
+        };
+        let there = step.is_some();
+        if let Some(step) = step {
+            step(self, by, cx);
+        }
+        there
     }
 
     /// Where the keyboard is inside a message list that has it: a button or a message.

@@ -24,7 +24,8 @@
 -->
 <script lang="ts">
   import { onMount, onDestroy, type Snippet } from 'svelte';
-  import { t, localeTag} from './i18n/reactive.svelte.ts';
+  import { confirmProductAction } from './product-dialog.ts';
+  import { percent, t, localeTag} from './i18n/reactive.svelte.ts';
   import { messageText } from './messages/message-format.ts';
   import {
     activeMentionQuery, applyMention, rankMentionCandidates,
@@ -170,6 +171,14 @@
   async function cancelScheduled(id: string): Promise<void> {
     const apiFetch = BridgeRegistry.get<(url: string, init?: RequestInit) => Promise<Response>>('apiFetch');
     if (!apiFetch || !id || scheduledCancellingId) return;
+    // The text is kept nowhere else.
+    const confirmed = await confirmProductAction({
+      title: t('schedule_delete_title', 'Zamanlanmış mesaj silinsin mi?'),
+      message: t('schedule_delete_message', 'Mesaj gönderilmeyecek ve metni silinecek.'),
+      confirmLabel: t('msg_action_delete'),
+      tone: 'danger',
+    });
+    if (!confirmed || scheduledCancellingId) return;
     scheduledCancellingId = id;
     scheduledManageError = '';
     try {
@@ -456,6 +465,9 @@
     return entry;
   }
 
+  /** Channels where something new was written after the last send: what is kept as their draft is that, not what was sent. */
+  const writtenSince = new Set<string>();
+
   // ── Gönderme ───────────────────────────────────────────────────────────────
   function sendMessage(): void {
     if (!input) return;
@@ -535,6 +547,7 @@
     // ── Teslim durum makinesi: queued → sending → sent | failed → retry ──────
     const serverId = channel.serverId ?? BridgeRegistry.call<{ _id?: string } | null>('getCurrentServer')?._id;
     if (!serverId) { sendError = t("ui_sunucu_baglami_bulunamadi", "Sunucu bağlamı bulunamadı."); syncComposerState(); return; }
+    writtenSince.delete(channel._id);
     const entry = queueOutboxEntry({
       channelId: channel._id,
       serverId,
@@ -790,7 +803,7 @@
     // Faz 8.2: taslak YALNIZCA burada temizlenir. Gönderim anındaki kanal
     // kullanılır — ACK gecikirse kullanıcı başka kanala geçmiş olabilir ve
     // yanlış kanalın taslağı silinmemeli.
-    if (entry) dropDraft(entry.entry.channelId, entry.entry.draftKind, entry.entry.serverId);
+    if (entry && !writtenSince.has(entry.entry.channelId)) dropDraft(entry.entry.channelId, entry.entry.draftKind, entry.entry.serverId);
   }
 
   /** Sunucu handler'ı hata verdi (error:message) → pending kaydı failed yap. */
@@ -1178,7 +1191,10 @@
     input.style.height = 'auto';
     // `scrollHeight` can be zero while the shell is mounting or the composer
     // is temporarily hidden. Never collapse the one-line input in that state.
-    input.style.height = `${Math.min(Math.max(input.scrollHeight, 38), 180)}px`;
+    const wanted = input.scrollHeight;
+    input.style.height = `${Math.min(Math.max(wanted, 38), 180)}px`;
+    // A scroll bar only once it grows no further: half a pixel of a line was enough for one on phones.
+    input.style.overflowY = wanted > 180 ? 'auto' : 'hidden';
   }
 
   function syncMentionAria(): void {
@@ -1273,7 +1289,11 @@
     // Faz 8.2: taslak kaydı (DraftManager debounce uygular).
     // Düzenleme modunda kaydedilmez — düzenlenen mesajın içeriği taslak
     // değildir, aksi halde Esc sonrası eski mesaj metni taslak olarak kalırdı.
-    if (input && !editTarget) saveDraft(input.value);
+    if (input && !editTarget) {
+      saveDraft(input.value);
+      const channel = currentChannel();
+      if (channel?._id && input.value.trim()) writtenSince.add(channel._id);
+    }
     syncComposerState();
   }
 
@@ -1577,7 +1597,7 @@
     <span class="context-copy">
       <small>{uploading ? t("sp_loading") : t('tip_attach')}</small>
       <strong>{attachment?.name ?? t('search_has_file')}</strong>
-      {#if attachment}<em>{humanSize(attachment.size)}{#if uploading && uploadPercent !== null} · {uploadPercent}%{/if}</em>{/if}
+      {#if attachment}<em>{humanSize(attachment.size)}{#if uploading && uploadPercent !== null} · {percent(uploadPercent)}{/if}</em>{/if}
       {#if uploading && uploadPercent !== null}
         <progress class="attach-progress" max="100" value={uploadPercent} aria-label={t('upload_progress_aria', 'Yükleme ilerlemesi')}></progress>
       {/if}
@@ -1620,11 +1640,12 @@
             {#each scheduledItems as item (item._id)}
               <li>
                 <div>
-                  <time datetime={new Date(item.sendAt).toISOString()}>{new Date(item.sendAt).toLocaleString()}</time>
+                  <time datetime={new Date(item.sendAt).toISOString()}>{new Date(item.sendAt).toLocaleString(localeTag())}</time>
                   <p>{item.content}</p>
+                  {#if item.failed}<p class="schedule-failed">{t("schedule_failed")}</p>{/if}
                 </div>
                 <button type="button" class="schedule-cancel" disabled={Boolean(scheduledCancellingId)} onclick={() => void cancelScheduled(item._id)}>
-                  {scheduledCancellingId === item._id ? t("surface_iptal_ediliyor_296b2c") : t("cancel")}
+                  {scheduledCancellingId === item._id ? t("surface_iptal_ediliyor_296b2c") : item.failed ? t("msg_action_delete") : t("cancel")}
                 </button>
               </li>
             {/each}
@@ -1653,24 +1674,24 @@
   .mention-option { display: flex; align-items: baseline; gap: 8px; min-height: 32px; padding: 6px 10px; border-radius: var(--radius-control); cursor: pointer; }
   .mention-option.active, .mention-option:hover { background: var(--surface-hover); }
   .mention-name { color: var(--text-primary); font-weight: 600; }
-  .mention-username { color: var(--text-muted); font-size: 12px; }
+  .mention-username { color: var(--text-muted); font-size: var(--text-sm); }
   .mention-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .composer-context {
     display: flex; align-items: center; gap: 9px; min-height: 42px;
     margin: 0 14px; padding: 6px 9px 6px 12px; border: 1px solid var(--bg-5); border-bottom: 0;
-    border-radius: var(--r-lg) var(--r-lg) 0 0; background: var(--bg-3); color: var(--text-3); font-size: 12px;
+    border-radius: var(--r-lg) var(--r-lg) 0 0; background: var(--bg-3); color: var(--text-3); font-size: var(--text-sm);
   }
   .context-mark { width: 3px; height: 25px; flex: none; border-radius: 99px; background: var(--brand); }
   .composer-attach .context-mark { background: var(--green, #3ba55d); }
   .composer-attach .context-copy em { color: var(--text-3); font-style: normal; }
-  .attach-error { min-width: 0; overflow: hidden; color: var(--danger); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+  .attach-error { min-width: 0; overflow: hidden; color: var(--danger); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
   .attach-progress { width: 100%; height: 4px; accent-color: var(--brand); }
-  .attach-retry { min-height: 32px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: var(--bg-3); color: var(--text-1); font: inherit; font-size: 11px; font-weight: 650; cursor: pointer; white-space: nowrap; }
+  .attach-retry { min-height: 32px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: var(--bg-3); color: var(--text-1); font: inherit; font-size: var(--text-xs); font-weight: 650; cursor: pointer; white-space: nowrap; }
   .attach-retry:hover { background: var(--bg-4); }
   .composer-edit .context-mark { background: var(--yellow, #f0b132); }
   .context-copy { display: flex; min-width: 0; flex: 1; align-items: baseline; gap: 7px; }
-  .context-copy small { color: var(--text-3); font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-  .context-copy strong { color: var(--text-1); font-size: 12px; font-weight: 650; white-space: nowrap; }
+  .context-copy small { color: var(--text-3); font-size: var(--text-2xs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  .context-copy strong { color: var(--text-1); font-size: var(--text-sm); font-weight: 650; white-space: nowrap; }
   .context-copy em { min-width: 0; overflow: hidden; color: var(--text-3); font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
   .composer-context button {
     display: grid; width: 32px; height: 32px; flex: none; padding: 0; place-items: center;
@@ -1678,7 +1699,7 @@
   }
   .composer-context button:hover { background: var(--bg-4); color: var(--text-1); }
   .composer-context svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 1.8; }
-  .composer-status { display: flex; justify-content: space-between; min-height: 20px; margin: 0 18px; padding: 2px 7px; color: var(--text-3); font-size: 11px; }
+  .composer-status { display: flex; justify-content: space-between; min-height: 20px; margin: 0 18px; padding: 2px 7px; color: var(--text-3); font-size: var(--text-xs); }
   .composer-status > :only-child { margin-left: auto; }
   .composer-error { color: var(--danger); }
   .composer-counter { margin-left: auto; color: var(--text-3); font-variant-numeric: tabular-nums; }
@@ -1691,19 +1712,20 @@
   .composer-schedule { flex-wrap: wrap; }
   .schedule-input { min-width: 190px; padding: 6px 8px; color: var(--text-primary); background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-control); }
   .schedule-input:focus-visible, .schedule-confirm:focus-visible, .schedule-manage-toggle:focus-visible, .schedule-manager button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-  .schedule-confirm { color: var(--text-on-solid); background: var(--brand); border-radius: var(--radius-control); }
-  .schedule-manage-toggle { width: auto !important; min-width: 82px; padding-inline: 9px !important; font-size: 11px; font-weight: 650; }
+  .schedule-confirm { color: var(--text-on-solid); background: var(--brand-ink); border-radius: var(--radius-control); }
+  .schedule-manage-toggle { width: auto !important; min-width: 82px; padding-inline: 9px !important; font-size: var(--text-xs); font-weight: 650; }
   .schedule-manager { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--bg-2); }
   .schedule-manager-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; color: var(--text-1); }
-  .schedule-manager-head button { width: auto; height: 26px; padding-inline: 8px; font-size: 11px; }
-  .schedule-manager-state, .schedule-manager-error { margin: 4px 0; font-size: 11px; }
+  .schedule-manager-head button { width: auto; height: 26px; padding-inline: 8px; font-size: var(--text-xs); }
+  .schedule-manager-state, .schedule-manager-error { margin: 4px 0; font-size: var(--text-xs); }
   .schedule-manager-error { color: var(--danger); }
   .schedule-list { display: grid; gap: 5px; max-height: 190px; margin: 0; padding: 0; overflow: auto; list-style: none; }
   .schedule-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 8px; border-radius: var(--r-sm); background: var(--bg-3); }
   .schedule-list li > div { min-width: 0; }
-  .schedule-list time { color: var(--text-3); font-size: 10px; }
-  .schedule-list p { max-width: 560px; margin: 2px 0 0; overflow: hidden; color: var(--text-2); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-  .schedule-cancel { width: auto !important; padding-inline: 8px !important; color: var(--danger) !important; font-size: 11px; }
+  .schedule-list time { color: var(--text-3); font-size: var(--text-2xs); }
+  .schedule-list p { max-width: 560px; margin: 2px 0 0; overflow: hidden; color: var(--text-2); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
+  .schedule-list .schedule-failed { color: var(--danger); }
+  .schedule-cancel { width: auto !important; padding-inline: 8px !important; color: var(--danger) !important; font-size: var(--text-xs); }
   @media (max-width: 560px) {
     .schedule-input { flex: 1 1 100%; width: 100%; }
     .schedule-list li { align-items: flex-start; }

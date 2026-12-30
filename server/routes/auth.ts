@@ -1,8 +1,14 @@
 // server/routes/auth.ts
+import { beginVerification, resendTicket, tidyEmail, waitingEmail, type Account, noticeToOwner } from '../lib/accountEmail';
+import { passwordProblem, PASSWORD_PROBLEM_TEXT } from '../lib/passwordPolicy';
+import { isLeaked, LEAKED_TEXT, warnIfLeaked } from '../lib/leakedPassword';
+import { tryPasswordOf } from '../lib/loginGuard';
+import { sendWait } from '../lib/sendWait';
 import express from 'express';
+import { clientLabel, endOtherSessions, endSession, newSession, noteActivity, noteFirstSignIn, noteSignIn, noteWarning } from '../lib/accountSessions';
 import { normalizeServerLocale } from '../lib/serverLocale';
 import { checkAndAwardAutoBadges } from './badges';
-import bcrypt from 'bcryptjs';
+import * as bcrypt from '../lib/passwordHash';
 import { v4 as uuidv4 } from 'uuid';
 import multer from 'multer';
 import { canonicalExtensionForMime, checkMagicBytes } from '../lib/uploadFileSafety';
@@ -34,22 +40,28 @@ function generateApKeyPair() {
   }
 }
 
-import { Users, Members, Notifications } from '../db/repositories';
-import { makeToken, makeRefreshToken, rotateRefreshToken, revokeRefreshSession, revokeAllRefreshTokens, authMiddleware, _invalidateTokenCache, } from '../middleware/auth';
+import { Auth, Users, Notifications } from '../db/repositories';
+import { makeToken, makeRefreshToken, rotateRefreshToken, refreshSessionOf, revokeRefreshSession, revokeAllRefreshTokens, authMiddleware, _invalidateTokenCache, } from '../middleware/auth';
 import type { RotateResultOrError } from '../middleware/auth';
 import { limits } from '../middleware/rateLimit';
 import captcha from '../lib/captcha';
 import { validateBody, schemas } from '../middleware/validate';
 
-import { sanitizeOwnUser, sanitizeUser } from '../lib/userUtils';
+import { sanitizeOwnUser, sanitizeUser, shownStatus } from '../lib/userUtils';
+import { ageBand, declare as declareAge, minimumAge, TEEN_DEFAULTS, type AgeFields } from '../lib/ageAssurance';
+import { Guardians } from '../db/repositories/GuardianRepository';
+import { lockedChange } from '../lib/guardians';
+import { changePresence, tellOwnDevices, PresenceUnavailableError } from '../lib/presenceChoice';
 import { generateCsrfToken } from '../lib/security';
 import { AVATAR_COLORS } from '../lib/brandDefaults';
-import { sanitizeDisplayName } from '../lib/displayName';
+import { DISPLAY_NAME_MAX, displayNameProblem, sanitizeDisplayName } from '../lib/displayName';
 import { issueTwoFactorLoginChallenge } from '../lib/twoFactorLoginChallenge';
 import { disconnectLiveUserSessions } from '../lib/sessionRevocation';
 import { uploadRoot } from '../lib/runtimePaths';
 import { parseTokenVersion } from '../lib/tokenVersion';
-import { mintSignInGrants } from '../lib/stepUp';
+import { mintSignInGrants, requireStepUp } from '../lib/stepUp';
+import { endWaitingSession } from '../lib/waitingAccounts';
+import { endPushForInstallation, logoutPushTargets } from '../lib/installationPush';
 
 // sanitizeUser artık lib/userUtils.js'de tanımlı — tüm importlar oradan gelsin
 
@@ -133,11 +145,12 @@ const avatarUpload = multer({
  *         application/json:
  *           schema:
  *             type: object
- *             required: [username, password]
+ *             required: [username, password, birthDate]
  *             properties:
  *               username:    { type: string, minLength: 2, maxLength: 32, example: john_doe }
  *               password:    { type: string, minLength: 8, format: password }
  *               displayName: { type: string }
+ *               birthDate:   { type: string, format: date, description: Not kept; only whether the person is a teen until a day. }
  *     responses:
  *       201:
  *         description: Kayıt başarılı — JWT ve refresh token döner
@@ -162,24 +175,36 @@ router.post('/register',
   validateBody(schemas.register),
   async (req: import("express").Request, res: import("express").Response) => {
   const { username, password, displayName } = req.body as Record<string, string>;
+  const emailRequired = process.env.REQUIRE_EMAIL_VERIFICATION === 'true';
+  const givenEmail = (req.body as Record<string, unknown>).email;
+  const email = tidyEmail(givenEmail);
   if (!username || !password)
     return res.status(400).json({ error: 'Username and password required' });
   if (username.length < 3 || username.length > 32)
     return res.status(400).json({ error: 'Username must be 3-32 characters' });
   if (!/^[a-zA-Z0-9_]+$/.test(username))
     return res.status(400).json({ error: 'Username: letters, numbers and underscores only' });
-  if (password.length < 8)
-    return res.status(400).json({ error: 'Password must be at least 8 characters' });
-  if (password.length > 128)
-    return res.status(400).json({ error: 'Password too long (max 128 characters)' });
+  const problem = passwordProblem(password, username);
+  if (problem) return res.status(400).json({ error: PASSWORD_PROBLEM_TEXT[problem], code: problem });
+  // The age policy (lib/ageAssurance.ts): a birth date is asked for and not kept. What it means is kept as a
+  // self-declaration, which is never taken for verified age.
+  const age = declareAge((req.body as Record<string, unknown>).birthDate);
+  if (!age.ok) {
+    return age.code === 'AGE_TOO_YOUNG'
+      ? res.status(403).json({ error: `Bridge is for people aged ${minimumAge()} and over.`, code: 'AGE_TOO_YOUNG', minimumAge: minimumAge() })
+      : res.status(400).json({ error: 'Provide your date of birth (YYYY-MM-DD).', code: 'AGE_INVALID' });
+  }
+
+  if (givenEmail ? !email : emailRequired) return res.status(400).json({ error: 'Provide a valid email address', code: 'EMAIL_INVALID' });
 
   const exists = await Users.findByUsername(username);
   if (exists) return res.status(409).json({ error: 'Username already taken' });
+  if (await isLeaked(password)) return res.status(400).json({ error: LEAKED_TEXT, code: 'PASSWORD_LEAKED' });
 
   // Final quota admission is atomic. The earlier middleware is a cheap
   // rejection path; this reservation closes concurrent-register TOCTOU races.
   if (!(await captcha.claimRegistrationSlot(captcha._getIp(req)))) {
-    return res.status(429).json({ error: 'Bu IP adresinden son 1 saat içinde çok fazla hesap oluşturuldu. Lütfen bekleyin.', retryAfter: 3600 });
+    return sendWait(res, await captcha.registrationWaitSec(captcha._getIp(req)), { error: 'Bu IP adresinden son 1 saat içinde çok fazla hesap oluşturuldu. Lütfen bekleyin.' });
   }
 
   // ActivityPub RSA anahtar çifti — Mastodon/Fediverse ile iletişim için
@@ -202,13 +227,35 @@ router.post('/register',
     bio:          '',
     tokenVersion: 0,
     createdAt:    Date.now(),
-  }, apKeys.apPublicKey, apKeys.apPrivateKey);
+  }, apKeys.apPublicKey, apKeys.apPrivateKey).catch((err: { code?: string }) => {
+    // Two asked for the same name at the same moment.
+    if (err?.code === '23505') return null;
+    throw err;
+  });
+  if (!user) return res.status(409).json({ error: 'Username already taken' });
+  try {
+    if (!(await Users.declareAge(user._id, { adultOn: age.adultOn, assurance: 'self_declared', teen: age.band === 'teen' }))) {
+      throw new Error('the age of a new account was already set');
+    }
+    // The row now holds the age and, for a teen, the protective defaults: so does what is answered.
+    Object.assign(user, { adultOn: age.adultOn, ageAssurance: 'self_declared' }, age.band === 'teen' ? TEEN_DEFAULTS : {});
+  } catch (error) {
+    // An account must not exist without its age: a teen would have none of the protections.
+    await Users.delete(user._id).catch((rollbackError: unknown) => logger.error(
+      { err: rollbackError, userId: user._id, event: 'auth.registration_rollback_failed' },
+      'The age of a new account could not be kept and the account could not be removed.',
+    ));
+    throw error;
+  }
+  if (email) await beginVerification(user as Account, email);
+  if (emailRequired) return res.status(202).json({ requiresEmailVerification: true, resendToken: await resendTicket(user._id) });
 
   let token: string;
   let refreshToken: string;
+  const session = newSession(req);
   try {
-    token = makeToken(user);
-    refreshToken = await makeRefreshToken(user);
+    token = makeToken(user, session.sid);
+    refreshToken = await makeRefreshToken(user, session);
   } catch (error) {
     // The registration identity is durable, but it is not usable until the
     // initial session can be issued. Leaving the user row behind turns a
@@ -225,7 +272,8 @@ router.post('/register',
   }
   setRefreshCookie(res, refreshToken);
   // Ozel ek yetkilendirmesi icin medya cerezi (path=/uploads).
-  setMediaCookie(res, user);
+  setMediaCookie(res, user, session.sid);
+  await noteFirstSignIn(req, user._id, session.client);
   checkAndAwardAutoBadges(user._id).catch(() => {});
   // The password was just set: a fresh credential proof (P7 B2 step-up, level 1).
   res.json({ token, user: sanitizeOwnUser(user), stepUp: mintSignInGrants(user, 'password') });
@@ -277,22 +325,32 @@ router.post('/login',
     return res.status(400).json({ error: 'Username and password required' });
 
   const ip = captcha._getIp(req);
+  // Again, and counted: tries sent at the same moment have all passed the check in front of this.
+  const locked = await captcha.takeLoginTry(ip, username);
+  if (locked) return sendWait(res, locked, { error: captcha.GENERIC_LOGIN_ERROR, locked: true });
+  const attempt = await tryPasswordOf(username);
 
-  // Account enumeration koruması: kullanıcı var mı yok mu aynı süre geçirmeli
-  // bcrypt.compare ile sahte hash karşılaştır — timing saldırısını önle
-  const DUMMY_HASH = '$2b$12$invalidhashfortimingprotectionpadding00000000000000000';
+  // Whether there is such an account must not show, neither in the words nor in the time: the hash compared for
+  // nobody has to be a real one (the former was malformed, and bcrypt gave up on it at once: 0 ms against 270).
   const user = await Users.findByUsername(username);
-  const passwordValid = user
-    ? await bcrypt.compare(password, user.password ?? '')
-    : await bcrypt.compare(password, DUMMY_HASH).then(() => false);
+  // Many addresses guessing at one name: with CAPTCHA the middleware above has asked for one, without it only places
+  // this account is known at stay open.
+  if (attempt.over && !captcha.getPublicConfig().enabled && !(user && await captcha.isKnownDevice(req, user._id))) {
+    await bcrypt.compare(password, bcrypt.NOBODYS_HASH);
+    return sendWait(res, await attempt.secondsLeft(), { error: captcha.GENERIC_LOGIN_ERROR, code: 'LOGIN_SLOWED' });
+  }
+  const passwordValid = await bcrypt.compare(password, user?.password || bcrypt.NOBODYS_HASH);
 
-  if (!user || !passwordValid) {
-    await captcha.recordFailedLogin(ip);
+  if (!user?.password || !passwordValid) {
+    // The owner may see it in the history; not waited for, so the time says nothing about the name.
+    if (attempt.last && user) void noteWarning(user._id, 'many_failed_sign_ins').catch(() => undefined);
     // Generic mesaj — hangi alanın yanlış olduğunu söyleme
     return res.status(401).json({ error: captcha.GENERIC_LOGIN_ERROR });
   }
 
-  await captcha.recordSuccessfulLogin(ip);
+  await Promise.all([captcha.recordSuccessfulLogin(ip, username), attempt.right()]);
+  // Only here is the password known; a list that is slow or down holds nobody up.
+  void warnIfLeaked(user._id, password);
 
   // Sprint 121 FIX 16: E-posta doğrulama zorunluluğu
   // REQUIRE_EMAIL_VERIFICATION=true ise doğrulanmamış hesaplar giriş yapamaz.
@@ -302,14 +360,10 @@ router.post('/login',
     return res.status(403).json({
       error: 'EMAIL_NOT_VERIFIED',
       message: 'Lütfen giriş yapmadan önce e-posta adresinizi doğrulayın.',
+      // The password was right: they may have the link sent again.
+      ...(waitingEmail(user) ? { resendToken: await resendTicket(user._id) } : {}),
     });
   }
-
-  // Şüpheli giriş kontrolü (yeni IP/cihaz → e-posta uyarısı)
-  void captcha.checkSuspiciousLogin(req, user).catch(() => {
-    // The advisory is non-blocking; its raw error may contain identity data.
-    logger.warn({ event: 'auth.suspicious_login_check_failed' }, 'Suspicious-login advisory check failed');
-  });
 
   // 2FA is a SERVER-ENFORCED authentication stage. A correct password must
   // never mint access/refresh/media credentials while the second factor is
@@ -320,17 +374,20 @@ router.post('/login',
     return res.status(202).json({ requiresTwoFactor: true, tempToken });
   }
 
-  await Users.setStatus(user._id, 'online');
+  const status = shownStatus(user);
+  await Users.setStatus(user._id, status);
 
-  const token        = makeToken(user);
-  const refreshToken = await makeRefreshToken(user);
+  const session = newSession(req);
+  const token        = makeToken(user, session.sid);
+  const refreshToken = await makeRefreshToken(user, session);
+  await noteSignIn(req, user as Account, session.client);
   setRefreshCookie(res, refreshToken);
   // Ozel ek yetkilendirmesi icin medya cerezi (path=/uploads).
-  setMediaCookie(res, user);
+  setMediaCookie(res, user, session.sid);
   // Auto-rozet kontrolü (fire-and-forget — login flow'unu bloklama)
   checkAndAwardAutoBadges(user._id).catch(() => {});
   // A password sign-in is a fresh level-1 proof: one step-up grant per scope (P7 B2).
-  res.json({ token, user: sanitizeOwnUser({ ...user, status: 'online' }), stepUp: mintSignInGrants(user, 'password') });
+  res.json({ token, user: sanitizeOwnUser({ ...user, status }), stepUp: mintSignInGrants(user, 'password') });
 });
 
 // POST /api/refresh  — refresh token rotation
@@ -361,6 +418,13 @@ router.post('/refresh', limits.refresh(), async (req: import("express").Request,
     return res.status(400).json({ error: 'refreshToken invalid' });
   }
 
+  // A page that still shows one account must not be handed a token of another one (routes/accounts.ts). Nothing is used up by asking.
+  const expected: unknown = req.body?.account;
+  if (typeof expected === 'string') {
+    const owner = await refreshSessionOf(refreshToken);
+    if (owner && owner.user._id !== expected) return res.status(409).json({ error: 'Another account is in use in this browser', code: 'OTHER_ACCOUNT' });
+  }
+
   const result: RotateResultOrError | null = await rotateRefreshToken(refreshToken);
   if (!result || 'error' in result) {
     const reason = result && 'error' in result ? result.error : 'not_found';
@@ -371,14 +435,15 @@ router.post('/refresh', limits.refresh(), async (req: import("express").Request,
       : reason === 'revoked'
       ? 'Session revoked. Please log in again.'
       : 'Invalid or expired refresh token';
+    if (result && 'error' in result && result.userId) await noteWarning(result.userId, 'token_reuse', result.client);
     return res.status(401).json({ error: msg, reason });
   }
 
-  const { user, newToken } = result;
+  const { user, newToken, sid } = result;
   setRefreshCookie(res, newToken);
   // Ozel ek yetkilendirmesi icin medya cerezi (path=/uploads).
-  setMediaCookie(res, user);
-  res.json({ token: makeToken(user) });
+  setMediaCookie(res, user, sid);
+  res.json({ token: makeToken(user, sid) });
 });
 
 // POST /api/logout — httpOnly cookie'yi temizle
@@ -391,40 +456,6 @@ router.post('/refresh', limits.refresh(), async (req: import("express").Request,
  *     responses:
  *       200: { description: Çıkış başarılı }
  */
-// ════════════════════════════════════════════════════════════════════════════
-// P4 — PUSH DELIVERY ENDS WITH THE SESSION
-// ════════════════════════════════════════════════════════════════════════════
-// Push targets (native device tokens, Web Push subscriptions) are not tied to a
-// session. Before P4 nothing removed them on logout, logout-all or a password
-// change: a signed-out phone — or one that was lost and "logged out
-// everywhere" — kept showing the account's DM and mention previews.
-//
-// Logout: the client names the installation it is leaving (`push.nativeToken`,
-// `push.webEndpoint`). Removal is scoped to the refresh session's OWN user, so
-// a request cannot delete another account's targets. Logout-all and password
-// change remove every target of the account; devices that stay signed in
-// re-register on their next start.
-const PUSH_ID_MAX = 4096;
-
-function logoutPushTargets(body: unknown): { nativeToken?: string; webEndpoint?: string } {
-  const push = (body as { push?: unknown } | undefined)?.push;
-  if (!push || typeof push !== 'object') return {};
-  const { nativeToken, webEndpoint } = push as { nativeToken?: unknown; webEndpoint?: unknown };
-  return {
-    ...(typeof nativeToken === 'string' && nativeToken && nativeToken.length <= PUSH_ID_MAX ? { nativeToken } : {}),
-    ...(typeof webEndpoint === 'string' && webEndpoint && webEndpoint.length <= PUSH_ID_MAX ? { webEndpoint } : {}),
-  };
-}
-
-async function endPushForInstallation(userId: string, targets: { nativeToken?: string; webEndpoint?: string }): Promise<void> {
-  try {
-    if (targets.nativeToken) await Notifications.removeNativeTokenForUser(userId, targets.nativeToken);
-    if (targets.webEndpoint) await Notifications.removePushSubscriptionWhere({ userId, endpoint: targets.webEndpoint });
-  } catch (err) {
-    logger.error({ err, userId, event: 'auth.logout.push_cleanup_failed' }, 'Logout could not remove this installation\'s push target');
-  }
-}
-
 async function endPushForAccount(userId: string, reason: string): Promise<void> {
   try {
     const removed = await Notifications.removeAllPushTargetsForUser(userId);
@@ -436,6 +467,16 @@ async function endPushForAccount(userId: string, reason: string): Promise<void> 
 
 async function finishLogout(req: import("express").Request, res: import("express").Response) {
   const refreshToken = req.cookies?.bridge_refresh ?? req.body?.refreshToken;
+  // The page names the account it shows. Where another one came into use meanwhile, that one stays signed in.
+  const leaving: unknown = req.body?.account;
+  if (typeof leaving === 'string' && typeof refreshToken === 'string') {
+    const owner = await refreshSessionOf(refreshToken);
+    if (owner && owner.user._id !== leaving) {
+      await endWaitingSession(req, res, leaving, logoutPushTargets(req.body));
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({ ok: true });
+    }
+  }
   if (refreshToken !== undefined && refreshToken !== null && refreshToken !== '') {
     if (typeof refreshToken !== 'string' || refreshToken.length > 512) {
       return res.status(400).json({ error: 'refreshToken invalid' });
@@ -473,46 +514,100 @@ router.post('/logout', async (req: import("express").Request, res: import("expre
  *         application/json:
  *           schema:
  *             type: object
- *             required: [oldPassword, newPassword]
+ *             required: [currentPassword, newPassword]
  *             properties:
- *               oldPassword: { type: string, format: password }
+ *               currentPassword: { type: string, format: password }
  *               newPassword: { type: string, format: password }
  *     responses:
  *       200: { description: Şifre değiştirildi }
- *       401: { description: Eski şifre yanlış }
+ *       400: { description: The present password is wrong, or the new one is refused }
+ *       409: { description: CHANGED_MEANWHILE }
  */
 router.post('/change-password', authMiddleware, limits.changePassword(), validateBody(schemas.changePassword), async (req: import("express").Request, res: import("express").Response) => {
   const _u = castAuthed(req).user;
   const { currentPassword, newPassword } = req.body as Record<string, string>;
   if (!currentPassword || !newPassword)
     return res.status(400).json({ error: 'currentPassword and newPassword required' });
-  if (newPassword.length < 8)
-    return res.status(400).json({ error: 'New password must be at least 8 characters' });
-  if (newPassword.length > 128)
-    return res.status(400).json({ error: 'New password too long (max 128 characters)' });
 
   const user = await Users.findById(_u.id);
   if (!user) return res.status(404).json({ error: 'User not found' });
   if (!(await bcrypt.compare(currentPassword, user.password ?? '')))
     return res.status(400).json({ error: 'Current password is incorrect' });
+  const problem = passwordProblem(newPassword, user.username);
+  if (problem) return res.status(400).json({ error: PASSWORD_PROBLEM_TEXT[problem], code: problem });
 
-  const newHash    = await bcrypt.hash(newPassword, 12);
-  const newVersion = parseTokenVersion(user.tokenVersion) + 1;
-  await Users.update(_u.id, { password: newHash, tokenVersion: newVersion });
-  await revokeAllRefreshTokens(_u.id);
-  _invalidateTokenCache(_u.id);
-  await disconnectLiveUserSessions(_u.id, 'password_changed');
-  await endPushForAccount(_u.id, 'password_changed');
+  if (await isLeaked(newPassword)) return res.status(400).json({ error: LEAKED_TEXT, code: 'PASSWORD_LEAKED' });
 
-  const updated = await Users.findById(_u.id);
+  if (!await Users.replacePassword(_u.id, user.password ?? '', await bcrypt.hash(newPassword, 12))) return changedMeanwhile(res);
+  return startAfresh(req, res, 'password_changed', 'Password changed. All other sessions have been logged out.');
+});
+
+/** Two devices at once: the first change counts, and it has ended the session of this one. */
+const changedMeanwhile = (res: import("express").Response) => res.status(409).json({ error: 'The password was changed at the same moment', code: 'CHANGED_MEANWHILE' });
+
+/** What opens the account is another thing now, and every token has just lost its worth: this device gets a new session, the others end. */
+async function startAfresh(req: import("express").Request, res: import("express").Response, kind: 'password_changed' | 'password_removed', message: string) {
+  const { id, sid } = castAuthed(req).user;
+  await revokeAllRefreshTokens(id);
+  _invalidateTokenCache(id);
+  await disconnectLiveUserSessions(id, kind, sid);
+  await endPushForAccount(id, kind);
+
+  const updated = await Users.findById(id);
   if (!updated) return res.status(404).json({ error: 'User not found after update' });
-  const refreshToken = await makeRefreshToken(updated);
+  const session = newSession(req);
+  const refreshToken = await makeRefreshToken(updated, session);
   setRefreshCookie(res, refreshToken);
-  setMediaCookie(res, updated);
-  res.json({
-    message: 'Password changed. All other sessions have been logged out.',
-    token: makeToken(updated),
-  });
+  setMediaCookie(res, updated, session.sid);
+  await noteActivity(id, kind, session.client);
+  noticeToOwner(updated, kind);
+  return res.json({ message, token: makeToken(updated, session.sid) });
+}
+
+/**
+ * @openapi
+ * /password/remove:
+ *   post:
+ *     tags: [Auth]
+ *     summary: Sign in with passkeys only from now on; needs a fresh proof and two ways in that stay
+ *     responses:
+ *       200: { description: "token of the only session that is left" }
+ *       403: { description: STEP_UP_REQUIRED }
+ *       409: { description: "PASSKEY_NEEDED, SECOND_WAY_NEEDED (a verified address, or a passkey in another place) or NO_PASSWORD" }
+ */
+router.post('/password/remove', authMiddleware, requireStepUp('password.remove'), limits.changePassword(), async (req: import("express").Request, res: import("express").Response) => {
+  const outcome = await Auth.removePassword(castAuthed(req).user.id);
+  if (outcome === 'none') return res.status(409).json({ error: 'This account has no password', code: 'NO_PASSWORD' });
+  if (outcome === 'passkey') return res.status(409).json({ error: 'Add a passkey first', code: 'PASSKEY_NEEDED' });
+  if (outcome === 'second') return res.status(409).json({ error: 'Verify a recovery address or add a passkey in another place first', code: 'SECOND_WAY_NEEDED' });
+  return startAfresh(req, res, 'password_removed', 'Password removed. All other sessions have been logged out.');
+});
+
+/**
+ * @openapi
+ * /password/set:
+ *   post:
+ *     tags: [Auth]
+ *     summary: Give an account without a password one; needs a fresh proof
+ *     responses:
+ *       200: { description: "token of the only session that is left" }
+ *       400: { description: The password is refused }
+ *       403: { description: STEP_UP_REQUIRED }
+ *       409: { description: "HAS_PASSWORD (use /change-password), COMPANY_ACCOUNT or CHANGED_MEANWHILE" }
+ */
+router.post('/password/set', authMiddleware, requireStepUp('password.set'), limits.changePassword(), async (req: import("express").Request, res: import("express").Response) => {
+  const { id } = castAuthed(req).user;
+  const newPassword: unknown = req.body?.newPassword;
+  if (typeof newPassword !== 'string') return res.status(400).json({ error: 'newPassword required' });
+  const user = await Users.findById(id);
+  if (!user) return res.status(404).json({ error: 'User not found' });
+  if (user.password) return res.status(409).json({ error: 'This account has a password', code: 'HAS_PASSWORD' });
+  if (user.ssoProvider) return res.status(409).json({ error: 'This account signs in through a company', code: 'COMPANY_ACCOUNT' });
+  const problem = passwordProblem(newPassword, user.username);
+  if (problem) return res.status(400).json({ error: PASSWORD_PROBLEM_TEXT[problem], code: problem });
+  if (await isLeaked(newPassword)) return res.status(400).json({ error: LEAKED_TEXT, code: 'PASSWORD_LEAKED' });
+  if (!await Users.replacePassword(id, '', await bcrypt.hash(newPassword, 12))) return changedMeanwhile(res);
+  return startAfresh(req, res, 'password_changed', 'Password set. All other sessions have been logged out.');
 });
 
 // POST /api/logout-all
@@ -536,7 +631,85 @@ router.post('/logout-all', authMiddleware, async (req: import("express").Request
   _invalidateTokenCache(_u.id);
   await disconnectLiveUserSessions(_u.id, 'logout_all');
   await endPushForAccount(_u.id, 'logout_all');
+  await noteActivity(_u.id, 'signed_out_everywhere', clientLabel(req.headers['user-agent']));
   res.json({ message: 'All sessions logged out.' });
+});
+
+// The places where this account is signed in, one by one
+/**
+ * @openapi
+ * /me/sessions:
+ *   get:
+ *     tags: [Auth]
+ *     summary: Open sessions and recent security activity of the caller
+ *     responses:
+ *       200: { description: Sessions (most recently used first) and activity }
+ *   delete:
+ *     tags: [Auth]
+ *     summary: End every session except the one that asks
+ *     responses:
+ *       200: { description: How many ended }
+ *       409: { description: The caller's token has no session id }
+ * /me/sessions/{id}:
+ *   delete:
+ *     tags: [Auth]
+ *     summary: End one session of the caller
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: string } }
+ *     responses:
+ *       200: { description: Ended }
+ *       404: { description: No such open session of this account }
+ */
+const ACTIVITY_PAGE = 30;
+router.get('/me/sessions', authMiddleware, async (req: import("express").Request, res: import("express").Response) => {
+  const { id, sid } = castAuthed(req).user;
+  const [sessions, activity] = await Promise.all([Auth.listSessions(id), Auth.listActivity(id, ACTIVITY_PAGE)]);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    // The one that asks comes first, the others as they were last used.
+    sessions: sessions.map((s) => ({ ...s, current: s.id === sid })).sort((a, b) => Number(b.current) - Number(a.current)),
+    activity: activity.map((a) => ({ kind: a.kind, client: a.client ?? null, createdAt: Number(a.createdAt) })),
+  });
+});
+
+/**
+ * @openapi
+ * /me/activity:
+ *   get:
+ *     tags: [Auth]
+ *     summary: Security activity of the caller, page by page (newest first)
+ *     parameters:
+ *       - { in: query, name: before, schema: { type: integer }, description: 'createdAt of the last one shown' }
+ *     responses:
+ *       200: { description: 'Up to 30 events; `more` says whether older ones are kept' }
+ *       400: { description: '`before` is no time' }
+ */
+router.get('/me/activity', authMiddleware, limits.settings(), async (req: import("express").Request, res: import("express").Response) => {
+  const before = req.query.before === undefined ? undefined : Number(req.query.before);
+  if (before !== undefined && (!Number.isSafeInteger(before) || before <= 0)) return res.status(400).json({ error: 'before must be a time' });
+  const found = await Auth.listActivity(castAuthed(req).user.id, ACTIVITY_PAGE + 1, before);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    activity: found.slice(0, ACTIVITY_PAGE).map((a) => ({ kind: a.kind, client: a.client ?? null, createdAt: Number(a.createdAt) })),
+    more: found.length > ACTIVITY_PAGE,
+  });
+});
+
+router.delete('/me/sessions', authMiddleware, limits.settings(), async (req: import("express").Request, res: import("express").Response) => {
+  const { id, sid } = castAuthed(req).user;
+  if (!sid) return res.status(409).json({ error: 'Sign in again to end the other sessions' });
+  const ended = await endOtherSessions(id, sid, 'session_ended');
+  if (ended) await noteActivity(id, 'other_sessions_ended', clientLabel(req.headers['user-agent']));
+  res.json({ ended });
+});
+
+router.delete('/me/sessions/:id', authMiddleware, limits.settings(), async (req: import("express").Request, res: import("express").Response) => {
+  const { id } = castAuthed(req).user;
+  const target = String(req.params.id ?? '');
+  const ended = target.length <= 256 && (await Auth.listSessions(id)).find((s) => s.id === target);
+  if (!ended || !await endSession(id, target, 'session_ended')) return res.status(404).json({ error: 'Session not found' });
+  await noteActivity(id, 'session_ended', ended.client);
+  res.json({ ok: true });
 });
 
 // GET /api/me
@@ -599,16 +772,17 @@ router.patch('/me', authMiddleware, limits.settings(), async (req: import("expre
   const allowedPresence = ['visible', 'hidden'];
   const allowedDmPrivacy = ['everyone', 'friends', 'none'];
   const updates: Record<string, unknown> = {};
-  if (typeof displayName === 'string' && displayName.trim()) {
-    // Ayni temizlik guncelleme yolunda da uygulanir — KARDES-YOL asimetrisi
-    // bu programda defalarca gercek acik uretti.
-    const temiz = sanitizeDisplayName(displayName);
-    if (temiz) updates.displayName = temiz;
+  if (displayName !== undefined) {
+    const problem = displayNameProblem(displayName);
+    if (problem) {
+      return res.status(400).json(problem === 'empty'
+        ? { error: 'Display name is empty', code: 'DISPLAY_NAME_EMPTY' }
+        : { error: `Display name is longer than ${DISPLAY_NAME_MAX} characters`, code: 'DISPLAY_NAME_TOO_LONG', max: DISPLAY_NAME_MAX });
+    }
+    updates.displayName = sanitizeDisplayName(displayName);
   }
   if (typeof status === 'string' && allowed.includes(status)) {
-    // Backward-compatible REST callers still set the effective field, but the
-    // same choice must survive reconnects via the durable preference owner.
-    updates.status = status;
+    // The lasting choice; what others see follows from it in presenceChoice.ts.
     updates.presenceStatus = status;
   }
   // Final21 Phase 16: the language this person reads, so server-written push copy is not
@@ -619,6 +793,13 @@ router.patch('/me', authMiddleware, limits.settings(), async (req: import("expre
   }
   if (typeof presenceVisibility === 'string' && allowedPresence.includes(presenceVisibility)) updates.presenceVisibility = presenceVisibility;
   if (typeof dmPrivacy === 'string' && allowedDmPrivacy.includes(dmPrivacy)) updates.dmPrivacy = dmPrivacy;
+  // Parental controls (lib/guardians.ts): a guardian's lock keeps a teen's direct messages to friends or fewer.
+  if (updates.dmPrivacy === 'everyone') {
+    const me = await Users.findById(_u.id) as AgeFields | null;
+    if (ageBand(me) === 'teen' && lockedChange({ dmPrivacy: 'everyone' }, await Guardians.locksFor(_u.id))) {
+      return res.status(403).json({ error: 'Your guardian keeps direct messages to friends.', code: 'GUARDIAN_LOCKED' });
+    }
+  }
   if (typeof bio === 'string') updates.bio = bio.trim().slice(0, 180);
   if (typeof website === 'string') updates.website = website.trim().slice(0, 120);
   if (typeof location === 'string') updates.location = location.trim().slice(0, 60);
@@ -638,70 +819,22 @@ router.patch('/me', authMiddleware, limits.settings(), async (req: import("expre
     ? (await Users.findById(_u.id))?.bannerUrl
     : undefined;
 
-  const requestedPresence = updates.presenceVisibility === 'hidden' || updates.presenceVisibility === 'visible'
-    ? updates.presenceVisibility
-    : null;
-  const presence = requestedPresence ? await import('../lib/presenceCache') : null;
-
-  // Privacy transitions use asymmetric ordering on purpose:
-  //   hidden  -> authoritative Redis first, then durable DB
-  //   visible -> durable DB first, then authoritative Redis
-  // Every partial-failure state is therefore at least as private as the user's
-  // durable preference. Configured Redis is authority; we never acknowledge a
-  // visibility change while silently degrading to process-local state.
-  if (requestedPresence === 'hidden') {
+  const io = (await import('../socket')).getIo?.();
+  const touchesPresence = 'presenceVisibility' in updates || 'presenceStatus' in updates;
+  if (touchesPresence) {
     try {
-      await presence!.setPresenceVisibility(_u.id, false);
+      if (!(await changePresence(_u.id, updates, { io }))) return res.status(404).json({ error: 'User not found' });
     } catch (err) {
-      logger.warn({ userId: _u.id, err, event: 'auth.presence_visibility.authority_unavailable' },
-        'Presence hide rejected because shared visibility authority is unavailable.');
-      return res.status(503).json({ error: 'Presence coordination unavailable' });
+      if (err instanceof PresenceUnavailableError) return res.status(503).json({ error: 'Presence coordination unavailable' });
+      throw err;
     }
+  } else {
+    await Users.update(_u.id, updates);
   }
-
-  await Users.update(_u.id, updates);
   if (updates.bannerUrl === null) await cleanupOldProfileAsset(oldBannerForRemoval, 'banners');
-
-  if (requestedPresence) {
-    const visible = requestedPresence === 'visible';
-    if (visible) {
-      try {
-        await presence!.setPresenceVisibility(_u.id, true);
-      } catch (err) {
-        logger.warn({ userId: _u.id, err, event: 'auth.presence_visibility.authority_unavailable' },
-          'Presence show persisted but remains fail-closed until shared visibility authority recovers.');
-        return res.status(503).json({ error: 'Presence coordination unavailable' });
-      }
-    }
-
-    try {
-      const locallyConnected = presence!.socketCount(_u.id) > 0;
-      if (!visible) await presence!.markOffline(_u.id);
-      else if (locallyConnected) await presence!.markOnline(_u.id);
-
-      if (!visible || locallyConnected) {
-        const memberships = await Members.findByUser(_u.id);
-        const socketMod = await import('../socket');
-        const io = socketMod.getIo?.();
-        // Faz 16: tek yayın, çok oda — alıcı ortak sunucu sayısı kadar kopya alıyordu.
-        const visibilityRooms = [...new Set(memberships.map(m => `server:${m.serverId}`))];
-        if (visibilityRooms.length) {
-          io?.to(visibilityRooms).emit('user:status', {
-            userId: _u.id,
-            status: visible ? 'online' : 'offline',
-          });
-        }
-      }
-    } catch (err) {
-      // Authoritative visibility is already correct. Notification/legacy
-      // heartbeat failures cannot make a hidden user visible, so they remain
-      // best-effort and will self-heal on socket activity/reconnect.
-      logger.warn({ userId: _u.id, err, event: 'auth.presence_visibility.broadcast_failed' },
-        'Presence authority updated; realtime notification cleanup will recover asynchronously.');
-    }
-  }
   const user = await Users.findById(_u.id);
   if (!user) return res.status(404).json({ error: 'User not found' });
+  if (!touchesPresence && 'displayName' in updates) tellOwnDevices(io, _u.id, user);
   res.json(sanitizeOwnUser(user));
 });
 

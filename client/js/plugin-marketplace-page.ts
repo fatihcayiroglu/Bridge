@@ -1,3 +1,4 @@
+import './core/composition-guard.ts';
 import { BridgeRegistry } from './core/bridge-registry.ts';
 import { localeTag, t } from './core/i18n/index';
 import { focusTrap } from './core/a11y/focusTrap.ts';

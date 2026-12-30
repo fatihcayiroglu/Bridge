@@ -128,7 +128,7 @@ describe('Voice Check deep state and security behavior', () => {
     expect(text).toContain('Studio <Mic>');
     expect(text).toContain('USB Speaker');
     expect(text).toContain('44 ms');
-    expect(text).toContain('%1.5');
+    expect(text).toContain('%1,5');
     expect(text).toContain('Zayıf');
     expect(text).toContain('450 ms');
     expect(text).toContain('Ölçülemiyor');

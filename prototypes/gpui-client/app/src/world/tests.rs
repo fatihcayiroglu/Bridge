@@ -55,17 +55,27 @@ fn at(x: f64, z: f64) -> Vec2 {
 fn world_with(others: &[&str], start: Vec2) -> WorldUi {
     let mut avatars = vec![person("me", start, 0)];
     avatars.extend(others.iter().map(|id| person(id, at(0.0, 0.0), 0)));
-    WorldUi::new("c1".into(), "me".into(), 1, false, avatars).unwrap()
+    WorldUi::new("c1".into(), "me".into(), 1, false, avatars, Room::default()).unwrap()
 }
 
 /// Walks for `seconds` with a delay per direction from `delay`; returns the client and the server.
 fn walk(
     start: Vec2,
     seconds: f64,
+    keys: impl FnMut(f64) -> Vec2,
+    delay: impl FnMut() -> f64,
+) -> (WorldUi, Server) {
+    walk_on(world_with(&[], start), seconds, keys, delay)
+}
+
+/// The same for somebody who is in the world already.
+fn walk_on(
+    mut ui: WorldUi,
+    seconds: f64,
     mut keys: impl FnMut(f64) -> Vec2,
     mut delay: impl FnMut() -> f64,
 ) -> (WorldUi, Server) {
-    let mut ui = world_with(&[], start);
+    let start = ui.position();
     let mut server = Server {
         at: start,
         sequence: 0,
@@ -100,6 +110,41 @@ fn walking_reaches_the_server_at_full_speed_and_is_never_refused() {
     assert!(server.refused.is_empty(), "{:?}", server.refused);
     assert!((server.at.x - -2.0).abs() < 0.2, "{:?}", server.at);
     assert_eq!(ui.position(), server.at, "both agree once it stands still");
+}
+
+#[test]
+fn a_place_on_the_map_is_walked_to_and_a_key_ends_that() {
+    let still = |_| at(0.0, 0.0);
+    // From the plaza past the fountain to a game in the arcade, and the server agrees with each step.
+    let golf = at(-12.0, 23.0);
+    let mut ui = world_with(&[], at(0.0, 0.0));
+    ui.walk_to(golf);
+    assert_eq!(ui.walks_to(), Some(golf));
+    let (ui, server) = walk_on(ui, 14.0, still, || 0.04);
+    assert!(server.refused.is_empty(), "{:?}", server.refused);
+    assert_eq!((ui.walks_to(), ui.position()), (None, server.at));
+    assert_eq!(ui.portal().unwrap().id, "mini-golf");
+
+    let mut ui = world_with(&[], at(0.0, 0.0));
+    ui.walk_to(golf);
+    let back = |t| {
+        if t > 1.0 && t < 1.1 {
+            at(0.0, -1.0)
+        } else {
+            at(0.0, 0.0)
+        }
+    };
+    let (ui, _) = walk_on(ui, 10.0, back, || 0.04);
+    assert!(ui.walks_to().is_none() && ui.position().z < 5.0);
+
+    // On a bad connection the server puts them back; they go on from there.
+    let mut rng = bridge_game_core::kit::Rng::new(3);
+    let mut ui = world_with(&[], at(0.0, 0.0));
+    ui.walk_to(at(32.0, 32.0));
+    let (ui, server) = walk_on(ui, 40.0, still, move || 0.03 + rng.next_f64() * 0.12);
+    assert_eq!(ui.position(), server.at);
+    let off = (server.at.x - 32.0).hypot(server.at.z - 32.0);
+    assert!(off < 0.5, "{:?}", server.at);
 }
 
 #[test]
@@ -141,6 +186,54 @@ fn a_blocked_step_puts_the_avatar_back() {
         code: "BLOCKED".into(),
         at: Some(at(-14.0, 0.0)),
     });
+    assert_eq!(ui.position(), at(-14.0, 0.0));
+}
+
+/// A server under load refuses steps without saying where the avatar is.
+#[test]
+fn steps_that_the_server_could_not_take_do_not_strand_the_avatar() {
+    let mut ui = world_with(&[], at(-14.0, 0.0));
+    let mut server = Server {
+        at: at(-14.0, 0.0),
+        sequence: 0,
+        moved_at: 0.0,
+        revision: 1,
+        refused: vec![],
+    };
+    let mut steps = 0;
+    for i in 0..60 * 12 {
+        let now = 1.0 + f64::from(i) / 60.0;
+        let dir = if i < 60 * 4 {
+            at(1.0, 0.0)
+        } else {
+            at(0.0, 0.0)
+        };
+        if let Some(WorldCommand::Move { sequence, to }) = ui.tick(now, dir) {
+            steps += 1;
+            let answer = if steps % 3 == 2 {
+                WorldEvent::Refused {
+                    op: "move".into(),
+                    code: "UNAVAILABLE".into(),
+                    at: None,
+                }
+            } else {
+                server.receive(now, sequence, to)
+            };
+            ui.apply(answer);
+        }
+    }
+    assert!(server.at.x > -4.0, "{:?}", server.at);
+    assert_eq!(ui.position(), server.at);
+
+    // Even a place far from the own path does not stop it for good.
+    ui.apply(WorldEvent::Refused {
+        op: "move".into(),
+        code: "TOO_FAST".into(),
+        at: Some(at(-14.0, 0.0)),
+    });
+    for i in 0..60 {
+        ui.tick(13.0 + f64::from(i) / 60.0, at(0.0, 0.0));
+    }
     assert_eq!(ui.position(), at(-14.0, 0.0));
 }
 
@@ -226,7 +319,7 @@ fn others_walk_smoothly_and_hidden_people_are_not_drawn() {
     assert!(seen.windows(2).all(|w| w[1] >= w[0] && w[1] - w[0] < 0.1));
     assert_eq!(*seen.last().unwrap(), 0.45);
     let hidden = BTreeSet::from(["bob".to_owned()]);
-    let drawn = |hidden| ui.scene(hidden).prims.len();
+    let drawn = |hidden| ui.scene(hidden, false).prims.len();
     assert!(drawn(&hidden) < drawn(&BTreeSet::new()));
     assert!(ui.labels(&hidden).is_empty());
 }
@@ -236,7 +329,7 @@ fn a_wave_ends_by_itself_and_sitting_does_not() {
     for (emote, lasts) in [(Emote::Wave, false), (Emote::Sit, true)] {
         let mut ui = world_with(&["bob"], at(4.0, 0.0));
         ui.tick(1.0, at(0.0, 0.0));
-        let standing = ui.scene(&BTreeSet::new());
+        let standing = ui.scene(&BTreeSet::new(), false);
         let mut bob = person("bob", at(0.0, 0.0), 0);
         bob.emote = emote;
         ui.apply(WorldEvent::Avatar {
@@ -244,9 +337,18 @@ fn a_wave_ends_by_itself_and_sitting_does_not() {
             avatar: bob,
         });
         ui.tick(1.1, at(0.0, 0.0));
-        assert_ne!(ui.scene(&BTreeSet::new()), standing);
+        assert_ne!(ui.scene(&BTreeSet::new(), false), standing);
+        // Without motion the wave is one raised hand, the same at any time.
+        let calm = ui.scene(&BTreeSet::new(), true);
+        assert_ne!(calm, standing);
+        ui.tick(1.7, at(0.0, 0.0));
+        assert_eq!(ui.scene(&BTreeSet::new(), true), calm);
         ui.tick(1.1 + EMOTE_SECONDS + 0.1, at(0.0, 0.0));
-        assert_eq!(ui.scene(&BTreeSet::new()) != standing, lasts, "{emote:?}");
+        assert_eq!(
+            ui.scene(&BTreeSet::new(), false) != standing,
+            lasts,
+            "{emote:?}"
+        );
     }
 }
 
@@ -301,9 +403,132 @@ fn a_person_who_stands_still_stays_and_costs_no_drawing() {
         .map(|i| {
             let command = ui.tick(1.0 + f64::from(i) / 30.0, at(0.0, 0.0));
             beats += usize::from(command == Some(WorldCommand::Heartbeat));
-            ui.scene(&BTreeSet::new())
+            ui.scene(&BTreeSet::new(), false)
         })
         .collect();
     assert_eq!(beats, 2, "well within the server's 30 seconds");
     assert!(scenes[60..].windows(2).all(|w| w[0] == w[1]));
+}
+
+#[test]
+fn voices_come_from_where_people_stand() {
+    // The numbers of `gainForDistance` in proximity-audio.ts.
+    for (far, gain) in [
+        (0.0, 1.0),
+        (2.0, 1.0),
+        (4.0, 0.5),
+        (10.0, 0.2),
+        (39.9, 0.0501),
+        (40.0, 0.0),
+    ] {
+        let place = heard_from(at(0.0, 0.0), at(0.0, -far));
+        assert!(
+            (f64::from(place.gain) - gain).abs() < 1e-3,
+            "{far}: {place:?}"
+        );
+        assert_eq!(place.pan, 0.0, "straight ahead");
+    }
+    let pan = |x, z| heard_from(at(1.0, 0.0), at(x, z)).pan;
+    assert!((pan(11.0, 0.0) - 0.8).abs() < 1e-6 && (pan(-9.0, 0.0) + 0.8).abs() < 1e-6);
+    assert!(pan(1.2, 0.0).abs() < 0.1, "nobody jumps from ear to ear");
+    let ui = world_with(&["bob"], at(4.0, 0.0));
+    let voices = ui.voices();
+    assert_eq!(
+        voices.keys().collect::<Vec<_>>(),
+        ["bob"],
+        "nobody hears themselves"
+    );
+}
+
+#[test]
+fn the_room_comes_with_the_state_and_changes_only_forward() {
+    let look = look_json(&Appearance::default());
+    let me = json!({ "userId": "me", "name": "Me", "appearance": look, "emote": "none", "x": -8, "z": -8, "sequence": 0 });
+    let room = json!({ "theme": "night", "items": [{ "kind": "crate", "x": -8, "z": -12, "turned": false }], "version": 2 });
+    let state = json!({ "channelId": "c1", "you": "me", "revision": 1, "canRemove": false, "avatars": [me], "room": room });
+    let (_, WorldEvent::State { room, avatars, .. }) =
+        WorldEvent::from_json("world:state", &state).unwrap()
+    else {
+        panic!()
+    };
+    assert_eq!(
+        (room.theme, room.items.len(), room.version),
+        (room::Theme::Night, 1, 2)
+    );
+    // From a server without rooms, and with a room that cannot be: the plain square.
+    let mut old = state.clone();
+    old.as_object_mut().unwrap().remove("room");
+    let mut odd = state.clone();
+    *odd.pointer_mut("/room/items/0/kind").unwrap() = json!("sofa");
+    for payload in [old, odd] {
+        let (_, WorldEvent::State { room, .. }) =
+            WorldEvent::from_json("world:state", &payload).unwrap()
+        else {
+            panic!()
+        };
+        assert_eq!(room, Room::default());
+    }
+    assert_eq!(
+        WorldEvent::from_json(
+            "world:room",
+            &json!({ "channelId": "c1", "revision": 3, "room": { "theme": "pink", "items": [] } })
+        ),
+        None
+    );
+
+    let mut ui = WorldUi::new("c1".into(), "me".into(), 1, false, avatars, room).unwrap();
+    let change = |revision, theme: &str, version| {
+        WorldEvent::from_json("world:room", &json!({ "channelId": "c1", "revision": revision, "room": { "theme": theme, "items": [], "version": version } })).unwrap().1
+    };
+    ui.apply(change(5, "winter", 3));
+    assert_eq!(ui.room.theme, room::Theme::Winter);
+    // A late message of an older room changes nothing.
+    ui.apply(change(4, "garden", 2));
+    ui.apply(change(6, "garden", 2));
+    assert_eq!(ui.room.theme, room::Theme::Winter);
+}
+
+#[test]
+fn steps_go_around_the_things_of_the_room_and_the_server_may_move_this_person() {
+    let crate_at = room::Item {
+        kind: room::Kind::Crate,
+        x: -8.0,
+        z: -12.0,
+        turned: false,
+    };
+    let room = Room {
+        items: vec![crate_at],
+        ..Room::default()
+    };
+    let mut ui = WorldUi::new(
+        "c1".into(),
+        "me".into(),
+        1,
+        false,
+        vec![person("me", at(-8.0, -8.0), 0)],
+        room,
+    )
+    .unwrap();
+    // Straight down into the crate: the avatar stops in front of it or slides past it, never enters it.
+    let mut now = 0.0;
+    for _ in 0..200 {
+        now += 0.05;
+        let _ = ui.tick(now, Vec2::new(0.0, -1.0));
+        assert!(
+            ui.room.allows(ui.position(), ui.position()),
+            "{:?}",
+            ui.position()
+        );
+    }
+    // A way to the other side leads around it.
+    ui.walk_to(at(-8.0, -14.0));
+    assert!(ui.walks_to().is_some());
+
+    // Put where a thing now is, the server moves this person: they are drawn there.
+    let mut ui = world_with(&[], at(0.0, 0.0));
+    ui.apply(WorldEvent::Avatar {
+        revision: 2,
+        avatar: person("me", at(1.5, 0.0), 0),
+    });
+    assert_eq!(ui.position(), at(1.5, 0.0));
 }

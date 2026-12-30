@@ -2,7 +2,7 @@
 // Server authority: /api/webpush/* (VAPID + caller-scoped subscription storage).
 
 import { t } from '../i18n/index.ts';
-import { rememberWebEndpoint } from '../push-installation.ts';
+import { forgetPausedPush, pushWasPaused, rememberWebEndpoint, SERVER_SYNC_KEY } from '../push-installation.ts';
 export type ApiFetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 export type WebPushReason =
@@ -26,7 +26,6 @@ export interface WebPushResult {
   reason?: WebPushReason;
 }
 
-const SERVER_SYNC_KEY = 'bridge_web_push_server_synced_v1';
 
 function serverSyncEnabled(): boolean {
   try { return localStorage.getItem(SERVER_SYNC_KEY) === 'yes'; } catch { return false; }
@@ -198,6 +197,12 @@ let sessionBound = false;
 export function bindWebPushToSession(): void {
   if (sessionBound || typeof document === 'undefined') return;
   sessionBound = true;
+  document.addEventListener('bridge:auth-success', (event) => {
+    const user = (event as CustomEvent<{ _id?: string; id?: string } | null>).detail;
+    const account = user?._id ?? user?.id;
+    if (!account || !pushWasPaused(account) || !supported() || Notification.permission !== 'granted') return;
+    void import('../api-fetch.ts').then(({ apiFetch }) => enableWebPush(apiFetch)).then((result) => { if (result.ok) forgetPausedPush(account); });
+  });
   document.addEventListener('bridge:auth-logout', () => {
     setServerSyncEnabled(false);
     rememberWebEndpoint(null);

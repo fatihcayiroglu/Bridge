@@ -86,11 +86,16 @@ type ActionSpec = { scope: StepUpScope; when: 'always' | 'burst'; why: string };
 export const STEP_UP_ACTIONS = Object.freeze({
   'email.change': { scope: 'account-security', when: 'always', why: 'Your recovery e-mail controls password reset, so changing it needs a fresh proof.' },
   'passkey.add': { scope: 'account-security', when: 'always', why: 'A new passkey is a permanent way to sign in to your account.' },
+  'device.pair': { scope: 'account-security', when: 'always', why: 'The other device will be signed in to your account.' },
   'passkey.remove': { scope: 'account-security', when: 'always', why: 'Removing a passkey can lock you out of your account.' },
+  'password.set': { scope: 'account-security', when: 'always', why: 'A password is one more way to sign in to your account.' },
+  'password.remove': { scope: 'account-security', when: 'always', why: 'Without a password only your passkeys open your account.' },
   'two_factor.enable': { scope: 'account-security', when: 'always', why: 'Turning on two-factor sign-in with an unknown authenticator would lock you out.' },
   'two_factor.disable': { scope: 'account-security', when: 'always', why: 'Turning off two-factor sign-in removes your second factor.' },
   'backup_codes.regenerate': { scope: 'account-security', when: 'always', why: 'New backup codes can be used instead of your second factor.' },
   'sdk.grant': { scope: 'account-security', when: 'always', why: 'A game token can act for you for up to 30 days, so creating one needs a fresh proof.' },
+  'marketplace.key': { scope: 'account-security', when: 'always', why: 'Whoever has your signing key can publish in your name.' },
+  'ai.key': { scope: 'account-security', when: 'always', why: 'Whoever holds the AI key you keep receives what you ask the assistant.' },
   'account.export': { scope: 'sensitive-export', when: 'always', why: 'The export contains your whole account history.' },
   'account.import': { scope: 'account-security', when: 'always', why: 'Importing a profile changes account identity and requires explicit fresh proof.' },
   'account.delete': { scope: 'destructive-admin', when: 'always', why: 'Deleting your account cannot be undone.' },
@@ -99,6 +104,8 @@ export const STEP_UP_ACTIONS = Object.freeze({
   'channel.expiry.change': { scope: 'destructive-admin', when: 'always', why: 'Changing channel expiry can permanently remove its messages and attachments.' },
   'admin.user.delete': { scope: 'destructive-admin', when: 'always', why: 'Deleting an account on this instance cannot be undone.' },
   'admin.server.delete': { scope: 'destructive-admin', when: 'always', why: 'Deleting a server on this instance cannot be undone.' },
+  'admin.role.change': { scope: 'destructive-admin', when: 'always', why: 'Whoever gets a role can act for the whole instance.' },
+  'admin.federation.key': { scope: 'destructive-admin', when: 'always', why: 'Other instances know this one by its key.' },
   'moderation.ban': { scope: 'moderation-burst', when: 'burst', why: 'Many bans, kicks or bulk deletions in a short time is what a stolen moderator session does.' },
   'moderation.kick': { scope: 'moderation-burst', when: 'burst', why: 'Many bans, kicks or bulk deletions in a short time is what a stolen moderator session does.' },
   'messages.bulk_delete': { scope: 'moderation-burst', when: 'burst', why: 'Many bans, kicks or bulk deletions in a short time is what a stolen moderator session does.' },
@@ -311,6 +318,12 @@ export async function stepUpProofsLocked(userId: string): Promise<boolean> {
   assertCounterAuthority();
   const seen = Number(await cache.get<number>(failKey(userId)) ?? 0);
   return Number.isFinite(seen) && seen >= STEP_UP_POLICY.failedProof.max;
+}
+
+/** Seconds until proofs are taken again. */
+export async function stepUpProofsWait(userId: string): Promise<number> {
+  assertCounterAuthority();
+  return await cache.counterSecondsLeft(failKey(userId)) || 1;
 }
 
 /** Records one wrong proof; returns whether the account is now locked. */

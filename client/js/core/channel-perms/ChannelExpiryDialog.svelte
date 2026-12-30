@@ -10,7 +10,7 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { t } from '../i18n/reactive.svelte.ts';
+  import { localeTag, t } from '../i18n/reactive.svelte.ts';
   import { focusTrap } from '../a11y/focusTrap.ts';
   import { apiFetch } from '../api-fetch.js';
   import { getAPI } from '../globals.js';
@@ -35,7 +35,7 @@
   // Nothing is preselected for an expiring channel: Save must never change it by accident.
   let choice = $state<ExpiryChoiceKey | ''>('');
 
-  const current = $derived(formatChannelExpiry(currentExpiresAt, Date.now()));
+  const current = $derived(formatChannelExpiry(currentExpiresAt, Date.now(), localeTag()));
   // Saving "never" on a permanent channel, or nothing chosen, would change nothing.
   const canSave = $derived(!loading && !saving && choice !== '' && !(choice === 'never' && currentExpiresAt === null));
 

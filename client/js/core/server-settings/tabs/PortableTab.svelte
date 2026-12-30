@@ -5,7 +5,8 @@
 <!-- pinned keys, map every row onto an existing row, review what changes,    -->
 <!-- approve once (a short-lived token kept only in memory), then apply.      -->
 <script lang="ts">
-  import { t } from '../../i18n/reactive.svelte.ts';
+  import { localeTag, t } from '../../i18n/reactive.svelte.ts';
+  import FilePick from '../../ui/FilePick.svelte';
   import { onDestroy } from 'svelte';
   import { BridgeRegistry } from '../../bridge-registry.js';
   import {
@@ -24,6 +25,8 @@
 
   let exporting = $state(false);
   let exportOutcome = $state<Outcome | null>(null);
+  let exported = $state('');
+  let picked = $state('');
 
   let bundle = $state.raw<SignedBundle | null>(null);
   let fileError = $state(false);
@@ -95,6 +98,7 @@
     if (exporting || !isOwner) return;
     exporting = true;
     exportOutcome = null;
+    exported = '';
     try {
       const { status, body } = await call('export', `${base}/portable-export/attested-pair`);
       if (status !== 200 || !body.structure || !body.permissions || !body.attestation) {
@@ -111,6 +115,7 @@
       anchor.click();
       anchor.remove();
       setTimeout(() => URL.revokeObjectURL(url), 0);
+      exported = anchor.download;
     } finally {
       exporting = false;
     }
@@ -121,6 +126,7 @@
     const file = input.files?.[0];
     input.value = '';
     resetFrom('file');
+    picked = file?.name ?? '';
     if (!file) return;
     if (file.size > MAX_BUNDLE_BYTES) { fileError = true; return; }
     const mine = seq;
@@ -250,6 +256,12 @@
     }
   }
 
+  /** When the file says it was made, on the reader's clock and in their language. */
+  function moment(iso: string): string {
+    const at = Date.parse(iso);
+    return Number.isFinite(at) ? new Intl.DateTimeFormat(localeTag(), { dateStyle: 'medium', timeStyle: 'short' }).format(at) : iso;
+  }
+
   function kindLabel(kind: Kind): string {
     if (kind === 'categories') return t('pci_kind_categories');
     if (kind === 'roles') return t('pci_kind_roles');
@@ -274,53 +286,53 @@
 
 <section class="pci" aria-labelledby="pci-title">
   <h3 id="pci-title">{t('pci_title')}</h3>
-  <p class="pci-muted">{t('pci_intro')}</p>
+  <p class="ui-text">{t('pci_intro')}</p>
 
   {#if !isOwner}
-    <p class="pci-note" data-testid="pci-owner-only">{t('pci_owner_only')}</p>
+    <p class="ui-note" data-testid="pci-owner-only">{t('pci_owner_only')}</p>
   {:else}
-    <fieldset class="srv-section">
-      <legend>{t('pci_export_title')}</legend>
-      <p class="pci-muted">{t('pci_export_body', undefined, { id: serverId })}</p>
-      <button type="button" class="btn" data-testid="pci-export" disabled={exporting} onclick={exportSnapshot}>
+    <section class="ui-card" aria-labelledby="pci-export-title">
+      <h4 id="pci-export-title">{t('pci_export_title')}</h4>
+      <p class="ui-text">{t('pci_export_body', undefined, { id: serverId })}</p>
+      <button type="button" class="ui-btn" data-testid="pci-export" disabled={exporting} aria-busy={exporting} onclick={exportSnapshot}>
         {t('pci_export_button')}
       </button>
       {#if exportOutcome}
-        <p class="pci-error" role="alert" data-testid="pci-export-error">
+        <p class="ui-note ui-note--bad" role="alert" data-testid="pci-export-error">
           {exportOutcome === 'disabled' ? t('pci_export_disabled') : outcomeText(exportOutcome)}
         </p>
       {/if}
-    </fieldset>
+      {#if exported}<p class="ui-note ui-note--good" role="status" data-testid="pci-exported">{t('pci_exported', undefined, { name: exported })}</p>{/if}
+    </section>
 
-    <fieldset class="srv-section">
-      <legend>{t('pci_import_title')}</legend>
+    <section class="ui-card" aria-labelledby="pci-import-title">
+      <h4 id="pci-import-title">{t('pci_import_title')}</h4>
 
-      <label for="pci-file">{t('pci_file_label')}</label>
-      <input id="pci-file" type="file" accept="application/json,.json" data-testid="pci-file" onchange={chooseFile} />
+      <FilePick id="pci-file" label={t('pci_file_label')} accept="application/json,.json" testid="pci-file" {picked} disabled={busy !== null} onpick={(event) => void chooseFile(event)} />
       {#if fileError}
-        <p class="pci-error" role="alert" data-testid="pci-file-error">{t('pci_file_invalid')}</p>
+        <p class="ui-note ui-note--bad" role="alert" data-testid="pci-file-error">{t('pci_file_invalid')}</p>
       {/if}
 
       {#if bundle}
         <p class="pci-claims" data-testid="pci-claims">
-          {t('pci_claims', undefined, { origin: bundle.claimed.origin, id: bundle.claimed.serverId, issued: bundle.claimed.issuedAt })}
+          {t('pci_claims', undefined, { origin: bundle.claimed.origin, id: bundle.claimed.serverId, issued: moment(bundle.claimed.issuedAt) })}
         </p>
-        <label for="pci-origin">{t('pci_expect_origin')}</label>
-        <input id="pci-origin" class="input-field" data-testid="pci-origin" autocomplete="off" spellcheck="false"
+        <label class="ui-label" for="pci-origin">{t('pci_expect_origin')}</label>
+        <input id="pci-origin" class="ui-input" data-testid="pci-origin" aria-invalid={expectedOrigin !== '' && !originOk} autocomplete="off" spellcheck="false"
           value={expectedOrigin} oninput={(e) => { expectedOrigin = (e.currentTarget as HTMLInputElement).value; resetFrom('target'); }} />
-        {#if expectedOrigin && !originOk}<p class="pci-error">{t('pci_origin_invalid')}</p>{/if}
-        <label for="pci-source-id">{t('pci_expect_id')}</label>
-        <input id="pci-source-id" class="input-field" data-testid="pci-source-id" autocomplete="off" spellcheck="false"
+        {#if expectedOrigin && !originOk}<p class="ui-note ui-note--bad">{t('pci_origin_invalid')}</p>{/if}
+        <label class="ui-label" for="pci-source-id">{t('pci_expect_id')}</label>
+        <input id="pci-source-id" class="ui-input" data-testid="pci-source-id" autocomplete="off" spellcheck="false"
           value={expectedId} oninput={(e) => { expectedId = (e.currentTarget as HTMLInputElement).value; resetFrom('target'); }} />
-        {#if claimMismatch}<p class="pci-warn" role="status" data-testid="pci-mismatch">{t('pci_expect_mismatch')}</p>{/if}
-        <button type="button" class="btn" data-testid="pci-prepare" disabled={!originOk || !idOk || busy !== null} onclick={prepare}>
+        {#if claimMismatch}<p class="ui-note ui-note--warn" role="status" data-testid="pci-mismatch">{t('pci_expect_mismatch')}</p>{/if}
+        <button type="button" class="ui-btn" data-testid="pci-prepare" disabled={!originOk || !idOk || busy !== null} aria-busy={busy === 'target'} onclick={prepare}>
           {t('pci_load_target')}
         </button>
       {/if}
 
       {#if bundle && target}
         <h4>{t('pci_map_title')}</h4>
-        <p class="pci-muted">{t('pci_map_hint')}</p>
+        <p class="ui-text">{t('pci_map_hint')}</p>
         {#each KINDS as kind (kind)}
           {#if bundle.rows[kind].length > 0}
             <table class="pci-map" data-testid={`pci-map-${kind}`}>
@@ -330,7 +342,7 @@
                   <tr>
                     <th scope="row"><label for={`pci-${kind}-${row.sourceId}`}>{sourceLabels?.[kind].get(row.sourceId) ?? row.name}</label></th>
                     <td>
-                      <select id={`pci-${kind}-${row.sourceId}`} value={Object.prototype.hasOwnProperty.call(links[kind], row.sourceId) ? links[kind][row.sourceId] : ''}
+                      <select class="ui-input" id={`pci-${kind}-${row.sourceId}`} value={Object.prototype.hasOwnProperty.call(links[kind], row.sourceId) ? links[kind][row.sourceId] : ''}
                         onchange={(e) => choose(kind, row.sourceId, (e.currentTarget as HTMLSelectElement).value)}>
                         <option value="">{t('pci_map_choose')}</option>
                         {#each candidates(kind, row, target) as option (option.sourceId)}
@@ -345,21 +357,21 @@
           {/if}
         {/each}
         {#if problem}
-          <p class="pci-warn" role="status" data-testid="pci-map-problem">
+          <p class="ui-note ui-note--warn" role="status" data-testid="pci-map-problem">
             {problem === 'duplicate' ? t('pci_map_duplicate') : t('pci_map_unmapped')}
           </p>
         {/if}
-        <button type="button" class="btn btn-primary" data-testid="pci-review" disabled={problem !== null || busy !== null} onclick={runReview}>
+        <button type="button" class="ui-btn ui-btn--primary" data-testid="pci-review" disabled={problem !== null || busy !== null} aria-busy={busy === 'review'} onclick={runReview}>
           {t('pci_review_button')}
         </button>
       {/if}
 
       {#if review}
         <div class="pci-review" data-testid="pci-review-result">
-          <p class="pci-ok" role="status">{t('pci_review_ok')}</p>
+          <p class="ui-note ui-note--good" role="status">{t('pci_review_ok')}</p>
           <h4>{t('pci_renames_title')}</h4>
           {#if changes.length === 0}
-            <p class="pci-muted">{t('pci_renames_none')}</p>
+            <p class="ui-text">{t('pci_renames_none')}</p>
           {:else}
             <ul data-testid="pci-renames">
               {#each changes as change, i (i)}
@@ -367,12 +379,12 @@
               {/each}
             </ul>
           {/if}
-          <p class="pci-muted">{t('pci_preserved')}</p>
+          <p class="ui-text">{t('pci_preserved')}</p>
           {#if review.unsafeRoleMappings > 0}
-            <p class="pci-error" role="alert" data-testid="pci-widening">{t('pci_widening', undefined, { count: review.unsafeRoleMappings })}</p>
+            <p class="ui-note ui-note--bad" role="alert" data-testid="pci-widening">{t('pci_widening', undefined, { count: review.unsafeRoleMappings })}</p>
           {/if}
           {#if review.unsupportedPermissionRows > 0}
-            <p class="pci-error" role="alert" data-testid="pci-unsupported">{t('pci_unsupported')}</p>
+            <p class="ui-note ui-note--bad" role="alert" data-testid="pci-unsupported">{t('pci_unsupported')}</p>
           {/if}
           {#if !blocked && !approval}
             <label class="pci-check">
@@ -380,13 +392,13 @@
                 onchange={(e) => { confirmed = (e.currentTarget as HTMLInputElement).checked; }} />
               {t('pci_confirm_label')}
             </label>
-            <button type="button" class="btn btn-primary" data-testid="pci-approve" disabled={!confirmed || busy !== null} onclick={approve}>
+            <button type="button" class="ui-btn ui-btn--primary" data-testid="pci-approve" disabled={!confirmed || busy !== null} aria-busy={busy === 'approve'} onclick={approve}>
               {t('pci_approve_button')}
             </button>
           {/if}
           {#if approval}
-            <p class="pci-ok" role="status" data-testid="pci-approved">{t('pci_approved', undefined, { seconds: remaining })}</p>
-            <button type="button" class="btn btn-danger" data-testid="pci-apply" disabled={busy !== null} onclick={apply}>
+            <p class="ui-note ui-note--good" role="status" data-testid="pci-approved">{t('pci_approved', undefined, { seconds: remaining })}</p>
+            <button type="button" class="ui-btn ui-btn--danger-solid" data-testid="pci-apply" disabled={busy !== null} aria-busy={busy === 'apply'} onclick={apply}>
               {t('pci_apply_button')}
             </button>
           {/if}
@@ -394,32 +406,37 @@
       {/if}
 
       {#if applied}
-        <p class="pci-ok" role="status" data-testid="pci-applied">
+        <p class="ui-note ui-note--good" role="status" data-testid="pci-applied">
           {t('pci_applied', undefined, { categories: applied.categories, roles: applied.roles, channels: applied.channels })}
         </p>
       {/if}
       {#if outcome}
-        <p class={outcome === 'unknown' ? 'pci-warn' : 'pci-error'} role="alert" data-testid="pci-outcome" data-outcome={outcome}>
+        <p class={outcome === 'unknown' ? 'ui-note ui-note--warn' : 'ui-note ui-note--bad'} role="alert" data-testid="pci-outcome" data-outcome={outcome}>
           {outcomeText(outcome)}
         </p>
       {/if}
       {#if (applied || outcome === 'unknown' || outcome === 'refused' || outcome === 'expired') && target}
-        <button type="button" class="btn" data-testid="pci-again" disabled={busy !== null} onclick={prepare}>{t('pci_review_again')}</button>
+        <button type="button" class="ui-btn" data-testid="pci-again" disabled={busy !== null} onclick={prepare}>{t('pci_review_again')}</button>
       {/if}
-    </fieldset>
+    </section>
   {/if}
 </section>
 
 <style>
-  .pci { display: flex; flex-direction: column; gap: var(--space-3); }
-  .pci-muted { color: var(--text-muted); font-size: var(--text-sm); }
-  .pci-claims { font-size: var(--text-sm); overflow-wrap: anywhere; }
-  .pci-error { color: var(--danger); }
-  .pci-warn { color: var(--warning, var(--danger)); }
-  .pci-ok { color: var(--success, var(--text-normal)); }
-  .pci-map { width: 100%; table-layout: fixed; border-collapse: collapse; margin-block: var(--space-2); }
-  .pci-map select { width: 100%; min-width: 0; }
-  .pci-map caption { text-align: start; font-weight: 600; }
-  .pci-map th { text-align: start; font-weight: 400; padding-inline-end: var(--space-3); overflow-wrap: anywhere; }
-  .pci-check { display: flex; gap: var(--space-2); align-items: flex-start; }
+  .pci { display: grid; gap: 16px; min-width: 0; }
+  .pci > h3 { margin: 0; }
+  .ui-card { align-items: flex-start; min-width: 0; }
+  .ui-card > :is(p, table, .pci-review, .ui-input) { width: 100%; max-width: 100%; box-sizing: border-box; }
+  h4 { margin: 0; color: var(--text-primary); font-size: var(--text-md); }
+  .pci-claims { margin: 0; color: var(--text-primary); font-size: var(--text-base); line-height: 1.5; overflow-wrap: anywhere; }
+  .pci-review { display: grid; justify-items: start; gap: 12px; }
+  .pci-review > .ui-note { width: 100%; box-sizing: border-box; }
+  .pci-review ul { margin: 0; padding-inline-start: 20px; overflow-wrap: anywhere; }
+  .pci-map { table-layout: fixed; border-collapse: collapse; }
+  .pci-map caption { padding-bottom: 6px; color: var(--text-2); font-size: var(--text-sm-p); font-weight: 600; text-align: start; }
+  .pci-map th { padding: 4px 12px 4px 0; color: var(--text-primary); font-size: var(--text-base); font-weight: 400; text-align: start; overflow-wrap: anywhere; }
+  .pci-map td { padding: 4px 0; }
+  .pci-check { display: flex; align-items: flex-start; gap: 10px; color: var(--text-primary); font-size: var(--text-base); line-height: 1.5; cursor: pointer; }
+  .pci-check input { flex: none; width: 20px; height: 20px; margin: 0; }
+  @media (max-width: 560px) { .pci-map :is(tbody, tr, th, td) { display: block; } }
 </style>

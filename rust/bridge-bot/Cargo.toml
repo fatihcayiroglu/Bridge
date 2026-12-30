@@ -1,0 +1,32 @@
+[package]
+name = "bridge-bot"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Bridge's Rust SDK for bots and integrations: the bot API, slash commands, interactions, and checking outgoing webhooks"
+readme = "README.md"
+keywords = ["bridge", "bot", "sdk", "chat"]
+
+# The same crates, at the same versions, as the rest of the workspace: nothing new to trust.
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+rust_socketio = { version = "0.6", features = ["async"] }
+futures-util = "0.3"
+thiserror = "2"
+ring = "0.17"
+
+[dev-dependencies]
+bridge-net = { path = "../bridge-net" }
+
+[lints]
+workspace = true
+
+# Against a real server only, when named: `BRIDGE_DEV_URL=http://127.0.0.1:3000 cargo test -p bridge-bot --test live_server`.
+[[test]]
+name = "live_server"
+path = "tests/live_server.rs"
+test = false

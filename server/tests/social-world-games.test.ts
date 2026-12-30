@@ -1,7 +1,7 @@
 // The server's own copy of the ten games plays the recorded matches of rust/bridge-game-core/vectors
 // exactly: same results, messages, positions and pictures as the web client and the Rust core.
 // The match host and the arcade registry around them follow.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MINI_GAMES } from '../lib/social-world/catalog';
 import { type DodgeState } from '../lib/social-world/games/dodgeball';
@@ -16,6 +16,7 @@ import { type AnyGameModule, Arcade, GameMatch, type GameResult } from '../lib/s
 import { COURSE, type ParkourState } from '../lib/social-world/games/parkour';
 import { poolGame } from '../lib/social-world/games/pool';
 import { type TowerState, landBlock } from '../lib/social-world/games/tower';
+import { atan2, cos, sin } from '../lib/social-world/games/trig';
 import {
   WORLD_PORTALS, isWalkableWorldSegment, nearbyWorldPortal, visibleWorldDistricts, worldDistrictAt,
 } from '../lib/social-world/world-map';
@@ -465,5 +466,34 @@ describe('the match host', () => {
     expect(() => new Arcade(twice, c.now, () => 3, () => 'x')).toThrow('duplicate_game');
     const crowded = [{ ...poolGame, maxPlayers: 17 }] as unknown as AnyGameModule[];
     expect(() => new Arcade(crowded, c.now, () => 3, () => 'x')).toThrow('invalid_capacity');
+  });
+});
+
+describe('the trigonometry of the games', () => {
+  // On 64-bit ARM Math.sin, Math.cos and Math.atan2 differ from these in the last bit now and then.
+  const { sincos, atan2: pairs } = vectors<{ sincos: string[][]; atan2: string[][] }>('trig.json');
+  const number = (bits: string): number => new Float64Array(new BigUint64Array([BigInt(bits)]).buffer)[0]!;
+
+  it('has every bit of the recorded values, on every computer', () => {
+    const wrong = [
+      ...sincos.filter(([x, s, c]) => !Object.is(sin(number(x!)), number(s!)) || !Object.is(cos(number(x!)), number(c!))),
+      ...pairs.filter(([y, x, a]) => !Object.is(atan2(number(y!), number(x!)), number(a!))),
+    ];
+    expect(wrong).toEqual([]);
+    expect(sincos.length + pairs.length).toBeGreaterThan(3000);
+  });
+
+  it('is what every game uses', () => {
+    const dir = join(__dirname, '../lib/social-world/games');
+    for (const file of readdirSync(dir).filter(f => f !== 'trig.ts')) {
+      expect({ file, uses: readFileSync(join(dir, file), 'utf8').match(/Math\.(sin|cos|tan|atan2?|asin|acos|exp|log\w*|pow|cbrt)\b/g) }).toEqual({ file, uses: null });
+    }
+  });
+
+  it('goes on beyond the reach of the short reduction and keeps NaN', () => {
+    expect(sin(1e9)).toBeCloseTo(Math.sin(1e9), 12);
+    expect(cos(-1e9)).toBeCloseTo(Math.cos(1e9), 12);
+    for (const bad of [NaN, Infinity, -Infinity]) expect([sin(bad), cos(bad)]).toEqual([NaN, NaN]);
+    expect(atan2(NaN, 1)).toBeNaN();
   });
 });

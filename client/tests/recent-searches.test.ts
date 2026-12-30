@@ -9,6 +9,7 @@
 //   2. Depolama hatasi ARAMA HATASI DEGILDIR. Ozel modda ya da kota dolduysa
 //      arama calismaya devam etmelidir.
 
+import { BridgeRegistry } from '../js/core/bridge-registry.ts';
 import { describe, it, expect } from 'vitest';
 import {
   addRecent, removeRecent, parseRecent, loadRecent, saveRecent, clearRecent,
@@ -164,5 +165,20 @@ describe('depolama', () => {
     const storage = memoryStorage();
     saveRecent(Array.from({ length: 40 }, (_, i) => `s${i}`), storage);
     expect(loadRecent(storage)).toHaveLength(MAX_RECENT);
+  });
+
+  it('her hesabın kendi listesi vardır; öteki hesabın aramaları görünmez ve silinmez', () => {
+    let me = 'u1';
+    BridgeRegistry.register('getMe', (() => ({ _id: me })) as never);
+    try {
+      const storage = memoryStorage();
+      saveRecent(['birincinin aradığı'], storage);
+      me = 'u2';
+      expect(loadRecent(storage)).toEqual([]);
+      saveRecent(['ikincinin aradığı'], storage);
+      clearRecent(storage);
+      me = 'u1';
+      expect(loadRecent(storage)).toEqual(['birincinin aradığı']);
+    } finally { BridgeRegistry.unregister('getMe'); }
   });
 });

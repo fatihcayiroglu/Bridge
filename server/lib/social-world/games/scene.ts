@@ -6,9 +6,10 @@
  * re-sent over the network, and the renderer never decides game rules.
  */
 import { at } from './kit';
+import { cos, sin } from './trig';
 export type Rgb = readonly [number, number, number];
 export interface Prim {
-  /** box: axis-aligned (with optional Y rotation); ball: sphere; cyl: vertical cylinder. */
+  /** box: axis-aligned (with optional Y rotation and Z tilt); ball: sphere; cyl: vertical cylinder. */
   readonly s: 'box' | 'ball' | 'cyl';
   /** Centre position x, y, z. */
   readonly p: readonly [number, number, number];
@@ -17,6 +18,8 @@ export interface Prim {
   readonly c: Rgb;
   /** Rotation about Y in radians. */
   readonly r?: number;
+  /** Tilt about the depth axis (Z) in radians, before the rotation about Y: a block that tips over. */
+  readonly t?: number;
 }
 export interface Scene {
   readonly prims: readonly Prim[];
@@ -53,6 +56,6 @@ export function avatar(x: number, y: number, z: number, facing: number, c: Rgb, 
   return [
     cyl(x, y + 0.55, z, 0.8, 1.1, col),
     ball(x, y + 1.35, z, 0.6, [0.96 * k, 0.86 * k, 0.74 * k]),
-    box(x + Math.cos(facing) * 0.35, y + 1.4, z + Math.sin(facing) * 0.35, 0.18, 0.12, 0.18, [0.1, 0.1, 0.12], -facing),
+    box(x + cos(facing) * 0.35, y + 1.4, z + sin(facing) * 0.35, 0.18, 0.12, 0.18, [0.1, 0.1, 0.12], -facing),
   ];
 }

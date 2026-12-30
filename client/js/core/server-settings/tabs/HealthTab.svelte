@@ -5,7 +5,7 @@
   import { safeApiErrorMessage } from '../../api-error.ts';
 
   type State = 'operational' | 'degraded' | 'unavailable';
-  interface Service { key: string; label: string; status: State; detail: string }
+  interface Service { key: string; label: string; status: State; detail: string; reason?: string; count?: number }
   interface HealthResponse { checkedAt: number; overall: State; services: Service[]; error?: string }
 
   let loading = $state(true);
@@ -19,6 +19,31 @@
     degraded: t('health_degraded', 'Kısıtlı'),
     unavailable: t('health_unavailable', 'Kullanılamıyor'),
   }));
+
+  /** What the server measured, said in the language of the person. Something a newer server measures is shown in its own words. */
+  function name(one: Service): string {
+    switch (one.key) {
+      case 'database': return t('hlt_database');
+      case 'uploads': return t('hlt_uploads');
+      case 'protected_uploads': return t('hlt_private_uploads');
+      case 'realtime': return t('hlt_realtime');
+      case 'voice': return t('hlt_voice');
+      default: return one.label;
+    }
+  }
+  function about(one: Service): string {
+    const good = one.status === 'operational';
+    switch (one.key) {
+      case 'database': return good ? t('hlt_database_ok') : t('hlt_database_bad');
+      case 'uploads': case 'protected_uploads': return good ? t('hlt_storage_ok') : t('hlt_storage_bad');
+      case 'realtime': return good ? t('hlt_realtime_ok', undefined, { count: one.count ?? 0 }) : t('hlt_realtime_bad');
+      case 'voice':
+        if (one.reason === 'sfu') return t('hlt_voice_sfu');
+        if (one.reason === 'turn') return t('hlt_voice_turn');
+        return one.reason === 'stun' ? t('hlt_voice_stun') : t('hlt_voice_unknown');
+      default: return one.detail;
+    }
+  }
 
   async function load(): Promise<void> {
     const server = BridgeRegistry.get<() => { _id?: string } | null>('getCurrentServer')?.();
@@ -112,8 +137,8 @@
         <li class="service">
           <span class="signal {service.status}" aria-hidden="true"></span>
           <div class="service-copy">
-            <strong>{service.label}</strong>
-            <span>{service.detail}</span>
+            <strong>{name(service)}</strong>
+            <span>{about(service)}</span>
           </div>
           <span class="badge {service.status}">{labels[service.status]}</span>
         </li>
@@ -125,27 +150,27 @@
 <style>
   .health { display: grid; gap: 16px; color: var(--text-primary, #e4e6eb); }
   .health-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
-  .eyebrow { color: var(--brand, #55a7e7); font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
-  h3 { margin: 4px 0 5px; font-size: 18px; }
-  p { margin: 0; max-width: 520px; color: var(--text-muted, #9ba0aa); font-size: 12px; line-height: 1.5; }
+  .eyebrow { color: var(--brand-ink); font-size: var(--text-2xs); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+  h3 { margin: 4px 0 5px; font-size: var(--text-lg-p); }
+  p { margin: 0; max-width: 520px; color: var(--text-muted, #9ba0aa); font-size: var(--text-sm); line-height: 1.5; }
   button { border: 1px solid var(--border, #3f4147); border-radius: 7px; background: var(--bg-secondary, #262830); color: inherit; cursor: pointer; font: inherit; }
   button:focus-visible { outline: 2px solid var(--brand, #55a7e7); outline-offset: 2px; }
   button:disabled { cursor: wait; opacity: .65; }
-  .refresh { min-width: 84px; padding: 8px 11px; font-size: 12px; }
-  .summary { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 12px; border: 1px solid var(--border, #3f4147); border-radius: 9px; background: color-mix(in srgb, var(--bg-secondary, #262830) 78%, transparent); font-size: 12px; }
+  .refresh { flex: none; min-width: 84px; padding: 8px 11px; font-size: var(--text-sm); }
+  .summary { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 12px; border: 1px solid var(--border, #3f4147); border-radius: 9px; background: color-mix(in srgb, var(--bg-secondary, #262830) 78%, transparent); font-size: var(--text-sm); }
   .summary > span:last-child { margin-left: auto; color: var(--text-muted, #9ba0aa); }
   .service-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
   .service { display: grid; grid-template-columns: 9px minmax(0, 1fr) auto; align-items: center; gap: 11px; padding: 12px; border: 1px solid var(--border, #3f4147); border-radius: 9px; background: var(--bg-secondary, #262830); }
   .service-copy { display: grid; gap: 3px; min-width: 0; }
-  .service-copy strong { font-size: 13px; }
-  .service-copy span { color: var(--text-muted, #9ba0aa); font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; }
+  .service-copy strong { font-size: var(--text-sm-p); }
+  .service-copy span { color: var(--text-muted, #9ba0aa); font-size: var(--text-xs); line-height: 1.45; overflow-wrap: anywhere; }
   .signal { width: 8px; height: 8px; border-radius: 999px; background: var(--danger, #e05260); }
   .signal.operational { background: var(--success, #3ba55d); }
   .signal.degraded { background: var(--yellow); }
-  .badge { padding: 4px 7px; border-radius: 999px; background: color-mix(in srgb, var(--danger, #e05260) 14%, transparent); color: var(--danger, #e05260); font-size: 10px; font-weight: 800; }
+  .badge { padding: 4px 7px; border-radius: 999px; background: color-mix(in srgb, var(--danger, #e05260) 14%, transparent); color: var(--danger, #e05260); font-size: var(--text-2xs); font-weight: 800; }
   .badge.operational { background: color-mix(in srgb, var(--success, #3ba55d) 14%, transparent); color: var(--success, #3ba55d); }
   .badge.degraded { background: color-mix(in srgb, var(--yellow) 14%, transparent); color: var(--yellow); }
-  .state { display: grid; place-items: center; gap: 8px; min-height: 180px; padding: 18px; border: 1px dashed var(--border, #3f4147); border-radius: 9px; color: var(--text-muted, #9ba0aa); text-align: center; font-size: 12px; }
+  .state { display: grid; place-items: center; gap: 8px; min-height: 180px; padding: 18px; border: 1px dashed var(--border, #3f4147); border-radius: 9px; color: var(--text-muted, #9ba0aa); text-align: center; font-size: var(--text-sm); }
   .state.error strong { color: var(--danger, #e05260); }
   .state button { padding: 7px 10px; }
   @media (max-width: 620px) {

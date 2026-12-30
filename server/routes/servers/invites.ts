@@ -110,6 +110,7 @@ import { Invites, Members, Servers } from '../../db/repositories';
 import { authMiddleware} from '../../middleware/auth';
 import { limits } from '../../middleware/rateLimit';
 import { afterMemberJoined } from '../../lib/serverMembership';
+import { admitToServerRoom } from '../../lib/serverRoom';
 import { checkServerJoinMfa } from '../../lib/serverMfaPolicy';
 import { applyRaidJoinHold, checkServerJoinRaid } from '../../lib/raidProtection';
 
@@ -255,6 +256,7 @@ router.post('/:code/use', authMiddleware, limits.servers(), async (req, res) => 
     { id: _u.id, username: _u.username, displayName: _u.displayName },
     invite.serverId,
   );
+  await admitToServerRoom(req.app.get('io'), _u.id, invite.serverId);
 
   res.json(server);
 });

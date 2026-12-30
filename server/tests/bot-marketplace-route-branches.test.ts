@@ -14,7 +14,7 @@ jest.mock('../middleware/auth', () => ({
 }));
 
 jest.mock('../lib/adminAuthority', () => ({
-  databaseAdminOnly: (_req: unknown, _res: unknown, next: () => void) => next(),
+  capabilityOnly: () => (_req: unknown, _res: unknown, next: () => void) => next(),
 }));
 
 jest.mock('../middleware/rateLimit', () => ({

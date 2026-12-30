@@ -1,6 +1,6 @@
 <!-- client/js/core/channel-list/ChannelItem.svelte -->
 <script lang="ts">
-  import { t } from '../i18n/reactive.svelte.ts';
+  import { localeTag, t } from '../i18n/reactive.svelte.ts';
   import { channelExpiresAt, formatChannelExpiry } from './channel-expiry.ts';
   export interface ChannelData {
     _id: string;
@@ -15,13 +15,13 @@
     channel: ChannelData;
     active?: boolean;
     onSelect: (channel: ChannelData) => void;
-    onOpenMenu?: (channelId: string, name: string, event: MouseEvent) => void;
+    onOpenMenu?: (channelId: string, name: string, event: MouseEvent, type?: string) => void;
   }
 
   let { channel, active = false, onSelect, onOpenMenu }: Props = $props();
 
   // Formatted when the row renders; the list refetches on every change and after resume.
-  const expiry = $derived(formatChannelExpiry(channelExpiresAt(channel), Date.now()));
+  const expiry = $derived(formatChannelExpiry(channelExpiresAt(channel), Date.now(), localeTag()));
   const expiryText = $derived(expiry ? t('channel_expires_at', '{when} tarihinde sona erer', { when: expiry.absolute }) : '');
 
   const iconKind = $derived(
@@ -89,7 +89,7 @@
       class="ch-settings-btn"
       title={t('cli_channel_actions', 'Kanal işlemleri')}
       aria-label={t('channel_actions_named_aria', undefined, { channel: channel.name })}
-      onclick={(e) => onOpenMenu(channel._id, channel.name, e)}
+      onclick={(e) => onOpenMenu(channel._id, channel.name, e, channel.type)}
     ><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
   {/if}
 </div>
@@ -144,4 +144,5 @@
   .ch-settings-btn:hover { background: var(--surface-pressed); color: var(--text-primary); }
   .ch-settings-btn :global(svg) { width: 15px; height: 15px; }
   @media (hover: none), (max-width: 768px) { .ch-settings-btn { opacity: 1; } }
+  @media (pointer: coarse) { .ch-item { padding-block: 0; } .ch-open { min-height: 44px; } .ch-settings-btn { width: 40px; height: 44px; margin-inline-end: -8px; } }
 </style>

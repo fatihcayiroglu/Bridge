@@ -30,7 +30,8 @@
 const mockServers  = { findById: jest.fn() };
 const mockMembers  = { findOne: jest.fn() };
 const mockRoles    = { findByIdsInServer: jest.fn(), findWhere: jest.fn() };
-const mockChannels = { findOverridesByChannel: jest.fn() };
+const mockChannels = { findOverridesByChannel: jest.fn(), findById: jest.fn() };
+const mockUsers    = { findById: jest.fn() };
 const mockChannelPermissions = { findByChannel: jest.fn() };
 const mockAuth     = { insertAuditLog: jest.fn() };
 
@@ -41,6 +42,7 @@ jest.mock('../db/repositories', () => ({
   Channels: mockChannels,
   ChannelPermissions: mockChannelPermissions,
   Auth:     mockAuth,
+  Users:    mockUsers,
 }));
 
 import {
@@ -65,6 +67,8 @@ beforeEach(() => {
   mockRoles.findByIdsInServer.mockResolvedValue([]);
   mockChannels.findOverridesByChannel.mockResolvedValue([]);
   mockChannelPermissions.findByChannel.mockResolvedValue([]);
+  mockChannels.findById.mockResolvedValue(null);
+  mockUsers.findById.mockResolvedValue(null);
 });
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -508,5 +512,47 @@ describe('canActOn — gerçek rol hiyerarşisi', () => {
     expect(mockRoles.findWhere).toHaveBeenCalledWith(
       expect.objectContaining({ serverId: SERVER }),
     );
+  });
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+// The age policy (owner, 2026-12-27): a channel marked for adults is not there for a teen.
+// ════════════════════════════════════════════════════════════════════════════
+describe('channels marked for adults (nsfw) and teens', () => {
+  const TEEN = { _id: 'teen', adultOn: '2099-01-01', ageAssurance: 'self_declared' };
+  const ADULT = { _id: 'grown', adultOn: null, ageAssurance: 'self_declared' };
+
+  it('a teen has no permission there, not even as the owner of the community', async () => {
+    mockServers.findById.mockResolvedValue({ _id: 's1', ownerId: 'teen' });
+    mockChannels.findById.mockResolvedValue({ _id: 'c1', nsfw: true });
+    mockUsers.findById.mockResolvedValue(TEEN);
+    expect((await resolvePermissionResolution('teen', 's1', 'c1')).permissions).toBe(0);
+    expect(await resolvePermissions('teen', 's1', 'c1')).toBe(0);
+  });
+
+  it('the same teen keeps their permissions in other channels and on the server itself', async () => {
+    mockServers.findById.mockResolvedValue({ _id: 's1', ownerId: 'teen' });
+    mockUsers.findById.mockResolvedValue(TEEN);
+    mockChannels.findById.mockResolvedValue({ _id: 'c2', nsfw: false });
+    expect((await resolvePermissionResolution('teen', 's1', 'c2')).permissions).not.toBe(0);
+    expect((await resolvePermissionResolution('teen', 's1')).permissions).not.toBe(0);
+  });
+
+  it('an adult, and an account whose age is not known, keep theirs in a channel marked for adults', async () => {
+    mockServers.findById.mockResolvedValue({ _id: 's1', ownerId: 'grown' });
+    mockChannels.findById.mockResolvedValue({ _id: 'c1', nsfw: 1 });
+    mockUsers.findById.mockResolvedValue(ADULT);
+    expect((await resolvePermissionResolution('grown', 's1', 'c1')).permissions).not.toBe(0);
+    mockUsers.findById.mockResolvedValue({ _id: 'grown' });
+    expect((await resolvePermissionResolution('grown', 's1', 'c1')).permissions).not.toBe(0);
+  });
+
+  it('fails closed in a channel marked for adults when the person cannot be read; other channels do not read them', async () => {
+    mockServers.findById.mockResolvedValue({ _id: 's1', ownerId: 'grown' });
+    mockUsers.findById.mockRejectedValue(new Error('users down'));
+    mockChannels.findById.mockResolvedValue({ _id: 'c1', nsfw: true });
+    await expect(resolvePermissionResolution('grown', 's1', 'c1')).rejects.toThrow('users down');
+    mockChannels.findById.mockResolvedValue({ _id: 'c2' });
+    expect((await resolvePermissionResolution('grown', 's1', 'c2')).permissions).not.toBe(0);
   });
 });

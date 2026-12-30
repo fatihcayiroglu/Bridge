@@ -353,6 +353,20 @@ describe('MessageInputPanel — bekleyen zamanlanmış mesajlar', () => {
     expect(contents).toEqual(['birinci', 'ikinci']);
   });
 
+  it('gönderilemeyen mesaj öyle yazılır ve silinebilir', async () => {
+    apiFetch.mockResolvedValue(response([
+      scheduledRow({ _id: 'sch-1', failedAt: null }),
+      scheduledRow({ _id: 'sch-2', failedAt: Date.now() }),
+    ]));
+
+    await openManager();
+
+    const texts = rows().map(row => row.querySelector('.schedule-failed')?.textContent ?? null);
+    expect(texts.filter(Boolean)).toEqual([t('schedule_failed')]);
+    const buttons = rows().map(row => row.querySelector('.schedule-cancel')?.textContent?.trim());
+    expect(new Set(buttons)).toEqual(new Set([t('cancel'), t('msg_action_delete')]));
+  });
+
   it('BOZUK satırlar render EDİLMEZ', async () => {
     apiFetch.mockResolvedValue(response([
       null, 'metin', [], {},
@@ -453,13 +467,27 @@ describe('MessageInputPanel — zamanlanmış mesaj iptali', () => {
   };
 
   const cancelButton = () => target.querySelector<HTMLButtonElement>('.schedule-cancel')!;
+  const answer = (kind: 'confirm' | 'cancel') => document.querySelector<HTMLButtonElement>(`[data-product-dialog-action="${kind}"]`);
+  /** The text is kept nowhere else, so it is asked first. */
+  const cancelIt = async (kind: 'confirm' | 'cancel' = 'confirm') => {
+    cancelButton().click();
+    await vi.waitFor(() => expect(answer(kind)).not.toBeNull());
+    answer(kind)!.click();
+    await settle();
+  };
+
+  it('önce sorulur; vazgeçilirse istek gitmez ve satır kalır', async () => {
+    await openWithRow();
+    await cancelIt('cancel');
+    expect(apiFetch).not.toHaveBeenCalled();
+    expect(rows()).toHaveLength(1);
+  });
 
   it('iptal isteği DELETE ile gider ve satır düşer', async () => {
     await openWithRow();
     apiFetch.mockResolvedValue(response({ ok: true }));
 
-    cancelButton().click();
-    await settle();
+    await cancelIt();
 
     expect(apiFetch).toHaveBeenCalledWith('/api/scheduled/sch-1', { method: 'DELETE' });
     expect(rows()).toHaveLength(0);
@@ -470,8 +498,7 @@ describe('MessageInputPanel — zamanlanmış mesaj iptali', () => {
     await openWithRow();
     apiFetch.mockResolvedValue(response({ error: 'yok' }, 404));
 
-    cancelButton().click();
-    await settle();
+    await cancelIt();
 
     expect(rows()).toHaveLength(0);
     expect(toast).not.toHaveBeenCalled();
@@ -485,8 +512,7 @@ describe('MessageInputPanel — zamanlanmış mesaj iptali', () => {
     await openWithRow();
     apiFetch.mockResolvedValue(response({ error: 'x' }, status));
 
-    cancelButton().click();
-    await settle();
+    await cancelIt();
 
     expect(rows()).toHaveLength(1);
     expect(managerError()).toBe(expected());
@@ -496,8 +522,7 @@ describe('MessageInputPanel — zamanlanmış mesaj iptali', () => {
     await openWithRow();
     apiFetch.mockRejectedValue(new Error('offline'));
 
-    cancelButton().click();
-    await settle();
+    await cancelIt();
 
     expect(managerError()).toBe(t('ui_zamanlanmis_mesaj_iptal_edilemedi_baglantini_kontrol'));
     expect(rows()).toHaveLength(1);
@@ -508,8 +533,7 @@ describe('MessageInputPanel — zamanlanmış mesaj iptali', () => {
     let release: (value: Response) => void = () => {};
     apiFetch.mockImplementation(() => new Promise<Response>(resolve => { release = resolve; }));
 
-    cancelButton().click();
-    await settle();
+    await cancelIt();
     expect(apiFetch).toHaveBeenCalledTimes(1);
 
     cancelButton().click();

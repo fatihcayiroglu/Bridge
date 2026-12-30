@@ -8,6 +8,8 @@ export interface ScheduledMessageRow {
   channelId: string;
   content: string;
   sendAt: number;
+  /** Given up on: it was not posted and will not be. */
+  failed: boolean;
 }
 
 export function safeMutationError(code?: string): string {
@@ -39,7 +41,7 @@ export function safeScheduledRow(value: unknown): ScheduledMessageRow | null {
   const content = typeof row.content === 'string' ? row.content : '';
   const sendAt = typeof row.sendAt === 'number' ? row.sendAt : Number(row.sendAt);
   if (!id || !channelId || !content || !Number.isFinite(sendAt)) return null;
-  return { _id: id, channelId, content, sendAt };
+  return { _id: id, channelId, content, sendAt, failed: Boolean(row.failedAt) };
 }
 
 export function humanSize(n: number): string {

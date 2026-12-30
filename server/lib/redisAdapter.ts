@@ -21,6 +21,7 @@ import { randomUUID } from 'crypto';
 import { tryRequire } from './_optional-require';
 import logger from './logger';
 import { envSafeInt } from './envNumbers';
+import { followMaster, leaveSilentMaster } from './redisSentinel';
 
 // ── Tip tanımları (opsiyonel bağımlılıklar için) ─────────────
 
@@ -55,6 +56,7 @@ interface RedisClient {
   multi(): RedisPipeline;
   incr(key: string): Promise<number>;
   decr(key: string): Promise<number>;
+  ttl(key: string): Promise<number>;
   expire(key: string, seconds: number): Promise<number>;
   hSet(key: string, field: string, value: string): Promise<number>;
   hSetNX(key: string, field: string, value: string): Promise<number>;
@@ -231,9 +233,12 @@ async function _connect(): Promise<boolean> {
 
       const { createClient } = redisModule;
 
+      const master = followMaster();
       attemptPubClient = createClient({
         url: REDIS_URL,
+        ...master,
         socket: {
+          ...master.socket,
           // ── YENIDEN BAGLANMA ASLA PES ETMEZ ────────────────────────────
           // ESKI HALI 10 denemeden sonra `Error` donduruyordu. node-redis bunu
           // "bir daha deneme" olarak yorumlar ve istemciyi KALICI olarak
@@ -303,6 +308,8 @@ async function _connect(): Promise<boolean> {
         await disposeRedisClients(attemptPubClient, attemptSubClient);
         return false;
       }
+      leaveSilentMaster(attemptPubClient);
+      leaveSilentMaster(attemptSubClient);
       _isRedisAvailable = true;
       logger.info({ event: 'redis.connected' }, 'Redis singleton bağlandı.');
       return true;
@@ -357,6 +364,33 @@ async function applyAdapter(io: unknown): Promise<boolean> {
 // ── In-memory fallback ────────────────────────────────────────
 const memCache = new Map<string, MemCacheEntry>();
 const memMutationLockTails = new Map<string, Promise<void>>();
+/** Redis mode: the callers of this process that want the same lock, one after another. */
+const mutationTurns = new Map<string, Promise<void>>();
+
+/**
+ * Waits until every earlier caller of this process is done with `key`, and returns how to end the
+ * turn. Null when that takes longer than `waitMs`.
+ *
+ * Without it all callers polled Redis for the lock and whoever asked at the right moment got it: with
+ * sixteen people walking in one world somebody regularly got nothing for two seconds and failed,
+ * although the lock was free most of the time.
+ */
+async function takeMutationTurn(key: string, waitMs: number): Promise<(() => void) | null> {
+  const previous = mutationTurns.get(key);
+  let end!: () => void;
+  const mine = new Promise<void>(resolve => { end = resolve; });
+  const tail = (previous ?? Promise.resolve()).then(() => mine);
+  mutationTurns.set(key, tail);
+  void tail.then(() => { if (mutationTurns.get(key) === tail) mutationTurns.delete(key); });
+  if (!previous) return end;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<true>(resolve => { timer = setTimeout(() => resolve(true), waitMs); });
+  const tooLate = await Promise.race([previous, late]);
+  clearTimeout(timer);
+  if (!tooLate) return end;
+  end();
+  return null;
+}
 const MEM_CACHE_MAX_ENTRIES = envSafeInt('MEM_CACHE_MAX_ENTRIES', 100_000, { min: 10, max: 1_000_000 });
 const MEM_CACHE_SWEEP_MS = envSafeInt('MEM_CACHE_SWEEP_MS', 60_000, { min: 10_000, max: 10 * 60_000 });
 let _lastMemEvictionWarnAt = 0;
@@ -831,15 +865,24 @@ return value`,
       const lockKey = `bridge:lock:mutation:${key}`;
       const owner = randomUUID();
       const deadline = Date.now() + waitMs;
-      let acquired = false;
-      for (;;) {
-        const result = await runRedisCommand(client, `mutation lock ${key}`, scoped =>
-          scoped.set(lockKey, owner, { NX: true, EX: leaseSeconds }));
-        if (result) { acquired = true; break; }
-        if (Date.now() >= deadline) break;
-        await new Promise(resolve => setTimeout(resolve, retryMs));
+      const endTurn = await takeMutationTurn(key, waitMs);
+      if (!endTurn) throw new MutationLockTimeoutError(key);
+      try {
+        // Now against other nodes only.
+        for (;;) {
+          const result = await runRedisCommand(client, `mutation lock ${key}`, scoped =>
+            scoped.set(lockKey, owner, { NX: true, EX: leaseSeconds }));
+          if (result) break;
+          if (Date.now() >= deadline) throw new MutationLockTimeoutError(key);
+          await new Promise(resolve => setTimeout(resolve, retryMs));
+        }
+      } catch (error) {
+        endTurn();
+        throw error;
       }
-      if (!acquired) throw new MutationLockTimeoutError(key);
+      // A callback that hangs holds up nobody for longer than the lease in Redis does.
+      const leaseOver = setTimeout(endTurn, leaseSeconds * 1_000);
+      leaseOver.unref?.();
 
       try {
         return await fn();
@@ -857,6 +900,8 @@ return 0`,
           // result but make failed release observable.
           logger.warn({ err: error, key, event: 'redis.mutation_lock_release_failed' }, '[Redis] mutation lock release failed');
         }
+        clearTimeout(leaseOver);
+        endTurn();
       }
     }
 
@@ -963,6 +1008,33 @@ return count`,
     const count = Number(raw);
     if (!Number.isSafeInteger(count) || count < 1) throw new Error('Redis sliding window returned an invalid count');
     return count;
+  },
+
+  /** Seconds until a counter of `increment` starts anew; 0 when there is none. */
+  async counterSecondsLeft(key: string): Promise<number> {
+    if (_isRedisAvailable && _pubClient) {
+      const left = Number(await runRedisCommand(_pubClient, `counter ttl ${key}`, client => client.ttl(`bridge:cache:${key}`)));
+      return Number.isSafeInteger(left) && left > 0 ? left : 0;
+    }
+    if (REDIS_URL) throw new Error(`Redis counter authority unavailable: ${key}`);
+    const until = memCache.get(key)?.expiresAt;
+    return until ? Math.max(0, Math.ceil((until - Date.now()) / 1000)) : 0;
+  },
+
+  /** Take one back from a counter of `increment`. One that has ended meanwhile stays ended: DECR would make a new one without an end. */
+  async giveBack(key: string): Promise<void> {
+    if (_isRedisAvailable && _pubClient) {
+      await runRedisCommand(_pubClient, `counter give back ${key}`, client => client.eval(
+        `local value = tonumber(redis.call('GET', KEYS[1]) or '0')
+if value and value > 0 then return redis.call('DECR', KEYS[1]) end
+return 0`,
+        { keys: [`bridge:cache:${key}`], arguments: [] },
+      ));
+      return;
+    }
+    if (REDIS_URL) throw new Error(`Redis counter authority unavailable: ${key}`);
+    const entry = memCache.get(key);
+    if (entry && Number(entry.value) > 0) entry.value = Number(entry.value) - 1;
   },
 
   async decrement(key: string): Promise<number> {

@@ -150,7 +150,7 @@ test('product performance benchmark', async ({ page, request }) => {
   // Onboarding/açılış örtüleri ölçümü kirletmesin: varsa KAPAT ve kapandığını
   // DOĞRULA (yutulan bir tıklama sessizce yanlış ölçüm üretirdi).
   {
-    const wizard = page.locator('[aria-label="Onboarding sihirbazı"]');
+    const wizard = page.locator('[aria-label="Karşılama adımları"]');
     if (await wizard.count() && await wizard.first().isVisible().catch(() => false)) {
       await page.keyboard.press('Escape');
       await expect(wizard.first()).toBeHidden({ timeout: 10_000 });
@@ -266,6 +266,8 @@ test('product performance benchmark', async ({ page, request }) => {
     label: LABEL,
     iterations: ITERATIONS,
     timings: Object.fromEntries(samples.map(s => [s.name, stats(s.ms)])),
+    // Raw samples, so scripts/bench/from-perfjson.mjs + compare.mjs can test a difference rather than eyeball it.
+    samples: Object.fromEntries(samples.map(s => [s.name, s.ms])),
     cold: coldRuntime,
     afterSession: afterRuntime,
   };

@@ -1,6 +1,7 @@
 import type { HandlerServer } from '../socket/handler-contracts';
 import { Bots } from '../db/repositories';
-import { readPersistedCommandArray } from './botCommands';
+import { askedFor, mayUseCommand, readPersistedCommandArray } from './botCommands';
+import { resolvePermissions } from './permissions';
 import logger from './logger';
 import { liveChannelSet } from './channelLiveReadSet';
 
@@ -22,7 +23,8 @@ function slashName(content: unknown): string | null {
 /**
  * Deliver a persisted slash-command message only to bots that registered the
  * matching command for this server. Bots are never subscribed to all private
- * channel rooms merely to discover commands.
+ * channel rooms merely to discover commands. A command that asks for a permission
+ * reaches its bot only from somebody who has it in that channel.
  */
 export async function dispatchRegisteredBotCommand(io: HandlerServer, message: SlashDispatchMessage): Promise<number> {
   const name = slashName(message.content);
@@ -33,10 +35,15 @@ export async function dispatchRegisteredBotCommand(io: HandlerServer, message: S
     // must not disclose its command arguments to a bot after that boundary.
     if (!(await liveChannelSet([{ channelId: message.channelId, serverId: message.serverId }])).has(message.channelId)) return 0;
     let delivered = 0;
+    let permissions: number | null = null;
     for (const bot of bots) {
       const commands = readPersistedCommandArray(bot.slashCommands);
-      const owns = commands.some((command) => String(command.name ?? '').toLowerCase() === name);
-      if (!owns || !bot._id) continue;
+      const command = commands.find((entry) => String(entry.name ?? '').toLowerCase() === name);
+      if (!command || !bot._id) continue;
+      if (askedFor(command, bot.commandRules, 'slash').length) {
+        permissions ??= await resolvePermissions(message.userId, message.serverId, message.channelId);
+        if (!mayUseCommand(permissions, command, bot.commandRules, 'slash')) continue;
+      }
       io.to(`bot:${String(bot._id)}`).emit('message:new', message);
       delivered += 1;
     }

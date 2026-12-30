@@ -60,11 +60,11 @@ export async function createTestApp(): Promise<Application> {
 export async function createTestUser(app: Application, overrides: Partial<TestUserHandle> = {}): Promise<TestUserHandle> {
   const suffix = uniqueSuffix();
   const username = overrides.username || `user_${suffix}`;
-  const password = overrides.password || 'Password123!';
+  const password = overrides.password || 'Kestane-7-vapur';
 
   const res = await withBrowserLikeHeaders(request(app)
     .post('/api/register'))
-    .send({ username, password, displayName: username })
+    .send({ birthDate: '1990-01-01', username, password, displayName: username })
     .expect(200);
 
   const userId = res.body.user?._id || res.body.user?.id;

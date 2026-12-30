@@ -185,9 +185,77 @@ pub fn fill(template: &str, args: &[(&str, &str)]) -> String {
     out
 }
 
+/// `value` with as many digits after the point as asked for, and the point or comma of the language.
+pub fn number_in(l: Locale, value: f64, digits: usize) -> String {
+    let plain = format!("{value:.digits$}");
+    match l {
+        Locale::En | Locale::Ja | Locale::Ko | Locale::Zh => plain,
+        _ => plain.replace('.', ","),
+    }
+}
+
+/// The sign stands where the web client's `percent()` puts it: "%12,5", "12.5%", "12,5 %".
+pub fn percent_in(l: Locale, value: f64, digits: usize) -> String {
+    let n = number_in(l, value, digits);
+    match l {
+        Locale::Tr => format!("%{n}"),
+        Locale::En | Locale::Ja | Locale::Ko | Locale::Zh | Locale::Pt => format!("{n}%"),
+        Locale::Es | Locale::Ru | Locale::De | Locale::Fr => format!("{n}\u{a0}%"),
+    }
+}
+
+/// [`number_in`] the active locale.
+pub fn number(value: impl Into<f64>, digits: usize) -> String {
+    number_in(locale(), value.into(), digits)
+}
+
+/// [`percent_in`] the active locale.
+pub fn percent(value: impl Into<f64>, digits: usize) -> String {
+    percent_in(locale(), value.into(), digits)
+}
+
 /// [`t`] then [`fill`].
 pub fn tf(msg: Msg, args: &[(&str, &str)]) -> String {
     fill(t(msg), args)
+}
+
+/// What is said for as long as it shows. It is kept as the message, not as its words: these are
+/// looked up when it is drawn, so they follow the language that is chosen meanwhile.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Said {
+    Msg(Msg),
+    /// With the one number it has a place for, by the name of that place.
+    Counted(Msg, &'static str, u64),
+    /// The words of somebody else, which are in no catalogue.
+    Words(String),
+}
+
+impl Said {
+    pub fn text(&self, l: Locale) -> String {
+        match self {
+            Said::Msg(msg) => text(l, *msg).into(),
+            Said::Counted(msg, place, count) => textf(l, *msg, &[(place, &count.to_string())]),
+            Said::Words(words) => words.clone(),
+        }
+    }
+}
+
+impl std::fmt::Display for Said {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.text(locale()))
+    }
+}
+
+impl From<Msg> for Said {
+    fn from(msg: Msg) -> Self {
+        Said::Msg(msg)
+    }
+}
+
+impl From<&str> for Said {
+    fn from(words: &str) -> Self {
+        Said::Words(words.into())
+    }
 }
 
 /// "What: why": an error under the name of what it happened to.
@@ -401,6 +469,19 @@ mod tests {
             base_direction(&format!("{}: hello", isolate("שלום"))),
             Some(Direction::LeftToRight)
         );
+    }
+
+    #[test]
+    fn numbers_and_percents_are_written_as_the_language_writes_them() {
+        // What `Intl.NumberFormat(tag, { style: 'percent' })` gives, which the web client uses.
+        let told = Locale::ALL.map(|l| percent_in(l, 12.5, 1));
+        let spaced = "12,5\u{a0}%";
+        let expected = [
+            "%12,5", "12.5%", spaced, spaced, "12.5%", "12.5%", "12.5%", "12,5%", spaced, spaced,
+        ];
+        assert_eq!(told, expected);
+        assert_eq!(number_in(Locale::De, 2.04, 1), "2,0");
+        assert_eq!(number_in(Locale::En, 40., 0), "40");
     }
 
     #[test]

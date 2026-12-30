@@ -218,7 +218,7 @@ describe('şüpheli giriş uyarısı', () => {
 
     await expect(c.checkSuspiciousLogin(
       req({ 'user-agent': 'Mozilla/5.0', 'accept-language': 'tr' }),
-      { _id: 'u-1', email: 'ada@example.test', username: 'ada' },
+      { _id: 'u-1', email: 'ada@example.test', emailVerified: true, username: 'ada' },
     )).resolves.toBeUndefined();
   });
 
@@ -235,9 +235,9 @@ describe('şüpheli giriş uyarısı', () => {
     const c = loadCaptcha({ CAPTCHA_ENABLED: 'false' });
     const request = req({ 'user-agent': 'Mozilla/5.0', 'accept-language': 'tr' });
 
-    await c.checkSuspiciousLogin(request, { _id: 'u-1', email: 'ada@example.test' });
+    await c.checkSuspiciousLogin(request, { _id: 'u-1', email: 'ada@example.test', emailVerified: true });
     const afterFirst = mockCache.setIfAbsentAuthoritative.mock.calls.length;
-    await c.checkSuspiciousLogin(request, { _id: 'u-1', email: 'ada@example.test' });
+    await c.checkSuspiciousLogin(request, { _id: 'u-1', email: 'ada@example.test', emailVerified: true });
 
     expect(mockCache.setIfAbsentAuthoritative.mock.calls).toHaveLength(afterFirst + 1);
   });
@@ -248,7 +248,7 @@ describe('şüpheli giriş uyarısı', () => {
 
     await expect(c.checkSuspiciousLogin(
       req({ 'user-agent': 'Mozilla/5.0' }),
-      { _id: 'u-1', email: 'ada@example.test' },
+      { _id: 'u-1', email: 'ada@example.test', emailVerified: true },
     )).resolves.toBeUndefined();
   });
 

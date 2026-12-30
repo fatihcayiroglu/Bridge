@@ -197,12 +197,35 @@ describe('MessageRenderer — channel text as typed, with formatting (Final21 Ph
     expect(shown.textContent).toContain('<img src=x onerror=alert(1)>');
   });
 
+  it('D10-38-09: an odd link is marked and opens only after the person has read the warning', async () => {
+    const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+    const rendered = render(MessageRenderer, { props: { message: message({
+      content: 'see https://bank.test@evil.test/login and https://fine.test/',
+    }) } });
+    const [odd, fine] = [...rendered.container.querySelectorAll<HTMLAnchorElement>('.msg-content a')];
+    expect(odd.classList.contains('md-link-odd')).toBe(true);
+    expect(fine.classList.contains('md-link-odd')).toBe(false);
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    odd.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+    const dialog = await vi.waitFor(() => { const d = document.querySelector('[data-product-dialog-action="confirm"]'); if (!d) throw new Error('no dialog'); return d; });
+    expect(document.body.textContent).toContain(t('link_risk_userinfo'));
+    expect(opened).not.toHaveBeenCalled();
+    (dialog as HTMLElement).click();
+    await vi.waitFor(() => expect(opened).toHaveBeenCalledWith('https://bank.test@evil.test/login', '_blank', 'noopener,noreferrer'));
+    const plain = new MouseEvent('click', { bubbles: true, cancelable: true });
+    fine.dispatchEvent(plain);
+    expect(plain.defaultPrevented).toBe(false);
+    opened.mockRestore();
+  });
+
   it('decodes the reply preview and the system text too', () => {
     const reply = render(MessageRenderer, { props: { message: message({ replyTo: { _id: 'r', displayName: 'Bob', content: 'a &amp; b' } }) } });
     expect(reply.container.querySelector('.reply-content')?.textContent).toBe('a & b');
     cleanup();
     const system = render(MessageRenderer, { props: { message: message({ type: 'system', content: 'Rol &lt;Mod&gt; verildi' }) } });
     expect(system.container.querySelector('.sys-text')?.textContent).toBe('Rol <Mod> verildi');
+    expect(system.container.querySelector('.sys-author')).toBeNull();
   });
 });
 

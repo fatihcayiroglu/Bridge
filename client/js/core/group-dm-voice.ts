@@ -66,6 +66,7 @@ let _videoEnabled = false;
 let _callStartedAt = 0;
 let _timer: ReturnType<typeof setInterval> | null = null;
 let _incomingTimer: ReturnType<typeof setTimeout> | null = null;
+let _incomingGroupId: string | null = null;
 const _peers = new Map<string, PeerState>();
 const _earlyIce = new Map<string, RTCIceCandidateInit[]>();
 
@@ -289,19 +290,25 @@ function showIncomingCall(payload: IncomingPayload): void {
 
   const actions = document.createElement('div');
   actions.style.cssText = 'display:flex;gap:8px';
+  const stopRing = () => document.dispatchEvent(new CustomEvent('bridge:cue-ring-stop', { detail: { id: payload.groupId } }));
   actions.appendChild(createButton(t('gdm_answer', 'Yanıtla'), t('gdm_join_call', 'Aramaya katıl'), () => {
+    stopRing();
     popup.remove();
     if (_incomingTimer) { clearTimeout(_incomingTimer); _incomingTimer = null; }
     void joinGroupDmVoice(type, payload.groupId as string);
   }));
   actions.appendChild(createButton(t('gdm_reject', 'Reddet'), t('gdm_reject_call', 'Aramayı reddet'), () => {
+    stopRing();
     popup.remove();
     if (_incomingTimer) { clearTimeout(_incomingTimer); _incomingTimer = null; }
   }, true));
   popup.appendChild(actions);
   document.body.appendChild(popup);
+  _incomingGroupId = payload.groupId;
+  document.dispatchEvent(new CustomEvent('bridge:cue-ring', { detail: { id: payload.groupId, name: caller, shown: true } }));
 
   _incomingTimer = setTimeout(() => {
+    stopRing();
     popup.remove();
     _incomingTimer = null;
   }, 30_000);
@@ -447,6 +454,13 @@ const handlers: Record<string, SocketHandler> = {
     renderCallUi();
   },
   'gdm:call:incoming': payload => showIncomingCall((payload ?? {}) as IncomingPayload),
+  // Everybody has left: nobody would be there to answer.
+  'gdm:call:over': payload => {
+    const p = (payload ?? {}) as Record<string, unknown>;
+    if (_activeGroupId || p.groupId !== _incomingGroupId) return;
+    removeCallUi();
+    _incomingGroupId = null;
+  },
   'gdm:call:joined': payload => {
     const p = (payload ?? {}) as Record<string, unknown>;
     if (!validId(p.groupId) || p.groupId !== _activeGroupId) return;

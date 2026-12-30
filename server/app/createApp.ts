@@ -1,3 +1,4 @@
+import * as captcha from '../lib/captcha';
 import express, { Application, Request, Response, NextFunction } from 'express';
 import { applyTranscriptionWorkerHeaders } from './transcriptionWorkerCsp';
 import cors from 'cors';
@@ -21,6 +22,8 @@ import { uploadRoot } from '../lib/runtimePaths';
 import { envSafeInt } from '../lib/envNumbers';
 import { RL_GLOBAL_MAX_DEFAULT } from '../lib/rateLimitDefaults';
 import { BRIDGE_VERSION } from '../lib/version';
+import { renderDeveloperPortal } from '../lib/developerPortal';
+import { getSpec } from '../lib/swagger';
 
 export interface AppBundle {
   app: Application;
@@ -97,6 +100,11 @@ export function createApp(): AppBundle {
   const sentryCdnHosts = process.env.CLIENT_SENTRY_DSN
     ? ['https://browser.sentry-cdn.com']
     : [];
+  // The bot check of a provider comes from the provider; without one switched on nothing from elsewhere is let in.
+  const botProvider = captcha.getPublicConfig().provider;
+  const botHosts = botProvider === 'hcaptcha' ? ['https://hcaptcha.com', 'https://*.hcaptcha.com']
+    : botProvider === 'turnstile' ? ['https://challenges.cloudflare.com'] : [];
+  const botCheck = { script: botHosts, frame: botHosts, connect: botHosts };
   // Sentry ingest endpoint — hataların gönderileceği host (DSN'den türetilir)
   const sentryIngestHosts: string[] = [];
   if (process.env.CLIENT_SENTRY_DSN) {
@@ -112,7 +120,7 @@ export function createApp(): AppBundle {
         useDefaults: false,
         directives: {
           defaultSrc:    ["'self'"],
-          scriptSrc:     ["'self'", ...sentryCdnHosts, (_req, res) => `'nonce-${(res as Response).locals.cspNonce || ''}'`],
+          scriptSrc:     ["'self'", ...sentryCdnHosts, ...botCheck.script, (_req, res) => `'nonce-${(res as Response).locals.cspNonce || ''}'`],
           styleSrc:      ["'self'", (_req, res) => `'nonce-${(res as Response).locals.cspNonce || ''}'`],
           styleSrcElem:  ["'self'", (_req, res) => `'nonce-${(res as Response).locals.cspNonce || ''}'`],
           // Svelte/UI surfaces use bounded dynamic style attributes (position, progress,
@@ -121,7 +129,7 @@ export function createApp(): AppBundle {
           styleSrcAttr:  ["'unsafe-inline'"],
           imgSrc:        ["'self'", 'data:', 'blob:', 'https://media.tenor.com', 'https://media1.tenor.com', ...extraImg],
           mediaSrc:      ["'self'", 'blob:'],
-          connectSrc:    ["'self'", 'wss:', 'ws:', ...sentryIngestHosts, ...extraConnect],
+          connectSrc:    ["'self'", 'wss:', 'ws:', ...botCheck.connect, ...sentryIngestHosts, ...extraConnect],
           fontSrc:       ["'self'", 'https://fonts.gstatic.com'],
           // Round 8 (Activities entegrasyonu): 'none' → 'self'.
           // Sesli kanal içindeki ActivityHostPanel, BİRİNCİ TARAF activity
@@ -133,7 +141,7 @@ export function createApp(): AppBundle {
           // KASITLIDIR: watch-together sunucu senkron arka ucu olmadan
           // mount edilmiyor. Gömülen içerik bu origin'in kendi denetlenen
           // kodudur; harici kaynak açılmaz.
-          frameSrc:      ["'self'"],
+          frameSrc:      ["'self'", ...botCheck.frame],
           // Round 9 (sandbox sertleştirme): activity sayfaları artık
           // allow-same-origin'siz sandbox altında OPAK origin'de çalışır;
           // gönderim hedefi referrer origin'idir (fallback '*'). Bu direktif
@@ -147,7 +155,7 @@ export function createApp(): AppBundle {
           baseUri:       ["'self'"],
           formAction:    ["'self'"],
           workerSrc:     ["'self'", 'blob:'],
-          scriptSrcElem: ["'self'", ...sentryCdnHosts, (_req, res) => `'nonce-${(res as Response).locals.cspNonce || ''}'`],
+          scriptSrcElem: ["'self'", ...sentryCdnHosts, ...botCheck.script, (_req, res) => `'nonce-${(res as Response).locals.cspNonce || ''}'`],
         },
       },
       crossOriginEmbedderPolicy: false,
@@ -405,6 +413,20 @@ export function createApp(): AppBundle {
   app.get('/marketplace', (_req: Request, res: Response) => {
     if (!fs.existsSync(marketplacePath)) return res.status(404).end();
     return sendHtmlWithNonce(res, marketplacePath);
+  });
+
+  // D10-40-01: the developer portal, made from the API description this server is checked against
+  // (lib/developerPortal.ts). Built once; its one style element takes the response's nonce.
+  let portal: ((nonce: string) => string) | null = null;
+  app.get('/developers', (_req: Request, res: Response) => {
+    if (!portal) {
+      const spec = getSpec() as Parameters<typeof renderDeveloperPortal>[0];
+      const origin = process.env.INSTANCE_URL;
+      const page = renderDeveloperPortal(spec, { origin, nonce: '\u0000NONCE\u0000' });
+      portal = (nonce: string) => page.replace('\u0000NONCE\u0000', nonce);
+    }
+    res.setHeader('Cache-Control', 'no-cache');
+    res.type('html').send(portal(String(res.locals.cspNonce ?? '')));
   });
 
   app.get(['/landing', '/about', '/home'], (_req: Request, res: Response) => {

@@ -1,7 +1,8 @@
-import { Dms, Social } from '../db/repositories';
+import { Dms, Social, Users } from '../db/repositories';
+import { ageBand, mayStartContact, type AgeFields } from './ageAssurance';
 import { normalizeDmPrivacy } from './userUtils';
 
-export type DmAccessDenial = 'blocked' | 'privacy_none' | 'friends_only';
+export type DmAccessDenial = 'blocked' | 'privacy_none' | 'friends_only' | 'age_protected';
 export type DmAccessResult =
   | { allowed: true; existingConversation: boolean }
   | { allowed: false; reason: DmAccessDenial };
@@ -19,7 +20,7 @@ export type DmAccessResult =
  */
 export async function evaluateDmAccess(
   senderId: string,
-  recipient: { _id: string; dmPrivacy?: unknown },
+  recipient: { _id: string; dmPrivacy?: unknown } & AgeFields,
 ): Promise<DmAccessResult> {
   const recipientId = recipient._id;
 
@@ -33,10 +34,17 @@ export async function evaluateDmAccess(
 
   const privacy = normalizeDmPrivacy(recipient.dmPrivacy);
   if (privacy === 'none') return { allowed: false, reason: 'privacy_none' };
-  if (privacy === 'friends') {
+  const teen = ageBand(recipient) === 'teen';
+  if (privacy === 'friends' || teen) {
     const friendship = await Social.findFriendship(senderId, recipientId);
     const accepted = Boolean(friendship && (friendship as { status?: unknown }).status === 'accepted');
-    if (!accepted) return { allowed: false, reason: 'friends_only' };
+    // The age policy (lib/ageAssurance.ts): an adult, or a person whose age is not known, does not start a
+    // conversation with a teen who has not made them a friend, whatever the teen's own setting says.
+    if (teen && !accepted) {
+      const sender = await Users.findById(senderId) as AgeFields | null;
+      if (!mayStartContact(sender, recipient, { friends: false })) return { allowed: false, reason: 'age_protected' };
+    }
+    if (privacy === 'friends' && !accepted) return { allowed: false, reason: 'friends_only' };
   }
 
   return { allowed: true, existingConversation: false };

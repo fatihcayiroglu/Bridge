@@ -35,6 +35,7 @@ jest.mock('../lib/permissions', () => ({
 import express from 'express';
 import request from 'supertest';
 import statsRouter from '../routes/stats';
+import { lastDays } from '../lib/statsReport';
 
 function app() {
   const instance = express();
@@ -90,9 +91,8 @@ describe('stats routes deep behavior', () => {
   it('zero-fills growth series and computes cumulative membership backwards', async () => {
     const now = Date.UTC(2026, 7, 30, 12, 0, 0);
     const spy = jest.spyOn(Date, 'now').mockReturnValue(now);
-    const since = now - 3 * 86400_000;
-    const d0 = new Date(since).toISOString().slice(0, 10);
-    const d2 = new Date(since + 2 * 86400_000).toISOString().slice(0, 10);
+    // Today is the last of the days: what happened since midnight was missing from every chart.
+    const [d0, d2] = ['2026-08-28', '2026-08-30'];
     getGrowthSeries.mockResolvedValue({
       joinSeries: [{ day: d0, newMembers: 2 }, { day: d2, newMembers: 1 }],
       msgSeries: [{ day: d2, msgCount: 7 }],
@@ -107,6 +107,8 @@ describe('stats routes deep behavior', () => {
     expect(res.body.messageSeries.map((r: any) => r.msgCount)).toEqual([0, 0, 7]);
     expect(res.body.cumulativeSeries.map((r: any) => r.totalMembers)).toEqual([9, 9, 10]);
     expect(res.body.totalMembers).toBe(10);
+    expect(res.body.joinSeries.map((r: any) => r.day)).toEqual(['2026-08-28', '2026-08-29', '2026-08-30']);
+    expect(getGrowthSeries).toHaveBeenCalledWith('s1', Date.UTC(2026, 7, 28), 'UTC');
   });
 
   it.each(['0', '-2', '1.5', '91', '1e2', ' 2 ', '0x10'])(
@@ -128,6 +130,30 @@ describe('stats routes deep behavior', () => {
     expect(res.body.hourlyDistribution[1]).toEqual({ hour: 1, label: '01:00', msgCount: 0 });
     expect(res.body.peakHour).toEqual({ hour: 23, label: '23:00', msgCount: 12 });
     expect(res.body.peakDay).toEqual({ dow: 0, label: 'Pazar', msgCount: 12 });
+  });
+
+  it('names no busiest day or hour when nobody wrote anything', async () => {
+    getActivityDistribution.mockResolvedValue({ hours: [], dows: [] });
+    const res = await request(app()).get('/api/servers/s1/stats/activity');
+    expect(res.body).toMatchObject({ peakHour: null, peakDay: null, timeZone: 'UTC' });
+  });
+
+  it('counts in the zone of the reader, and says UTC when the database does not know it', async () => {
+    getActivityDistribution.mockResolvedValue({ hours: [], dows: [] });
+    const zone = async (tz: string) => (await request(app()).get(`/api/servers/s1/stats/activity?tz=${encodeURIComponent(tz)}`)).body.timeZone;
+    expect(await zone('Europe/Istanbul')).toBe('Europe/Istanbul');
+    for (const bad of ['+03:00', 'Mars/Base', "UTC'; DROP TABLE users", 'x'.repeat(80)]) expect(await zone(bad)).toBe('UTC');
+    getActivityDistribution.mockRejectedValueOnce(Object.assign(new Error('time zone not recognized'), { code: '22023' }));
+    expect(await zone('Asia/Tokyo')).toBe('UTC');
+    getActivityDistribution.mockRejectedValue(new Error('down'));
+    await expect(lastCall()).resolves.toBe(500);
+  });
+  const lastCall = async () => (await request(app()).get('/api/servers/s1/stats/activity?tz=Asia/Tokyo')).status;
+
+  it('finds the first moment of a day also where the clocks change', () => {
+    const summer = lastDays(3, 'Europe/Berlin', Date.UTC(2026, 2, 30, 10)); // the clocks changed on 29 March
+    expect(summer).toEqual({ days: ['2026-03-28', '2026-03-29', '2026-03-30'], since: Date.UTC(2026, 2, 27, 23) });
+    expect(lastDays(1, 'Asia/Kolkata', Date.UTC(2026, 0, 1, 20))).toEqual({ days: ['2026-01-02'], since: Date.UTC(2026, 0, 1, 18, 30) });
   });
 
   it('returns bounded retention rates including the zero-member/zero-MAU case', async () => {
@@ -153,7 +179,7 @@ describe('stats routes deep behavior', () => {
     ]);
     getCsvData.mockResolvedValue({
       joinRows: [{ day: '2026-08-29', newMembers: 2 }],
-      msgRows: [{ day: '2026-08-29', msgCount: 4 }],
+      msgRows: [{ day: '2026-08-28', msgCount: 6 }, { day: '2026-08-29', msgCount: 4 }],
       topUsers: [
         { displayName: '+SUM(1,1)', msgCount: 10 },
         { displayName: 'Ada "quoted"', msgCount: 3 },
@@ -164,7 +190,9 @@ describe('stats routes deep behavior', () => {
       ],
     });
 
+    const spy = jest.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 7, 30, 12));
     const res = await request(app()).get('/api/servers/s1/stats/export.csv?days=7');
+    spy.mockRestore();
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('text/csv');
     expect(res.headers['content-disposition']).toContain('bridge-analytics-s1-');
@@ -173,5 +201,10 @@ describe('stats routes deep behavior', () => {
     expect(res.text).toContain("\"'=HYPERLINK(\"\"https://evil.invalid\"\")\"");
     expect(res.text).toContain('\"Ada \"\"quoted\"\"\"');
     expect(res.text).toContain("\"'@missing\"");
+    // A day with messages and nobody new was left out of the file.
+    expect(res.text).toContain('"2026-08-28","0","6"');
+    expect(res.text).toContain('"2026-08-29","2","4"');
+    expect(res.text).toContain('"2026-08-30","0","0"');
+    expect(res.text.split('\r\n')).toHaveLength(3 + 7 + 2 + 2);
   });
 });

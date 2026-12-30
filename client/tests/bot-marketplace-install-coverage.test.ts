@@ -485,9 +485,9 @@ describe('görsel ve klavye ayrıntıları', () => {
 
     expect(press(0, 'End').defaultPrevented).toBe(true);
     await flush();
-    expect(tabs[2]!.getAttribute('aria-selected')).toBe('true');
+    expect(tabs.at(-1)!.getAttribute('aria-selected')).toBe('true');
 
-    expect(press(2, 'Home').defaultPrevented).toBe(true);
+    expect(press(tabs.length - 1, 'Home').defaultPrevented).toBe(true);
     await flush();
     expect(tabs[0]!.getAttribute('aria-selected')).toBe('true');
 

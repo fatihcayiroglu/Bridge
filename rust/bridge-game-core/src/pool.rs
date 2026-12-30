@@ -620,7 +620,11 @@ pub fn scene(v: &View) -> Scene {
         zoom: 15.0,
         hud: vec![
             format!("Shooter: {}{you}", v.shooter),
-            format!("Your group: {group}"),
+            if v.players.contains(&v.viewer) {
+                format!("Your group: {group}")
+            } else {
+                "Spectating".to_owned()
+            },
             status,
         ],
     }

@@ -1,0 +1,66 @@
+# XcodeGen description of the native iOS client (ADR-0018). The project file is generated, never committed:
+#   native-mobile/scripts/ios-core.sh && (cd native-mobile/ios && xcodegen generate)
+name: Bridge
+options:
+  bundleIdPrefix: com.bridge
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    GCC_TREAT_WARNINGS_AS_ERRORS: YES
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Bridge:
+    type: application
+    platform: iOS
+    sources:
+      - path: Bridge/Sources
+      - path: Bridge/Resources
+      - path: Bridge/Bridge.entitlements
+        buildPhase: none
+      # Written by UniFFI from the compiled core, never by hand.
+      - path: Core/BridgeCore.swift
+    dependencies:
+      - framework: Core/BridgeCoreFFI.xcframework
+        embed: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bridge.app.next
+        CODE_SIGN_ENTITLEMENTS: Bridge/Bridge.entitlements
+        PRODUCT_NAME: Bridge
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Bridge
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        # client/brand, rendered by scripts/brand/render-icons.mjs (docs/BRAND.md).
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        TARGETED_DEVICE_FAMILY: "1,2"
+        OTHER_LDFLAGS: [-lc++]
+        LOCALIZATION_PREFERS_STRING_CATALOGS: NO
+  BridgeTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: BridgeTests
+    dependencies:
+      - target: Bridge
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Bridge:
+    build:
+      targets:
+        Bridge: all
+        BridgeTests: [test]
+    # The live test reads BRIDGE_DEV_URL, _USER and _PASSWORD; xcodebuild hands them on as TEST_RUNNER_BRIDGE_DEV_*.
+    test:
+      targets: [BridgeTests]

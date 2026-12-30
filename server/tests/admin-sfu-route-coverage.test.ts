@@ -6,7 +6,7 @@ const mockRooms = new Map<string, any>();
 let mockReady = true;
 
 jest.mock('../middleware/auth', () => ({ authMiddleware: (_req: any, _res: any, next: any) => next() }));
-jest.mock('../routes/admin/core', () => ({ adminOnly: (_req: any, _res: any, next: any) => next() }));
+jest.mock('../routes/admin/core', () => ({ requireCapability: () => (_req: any, _res: any, next: any) => next() }));
 jest.mock('../lib/sfuRegistry', () => ({ getStats: (...args: unknown[]) => mockGetStats(...args) }));
 jest.mock('../socket/handlers/mediasoup', () => ({
   sfuRooms: mockRooms,

@@ -46,6 +46,13 @@ vi.mock('../js/core/api-fetch.js', () => ({
   apiFetch: (...args: unknown[]) => apiMock(...args),
 }));
 
+// Whatever cannot be taken back is asked about first; `answer` is what the person says.
+let answer = true;
+const asked: string[] = [];
+vi.mock('../js/core/product-dialog.ts', () => ({
+  confirmProductAction: async (options: { message: string }) => { asked.push(options.message); return answer; },
+}));
+
 vi.mock('../js/core/globals.js', () => ({ getAPI: () => '' }));
 
 vi.mock('../js/core/bridge-registry.js', () => ({
@@ -160,6 +167,19 @@ describe('raid protection controls', () => {
     await waitFor(() => expect(calls('PATCH')).toHaveLength(1));
     expect(JSON.parse(String((calls('PATCH')[0]![1] as RequestInit).body))).toEqual({ clearLockdown: true });
     await waitFor(() => expect(document.querySelector('[aria-labelledby="mod-raid-title"] .mod-btn-warn')).toBeNull());
+  });
+
+  it('asks before there is less protection, and does nothing when that is declined', async () => {
+    myPerms = PERM_MANAGE_SERVER;
+    apiMock = vi.fn(async (url: string) => String(url).endsWith('/raid-protection') ? ok(raidStatus('strict', true)) : ok([]));
+    render(ModerationTab);
+    await waitFor(() => expect(document.querySelector('[aria-labelledby="mod-raid-title"] .mod-btn-warn')).toBeTruthy());
+    answer = false; asked.length = 0;
+    try {
+      await fireEvent.click(document.querySelector<HTMLButtonElement>('[aria-labelledby="mod-raid-title"] .mod-btn-warn')!);
+      await waitFor(() => expect(asked).toHaveLength(1));
+      expect(calls('PATCH')).toHaveLength(0);
+    } finally { answer = true; }
   });
 
   it('does not offer policy changes when the server denies status or the selected server changes', async () => {
@@ -388,6 +408,38 @@ describe('eylemler kanonik uçlara gider', () => {
       expect(calls('DELETE').some(c => String(c[0]).includes('/bans/u9'))).toBe(true));
   });
 
+  it('sends nothing when the person says no to a ban, a kick or lifting a ban, and names whom it is about', async () => {
+    answer = false; asked.length = 0;
+    try {
+      apiMock = defaultApi([{ userId: 'u7', displayName: 'Kötü', bannedAt: 1 }]);
+      render(ModerationTab);
+      await selectTarget('u9');
+      for (const button of ['Yasakla', 'Sunucudan çıkar', 'Yasağı kaldır']) await fireEvent.click(byText(button)!);
+      await waitFor(() => expect(asked).toHaveLength(3));
+      expect(asked[2]).toContain('Kötü');
+      expect(apiMock.mock.calls.filter((one) => (one[1] as RequestInit | undefined)?.method)).toEqual([]);
+    } finally { answer = true; }
+  });
+
+  it.each([
+    ['userId', { userId: 'u9', displayName: 'Ada Kaya' }, 'Ada Kaya'],
+    ['_id', { _id: 'u9', username: 'ada' }, 'ada'],
+    ['nobody here', null, 'u9'],
+  ])('asks about a person by name: %s', async (_what, member, said) => {
+    registryMap.getCurrentServerMembers = () => member ? [member] : [];
+    answer = false; asked.length = 0;
+    try {
+      render(ModerationTab);
+      if (member) {
+        const choice = await waitFor(() => { const one = document.querySelector<HTMLSelectElement>('.mod-field select'); expect(one).toBeTruthy(); return one!; });
+        await fireEvent.change(choice, { target: { value: 'u9' } });
+      } else await selectTarget('u9');
+      await fireEvent.click(byText('Yasakla')!);
+      await waitFor(() => expect(asked).toHaveLength(1));
+      expect(asked[0]).toContain(said);
+    } finally { answer = true; }
+  });
+
   it('basarili yasaklama alanlari temizler, bildirim gosterir ve listeyi yeniler', async () => {
     render(ModerationTab);
     await selectTarget('u9');
@@ -399,9 +451,7 @@ describe('eylemler kanonik uçlara gider', () => {
 
     await waitFor(() => expect(document.querySelector('[role="status"]')?.textContent).toContain('yasaklandı'));
     await waitFor(() => expect(apiMock.mock.calls.filter(c => !(c[1] as RequestInit | undefined)?.method).length).toBeGreaterThan(readsBefore));
-    const refreshedFields = document.querySelectorAll<HTMLInputElement>('.mod-field input');
-    expect(refreshedFields[0]!.value).toBe('');
-    expect(refreshedFields[1]!.value).toBe('');
+    await waitFor(() => expect([...document.querySelectorAll<HTMLInputElement>('.mod-field input')].map((one) => one.value)).toEqual(['', '']));
   });
 
   it('basarili kick alanlari temizler ve durum bildirir', async () => {

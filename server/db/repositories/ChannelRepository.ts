@@ -22,6 +22,8 @@ export interface CreateChannelUnderCapInput {
   type: ChannelType;
   topic: string;
   category: string;
+  /** One of `channel_categories` of this server; the caller has checked it. */
+  categoryId?: string | null;
   nsfw: number;
   bitrate: number;
   slowmode: number;
@@ -70,7 +72,7 @@ class ChannelRepository {
     | { status: 'limit' }
     | { status: 'server_not_found' }
   > {
-    const { id, serverId, name, type, topic, category, nsfw, bitrate, slowmode, forumTags, createdAt, cap } = input;
+    const { id, serverId, name, type, topic, category, categoryId = null, nsfw, bitrate, slowmode, forumTags, createdAt, cap } = input;
     for (const [field, value] of Object.entries({ id, serverId, name, type, category })) {
       if (typeof value !== 'string' || !value.trim()) throw new TypeError(`${field} is required`);
     }
@@ -115,10 +117,10 @@ class ChannelRepository {
         }
         const inserted = await client.query<Record<string, unknown>>(
           `INSERT INTO channels
-             (_id, "serverId", name, type, topic, category, "order", position, nsfw, bitrate, slowmode, "forumTags", "createdAt")
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13)
+             (_id, "serverId", name, type, topic, category, "order", position, nsfw, bitrate, slowmode, "forumTags", "createdAt", "categoryId")
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13,$14)
            RETURNING *`,
-          [id, serverId, name, type, topic, category, count, count, nsfw, bitrate, slowmode, JSON.stringify(forumTags), createdAt],
+          [id, serverId, name, type, topic, category, count, count, nsfw, bitrate, slowmode, JSON.stringify(forumTags), createdAt, categoryId],
         );
         const channel = inserted.rows[0];
         if (!channel) throw new Error('Channel insert returned no row');
@@ -143,7 +145,7 @@ class ChannelRepository {
       const order = existing.length;
       const channel = await db.channels.insert({
         _id: id, serverId, name, type, topic, category,
-        order, position: order, nsfw, bitrate, slowmode, forumTags, createdAt,
+        order, position: order, nsfw, bitrate, slowmode, forumTags, createdAt, categoryId,
       });
       return { status: 'created', channel: channel as unknown as Record<string, unknown> };
     } finally {
@@ -467,6 +469,55 @@ class ChannelRepository {
       if (!existing) return false;
     }
     for (const item of order) await this.updateCategory(item.id, serverId, { position: item.position });
+    return true;
+  }
+
+  /** Places and categories of channels, all or none. False: a channel or category is not in this server. */
+  async arrangeChannelsAtomic(
+    serverId: string, items: Array<{ id: string; order: number; categoryId: string | null }>,
+  ): Promise<boolean> {
+    const ids = items.map((item) => item.id);
+    const categories = [...new Set(items.flatMap((item) => (item.categoryId ? [item.categoryId] : [])))];
+    const rawPool = (db as unknown as { _pool?: import('pg').Pool })._pool;
+    const pool = postgresPoolOrTestFallback(rawPool?.connect ? rawPool : null, 'ChannelRepository atomic operation');
+    if (pool) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        // Categories first, like deleteCategoryAtomic: one that is being deleted cannot be written here.
+        const known = await client.query(
+          'SELECT _id FROM channel_categories WHERE "serverId"=$1 AND _id = ANY($2::text[]) ORDER BY _id FOR SHARE',
+          [serverId, categories],
+        );
+        const locked = await client.query(
+          'SELECT _id FROM channels WHERE "serverId"=$1 AND _id = ANY($2::text[]) ORDER BY _id FOR UPDATE',
+          [serverId, ids],
+        );
+        if (known.rows.length !== categories.length || locked.rows.length !== ids.length) {
+          await client.query('ROLLBACK');
+          return false;
+        }
+        await client.query(
+          `UPDATE channels c SET "order"=v.place, position=v.place, "categoryId"=v.category
+             FROM unnest($2::text[], $3::int[], $4::text[]) AS v(id, place, category)
+            WHERE c._id=v.id AND c."serverId"=$1`,
+          [serverId, ids, items.map((item) => item.order), items.map((item) => item.categoryId)],
+        );
+        await client.query('COMMIT');
+        return true;
+      } catch (err) {
+        try { await client.query('ROLLBACK'); } catch { /* preserve original failure */ }
+        throw err;
+      } finally {
+        client.release();
+      }
+    }
+
+    for (const id of categories) if (!await db.channelCategories.findOne({ _id: id, serverId })) return false;
+    for (const id of ids) if (!await this.findByIdAndServer(id, serverId)) return false;
+    for (const { id, order, categoryId } of items) {
+      await this.updateByIdAndServer(id, serverId, { order, position: order, categoryId });
+    }
     return true;
   }
 

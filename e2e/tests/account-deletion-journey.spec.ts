@@ -29,7 +29,7 @@ test('kişi hesabını Ayarlar → Gizlilik üzerinden siler; sahiplik engeli ve
   const password = 'E2eDeletePass123!';
   const reg = await request.post(`${BASE}/api/register`, {
     headers: JSON_HEADERS,
-    data: { username, email: `${username}@bridge-e2e.test`, password, displayName: `Leaving ${stamp}` },
+    data: { birthDate: '1990-01-01', username, email: `${username}@bridge-e2e.test`, password, displayName: `Leaving ${stamp}` },
   });
   expect(reg.ok(), 'kayıt').toBe(true);
   const registered = await reg.json() as { token: string; stepUp?: { grants?: Record<string, string> } };

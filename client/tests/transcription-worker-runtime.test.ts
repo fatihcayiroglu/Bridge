@@ -42,7 +42,8 @@ describe('transcription worker core', () => {
     await handle(req());
     expect(replies).toEqual([{ id: 7, ok: true, text: 'merhaba dünya' }]);
     expect(new TextDecoder().decode(configured[0].wasmBinary)).toBe('WASM');
-    expect(calls[0]).toMatchObject({ task: 'transcribe', language: 'tr', chunk_length_s: 30 });
+    expect(calls[0]).toMatchObject({ task: 'transcribe', language: 'tr', chunk_length_s: 30, no_repeat_ngram_size: 4 });
+    expect(calls[0].max_new_tokens).toBeLessThanOrEqual(440);
     // the cache-only fetch: hit, miss (404, no network), URL and Request inputs
     const f = configured[0].cacheFetch;
     expect(await (await f('https://b.test/a/models/whisper-tiny/config.json')).text()).toBe('{}');
@@ -284,6 +285,9 @@ describe('transcription runtime', () => {
     setTranscriptionRuntime(rt);
     const cancel = vi.spyOn(rt.service, 'cancel');
     await store.put(row('other', 'm9'));
+    onTranscriptionSignOut(s, 'acct1');
+    expect(await store.get('acct1', 'm2')).toBeNull();
+    expect(await store.get('other', 'm9')).not.toBeNull();
     onTranscriptionSignOut(s);
     expect(cancel).toHaveBeenCalled();
     expect(s.length).toBe(0);

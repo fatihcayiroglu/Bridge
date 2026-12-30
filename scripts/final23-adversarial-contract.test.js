@@ -46,7 +46,7 @@ test('health stats use identity/authority, never source-IP trust', () => {
   assert.ok(start >= 0);
   const block = s.slice(start, start + 900);
   assert.match(block, /authMiddleware/);
-  assert.match(block, /databaseAdminOnly/);
+  assert.match(block, /capabilityOnly\('infrastructure\.read'\)/);
   assert.doesNotMatch(block, /startsWith\(['\"](?:10\.|172\.)/);
 });
 
@@ -98,7 +98,8 @@ test('hidden presence fails closed and redacts both public profile and presence 
   const s = read('server/routes/users.ts');
   assert.match(s, /normalizePresenceVisibility/);
   assert.ok((s.match(/normalizePresenceVisibility\(user\.presenceVisibility\)/g) || []).length >= 2);
-  assert.ok((s.match(/status\s*[:=]\s*hidden\s*\?\s*['"]offline['"]/g) || []).length >= 2);
+  // Directive 30: one rule for being seen (userUtils.appearsOffline: hidden, or "appear offline" chosen) instead of the bare flag.
+  assert.ok((s.match(/status\s*[:=]\s*_?\w*\.?\w*\s*!==\s*\w+(?:\._id)?\s*&&\s*appearsOffline\(user\)\s*\?\s*['"]offline['"]/g) || []).length >= 2);
   assert.ok((s.match(/statusText\s*[:=]\s*hidden\s*\?\s*['"]['"]/g) || []).length >= 2);
   assert.ok((s.match(/statusEmoji\s*[:=]\s*hidden\s*\?\s*['"]['"]/g) || []).length >= 2);
 });

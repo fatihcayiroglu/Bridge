@@ -1,0 +1,471 @@
+package com.bridge.mobile
+
+import com.bridge.core.Bridge
+import com.bridge.core.Changed
+import com.bridge.core.Cue
+import com.bridge.core.ChannelSection
+import com.bridge.core.DirectRow
+import com.bridge.core.Entered
+import com.bridge.core.Frame
+import com.bridge.core.GameInfo
+import com.bridge.core.GamePress
+import com.bridge.core.Link
+import com.bridge.core.PairAsk
+import com.bridge.core.PairOffer
+import com.bridge.core.Paired
+import com.bridge.core.PeopleView
+import com.bridge.core.Person
+import com.bridge.core.Place
+import com.bridge.core.PlayView
+import com.bridge.core.ServerRow
+import com.bridge.core.TalkView
+import com.bridge.core.Vault
+import com.bridge.core.Watcher
+import com.bridge.core.serverAddress
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** Where the address of the last server is kept. It is not a secret; the sign-in is, and goes to the [Vault]. */
+interface KeptAddress {
+    fun read(): String?
+    fun write(address: String?)
+}
+
+sealed interface Screen {
+    data object Starting : Screen
+    data class SignIn(val address: String, val problem: Shown? = null, val busy: Boolean = false) : Screen
+    data class Code(val problem: Shown? = null, val busy: Boolean = false) : Screen
+    data class In(val me: Person) : Screen
+    /** This device asks to be let in by another one: the code, and where it stands. */
+    data class Pair(
+        val address: String,
+        val offer: PairOffer? = null,
+        val read: Boolean = false,
+        val ended: Paired? = null,
+        val problem: Shown? = null,
+    ) : Screen
+}
+
+/** Letting another device in from this one: the code typed, what the server says asks, and what came of it. */
+data class LetIn(
+    val ask: PairAsk? = null,
+    val secondFactor: Boolean = false,
+    val busy: Boolean = false,
+    val problem: Shown? = null,
+    /** The device that was let in or refused, by the words the screens have for it. */
+    val done: Done? = null,
+) {
+    enum class Done { Allowed, Refused }
+}
+
+/** A stable name of a conversation, for maps and lists. */
+val Place.key: String
+    get() = when (this) {
+        is Place.Channel -> "c:$channelId"
+        is Place.Direct -> "d:$dmId"
+        is Place.Group -> "g:$groupId"
+    }
+
+/**
+ * One person on one server, for the screens: what the shared core knows, as flows. The rules are the core's
+ * (rust/bridge-mobile); this only asks it and tells the screens when to look again. It holds no secret.
+ */
+class Session(
+    private val scope: CoroutineScope,
+    private val vault: Vault,
+    private val kept: KeptAddress,
+) {
+    private var bridge: Bridge? = null
+    private val changes = Channel<Changed>(Channel.UNLIMITED)
+
+    private val _screen = MutableStateFlow<Screen>(Screen.Starting)
+    val screen: StateFlow<Screen> = _screen.asStateFlow()
+    private val _link = MutableStateFlow(Link.RESTING)
+    val link: StateFlow<Link> = _link.asStateFlow()
+    private val _servers = MutableStateFlow<List<ServerRow>>(emptyList())
+    val servers: StateFlow<List<ServerRow>> = _servers.asStateFlow()
+    private val _channels = MutableStateFlow<Map<String, List<ChannelSection>>>(emptyMap())
+    val channels: StateFlow<Map<String, List<ChannelSection>>> = _channels.asStateFlow()
+    private val _directs = MutableStateFlow<List<DirectRow>>(emptyList())
+    val directs: StateFlow<List<DirectRow>> = _directs.asStateFlow()
+    private val _talks = MutableStateFlow<Map<String, TalkView>>(emptyMap())
+    val talks: StateFlow<Map<String, TalkView>> = _talks.asStateFlow()
+    /** Friends, requests and blocked people (NATIVE-PARITY A6, A10), as the core last read them. */
+    private val _people = MutableStateFlow(PeopleView(loaded = false, friends = emptyList(), asking = emptyList(), blocked = emptyList()))
+    val people: StateFlow<PeopleView> = _people.asStateFlow()
+    /** The world of a voice channel and its match, as the core last said; `null` before it was asked once. */
+    private val _play = MutableStateFlow<PlayView?>(null)
+    val play: StateFlow<PlayView?> = _play.asStateFlow()
+    /** What the last action of a conversation could not do; cleared by the next one. */
+    private val _problem = MutableStateFlow<Shown?>(null)
+    val problem: StateFlow<Shown?> = _problem.asStateFlow()
+
+    /** A sound is due (the core decides when, rust/bridge-mobile/src/cues.rs); `from` names who wrote. */
+    var onSound: ((Cue, String) -> Unit)? = null
+
+    private val watcher = object : Watcher {
+        // On a thread of the core: only take note.
+        override fun changed(what: Changed) {
+            changes.trySend(what)
+        }
+    }
+
+    init {
+        scope.launch { for (what in changes) look(what) }
+    }
+
+    private fun look(what: Changed) {
+        val bridge = bridge ?: return
+        when (what) {
+            is Changed.Link -> _link.value = what.link
+            is Changed.Servers -> _servers.value = bridge.servers()
+            is Changed.Channels -> _channels.update { it + (what.serverId to bridge.channels(what.serverId)) }
+            is Changed.Directs -> _directs.value = bridge.directs()
+            is Changed.People -> _people.value = bridge.people()
+            is Changed.Play -> _play.value = bridge.play()
+            is Changed.Talk -> _talks.update { it + (what.place.key to bridge.talk(what.place)) }
+            is Changed.SignedOut -> signedOut(Shown(Problem.SignedOut))
+            is Changed.Sound -> onSound?.invoke(what.cue, what.from)
+        }
+    }
+
+    private fun signedOut(problem: Shown?) {
+        _servers.value = emptyList()
+        _channels.value = emptyMap()
+        _directs.value = emptyList()
+        _talks.value = emptyMap()
+        _people.value = PeopleView(loaded = false, friends = emptyList(), asking = emptyList(), blocked = emptyList())
+        _play.value = null
+        _link.value = Link.RESTING
+        _screen.value = Screen.SignIn(bridge?.address() ?: kept.read().orEmpty(), problem)
+    }
+
+    private fun open(address: String): Bridge {
+        val now = bridge
+        if (now != null && now.address() == address) return now
+        now?.close()
+        return Bridge(address, vault, watcher).also { bridge = it }
+    }
+
+    /** At the start of the app: the last server, and whoever was signed in there. */
+    suspend fun start() {
+        val address = kept.read()
+        if (address == null) {
+            _screen.value = Screen.SignIn("")
+            return
+        }
+        try {
+            val me = open(address).resume()
+            if (me == null) _screen.value = Screen.SignIn(address) else entered(me)
+        } catch (e: Throwable) {
+            // Without a connection the kept sign-in waits; the person may try again.
+            _screen.value = Screen.SignIn(address, e.shown())
+        }
+    }
+
+    suspend fun signIn(typed: String, name: String, password: String) {
+        if (name.isBlank() || password.isEmpty()) {
+            _screen.value = Screen.SignIn(typed, Shown(Problem.Missing))
+            return
+        }
+        val address = try {
+            serverAddress(typed)
+        } catch (e: Throwable) {
+            _screen.value = Screen.SignIn(typed, addressProblem(typed, e))
+            return
+        }
+        _screen.value = Screen.SignIn(typed, busy = true)
+        try {
+            when (val entered = open(address).signIn(name, password)) {
+                is Entered.In -> {
+                    kept.write(address)
+                    entered(entered.me)
+                }
+                is Entered.CodeWanted -> {
+                    kept.write(address)
+                    _screen.value = Screen.Code()
+                }
+            }
+        } catch (e: Throwable) {
+            _screen.value = Screen.SignIn(typed, e.shown())
+        }
+    }
+
+    suspend fun secondStep(code: String) {
+        val bridge = bridge ?: return
+        _screen.value = Screen.Code(busy = true)
+        try {
+            entered(bridge.secondStep(code.trim()))
+        } catch (e: Throwable) {
+            val shown = e.shown()
+            _screen.value = if (shown.problem == Problem.CodeExpired) {
+                Screen.SignIn(bridge.address(), shown)
+            } else {
+                Screen.Code(shown)
+            }
+        }
+    }
+
+    private var pairing: Job? = null
+
+    /** Shows a code for this device on the server typed in the sign-in form, and waits for another device to allow it. */
+    fun pairWithAnother(typed: String) {
+        val address = try {
+            serverAddress(typed)
+        } catch (e: Throwable) {
+            _screen.value = Screen.SignIn(typed, addressProblem(typed, e))
+            return
+        }
+        pairing?.cancel()
+        _screen.value = Screen.Pair(typed)
+        pairing = scope.launch {
+            try {
+                val bridge = open(address)
+                var offer = bridge.pairBegin()
+                _screen.value = Screen.Pair(typed, offer)
+                while (true) {
+                    delay(2_000)
+                    when (val now = bridge.pairWait()) {
+                        is Paired.Waiting -> _screen.value = Screen.Pair(typed, offer, read = now.read)
+                        is Paired.In -> {
+                            kept.write(address)
+                            entered(now.me)
+                            return@launch
+                        }
+                        else -> {
+                            _screen.value = Screen.Pair(typed, offer, ended = now)
+                            return@launch
+                        }
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                _screen.value = Screen.Pair(typed, problem = e.shown())
+            }
+        }
+    }
+
+    /** Gives the code up and goes back to the sign-in form. */
+    fun stopPairing() {
+        pairing?.cancel()
+        pairing = null
+        val bridge = bridge
+        if (bridge != null) scope.launch { runCatching { bridge.pairCancel() } }
+        backToSignIn()
+    }
+
+    private val _letIn = MutableStateFlow(LetIn())
+    val letIn: StateFlow<LetIn> = _letIn.asStateFlow()
+
+    fun letInAgain() {
+        _letIn.value = LetIn()
+    }
+
+    /** Looks up the code of another device (typed, or the link its squares hold). */
+    suspend fun pairLook(code: String) {
+        val bridge = bridge ?: return
+        _letIn.value = LetIn(busy = true)
+        _letIn.value = try {
+            LetIn(ask = bridge.pairLook(code))
+        } catch (e: Throwable) {
+            LetIn(problem = e.shown())
+        }
+    }
+
+    /** Lets the device that was looked at in; the password again, or with two-factor sign-in a code of the app. */
+    suspend fun pairAllow(password: String, second: String?) {
+        val bridge = bridge ?: return
+        val now = _letIn.value
+        val ask = now.ask ?: return
+        _letIn.value = now.copy(busy = true, problem = null)
+        _letIn.value = try {
+            bridge.pairAllow(ask.code, password, second)
+            LetIn(ask = ask, done = LetIn.Done.Allowed)
+        } catch (e: Throwable) {
+            val shown = e.shown()
+            now.copy(busy = false, problem = shown, secondFactor = now.secondFactor || shown.problem == Problem.SecondFactor)
+        }
+    }
+
+    suspend fun pairRefuse() {
+        val bridge = bridge ?: return
+        val ask = _letIn.value.ask ?: return
+        _letIn.value = try {
+            bridge.pairRefuse(ask.code)
+            LetIn(ask = ask, done = LetIn.Done.Refused)
+        } catch (e: Throwable) {
+            _letIn.value.copy(problem = e.shown())
+        }
+    }
+
+    fun backToSignIn() {
+        _screen.value = Screen.SignIn(bridge?.address() ?: kept.read().orEmpty())
+    }
+
+    private suspend fun entered(me: Person) {
+        _screen.value = Screen.In(me)
+        _link.value = bridge?.link() ?: Link.RESTING
+        loadHome()
+    }
+
+    suspend fun loadHome() {
+        val bridge = bridge ?: return
+        attempt { bridge.loadServers() }
+        attempt { bridge.loadDirects() }
+        _servers.value = bridge.servers()
+        _directs.value = bridge.directs()
+    }
+
+    suspend fun loadPeople() = peopleAction { it.loadPeople() }
+
+    /** Each step is decided again by the server; the lists are read again after it. */
+    suspend fun askFriend(username: String) = peopleAction { it.askFriend(username) }
+
+    suspend fun answerFriend(requestId: String, accept: Boolean) = peopleAction { it.answerFriend(requestId, accept) }
+
+    suspend fun removeFriend(userId: String) = peopleAction { it.removeFriend(userId) }
+
+    suspend fun block(userId: String) = peopleAction { it.block(userId) }
+
+    suspend fun unblock(userId: String) = peopleAction { it.unblock(userId) }
+
+    private suspend fun peopleAction(action: suspend (Bridge) -> Unit): Boolean {
+        val bridge = bridge ?: return false
+        val ok = attempt { action(bridge) }
+        _people.value = bridge.people()
+        return ok
+    }
+
+    suspend fun loadChannels(serverId: String) {
+        val bridge = bridge ?: return
+        attempt { bridge.loadChannels(serverId) }
+        _channels.update { it + (serverId to bridge.channels(serverId)) }
+    }
+
+    suspend fun openTalk(place: Place) {
+        val bridge = bridge ?: return
+        attempt { bridge.open(place) }
+        _talks.update { it + (place.key to bridge.talk(place)) }
+    }
+
+    suspend fun leaveTalk() {
+        bridge?.leave()
+    }
+
+    suspend fun loadOlder(place: Place) {
+        val bridge = bridge ?: return
+        attempt { bridge.loadOlder(place) }
+        _talks.update { it + (place.key to bridge.talk(place)) }
+    }
+
+    suspend fun send(place: Place, words: String, answers: String?) =
+        talkAction(place) { it.send(place, words, answers) }
+
+    suspend fun sendAgain(place: Place, id: String) = talkAction(place) { it.sendAgain(place, id) }
+
+    fun discard(place: Place, id: String) {
+        val bridge = bridge ?: return
+        bridge.discard(place, id)
+        _talks.update { it + (place.key to bridge.talk(place)) }
+    }
+
+    suspend fun edit(place: Place, id: String, words: String) = talkAction(place) { it.edit(place, id, words) }
+
+    suspend fun delete(place: Place, id: String) = talkAction(place) { it.delete(place, id) }
+
+    suspend fun react(place: Place, id: String, emoji: String) = talkAction(place) { it.react(place, id, emoji) }
+
+    private suspend fun talkAction(place: Place, action: suspend (Bridge) -> Unit): Boolean {
+        val bridge = bridge ?: return false
+        val ok = attempt { action(bridge) }
+        _talks.update { it + (place.key to bridge.talk(place)) }
+        return ok
+    }
+
+    private suspend fun attempt(action: suspend () -> Unit): Boolean = try {
+        action()
+        _problem.value = null
+        true
+    } catch (e: Throwable) {
+        val shown = e.shown()
+        if (shown.problem == Problem.SignedOut) signedOut(shown) else _problem.value = shown
+        false
+    }
+
+    /** The ten games, in the order of the shared catalogue. */
+    fun games(): List<GameInfo> = bridge?.gameCatalog().orEmpty()
+
+    /** The language of the games' own lines, as the system has it (`tr`, `pt-BR`, ...). */
+    fun playLanguage(tag: String) {
+        bridge?.setPlayLanguage(tag)
+    }
+
+    /** Into the world of a voice channel: its voice room first, muted and deaf, then the world. */
+    suspend fun enterWorld(serverId: String, channelId: String) {
+        val bridge = bridge ?: return
+        attempt { bridge.enterWorld(serverId, channelId) }
+        _play.value = bridge.play()
+    }
+
+    fun leaveWorld() = playAction { it.leaveWorld() }
+
+    fun goToGame(game: String, watch: Boolean) = playAction { it.goToGame(game, watch) }
+
+    fun joinMatch() = playAction { it.joinMatch() }
+
+    fun startRound() = playAction { it.startRound() }
+
+    fun leaveGame() = playAction { it.leaveGame() }
+
+    fun press(press: GamePress) = playAction { it.press(press) }
+
+    fun followNext() = playAction { it.followNext() }
+
+    /** What is held: a stick (right +x, down +z, up to 1 long), jump and action. Changes nothing a screen shows. */
+    fun hold(x: Double, z: Double, jump: Boolean, action: Boolean) {
+        bridge?.hold(x, z, jump, action)
+    }
+
+    /** The picture of the world or the match now, for a screen of this many points; drawn by the core. */
+    fun picture(width: Int, height: Int, calm: Boolean): Frame? =
+        bridge?.picture(width.coerceAtLeast(1).toUInt(), height.coerceAtLeast(1).toUInt(), calm)
+
+    private fun playAction(action: (Bridge) -> Unit) {
+        val bridge = bridge ?: return
+        action(bridge)
+        _play.value = bridge.play()
+    }
+
+    fun clearProblem() {
+        _problem.value = null
+    }
+
+    /** In front of a person or not: behind other apps the core keeps no live connection. */
+    fun awake(awake: Boolean) {
+        bridge?.awake(awake)
+    }
+
+    suspend fun signOut() {
+        val bridge = bridge ?: return
+        try {
+            bridge.signOut()
+        } catch (_: Throwable) {
+            // Here it is over in any case: the core forgot the sign-in before it asked the server.
+        }
+        signedOut(null)
+    }
+
+    fun close() {
+        changes.close()
+        bridge?.close()
+        bridge = null
+    }
+}

@@ -267,6 +267,8 @@ class ServerRepository {
             ['message_reports', 'channelId'],
             ['canvas_strokes', 'channelId'],
             ['ap_messages', 'channelId'],
+            // The room of a voice channel's world (migration 142); its FK to channels would remove it too.
+            ['world_rooms', 'channelId'],
           ];
           for (const [table, col] of byChannel) {
             if (has(table, col))
@@ -289,13 +291,15 @@ class ServerRepository {
         // Direct server-owned rows. Some legacy podcast rows still carry
         // serverId after migration 032, so both legacy and channel scopes are cleaned.
         const directServerTables = [
+          'marketplace_installs',
+          'bot_command_rules', 'channel_pages', 'channel_tasks', 'game_tournaments', 'game_results',
           'outgoing_webhook_deliveries', 'outgoing_webhooks', 'automod_rules',
           'onboarding_completions', 'server_onboarding', 'reaction_roles',
           'channel_permissions', 'notification_keywords', 'message_reports', 'notifications', 'messages', 'invites', 'roles',
           'server_gifs', 'scheduled_msgs', 'server_emojis', 'polls', 'soundboard_user_stats', 'soundboard',
-          'channel_categories', 'audit_logs', 'voice_messages', 'threads',
+          'channel_categories', 'moderation_appeals', 'audit_logs', 'audit_log_cuts', 'voice_messages', 'threads',
           'thread_messages', 'webhooks', 'podcast_settings', 'podcast_episodes',
-          'sticker_packs', 'bots',
+          'sticker_packs', 'bots', 'community_dashboards',
         ];
         for (const table of directServerTables) {
           if (has(table, 'serverId'))
@@ -303,6 +307,21 @@ class ServerRepository {
         }
         if (has('server_events', 'server_id'))
           await del('server_events', 'DELETE FROM server_events WHERE server_id=$1');
+        // Automation (migration 127): runs first, then workflows; their
+        // versions go with the workflow by FK CASCADE. automation_runs has no
+        // FK to servers, so it must be removed here by its own "serverId".
+        if (has('automation_runs', 'serverId'))
+          await del('automation_runs', 'DELETE FROM automation_runs WHERE "serverId"=$1');
+        if (has('automation_workflows', 'serverId'))
+          await del('automation_workflows', 'DELETE FROM automation_workflows WHERE "serverId"=$1');
+        // Channel forms (migration 135): the answers go with the form by FK CASCADE.
+        if (has('channel_forms', 'serverId'))
+          await del('channel_forms', 'DELETE FROM channel_forms WHERE "serverId"=$1');
+        // Media library (migration 136): a playlist shared to one of this
+        // server's channels belongs to its owner, so it is kept and only
+        // unshared, as the channel FK's ON DELETE SET NULL would also do.
+        if (channelIds.length && has('media_collections', 'channelId'))
+          await del('media_collections', 'UPDATE media_collections SET "channelId" = NULL WHERE "channelId" = ANY($1::text[])', [channelIds]);
         // Numbered migration 011 owns this table and already has ON DELETE
         // CASCADE, but an explicit delete keeps the graph complete before the
         // final server row and is harmless if the migration is present.
@@ -368,6 +387,7 @@ class ServerRepository {
       await remove('botRatings', { botId: { $in: botIds } });
       await remove('serverBots', { $or: [{ serverId: id }, { botId: { $in: botIds } }] });
     } else await remove('serverBots', { serverId: id });
+    await remove('botCommandRules', { serverId: id });
     if (channelIds.length) {
       for (const key of ['channelOverrides', 'channelPermissions', 'unreadCounts', 'channelReadPositions', 'messageReports', 'canvasStrokes', 'apMessages'])
         await remove(key, { channelId: { $in: channelIds } });

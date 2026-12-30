@@ -118,7 +118,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { authMiddleware} from '../../middleware/auth';
 
 import { Federation } from '../../db/repositories';
-import { adminOnly, logAction } from './middleware';
+import { requireCapability, logAction } from './middleware';
 
 import { safeCastAuthed as castAuthed } from '../../lib/authSafe';
 interface AclEntry {
@@ -154,11 +154,11 @@ function validateDomain(domain: unknown): domain is string {
 const router: Router = express.Router();
 
 // ── Whitelist ──────────────────────────────────────────────────
-router.get('/federation/whitelist', authMiddleware, adminOnly, async (_req: Request, res: Response) => {
+router.get('/federation/whitelist', authMiddleware, requireCapability('federation.read'), async (_req: Request, res: Response) => {
   res.json({ whitelist: await Federation.findWhitelist() });
 });
 
-router.post('/federation/whitelist', authMiddleware, adminOnly, async (req: Request, res: Response) => {
+router.post('/federation/whitelist', authMiddleware, requireCapability('federation.write'), async (req: Request, res: Response) => {
   const _u = castAuthed(req).user;
   const body = (req.body && typeof req.body === 'object' && !Array.isArray(req.body)) ? req.body as Record<string, unknown> : {};
   const domain = body.domain;
@@ -174,7 +174,7 @@ router.post('/federation/whitelist', authMiddleware, adminOnly, async (req: Requ
   res.json({ ok: true, entry });
 });
 
-router.delete('/federation/whitelist/:domain', authMiddleware, adminOnly, async (req: Request, res: Response) => {
+router.delete('/federation/whitelist/:domain', authMiddleware, requireCapability('federation.write'), async (req: Request, res: Response) => {
   const _u = castAuthed(req).user;
   const domain = decodeURIComponent(String(req.params.domain ?? '')).trim().toLowerCase();
   if (!validateDomain(domain)) return void res.status(400).json({ error: 'Geçersiz domain' });
@@ -184,11 +184,11 @@ router.delete('/federation/whitelist/:domain', authMiddleware, adminOnly, async 
 });
 
 // ── Blacklist ──────────────────────────────────────────────────
-router.get('/federation/blacklist', authMiddleware, adminOnly, async (_req: Request, res: Response) => {
+router.get('/federation/blacklist', authMiddleware, requireCapability('federation.read'), async (_req: Request, res: Response) => {
   res.json({ blacklist: await Federation.findBlacklist() });
 });
 
-router.post('/federation/blacklist', authMiddleware, adminOnly, async (req: Request, res: Response) => {
+router.post('/federation/blacklist', authMiddleware, requireCapability('federation.write'), async (req: Request, res: Response) => {
   const _u = castAuthed(req).user;
   const body = (req.body && typeof req.body === 'object' && !Array.isArray(req.body)) ? req.body as Record<string, unknown> : {};
   const domain = body.domain;
@@ -204,7 +204,7 @@ router.post('/federation/blacklist', authMiddleware, adminOnly, async (req: Requ
   res.json({ ok: true, entry });
 });
 
-router.delete('/federation/blacklist/:domain', authMiddleware, adminOnly, async (req: Request, res: Response) => {
+router.delete('/federation/blacklist/:domain', authMiddleware, requireCapability('federation.write'), async (req: Request, res: Response) => {
   const _u = castAuthed(req).user;
   const domain = decodeURIComponent(String(req.params.domain ?? '')).trim().toLowerCase();
   if (!validateDomain(domain)) return void res.status(400).json({ error: 'Geçersiz domain' });

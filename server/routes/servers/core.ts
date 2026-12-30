@@ -1,4 +1,5 @@
 // server/routes/servers/core.ts — Server CRUD routes
+import { shortIcon } from '../../lib/shortIcon';
 import express from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { safeCastAuthed as castAuthed } from '../../lib/authSafe';
@@ -13,6 +14,7 @@ import { invalidateMemberships } from '../../lib/presenceCache';
 import { invalidatePerms } from '../../lib/permCache';
 import { invalidateMemberCount } from '../discover';
 import { evictUserFromServerRooms } from '../../lib/liveMembership';
+import { admitToServerRoom, announceServerChanged, announceServerDeleted } from '../../lib/serverRoom';
 import { recheckLiveAccess } from '../../lib/liveAccessRecheck';
 import { envSafeInt } from '../../lib/envNumbers';
 import { joinDiscoverableServer, afterMemberJoined } from '../../lib/serverMembership';
@@ -873,7 +875,7 @@ router.post('/', authMiddleware, limits.servers(), async (req, res) => {
   // Yalnızca tek emoji veya boş string kabul edilir; uzun string veya HTML reddedilir.
   let safeIcon = '🌐';
   if (icon && typeof icon === 'string') {
-    const trimmed = icon.trim().slice(0, 10); // Unicode emoji max 2 codepoint = 8 byte
+    const trimmed = shortIcon(icon, 10);
     // HTML/script içeriyorsa reddet
     if (/<|>|javascript:|on\w+\s*=/i.test(trimmed)) {
       return res.status(400).json({ error: 'Invalid icon value' });
@@ -901,6 +903,7 @@ router.post('/', authMiddleware, limits.servers(), async (req, res) => {
     { id: _u.id, username: _u.username, displayName: _u.displayName },
     serverId,
   );
+  await admitToServerRoom(req.app.get('io'), _u.id, serverId);
   return res.json(created.server);
 });
 
@@ -978,7 +981,7 @@ router.patch('/:sid', authMiddleware, limits.servers(), async (req, res) => {
     if (/<|>|javascript:|on\w+\s*=/i.test(icon.trim())) {
       return res.status(400).json({ error: 'Invalid icon value' });
     }
-    updates.icon = icon.trim().slice(0, 10);
+    updates.icon = shortIcon(icon, 10);
   }
   // Sprint 121 FIX 15: mfaLevel — sadece sunucu sahibi ayarlayabilir (0/1/2)
   if (mfaLevel !== undefined) {
@@ -992,6 +995,7 @@ router.patch('/:sid', authMiddleware, limits.servers(), async (req, res) => {
 
   await Servers.update(String(req.params.sid ?? ''), updates);
   const updated = await Servers.findById(String(req.params.sid ?? ''));
+  announceServerChanged(req.app.get('io'), String(req.params.sid ?? ''));
   res.json(updated);
 });
 
@@ -1199,6 +1203,7 @@ router.delete('/:sid', authMiddleware, limits.servers(), async (req, res) => {
   if (result === 'not_found') return res.status(404).json({ error: 'Server not found' });
   if (result === 'owner_mismatch') return res.status(403).json({ error: 'Only the current server owner can delete it' });
   recheckLiveAccess(sid, { deletedChannelIds });
+  announceServerDeleted(req.app.get('io'), sid, _u.id);
   res.json({ deleted: true });
 });
 
@@ -1245,6 +1250,7 @@ router.post('/:sid/join', authMiddleware, limits.servers(), async (req, res) => 
     });
   }
 
+  await admitToServerRoom(req.app.get('io'), _u.id, sid);
   return res.json(result.server);
 });
 

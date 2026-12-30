@@ -30,6 +30,8 @@
 
   let _socket: SocketLike | null = null;
   let _socketToken: string | null = null;
+  /** Açık bağlantının jetonunu süresi dolmadan yenileyen döngüyü bitirir. */
+  let _stopRenewal: (() => void) | null = null;
   let _readyDispatched = false;
   let _cancelSocketReady: (() => void) | null = null;
   let _authorityReconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -50,6 +52,8 @@
   const READY_SIGNAL_FALLBACK_MS = 3000;
 
   const MAX_REAUTH_ATTEMPTS = 5;
+  const REPLACEMENT_WAIT_MS = 15_000;
+  const REPLACEMENT_POLL_MS = 100;
   const MAX_AUTHORITY_RECONNECT_ATTEMPTS = 5;
   const BASE_BACKOFF_MS     = 1000;
   const MAX_BACKOFF_MS      = 30_000;
@@ -57,6 +61,7 @@
 
 <script lang="ts">
   import { onDestroy, type Snippet } from 'svelte';
+  import { applyOwnChange } from './own-changes.ts';
   import { BridgeRegistry, type AnyFn } from './bridge-registry.js';
   import { createLogger } from './logger.js';
   import { getAPI } from './globals.js';
@@ -64,6 +69,7 @@
   import { t } from './i18n/index.js';
   // Faz 7: token yenileme REST katmanıyla ORTAK (tek uçuşlu paylaşılan promise).
   import { refreshAccessToken, wasLastRefreshFailureTransient } from './api-fetch.js';
+  import { keepSignedIn } from './socket-token-renewal.ts';
   import { CONNECTION_LIMIT_UNAVAILABLE, isConnectionAuthorityError } from './socket-authority.ts';
   const log = createLogger('SocketManager');
 
@@ -97,7 +103,23 @@
     log.info('bridge:socket-ready yayıldı');
   }
 
-  function bindLifecycle(socket: SocketLike, userId: string | undefined): void {
+  /** Jeton açık bağlantı üzerinde değişir: sesli görüşme 15 dakikada bir kesilmez. */
+  function startRenewal(socket: SocketLike, auth: { token: string }): void {
+    _stopRenewal?.();
+    _stopRenewal = keepSignedIn(
+      socket,
+      auth.token,
+      { read: readToken, refresh: refreshAccessToken },
+      (token) => {
+        if (_socket !== socket) return;
+        _socketToken = token;
+        // Socket.IO'nun kendi yeniden bağlanması da bu jetonla kimlik doğrular.
+        auth.token = token;
+      },
+    );
+  }
+
+  function bindLifecycle(socket: SocketLike, auth: { token: string }, userId: string | undefined): void {
     let authorityUnavailable = false;
     socket.on('connect', () => {
       if (_socket !== socket) return;
@@ -108,6 +130,7 @@
       setConnectedState(true);
       lastError = '';
       _reauthAttempts = 0;   // sağlıklı bağlantı → backoff sıfırlanır
+      startRenewal(socket, auth);
       // Kişisel oda: DM/bildirim yönlendirmesi için (server/socket/index.ts:183)
       if (userId) socket.emit('user:join-room', userId);
       // Registry kaydı: bağlantı gerçekten kurulduktan sonra.
@@ -240,10 +263,26 @@
     // iptali ise gerçekten oturumu bitirir. Eski kod her sebepte yalnız
     // `teardown()` yapıyordu: access token süresi dolunca UI giriş yapmış
     // görünmeye devam ediyor ama realtime kalıcı olarak ölüyordu.
+    socket.on('account:notice', (...args: unknown[]) => {
+      if (_socket === socket) document.dispatchEvent(new CustomEvent('bridge:account-notice', { detail: args[0] }));
+    });
+
+    socket.on('me:changed', (...args: unknown[]) => { if (_socket === socket) applyOwnChange(args[0]); });
+
     socket.on('auth:revoked', (...args: unknown[]) => {
       if (_socket !== socket) return;
       const payload = args[0] as { reason?: unknown } | undefined;
       const reason = typeof payload?.reason === 'string' ? payload.reason : 'unknown';
+
+      // The password or the second step was changed in this very session: it goes on with the token
+      // in the answer to that request, which may arrive a moment after this.
+      if (reason === 'session_replaced') {
+        log.info('Oturum yenileniyor');
+        const old = _socketToken;
+        teardown();
+        awaitReplacement(old, Date.now() + REPLACEMENT_WAIT_MS);
+        return;
+      }
 
       if (reason === 'token_expired' || reason === 'auth_check_failed') {
         log.warn(`Socket kimliği yeniden doğrulanmalı (${reason})`);
@@ -257,6 +296,14 @@
       teardown();
       logout();
     });
+  }
+
+  function awaitReplacement(old: string | null, until: number): void {
+    const token = readToken();
+    if (!token) return;
+    if (token !== old) { connect(); return; }
+    if (Date.now() >= until) { scheduleReauth(); return; }
+    _reauthTimer = setTimeout(() => { _reauthTimer = null; awaitReplacement(old, until); }, REPLACEMENT_POLL_MS);
   }
 
   function cancelAuthorityReconnect(): void {
@@ -369,11 +416,12 @@
       ?? null;
 
     _socketToken = token;
+    const auth = { token };
     _socket = io(getAPI(), {
-      auth: { token },
+      auth,
       transports: ['websocket', 'polling'],
     });
-    bindLifecycle(_socket, user?._id ?? user?.id);
+    bindLifecycle(_socket, auth, user?._id ?? user?.id);
     log.info('Socket bağlantısı başlatıldı');
   }
 
@@ -381,6 +429,8 @@
     cancelAuthorityReconnect();
     cancelReauth();
     cancelSocketReady();
+    _stopRenewal?.();
+    _stopRenewal = null;
     const socket = _socket;
     // Invalidate callbacks before disconnect(), which can emit synchronously.
     _socket = null;

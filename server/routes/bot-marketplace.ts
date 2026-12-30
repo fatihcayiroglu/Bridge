@@ -4,7 +4,7 @@
 import express, { Request, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { authMiddleware} from '../middleware/auth';
-import { databaseAdminOnly } from '../lib/adminAuthority';
+import { capabilityOnly } from '../lib/adminAuthority';
 import { limits } from '../middleware/rateLimit';
 import { BotMarketplace } from '../db/repositories/BotMarketplaceRepository.js';
 import { Bots, Members } from '../db/repositories';
@@ -380,7 +380,7 @@ router.post('/:botId/rating', authMiddleware, limits.bots(), async (req: Request
  *     security:
  *       - bearerAuth: []
  */
-router.patch('/:botId', authMiddleware, databaseAdminOnly, async (req: Request, res: Response) => {
+router.patch('/:botId', authMiddleware, capabilityOnly('marketplace.moderate'), async (req: Request, res: Response) => {
   try {
     const user = castAuthed(req).user;
     const existing = await BotMarketplace.findById(String(req.params.botId ?? ''));
@@ -442,7 +442,7 @@ router.patch('/:botId', authMiddleware, databaseAdminOnly, async (req: Request, 
  *     security:
  *       - bearerAuth: []
  */
-router.delete('/:botId', authMiddleware, databaseAdminOnly, async (req: Request, res: Response) => {
+router.delete('/:botId', authMiddleware, capabilityOnly('marketplace.moderate'), async (req: Request, res: Response) => {
   try {
     const existing = await BotMarketplace.findById(String(req.params.botId ?? ''));
     if (!existing) return res.status(404).json({ error: 'Bot not found' });

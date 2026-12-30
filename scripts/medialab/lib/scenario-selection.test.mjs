@@ -15,9 +15,9 @@ test('the normal default run retains its original scenario order', () => {
 });
 
 test('MEDIA-11 and opt-in diagnostics remain selectable without running them by default', () => {
-  assert.deepEqual(parse('--scenarios', 'media11,imp04diag,congestion-trace,congestion,signaling-resume').selected,
-    ['media11', 'imp04diag', 'congestion-trace', 'congestion', 'signaling-resume']);
-  assert.equal(ALLOWED_SCENARIOS.length, 14);
+  assert.deepEqual(parse('--scenarios', 'media11,imp04diag,congestion-trace,congestion,signaling-resume,audio-cost').selected,
+    ['media11', 'imp04diag', 'congestion-trace', 'congestion', 'signaling-resume', 'audio-cost']);
+  assert.equal(ALLOWED_SCENARIOS.length, 15);
 });
 
 test('all allowed scenarios correspond to an actual scenario module', () => {

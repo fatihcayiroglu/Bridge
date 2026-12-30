@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native-mobile/tools/strings.mjs from the catalogue of ten languages. Do not edit. -->
+<resources>
+    <string name="sign_in" formatted="false">Sign In</string>
+    <string name="username" formatted="false">Username</string>
+    <string name="password" formatted="false">Password</string>
+    <string name="show_password" formatted="false">Show password</string>
+    <string name="hide_password" formatted="false">Hide password</string>
+    <string name="server_address" formatted="false">Server address</string>
+    <string name="address_plain" formatted="false">This address is not encrypted. Use one that begins with https://.</string>
+    <string name="address_bad" formatted="false">This is not the address of a server.</string>
+    <string name="two_factor_code" formatted="false">Two-factor code</string>
+    <string name="verify" formatted="false">Verify</string>
+    <string name="back" formatted="false">Back</string>
+    <string name="sign_out" formatted="false">Sign out</string>
+    <string name="sign_in_missing" formatted="false">User name and password are needed.</string>
+    <string name="wrong_credentials" formatted="false">The username or password is incorrect.</string>
+    <string name="wrong_code" formatted="false">That code is not right.</string>
+    <string name="code_expired" formatted="false">Too late for this code. Sign in again.</string>
+    <string name="session_ended" formatted="false">Your session has ended. Sign in again.</string>
+    <string name="server_unreachable" formatted="false">The server cannot be reached. Check its address and your connection.</string>
+    <string name="too_many">Too many attempts. Try again in %1$s s.</string>
+    <string name="vault_closed" formatted="false">The phone did not keep the sign-in safely. You will sign in again next time.</string>
+    <string name="unverified" formatted="false">Confirm your e-mail address first, with the link that was sent to it.</string>
+    <string name="not_allowed" formatted="false">You are not allowed to do that here.</string>
+    <string name="gone" formatted="false">This is no longer there.</string>
+    <string name="too_long" formatted="false">The message is longer than 2000 characters.</string>
+    <string name="refused">Refused by the server: %1$s</string>
+    <string name="unexpected" formatted="false">The server gave an answer this app does not understand.</string>
+    <string name="keys_elsewhere" formatted="false">This conversation is end-to-end encrypted, and its keys are not on this phone.</string>
+    <string name="servers" formatted="false">Servers</string>
+    <string name="direct_messages" formatted="false">Direct messages</string>
+    <string name="composer" formatted="false">Message</string>
+    <string name="send" formatted="false">Send</string>
+    <string name="sending" formatted="false">Sending…</string>
+    <string name="failed" formatted="false">Could not be sent</string>
+    <string name="waiting_for_line" formatted="false">Waiting for a connection; it is sent then.</string>
+    <string name="retry" formatted="false">Try again</string>
+    <string name="discard" formatted="false">Discard</string>
+    <string name="edit" formatted="false">Edit</string>
+    <string name="edited" formatted="false">(edited)</string>
+    <string name="delete" formatted="false">Delete</string>
+    <string name="reply" formatted="false">Reply</string>
+    <string name="replying" formatted="false">Replying</string>
+    <string name="cancel_reply" formatted="false">Cancel reply</string>
+    <string name="cancel" formatted="false">Cancel</string>
+    <string name="save" formatted="false">Save</string>
+    <string name="copy_text" formatted="false">Copy text</string>
+    <string name="loading" formatted="false">Loading…</string>
+    <string name="no_messages" formatted="false">No messages here yet</string>
+    <string name="older" formatted="false">Older messages</string>
+    <string name="connecting" formatted="false">Connecting…</string>
+    <string name="offline_waiting" formatted="false">No internet connection. We’ll continue when the connection returns.</string>
+    <string name="settings" formatted="false">Settings</string>
+    <string name="theme" formatted="false">Theme</string>
+    <string name="theme_system" formatted="false">Same as system</string>
+    <string name="theme_light" formatted="false">Light</string>
+    <string name="theme_dark" formatted="false">Dark</string>
+    <string name="theme_midnight" formatted="false">Midnight</string>
+    <string name="theme_aurora" formatted="false">Aurora</string>
+    <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="second_factor" formatted="false">This needs a code from your authenticator app, or a backup code.</string>
+    <string name="pair_code" formatted="false">Code on the other device</string>
+    <string name="pair_open" formatted="false">Sign in with another device</string>
+    <string name="pair_help" formatted="false">On a device where you are signed in, scan this with the camera, or type the code under Settings › Security. Then allow it there.</string>
+    <string name="pair_getting" formatted="false">Getting a code…</string>
+    <string name="pair_waiting" formatted="false">Waiting for the other device.</string>
+    <string name="pair_over" formatted="false">The code has expired. Get a new one.</string>
+    <string name="pair_refused" formatted="false">It was refused on the other device.</string>
+    <string name="pair_again" formatted="false">New code</string>
+    <string name="pair_enter" formatted="false">Connect a new device</string>
+    <string name="pair_enter_help" formatted="false">On the sign-in screen of the new device choose “Sign in with another device” and type the code it shows here.</string>
+    <string name="pair_ask_title" formatted="false">Let this device into your account?</string>
+    <string name="pair_ask">%1$s wants to sign in to your account.</string>
+    <string name="pair_allow" formatted="false">Allow</string>
+    <string name="pair_refuse" formatted="false">Refuse</string>
+    <string name="pair_allowed">Allowed: %1$s. It will be signed in shortly.</string>
+    <string name="pair_refused_here" formatted="false">Refused; that code is worth nothing now.</string>
+    <string name="pair_unknown" formatted="false">There is no such code, or it has expired. Get a new one on the other device.</string>
+    <string name="pair_lost" formatted="false">No connection to the server. Trying again…</string>
+    <string name="pair_other_network" formatted="false">Careful: that device is on a different network than this one.</string>
+    <string name="pair_ask_only">Allow it only if you see the code %1$s on your own device in front of you. If somebody sent you the code, refuse: they may be trying to take over your account.</string>
+    <string name="pair_seen" formatted="false">Your other device has read the code. Confirm there.</string>
+    <string name="pair_taken" formatted="false">This code is already open on another device. Only that device can approve it.</string>
+    <string name="pair_sign_in_again" formatted="false">Sign in again on this device to approve new devices.</string>
+    <string name="session_desktop" formatted="false">Bridge desktop</string>
+    <string name="session_mobile" formatted="false">Bridge mobile</string>
+    <string name="session_unknown" formatted="false">Unknown app</string>
+    <string name="cue_message">Message from %1$s</string>
+    <string name="cue_connect_lost" formatted="false">Connection lost. Trying again…</string>
+    <string name="cue_connect_back" formatted="false">Connected again</string>
+    <string name="cue_somebody" formatted="false">Somebody</string>
+    <string name="friends" formatted="false">Friends</string>
+    <string name="friends_none" formatted="false">You have no friends yet.</string>
+    <string name="friends_pending">Pending (%1$s)</string>
+    <string name="friends_pending_none" formatted="false">No pending requests.</string>
+    <string name="add_friend" formatted="false">Add friend</string>
+    <string name="friend_name" formatted="false">Username</string>
+    <string name="friend_send" formatted="false">Send request</string>
+    <string name="friend_sent" formatted="false">Friend request sent.</string>
+    <string name="friend_accept" formatted="false">Accept</string>
+    <string name="friend_decline" formatted="false">Decline</string>
+    <string name="friend_remove" formatted="false">Remove friend</string>
+    <string name="block_user" formatted="false">Block user</string>
+    <string name="blocked_users" formatted="false">Blocked users</string>
+    <string name="unblock" formatted="false">Unblock</string>
+    <string name="presence_online" formatted="false">Online</string>
+    <string name="presence_idle" formatted="false">Idle</string>
+    <string name="presence_dnd" formatted="false">Do not disturb</string>
+    <string name="presence_offline" formatted="false">Offline</string>
+    <string name="world_title" formatted="false">3D world</string>
+    <string name="world_enter" formatted="false">Enter the 3D world</string>
+    <string name="world_entering" formatted="false">Entering the 3D world</string>
+    <string name="world_leave" formatted="false">Leave the world</string>
+    <string name="world_people">%1$s people here</string>
+    <string name="world_play">Play %1$s</string>
+    <string name="world_watch" formatted="false">Watch</string>
+    <string name="world_watch_stop" formatted="false">Stop watching</string>
+    <string name="world_watching" formatted="false">You are watching</string>
+    <string name="world_watchers">%1$s watching</string>
+    <string name="world_follows">The picture follows %1$s</string>
+    <string name="world_follow_next" formatted="false">Follow the next player</string>
+    <string name="world_up" formatted="false">Forward</string>
+    <string name="world_down" formatted="false">Back</string>
+    <string name="world_left" formatted="false">Left</string>
+    <string name="world_right" formatted="false">Right</string>
+    <string name="world_closed" formatted="false">The 3D world is not open on this server</string>
+    <string name="world_too_far" formatted="false">Could not reach the game\'s door. Try again.</string>
+    <string name="world_err_full" formatted="false">The world is full (16 people at most)</string>
+    <string name="world_err_removed" formatted="false">A moderator removed you from the world. You can try again later.</string>
+    <string name="world_err_forbidden" formatted="false">You are not allowed into this channel\'s world</string>
+    <string name="world_err_replaced" formatted="false">The world was opened on another of your devices</string>
+    <string name="world_err_lost" formatted="false">The connection to the world was lost</string>
+    <string name="world_err_failed" formatted="false">That did not work</string>
+    <string name="world_err_game_full" formatted="false">The game has already started or is full</string>
+    <string name="world_err_game" formatted="false">The game cannot be opened right now</string>
+    <string name="world_nobody_plays" formatted="false">Nobody is playing here right now</string>
+    <string name="world_watch_ended" formatted="false">The game you watched is closed: everybody left</string>
+    <string name="game_start" formatted="false">Start the game</string>
+    <string name="game_again" formatted="false">Play again</string>
+    <string name="game_leave" formatted="false">Leave the game</string>
+    <string name="game_join" formatted="false">Join and play</string>
+    <string name="game_main" formatted="false">Play or jump</string>
+    <string name="game_action" formatted="false">Use</string>
+    <string name="game_shoot" formatted="false">Shoot</string>
+    <string name="game_drop" formatted="false">Drop the block</string>
+    <string name="game_place" formatted="false">Place the ball</string>
+    <string name="game_code">Code: %1$s</string>
+    <string name="game_seats">%1$s of %2$s players, at least %3$s needed</string>
+    <string name="game_host">%1$s starts the game</string>
+    <string name="game_winner">Winner: %1$s</string>
+    <string name="game_over" formatted="false">Game over</string>
+    <string name="games_title" formatted="false">Games</string>
+    <string name="games_players">%1$s–%2$s players</string>
+    <string name="games_players_exactly">%1$s players</string>
+</resources>

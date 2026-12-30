@@ -21,6 +21,7 @@ jest.mock('../db/repositories', () => {
   const buildDmId = (a: string, b: string) => [a, b].sort().join('_');
 
   return {
+    E2ee: { findState: async () => null },
     Dms: {
       findConversation: (id: string) => currentDb().dmConversations.findOne({ _id: id }),
       async findConversationsByUser(userId: string) {

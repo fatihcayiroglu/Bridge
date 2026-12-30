@@ -7,13 +7,16 @@ license.workspace = true
 publish.workspace = true
 
 # No runtime dependencies by default: the core must compile for native, wasm32 and the
-# server unchanged. `wire` reads the views a game server sends. serde_json is only used
+# server unchanged. `rapier` adds the one physics engine, for Tower Chaos. `wire` reads the views a game server sends. serde_json is only used
 # to read TypeScript golden vectors.
 [features]
 wire = ["dep:serde"]
+# Tower Chaos with rigid bodies (ADR-0019). Bit-identical on every processor and in WebAssembly.
+rapier = ["dep:rapier2d-f64"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"], optional = true }
+rapier2d-f64 = { version = "0.36", default-features = false, features = ["dim2", "f64", "std", "enhanced-determinism"], optional = true }
 
 [dev-dependencies]
 # The tests read the wire format too.
@@ -22,3 +25,7 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [lints]
 workspace = true
+
+[[test]]
+name = "tower_physics"
+required-features = ["rapier", "wire"]

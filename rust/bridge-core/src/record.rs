@@ -21,6 +21,9 @@ pub enum Namespace {
     Oplog,
     #[serde(rename = "search-meta")]
     SearchMeta,
+    /// A page of a channel somebody is still writing (web: `local-first/page-drafts.ts`).
+    #[serde(rename = "page-draft")]
+    PageDraft,
     #[serde(rename = "session")]
     Session,
     #[serde(rename = "navigation")]
@@ -33,12 +36,13 @@ pub enum Namespace {
 }
 
 impl Namespace {
-    pub const ALL: [Namespace; 8] = [
+    pub const ALL: [Namespace; 9] = [
         Namespace::Draft,
         Namespace::Outbox,
         Namespace::History,
         Namespace::Oplog,
         Namespace::SearchMeta,
+        Namespace::PageDraft,
         Namespace::Session,
         Namespace::Navigation,
         Namespace::Upload,
@@ -51,6 +55,7 @@ impl Namespace {
             Namespace::History => "history",
             Namespace::Oplog => "oplog",
             Namespace::SearchMeta => "search-meta",
+            Namespace::PageDraft => "page-draft",
             Namespace::Session => "session",
             Namespace::Navigation => "navigation",
             Namespace::Upload => "upload",

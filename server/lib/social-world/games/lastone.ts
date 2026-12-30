@@ -3,13 +3,15 @@
  * Last One Standing — a floating grid of tiles that crack and drop shortly
  * after anyone steps on them. Players run, jump short gaps and shove rivals.
  * Anyone standing on a missing tile falls and is eliminated; the last player
- * on the board wins. All tile and fall state is computed on the server.
+ * on the board wins, or the last ones if they fall together. All tile and fall state is computed on the server.
  */
 import { at, type Vec2, collideCircles, dist, norm, parseStick, round4, steer, sub, type StickInput, Rng } from './kit';
 import type { GameModule, GameResult } from './match';
 import { type Prim, type Scene, avatar, box, colorFor } from './scene';
+import { atan2, cos, sin } from './trig';
 
-export const GRID = Object.freeze({ n: 10, size: 2 });
+/** Tiles along one side: at least `min`, and room for `each` tiles per player up to `max`. */
+export const GRID = Object.freeze({ min: 10, max: 20, each: 25, size: 2 });
 const R = 0.45;
 const RUN = 6;
 const CRACK_DELAY = 0.25;
@@ -20,28 +22,39 @@ const SHOVE_RANGE = 1.5;
 const SHOVE_SPEED = 9;
 const SHOVE_COOLDOWN = 1;
 const TIME_LIMIT = 180;
+/** Out of sight below the board. Falling on for a whole round led to heights no client draws. */
+const GONE_BELOW = -40;
 
 /** 0 = solid, >0 = seconds since stepped on (cracking), -1 = gone. */
 type Tile = number;
 interface LPlayer { id: string; pos: Vec2; vel: Vec2; input: StickInput; facing: number; air: number; jumpCd: number; shoveCd: number; y: number; vy: number; outAt: number | null; jumpHeld: boolean; actionHeld: boolean }
 export interface LastOneState { tiles: Tile[]; players: LPlayer[]; time: number; done: boolean; event: string }
 
-export function tileAt(p: Vec2): number {
-  const half = (GRID.n * GRID.size) / 2;
+/** Sixteen runners used up the hundred tiles of a small match in under three seconds. */
+export function sideFor(players: number): number {
+  return Math.min(GRID.max, Math.max(GRID.min, Math.ceil(Math.sqrt(players * GRID.each))));
+}
+
+/** The floor is square, so its tiles say how long a side is. */
+function sideOf(tiles: readonly Tile[]): number { return Math.round(Math.sqrt(tiles.length)); }
+
+export function tileAt(p: Vec2, side: number): number {
+  const half = (side * GRID.size) / 2;
   const i = Math.floor((p.x + half) / GRID.size), j = Math.floor((p.z + half) / GRID.size);
-  return i < 0 || j < 0 || i >= GRID.n || j >= GRID.n ? -1 : j * GRID.n + i;
+  return i < 0 || j < 0 || i >= side || j >= side ? -1 : j * side + i;
 }
 
 export function stepLastOne(s: LastOneState, dt: number): void {
   s.time += dt;
+  const side = sideOf(s.tiles);
   for (let i = 0; i < s.tiles.length; i++) {
     if (at(s.tiles, i) > 0) { s.tiles[i] = at(s.tiles, i) + dt; if (at(s.tiles, i) >= CRACK_DELAY + FALL_DELAY) s.tiles[i] = -1; }
   }
   for (const p of s.players) {
-    if (p.outAt !== null) { p.vy -= 20 * dt; p.y += p.vy * dt; continue; }
+    if (p.outAt !== null) { p.vy -= 20 * dt; p.y = Math.max(GONE_BELOW, p.y + p.vy * dt); continue; }
     p.jumpCd = Math.max(0, p.jumpCd - dt); p.shoveCd = Math.max(0, p.shoveCd - dt);
     steer(p.vel, { x: p.input.x, z: p.input.z }, RUN, p.air > 0 ? 10 : 35, dt);
-    if (Math.hypot(p.input.x, p.input.z) > 0.1) p.facing = Math.atan2(p.input.z, p.input.x);
+    if (Math.hypot(p.input.x, p.input.z) > 0.1) p.facing = atan2(p.input.z, p.input.x);
     if (p.input.jump && !p.jumpHeld && p.air <= 0 && p.jumpCd === 0) { p.air = JUMP_TIME; p.jumpCd = JUMP_COOLDOWN; }
     p.jumpHeld = p.input.jump;
     const shove = p.input.action && !p.actionHeld && p.shoveCd === 0;
@@ -56,9 +69,9 @@ export function stepLastOne(s: LastOneState, dt: number): void {
       }
     }
     p.pos.x += p.vel.x * dt; p.pos.z += p.vel.z * dt;
-    if (p.air > 0) { p.air -= dt; p.y = Math.sin(Math.max(0, p.air) / JUMP_TIME * Math.PI) * 1.2; continue; }
+    if (p.air > 0) { p.air -= dt; p.y = sin(Math.max(0, p.air) / JUMP_TIME * Math.PI) * 1.2; continue; }
     p.y = 0;
-    const t = tileAt(p.pos);
+    const t = tileAt(p.pos, side);
     if (t < 0 || at(s.tiles, t) < 0) { p.outAt = round4(s.time); p.vy = 0; s.event = `${p.id} fell!`; continue; }
     if (s.tiles[t] === 0) s.tiles[t] = 1e-6;
   }
@@ -74,13 +87,14 @@ export const lastOneGame: GameModule<LastOneState, StickInput> = {
   id: 'last-one-standing', title: 'Last One Standing', minPlayers: 2, maxPlayers: 16, realtime: true, maxInputsPerSecond: 30,
   create(players, rng: Rng) {
     const ring = rng.shuffle([...players]);
-    const radius = GRID.n * GRID.size * 0.32;
+    const side = sideFor(ring.length);
+    const radius = side * GRID.size * 0.32;
     const ps: LPlayer[] = ring.map((id, i) => {
       const a = (i / ring.length) * Math.PI * 2;
-      return { id, pos: { x: Math.cos(a) * radius, z: Math.sin(a) * radius }, vel: { x: 0, z: 0 }, input: { kind: 'stick', x: 0, z: 0, jump: false, action: false },
+      return { id, pos: { x: cos(a) * radius, z: sin(a) * radius }, vel: { x: 0, z: 0 }, input: { kind: 'stick', x: 0, z: 0, jump: false, action: false },
         facing: a + Math.PI, air: 0, jumpCd: 0, shoveCd: 0, y: 0, vy: 0, outAt: null, jumpHeld: false, actionHeld: false };
     });
-    return { tiles: new Array(GRID.n * GRID.n).fill(0), players: ps, time: 0, done: false, event: 'keep moving!' };
+    return { tiles: new Array(side * side).fill(0), players: ps, time: 0, done: false, event: 'keep moving!' };
   },
   parseInput: parseStick,
   apply(s, player, input) { const p = s.players.find(x => x.id === player); if (!p) throw new Error('not_in_round'); p.input = input; },
@@ -93,7 +107,10 @@ export const lastOneGame: GameModule<LastOneState, StickInput> = {
   result(s): GameResult {
     const scores = Object.fromEntries(s.players.map(p => [p.id, Math.round(p.outAt ?? s.time)]));
     if (!s.done) return { finished: false, winners: [], scores };
-    return { finished: true, winners: s.players.filter(p => p.outAt === null).map(p => p.id), scores, reason: 'survival' };
+    // Whoever stands has not fallen at all. If the last ones went down in the same step, they share it.
+    const fell = (p: LPlayer) => p.outAt ?? Infinity;
+    const last = Math.max(...s.players.map(fell));
+    return { finished: true, winners: s.players.filter(p => fell(p) === last).map(p => p.id), scores, reason: 'survival' };
   },
   view(s, viewer) {
     return { viewer, time: round4(s.time), limit: TIME_LIMIT, event: s.event, tiles: s.tiles.map(t => (t < 0 ? -1 : t > 0 ? 1 : 0)),
@@ -105,10 +122,11 @@ export interface LastOneView { viewer: string; time: number; limit: number; even
 
 export function lastOneScene(v: LastOneView): Scene {
   const prims: Prim[] = [box(0, -14, 0, 80, 0.5, 80, [0.15, 0.2, 0.4])];
-  const half = (GRID.n * GRID.size) / 2;
+  const side = sideOf(v.tiles);
+  const half = (side * GRID.size) / 2;
   v.tiles.forEach((t, k) => {
     if (t < 0) return;
-    const i = k % GRID.n, j = Math.floor(k / GRID.n);
+    const i = k % side, j = Math.floor(k / side);
     prims.push(box(-half + (i + 0.5) * GRID.size, -0.25, -half + (j + 0.5) * GRID.size, GRID.size - 0.08, 0.5, GRID.size - 0.08, t > 0 ? [0.85, 0.45, 0.2] : [0.85, 0.85, 0.9]));
   });
   const ids = v.players.map(p => p.id).sort();

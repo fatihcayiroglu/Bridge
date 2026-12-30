@@ -19,7 +19,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import {
-  navigateToHit, resolveDmPartner, FAILURE_MESSAGE, type RegistryLike,
+  navigateToHit, resolveDmPartner, failureMessage, type RegistryLike,
 } from '../js/core/search/search-navigation.ts';
 import type { SearchHit } from '../js/core/search/unified-search-client.ts';
 
@@ -398,7 +398,7 @@ describe('grup DM', () => {
 describe('hata mesajlari', () => {
   it('her basarisizlik turunun kullaniciya gosterilecek metni vardir', () => {
     for (const reason of ['unavailable', 'not-found', 'failed'] as const)
-      expect(FAILURE_MESSAGE[reason].length).toBeGreaterThan(0);
+      expect(failureMessage(reason).length).toBeGreaterThan(0);
   });
 
   it('bilinmeyen kaynak kanonik sahibi olmadigi icin acikca reddedilir', async () => {

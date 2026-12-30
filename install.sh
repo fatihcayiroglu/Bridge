@@ -341,5 +341,7 @@ echo "    docker compose -f $INSTALL_DIR/docker-compose.yml restart      # Yenid
 echo "    docker compose -f $INSTALL_DIR/docker-compose.yml down         # Durdur"
 echo ""
 echo "  Güncelleme:"
-echo "    cd $INSTALL_DIR && docker compose pull && docker compose up -d --build"
+echo "    bash $INSTALL_DIR/scripts/selfhost/bridgectl.sh upgrade      # Yedekler, günceller, hazır olmazsa geri alır"
+echo "    bash $INSTALL_DIR/scripts/selfhost/bridgectl.sh repair       # Ayarları denetler, konteynerleri yeniden kurar"
+echo "    bash $INSTALL_DIR/scripts/selfhost/bridgectl.sh uninstall    # Programı kaldırır, veriler kalır"
 echo ""

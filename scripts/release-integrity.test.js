@@ -520,8 +520,62 @@ test('i18n compaction: every compacted locale module rebuilds exactly its source
   const extra = new Function('I18N_KEYS', c.compactLocaleModule({ a: 'A', only_here: 'X' }, ['a', 'b']).replace(/^import[^\n]*\n/, '').replace('export default translations;', 'return translations;'))(['a', 'b']);
   assert.deepEqual(extra, { a: 'A', only_here: 'X' });
   const src = fs.readFileSync(path.join(__dirname, 'build.js'), 'utf8');
-  assert.match(src, /plugins: \[\s+mediasoupUnusedPlugin,\s+i18nCompact,/);
+  assert.match(src, /plugins: \[\s+mediasoupUnusedPlugin,\s+i18nCompact\.plugin,/);
   assert.match(fs.readFileSync(path.join(__dirname, 'i18n-compact.js'), 'utf8'), /LOCALE_FILE = \/\[\\\\\/\]client\[\\\\\/\]js\[\\\\\/\]core\[\\\\\/\]i18n\[\\\\\/\]\(tr\|en\|es\|ru\|ja\|ko\|zh\|pt\|de\|fr\)\\\.ts\$\//);
+});
+
+test('short names of translation keys: only for a key that is always written out as the argument of t()', () => {
+  const { shortKeys, shorten, sourcesOf } = require('./i18n-short-keys.js');
+  const keys = ['plain_key', 'day_one', 'role_title', 'kept_in_list', 'on_a_page', 'in_runes', 'never_used', 'quoted_too', 'ab'];
+  const sources = [
+    { name: 'a.ts', text: "t('plain_key', 'x'); t( \"plain_key\" ); t('day_one'); t(`day_${n}`); t('role_title'); t(`${kind}_title`); t('ab');" },
+    { name: 'b.svelte', text: "const all = ['kept_in_list']; t('kept_in_list'); x.t('quoted_too'); t('quoted_too')" },
+    { name: 'c.html', text: '<p data-i18n="on_a_page">' }, { name: 'd.ts', text: "t('on_a_page')" },
+    { name: 'e.svelte.ts', text: "t('in_runes')" },
+  ];
+  const short = shortKeys(keys, sources);
+  assert.deepEqual([...short.keys()], ['plain_key']);
+  assert.equal(shorten("t('plain_key', 'plain_key') + x.t('plain_key') + t('day_one')", short), `t('${short.get('plain_key')}', 'plain_key') + x.t('plain_key') + t('day_one')`);
+  // The real client: no two keys have the same name, and none has the name of another key.
+  const c = require('./i18n-compact.js');
+  const real = c.canonicalKeys(path.join(__dirname, '..', 'client', 'js', 'core', 'i18n'));
+  const all = shortKeys(real, sourcesOf(path.join(__dirname, '..', 'client')).map((file) => ({ name: file, text: fs.readFileSync(file, 'utf8') })));
+  assert.ok(all.size > 2000, `only ${all.size}`);
+  assert.equal(new Set(real.map((key) => all.get(key) ?? key)).size, real.length);
+});
+
+test('Turkish texts that every call writes out are not shipped twice, and nothing a Turkish reader sees changes', () => {
+  const { givenByCalls } = require('./i18n-short-keys.js');
+  const text = [
+    "t('k1', 'Bir'); t('k1','Bir', {x:1});",
+    "t('k2', 'İki'); t('k2');",
+    't(\'k3\', "Üç \\"tırnak\\"");',
+    "t('k4', 'Dört\\'ü');",
+    "t('k5', 'Beş', x);",
+    "t('k6', `Altı`);",
+    "t('k7', 'Ye' + 'di');",
+    "t('k8', 'Sekiz\\u0131');",
+    "t('k9', 'Başka');",
+    "t('k10', 'On'); const list = ['k10'];",
+  ].join('\n');
+  const table = { k1: 'Bir', k2: 'İki', k3: 'Üç "tırnak"', k4: "Dört'ü", k5: 'Beş', k6: 'Altı', k7: 'Yedi', k8: 'Sekizı', k9: 'Dokuz', k10: 'On' };
+  // Kept: a call without text (k2), a template or joined text (k6, k7), an escape not read (k8), another text (k9),
+  // a key also named elsewhere (k10).
+  assert.deepEqual([...givenByCalls(Object.keys(table), [{ name: 'a.ts', text }], table)].sort(), ['k1', 'k3', 'k4', 'k5']);
+  // The real client: what is left out is exactly what t() would give from the call, so the result is the same text.
+  const c = require('./i18n-compact.js');
+  const dir = path.join(__dirname, '..', 'client', 'js', 'core', 'i18n');
+  const keys = c.canonicalKeys(dir);
+  const tr = c.readTable(path.join(dir, 'tr.ts'));
+  const { sourcesOf } = require('./i18n-short-keys.js');
+  const sources = sourcesOf(path.join(__dirname, '..', 'client')).map((file) => ({ name: file, text: fs.readFileSync(file, 'utf8') }));
+  const omit = givenByCalls(keys, sources, tr);
+  assert.ok(omit.size > 500, `only ${omit.size}`);
+  const body = c.compactLocaleModule(tr, keys, omit).replace(/^import[^\n]*\n/, '').replace('export default translations;', 'return translations;');
+  const shipped = new Function('I18N_KEYS', body)(keys);
+  for (const key of Object.keys(tr)) assert.equal(shipped[key] ?? (omit.has(key) ? tr[key] : undefined), tr[key], key);
+  // Only Turkish is left out; the other languages keep their whole tables.
+  assert.match(fs.readFileSync(path.join(__dirname, 'i18n-compact.js'), 'utf8'), /\/\[\\\\\/\]tr\\\.ts\$\/\.test\(file\) \? givenByCalls/);
 });
 
 test('i18n compaction negative controls: a non-string value or code outside the table is refused', () => {
@@ -661,6 +715,7 @@ test('tenant-isolation inventory: every room a socket can join is evicted on mem
   assert.ok(rows.some((r) => r.file === 'socket/handlers/activities/draw-together.ts' && r.prefix === 'draw'));
   assert.ok(rows.some((r) => r.file === 'socket/handlers/canvas.ts' && r.prefix === 'canvas'));
   assert.ok(rows.some((r) => r.file === 'routes/groupDm.ts' && r.prefix === 'gdm'));
+  assert.ok(rows.some((r) => r.file === 'socket/index.ts' && r.prefix === 'session'), 'a helper from another file');
 });
 
 test('room-join inventory negative controls: a new community room, an unresolvable join and a dropped eviction prefix are reported', async () => {
@@ -669,16 +724,19 @@ test('room-join inventory negative controls: a new community room, an unresolvab
   const file = path.join(dir, 'newroom.ts');
   fs.writeFileSync(file, [
     "socket.join(`secret-feed:${channelId}`);",
+    "import { hidden as far } from './far';",
     'socket.join(someRoomVariable);',
+    'socket.join(far(channelId));',
     "path.join(UPLOAD_DIR, 'x'); ['a'].join(',');",
     "socket.join(`wt:${channelId}`);",
   ].join('\n'));
+  fs.writeFileSync(path.join(dir, 'far.ts'), 'export const hidden = (id: string): string => `far-feed:${id}`;');
   try {
     const full = evictedRoomPrefixes();
     assert.deepEqual(roomJoinInventory([file], full).map((r) => [r.prefix, r.status]),
-      [['secret-feed', 'OPEN'], [null, 'UNRESOLVED'], ['wt', 'evicted']]);
+      [['secret-feed', 'OPEN'], [null, 'UNRESOLVED'], ['far-feed', 'OPEN'], ['wt', 'evicted']]);
     const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'lib', 'liveMembership.ts'), 'utf8').replace(", 'wt'", '');
-    assert.equal(roomJoinInventory([file], evictedRoomPrefixes(src))[2].status, 'OPEN');
+    assert.equal(roomJoinInventory([file], evictedRoomPrefixes(src))[3].status, 'OPEN');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -1079,4 +1137,23 @@ test('CI PostgreSQL healthchecks use the declared database principal', () => {
     }
     assert.ok(verified > 0, file + ': PostgreSQL readiness is not checked');
   }
+});
+
+test('component CSS copies: a repeated top-level item is kept only where it comes last, and nothing else changes', () => {
+  const { topLevelItems, dedupe } = require('./css-dedupe.js');
+  assert.deepEqual(topLevelItems('a{b:c}@media(x){d{e:"}"}}@charset "u";f{g:h}'), ['a{b:c}', '@media(x){d{e:"}"}}', '@charset "u";', 'f{g:h}']);
+  const app = '@charset "utf-8";.x._a1{color:red}@media(max-width:5px){.x._a1{color:blue}}.y._b2{margin:0}';
+  const chunk = '@charset "utf-8";.x._a1{color:red}.z._c3{padding:0}@media(max-width:5px){.x._a1{color:blue}}';
+  const { sheets, removedBytes } = dedupe([app, chunk]);
+  assert.equal(sheets[0], '@charset "utf-8";.y._b2{margin:0}');
+  assert.equal(sheets[1], chunk);
+  assert.equal(removedBytes, Buffer.byteLength('.x._a1{color:red}@media(max-width:5px){.x._a1{color:blue}}'));
+  // Every distinct item survives exactly once, in the order of its last copy.
+  const all = (list) => list.flatMap(topLevelItems).filter((i) => !/^@charset/.test(i));
+  assert.deepEqual([...new Set(all([app, chunk]))].sort(), all(sheets).sort());
+  // A similar but different rule is not a copy.
+  assert.deepEqual(dedupe(['.x{a:b}', '.x{a:c}']).sheets, ['.x{a:b}', '.x{a:c}']);
+  assert.throws(() => topLevelItems('a{b:c'), /unbalanced/);
+  assert.throws(() => topLevelItems('a{b:"c}'), /unbalanced/);
+  assert.match(fs.readFileSync(path.join(__dirname, 'build.js'), 'utf8'), /cssDedupe\.dedupe\(cssOut\.map/);
 });

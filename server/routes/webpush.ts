@@ -101,7 +101,7 @@ router.post('/subscribe', authMiddleware, limits.write(), async (req, res) => {
     if (existingOwned) {
       await Notifications.updatePushSubscription(
         { userId: _u.id, endpoint },
-        { $set: { keys, updatedAt: Date.now() } }
+        { $set: { keys, sessionId: _u.sid ?? null, updatedAt: Date.now() } }
       );
     } else {
       const existingEndpoint = await Notifications.findPushSubscriptionByEndpoint(endpoint);
@@ -113,12 +113,12 @@ router.post('/subscribe', authMiddleware, limits.write(), async (req, res) => {
         }
         await Notifications.updatePushSubscription(
           { endpoint },
-          { $set: { userId: _u.id, keys, updatedAt: Date.now() } }
+          { $set: { userId: _u.id, keys, sessionId: _u.sid ?? null, updatedAt: Date.now() } }
         );
       } else {
         await Notifications.insertPushSubscription({
           _id: uuidv4(), userId: _u.id,
-          endpoint, keys, createdAt: Date.now(),
+          endpoint, keys, sessionId: _u.sid ?? null, createdAt: Date.now(),
         });
       }
     }

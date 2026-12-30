@@ -143,12 +143,13 @@ export function onVoiceMessageDeleted(messageId: string, storage: Storage = loca
   if (account) void new LocalStorageTranscriptStore(storage).remove(account, messageId);
 }
 
-/** Sign-out: stop any job and delete every transcript on this device. The model stays until opt-out. */
-export function onTranscriptionSignOut(storage: Storage = localStorage): void {
+/** Sign-out: stop any job and delete the transcripts of the account, or all when it is not known. The model stays until opt-out. */
+export function onTranscriptionSignOut(storage: Storage = localStorage, account?: string | null): void {
   runtime?.service.cancel();
-  new LocalStorageTranscriptStore(storage).removeAll();
+  const store = new LocalStorageTranscriptStore(storage);
+  if (account) void store.removeAccount(account); else store.removeAll();
 }
 
 if (typeof document !== 'undefined') {
-  document.addEventListener('bridge:auth-logout', () => onTranscriptionSignOut());
+  document.addEventListener('bridge:auth-logout', (event) => onTranscriptionSignOut(localStorage, (event as CustomEvent<{ account?: string | null } | null>).detail?.account));
 }

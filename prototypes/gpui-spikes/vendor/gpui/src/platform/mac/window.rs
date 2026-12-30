@@ -1478,8 +1478,18 @@ impl PlatformWindow for MacWindow {
         self.0.lock().renderer.sprite_atlas().clone()
     }
 
+    // Bridge fork: Metal says both.
     fn gpu_specs(&self) -> Option<crate::GpuSpecs> {
-        None
+        Some(crate::GpuSpecs {
+            is_software_emulated: false,
+            device_name: self.0.lock().renderer.device_name(),
+            driver_name: "Metal".into(),
+            driver_info: String::new(),
+        })
+    }
+
+    fn graphics_memory(&self) -> Option<u64> {
+        Some(self.0.lock().renderer.graphics_memory())
     }
 
     fn update_ime_position(&self, _bounds: Bounds<Pixels>) {

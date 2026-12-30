@@ -94,6 +94,8 @@ const ALL_COLLECTIONS: readonly string[] = [
   // Sticker paketleri (migrations_pg/021). camelCase takma adlar db/loader
   // anahtarlarıyla, snake_case adlar TABLE_MAP hedefleriyle eşleşir.
   'sticker_packs', 'sticker_pack_items', 'stickerPacks', 'stickerPackItems',
+  // Encrypted conversations (migration 109)
+  'e2ee_conversations', 'e2ee_log',
 ] as const;
 
 // ── Sorgu motoru ──────────────────────────────────────────────────────────────
@@ -403,6 +405,7 @@ export interface MockDb {
   channels:           MockCollection;
   messages:           MockCollection;
   refreshTokens:      MockCollection;
+  accountActivity:    MockCollection;
   invites:            MockCollection;
   roles:              MockCollection;
   dmConversations:    MockCollection;
@@ -426,6 +429,7 @@ export interface MockDb {
   threadMessages:     MockCollection;
   bots:               MockCollection;
   serverBots:         MockCollection;
+  botCommandRules:    MockCollection;
   botRatings:         MockCollection;
   webhooks:           MockCollection;
   channelOverrides:   MockCollection;
@@ -531,6 +535,7 @@ function buildMockDb(store: Store, withPgPool: boolean): MockDb {
     channels:          makeCol(store, 'channels'),
     messages:          makeCol(store, 'messages'),
     refreshTokens:     makeCol(store, 'refresh_tokens'),
+    accountActivity:   makeCol(store, 'account_activity'),
     invites:           makeCol(store, 'invites'),
     roles:             makeCol(store, 'roles'),
     dmConversations:   makeCol(store, 'dm_conversations'),
@@ -553,6 +558,7 @@ function buildMockDb(store: Store, withPgPool: boolean): MockDb {
     threadMessages:    makeCol(store, 'thread_messages'),
     bots:              makeCol(store, 'bots'),
     serverBots:        makeCol(store, 'server_bots'),
+    botCommandRules:   makeCol(store, 'bot_command_rules'),
     botRatings:        makeCol(store, 'bot_ratings'),
     webhooks:          makeCol(store, 'webhooks'),
     channelOverrides:  makeCol(store, 'channel_overrides'),
@@ -598,6 +604,8 @@ function buildMockDb(store: Store, withPgPool: boolean): MockDb {
     webauthnCredentials:    makeCol(store, 'webauthn_credentials'),
     stickerPacks:           makeCol(store, 'sticker_packs'),
     stickerPackItems:       makeCol(store, 'sticker_pack_items'),
+    e2eeConversations:      makeCol(store, 'e2ee_conversations'),
+    e2eeLog:                makeCol(store, 'e2ee_log'),
     _ftsSearch: async (): Promise<Array<Record<string, unknown>>> => [],
     _sqlite: {
       transaction: (fn: () => void) => () => fn(),
