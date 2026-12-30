@@ -168,6 +168,28 @@ describe('ChannelPagesPanel: asking the pages', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/could not be asked/);
   });
 
+  it('a broken line is said, and an answer that cannot be read is said the same way and shows nothing', async () => {
+    const real = BridgeRegistry.get<(url: string, init?: RequestInit) => Promise<Response>>('apiFetch')!;
+    let mode: 'down' | 'garbled' = 'down';
+    BridgeRegistry.unregister('apiFetch');
+    BridgeRegistry.register('apiFetch', (async (url: string, init?: RequestInit) => {
+      if (!url.endsWith('/workspace/ask')) return real(url, init);
+      if (mode === 'down') throw new TypeError('offline');
+      return { ok: true, status: 200, json: async () => { throw new SyntaxError('not json'); } } as unknown as Response;
+    }) as never);
+    await open();
+    await fireEvent.click(await screen.findByRole('button', { name: 'Ask the pages' }));
+    await fireEvent.input(await screen.findByLabelText('Your question'), { target: { value: 'the rules' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(askRefusal(0));
+    mode = 'garbled';
+    await fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    await tick();
+    expect((await screen.findByRole('alert')).textContent).toBe(askRefusal(0));
+    expect(screen.queryByRole('button', { name: /send/i })).toBeNull();
+    expect(screen.queryByText('Sources')).toBeNull();
+  });
+
   it('is not offered outside a community', async () => {
     server = undefined;
     await open();

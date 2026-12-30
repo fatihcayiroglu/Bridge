@@ -33,7 +33,9 @@
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: text, ...(consent ? { consent } : {}) }) });
       const body = (await r.json().catch(() => ({}))) as Record<string, unknown>;
       if (mine !== asked) return;
-      if (r.ok) {
+      // An answer that cannot be read is no answer; it is said like a broken line.
+      if (r.ok && !Array.isArray(body.sources)) { reply = null; preview = null; problem = askRefusal(0); }
+      else if (r.ok) {
         reply = body as unknown as AskReply;
         const next = aiForMe() ? previewIn(body) : null;
         // A yes that came back with a new preview means the pages changed in between: nothing was sent.

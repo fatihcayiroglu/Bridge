@@ -191,6 +191,60 @@ describe('the sign-in screen', () => {
   });
 });
 
+describe('the helpers', () => {
+  it('name, initials and colour: the display name first, two initials at most, and only a plain colour', async () => {
+    const { accounts } = await load();
+    expect(accounts.nameOf({ username: 'ada', displayName: null })).toBe('ada');
+    expect(accounts.nameOf({ username: 'ada', displayName: 'Ada L' })).toBe('Ada L');
+    expect(accounts.initialsOf('ada lovelace byron')).toBe('AL');
+    expect(accounts.initialsOf('   ')).toBe('B');
+    expect(accounts.initialsOf('ışık')).toBe('I');
+    expect(accounts.paintOf({ ...person('a'), avatarColor: null })).toBeNull();
+    expect(accounts.paintOf({ ...person('a'), avatarColor: '#12345' })).toBeNull();
+    expect(accounts.paintOf(person('a'))).toMatchObject({ background: '#112233' });
+  });
+
+  it('a list the server cannot give is none, and the count of places falls back to the accounts there are', async () => {
+    const { accounts } = await load();
+    answers['/api/refresh/accounts'] = [503, {}];
+    expect(await accounts.listAccounts()).toBeNull();
+    answers['/api/refresh/accounts'] = [200, { accounts: 'many' }];
+    expect(await accounts.listAccounts()).toBeNull();
+    answers['/api/refresh/accounts'] = [200, { accounts: [person('a', true)], most: 'x' }];
+    expect(await accounts.listAccounts()).toEqual({ accounts: [person('a', true)], most: 1 });
+    expect(localStorage.getItem('bridge_accounts')).toBeNull();
+  });
+
+  it('forgetting a waiting account: a refusal is said, a yes forgets its paused notifications', async () => {
+    const { accounts } = await load();
+    localStorage.setItem('bridge_web_push_again:b', 'yes');
+    answers['/api/refresh/forget'] = [500, {}];
+    expect(await accounts.forgetAccount(person('b'))).toBeTruthy();
+    expect(localStorage.getItem('bridge_web_push_again:b')).toBe('yes');
+    answers['/api/refresh/forget'] = [200, { ok: true }];
+    expect(await accounts.forgetAccount(person('b'))).toBeNull();
+    expect(sent.at(-1)).toEqual({ path: '/api/refresh/forget', body: { account: 'b' } });
+    expect(localStorage.getItem('bridge_web_push_again:b')).toBeNull();
+  });
+
+  it('with no place on the sign-in screen nothing is drawn, and a sign-in clears what was offered', async () => {
+    const { accounts } = await load();
+    answers['/api/refresh/accounts'] = [200, { accounts: [person('b'), { ...person('c'), displayName: null }], most: 5 }];
+    await accounts.offerWaiting(() => false);
+    expect(paths()).toEqual([]);
+    await accounts.offerWaiting(() => true);
+    const names = [...document.querySelectorAll('#auth-accounts .auth-account-name')].map((one) => one.textContent);
+    // A display name shows the user name beside it; one without shows the user name once.
+    expect(names).toEqual([expect.stringContaining('B Person'), expect.not.stringContaining('cc')]);
+    expect(document.querySelectorAll('#auth-accounts small')).toHaveLength(1);
+    document.dispatchEvent(new CustomEvent('bridge:auth-success'));
+    expect(document.getElementById('auth-accounts')!.hidden).toBe(true);
+    document.getElementById('auth-accounts')!.remove();
+    await accounts.offerWaiting(() => true);
+    expect(document.getElementById('auth-accounts')).toBeNull();
+  });
+});
+
 it('what a browser remembers is kept for each account; what is there already goes to the first', async () => {
   vi.resetModules();
   const { BridgeRegistry } = await import('../js/core/bridge-registry.ts');

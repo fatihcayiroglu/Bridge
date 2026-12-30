@@ -467,13 +467,18 @@ describe('MemberListPanel — canonical production owner', () => {
       { id: 'eli', displayName: 'Eli', status: 'online', listGroup: { id: 'x', name: '   ', color: 'url(javascript:alert(1))' } },
       { id: 'fay', displayName: 'Fay', status: 'online', listGroup: { id: 'evil', name: 'Evil', color: 'red; background:url(x)', position: 99 } },
       { id: 'gus', displayName: 'Gus', status: 'offline', listGroup: { id: 'staff', name: 'Staff', color: '#ff0000', position: 30 } },
+      { id: 'hal', displayName: 'Hal', status: 'online', listGroup: { id: 5, name: 'Number' } },
+      { id: 'ivy', displayName: 'Ivy', status: 'online', listGroup: { id: 'b', name: 'Beta', color: 7, position: 'high' } },
+      { id: 'jon', displayName: 'Jon', status: 'online', listGroup: { id: 'a', name: 'Alpha' } },
     ]));
     const view = render(MemberListPanel);
     document.dispatchEvent(new CustomEvent('bridge:load-members', { detail: { serverId: 'groups-server' } }));
     await view.findByText('Ana');
     const heads = [...view.container.querySelectorAll('.member-cat')].map((el) => el.textContent?.replace(/[▸▾]/g, '').trim());
     // Highest role first; who is off line is never set apart; a nameless group sets nobody apart.
-    expect(heads).toEqual(['Evil — 1', 'Staff — 1', 'Helpers — 2', 'Online — 2', 'Offline — 1']);
+    // A group with no place stands below the others, and two at one place go by name.
+    expect(heads).toEqual(['Evil — 1', 'Staff — 1', 'Helpers — 2', 'Alpha — 1', 'Beta — 1', 'Online — 3', 'Offline — 1']);
+    expect(view.container.querySelector('[data-group="role:b"] .member-cat-dot')).toBeNull();
     // A colour that is not a plain hex colour is never written into the page.
     const evil = view.container.querySelector('[data-group="role:evil"]')!;
     expect(evil.querySelector('.member-cat-dot')).toBeNull();

@@ -777,11 +777,15 @@ describe('güvenilir cihazlar (D10-04-12)', () => {
   type S = { id: string; client: string; startedAt: number; usedAt: number; current: boolean; trusted?: boolean; name?: string | null; trustedAt?: number | null };
   let open: S[];
   let refuseProof: boolean;
+  /** A status the next writes answer with, to see what is said when the server cannot. */
+  let failWith: number | null;
   async function openTab(sessions: S[]) {
     open = sessions;
     refuseProof = false;
+    failWith = null;
     yonlendir = (url, init) => {
       if (!url.includes('/api/me/sessions')) return yanit(200, { enabled: false });
+      if (failWith !== null && init?.method && init.method !== 'GET') return yanit(failWith, { error: 'x' });
       const trust = url.match(/\/api\/me\/sessions\/([^/?]+)\/trust$/);
       if (trust && init?.method === 'PUT') {
         if (refuseProof) return yanit(403, { error: 'STEP_UP_REQUIRED' });
@@ -847,5 +851,41 @@ describe('güvenilir cihazlar (D10-04-12)', () => {
     tikla('sec-session-unmark'); await bekle();
     expect(cagrilar.filter((c) => c.init?.method === 'DELETE').at(-1)!.url).toBe('/api/me/sessions/l%201/trust');
     expect(host.querySelectorAll('[data-testid="sec-session-trusted"]')).toHaveLength(0);
+  });
+
+  it('a mark, an unmark or an ending the server cannot make is said, and nothing changes in the list', async () => {
+    await openTab([here, { ...laptop, trusted: true, name: 'Ofis', trustedAt: 4 }, strange]);
+    // A trusted device is shown by its own name, and its name can be changed.
+    expect(el('sec-session-list')!.textContent).toMatch(/Ofis/);
+    tikla('sec-session-rename');
+    expect((el('sec-session-name') as HTMLInputElement).value).toBe('Ofis');
+    failWith = 400;
+    yaz('sec-session-name', 'Ev');
+    tikla('sec-session-name-save'); await bekle();
+    expect(el('sec-sessions-error')!.textContent).toMatch(/40/);
+    expect(el('sec-session-name-form')).not.toBeNull();
+    failWith = 500;
+    tikla('sec-session-name-save'); await bekle();
+    expect(el('sec-sessions-error')!.textContent).toMatch(/Değiştirilemedi/);
+    tikla('sec-session-name-cancel');
+    expect(el('sec-session-name-form')).toBeNull();
+    tikla('sec-session-unmark'); await bekle();
+    expect(el('sec-sessions-error')!.textContent).toMatch(/Değiştirilemedi/);
+    expect(host.querySelectorAll('[data-testid="sec-session-trusted"]')).toHaveLength(1);
+    tikla('sec-sessions-end-untrusted');
+    tikla('sec-sessions-end-untrusted-cancel');
+    expect(el('sec-sessions-end-untrusted')!.textContent).not.toMatch(/Onayla/);
+    tikla('sec-sessions-end-untrusted');
+    tikla('sec-sessions-end-untrusted'); await bekle();
+    expect(el('sec-sessions-error')!.textContent).toMatch(/kapatılamadı/);
+    expect(el('sec-session-list')!.querySelectorAll('li')).toHaveLength(3);
+    // A session that has gone meanwhile (404) is marked as nothing, and the list is read again.
+    failWith = 404;
+    const before = cagrilar.length;
+    [...host.querySelectorAll<HTMLElement>('[data-testid="sec-session-mark"]')].at(-1)!.click(); flushSync();
+    tikla('sec-session-name-save'); await bekle();
+    expect(el('sec-sessions-error')).toBeNull();
+    expect(el('sec-session-name-form')).toBeNull();
+    expect(cagrilar.slice(before).some((c) => !c.init?.method || c.init.method === 'GET')).toBe(true);
   });
 });

@@ -116,6 +116,38 @@ describe('the edges', () => {
   });
 });
 
+describe('the edges, besides', () => {
+  it('ignore other keys and other buttons, drag the other way in a right-to-left page, and measure a hidden panel by its width', () => {
+    document.body.innerHTML = '<div class="channel-sidebar"></div>';
+    const sidebar = document.querySelector<HTMLElement>('.channel-sidebar')!;
+    sidebar.getBoundingClientRect = () => ({ width: 0 }) as DOMRect;
+    const edge = attachResizer(sidebar, 'sidebar', 'end')!;
+    expect(attachResizer(sidebar, 'sidebar', 'end')).toBeNull();
+    const key = new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true });
+    edge.dispatchEvent(key);
+    expect(key.defaultPrevented).toBe(false);
+    expect(loadWidths()).toEqual({});
+    const pointer = (type: string, clientX: number, button = 0) => {
+      const e = new MouseEvent(type, { clientX, button, bubbles: true });
+      Object.defineProperty(e, 'pointerId', { value: 1 });
+      edge.dispatchEvent(e);
+    };
+    pointer('pointerdown', 500, 2);
+    expect(root().classList.contains('is-resizing-panel')).toBe(false);
+    document.documentElement.setAttribute('dir', 'rtl');
+    try {
+      pointer('pointerdown', 500);
+      pointer('pointermove', 460);
+      // Leftwards in a right-to-left page widens the channel panel, from its kept width since it shows none.
+      expect(loadWidths().sidebar).toBe(296);
+      pointer('pointercancel', 460);
+      expect(root().classList.contains('is-resizing-panel')).toBe(false);
+    } finally {
+      document.documentElement.removeAttribute('dir');
+    }
+  });
+});
+
 describe('folding a panel (D11-05-09)', () => {
   it('folds each panel by itself, keeps it on this device, and reads back only a yes', () => {
     expect(loadFolded()).toEqual({ sidebar: false, members: false });

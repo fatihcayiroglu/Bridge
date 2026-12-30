@@ -352,6 +352,22 @@ describe('the clip buffer (D10-18-15)', () => {
     expect(time.cleared).toBe(true);
   });
 
+  it('a length that is not offered is half a minute, a tick after stopping starts nothing, and a stopped buffer gives no clip', async () => {
+    const time = manualTime();
+    let tick: (() => void) | null = null;
+    const timers = { setInterval: (run: () => void, ms: number) => { tick = run; return time.timers.setInterval(run, ms); }, clearInterval: () => {} };
+    const buffer = startReplayBuffer(program, 7, { Recorder: FakeRecorder as never, now: time.now, timers })!;
+    expect(buffer.lengthMs).toBe(30_000);
+    buffer.stop();
+    buffer.stop();
+    expect(running()).toBe(0);
+    // A timer the browser had already queued runs once more: it starts nothing.
+    tick!();
+    expect(FakeRecorder.made).toHaveLength(1);
+    expect(await buffer.clip()).toBeNull();
+    expect(startReplayBuffer(program, 30, { Recorder: null as never })).toBeNull();
+  });
+
   it('a clip is the older recording, at least one length long once the buffer has run that long; a new one takes its place', async () => {
     const time = manualTime();
     const buffer = startReplayBuffer(program, 15, { Recorder: FakeRecorder as never, now: time.now, timers: time.timers })!;
