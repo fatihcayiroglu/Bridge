@@ -365,3 +365,83 @@ describe('activity-bridge — güvenlik sınırları', () => {
     expect(h.pagePostMessage).not.toHaveBeenCalled();
   });
 });
+
+describe('activity-bridge — draw-together saved whiteboards (D10-11-07)', () => {
+  const DRAW = { activityId: 'draw-together' as const };
+  const ID = '0b6f9d2e-4f43-4c51-9d1e-1f0c2a3b4c5d';
+
+  it('the page’s words go with init; with none given the page gets an empty set', () => {
+    const h = makeHarness({ ...DRAW, labels: { save: 'Save' } });
+    h.fromPage({ type: 'draw-together:ready' });
+    expect(h.pagePostMessage.mock.calls[0]![0]).toMatchObject({ type: 'draw-together:init', labels: { save: 'Save' } });
+    const bare = makeHarness(DRAW);
+    bare.fromPage({ type: 'draw-together:ready' });
+    expect(bare.pagePostMessage.mock.calls[0]![0]).toMatchObject({ labels: {} });
+  });
+
+  it('save and open go out with the bridge’s own channel; their answers come back to the page', () => {
+    const h = makeHarness(DRAW);
+    h.fromPage({ type: 'draw-together:send', event: 'draw:save-board', payload: { channelId: 'other', title: 'Plan', boardId: ID, version: 2 } });
+    h.fromPage({ type: 'draw-together:send', event: 'draw:open-board', payload: { boardId: ID } });
+    expect(h.socketEmit.mock.calls).toEqual([
+      ['draw:save-board', { channelId: 'channel-1', title: 'Plan', boardId: ID, version: 2 }],
+      ['draw:open-board', { channelId: 'channel-1', boardId: ID }],
+    ]);
+    h.bridge.handleSocketEvent('draw:board-saved', { board: { id: ID, title: 'Plan', version: 3 }, byUserId: 'u', displayName: 'U' });
+    h.bridge.handleSocketEvent('draw:board-opened', { boardId: ID, title: 'Plan', version: 3, byUserId: 'u' });
+    h.bridge.handleSocketEvent('draw:board-error', { code: 'CHANGED' });
+    expect(h.pagePostMessage.mock.calls.map((c) => (c[0] as { type: string }).type))
+      .toEqual(['draw-together:board-saved', 'draw-together:board-opened', 'draw-together:board-error']);
+  });
+
+  it('the host reads the list for the page and passes only the summaries, marking the user’s own', async () => {
+    const listBoards = vi.fn().mockResolvedValue({
+      boards: [
+        { id: ID, title: 'Plan', strokeCount: 3, version: 2, createdBy: 'user-1', updatedAt: 9, strokes: [{ secret: true }] },
+        { id: 'bad id/../x', title: 'Odd', strokeCount: 1, version: 1, createdBy: 'u2', updatedAt: 1 },
+        { id: 'b-2', title: 'Theirs', strokeCount: 0, version: 1, createdBy: null, updatedAt: 2 },
+      ],
+      may: { save: true, manage: 'yes' },
+    });
+    const h = makeHarness({ ...DRAW, listBoards });
+    h.fromPage({ type: 'draw-together:list-boards', channelId: 'channel-1', sessionId: 'stale' });
+    expect(listBoards).not.toHaveBeenCalled();
+    h.fromPage({ type: 'draw-together:list-boards', channelId: 'channel-1', sessionId: 'session-abc' });
+    await vi.waitFor(() => expect(h.pagePostMessage).toHaveBeenCalled());
+    expect(h.pagePostMessage.mock.calls[0]![0]).toEqual({
+      type: 'draw-together:boards',
+      boards: [
+        { id: ID, title: 'Plan', strokeCount: 3, version: 2, mine: true, updatedAt: 9 },
+        { id: 'b-2', title: 'Theirs', strokeCount: 0, version: 1, mine: false, updatedAt: 2 },
+      ],
+      may: { save: true, manage: false },
+    });
+    expect(h.socketEmit).not.toHaveBeenCalled();
+  });
+
+  it('a list the host could not read reaches the page as a failure', async () => {
+    const h = makeHarness({ ...DRAW, listBoards: vi.fn().mockRejectedValue(new Error('403')) });
+    h.fromPage({ type: 'draw-together:list-boards', channelId: 'channel-1', sessionId: 'session-abc' });
+    await vi.waitFor(() => expect(h.pagePostMessage).toHaveBeenCalled());
+    expect(h.pagePostMessage.mock.calls[0]![0]).toMatchObject({ type: 'draw-together:boards', boards: [], failed: true });
+  });
+
+  it('a download asks the host only for a board id of the right shape, and only from this session', () => {
+    const downloadBoard = vi.fn();
+    const h = makeHarness({ ...DRAW, downloadBoard });
+    h.fromPage({ type: 'draw-together:download-board', channelId: 'channel-1', sessionId: 'session-abc', boardId: '../../account' });
+    h.fromPage({ type: 'draw-together:download-board', channelId: 'channel-1', sessionId: 'old', boardId: ID });
+    h.fromPage({ type: 'draw-together:download-board', channelId: 'channel-1', sessionId: 'session-abc', boardId: ID });
+    expect(downloadBoard.mock.calls).toEqual([[ID]]);
+  });
+
+  it('a chess bridge, or one with no list given, ignores these asks', () => {
+    const chess = makeHarness({ listBoards: vi.fn(), downloadBoard: vi.fn() });
+    chess.fromPage({ type: 'draw-together:list-boards', channelId: 'channel-1', sessionId: 'session-abc' });
+    const bare = makeHarness(DRAW);
+    bare.fromPage({ type: 'draw-together:list-boards', channelId: 'channel-1', sessionId: 'session-abc' });
+    bare.fromPage({ type: 'draw-together:download-board', channelId: 'channel-1', sessionId: 'session-abc', boardId: ID });
+    expect(chess.pagePostMessage).not.toHaveBeenCalled();
+    expect(bare.pagePostMessage).not.toHaveBeenCalled();
+  });
+});

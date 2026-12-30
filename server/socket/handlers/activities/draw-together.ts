@@ -20,6 +20,11 @@
 //   S→C  draw:cursor        Başkasının cursor pozisyonu (throttle: 50ms)
 //   C→S  draw:cursor        Cursor pozisyonu
 //   S→C  draw:ended         Oturum bitti (son katılımcı veya activity:ended)
+//   C→S  draw:save-board    Çizimi kanalın bir tahtası olarak kaydet (D10-11-07; yazma yetkisi)
+//   C→S  draw:open-board    Kayıtlı bir tahtayı oturuma aç (host; tuvalin yerini alır)
+//   S→C  draw:board-saved   Tahta kaydedildi (odadaki herkese: başlık, sürüm, çizgi sayısı)
+//   S→C  draw:board-opened  Tahta açıldı (ardından draw:state gelir)
+//   S→C  draw:board-error   Kaydedilemedi/açılamadı: { code }
 //
 // Oturum yaşam döngüsü activity:* sahibindedir: activity bittiğinde, host
 // ayrıldığında veya yeni activity başladığında kanalın draw durumu otoriter
@@ -35,6 +40,9 @@ import { Channels } from '../../../db/repositories';
 import { isolateSocketHandler } from '../../handlerIsolation';
 import { drawStore, drawSessions } from './draw-store';
 import { activityStore } from '../activity-store';
+import { PERMS, hasPermission, resolvePermissions } from '../../../lib/permissions';
+import { Whiteboards } from '../../../db/repositories/WhiteboardRepository';
+import { strokeOf, titleOf, type BoardStroke } from '../../../lib/whiteboards';
 
 
 // ── Sabitler ──────────────────────────────────────────────────────────────────
@@ -605,6 +613,70 @@ export function registerDrawTogetherHandlers(
     if (!cleared) return;
     io.to(`draw:${channelId}`).emit('draw:clear', { byUserId: user._id, displayName: user.displayName, ts: Date.now() });
     logger.info(`[draw-together] canvas cleared — channel:${channelId} by:${user._id}`);
+  });
+
+  // ── Tahtalar (D10-11-07): bir oturumun çizimi kanalın tahtası olarak kalır ──
+  // Kaydedilen çizgi kimin çizdiğini taşımaz (lib/whiteboards.ts). Yetkiler REST yoluyla aynıdır
+  // (routes/whiteboards.ts): yazabilen kaydeder; kaydeden veya mesajları yönetebilen eskisinin üstüne yazar.
+  async function rightsIn(channelId: string): Promise<{ read: boolean; write: boolean; manage: boolean }> {
+    const channel = await Channels.findById(channelId).catch(() => null) as { serverId?: unknown } | null;
+    if (!channel?.serverId) return { read: false, write: false, manage: false };
+    const perms = await resolvePermissions(user._id, String(channel.serverId), channelId).catch(() => 0);
+    const read = hasPermission(perms, PERMS.VIEW_CHANNELS) && hasPermission(perms, PERMS.READ_HISTORY);
+    return { read, write: read && hasPermission(perms, PERMS.SEND_MESSAGES), manage: read && hasPermission(perms, PERMS.MANAGE_MESSAGES) };
+  }
+  const boardError = (code: string) => socket.emit('draw:board-error', { code });
+
+  onCanvasMutation('draw:save-board', async (data: { channelId: string; title?: unknown; boardId?: unknown; version?: unknown }) => {
+    const { channelId } = data;
+    const title = titleOf(data.title);
+    if (!title) { boardError('TITLE'); return; }
+    const rights = await rightsIn(channelId);
+    if (!rights.write) { boardError('FORBIDDEN'); return; }
+    const session = await drawStore.get(channelId);
+    if (!session || !session.participants.has(socket.id)) return;
+    const strokes = session.strokes.flatMap((s): BoardStroke[] => { const one = strokeOf(s); return one ? [one] : []; });
+    let saved;
+    if (data.boardId !== undefined) {
+      if (!validDrawId(data.boardId) || !Number.isSafeInteger(data.version) || (data.version as number) < 1) { boardError('INVALID'); return; }
+      const before = await Whiteboards.find(channelId, data.boardId);
+      if (!before) { boardError('NOT_FOUND'); return; }
+      if (before.createdBy !== user._id && !rights.manage) { boardError('FORBIDDEN'); return; }
+      saved = await Whiteboards.change(channelId, data.boardId, data.version as number, title, strokes);
+    } else {
+      saved = await Whiteboards.create(channelId, title, strokes, user._id);
+    }
+    if (!saved.ok) { boardError(saved.why === 'changed' ? 'CHANGED' : saved.why === 'full' ? 'FULL' : 'NOT_FOUND'); return; }
+    const { strokes: _kept, ...summary } = saved.value;
+    io.to(drawRoom(channelId)).emit('draw:board-saved', { board: summary, byUserId: user._id, displayName: user.displayName });
+  });
+
+  onCanvasMutation('draw:open-board', async (data: { channelId: string; boardId?: unknown }) => {
+    const { channelId } = data;
+    if (!validDrawId(data.boardId)) { boardError('INVALID'); return; }
+    const boardId = data.boardId;
+    if (!(await rightsIn(channelId)).read) { boardError('FORBIDDEN'); return; }
+    const board = await Whiteboards.find(channelId, boardId);
+    if (!board) { boardError('NOT_FOUND'); return; }
+    const opened = await drawStore.withLock(channelId, async () => {
+      const session = await drawStore.get(channelId);
+      if (!session || !session.participants.has(socket.id)) return null;
+      // Like clearing, opening takes the place of what is drawn: the host's to do.
+      if (session.hostSocketId !== socket.id) { boardError('HOST_ONLY'); return null; }
+      const now = Date.now();
+      // A board's strokes belong to nobody in the session, so nobody's undo takes one away.
+      session.strokes = board.strokes.map((s, i) => ({
+        id: `board-${boardId.slice(0, 40)}-${i}`, tool: s.tool, color: s.color, size: s.size, opacity: s.opacity,
+        points: s.points, ...(s.text ? { text: s.text } : {}), userId: '', displayName: '', ts: now, complete: true,
+      }));
+      session.activeStrokes.clear();
+      await drawStore.set(channelId, session);
+      return session;
+    });
+    if (!opened) return;
+    const room = drawRoom(channelId);
+    io.to(room).emit('draw:board-opened', { boardId, title: board.title, version: board.version, byUserId: user._id });
+    io.to(room).emit('draw:state', serializeSession(opened));
   });
 
   // ── draw:tool — araç/renk/boyut değişimi (cursor indicator için) ──────────

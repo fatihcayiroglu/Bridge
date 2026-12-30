@@ -269,6 +269,8 @@ class ServerRepository {
             ['ap_messages', 'channelId'],
             // The room of a voice channel's world (migration 142); its FK to channels would remove it too.
             ['world_rooms', 'channelId'],
+            // Whiteboards a channel keeps (migration 143); their FK to channels would remove them too.
+            ['channel_whiteboards', 'channelId'],
           ];
           for (const [table, col] of byChannel) {
             if (has(table, col))
