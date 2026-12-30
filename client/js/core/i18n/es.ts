@@ -4651,6 +4651,23 @@ const translations: Record<string, string> = {
   "draw_board_err_changed": "La pizarra cambió mientras tanto; recarga la lista e inténtalo de nuevo.",
   "draw_board_err_full": "Un canal guarda como máximo 50 pizarras; borra una primero.",
   "draw_board_download_failed": "No se pudo descargar la pizarra.",
+  "st_badge_clip": "Búfer de clips",
+  "st_clip_badge_hint": "Los últimos {n} segundos se guardan en este navegador",
+  "st_clip_on": "Búfer de clips activado: se guardan los últimos {n} segundos.",
+  "st_clip_off": "Búfer de clips desactivado; lo que guardaba se ha borrado.",
+  "st_clip_failed": "No se pudo crear el clip.",
+  "st_clip_done": "Clip listo: {n} segundos.",
+  "st_clip_attached": "El clip está en el cuadro de mensaje; cierra Studio y pulsa Enviar para publicarlo.",
+  "st_clip_not_attached": "No se pudo adjuntar el clip; debe haber un canal abierto y el archivo debe pesar menos de 25 MB.",
+  "st_file_clip": "clip",
+  "st_clip_take": "🎬 Crear clip",
+  "st_clip_stop": "Desactivar el búfer",
+  "st_clip_start": "Activar el búfer de clips",
+  "st_clip_length": "Duración del clip",
+  "st_clip_seconds": "{n} segundos",
+  "st_clip_hint": "Mientras el búfer está activo, los últimos momentos de la emisión se quedan solo en este navegador. Un clip tiene al menos la duración elegida y como mucho el doble; recórtalo para acortarlo. Nada sale hasta que lo guardes o lo envíes.",
+  "st_take_clip": "Clip",
+  "st_clip_send": "Enviar al canal",
 };
 
 export default translations;

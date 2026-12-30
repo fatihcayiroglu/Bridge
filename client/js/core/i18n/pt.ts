@@ -4651,6 +4651,23 @@ const translations: Record<string, string> = {
   "draw_board_err_changed": "O quadro mudou entretanto; recarregue a lista e tente de novo.",
   "draw_board_err_full": "Um canal guarda no máximo 50 quadros; apague um primeiro.",
   "draw_board_download_failed": "Não foi possível transferir o quadro.",
+  "st_badge_clip": "Memória de clipes",
+  "st_clip_badge_hint": "Os últimos {n} segundos ficam neste navegador",
+  "st_clip_on": "Memória de clipes ligada: os últimos {n} segundos são guardados.",
+  "st_clip_off": "Memória de clipes desligada; o que guardava foi apagado.",
+  "st_clip_failed": "Não foi possível criar o clipe.",
+  "st_clip_done": "Clipe pronto: {n} segundos.",
+  "st_clip_attached": "O clipe está na caixa de mensagem; feche o Studio e prima Enviar para o publicar.",
+  "st_clip_not_attached": "Não foi possível anexar o clipe; tem de haver um canal aberto e o ficheiro tem de ter menos de 25 MB.",
+  "st_file_clip": "clipe",
+  "st_clip_take": "🎬 Criar clipe",
+  "st_clip_stop": "Desligar a memória",
+  "st_clip_start": "Ligar a memória de clipes",
+  "st_clip_length": "Duração do clipe",
+  "st_clip_seconds": "{n} segundos",
+  "st_clip_hint": "Enquanto a memória está ligada, os últimos momentos da emissão ficam só neste navegador. Um clipe tem pelo menos a duração escolhida e no máximo o dobro; corte-o para o encurtar. Nada sai até o guardar ou enviar.",
+  "st_take_clip": "Clipe",
+  "st_clip_send": "Enviar para o canal",
 };
 
 export default translations;

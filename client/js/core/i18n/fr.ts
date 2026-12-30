@@ -4651,6 +4651,23 @@ const translations: Record<string, string> = {
   "draw_board_err_changed": "Le tableau a changé entre-temps ; rechargez la liste et réessayez.",
   "draw_board_err_full": "Un salon garde au plus 50 tableaux ; supprimez-en un d’abord.",
   "draw_board_download_failed": "Le tableau n’a pas pu être téléchargé.",
+  "st_badge_clip": "Mémoire de clips",
+  "st_clip_badge_hint": "Les {n} dernières secondes sont gardées dans ce navigateur",
+  "st_clip_on": "Mémoire de clips activée : les {n} dernières secondes sont gardées.",
+  "st_clip_off": "Mémoire de clips désactivée ; son contenu est effacé.",
+  "st_clip_failed": "Le clip n’a pas pu être créé.",
+  "st_clip_done": "Clip prêt : {n} secondes.",
+  "st_clip_attached": "Le clip est dans la zone de message ; fermez Studio et appuyez sur Envoyer pour le publier.",
+  "st_clip_not_attached": "Le clip n’a pas pu être joint ; un salon doit être ouvert et le fichier doit faire moins de 25 Mo.",
+  "st_file_clip": "clip",
+  "st_clip_take": "🎬 Créer un clip",
+  "st_clip_stop": "Désactiver la mémoire",
+  "st_clip_start": "Activer la mémoire de clips",
+  "st_clip_length": "Durée du clip",
+  "st_clip_seconds": "{n} secondes",
+  "st_clip_hint": "Tant que la mémoire est activée, les derniers instants du programme restent uniquement dans ce navigateur. Un clip dure au moins la durée choisie et au plus le double ; coupez-le pour le raccourcir. Rien ne sort avant que vous l’enregistriez ou l’envoyiez.",
+  "st_take_clip": "Clip",
+  "st_clip_send": "Envoyer au salon",
 };
 
 export default translations;

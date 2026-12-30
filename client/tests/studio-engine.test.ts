@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { drawScene, fitInto, inkFor, startCompositor, wrapText } from '../js/core/studio/compositor';
 import { PLACES, type Scene } from '../js/core/studio/scenes';
 import { DEFAULT_FILTERS, createMixer, gateOpen, levelDb, normalizeFilters } from '../js/core/studio/mixer';
-import { fileName, pickMimeType, recordingAvailable, saveTake, startRecording, trimRange, trimTake, trimmingAvailable, type Take } from '../js/core/studio/recorder';
+import { CLIP_LENGTHS_S, fileName, pickMimeType, recordingAvailable, saveTake, startRecording, startReplayBuffer, trimRange, trimTake, trimmingAvailable, type Take } from '../js/core/studio/recorder';
 
 // ── A canvas that records what is drawn ────────────────────────────────────
 function fakeCtx() {
@@ -310,5 +310,85 @@ describe('the recorder', () => {
     }) as typeof doc.createElement);
     const take: Take = { id: 't', part: 'voice', blob: new Blob(['x']), mimeType: 'audio/webm', startedAt: 0, durationMs: 5000 };
     expect(await trimTake(take, 0, 1000, { doc, Recorder: FakeRecorder as never })).toBeNull();
+  });
+});
+
+describe('the clip buffer (D10-18-15)', () => {
+  /** A clock and an interval that the test moves by hand. */
+  function manualTime() {
+    let now = 0;
+    let tick: (() => void) | null = null;
+    let every = 0;
+    let cleared = false;
+    return {
+      now: () => now,
+      timers: { setInterval: (run: () => void, ms: number) => { tick = run; every = ms; return 1; }, clearInterval: () => { cleared = true; } },
+      advance(ms: number) { const end = now + ms; while (now + every <= end) { now += every; tick?.(); } now = end; },
+      get every() { return every; },
+      get cleared() { return cleared; },
+    };
+  }
+  const program = {} as MediaStream;
+  const running = () => FakeRecorder.made.filter((r) => r.state === 'recording').length;
+
+  it('keeps at most two recordings of the program, one clip length apart, each begun again at two lengths old', () => {
+    const time = manualTime();
+    const buffer = startReplayBuffer(program, 30, { Recorder: FakeRecorder as never, now: time.now, timers: time.timers })!;
+    expect(buffer.lengthMs).toBe(30_000);
+    expect(time.every).toBe(30_000);
+    expect(running()).toBe(1);
+    time.advance(30_000);
+    expect(running()).toBe(2);
+    time.advance(30_000);
+    // The first is two lengths old: it goes, and a third takes its place.
+    expect(FakeRecorder.made).toHaveLength(3);
+    expect(FakeRecorder.made[0]!.state).toBe('inactive');
+    expect(running()).toBe(2);
+    time.advance(5 * 30_000);
+    expect(running()).toBe(2);
+    expect(FakeRecorder.made.every((r) => r.stream === program)).toBe(true);
+    buffer.stop();
+    expect(running()).toBe(0);
+    expect(time.cleared).toBe(true);
+  });
+
+  it('a clip is the older recording, at least one length long once the buffer has run that long; a new one takes its place', async () => {
+    const time = manualTime();
+    const buffer = startReplayBuffer(program, 15, { Recorder: FakeRecorder as never, now: time.now, timers: time.timers })!;
+    time.advance(15_000 + 9_000);
+    const clip = (await buffer.clip())!;
+    expect(clip.part).toBe('clip');
+    expect(clip.durationMs).toBe(24_000);
+    expect(clip.startedAt).toBe(0);
+    expect(clip.mimeType).toBe('video/webm;codecs=vp8,opus');
+    expect(running()).toBe(2);
+    // Right after a clip the next one holds what the younger recording has so far.
+    time.advance(1_000);
+    expect((await buffer.clip())!.durationMs).toBe(10_000);
+    buffer.stop();
+    expect(await buffer.clip()).toBeNull();
+    buffer.stop();
+  });
+
+  it('takes only the lengths it offers, and needs a browser that can record', () => {
+    expect(CLIP_LENGTHS_S).toEqual([15, 30, 60]);
+    const time = manualTime();
+    expect(startReplayBuffer(program, 7, { Recorder: FakeRecorder as never, now: time.now, timers: time.timers })!.lengthMs).toBe(30_000);
+    expect(startReplayBuffer(program, 60, { Recorder: FakeRecorder as never, now: time.now, timers: time.timers })!.lengthMs).toBe(60_000);
+    expect(startReplayBuffer(program, 30, { Recorder: null })).toBeNull();
+  });
+
+  it('an empty recording is no clip', async () => {
+    class Silent extends FakeRecorder { start() { this.state = 'recording'; } stop() { this.state = 'inactive'; this.onstop?.(); } }
+    const time = manualTime();
+    const buffer = startReplayBuffer(program, 30, { Recorder: Silent as never, now: time.now, timers: time.timers })!;
+    expect(await buffer.clip()).toBeNull();
+    buffer.stop();
+  });
+
+  it('names a clip as a clip', () => {
+    const take = { part: 'clip' as const, startedAt: new Date(2026, 11, 30, 9, 5, 7).getTime(), mimeType: 'video/webm' };
+    expect(fileName(take, { recording: 'Recording', voice: 'voice', clip: 'clip' })).toBe('Bridge clip 2026-12-30 09.05.07.webm');
+    expect(fileName(take, { recording: 'Recording', voice: 'voice' })).toBe('Bridge Recording 2026-12-30 09.05.07.webm');
   });
 });

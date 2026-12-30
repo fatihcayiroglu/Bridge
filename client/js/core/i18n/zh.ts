@@ -4651,6 +4651,23 @@ const translations: Record<string, string> = {
   "draw_board_err_changed": "白板在此期间已被修改，请刷新列表后重试。",
   "draw_board_err_full": "一个频道最多保存 50 个白板，请先删除一个。",
   "draw_board_download_failed": "无法下载白板。",
+  "st_badge_clip": "剪辑缓冲",
+  "st_clip_badge_hint": "最近 {n} 秒保存在此浏览器中",
+  "st_clip_on": "剪辑缓冲已开启：保留最近 {n} 秒。",
+  "st_clip_off": "剪辑缓冲已关闭，所保存的画面已删除。",
+  "st_clip_failed": "无法生成剪辑。",
+  "st_clip_done": "剪辑已就绪：{n} 秒。",
+  "st_clip_attached": "剪辑已放入消息框；关闭 Studio 后点击发送即可发布。",
+  "st_clip_not_attached": "无法添加剪辑；需要打开一个频道，且文件小于 25 MB。",
+  "st_file_clip": "剪辑",
+  "st_clip_take": "🎬 剪辑",
+  "st_clip_stop": "关闭缓冲",
+  "st_clip_start": "开启剪辑缓冲",
+  "st_clip_length": "剪辑时长",
+  "st_clip_seconds": "{n} 秒",
+  "st_clip_hint": "缓冲开启时，直播的最后片段只保存在此浏览器中。剪辑至少包含所选时长，最多为其两倍；可通过裁剪缩短。在你保存或发送之前，不会离开此浏览器。",
+  "st_take_clip": "剪辑",
+  "st_clip_send": "发送到频道",
 };
 
 export default translations;

@@ -4651,6 +4651,23 @@ const translations: Record<string, string> = {
   "draw_board_err_changed": "그 사이에 보드가 바뀌었습니다. 목록을 새로 고친 뒤 다시 시도해 주세요.",
   "draw_board_err_full": "채널 하나에는 보드를 최대 50개까지 둘 수 있습니다. 먼저 하나를 지워 주세요.",
   "draw_board_download_failed": "보드를 다운로드하지 못했습니다.",
+  "st_badge_clip": "클립 버퍼",
+  "st_clip_badge_hint": "최근 {n}초를 이 브라우저에 보관하고 있습니다",
+  "st_clip_on": "클립 버퍼 켜짐: 최근 {n}초를 보관합니다.",
+  "st_clip_off": "클립 버퍼 꺼짐: 보관하던 영상은 지워졌습니다.",
+  "st_clip_failed": "클립을 만들지 못했습니다.",
+  "st_clip_done": "클립 준비됨: {n}초.",
+  "st_clip_attached": "클립을 메시지 입력란에 넣었습니다. Studio를 닫고 보내기를 누르면 게시됩니다.",
+  "st_clip_not_attached": "클립을 첨부하지 못했습니다. 채널이 열려 있어야 하고 파일이 25MB보다 작아야 합니다.",
+  "st_file_clip": "클립",
+  "st_clip_take": "🎬 클립 만들기",
+  "st_clip_stop": "버퍼 끄기",
+  "st_clip_start": "클립 버퍼 켜기",
+  "st_clip_length": "클립 길이",
+  "st_clip_seconds": "{n}초",
+  "st_clip_hint": "버퍼가 켜져 있는 동안 방송의 마지막 순간은 이 브라우저에만 보관됩니다. 클립은 고른 길이 이상, 그 두 배 이하입니다. 줄이려면 다듬으세요. 저장하거나 보내기 전에는 어디에도 나가지 않습니다.",
+  "st_take_clip": "클립",
+  "st_clip_send": "채널에 보내기",
 };
 
 export default translations;

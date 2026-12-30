@@ -165,6 +165,19 @@ describe('EK SEÇİMİ', () => {
     expect(attachErr()).toMatch(/çok büyük/i);
     expect(uploads()).toHaveLength(0);
   });
+
+  it('Studio bir klibi mesaj kutusuna ekleyebilir; gönderimi kişi yapar (D10-18-15)', () => {
+    const clip = mkFile('Bridge clip 2026-12-30 09.05.07.webm', 'video/webm', 4096);
+    expect(BridgeRegistry.call('attachFile', clip)).toBe(true);
+    flushSync();
+    expect(preview()!.textContent).toContain('Bridge clip 2026-12-30 09.05.07.webm');
+    expect(uploads()).toHaveLength(0);
+    expect(fileSends()).toHaveLength(0);
+    expect(BridgeRegistry.call('attachFile', mkFile('uzun.webm', 'video/webm', 40 * 1024 * 1024))).toBe(false);
+    flushSync();
+    expect(attachErr()).toMatch(/çok büyük/i);
+    expect(BridgeRegistry.call('attachFile', { name: 'sahte' })).toBe(false);
+  });
 });
 
 describe('EK GÖNDERİMİ — kanonik uç ve olay', () => {

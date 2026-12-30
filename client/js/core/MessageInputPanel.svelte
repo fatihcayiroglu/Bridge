@@ -1486,6 +1486,8 @@
 
   // MessageListPanel bu adları çağırıyor; gönder düğmesi data-bridge-action="sendMessage".
   BridgeRegistry.register('sendMessage', () => sendMessage());
+  // D10-18-15: Studio hands a clip to the message box; the person sends it from here, like a file they picked.
+  BridgeRegistry.register('attachFile', (file: File) => { if (!(file instanceof File)) return false; acceptFile(file); return attachment === file; });
   BridgeRegistry.register('sendSticker', (sticker: { id: string; packId: string; name: string; url: string; width: number; height: number }) => sendSticker(sticker));
   BridgeRegistry.register('setReplyTarget', (message: Message) => setReplyTarget(message));
   BridgeRegistry.register('startEditMessage', (message: Message) => startEditMessage(message));
@@ -1539,6 +1541,7 @@
     clearPendingMemory();
     clearPendingMutationTimers();
     BridgeRegistry.unregister('sendMessage');
+    BridgeRegistry.unregister('attachFile');
     BridgeRegistry.unregister('sendSticker');
     BridgeRegistry.unregister('setReplyTarget');
     BridgeRegistry.unregister('startEditMessage');

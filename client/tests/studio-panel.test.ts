@@ -1,4 +1,4 @@
-// Bridge Studio's window (js/core/studio/StudioPanel.svelte): D10-18-02, -07, -11, -12, -13, -14, -16.
+// Bridge Studio's window (js/core/studio/StudioPanel.svelte): D10-18-02, -07, -11, -12, -13, -14, -15, -16.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
@@ -299,6 +299,57 @@ describe('Studio', () => {
     delete (globalThis as Record<string, unknown>).MediaRecorder;
     await openIt();
     expect(screen.queryByTestId('studio-rec-start')).toBeNull();
+    expect(screen.queryByTestId('studio-clips')).toBeNull();
     expect(screen.getByTestId('studio-go-live')).toBeTruthy();
+  });
+
+  it('keeps the last moments only after it is asked, shows that it does, and makes a clip to save or put in the message box', async () => {
+    await openIt();
+    expect(screen.queryByTestId('studio-clip-badge')).toBeNull();
+    expect(screen.queryByTestId('studio-clip')).toBeNull();
+    await fireEvent.change(screen.getByTestId('studio-clip-length'), { target: { value: '15' } });
+    await fireEvent.click(screen.getByTestId('studio-clip-on'));
+    await waitFor(() => expect(screen.getByTestId('studio-clip-badge')).toBeTruthy());
+    expect(note()).toBe('Clip buffer on: the last 15 seconds are kept.');
+    const bufferStream = canvasStreams.at(-1)!;
+    await fireEvent.click(screen.getByTestId('studio-clip'));
+    await waitFor(() => expect(screen.getAllByTestId('studio-take')).toHaveLength(1));
+    expect(note()).toMatch(/^Clip ready: \d+ seconds\.$/);
+    expect(screen.getByTestId('studio-take').textContent).toContain('Clip');
+
+    const attached: File[] = [];
+    BridgeRegistry.register('attachFile', (file: File) => { attached.push(file); return true; });
+    await fireEvent.click(screen.getByTestId('studio-clip-send'));
+    expect(attached).toHaveLength(1);
+    expect(attached[0]!.name).toMatch(/^Bridge clip \d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2}\.webm$/);
+    expect(attached[0]!.type).toBe('video/webm');
+    expect(note()).toBe('The clip is in the message box; close Studio and press Send to post it.');
+    BridgeRegistry.register('attachFile', () => false);
+    await fireEvent.click(screen.getByTestId('studio-clip-send'));
+    expect(note()).toBe('The clip could not be added; a channel must be open and the file under 25 MB.');
+    BridgeRegistry.unregister('attachFile');
+
+    await fireEvent.click(screen.getByTestId('studio-clip-off'));
+    expect(screen.queryByTestId('studio-clip-badge')).toBeNull();
+    expect(note()).toBe('Clip buffer off; what it held is gone.');
+    expect(bufferStream.tracks.every((t) => t.readyState === 'ended')).toBe(true);
+    // The clip it made stays until it is deleted.
+    expect(screen.getAllByTestId('studio-take')).toHaveLength(1);
+  });
+
+  it('closing Studio turns the clip buffer off when nothing is live, and a buffer that cannot start says so', async () => {
+    await openIt();
+    await fireEvent.click(screen.getByTestId('studio-clip-on'));
+    await waitFor(() => expect(screen.getByTestId('studio-clip-badge')).toBeTruthy());
+    const bufferStream = canvasStreams.at(-1)!;
+    await fireEvent.click(screen.getByTestId('studio-close'));
+    expect(bufferStream.tracks.every((t) => t.readyState === 'ended')).toBe(true);
+    BridgeRegistry.call('openStudio');
+    await tick();
+    expect(screen.queryByTestId('studio-clip-badge')).toBeNull();
+    delete (HTMLCanvasElement.prototype as unknown as { captureStream?: unknown }).captureStream;
+    await fireEvent.click(screen.getByTestId('studio-clip-on'));
+    expect(note()).toBe('This browser could not record.');
+    expect(screen.queryByTestId('studio-clip-badge')).toBeNull();
   });
 });

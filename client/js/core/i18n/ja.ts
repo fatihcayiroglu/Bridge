@@ -4651,6 +4651,23 @@ const translations: Record<string, string> = {
   "draw_board_err_changed": "ボードがその間に変更されました。一覧を更新してもう一度お試しください。",
   "draw_board_err_full": "1 つのチャンネルに保存できるボードは 50 個までです。先に 1 つ削除してください。",
   "draw_board_download_failed": "ボードをダウンロードできませんでした。",
+  "st_badge_clip": "クリップバッファー",
+  "st_clip_badge_hint": "直近 {n} 秒をこのブラウザーに保持しています",
+  "st_clip_on": "クリップバッファーをオンにしました: 直近 {n} 秒を保持します。",
+  "st_clip_off": "クリップバッファーをオフにしました。保持していた映像は消去されました。",
+  "st_clip_failed": "クリップを作成できませんでした。",
+  "st_clip_done": "クリップができました: {n} 秒。",
+  "st_clip_attached": "クリップをメッセージ欄に追加しました。Studio を閉じて送信を押すと投稿できます。",
+  "st_clip_not_attached": "クリップを追加できませんでした。チャンネルを開いていて、ファイルが 25 MB 未満である必要があります。",
+  "st_file_clip": "クリップ",
+  "st_clip_take": "🎬 クリップ",
+  "st_clip_stop": "バッファーをオフにする",
+  "st_clip_start": "クリップバッファーをオンにする",
+  "st_clip_length": "クリップの長さ",
+  "st_clip_seconds": "{n} 秒",
+  "st_clip_hint": "バッファーがオンの間、配信の直近の場面はこのブラウザーにだけ保持されます。クリップは選んだ長さ以上、その 2 倍以下になります。短くするにはトリミングしてください。保存または送信するまで外には出ません。",
+  "st_take_clip": "クリップ",
+  "st_clip_send": "チャンネルに送る",
 };
 
 export default translations;

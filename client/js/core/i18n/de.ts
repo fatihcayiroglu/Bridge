@@ -4651,6 +4651,23 @@ const translations: Record<string, string> = {
   "draw_board_err_changed": "Die Tafel wurde inzwischen geändert; lade die Liste neu und versuche es erneut.",
   "draw_board_err_full": "Ein Kanal hält höchstens 50 Tafeln; lösche zuerst eine.",
   "draw_board_download_failed": "Die Tafel konnte nicht heruntergeladen werden.",
+  "st_badge_clip": "Clip-Puffer",
+  "st_clip_badge_hint": "Die letzten {n} Sekunden bleiben in diesem Browser",
+  "st_clip_on": "Clip-Puffer an: die letzten {n} Sekunden werden behalten.",
+  "st_clip_off": "Clip-Puffer aus; was er hielt, ist gelöscht.",
+  "st_clip_failed": "Der Clip konnte nicht erstellt werden.",
+  "st_clip_done": "Clip fertig: {n} Sekunden.",
+  "st_clip_attached": "Der Clip ist im Nachrichtenfeld; schließe Studio und drücke Senden, um ihn zu posten.",
+  "st_clip_not_attached": "Der Clip konnte nicht angehängt werden; ein Kanal muss offen und die Datei kleiner als 25 MB sein.",
+  "st_file_clip": "Clip",
+  "st_clip_take": "🎬 Clip erstellen",
+  "st_clip_stop": "Puffer ausschalten",
+  "st_clip_start": "Clip-Puffer einschalten",
+  "st_clip_length": "Clip-Länge",
+  "st_clip_seconds": "{n} Sekunden",
+  "st_clip_hint": "Solange der Puffer an ist, bleiben die letzten Momente der Sendung nur in diesem Browser. Ein Clip enthält mindestens die gewählte Länge und höchstens das Doppelte; kürze ihn, um ihn kürzer zu machen. Nichts verlässt den Browser, bis du ihn speicherst oder sendest.",
+  "st_take_clip": "Clip",
+  "st_clip_send": "An den Kanal senden",
 };
 
 export default translations;
