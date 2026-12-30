@@ -14,10 +14,20 @@ openmls = "0.10.0"
 openmls_basic_credential = "0.7.0"
 openmls_rust_crypto = "0.7.0"
 openmls_traits = "0.7.0"
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "0.37", features = ["bundled"], optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
+
+# In WebAssembly OpenMLS needs a clock and randomness from its host. On `wasm32-wasip1` both come from
+# WASI (a small shim in the page), so no JavaScript glue is generated.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+openmls = { version = "0.10.0", features = ["js"] }
+
+[features]
+default = ["sqlite"]
+# The rows in a SQLite file, for the desktop and phones. A browser keeps them itself (`MemoryRows`).
+sqlite = ["dep:rusqlite"]
 
 [dev-dependencies]
 tempfile = "3"

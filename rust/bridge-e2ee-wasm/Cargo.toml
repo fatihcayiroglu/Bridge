@@ -1,0 +1,27 @@
+[package]
+name = "bridge-e2ee-wasm"
+version = "0.1.0"
+description = "bridge-e2ee for the web client: one WebAssembly module for wasm32-wasip1, JSON in and out, its rows kept by the page"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+bridge-core = { path = "../bridge-core" }
+bridge-e2ee = { path = "../bridge-e2ee", default-features = false }
+base64 = "0.22.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+zeroize = "1"
+
+# As the workspace, but `forbid` cannot make the one exception exporting a function needs:
+# `#[unsafe(no_mangle)]` in src/lib.rs. There is no unsafe block.
+[lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

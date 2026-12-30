@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["bridge-bot", "bridge-controller-pass", "bridge-core", "bridge-core-sidecar", "bridge-e2ee", "bridge-game-core", "bridge-game-input", "bridge-game-rules", "bridge-game-wasm", "bridge-mobile", "bridge-play", "bridge-net", "win-cred-local"]
+members = ["bridge-bot", "bridge-controller-pass", "bridge-core", "bridge-core-sidecar", "bridge-e2ee", "bridge-e2ee-wasm", "bridge-game-core", "bridge-game-input", "bridge-game-rules", "bridge-game-wasm", "bridge-mobile", "bridge-play", "bridge-net", "win-cred-local"]
 exclude = ["vendor"]
 
 [patch.crates-io]
