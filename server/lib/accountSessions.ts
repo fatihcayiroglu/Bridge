@@ -5,10 +5,9 @@
 // used token, a password change, ending it here) also ends every token made for it, at once and on every node.
 import { randomUUID } from 'node:crypto';
 import type { Request } from 'express';
-import { Auth, Notifications } from '../db/repositories';
+import { Auth, Notifications, TrustedSessions } from '../db/repositories';
 import logger from './logger';
 import { disconnectLiveSession, tellLiveSessions } from './sessionRevocation';
-import { TrustedSessions } from '../db/repositories/TrustedSessionRepository';
 import * as captcha from './captcha';
 
 export interface NewSession { sid: string; client: string | null }
@@ -93,9 +92,11 @@ export async function noteWarning(userId: string, kind: 'token_reuse' | 'many_fa
 export async function endSession(userId: string, sid: string, reason: string): Promise<boolean> {
   if (!await Auth.endSession(userId, sid)) return false;
   // A device marked as the owner's goes with its session (migration 145).
-  await TrustedSessions.forget(userId, sid).catch((err: unknown) => {
+  try {
+    await TrustedSessions.forget(userId, sid);
+  } catch (err) {
     logger.error({ err, userId, event: 'auth.session.trust_cleanup_failed' }, 'The mark of an ended session was left; it is shown nowhere');
-  });
+  }
   try {
     await Notifications.removePushTargetsOfSession(userId, sid);
   } catch (err) {

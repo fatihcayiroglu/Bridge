@@ -6,7 +6,6 @@ import { tryPasswordOf } from '../lib/loginGuard';
 import { sendWait } from '../lib/sendWait';
 import express from 'express';
 import { clientLabel, endOtherSessions, endSession, newSession, noteActivity, noteFirstSignIn, noteSignIn, noteWarning } from '../lib/accountSessions';
-import { TrustedSessions } from '../db/repositories/TrustedSessionRepository';
 import { deviceNameOf } from '../lib/trustedSessions';
 import { normalizeServerLocale } from '../lib/serverLocale';
 import { checkAndAwardAutoBadges } from './badges';
@@ -42,7 +41,7 @@ function generateApKeyPair() {
   }
 }
 
-import { Auth, Users, Notifications } from '../db/repositories';
+import { Auth, Users, Notifications, TrustedSessions } from '../db/repositories';
 import { makeToken, makeRefreshToken, rotateRefreshToken, refreshSessionOf, revokeRefreshSession, revokeAllRefreshTokens, authMiddleware, _invalidateTokenCache, } from '../middleware/auth';
 import type { RotateResultOrError } from '../middleware/auth';
 import { limits } from '../middleware/rateLimit';

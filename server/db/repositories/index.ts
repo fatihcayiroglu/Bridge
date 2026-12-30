@@ -9,6 +9,7 @@
 // farketmeksizin aynı Collection API'si kullanılır.
 
 import Users             from './UserRepository';
+import TrustedSessions   from './TrustedSessionRepository';
 import Servers           from './ServerRepository';
 import Messages          from './MessageRepository';
 import Channels          from './ChannelRepository';
@@ -92,4 +93,5 @@ export {
   OAuth,
   SavedMessages,
   MessageReports,
+  TrustedSessions,
 };
