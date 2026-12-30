@@ -1134,6 +1134,11 @@ mod tests {
         press(&view, cx, "share-rate-auto");
         let now = size(&view, cx);
         assert_eq!((now.high, now.fps, now.kbps), (480, 24, None));
+        // A size of its own, between the usual ones.
+        press(&view, cx, "share-more-high");
+        let own = size(&view, cx).high;
+        assert!(own > 480 && own < 720 && !HEIGHTS.contains(&own), "{own}");
+        assert_eq!(own % 2, 0, "the pictures have an even number of rows");
     }
 
     #[test]
