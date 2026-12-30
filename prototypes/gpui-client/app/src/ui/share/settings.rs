@@ -726,7 +726,6 @@ impl Number {
 mod tests {
     use super::*;
     use crate::media::{CaptureChoice, CaptureTarget};
-    #[cfg(target_os = "linux")]
     use gpui::Entity;
 
     #[test]
@@ -741,7 +740,6 @@ mod tests {
     }
 
     /// The share picker of a signed-in window, with `choice` among the sources and chosen if `chosen`.
-    #[cfg(target_os = "linux")]
     fn picker_with(
         cx: &mut gpui::TestAppContext,
         choice: CaptureChoice,
@@ -753,7 +751,6 @@ mod tests {
     }
 
     /// The same, with the other end of the line to the backend, to see what was sent.
-    #[cfg(target_os = "linux")]
     fn picker_and_peer(
         cx: &mut gpui::TestAppContext,
         choice: CaptureChoice,
@@ -806,7 +803,6 @@ mod tests {
         screen
     }
 
-    #[cfg(target_os = "linux")]
     #[gpui::test]
     fn each_purpose_sets_its_size_and_the_nearest_possible_is_planned(
         cx: &mut gpui::TestAppContext,
@@ -833,6 +829,18 @@ mod tests {
         ];
         let mut rates = vec![];
         for (key, (high, fps)) in wanted {
+            // An exact purpose that this computer or the line cannot do is refused, with the reason, and
+            // changes nothing; what the encoder measured on this computer decides that.
+            let (before, refused) = view.read_with(cx, |v, _| {
+                let picker = v.shell.picker.as_ref().unwrap();
+                let plan = v.plan(VideoKind::Screen, None, picker);
+                let size = Size::new(high, fps);
+                let exact = PURPOSES.iter().find(|p| p.key == key).unwrap().exact;
+                (
+                    v.state.share_how.size(VideoKind::Screen),
+                    exact && plan.why_not(size).is_some(),
+                )
+            });
             view.update_in(cx, |v, window, cx| {
                 let pressed = v.press_named(&format!("share-for-{key}"), window, cx);
                 assert!(pressed, "{key} is not on screen");
@@ -840,6 +848,10 @@ mod tests {
             cx.run_until_parked();
             view.read_with(cx, |v, _| {
                 let liked = v.state.share_how.size(VideoKind::Screen);
+                if refused {
+                    assert_eq!(liked, before, "{key} is refused and changes nothing");
+                    return;
+                }
                 assert_eq!(
                     (liked.high, liked.fps),
                     (high, fps),
@@ -867,7 +879,6 @@ mod tests {
         );
     }
 
-    #[cfg(target_os = "linux")]
     #[gpui::test]
     fn the_summary_names_source_plan_codec_and_sound_and_calls_a_plan_a_plan(
         cx: &mut gpui::TestAppContext,
@@ -945,7 +956,6 @@ mod tests {
         });
     }
 
-    #[cfg(target_os = "linux")]
     #[gpui::test]
     fn nothing_is_sent_before_share_is_pressed_and_its_buttons_stay_in_reach(
         cx: &mut gpui::TestAppContext,
@@ -1005,7 +1015,6 @@ mod tests {
         });
     }
 
-    #[cfg(target_os = "linux")]
     #[gpui::test]
     fn where_nothing_is_chosen_a_note_says_to_choose_and_share_waits(
         cx: &mut gpui::TestAppContext,
@@ -1028,7 +1037,6 @@ mod tests {
         });
     }
 
-    #[cfg(target_os = "linux")]
     #[gpui::test]
     fn a_running_share_is_paused_resumed_and_stopped_and_camera_and_screen_each_have_a_line(
         cx: &mut gpui::TestAppContext,
