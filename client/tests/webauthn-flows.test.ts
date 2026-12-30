@@ -409,6 +409,44 @@ describe('the passkeys among the suggestions of the username field', () => {
   });
 });
 
+describe('the passkey button and the offer, besides', () => {
+  afterEach(() => { vi.unstubAllGlobals(); localStorage.removeItem('bridge_passkey_here'); document.body.innerHTML = ''; });
+
+  it('the button says that the device waits, and is free again afterwards', async () => {
+    // Long after any wait the server asked for in the tests above.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-06-01T00:00:00Z'));
+    document.body.innerHTML = '<button data-auth-action="passkey-login"><span>Sign in with a passkey</span></button>';
+    const button = document.querySelector<HTMLButtonElement>('button')!;
+    const login = deferred<Response>();
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => { fetchCagrilari.push({ url: String(url), init }); return login.promise; });
+    const done = passkeyLogin();
+    expect(button.disabled).toBe(true);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(button.textContent).toBe(t('passkey_waiting'));
+    login.resolve(yanit(429, { error: 'Too many attempts' }));
+    await done;
+    expect(button.disabled).toBe(false);
+    expect(button.hasAttribute('aria-busy')).toBe(false);
+    expect(button.textContent).toBe(t('passkey_sign_in'));
+    vi.useRealTimers();
+  });
+
+  it('no offer where the browser cannot fill the field, and a refusal of the offer is said to nobody', async () => {
+    localStorage.setItem('bridge_passkey_here', '1');
+    vi.stubGlobal('PublicKeyCredential', Object.assign(function () {}, { isConditionalMediationAvailable: async () => false }));
+    await offerPasskeys();
+    expect(fetchCagrilari).toHaveLength(0);
+    vi.stubGlobal('PublicKeyCredential', Object.assign(function () {}, { isConditionalMediationAvailable: async () => { throw new Error('no'); } }));
+    await offerPasskeys();
+    expect(authMsg).toHaveLength(0);
+    // Without the question at all there is nothing to offer.
+    vi.stubGlobal('PublicKeyCredential', function () {} as unknown);
+    await offerPasskeys();
+    expect(fetchCagrilari).toHaveLength(0);
+  });
+});
+
 describe('passkey kaydi', () => {
   const kimlikOlustur = () => {
     (navigator.credentials.create as ReturnType<typeof vi.fn>).mockResolvedValue({
