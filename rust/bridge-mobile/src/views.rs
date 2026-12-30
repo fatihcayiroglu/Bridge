@@ -326,8 +326,11 @@ pub struct TalkView {
     /// The newest page came at least once.
     pub loaded: bool,
     pub loading: bool,
-    /// End-to-end encrypted: what is written in it now is not shown here.
+    /// End-to-end encrypted.
     pub sealed: bool,
+    /// How it stands on this phone when it is encrypted: whether this phone reads and writes it, waits to be let in,
+    /// or stopped. `None` while it is not known, or where this phone keeps no encrypted conversations.
+    pub standing: Option<crate::SealedStanding>,
     /// There are older ones on the server.
     pub older: bool,
     /// The last page could not be loaded.

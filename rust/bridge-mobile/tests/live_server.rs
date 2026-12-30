@@ -13,7 +13,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use bridge_mobile::{
     Bridge, Changed, Delivery, Entered, GamePress, Link, Paired, Place, PlayNotice, RoundPhase,
-    Stage, Trouble, Vault, VaultError, Watcher,
+    SealedStanding, SealedTrust, Stage, Trouble, Vault, VaultError, Watcher,
 };
 use bridge_net::{Api, Proof, Realtime, random_id};
 use tokio::sync::mpsc;
@@ -699,6 +699,179 @@ async fn a_phone_lists_the_sessions_and_ends_the_others() {
 
     phone_a.sign_out().await.unwrap();
     assert_eq!(phone_a.sessions().await, Err(Trouble::SignedOut));
+}
+
+/// End-to-end encrypted direct messages between two phones (ADR-0016): one begins encryption, the other is let in,
+/// both write and read, the safety codes are the same on both sides, and a phone that starts again reads what it had.
+/// The server keeps none of the words.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn two_phones_write_end_to_end_encrypted() {
+    let base = base();
+    let ada = person(&base, "seal_a").await;
+    let bora = person(&base, "seal_b").await;
+    ada.api
+        .friend_request(&ada.token, &bora.name)
+        .await
+        .unwrap();
+    let asked = bora.api.friend_requests(&bora.token).await.unwrap();
+    let request = asked
+        .iter()
+        .find(|r| r.user_id == ada.id)
+        .expect("the request");
+    bora.api
+        .friend_answer(&bora.token, &request.id, true)
+        .await
+        .unwrap();
+    let dm = ada.api.dm_open(&ada.token, &bora.id).await.unwrap();
+
+    let home = |who: &str| {
+        let dir =
+            std::env::temp_dir().join(format!("bridge-sealed-{who}-{}", &random_id("d")[2..14]));
+        dir.to_string_lossy().to_string()
+    };
+    let (dir_a, dir_b) = (home("a"), home("b"));
+    let keys_a = Arc::new(Keys::default());
+    let (phone_a, mut told_a) = phone(&base, &keys_a);
+    phone_a.keep_sealed_in(dir_a.clone());
+    phone_a
+        .sign_in(ada.name.clone(), ada.password.clone())
+        .await
+        .unwrap();
+    let keys_b = Arc::new(Keys::default());
+    let (phone_b, mut told_b) = phone(&base, &keys_b);
+    phone_b.keep_sealed_in(dir_b.clone());
+    phone_b
+        .sign_in(bora.name.clone(), bora.password.clone())
+        .await
+        .unwrap();
+    // Each phone is registered once its courier is free: its code is there then.
+    assert!(phone_a.sealed_code().await.is_some());
+    assert!(phone_b.sealed_code().await.is_some());
+
+    phone_a.load_directs().await.unwrap();
+    let place_a = phone_a
+        .directs()
+        .into_iter()
+        .find(|d| {
+            d.place
+                == Place::Direct {
+                    dm_id: dm.id.clone(),
+                    user_id: bora.id.clone(),
+                }
+        })
+        .unwrap()
+        .place;
+    phone_a.open(place_a.clone()).await.unwrap();
+    assert!(!phone_a.talk(place_a.clone()).sealed);
+    assert_eq!(phone_a.sealed_begin(place_a.clone()).await, None);
+
+    phone_b.load_directs().await.unwrap();
+    let place_b = Place::Direct {
+        dm_id: dm.id.clone(),
+        user_id: ada.id.clone(),
+    };
+    phone_b.open(place_b.clone()).await.unwrap();
+    eventually(&mut told_b, || {
+        phone_b.talk(place_b.clone()).standing == Some(SealedStanding::Active)
+    })
+    .await;
+    assert!(phone_b.talk(place_b.clone()).sealed);
+
+    let words = format!("gizli merhaba {}", &random_id("w")[2..10]);
+    phone_a.open(place_a.clone()).await.unwrap();
+    eventually(&mut told_a, || {
+        phone_a.talk(place_a.clone()).standing == Some(SealedStanding::Active)
+    })
+    .await;
+    phone_a
+        .send(place_a.clone(), words.clone(), None)
+        .await
+        .unwrap();
+    eventually(&mut told_b, || {
+        phone_b
+            .talk(place_b.clone())
+            .messages
+            .iter()
+            .any(|m| m.words == words && !m.mine)
+    })
+    .await;
+    phone_b
+        .send(place_b.clone(), "and back".into(), None)
+        .await
+        .unwrap();
+    eventually(&mut told_a, || {
+        phone_a
+            .talk(place_a.clone())
+            .messages
+            .iter()
+            .any(|m| m.words == "and back")
+    })
+    .await;
+    let mine = phone_a
+        .talk(place_a.clone())
+        .messages
+        .into_iter()
+        .find(|m| m.words == words)
+        .unwrap();
+    assert!(mine.mine && mine.delivery == Delivery::Sent);
+    // A reply to a quote is not carried in an encrypted conversation yet: nothing goes the plain way instead.
+    assert_eq!(
+        phone_a
+            .send(place_a.clone(), "quoted".into(), Some(mine.id.clone()))
+            .await,
+        Err(Trouble::Sealed)
+    );
+
+    // The server keeps no word of it.
+    let kept = ada
+        .api
+        .dm_messages(&ada.token, &dm.id, 50, None)
+        .await
+        .unwrap();
+    assert!(
+        kept.iter()
+            .all(|m| !m.content.contains("gizli") && !m.content.contains("and back"))
+    );
+
+    // The same safety code on both sides; compared, it is marked so.
+    let code = phone_a.safety_code(place_a.clone()).await.unwrap();
+    assert_eq!(phone_b.safety_code(place_b.clone()).await.unwrap(), code);
+    assert_eq!(
+        phone_a.sealed_trust(place_a.clone()).await,
+        Some(SealedTrust::Unverified)
+    );
+    assert_eq!(
+        phone_a.sealed_decide(place_a.clone(), code, true).await,
+        None
+    );
+    assert_eq!(
+        phone_a.sealed_trust(place_a.clone()).await,
+        Some(SealedTrust::Verified)
+    );
+
+    // The phone starts again: the same device, from its file and the key in the vault, reads what it had.
+    drop(phone_a);
+    let (again, _told) = phone(&base, &keys_a);
+    again.keep_sealed_in(dir_a.clone());
+    assert!(again.resume().await.unwrap().is_some());
+    again.load_directs().await.unwrap();
+    again.open(place_a.clone()).await.unwrap();
+    assert!(
+        again
+            .talk(place_a.clone())
+            .messages
+            .iter()
+            .any(|m| m.words == words)
+    );
+    assert_eq!(
+        again.sealed_trust(place_a.clone()).await,
+        Some(SealedTrust::Verified)
+    );
+
+    again.sign_out().await.unwrap();
+    phone_b.sign_out().await.unwrap();
+    let _ = std::fs::remove_dir_all(&dir_a);
+    let _ = std::fs::remove_dir_all(&dir_b);
 }
 
 /// Waits longer than [`eventually`]: walking to a portal takes some seconds.

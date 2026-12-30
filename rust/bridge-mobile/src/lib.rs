@@ -14,6 +14,7 @@ mod pairing;
 mod people;
 mod play;
 mod sealed;
+mod sealed_phone;
 mod talk;
 mod trouble;
 mod views;
@@ -29,6 +30,7 @@ pub use play::{
     RoundPhase, Stage,
 };
 pub use sealed::{SealedStanding, SealedTrouble};
+pub use sealed_phone::SealedTrust;
 pub use trouble::Trouble;
 pub use views::{
     Attached, Changed, ChannelRow, ChannelSection, Delivery, DirectRow, Face, Link, MessageRow,

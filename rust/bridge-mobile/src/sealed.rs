@@ -170,7 +170,9 @@ fn append_of(one: &Outgoing, group: &str, info: &SealedConversation) -> SealedAp
 }
 
 struct Core<P> {
-    device: Device,
+    /// Behind a lock of its own, so that the courier's steps can be sent between threads; one step holds the
+    /// courier's lock already, so this one is never waited for.
+    device: std::sync::Mutex<Device>,
     post: P,
     own: DeviceId,
     events: Arc<dyn Events>,
@@ -198,7 +200,7 @@ impl<P: Post> Courier<P> {
         let own = device.id().clone();
         Self {
             core: Mutex::new(Core {
-                device,
+                device: std::sync::Mutex::new(device),
                 post,
                 own,
                 events,
@@ -216,7 +218,7 @@ impl<P: Post> Courier<P> {
 
     /// The code this phone shows, to be let in by another device of the person.
     pub(crate) async fn device_code(&self) -> String {
-        self.core.lock().await.device.device_code()
+        self.core.lock().await.dev().device_code()
     }
 
     /// Say that this phone is here, and hand in key packages when few are left.
@@ -290,22 +292,22 @@ impl<P: Post> Courier<P> {
         self.core
             .lock()
             .await
-            .device
+            .dev()
             .safety_code(conversation, user)
             .ok()
     }
 
     pub(crate) async fn trust(&self, conversation: &str, user: &str) -> Option<Trust> {
-        self.core.lock().await.device.trust(conversation, user).ok()
+        self.core.lock().await.dev().trust(conversation, user).ok()
     }
 
     /// The codes were compared and found the same (`verify`), or the person goes on without.
     pub(crate) async fn decide(&self, conversation: &str, user: &str, code: &str, verify: bool) {
         let mut core = self.core.lock().await;
         let decided = if verify {
-            core.device.verify(conversation, user, code)
+            core.dev().verify(conversation, user, code)
         } else {
-            core.device.accept(conversation, user, code)
+            core.dev().accept(conversation, user, code)
         };
         if decided.is_err() {
             core.events.trouble(SealedTrouble::CodeChanged);
@@ -317,7 +319,7 @@ impl<P: Post> Courier<P> {
     pub(crate) async fn page(&self, conversation: &str, before: Option<i64>) -> Vec<(i64, Entry)> {
         let core = self.core.lock().await;
         let mut lines = core
-            .device
+            .dev()
             .entries(conversation, before, PAGE)
             .unwrap_or_default();
         lines.sort_by_key(|(position, _)| *position);
@@ -325,14 +327,21 @@ impl<P: Post> Courier<P> {
     }
 
     /// Whether this phone takes part in `conversation`.
+    #[cfg(test)]
     pub(crate) async fn here(&self, conversation: &str) -> bool {
         self.core.lock().await.room(conversation).is_some()
     }
 }
 
 impl<P: Post> Core<P> {
+    fn dev(&self) -> std::sync::MutexGuard<'_, Device> {
+        self.device
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
     fn room(&self, conversation: &str) -> Option<Conversation> {
-        self.device.conversation(conversation).ok().flatten()
+        self.dev().conversation(conversation).ok().flatten()
     }
 
     async fn register(&mut self) -> bool {
@@ -351,7 +360,7 @@ impl<P: Post> Core<P> {
         }
         // One more than the server keeps: the last is used again when all others are taken.
         let mut made: Vec<Sealed> = self
-            .device
+            .dev()
             .key_packages(PACKAGES + 1)
             .map_err(store)?
             .into_iter()
@@ -420,7 +429,7 @@ impl<P: Post> Core<P> {
             && room.group != state.group
             && !self.anew.contains(conversation)
         {
-            self.device.abandon(conversation).map_err(store)?;
+            self.dev().abandon(conversation).map_err(store)?;
             here = None;
         }
         let room = match here {
@@ -441,7 +450,7 @@ impl<P: Post> Core<P> {
         }
         if room.epoch == 0 {
             self.anew.remove(conversation);
-            self.device
+            self.dev()
                 .begin_after(conversation, state.since - 1)
                 .map_err(store)?;
         }
@@ -469,7 +478,7 @@ impl<P: Post> Core<P> {
             let mut ended = None;
             for line in &log.lines {
                 match self
-                    .device
+                    .dev()
                     .receive(conversation, line.position, line.at, &line.bytes.0)
                 {
                     Ok(received) => fresh.extend(received.entries),
@@ -515,7 +524,8 @@ impl<P: Post> Core<P> {
             at: invited.at,
             bytes: &invited.bytes.0,
         };
-        match self.device.join(conversation, names.as_deref(), invitation) {
+        let joined = self.dev().join(conversation, names.as_deref(), invitation);
+        match joined {
             Ok(received) => self.events.lines(conversation, received.entries, false),
             // Of no use: what it was made for is not here, or it breaks a rule.
             Err(Error::Refused(_) | Error::Mls(_)) => {
@@ -543,7 +553,7 @@ impl<P: Post> Core<P> {
         self.known
             .iter()
             .filter(|other| other.as_str() != but)
-            .find_map(|other| self.device.code_inside(other, of).ok().flatten())
+            .find_map(|other| self.dev().code_inside(other, of).ok().flatten())
     }
 
     async fn plan_members(
@@ -604,12 +614,9 @@ impl<P: Post> Core<P> {
             .is_none_or(|at| now - at >= REFRESH_PAUSE_MS);
         let refresh = rested
             && room.members.len() > 1
-            && self
-                .device
-                .wants_refresh(conversation, now)
-                .unwrap_or(false);
+            && self.dev().wants_refresh(conversation, now).unwrap_or(false);
         if room.epoch == 0 || refresh || !add.is_empty() || !gone.is_empty() {
-            self.device.plan(conversation, &add, &gone).map_err(store)?;
+            self.dev().plan(conversation, &add, &gone).map_err(store)?;
             // Every change replaces the keys of the device that makes it.
             self.refreshed.insert(conversation.into(), now);
         }
@@ -633,7 +640,7 @@ impl<P: Post> Core<P> {
             let Some(of) = wanted.iter().find(|d| d.device == device) else {
                 continue;
             };
-            let Ok(code) = self.device.code_in(of, &package.0) else {
+            let Ok(code) = self.dev().code_in(of, &package.0) else {
                 continue;
             };
             if of.user == self.own.user
@@ -695,7 +702,7 @@ impl<P: Post> Core<P> {
             let Some(id) = own.iter().find(|d| d.device == device) else {
                 continue;
             };
-            if let Ok(code) = self.device.code_in(id, &package.0)
+            if let Ok(code) = self.dev().code_in(id, &package.0)
                 && digits(&code) == wanted
             {
                 return Ok(Some((id.clone(), code)));
@@ -706,7 +713,7 @@ impl<P: Post> Core<P> {
 
     /// Hand the server what waits. True when the conversation has to be looked at again.
     async fn flush(&mut self, conversation: &str, info: &SealedConversation) -> Result<bool, Halt> {
-        let out = match self.device.outgoing(conversation) {
+        let out = match self.dev().outgoing(conversation) {
             Ok(out) => out,
             // Somebody's keys changed: it waits for the person.
             Err(Error::Refused(_)) => return Ok(false),
@@ -725,13 +732,13 @@ impl<P: Post> Core<P> {
                     match code.as_deref() {
                         Some("STALE") => return Ok(true),
                         Some("DEVICE_GONE") => {
-                            self.device.unplan(conversation).map_err(store)?;
+                            self.dev().unplan(conversation).map_err(store)?;
                             return Ok(true);
                         }
                         // Not the connection, so trying again is of no use.
                         Some(code) if status(&e) != Some(429) => {
                             if what.change.is_some() {
-                                self.device.unplan(conversation).map_err(store)?;
+                                self.dev().unplan(conversation).map_err(store)?;
                             }
                             self.fail_waiting(conversation, code);
                             return Ok(false);
@@ -746,8 +753,9 @@ impl<P: Post> Core<P> {
 
     /// Nothing of this conversation that still waits is going to be sent.
     fn fail_waiting(&mut self, conversation: &str, why: &str) {
-        for (id, _) in self.device.waiting(conversation).unwrap_or_default() {
-            let _ = self.device.discard(conversation, &id);
+        let waiting = self.dev().waiting(conversation).unwrap_or_default();
+        for (id, _) in waiting {
+            let _ = self.dev().discard(conversation, &id);
             let nonce = self.nonces.remove(&id).unwrap_or(id);
             self.events.failed(conversation, &nonce, why);
         }
@@ -772,7 +780,8 @@ impl<P: Post> Core<P> {
             self.settle(conversation, false).await;
         }
         let payload = Payload::text(text);
-        match self.device.send(conversation, payload) {
+        let sent = self.dev().send(conversation, payload);
+        match sent {
             Ok(id) => {
                 self.nonces.insert(id, nonce.into());
             }
@@ -785,7 +794,7 @@ impl<P: Post> Core<P> {
     }
 
     async fn alter(&mut self, conversation: &str, payload: Payload) {
-        if self.device.send(conversation, payload).is_err() {
+        if self.dev().send(conversation, payload).is_err() {
             return self.events.trouble(SealedTrouble::NotDone);
         }
         self.settle(conversation, false).await;
@@ -826,12 +835,12 @@ impl<P: Post> Core<P> {
         let names: Option<Vec<&str>> = people
             .as_ref()
             .map(|all| all.iter().map(String::as_str).collect());
-        self.device.begin(conversation, names.as_deref())
+        self.dev().begin(conversation, names.as_deref())
     }
 
     fn give_up(&mut self, conversation: &str) {
         self.fail_waiting(conversation, "NOT_OPEN");
-        let _ = self.device.abandon(conversation);
+        let _ = self.dev().abandon(conversation);
     }
 }
 
