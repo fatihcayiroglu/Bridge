@@ -747,10 +747,25 @@ mod tests {
         choice: CaptureChoice,
         chosen: bool,
     ) -> (Entity<ClientView>, &mut gpui::VisualTestContext) {
+        let (view, cx, peer) = picker_and_peer(cx, choice, chosen);
+        std::mem::forget(peer);
+        (view, cx)
+    }
+
+    /// The same, with the other end of the line to the backend, to see what was sent.
+    #[cfg(target_os = "linux")]
+    fn picker_and_peer(
+        cx: &mut gpui::TestAppContext,
+        choice: CaptureChoice,
+        chosen: bool,
+    ) -> (
+        Entity<ClientView>,
+        &mut gpui::VisualTestContext,
+        crate::backend::BackendPeer,
+    ) {
         cx.update(crate::ui::bind_keys);
         cx.executor().allow_parking();
         let (ui_link, peer) = crate::backend::link();
-        std::mem::forget(peer);
         let commands = ui_link.commands.clone();
         let (view, cx) = cx.add_window_view(move |window, cx| {
             let mut v = ClientView::new(commands, window, cx);
@@ -759,6 +774,14 @@ mod tests {
                 user: serde_json::from_value(me).unwrap(),
             });
             v.state.conn = Some(crate::state::ConnState::Online);
+            v.state.voice = Some(crate::state::VoiceUi {
+                channel_id: "v1".into(),
+                phase: crate::state::VoicePhase::Connected,
+                sent_frames: 0,
+                peers: 1,
+                received_rtp: 0,
+                lost_rtp: 0,
+            });
             v
         });
         cx.simulate_resize(gpui::size(px(1500.), px(1100.)));
@@ -773,7 +796,7 @@ mod tests {
             cx.notify();
         });
         cx.run_until_parked();
-        (view, cx)
+        (view, cx, peer)
     }
 
     fn screen_of_4k() -> CaptureChoice {
@@ -913,6 +936,89 @@ mod tests {
                 "{lines:?}"
             );
             assert!(lines[1].ends_with(i18n::t(Msg::SumCodec)), "{lines:?}");
+        });
+    }
+
+    #[cfg(target_os = "linux")]
+    #[gpui::test]
+    fn nothing_is_sent_before_share_is_pressed_and_its_buttons_stay_in_reach(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        let mut camera = CaptureChoice::new(CaptureTarget::AnyCamera, "Camera", Some((1280, 720)));
+        camera.fps = Some(30);
+        let (view, cx, mut peer) = picker_and_peer(cx, camera, true);
+        let there = |view: &Entity<ClientView>, cx: &mut gpui::VisualTestContext, key: &str| {
+            cx.run_until_parked();
+            view.read_with(cx, |v, _| v.press_bounds(key).is_some())
+        };
+        let press = |view: &Entity<ClientView>, cx: &mut gpui::VisualTestContext, key: &str| {
+            view.update_in(cx, |v, window, cx| {
+                assert!(v.press_named(key, window, cx), "{key}")
+            });
+            cx.run_until_parked();
+        };
+        let started = |peer: &mut crate::backend::BackendPeer| {
+            let mut n = 0;
+            while let Ok(command) = peer.commands.try_recv() {
+                if let Command::Capture {
+                    action: crate::media::CaptureAction::Start(_),
+                    ..
+                } = command
+                {
+                    n += 1;
+                }
+            }
+            n
+        };
+        // Choosing, changing and the simple and the advanced settings send nothing.
+        press(&view, cx, "share-for-performance");
+        assert!(there(&view, cx, "share-advanced"));
+        press(&view, cx, "share-advanced");
+        view.read_with(cx, |v, _| assert!(v.state.share_how.advanced));
+        // In the advanced settings the groups fold, one by one.
+        assert!(there(&view, cx, "share-fold-0"));
+        press(&view, cx, "share-fold-0");
+        press(&view, cx, "share-fold-0");
+        assert_eq!(
+            started(&mut peer),
+            0,
+            "nothing of the picture left before Share"
+        );
+        // Share and Cancel stay in reach, in a narrow window too.
+        for wide in [1500., 800.] {
+            cx.simulate_resize(gpui::size(px(wide), px(700.)));
+            assert!(
+                there(&view, cx, "share-start") && there(&view, cx, "share-cancel"),
+                "{wide}"
+            );
+        }
+        press(&view, cx, "share-start");
+        assert_eq!(started(&mut peer), 1, "Share starts it, once");
+        view.read_with(cx, |v, _| {
+            assert!(v.shell.picker.is_none(), "the picker closes")
+        });
+    }
+
+    #[cfg(target_os = "linux")]
+    #[gpui::test]
+    fn where_nothing_is_chosen_a_note_says_to_choose_and_share_waits(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        let (view, cx, mut peer) = picker_and_peer(cx, screen_of_4k(), false);
+        view.read_with(cx, |v, _| {
+            assert!(v.shell.picker.as_ref().unwrap().chosen.is_none())
+        });
+        view.update_in(cx, |v, window, cx| {
+            v.press_named("share-start", window, cx);
+        });
+        cx.run_until_parked();
+        let mut sent = 0;
+        while let Ok(command) = peer.commands.try_recv() {
+            sent += usize::from(matches!(command, Command::Capture { .. }));
+        }
+        assert_eq!(sent, 0, "nothing starts without a choice");
+        view.read_with(cx, |v, _| {
+            assert!(v.shell.picker.is_some(), "the picker stays open")
         });
     }
 

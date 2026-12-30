@@ -112,6 +112,33 @@ mod tests {
     }
 
     #[test]
+    fn each_person_is_heard_from_silent_to_twice_as_loud_and_the_others_as_before() {
+        let mut s = AppState::default();
+        // What the audio gets is the whole of it, at once.
+        let sent = s.set_volume_of("ada", 0);
+        assert_eq!(sent, [Command::VoicePrefs(s.voice_prefs.clone())]);
+        assert_eq!(s.volume_of("ada"), 0, "silent is a volume too");
+        s.set_volume_of("bob", 250);
+        assert_eq!(s.volume_of("bob"), 200, "never more than twice as loud");
+        s.set_volume_of("cem", 137);
+        assert_eq!(s.volume_of("cem"), 137, "every percent between");
+        assert_eq!(
+            s.volume_of("dia"),
+            100,
+            "whoever was not changed is heard as before"
+        );
+        // Back to as before keeps nothing.
+        s.set_volume_of("cem", 100);
+        let kept: Vec<_> = s
+            .voice_prefs
+            .volumes
+            .iter()
+            .map(|(u, p)| (u.as_str(), *p))
+            .collect();
+        assert_eq!(kept, [("ada", 0), ("bob", 200)]);
+    }
+
+    #[test]
     fn choices_outlive_the_program_and_an_unplugged_device() {
         let dir = std::env::temp_dir().join(format!("bridge-sound-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();

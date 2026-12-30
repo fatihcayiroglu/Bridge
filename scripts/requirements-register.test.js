@@ -20,3 +20,20 @@ test('progress is said by state, not by an unmeasured percentage (directive 46)'
   for (const claim of ['about 80% complete', '90 % done', 'implemented to 70%', 'ready at 95%', 'ten percent complete']) assert.equal(completionClaim(claim), true, claim);
   for (const fine of ['branch coverage 90% or more', 'packet loss up to 5%', '25 of 37 cells automated', '']) assert.equal(completionClaim(fine), false, fine);
 });
+
+test('the master documents are kept, and say what a new session starts from (D9-07, D10-02)', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const doc = (name) => fs.readFileSync(path.join(__dirname, '..', 'docs', name), 'utf8');
+  // The directives are kept word for word: every requirement of them has its row (the test above), and each is a section.
+  const directives = doc('MASTER-DIRECTIVES.md');
+  for (const n of [8, 9, 10]) assert.match(directives, new RegExp(`^## ${n}\\. `, 'm'), `directive ${n}`);
+  // The roadmap says the state of each row and what comes next.
+  assert.match(doc('MASTER-ROADMAP.md'), /^\| Row \| State \| Next \| Needs \|$/m);
+  // The matrix leads to the register, which says the state of each requirement.
+  assert.match(doc('MASTER-REQUIREMENTS-MATRIX.md'), /requirements\/REGISTER\.tsv/);
+  // The handoff says how to go on from the repository alone, without any conversation.
+  const handoff = doc('DEVELOPMENT-HANDOFF.md');
+  assert.match(handoff, /^## Rules in short$/m);
+  assert.match(handoff, /^## Start on a new computer$/m);
+});
