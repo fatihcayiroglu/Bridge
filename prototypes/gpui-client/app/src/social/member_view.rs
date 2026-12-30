@@ -2,7 +2,7 @@
 
 use gpui::{AnyElement, Context, FontWeight, IntoElement, div, prelude::*, px, uniform_list};
 
-use super::members::Member;
+use super::members::{Member, Part};
 use super::view::{GREY, line};
 use crate::forms::Field;
 use crate::i18n::{self, Msg, t};
@@ -19,7 +19,8 @@ const ROW: f32 = 44.;
 
 /// A line of the list; all are of one height.
 enum Line {
-    Heading(String),
+    /// The words, the part it opens and folds, whether it is folded, and a role's colour.
+    Heading(String, Part, bool, Option<u32>),
     Member(Box<Member>),
 }
 
@@ -28,24 +29,33 @@ type Run = Box<dyn Fn(&mut ClientView, &mut Context<ClientView>)>;
 impl ClientView {
     pub(crate) fn members_panel(&self, cx: &Context<Self>) -> AnyElement {
         let members = &self.state.social.members;
-        let found = members.found(self.member_filter.read(cx).text());
-        let there = found.iter().filter(|m| m.is_there()).count();
+        let parts = members.parts(self.member_filter.read(cx).text());
+        let found = !parts.is_empty();
         let mut lines = vec![];
-        for (group, msg) in [
-            (&found[..there], Msg::MembersThere),
-            (&found[there..], Msg::MembersAway),
-        ] {
-            if !group.is_empty() {
-                let count = group.len().to_string();
-                lines.push(Line::Heading(i18n::tf(msg, &[("count", &count)])));
-                let group = group.iter().map(|m| Line::Member(Box::new((*m).clone())));
-                lines.extend(group);
+        // Who is there stands under the highest role set apart for them (D11-07-07); every part folds.
+        for (part, group) in parts {
+            let count = group.len().to_string();
+            let (words, colour) = match &part {
+                Part::Role(role) => {
+                    let words = i18n::tf(
+                        Msg::MembersGroup,
+                        &[("name", &role.name), ("count", &count)],
+                    );
+                    (words, role.color)
+                }
+                Part::There => (i18n::tf(Msg::MembersThere, &[("count", &count)]), None),
+                Part::Away => (i18n::tf(Msg::MembersAway, &[("count", &count)]), None),
+            };
+            let folded = members.is_folded(&part);
+            lines.push(Line::Heading(words, part, folded, colour));
+            if !folded {
+                lines.extend(group.iter().map(|m| Line::Member(Box::new((*m).clone()))));
             }
         }
         let state = match (&members.list.error, members.list.loading) {
             (Some(e), _) => Some(line(e.clone(), theme::WARN)),
             (None, true) if members.all().is_empty() => Some(line(t(Msg::Loading), GREY)),
-            _ if found.is_empty() => Some(line(t(Msg::SearchNoResults), GREY)),
+            _ if !found => Some(line(t(Msg::SearchNoResults), GREY)),
             _ => None,
         };
         let more = members.next.is_some() && !members.list.loading;
@@ -59,14 +69,9 @@ impl ClientView {
             lines.len(),
             cx.processor(move |v, range: std::ops::Range<usize>, _, cx| {
                 let shown = lines[range].iter().map(|line| match line {
-                    Line::Heading(words) => div()
-                        .h(px(ROW))
-                        .px_2()
-                        .pb_1()
-                        .flex()
-                        .items_end()
-                        .child(kit::overline(words.clone()))
-                        .into_any_element(),
+                    Line::Heading(words, part, folded, colour) => {
+                        v.member_heading(words, part, *folded, *colour, cx)
+                    }
                     Line::Member(member) => v.member_row(member, cx),
                 });
                 shown.collect::<Vec<_>>()
@@ -89,6 +94,50 @@ impl ClientView {
             .child(list.flex_1().px_1())
             .children(more.map(|more| div().p_2().child(more)))
             .into_any_element()
+    }
+
+    /// The heading of a part, pressed to fold it away or open it again.
+    fn member_heading(
+        &self,
+        words: &str,
+        part: &Part,
+        folded: bool,
+        colour: Option<u32>,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let arrow = match folded {
+            true => "▸",
+            false => "▾",
+        };
+        let dot = colour.map(|c| {
+            div()
+                .size(px(8.))
+                .flex_none()
+                .rounded_full()
+                .bg(gpui::rgb(c))
+        });
+        let look = div()
+            .w_full()
+            .h(px(ROW))
+            .px_2()
+            .pb_1()
+            .flex()
+            .items_end()
+            .gap_1()
+            .rounded(kit::corner(kit::SMALL))
+            .hover(|d| d.bg(theme::rgb(theme::RAISED)))
+            .child(kit::overline(arrow))
+            .children(dot.map(|d| div().pb(px(4.)).child(d)))
+            .child(kit::overline(words.to_string()));
+        // Open is on; assistive technology hears whether it is folded.
+        let press =
+            Press::new(format!("member-part-{}", part.key()), words.to_string()).on(!folded);
+        let part = part.clone();
+        self.press(look, press, cx, move |v, _, cx| {
+            v.state.social.members.fold(&part);
+            cx.notify();
+        })
+        .into_any_element()
     }
 
     fn member_face(&self, member: &Member, size: f32) -> gpui::Div {

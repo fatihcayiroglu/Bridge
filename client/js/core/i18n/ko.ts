@@ -4703,6 +4703,12 @@ const translations: Record<string, string> = {
   "dfy_why_query": "검색어와 일치",
   "dfy_why_size": "큰 커뮤니티",
   "dfy_why_activity": "지금 활발함",
+  "pw_sidebar": "채널 패널 너비",
+  "pw_members": "멤버 목록 너비",
+  "pw_value": "{n}픽셀",
+  "rg_apart": "목록에서 따로 표시",
+  "rg_apart_aria": "멤버 목록에서 {role} 멤버를 따로 표시",
+  "rg_hidden_note": "프로필에서 숨긴 역할은 멤버 목록에서도 따로 표시되지 않습니다.",
 };
 
 export default translations;

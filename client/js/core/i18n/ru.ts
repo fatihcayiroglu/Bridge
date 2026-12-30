@@ -4703,6 +4703,12 @@ const translations: Record<string, string> = {
   "dfy_why_query": "подходит к вашему поиску",
   "dfy_why_size": "большое сообщество",
   "dfy_why_activity": "активно сейчас",
+  "pw_sidebar": "Ширина панели каналов",
+  "pw_members": "Ширина списка участников",
+  "pw_value": "{n} пикс.",
+  "rg_apart": "Отдельно в списке",
+  "rg_apart_aria": "Показывать участников роли {role} отдельно в списке участников",
+  "rg_hidden_note": "Роль, скрытая в профилях, не выделяется и в списке участников.",
 };
 
 export default translations;

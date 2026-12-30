@@ -402,6 +402,8 @@ CREATE TABLE IF NOT EXISTS roles (
   -- gosterilmeyecegi. Yalnizca MANAGE_ROLES degistirebilir; izinleri,
   -- hiyerarsiyi veya kanal yetkilendirmesini ETKILEMEZ.
   "displayOnProfile" BOOLEAN NOT NULL DEFAULT TRUE,
+  -- SUNUM AYARI (yetki DEGILDIR, migration 144): rolun uyeleri uye listesinde ayri bir grupta gosterilir.
+  hoist BOOLEAN NOT NULL DEFAULT FALSE,
   "createdAt" BIGINT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_roles_server ON roles("serverId");

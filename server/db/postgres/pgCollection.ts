@@ -159,8 +159,8 @@ const ALLOWED_COLUMNS = new Set([
   'uploadedBy', 'completedAt', 'deletedAt', 'enabled', 'nextAt',
   // Soundboard library/user-state (migration 059).
   'soundId', 'favorite', 'favoritedAt', 'playCount',
-  // Migration 022 — rol sunum bayragi (yetki DEGIL).
-  'displayOnProfile',
+  // Migration 022 — rol sunum bayragi (yetki DEGIL); 144 — uye listesinde ayri grup (yetki DEGIL).
+  'displayOnProfile', 'hoist',
   // Migration 025 — kişisel Saved / Follow-up hedef kimlikleri.
   // `messageId` zaten aşağıdaki canlı şema kümesinde yer alır.
   'destinationType', 'destinationId',

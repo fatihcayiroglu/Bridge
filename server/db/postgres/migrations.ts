@@ -1533,6 +1533,8 @@ const EXTRA_TABLES: string[] = [
 )`,
   `CREATE INDEX IF NOT EXISTS idx_channel_whiteboards_channel ON channel_whiteboards ("channelId", "updatedAt" DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_channel_whiteboards_created_by ON channel_whiteboards ("createdBy")`,
+  // Migration 144 — members of a role shown apart in the member list (D11-07-07); presentation only, never a right.
+  `ALTER TABLE roles ADD COLUMN IF NOT EXISTS hoist BOOLEAN NOT NULL DEFAULT FALSE`,
   // Migration 074 — storage format of channel message text (0 legacy sanitized, 1 raw).
   // Mirrored here so a booting instance never writes `contentFormat` into a table without it.
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS "contentFormat" SMALLINT NOT NULL DEFAULT 0`,

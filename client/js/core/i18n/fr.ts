@@ -4703,6 +4703,12 @@ const translations: Record<string, string> = {
   "dfy_why_query": "correspond à votre recherche",
   "dfy_why_size": "une grande communauté",
   "dfy_why_activity": "active en ce moment",
+  "pw_sidebar": "Largeur du panneau des salons",
+  "pw_members": "Largeur de la liste des membres",
+  "pw_value": "{n} pixels",
+  "rg_apart": "À part dans la liste",
+  "rg_apart_aria": "Afficher à part les membres de {role} dans la liste des membres",
+  "rg_hidden_note": "Un rôle masqué sur les profils n’est pas non plus affiché à part dans la liste des membres.",
 };
 
 export default translations;

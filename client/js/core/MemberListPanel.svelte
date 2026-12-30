@@ -28,6 +28,8 @@
     statusText?: string;
     statusEmoji?: string;
     intent?: string;
+    /** The highest role the server sets apart for this member (D11-07-07); presentation only. */
+    listGroup?: { id?: string; name?: string; color?: string; position?: number };
   }
 
   let members = $state<Member[]>([]);
@@ -49,14 +51,47 @@
   // Directive 11 (member list): search, groups that fold, and no more rows drawn than are useful at once.
   const PAGE = 150;
   let query = $state('');
-  let folded = $state<{ online: boolean; offline: boolean }>({ online: false, offline: false });
-  let shown = $state<{ online: number; offline: number }>({ online: PAGE, offline: PAGE });
+  let folded = $state<Record<string, boolean>>({});
+  let shown = $state<Record<string, number>>({});
   const needle = $derived(query.trim().toLocaleLowerCase());
   const matches = (member: Member): boolean => !needle
     || [member.displayName, member.nickname, member.username].some((v) => typeof v === 'string' && v.toLocaleLowerCase().includes(needle));
-  const online = $derived(members.filter(member => member.status !== 'offline' && matches(member)));
-  const offline = $derived(members.filter(member => member.status === 'offline' && matches(member)));
-  $effect(() => { void needle; shown = { online: PAGE, offline: PAGE }; });
+  type Group = { key: string; list: Member[]; label: string; color?: string; offline: boolean };
+  /** A role set apart, as the server sent it; anything malformed sets nobody apart. */
+  const roleGroupOf = (member: Member): { id: string; name: string; color: string; position: number } | null => {
+    const g = member.listGroup;
+    if (!g || typeof g.id !== 'string' || !g.id || typeof g.name !== 'string' || !g.name.trim()) return null;
+    return { id: g.id, name: g.name.trim().slice(0, 100), color: typeof g.color === 'string' ? g.color : '', position: Number(g.position) || 0 };
+  };
+  /**
+   * Who is on line stands under the highest role the community sets apart for them, highest role first, then the rest on
+   * line, then who is off line (D11-07-07). Those off line are never set apart, as elsewhere.
+   */
+  const groups = $derived.by((): Group[] => {
+    const roleGroups = new Map<string, Group & { position: number }>();
+    const rest: Member[] = [];
+    const away: Member[] = [];
+    for (const member of members) {
+      if (!matches(member)) continue;
+      if (member.status === 'offline') { away.push(member); continue; }
+      const role = roleGroupOf(member);
+      if (!role) { rest.push(member); continue; }
+      const key = `role:${role.id}`;
+      const group = roleGroups.get(key) ?? { key, list: [], label: role.name, color: role.color, offline: false, position: role.position };
+      group.list.push(member);
+      roleGroups.set(key, group);
+    }
+    const ordered = [...roleGroups.values()].sort((a, b) => b.position - a.position || a.label.localeCompare(b.label));
+    return [
+      ...ordered,
+      { key: 'online', list: rest, label: t('members_online', 'Çevrimiçi'), offline: false },
+      { key: 'offline', list: away, label: t('members_offline', 'Çevrimdışı'), offline: true },
+    ];
+  });
+  const anyMatch = $derived(groups.some((group) => group.list.length > 0));
+  $effect(() => { void needle; shown = {}; });
+  const shownOf = (key: string): number => shown[key] ?? PAGE;
+  const safeColor = (value?: string): string | undefined => (value && /^#[0-9a-f]{3,8}$/i.test(value) ? value : undefined);
 
   /**
    * UX — ÜYEDEN DOĞRUDAN MESAJ (P0).
@@ -327,20 +362,21 @@
       <input type="search" class="member-search-input" bind:value={query}
              placeholder={t('members_search', 'Üye ara')} aria-label={t('members_search', 'Üye ara')} />
     </div>
-    {#if online.length === 0 && offline.length === 0}
+    {#if !anyMatch}
       <div class="member-state" role="status">{t('members_no_match', 'Bu aramaya uyan üye yok.')}</div>
     {/if}
-    {#each [{ key: 'online' as const, list: online, label: t('members_online', 'Çevrimiçi') }, { key: 'offline' as const, list: offline, label: t('members_offline', 'Çevrimdışı') }] as group (group.key)}
+    {#each groups as group (group.key)}
       {#if group.list.length > 0}
-        <button type="button" class="member-cat" class:member-cat-offline={group.key === 'offline'}
+        <button type="button" class="member-cat" class:member-cat-offline={group.offline}
+                data-group={group.key}
                 aria-expanded={!folded[group.key]} onclick={() => { folded = { ...folded, [group.key]: !folded[group.key] }; }}>
-          <span class="member-cat-arrow" aria-hidden="true">{folded[group.key] ? '▸' : '▾'}</span>{group.label} — {group.list.length}
+          <span class="member-cat-arrow" aria-hidden="true">{folded[group.key] ? '▸' : '▾'}</span>{#if safeColor(group.color)}<span class="member-cat-dot" style={`background:${safeColor(group.color)}`} aria-hidden="true"></span>{/if}{group.label} — {group.list.length}
         </button>
         {#if !folded[group.key]}
-          {#each group.list.slice(0, shown[group.key]) as member (memberId(member))}
+          {#each group.list.slice(0, shownOf(group.key)) as member (memberId(member))}
             {@const name = memberName(member)}
             {@const avatar = safeAvatar(member.avatarUrl)}
-            {@const isOffline = group.key === 'offline'}
+            {@const isOffline = group.offline}
             <button class="member-row" class:member-row-offline={isOffline} type="button" onclick={() => openProfile(member)}
                     title={`${name} — ${statusLabel(member.status)} · ${t('open_profile', 'Profili aç')}`}
                     aria-label={`${name} — ${t('open_profile', 'Profili aç')}`}>
@@ -357,9 +393,9 @@
               {#if member.badge}<span class="member-badge">{member.badge}</span>{/if}
             </button>
           {/each}
-          {#if group.list.length > shown[group.key]}
-            <button type="button" class="member-more" onclick={() => { shown = { ...shown, [group.key]: shown[group.key] + PAGE }; }}>
-              {t('members_show_more', '{count} üye daha göster', { count: Math.min(PAGE, group.list.length - shown[group.key]) })}
+          {#if group.list.length > shownOf(group.key)}
+            <button type="button" class="member-more" onclick={() => { shown = { ...shown, [group.key]: shownOf(group.key) + PAGE }; }}>
+              {t('members_show_more', '{count} üye daha göster', { count: Math.min(PAGE, group.list.length - shownOf(group.key)) })}
             </button>
           {/if}
         {/if}
@@ -393,6 +429,7 @@
   }
   .member-cat:hover, .member-cat:focus-visible { color: var(--text-2); }
   .member-cat-arrow { width: 1em; }
+  .member-cat-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; margin-inline-end: 2px; }
   .member-search { padding: 10px 12px 0; }
   .member-search-input { width: 100%; box-sizing: border-box; padding: 6px 9px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--bg-3); color: var(--text-primary); font-size: var(--type-body-sm); }
   .member-search-input:focus-visible { outline: 2px solid var(--focus-ring, var(--brand)); outline-offset: 1px; }

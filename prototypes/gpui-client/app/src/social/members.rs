@@ -1,6 +1,8 @@
 //! Who is in the open server: the list, whether they are there, and what can be done about one of
 //! them. The server sends a hundred at a time.
 
+use std::collections::BTreeSet;
+
 use bridge_net::User;
 use serde_json::Value;
 
@@ -24,6 +26,74 @@ pub struct Member {
     pub words: String,
     pub about: String,
     pub face: Face,
+    /// The highest role the server sets apart for them in the list; presentation only.
+    pub group: Option<ListGroup>,
+}
+
+/// A role whose members stand apart in the list (D11-07-07). The server sends only roles shown on profiles.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListGroup {
+    pub id: String,
+    pub name: String,
+    /// `0xrrggbb`, only from a plain hex colour.
+    pub color: Option<u32>,
+    pub position: i64,
+}
+
+impl ListGroup {
+    /// Anything malformed sets nobody apart.
+    fn of(value: Option<&Value>) -> Option<Self> {
+        let value = value?;
+        let id = value.get("id")?.as_str()?.trim();
+        let name = value.get("name")?.as_str()?.trim();
+        if id.is_empty() || name.is_empty() {
+            return None;
+        }
+        let color = value.get("color").and_then(Value::as_str).and_then(hex);
+        let position = value.get("position").and_then(Value::as_i64).unwrap_or(0);
+        let name = name.chars().take(100).collect();
+        Some(ListGroup {
+            id: id.into(),
+            name,
+            color,
+            position,
+        })
+    }
+}
+
+/// `#rgb` or `#rrggbb` as `0xrrggbb`; nothing else.
+fn hex(text: &str) -> Option<u32> {
+    let digits = text.strip_prefix('#')?;
+    if !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    match digits.len() {
+        6 => u32::from_str_radix(digits, 16).ok(),
+        3 => {
+            let wide: String = digits.chars().flat_map(|c| [c, c]).collect();
+            u32::from_str_radix(&wide, 16).ok()
+        }
+        _ => None,
+    }
+}
+
+/// A part of the list: a role set apart, the rest who are there, or who is away.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Part {
+    Role(ListGroup),
+    There,
+    Away,
+}
+
+impl Part {
+    /// What a part is folded by.
+    pub fn key(&self) -> String {
+        match self {
+            Part::Role(group) => format!("role:{}", group.id),
+            Part::There => "online".into(),
+            Part::Away => "offline".into(),
+        }
+    }
 }
 
 impl Member {
@@ -42,6 +112,7 @@ impl Member {
             words: said(&text("statusEmoji"), &text("statusText")),
             about: text("bio"),
             face: Face::of(&user.extra),
+            group: ListGroup::of(user.extra.get("listGroup")),
             username: user.username,
             id: user.id,
         }
@@ -104,6 +175,8 @@ pub struct Members {
     pub next: Option<String>,
     /// Who the panel, a moderator's action or a role is about.
     pub picked: Option<String>,
+    /// Parts of the list folded away, by `Part::key`; for the open server only.
+    pub folded: BTreeSet<String>,
 }
 
 impl Members {
@@ -127,6 +200,46 @@ impl Members {
         let mut found: Vec<&Member> = self.all().iter().filter(|m| m.matches(&wanted)).collect();
         found.sort_by_cached_key(|m| (!m.is_there(), m.name.to_lowercase()));
         found
+    }
+
+    /// The list in its parts: who is there under the highest role set apart for them, highest role first, then the
+    /// rest who are there, then who is away, who is never set apart (D11-07-07). Empty parts are left out.
+    pub fn parts(&self, wanted: &str) -> Vec<(Part, Vec<&Member>)> {
+        let mut roles: Vec<(ListGroup, Vec<&Member>)> = vec![];
+        let (mut there, mut away) = (vec![], vec![]);
+        for member in self.found(wanted) {
+            match (member.is_there(), &member.group) {
+                (false, _) => away.push(member),
+                (true, None) => there.push(member),
+                (true, Some(group)) => match roles.iter_mut().find(|(g, _)| g.id == group.id) {
+                    Some((_, list)) => list.push(member),
+                    None => roles.push((group.clone(), vec![member])),
+                },
+            }
+        }
+        roles.sort_by(|(a, _), (b, _)| {
+            b.position
+                .cmp(&a.position)
+                .then_with(|| a.name.cmp(&b.name))
+        });
+        let roles = roles.into_iter().map(|(g, list)| (Part::Role(g), list));
+        let rest = [(Part::There, there), (Part::Away, away)];
+        roles
+            .chain(rest)
+            .filter(|(_, list)| !list.is_empty())
+            .collect()
+    }
+
+    /// Folds a part away, or opens it again.
+    pub fn fold(&mut self, part: &Part) {
+        let key = part.key();
+        if !self.folded.remove(&key) {
+            self.folded.insert(key);
+        }
+    }
+
+    pub fn is_folded(&self, part: &Part) -> bool {
+        self.folded.contains(&part.key())
     }
 }
 
@@ -389,6 +502,92 @@ mod tests {
         s.apply_social(Event::MemberChanged(change));
         assert_eq!(names(&s, ""), ["Ali", "Can", "Zeynep"]);
         assert_eq!(s.social.members.found("ali")[0].words, "kahve");
+    }
+
+    #[test]
+    fn who_is_there_stands_under_their_highest_role_set_apart_and_parts_fold() {
+        let grouped = |id: &str, name: &str, status: &str, group: Value| -> User {
+            let user = json!({"_id": id, "username": id, "displayName": name, "status": status, "listGroup": group});
+            serde_json::from_value(user).unwrap()
+        };
+        let staff = json!({"id": "staff", "name": "Staff", "color": "#f00", "position": 30});
+        let helpers =
+            json!({"id": "helpers", "name": "Helpers", "color": "#00ff00", "position": 20});
+        let mut s = open();
+        let (generation, _) = asked(&s.load_members());
+        let page = vec![
+            grouped("u1", "Ana", "online", staff.clone()),
+            grouped("u2", "Ben", "idle", helpers.clone()),
+            grouped("u3", "Cem", "dnd", helpers),
+            user("u4", "Dia", "online"),
+            grouped(
+                "u5",
+                "Eli",
+                "online",
+                json!({"id": "x", "name": "  ", "color": "#fff"}),
+            ),
+            grouped(
+                "u6",
+                "Fay",
+                "online",
+                json!({"id": "evil", "name": "Evil", "color": "red;x", "position": 99}),
+            ),
+            grouped("u7", "Gus", "offline", staff),
+        ];
+        answer(&mut s, generation, true, page, None);
+        let members = &s.social.members;
+        let shape = |members: &Members, wanted: &str| -> Vec<(String, Vec<String>)> {
+            let parts = members.parts(wanted).into_iter();
+            parts
+                .map(|(p, list)| (p.key(), list.iter().map(|m| m.name.clone()).collect()))
+                .collect()
+        };
+        let names = |list: &[&str]| list.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            shape(members, ""),
+            [
+                ("role:evil".into(), names(&["Fay"])),
+                ("role:staff".into(), names(&["Ana"])),
+                ("role:helpers".into(), names(&["Ben", "Cem"])),
+                ("online".into(), names(&["Dia", "Eli"])),
+                ("offline".into(), names(&["Gus"])),
+            ]
+        );
+        // Only a plain hex colour is kept.
+        let colour = |id: &str| {
+            members
+                .all()
+                .iter()
+                .find(|m| m.id == id)
+                .and_then(|m| m.group.as_ref()?.color)
+        };
+        assert_eq!(
+            (colour("u1"), colour("u2"), colour("u6")),
+            (Some(0xff0000), Some(0x00ff00), None)
+        );
+        assert_eq!(
+            shape(members, "ana"),
+            [("role:staff".into(), names(&["Ana"]))]
+        );
+        // Going away moves a member out of their role's part.
+        let away = json!({"userId": "u1", "status": "offline"});
+        s.apply_social(Event::MemberChanged(
+            MemberChange::from_realtime("user:status", &away).unwrap(),
+        ));
+        let keys: Vec<String> = s
+            .social
+            .members
+            .parts("")
+            .iter()
+            .map(|(p, _)| p.key())
+            .collect();
+        assert_eq!(keys, ["role:evil", "role:helpers", "online", "offline"]);
+        // A part folds and opens again, by its key.
+        let helpers = s.social.members.parts("")[1].0.clone();
+        s.social.members.fold(&helpers);
+        assert!(s.social.members.is_folded(&helpers));
+        s.social.members.fold(&helpers);
+        assert!(!s.social.members.is_folded(&helpers));
     }
 
     #[test]

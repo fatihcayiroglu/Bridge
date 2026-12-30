@@ -171,6 +171,8 @@ CREATE TABLE IF NOT EXISTS roles (
   permissions BIGINT NOT NULL DEFAULT 0,
   hoist      BOOLEAN NOT NULL DEFAULT FALSE,
   "displayOnProfile" BOOLEAN NOT NULL DEFAULT TRUE,
+  -- Presentation only (migration 144): the role's members stand apart in the member list.
+  hoist BOOLEAN NOT NULL DEFAULT FALSE,
   "position" INTEGER NOT NULL DEFAULT 0,
   "createdAt" BIGINT NOT NULL
 );

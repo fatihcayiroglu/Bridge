@@ -21734,6 +21734,14 @@
                   },
                   "permissions": {
                     "type": "integer"
+                  },
+                  "displayOnProfile": {
+                    "type": "boolean",
+                    "description": "Presentation only, never a right; whether the role shows on member profiles."
+                  },
+                  "hoist": {
+                    "type": "boolean",
+                    "description": "Presentation only, never a right (migration 144); the role's members stand apart in the member list, unless the role is kept off profiles."
                   }
                 }
               }

@@ -4703,6 +4703,12 @@ const translations: Record<string, string> = {
   "dfy_why_query": "与你的搜索匹配",
   "dfy_why_size": "大型社区",
   "dfy_why_activity": "当前活跃",
+  "pw_sidebar": "频道面板宽度",
+  "pw_members": "成员列表宽度",
+  "pw_value": "{n} 像素",
+  "rg_apart": "在列表中单独显示",
+  "rg_apart_aria": "在成员列表中单独显示 {role} 的成员",
+  "rg_hidden_note": "在个人资料中隐藏的身份组也不会在成员列表中单独显示。",
 };
 
 export default translations;

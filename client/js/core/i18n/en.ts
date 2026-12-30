@@ -4669,5 +4669,11 @@ const translations: Record<string, string> = {
   "dfy_why_query": "matches your search",
   "dfy_why_size": "a large community",
   "dfy_why_activity": "active right now",
+  "pw_sidebar": "Width of the channel panel",
+  "pw_members": "Width of the member list",
+  "pw_value": "{n} pixels",
+  "rg_apart": "Shown apart",
+  "rg_apart_aria": "Show {role} members apart in the member list",
+  "rg_hidden_note": "A role hidden from profiles is not shown apart in the member list either.",
 };
 export default translations;

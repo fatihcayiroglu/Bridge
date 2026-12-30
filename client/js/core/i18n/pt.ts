@@ -4703,6 +4703,12 @@ const translations: Record<string, string> = {
   "dfy_why_query": "corresponde à sua pesquisa",
   "dfy_why_size": "uma comunidade grande",
   "dfy_why_activity": "ativa agora",
+  "pw_sidebar": "Largura do painel de canais",
+  "pw_members": "Largura da lista de membros",
+  "pw_value": "{n} píxeis",
+  "rg_apart": "À parte na lista",
+  "rg_apart_aria": "Mostrar à parte os membros de {role} na lista de membros",
+  "rg_hidden_note": "Um cargo oculto nos perfis também não é mostrado à parte na lista de membros.",
 };
 
 export default translations;

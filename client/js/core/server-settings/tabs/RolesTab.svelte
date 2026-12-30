@@ -15,6 +15,8 @@
     position?: number;
     permissions?: number;
     displayOnProfile?: boolean;
+    /** Presentation only (migration 144): members of the role stand apart in the member list. */
+    hoist?: boolean;
   }
   type EditorMode = 'closed' | 'create' | 'edit';
   type PermissionOption = { bit: number; label: string };
@@ -288,6 +290,34 @@
     }
   }
 
+  /** Sets whether the role's members stand apart in the member list (D11-07-07). Never changes a right. */
+  async function setListGroup(role: RoleRow, next: boolean, input: HTMLInputElement): Promise<void> {
+    const was = role.hoist === true;
+    if (!canManage || busy || !isStillCurrentServer(serverId)) { input.checked = was; return; }
+    savingRoleId = role._id;
+    error = '';
+    try {
+      const res = await apiFetch(`${endpoint()}/${encodeURIComponent(role._id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hoist: next }),
+      });
+      if (!isStillCurrentServer(serverId)) { input.checked = was; return; }
+      if (!res.ok) {
+        error = safeApiErrorMessage(res, t('ui_rol_guncellenemedi', 'Rol güncellenemedi.'), { report: true });
+        input.checked = was;
+        return;
+      }
+      const updated = await res.json() as RoleRow;
+      roles = roles.map(item => item._id === role._id ? { ...item, hoist: updated.hoist === true } : item);
+    } catch (err) {
+      error = safeApiErrorMessage(err, t('ui_rol_guncellenemedi', 'Rol güncellenemedi.'), { report: true });
+      input.checked = was;
+    } finally {
+      savingRoleId = '';
+    }
+  }
+
   onMount(() => { void load(); });
 </script>
 
@@ -332,6 +362,13 @@
                   <input type="checkbox" checked={role.displayOnProfile !== false} disabled={busy}
                     aria-label={t('role_show_profile_aria', undefined, { role: role.name })}
                     onchange={(event) => { void setProfileVisibility(role, event.currentTarget.checked, event.currentTarget); }} />
+                </label>
+                <label class="role-visibility" title={role.displayOnProfile === false ? t('rg_hidden_note', 'Profilde gizli bir rol üye listesinde de ayrı gösterilmez.') : undefined}>
+                  <span>{t('rg_apart', 'Listede ayrı')}</span>
+                  <input type="checkbox" checked={role.hoist === true} disabled={busy}
+                    data-testid="role-list-group"
+                    aria-label={t('rg_apart_aria', '{role} üyelerini üye listesinde ayrı göster', { role: role.name })}
+                    onchange={(event) => { void setListGroup(role, event.currentTarget.checked, event.currentTarget); }} />
                 </label>
                 <button type="button" class="role-action role-edit" disabled={busy}
                   aria-label={t('role_edit_named', '{role} düzenle', { role: role.name })}

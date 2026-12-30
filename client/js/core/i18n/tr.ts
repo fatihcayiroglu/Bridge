@@ -4674,5 +4674,11 @@ const translations: Record<string, string> = {
   "dfy_why_query": "aramana uyuyor",
   "dfy_why_size": "büyük topluluk",
   "dfy_why_activity": "şu an etkin",
+  "pw_sidebar": "Kanal panelinin genişliği",
+  "pw_members": "Üye listesinin genişliği",
+  "pw_value": "{n} piksel",
+  "rg_apart": "Listede ayrı",
+  "rg_apart_aria": "{role} üyelerini üye listesinde ayrı göster",
+  "rg_hidden_note": "Profilde gizli bir rol üye listesinde de ayrı gösterilmez.",
 };
 export default translations;

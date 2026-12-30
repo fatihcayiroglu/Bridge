@@ -4703,6 +4703,12 @@ const translations: Record<string, string> = {
   "dfy_why_query": "passt zu deiner Suche",
   "dfy_why_size": "eine große Community",
   "dfy_why_activity": "gerade aktiv",
+  "pw_sidebar": "Breite der Kanalleiste",
+  "pw_members": "Breite der Mitgliederliste",
+  "pw_value": "{n} Pixel",
+  "rg_apart": "Separat gelistet",
+  "rg_apart_aria": "{role}-Mitglieder in der Mitgliederliste separat zeigen",
+  "rg_hidden_note": "Eine im Profil verborgene Rolle wird auch in der Mitgliederliste nicht separat gezeigt.",
 };
 
 export default translations;

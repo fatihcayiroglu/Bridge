@@ -1273,6 +1273,7 @@ pub enum Msg {
     Members,
     MembersThere,
     MembersAway,
+    MembersGroup,
     PresenceAway,
     MemberFind,
     MemberNameOrId,
@@ -2052,7 +2053,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2019] = [
+pub static CATALOG: [Entry; 2020] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -22066,6 +22067,22 @@ pub static CATALOG: [Entry; 2019] = [
             "Offline ({count})",
             "Offline ({count})",
             "Hors ligne ({count})",
+        ],
+    ),
+    e(
+        Msg::MembersGroup,
+        None,
+        [
+            "{name} ({count})",
+            "{name} ({count})",
+            "{name} ({count})",
+            "{name} ({count})",
+            "{name} ({count})",
+            "{name} ({count})",
+            "{name}（{count}）",
+            "{name} ({count})",
+            "{name} ({count})",
+            "{name} ({count})",
         ],
     ),
     e(

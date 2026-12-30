@@ -217,7 +217,7 @@ const BOOLEAN_COLUMNS: Readonly<Record<string, readonly string[]>> = Object.free
   podcast_settings: ['enabled', 'explicit'],
   polls: ['allowVoteChange', 'closed', 'multiSelect'],
   refresh_tokens: ['used'],
-  roles: ['displayOnProfile'],
+  roles: ['displayOnProfile', 'hoist'],
   scheduled_msgs: ['sent'],
   soundboard_user_stats: ['favorite'],
   server_boosts: ['active'],
