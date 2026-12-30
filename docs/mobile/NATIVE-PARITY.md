@@ -54,8 +54,11 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 4. Servers, categories as headings, channels; unread only for direct messages.
 5. Read, older pages, write, reply, edit, delete, react, copy, send again or discard what failed; attachments are named, not opened or sent; no voice messages or stickers.
 7. Staying signed in, signing out here; signing in with another device both ways (this phone shows a code as squares and
-   letters, or lets another in by its typed code after the password or an app's code). Reading the squares with the camera,
-   several accounts, signing out everywhere and the list of devices are not there.
+   letters, or lets another in by its typed code after the password or an app's code). The list of devices (2026-12-30):
+   where the account is signed in, marking a session as one's own device under a name (the password or an app's code
+   again), taking the mark off, ending one session, every other one or only the unmarked ones; the core's steps are
+   tested against a real server (`rust/bridge-mobile/tests/live_server.rs`). Reading the squares with the camera, several
+   accounts and signing out everywhere are not there.
 6. Five themes from `theme.rs`, ten languages from `i18n/catalog.rs`, the system's text size, screen-reader labels and live problems; no density or reduced-motion setting.
 
 CI (`.github/workflows/native-mobile.yml`) builds both apps and runs their session tests against a real server, on an emulator image's

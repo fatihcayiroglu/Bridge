@@ -429,6 +429,8 @@ async fn a_second_step_with_the_code_of_an_app() {
 /// One phone lets another into the account by its code (`/api/pair`): wrong password refused,
 /// the session handed to the new phone is its own, codes refused, cancelled and run out.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+/// Also marks the phone that was let in as the owner's device: proving the password again is limited per address, and
+/// this test runs alone on the iOS job's server.
 async fn a_phone_lets_another_in_by_its_code() {
     let base = base();
     let owner = person(&base, "pair").await;
@@ -497,6 +499,52 @@ async fn a_phone_lets_another_in_by_its_code() {
     assert_eq!(new.me().map(|p| p.id), Some(owner.id.clone()));
     // Used once.
     assert_eq!(new.pair_wait().await, Err(Trouble::Gone));
+
+    // The phone that was let in is marked as the owner's device from the old one: a name that is no short line is
+    // refused before anything is proved, then the password again.
+    let theirs_now = new.sessions().await.unwrap();
+    let new_session = theirs_now
+        .sessions
+        .iter()
+        .find(|s| s.current)
+        .unwrap()
+        .id
+        .clone();
+    assert!(matches!(
+        old.trust_session(
+            new_session.clone(),
+            "x".repeat(41),
+            owner.password.clone(),
+            None
+        )
+        .await,
+        Err(Trouble::Refused { .. })
+    ));
+    let marked = old
+        .trust_session(
+            new_session.clone(),
+            " New phone ".into(),
+            owner.password.clone(),
+            None,
+        )
+        .await
+        .unwrap();
+    let row = marked
+        .sessions
+        .iter()
+        .find(|s| s.id == new_session)
+        .unwrap();
+    assert!(row.trusted && !row.current);
+    assert_eq!(row.name, "New phone");
+    // The new phone sees its own mark.
+    let seen = new.sessions().await.unwrap();
+    assert!(seen.sessions[0].current && seen.sessions[0].trusted);
+    // Ending only the unmarked sessions leaves the marked phone; the mark then comes off without asking again.
+    let left = old.end_other_sessions(true).await.unwrap();
+    assert!(left.sessions.iter().any(|s| s.id == new_session));
+    assert_eq!(left.unmarked_others, 0);
+    let unmarked = old.untrust_session(new_session.clone()).await.unwrap();
+    assert_eq!(unmarked.unmarked_others, 1);
 
     // A code that is refused, and one that is cancelled.
     let third = phone(&base, &Arc::new(Keys::default())).0;
@@ -584,7 +632,7 @@ async fn a_phone_keeps_friends_requests_and_blocked_people() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_phone_marks_its_owners_devices_and_ends_the_other_sessions() {
+async fn a_phone_lists_the_sessions_and_ends_the_others() {
     let base = base();
     let ada = person(&base, "devices").await;
     // A second way in for Ada, as a laptop would be.
@@ -624,37 +672,27 @@ async fn a_phone_marks_its_owners_devices_and_ends_the_other_sessions() {
             code: "THIS_SESSION".into()
         })
     );
-    // A mark wants the password again, and a name that is one short line. Proving it again shares the server's
-    // limit of five tries in five minutes with the other tests here, so this test proves it once; what a wrong
-    // password reads as is tested in the core (`pairing.rs`).
+    // Marking a device proves the password again, which shares the server's limit of five tries in five minutes
+    // per address with the other tests here; it is tested with letting a device in, on the iOS job's server
+    // (`a_phone_lets_another_in_by_its_code`). Without a mark, "only the unmarked ones" ends one of them…
     let first = others[0].clone();
-    assert!(matches!(
-        phone_a
-            .trust_session(first.clone(), "x".repeat(41), ada.password.clone(), None)
-            .await,
-        Err(Trouble::Refused { .. })
-    ));
-    let marked = phone_a
-        .trust_session(first.clone(), " Laptop ".into(), ada.password.clone(), None)
-        .await
-        .unwrap();
-    let row = marked.sessions.iter().find(|s| s.id == first).unwrap();
-    assert!(row.trusted);
-    assert_eq!(row.name, "Laptop");
-    assert_eq!(marked.unmarked_others as usize, others.len() - 1);
-
-    // Ending the unmarked ones leaves the marked one and this phone.
-    let left = phone_a.end_other_sessions(true).await.unwrap();
-    let ids: Vec<&str> = left.sessions.iter().map(|s| s.id.as_str()).collect();
-    assert_eq!(ids, [this.as_str(), first.as_str()]);
-    assert_eq!(left.unmarked_others, 0);
-
-    // The mark comes off without asking again, then that session is ended too.
-    let unmarked = phone_a.untrust_session(first.clone()).await.unwrap();
-    assert_eq!(unmarked.unmarked_others, 1);
-    let alone = phone_a.end_session(first.clone()).await.unwrap();
+    let fewer = phone_a.end_session(first.clone()).await.unwrap();
+    assert!(fewer.sessions.iter().all(|s| s.id != first));
+    assert_eq!(fewer.unmarked_others as usize, others.len() - 1);
+    // …and every other one, as nothing is marked.
+    let alone = phone_a.end_other_sessions(true).await.unwrap();
     assert_eq!(alone.sessions.len(), 1);
     assert!(alone.sessions[0].current);
+    assert_eq!(alone.unmarked_others, 0);
+    assert_eq!(
+        phone_a
+            .end_other_sessions(false)
+            .await
+            .unwrap()
+            .sessions
+            .len(),
+        1
+    );
     // The ended sessions cannot be used any more.
     assert!(laptop_api.account_sessions(&laptop.token).await.is_err());
     assert!(ada.api.account_sessions(&ada.token).await.is_err());
