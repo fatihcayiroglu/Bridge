@@ -1347,3 +1347,73 @@ impl AppState {
         }
     }
 }
+
+#[cfg(test)]
+mod unread_tests {
+    use crate::state::{AppState, ConnState, NetEvent};
+    use serde_json::json;
+
+    fn said(id: &str, channel: &str, author: &str) -> NetEvent {
+        let m = json!({"_id": id, "channelId": channel, "userId": author, "displayName": author,
+            "content": id, "createdAt": 1});
+        NetEvent::Message(serde_json::from_value(m).unwrap())
+    }
+
+    /// Signed in, channel `c1` of server `s1` open; `c2` is listed too, `c9` is not.
+    fn open() -> AppState {
+        let mut s = AppState::default();
+        s.me = Some(serde_json::from_value(json!({"_id": "u1", "username": "u1"})).unwrap());
+        s.conn = Some(ConnState::Online);
+        s.servers = vec![serde_json::from_value(json!({"_id": "s1", "name": "s1"})).unwrap()];
+        let channel = |id: &str| serde_json::from_value(json!({"_id": id, "name": id})).unwrap();
+        s.channels
+            .insert("s1".into(), vec![channel("c1"), channel("c2")]);
+        s.selected_server = Some("s1".into());
+        s.selected_channel = Some("c1".into());
+        s
+    }
+
+    /// What is unread is counted where it is not looked at, once, never for one's own words or for a channel
+    /// that is not listed, and the count goes when the channel is opened (D29-04-07).
+    #[test]
+    fn unread_is_counted_where_nobody_looks_and_goes_when_it_is_looked_at() {
+        let mut s = open();
+        s.apply(said("m1", "c1", "u2"));
+        assert_eq!(
+            s.channel_unread.get("c1"),
+            None,
+            "the open channel is being read"
+        );
+        s.apply(said("m2", "c2", "u2"));
+        s.apply(said("m3", "c2", "u3"));
+        s.apply(said("m3", "c2", "u3"));
+        assert_eq!(
+            s.channel_unread.get("c2"),
+            Some(&2),
+            "a message that comes twice is one"
+        );
+        s.apply(said("m4", "c2", "u1"));
+        assert_eq!(
+            s.channel_unread.get("c2"),
+            Some(&2),
+            "one's own words are not unread"
+        );
+        s.apply(said("m5", "c9", "u2"));
+        assert_eq!(
+            s.channel_unread.get("c9"),
+            None,
+            "what may not be read is not counted"
+        );
+        assert_eq!(s.unread_messages(), 2, "the tray counts the same");
+        // Hidden in the tray, the open channel counts too, and showing the window again clears it.
+        s.set_hidden_in_tray(true);
+        s.apply(said("m6", "c1", "u2"));
+        assert_eq!(s.channel_unread.get("c1"), Some(&1));
+        s.set_hidden_in_tray(false);
+        assert_eq!(s.channel_unread.get("c1"), None);
+        // Opening the other channel clears its count.
+        s.select_channel("c2");
+        assert_eq!(s.channel_unread.get("c2"), None);
+        assert_eq!(s.unread_messages(), 0);
+    }
+}
