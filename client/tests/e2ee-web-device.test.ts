@@ -288,7 +288,9 @@ function fakeIndexedDb() {
     queueMicrotask(() => { r.result = run(); r.onsuccess?.(); });
     return r;
   };
+  let closed = 0;
   const db = {
+    close() { closed += 1; },
     objectStoreNames: { contains: () => true },
     transaction(_name: string, mode: string) {
       const staged: Array<() => void> = [];
@@ -322,7 +324,7 @@ function fakeIndexedDb() {
       return r;
     },
   };
-  return { factory: factory as unknown as IDBFactory, range: range as unknown as typeof IDBKeyRange, rows, fail: () => { failNext = true; }, opens: () => opens };
+  return { factory: factory as unknown as IDBFactory, range: range as unknown as typeof IDBKeyRange, rows, fail: () => { failNext = true; }, opens: () => opens, closed: () => closed };
 }
 
 describe('the rows in IndexedDB', () => {
@@ -343,6 +345,12 @@ describe('the rows in IndexedDB', () => {
     expect(await store.load('ada')).toEqual([]);
     expect(await store.load('adam')).toHaveLength(1);
     expect(idb.opens()).toBe(1);
+    // Closed, it lets go of the database and opens it again when asked.
+    store.close();
+    await vi.waitFor(() => expect(idb.closed()).toBe(1));
+    store.close();
+    expect(await store.load('adam')).toHaveLength(1);
+    expect(idb.opens()).toBe(2);
   });
 
   it('keep nothing of a transaction that failed', async () => {

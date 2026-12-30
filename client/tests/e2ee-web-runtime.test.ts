@@ -202,7 +202,9 @@ describe('the page\'s one runtime', () => {
     expect(sealedRuntime()).toBe(runtime);
     const lock = vi.spyOn(runtime, 'lock');
     document.dispatchEvent(new Event('bridge:auth-logout'));
-    expect(lock).toHaveBeenCalled();
+    expect(lock).toHaveBeenCalledTimes(1);
+    document.dispatchEvent(new CustomEvent('bridge:local-account-erasing', { detail: { userId: 'ada' } }));
+    expect(lock).toHaveBeenCalledTimes(2);
   });
 });
 

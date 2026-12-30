@@ -78,6 +78,12 @@ export class IndexedDbRowStore implements RowStore {
     });
   }
 
+  close(): void {
+    const db = this.db;
+    this.db = null;
+    void db?.then((open) => open.close(), () => undefined);
+  }
+
   /** Every row of `user`, for an account that is erased or a device that is given up. */
   async forget(user: string): Promise<void> {
     const db = await this.open();

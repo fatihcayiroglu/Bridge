@@ -20,6 +20,7 @@ import { createBrowserLocalFirstStore, IndexedDbKeyProvider, IndexedDbRecordBack
 import { iosLocalFirstCipher } from '../js/core/local-first/ios-crypto.ts';
 import { EncryptedLocalStore, MemoryKeyProvider, MemoryRecordBackend, localRecordId } from '../js/core/local-first/store.ts';
 import { DRAFT_KEY_PREFIX } from '../js/core/draft-store.ts';
+import { IndexedDbRowStore } from '../js/core/e2ee/rows-store.ts';
 
 const ERASED = 'user-erased';
 const OTHER = 'user-other';
@@ -28,6 +29,8 @@ const STORAGE_KEY = 'bridge:local-first:erased-accounts:v1';
 let physical: MemoryRecordBackend;
 let browserKeys: Set<string>;
 let nativeKeys: Set<string>;
+/** Users whose encrypted-conversations device keeps rows in this browser. */
+let sealedRows: Set<string>;
 
 async function seedAccount(userId: string): Promise<EncryptedLocalStore> {
   const store = new EncryptedLocalStore(userId, physical, new MemoryKeyProvider());
@@ -37,6 +40,8 @@ async function seedAccount(userId: string): Promise<EncryptedLocalStore> {
   await store.putJson('operations', 'op1', { kind: 'send' });
   browserKeys.add(userId);
   nativeKeys.add(userId);
+  sealedRows.add(userId);
+  localStorage.setItem(`bridge-e2ee-passkey:${userId}`, 'credential');
   localStorage.setItem(`${DRAFT_KEY_PREFIX}:${encodeURIComponent(userId)}:channel:s1:c1`, `{"t":"${userId} legacy"}`);
   return store;
 }
@@ -50,7 +55,10 @@ beforeEach(() => {
   physical = new MemoryRecordBackend();
   browserKeys = new Set();
   nativeKeys = new Set();
+  sealedRows = new Set();
   vi.stubGlobal('indexedDB', {});
+  vi.stubGlobal('IDBKeyRange', {});
+  vi.spyOn(IndexedDbRowStore.prototype, 'forget').mockImplementation(async userId => { sealedRows.delete(userId); });
   platform.getPlatform.mockReturnValue('ios');
   platform.isPluginAvailable.mockReturnValue(true);
   vi.spyOn(IndexedDbRecordBackend.prototype, 'clearPrefix').mockImplementation(prefix => physical.clearPrefix(prefix));
@@ -76,11 +84,34 @@ describe('account erasure removes the account\'s local-first data and every key'
     expect(browserKeys.has(ERASED)).toBe(false);
     expect(nativeKeys.has(ERASED)).toBe(false);
     expect(native.deleteKey).toHaveBeenCalledWith({ userId: ERASED });
+    // The device of encrypted conversations goes too, and which passkey gave its key.
+    expect(sealedRows.has(ERASED)).toBe(false);
+    expect(localStorage.getItem(`bridge-e2ee-passkey:${ERASED}`)).toBeNull();
     // The other account keeps everything.
     expect(await recordIds(OTHER)).toHaveLength(4);
     expect(legacyKeys(OTHER)).toHaveLength(1);
     expect(browserKeys.has(OTHER)).toBe(true);
     expect(nativeKeys.has(OTHER)).toBe(true);
+    expect(sealedRows.has(OTHER)).toBe(true);
+    expect(localStorage.getItem(`bridge-e2ee-passkey:${OTHER}`)).toBe('credential');
+  });
+
+  it('closes the open device of encrypted conversations before its rows go', async () => {
+    await seedAccount(ERASED);
+    const order: string[] = [];
+    document.addEventListener('bridge:local-account-erasing', (event) => { order.push(`closed:${(event as CustomEvent).detail.userId}`); }, { once: true });
+    vi.mocked(IndexedDbRowStore.prototype.forget).mockImplementation(async userId => { order.push('rows'); sealedRows.delete(userId); });
+    await eraseLocalAccount(ERASED);
+    expect(order).toEqual([`closed:${ERASED}`, 'rows']);
+  });
+
+  it('a failed wipe of the encrypted rows is completed by the startup sweep', async () => {
+    await seedAccount(ERASED);
+    vi.mocked(IndexedDbRowStore.prototype.forget).mockRejectedValueOnce(new Error('IndexedDB is held by another tab'));
+    expect(await eraseLocalAccount(ERASED)).toEqual({ erased: false, markPersisted: true });
+    expect(sealedRows.has(ERASED)).toBe(true);
+    expect(await sweepErasedLocalAccounts()).toEqual([]);
+    expect(sealedRows.has(ERASED)).toBe(false);
   });
 
   it('deletes records before keys, so a failed record wipe never orphans undecryptable ciphertext', async () => {

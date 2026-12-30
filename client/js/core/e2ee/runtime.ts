@@ -188,8 +188,10 @@ let shared: SealedRuntime | null = null;
 export function sealedRuntime(): SealedRuntime {
   if (!shared) {
     const runtime = new SealedRuntime(browserDeps());
-    // A sign-out closes the device on every page that has one.
+    // A sign-out closes the device on every page that has one, and so does an erasure of the account on this device,
+    // before its rows are removed (local-first/account-erasure.ts), so that the worker writes none of them again.
     globalThis.document?.addEventListener('bridge:auth-logout', () => runtime.lock());
+    globalThis.document?.addEventListener('bridge:local-account-erasing', () => runtime.lock());
     shared = runtime;
   }
   return shared;

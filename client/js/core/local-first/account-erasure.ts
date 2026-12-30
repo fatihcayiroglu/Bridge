@@ -11,7 +11,8 @@
 //      delayed draft/outbox/history task cannot re-create data;
 //   2. close the account's runtimes (open database handles, session caches);
 //   3. delete legacy drafts, remembered navigation, every record under the
-//      account prefix, then every key source. Records go before keys, as in
+//      account prefix, the rows of its encrypted-conversations device and which
+//      passkey gave their key, then every key source. Records go before keys, as in
 //      EncryptedLocalStore.wipeAccount.
 // A failure leaves the mark in place; the startup sweep repeats step 3 for
 // every marked account until it succeeds (idempotent), and also removes any
@@ -31,6 +32,8 @@ import { IndexedDbKeyProvider, IndexedDbRecordBackend } from './indexeddb.ts';
 import { iosLocalFirstCipher } from './ios-crypto.ts';
 import { localUserPrefix } from './store.ts';
 import { forgetNavigationOwner } from '../navigation-selection.ts';
+import { IndexedDbRowStore } from '../e2ee/rows-store.ts';
+import { forgetPasskey } from '../e2ee/passkey-key.ts';
 
 export interface LocalAccountErasureResult {
   /** Every record and key source was removed on this run. */
@@ -62,7 +65,16 @@ async function sweepAccount(userId: string): Promise<void> {
       records.close();
       keys.close();
     }
+    // The device of encrypted conversations: its rows are sealed with a key from the passkey, but they are the
+    // account's and go with it (ADR-0016).
+    const sealed = new IndexedDbRowStore();
+    try {
+      await sealed.forget(userId);
+    } finally {
+      sealed.close();
+    }
   }
+  forgetPasskey(userId);
   const native = iosLocalFirstCipher(userId);
   if (native) {
     try {
@@ -84,6 +96,8 @@ export async function eraseLocalAccount(userId: string): Promise<LocalAccountEra
   closeLocalFirstOutboxRuntime(userId);
   closeLocalFirstHistoryRuntime(userId);
   closeLocalFirstOperationRuntime(userId);
+  // The device of encrypted conversations closes first (e2ee/runtime.ts), so its worker writes no row again.
+  globalThis.document?.dispatchEvent(new CustomEvent('bridge:local-account-erasing', { detail: { userId } }));
   try {
     await sweepAccount(userId);
     return { erased: true, markPersisted };
