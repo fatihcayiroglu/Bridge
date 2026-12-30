@@ -63,4 +63,18 @@ describe('mobile shell module lifecycle', () => {
     expect(add.mock.calls.some(([type]) => type === 'touchstart')).toBe(false);
     expect(add.mock.calls.some(([type]) => type === 'touchmove')).toBe(false);
   });
+
+  it('never says the visible part is taller than the window, also while the engine still reports the old size', async () => {
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 768 });
+    const view = Object.assign(new EventTarget(), { height: 4320, offsetTop: 0 });
+    vi.stubGlobal('visualViewport', view);
+    await import('../js/mobile.ts');
+    const root = document.documentElement.style;
+    expect(root.getPropertyValue('--bridge-visual-viewport-height')).toBe('768px');
+    expect(root.getPropertyValue('--bridge-keyboard-inset')).toBe('0px');
+    view.height = 400; view.dispatchEvent(new Event('resize'));
+    expect(root.getPropertyValue('--bridge-visual-viewport-height')).toBe('400px');
+    expect(root.getPropertyValue('--bridge-keyboard-inset')).toBe('368px');
+    vi.unstubAllGlobals();
+  });
 });
