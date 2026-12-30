@@ -819,7 +819,8 @@ const S = {
     check('ai', 'F-AI-11', 'provider failing (500): the summary degrades to the local fallback — no 500, no upstream detail',
       o1.status === 200 && o1.body?.degraded === true && lab.ai.requests.length > nOut && !JSON.stringify(o1.body).includes('10.9.8.7'),
       `status ${o1.status}, degraded ${o1.body?.degraded}, provider attempts ${lab.ai.requests.length - nOut}, ${o1ms} ms`);
-    const s1 = await agreed(A, `/api/ai/ask/stream?q=hi&channelId=${general}`, carol.token);
+    // The owner asks: carol's stream budget (5 a minute) is spent above, and each yes is a second request.
+    const s1 = await agreed(A, `/api/ai/ask/stream?q=hi&channelId=${general}`, owner.token);
     check('ai', 'F-AI-12', 'provider failing: the stream ends with a generic error event', s1.status === 200 && /ulaşılamıyor|bulunamadı/.test(String(s1.body)) && !String(s1.body).includes('10.9.8.7'), String(s1.body).slice(0, 120));
     lab.ai.mode = 'hang';
     const t1 = Date.now();
