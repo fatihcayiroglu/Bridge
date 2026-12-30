@@ -755,13 +755,29 @@ test('tenant-isolation inventory negative control: an unguarded scoped route is 
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('wasm-unsafe-eval exists only in the transcription worker policy, never in a document policy', () => {
+test('wasm-unsafe-eval exists only in the two worker policies, never in a document policy', () => {
   const root = path.resolve(__dirname, '..');
   const worker = fs.readFileSync(path.join(root, 'server/app/transcriptionWorkerCsp.ts'), 'utf8');
+  const e2ee = fs.readFileSync(path.join(root, 'server/app/e2eeWorkerCsp.ts'), 'utf8');
   const mobile = fs.readFileSync(path.join(root, 'mobile/index.template.html'), 'utf8');
   assert.match(worker, /script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'/);
   assert.match(worker, /TRANSCRIPTION_WORKER_FILE = 'transcription-worker\.js'/);
+  // The encrypted-conversations worker (owner's approval, 2026-12-30): the same policy, for its one file.
+  assert.match(e2ee, /script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'none'/);
+  assert.match(e2ee, /E2EE_WORKER_FILE = 'e2ee-worker\.js'/);
   assert.doesNotMatch(mobile, /wasm-unsafe-eval/);
+  // No other source of the server or the clients names it.
+  const found = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (['node_modules', 'dist', 'coverage', 'vendor', 'target', '.git'].includes(entry.name)) continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.(ts|js|mjs|html|svelte|json)$/.test(entry.name) && !/\.test\.|tests?\//.test(full) && fs.readFileSync(full, 'utf8').includes('wasm-unsafe-eval')) found.push(path.relative(root, full));
+    }
+  };
+  for (const dir of ['server', 'client', 'mobile', 'electron']) if (fs.existsSync(path.join(root, dir))) walk(path.join(root, dir));
+  assert.deepEqual(found.sort(), ['server/app/e2eeWorkerCsp.ts', 'server/app/transcriptionWorkerCsp.ts']);
 });
 
 test('rollback classification contains no unresolved KNOWN_DEBT and distinguishes expected dependencies', () => {

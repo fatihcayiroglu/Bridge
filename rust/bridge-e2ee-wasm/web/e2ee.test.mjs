@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { webcrypto } from 'node:crypto';
-import { E2eeDevice, E2eeError, E2eeModule, MemoryStore } from './e2ee.mjs';
+import { E2eeDevice, E2eeError, E2eeModule, MemoryRowStore } from '../../../client/js/core/e2ee/device.ts';
 
 const path = process.env.BRIDGE_E2EE_WASM;
 const bytes = readFileSync(path);
@@ -42,7 +42,7 @@ class Server {
   }
 }
 
-async function device(user, n, store = new MemoryStore()) {
+async function device(user, n, store = new MemoryRowStore()) {
   const module = await E2eeModule.load(compiled, { crypto: webcrypto });
   const d = new E2eeDevice(module, store, user, keyOf(n));
   await d.open();

@@ -163,6 +163,9 @@ export async function registerPasskey(name?: string, say: typeof showAuthMsg = s
         id: b64uToBuf((c as { id: string }).id),
         transports: (c as { transports?: AuthenticatorTransport[] }).transports,
       })),
+      // The passkey can then give the key of encrypted conversations in this browser (e2ee/passkey-key.ts).
+      // Nothing of it reaches the server; an authenticator without it makes the passkey as before.
+      extensions: { prf: {} } as AuthenticationExtensionsClientInputs,
     };
 
     const cred = (await navigator.credentials.create({ publicKey })) as PublicKeyCredential | null;
