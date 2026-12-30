@@ -796,6 +796,25 @@ mod tests {
         (view, cx, peer)
     }
 
+    /// Where this build has no video codec, pictures cannot be shared, and the picker is not offered at all.
+    fn share_is_not_offered(cx: &mut gpui::TestAppContext) {
+        cx.update(crate::ui::bind_keys);
+        let (ui_link, _peer) = crate::backend::link();
+        let commands = ui_link.commands.clone();
+        let (view, cx) =
+            cx.add_window_view(move |window, cx| ClientView::new(commands, window, cx));
+        view.update_in(cx, |v, window, cx| {
+            v.state.capture_targets.choices = vec![screen_of_4k()];
+            v.open_share(window, cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        view.read_with(cx, |v, _| {
+            assert!(!v.may_show());
+            assert!(v.shell.picker.is_none() && v.shell.overlay != Some(Overlay::Share));
+        });
+    }
+
     fn screen_of_4k() -> CaptureChoice {
         let mut screen =
             CaptureChoice::new(CaptureTarget::AnyCamera, "Display 1", Some((3840, 2160)));
@@ -807,6 +826,9 @@ mod tests {
     fn each_purpose_sets_its_size_and_the_nearest_possible_is_planned(
         cx: &mut gpui::TestAppContext,
     ) {
+        if !bridge_voice::video::VIDEO_CODEC_BUILT {
+            return share_is_not_offered(cx);
+        }
         // Nothing chosen yet, and outside a voice room: how screens will be shared is set before, with
         // no plan of a server to hold it back.
         let (view, cx) = picker_with(cx, screen_of_4k(), false);
@@ -883,6 +905,9 @@ mod tests {
     fn the_summary_names_source_plan_codec_and_sound_and_calls_a_plan_a_plan(
         cx: &mut gpui::TestAppContext,
     ) {
+        if !bridge_voice::video::VIDEO_CODEC_BUILT {
+            return share_is_not_offered(cx);
+        }
         let mut camera = CaptureChoice::new(CaptureTarget::AnyCamera, "Camera", Some((1280, 720)));
         camera.fps = Some(30);
         let (view, cx) = picker_with(cx, camera, true);
@@ -960,6 +985,9 @@ mod tests {
     fn nothing_is_sent_before_share_is_pressed_and_its_buttons_stay_in_reach(
         cx: &mut gpui::TestAppContext,
     ) {
+        if !bridge_voice::video::VIDEO_CODEC_BUILT {
+            return share_is_not_offered(cx);
+        }
         let mut camera = CaptureChoice::new(CaptureTarget::AnyCamera, "Camera", Some((1280, 720)));
         camera.fps = Some(30);
         let (view, cx, mut peer) = picker_and_peer(cx, camera, true);
@@ -1019,6 +1047,9 @@ mod tests {
     fn where_nothing_is_chosen_a_note_says_to_choose_and_share_waits(
         cx: &mut gpui::TestAppContext,
     ) {
+        if !bridge_voice::video::VIDEO_CODEC_BUILT {
+            return share_is_not_offered(cx);
+        }
         let (view, cx, mut peer) = picker_and_peer(cx, screen_of_4k(), false);
         view.read_with(cx, |v, _| {
             assert!(v.shell.picker.as_ref().unwrap().chosen.is_none())
@@ -1102,6 +1133,9 @@ mod tests {
     fn size_rate_and_bit_rate_are_set_by_hand_and_the_automatic_rate_comes_back(
         cx: &mut gpui::TestAppContext,
     ) {
+        if !bridge_voice::video::VIDEO_CODEC_BUILT {
+            return share_is_not_offered(cx);
+        }
         let mut camera = CaptureChoice::new(CaptureTarget::AnyCamera, "Camera", Some((1280, 720)));
         camera.fps = Some(30);
         let (view, cx) = picker_with(cx, camera, true);
