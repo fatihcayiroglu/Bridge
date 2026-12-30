@@ -131,6 +131,8 @@
      Yığın kasıtlı olarak platform-native: desktop uygulama hissi verir. */
   --font-sans: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', sans-serif;
   --font-mono: 'JetBrains Mono', 'Cascadia Code', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  /* D10-34-14: a plain face with open letter shapes for easier reading (css/modules/reading-ease.css). */
+  --font-reading: Verdana, Tahoma, 'Segoe UI', 'Noto Sans', 'DejaVu Sans', Arial, sans-serif;
   --font-display: var(--font-sans);
 
   /* ── Text size the person chose (directive 11; Settings → Appearance → Text size) ──

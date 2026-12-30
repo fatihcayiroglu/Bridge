@@ -1,0 +1,54 @@
+/* ── Bridge · reading-ease.css ──────────────────────────────────────────────
+   Easier reading (D10-34-14), chosen in Settings > Appearance and kept on this device
+   (js/core/product-preferences.ts, <html data-reading="easy">). It follows the British Dyslexia
+   Association's style guide and WCAG 2.2 success criterion 1.4.12 (text spacing):
+   - a plain sans-serif face with open letter shapes that most computers already have, so nothing is
+     downloaded and nothing is sent anywhere;
+   - letters 0.12 em apart, words 0.16 em apart, lines 1.5 high and paragraphs 2 em apart, the spacing
+     1.4.12 asks every page to take without losing content;
+   - emphasis shown in bold rather than italics, and text set ragged right, never justified.
+   Code keeps its monospace face, where letter shapes and widths carry meaning
+   (tests/reading-ease.test.ts).
+   ─────────────────────────────────────────────────────────────────────────── */
+
+:root[data-reading="easy"] {
+  --font-sans: var(--font-reading);
+  --reading-letter-spacing: 0.12em;
+  --reading-word-spacing: 0.16em;
+  --reading-line-height: 1.5;
+  --reading-paragraph-spacing: 2em;
+}
+
+:root[data-reading="easy"] body {
+  letter-spacing: var(--reading-letter-spacing);
+  word-spacing: var(--reading-word-spacing);
+}
+
+:root[data-reading="easy"] .msg-text,
+:root[data-reading="easy"] p,
+:root[data-reading="easy"] li,
+:root[data-reading="easy"] blockquote {
+  line-height: var(--reading-line-height);
+  text-align: start;
+}
+
+:root[data-reading="easy"] .msg-text p + p,
+:root[data-reading="easy"] .msg-text p + ul,
+:root[data-reading="easy"] .msg-text p + ol {
+  margin-top: var(--reading-paragraph-spacing);
+}
+
+:root[data-reading="easy"] em,
+:root[data-reading="easy"] i,
+:root[data-reading="easy"] cite {
+  font-style: normal;
+  font-weight: 700;
+}
+
+:root[data-reading="easy"] code,
+:root[data-reading="easy"] pre,
+:root[data-reading="easy"] kbd,
+:root[data-reading="easy"] samp {
+  letter-spacing: normal;
+  word-spacing: normal;
+}

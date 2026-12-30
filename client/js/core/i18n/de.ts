@@ -4668,6 +4668,12 @@ const translations: Record<string, string> = {
   "st_clip_hint": "Solange der Puffer an ist, bleiben die letzten Momente der Sendung nur in diesem Browser. Ein Clip enthält mindestens die gewählte Länge und höchstens das Doppelte; kürze ihn, um ihn kürzer zu machen. Nichts verlässt den Browser, bis du ihn speicherst oder sendest.",
   "st_take_clip": "Clip",
   "st_clip_send": "An den Kanal senden",
+  "rd_title": "Lesen",
+  "rd_hint": "Mehr Abstand zwischen Buchstaben, Wörtern und Zeilen, bei Legasthenie oder müden Augen. Wird auf diesem Gerät gespeichert.",
+  "rd_standard": "Standard",
+  "rd_standard_hint": "Bridges eigene Schrift und Abstände",
+  "rd_easy": "Leichter lesen",
+  "rd_easy_hint": "Schlichte Schrift, größere Abstände, fett statt kursiv",
 };
 
 export default translations;

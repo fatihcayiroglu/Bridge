@@ -87,6 +87,18 @@
     BridgeRegistry.call('setColourVision', id);
   }
 
+  // D10-34-14: easier reading (css/modules/reading-ease.css).
+  type Reading = 'standard' | 'easy';
+  const READINGS = $derived([
+    { id: 'standard' as const, label: t('rd_standard'), desc: t('rd_standard_hint') },
+    { id: 'easy' as const, label: t('rd_easy'), desc: t('rd_easy_hint') },
+  ]);
+  let selectedReading = $state<Reading>(BridgeRegistry.call<Reading>('getReadingStyle') ?? 'standard');
+  function applyReading(id: Reading) {
+    selectedReading = id;
+    BridgeRegistry.call('setReadingStyle', id);
+  }
+
   const DENSITIES = $derived([
     { id: 'comfortable' as const, rows: 3, label: t('markup_rahat_f39784b', "Rahat"), desc: t("appearance_comfortable_hint") },
     { id: 'compact' as const, rows: 5, label: t('ui_compact'), desc: t("appearance_compact_hint") },
@@ -241,6 +253,21 @@
     </div>
   </fieldset>
 
+  <fieldset class="look-group reading-group">
+    <legend class="field-label">{t('rd_title')}</legend>
+    <p class="field-hint">{t('rd_hint')}</p>
+    <div class="look-options reading-options">
+      {#each READINGS as reading (reading.id)}
+        <button type="button" class="look-btn layout-btn" class:selected={selectedReading === reading.id} data-testid={`reading-${reading.id}`}
+                aria-pressed={selectedReading === reading.id} onclick={() => applyReading(reading.id)}>
+          <span class="look-preview reading-preview" data-reading-preview={reading.id} aria-hidden="true">Aa Bb</span>
+          <span class="look-words"><span class="look-label layout-label">{reading.label}</span><span class="layout-desc">{reading.desc}</span></span>
+          {@render mark()}
+        </button>
+      {/each}
+    </div>
+  </fieldset>
+
   <div class="form-group">
     <label class="field-label" for="locale-select">{t('markup_dil_e194b23', "Dil")}</label>
     <p class="field-hint">
@@ -274,6 +301,8 @@
   .vision-preview { display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; }
 
   .text-size-options { grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); }
+  .reading-preview { display: grid; place-items: center; font-weight: 600; color: var(--text-primary); }
+  .reading-preview[data-reading-preview="easy"] { font-family: var(--font-reading); letter-spacing: 0.12em; word-spacing: 0.16em; }
   .text-size-preview { display: grid; place-items: center; font-weight: 700; color: var(--text-primary); }
   .text-size-preview[data-size="classic"] { font-size: 14px; }
   .text-size-preview[data-size="standard"] { font-size: 15px; }

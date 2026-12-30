@@ -4668,6 +4668,12 @@ const translations: Record<string, string> = {
   "st_clip_hint": "バッファーがオンの間、配信の直近の場面はこのブラウザーにだけ保持されます。クリップは選んだ長さ以上、その 2 倍以下になります。短くするにはトリミングしてください。保存または送信するまで外には出ません。",
   "st_take_clip": "クリップ",
   "st_clip_send": "チャンネルに送る",
+  "rd_title": "読みやすさ",
+  "rd_hint": "ディスレクシアや目の疲れに配慮して、文字・単語・行の間隔を広げます。この端末に保存されます。",
+  "rd_standard": "標準",
+  "rd_standard_hint": "Bridge のフォントと間隔",
+  "rd_easy": "読みやすい表示",
+  "rd_easy_hint": "シンプルなフォント、広い間隔、斜体の代わりに太字",
 };
 
 export default translations;

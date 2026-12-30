@@ -4668,6 +4668,12 @@ const translations: Record<string, string> = {
   "st_clip_hint": "缓冲开启时，直播的最后片段只保存在此浏览器中。剪辑至少包含所选时长，最多为其两倍；可通过裁剪缩短。在你保存或发送之前，不会离开此浏览器。",
   "st_take_clip": "剪辑",
   "st_clip_send": "发送到频道",
+  "rd_title": "阅读",
+  "rd_hint": "为阅读障碍或眼睛疲劳增大字母、单词和行之间的间距。保存在此设备上。",
+  "rd_standard": "标准",
+  "rd_standard_hint": "Bridge 自带的字体和间距",
+  "rd_easy": "易读模式",
+  "rd_easy_hint": "简洁字体、更宽间距、用粗体代替斜体",
 };
 
 export default translations;

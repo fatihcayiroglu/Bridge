@@ -25,6 +25,7 @@
 @import "./modules/transitions-fx.css";
 @import "./modules/high-contrast.css";
 @import "./modules/colour-vision.css";
+@import "./modules/reading-ease.css";
 @import "./modules/semantic-search.css";
 @import "./modules/rtl.css";
 @import "./modules/bridge-features.css";

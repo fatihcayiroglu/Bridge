@@ -4634,5 +4634,11 @@ const translations: Record<string, string> = {
   "st_clip_hint": "While the buffer is on, the last moments of the program stay in this browser only. A clip holds at least the length you chose and at most twice that; trim it to make it shorter. Nothing leaves until you save or send it.",
   "st_take_clip": "Clip",
   "st_clip_send": "Send to channel",
+  "rd_title": "Reading",
+  "rd_hint": "More space between letters, words and lines, for dyslexia or tired eyes. Kept on this device.",
+  "rd_standard": "Standard",
+  "rd_standard_hint": "Bridge's own face and spacing",
+  "rd_easy": "Easier reading",
+  "rd_easy_hint": "A plain face, wider spacing, bold instead of italics",
 };
 export default translations;

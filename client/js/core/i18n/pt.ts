@@ -4668,6 +4668,12 @@ const translations: Record<string, string> = {
   "st_clip_hint": "Enquanto a memória está ligada, os últimos momentos da emissão ficam só neste navegador. Um clipe tem pelo menos a duração escolhida e no máximo o dobro; corte-o para o encurtar. Nada sai até o guardar ou enviar.",
   "st_take_clip": "Clipe",
   "st_clip_send": "Enviar para o canal",
+  "rd_title": "Leitura",
+  "rd_hint": "Mais espaço entre letras, palavras e linhas, para dislexia ou olhos cansados. Fica guardado neste dispositivo.",
+  "rd_standard": "Padrão",
+  "rd_standard_hint": "O tipo de letra e o espaçamento do Bridge",
+  "rd_easy": "Leitura fácil",
+  "rd_easy_hint": "Tipo de letra simples, mais espaço, negrito em vez de itálico",
 };
 
 export default translations;

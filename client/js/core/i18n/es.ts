@@ -4668,6 +4668,12 @@ const translations: Record<string, string> = {
   "st_clip_hint": "Mientras el búfer está activo, los últimos momentos de la emisión se quedan solo en este navegador. Un clip tiene al menos la duración elegida y como mucho el doble; recórtalo para acortarlo. Nada sale hasta que lo guardes o lo envíes.",
   "st_take_clip": "Clip",
   "st_clip_send": "Enviar al canal",
+  "rd_title": "Lectura",
+  "rd_hint": "Más espacio entre letras, palabras y líneas, para la dislexia o la vista cansada. Se guarda en este dispositivo.",
+  "rd_standard": "Estándar",
+  "rd_standard_hint": "La tipografía y el espaciado de Bridge",
+  "rd_easy": "Lectura fácil",
+  "rd_easy_hint": "Tipografía sencilla, más espacio, negrita en lugar de cursiva",
 };
 
 export default translations;

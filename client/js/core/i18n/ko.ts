@@ -4668,6 +4668,12 @@ const translations: Record<string, string> = {
   "st_clip_hint": "버퍼가 켜져 있는 동안 방송의 마지막 순간은 이 브라우저에만 보관됩니다. 클립은 고른 길이 이상, 그 두 배 이하입니다. 줄이려면 다듬으세요. 저장하거나 보내기 전에는 어디에도 나가지 않습니다.",
   "st_take_clip": "클립",
   "st_clip_send": "채널에 보내기",
+  "rd_title": "읽기",
+  "rd_hint": "난독증이나 눈의 피로를 위해 글자, 단어, 줄 사이를 넓힙니다. 이 기기에 저장됩니다.",
+  "rd_standard": "기본",
+  "rd_standard_hint": "Bridge의 글꼴과 간격",
+  "rd_easy": "쉬운 읽기",
+  "rd_easy_hint": "단순한 글꼴, 넓은 간격, 기울임 대신 굵게",
 };
 
 export default translations;

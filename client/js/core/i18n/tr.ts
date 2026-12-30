@@ -4639,5 +4639,11 @@ const translations: Record<string, string> = {
   "st_clip_hint": "Arabellek açıkken yayının son anları yalnız bu tarayıcıda tutulur. Klip, en az seçtiğin süreyi, en fazla bunun iki katını içerir; kırparak kısaltabilirsin. Kaydedene ya da gönderene kadar hiçbir yere gitmez.",
   "st_take_clip": "Klip",
   "st_clip_send": "Kanala gönder",
+  "rd_title": "Okuma",
+  "rd_hint": "Disleksi ya da yorgun gözler için harfler, sözcükler ve satırlar arasında daha fazla boşluk. Bu cihazda hatırlanır.",
+  "rd_standard": "Standart",
+  "rd_standard_hint": "Bridge'in yazı tipi ve aralıkları",
+  "rd_easy": "Kolay okuma",
+  "rd_easy_hint": "Sade yazı tipi, geniş aralıklar, italik yerine kalın",
 };
 export default translations;

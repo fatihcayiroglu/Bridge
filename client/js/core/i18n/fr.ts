@@ -4668,6 +4668,12 @@ const translations: Record<string, string> = {
   "st_clip_hint": "Tant que la mémoire est activée, les derniers instants du programme restent uniquement dans ce navigateur. Un clip dure au moins la durée choisie et au plus le double ; coupez-le pour le raccourcir. Rien ne sort avant que vous l’enregistriez ou l’envoyiez.",
   "st_take_clip": "Clip",
   "st_clip_send": "Envoyer au salon",
+  "rd_title": "Lecture",
+  "rd_hint": "Plus d’espace entre les lettres, les mots et les lignes, pour la dyslexie ou les yeux fatigués. Gardé sur cet appareil.",
+  "rd_standard": "Standard",
+  "rd_standard_hint": "La police et les espacements de Bridge",
+  "rd_easy": "Lecture facilitée",
+  "rd_easy_hint": "Police simple, espacements plus larges, gras au lieu de l’italique",
 };
 
 export default translations;
