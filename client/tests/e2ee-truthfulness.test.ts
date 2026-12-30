@@ -158,7 +158,15 @@ describe('D0 — E2EE iddiası ürün yüzeyine bağlı DEĞİLDİR', () => {
     // P8-07 / X-P8-G (2026-11-24): integrity hashing (model download, chunk uploads) lives in ONE file that may only
     // compute SHA-256 digests. That is not encryption and holds no key; checked below.
     // Marketplace (2026-12-25): the signature of a package is checked in ONE file that may only import a public key and verify.
-    expect(crypto).toEqual(['js/core/integrity/sha256.ts', 'js/core/local-first/crypto.ts', 'js/core/marketplace/signature.ts']);
+    // ADR-0016 (2026-12-30): encrypted conversations in the web client take their device key from a passkey. ONE file
+    // derives it with HKDF from the passkey's PRF output; it encrypts nothing (the MLS module in the worker does) and
+    // keeps no key, only which passkey was used.
+    expect(crypto).toEqual(['js/core/e2ee/passkey-key.ts', 'js/core/integrity/sha256.ts', 'js/core/local-first/crypto.ts', 'js/core/marketplace/signature.ts']);
+    const passkeyKey = read('js/core/e2ee/passkey-key.ts');
+    expect(passkeyKey.match(/subtle\.[a-zA-Z]+/g)).toEqual(['subtle.digest', 'subtle.importKey', 'subtle.deriveBits']);
+    expect(passkeyKey).toContain("subtle.importKey('raw', prf, 'HKDF', false, ['deriveBits'])");
+    expect(passkeyKey).not.toMatch(/\.encrypt\(|\.decrypt\(|generateKey|exportKey|wrapKey|\.sign\(/);
+    expect(passkeyKey.match(/setItem\([^)]*\)/g)).toEqual(['setItem(REMEMBERED + user, used)']);
     const signature = read('js/core/marketplace/signature.ts');
     expect(signature.match(/crypto\.subtle\.[a-zA-Z]+/g)).toEqual(['crypto.subtle.importKey', 'crypto.subtle.verify']);
     expect(signature).toContain("false, ['verify']");

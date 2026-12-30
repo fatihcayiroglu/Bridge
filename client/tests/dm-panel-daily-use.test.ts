@@ -390,7 +390,9 @@ describe('gönderim zamanı', () => {
 
 describe('şifreli konuşma', () => {
   const composer = () => document.querySelector('.dm-composer');
-  const note = () => document.querySelector('.dm-encrypted');
+  // The encrypted conversation takes the place of the plain composer (e2ee/SealedConversation.svelte). This browser has
+  // no worker, so it says why it cannot be read here.
+  const note = () => document.querySelector('.sealed');
 
   it('burada yazılamaz ve nedenini söyler', async () => {
     conversations[0]!.encrypted = true;
@@ -399,6 +401,7 @@ describe('şifreli konuşma', () => {
     BridgeRegistry.call('openDm', 'user-a');
     await waitFor(() => expect(note()).not.toBeNull());
     expect(composer()).toBeNull();
+    await waitFor(() => expect(document.querySelector('.sealed-note[role="note"]')).not.toBeNull());
   });
 
   it('açıkken şifrelenirse yazma alanı kalkar; başka konuşmanınki kalkmaz', async () => {

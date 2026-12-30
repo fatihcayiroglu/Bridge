@@ -219,13 +219,14 @@ describe('GroupDmPanel — grup açma', () => {
     await new Promise(r => setTimeout(r, 20));
     for (const other of [{ conversationId: 'başka grup' }, {}, null]) handlers.get('e2ee:log')!(other);
     flushSync();
-    expect(container.querySelector('.gdm-encrypted')).toBeNull();
+    expect(container.querySelector('.sealed')).toBeNull();
     handlers.get('e2ee:log')!({ conversationId: 'g1', position: 1 });
     handlers.get('gdm:updated')!({ ...mockGroups[0], name: 'Yeni ad' });
     flushSync();
     expect(container.innerHTML).toContain('Yeni ad');
     expect(container.querySelector('#dm-input')).toBeNull();
-    expect(container.querySelector('.gdm-encrypted')).toBeTruthy();
+    // The encrypted conversation is loaded on demand.
+    await vi.waitFor(() => expect(container.querySelector('.sealed')).toBeTruthy());
   });
 
   it('mesajlar render edilir', async () => {
