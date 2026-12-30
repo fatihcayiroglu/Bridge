@@ -137,6 +137,23 @@ final class SessionTests: XCTestCase {
         try vault.erase(name: "a")
     }
 
+    func testTheSessionsOfTheAccountAreReadOnlyWhenSignedIn() async {
+        let session = Session(vault: MemoryVault(), defaults: defaults())
+        let read = await session.loadDevices()
+        XCTAssertFalse(read)
+        await session.endOtherDevices(unmarkedOnly: true)
+        XCTAssertEqual(session.devices, Devices())
+        session.beginMark("other")
+        XCTAssertEqual(session.devices.marking, "other")
+        // Nothing is sent without a sign-in, and the step stays open for the password.
+        await session.markDevice(name: "Laptop", password: "pw", second: nil)
+        XCTAssertEqual(session.devices.marking, "other")
+        session.cancelMark()
+        XCTAssertEqual(session.devices, Devices())
+        XCTAssertEqual(Problem.refused(code: "DEVICE_NAME").devicesText, String(localized: "device_name_bad"))
+        XCTAssertEqual(Problem.offline.devicesText, Problem.offline.text)
+    }
+
     func testAgainstARealServer() async throws {
         let env = ProcessInfo.processInfo.environment
         guard let url = env["BRIDGE_DEV_URL"], !url.isEmpty,
@@ -155,6 +172,12 @@ final class SessionTests: XCTestCase {
         guard case .inside(let me) = first.screen else { return XCTFail("not signed in: \(first.screen)") }
         XCTAssertEqual(me.username, user)
         XCTAssertEqual(vault.all.count, 1, "the sign-in is in the vault")
+        // Where this account is signed in: this phone first.
+        let devices = await first.loadDevices()
+        XCTAssertTrue(devices)
+        XCTAssertEqual(first.devices.view?.known, true)
+        XCTAssertEqual(first.devices.view?.sessions.first?.current, true)
+        XCTAssertEqual(first.devices.view?.sessions.first?.app, "mobile")
 
         let server = try XCTUnwrap(first.servers.first, "the fixture made a server")
         await first.loadChannels(server.id)

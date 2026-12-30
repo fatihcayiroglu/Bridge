@@ -226,6 +226,9 @@ fun SettingsScreen(app: BridgeApplication, session: Session, open: (Route) -> Un
             OutlinedButton(onClick = { open(Route.LetIn) }, modifier = Modifier.padding(top = 24.dp)) {
                 Text(stringResource(R.string.pair_enter))
             }
+            OutlinedButton(onClick = { open(Route.Devices) }, modifier = Modifier.padding(top = 12.dp)) {
+                Text(stringResource(R.string.sessions))
+            }
             Button(onClick = { app.scope.launch { session.signOut() } }, modifier = Modifier.padding(top = 12.dp)) {
                 Text(stringResource(R.string.sign_out))
             }

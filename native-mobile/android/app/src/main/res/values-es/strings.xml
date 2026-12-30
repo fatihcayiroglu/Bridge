@@ -86,6 +86,26 @@
     <string name="session_desktop" formatted="false">Bridge de escritorio</string>
     <string name="session_mobile" formatted="false">Bridge móvil</string>
     <string name="session_unknown" formatted="false">Aplicación desconocida</string>
+    <string name="session_this" formatted="false">Esta sesión</string>
+    <string name="session_end" formatted="false">Cerrar sesión</string>
+    <string name="session_times">Inicio: %1$s · Último uso: %2$s</string>
+    <string name="sessions" formatted="false">Dónde has iniciado sesión</string>
+    <string name="sessions_end_others" formatted="false">Cerrar las demás sesiones</string>
+    <string name="sessions_end_unmarked" formatted="false">Cerrar las sesiones que no son mis dispositivos</string>
+    <string name="sessions_ended_others" formatted="false">Se han cerrado las demás sesiones.</string>
+    <string name="sessions_ended_unmarked" formatted="false">Se cerraron las sesiones no marcadas como tus dispositivos.</string>
+    <string name="sessions_unsure" formatted="false">Si ves una sesión que no reconoces, ciérrala y cambia tu contraseña.</string>
+    <string name="session_ended_unsure" formatted="false">Sesión cerrada. Si no la reconocías, cambia también la contraseña.</string>
+    <string name="device_mark" formatted="false">Marcar como mi dispositivo</string>
+    <string name="device_mark_hint" formatted="false">Marca los dispositivos que reconoces, para que una sesión desconocida destaque enseguida. Una marca no facilita el inicio de sesión.</string>
+    <string name="device_marked" formatted="false">Marcado como tu dispositivo. Se avisó a todas tus sesiones abiertas.</string>
+    <string name="device_unmark" formatted="false">Quitar la marca</string>
+    <string name="device_unmarked" formatted="false">Se quitó la marca.</string>
+    <string name="device_mine" formatted="false">Tu dispositivo</string>
+    <string name="device_name" formatted="false">Nombre de este dispositivo (opcional)</string>
+    <string name="device_name_bad" formatted="false">El nombre puede ser una línea de 40 caracteres como máximo.</string>
+    <string name="step_up_title" formatted="false">Confirma que eres tú</string>
+    <string name="step_up_continue" formatted="false">Continuar</string>
     <string name="cue_message">Mensaje de %1$s</string>
     <string name="cue_connect_lost" formatted="false">Se perdió la conexión. Reintentando…</string>
     <string name="cue_connect_back" formatted="false">Conectado de nuevo</string>

@@ -86,6 +86,26 @@
     <string name="session_desktop" formatted="false">Bridge 桌面版</string>
     <string name="session_mobile" formatted="false">Bridge 移动版</string>
     <string name="session_unknown" formatted="false">未知应用</string>
+    <string name="session_this" formatted="false">当前会话</string>
+    <string name="session_end" formatted="false">结束会话</string>
+    <string name="session_times">登录：%1$s · 上次使用：%2$s</string>
+    <string name="sessions" formatted="false">已登录的位置</string>
+    <string name="sessions_end_others" formatted="false">结束其他会话</string>
+    <string name="sessions_end_unmarked" formatted="false">结束不是我设备的会话</string>
+    <string name="sessions_ended_others" formatted="false">其他会话已结束。</string>
+    <string name="sessions_ended_unmarked" formatted="false">已结束未标记为你设备的会话。</string>
+    <string name="sessions_unsure" formatted="false">如果看到不认识的会话，请将其结束并更改密码。</string>
+    <string name="session_ended_unsure" formatted="false">会话已结束。如果你不认识它，请同时更改密码。</string>
+    <string name="device_mark" formatted="false">标记为我的设备</string>
+    <string name="device_mark_hint" formatted="false">标记你认识的设备，这样陌生会话会立即显眼。标记不会让登录更容易。</string>
+    <string name="device_marked" formatted="false">已标记为你的设备。已通知你所有打开的会话。</string>
+    <string name="device_unmark" formatted="false">取消标记</string>
+    <string name="device_unmarked" formatted="false">已取消标记。</string>
+    <string name="device_mine" formatted="false">你的设备</string>
+    <string name="device_name" formatted="false">此设备的名称（可选）</string>
+    <string name="device_name_bad" formatted="false">名称须为一行，最多 40 个字符。</string>
+    <string name="step_up_title" formatted="false">确认是你本人</string>
+    <string name="step_up_continue" formatted="false">继续</string>
     <string name="cue_message">来自 %1$s 的消息</string>
     <string name="cue_connect_lost" formatted="false">连接已断开，正在重试…</string>
     <string name="cue_connect_back" formatted="false">已重新连接</string>

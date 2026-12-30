@@ -41,6 +41,8 @@ enum Route: Hashable {
     case world(serverId: String, channelId: String, name: String)
     case settings
     case letIn
+    /// Where the account is signed in, and which sessions are the person's devices.
+    case devices
 }
 
 struct HomeView: View {
@@ -108,6 +110,7 @@ struct HomeView: View {
         case .world(let serverId, let channelId, let name): WorldView(serverId: serverId, channelId: channelId, name: name)
         case .settings: SettingsView(look: $look)
         case .letIn: LetInView()
+        case .devices: DevicesView()
         }
     }
 }
@@ -169,6 +172,7 @@ struct SettingsView: View {
             }
             .pickerStyle(.inline)
             NavigationLink(String(localized: "pair_enter"), value: Route.letIn)
+            NavigationLink(String(localized: "sessions"), value: Route.devices)
             Button(String(localized: "sign_out"), role: .destructive) { Task { await session.signOut() } }
         }
         .navigationTitle(String(localized: "settings"))

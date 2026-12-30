@@ -86,6 +86,26 @@
     <string name="session_desktop" formatted="false">Bridge Desktop</string>
     <string name="session_mobile" formatted="false">Bridge Mobil</string>
     <string name="session_unknown" formatted="false">Unbekannte App</string>
+    <string name="session_this" formatted="false">Diese Sitzung</string>
+    <string name="session_end" formatted="false">Sitzung beenden</string>
+    <string name="session_times">Angemeldet: %1$s · Zuletzt benutzt: %2$s</string>
+    <string name="sessions" formatted="false">Wo du angemeldet bist</string>
+    <string name="sessions_end_others" formatted="false">Andere Sitzungen beenden</string>
+    <string name="sessions_end_unmarked" formatted="false">Sitzungen beenden, die nicht meine Geräte sind</string>
+    <string name="sessions_ended_others" formatted="false">Die anderen Sitzungen wurden beendet.</string>
+    <string name="sessions_ended_unmarked" formatted="false">Die nicht als deine Geräte markierten Sitzungen wurden beendet.</string>
+    <string name="sessions_unsure" formatted="false">Wenn du eine Sitzung nicht kennst, beende sie und ändere dein Passwort.</string>
+    <string name="session_ended_unsure" formatted="false">Die Sitzung wurde beendet. Wenn du sie nicht kanntest, ändere auch dein Passwort.</string>
+    <string name="device_mark" formatted="false">Als mein Gerät markieren</string>
+    <string name="device_mark_hint" formatted="false">Markiere die Geräte, die du kennst, damit eine unbekannte Sitzung sofort auffällt. Eine Markierung erleichtert die Anmeldung nicht.</string>
+    <string name="device_marked" formatted="false">Als dein Gerät markiert. Alle deine offenen Sitzungen wurden benachrichtigt.</string>
+    <string name="device_unmark" formatted="false">Markierung entfernen</string>
+    <string name="device_unmarked" formatted="false">Die Markierung wurde entfernt.</string>
+    <string name="device_mine" formatted="false">Dein Gerät</string>
+    <string name="device_name" formatted="false">Name dieses Geräts (optional)</string>
+    <string name="device_name_bad" formatted="false">Ein Name darf eine Zeile mit höchstens 40 Zeichen sein.</string>
+    <string name="step_up_title" formatted="false">Bestätigen Sie, dass Sie es sind</string>
+    <string name="step_up_continue" formatted="false">Weiter</string>
     <string name="cue_message">Nachricht von %1$s</string>
     <string name="cue_connect_lost" formatted="false">Verbindung verloren. Neuer Versuch…</string>
     <string name="cue_connect_back" formatted="false">Wieder verbunden</string>

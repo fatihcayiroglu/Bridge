@@ -18,6 +18,7 @@ import com.bridge.core.Person
 import com.bridge.core.Place
 import com.bridge.core.PlayView
 import com.bridge.core.ServerRow
+import com.bridge.core.SessionsView
 import com.bridge.core.TalkView
 import com.bridge.core.Vault
 import com.bridge.core.Watcher
@@ -65,6 +66,23 @@ data class LetIn(
     enum class Done { Allowed, Refused }
 }
 
+/**
+ * Where this account is signed in and which sessions are the person's own devices (the desktop's Sessions page):
+ * the list as the server last gave it, the session being marked, and what came of the last step.
+ */
+data class Devices(
+    /** `null` until the list was read once. */
+    val view: SessionsView? = null,
+    val busy: Boolean = false,
+    val problem: Shown? = null,
+    /** The session whose mark asks for the password again. */
+    val marking: String? = null,
+    val secondFactor: Boolean = false,
+    val done: Done? = null,
+) {
+    enum class Done { Ended, EndedOthers, EndedUnmarked, Marked, Unmarked }
+}
+
 /** A stable name of a conversation, for maps and lists. */
 val Place.key: String
     get() = when (this) {
@@ -97,6 +115,8 @@ class Session(
     val directs: StateFlow<List<DirectRow>> = _directs.asStateFlow()
     private val _talks = MutableStateFlow<Map<String, TalkView>>(emptyMap())
     val talks: StateFlow<Map<String, TalkView>> = _talks.asStateFlow()
+    private val _devices = MutableStateFlow(Devices())
+    val devices: StateFlow<Devices> = _devices.asStateFlow()
     /** Friends, requests and blocked people (NATIVE-PARITY A6, A10), as the core last read them. */
     private val _people = MutableStateFlow(PeopleView(loaded = false, friends = emptyList(), asking = emptyList(), blocked = emptyList()))
     val people: StateFlow<PeopleView> = _people.asStateFlow()
@@ -142,6 +162,7 @@ class Session(
         _directs.value = emptyList()
         _talks.value = emptyMap()
         _people.value = PeopleView(loaded = false, friends = emptyList(), asking = emptyList(), blocked = emptyList())
+        _devices.value = Devices()
         _play.value = null
         _link.value = Link.RESTING
         _screen.value = Screen.SignIn(bridge?.address() ?: kept.read().orEmpty(), problem)
@@ -292,6 +313,54 @@ class Session(
         } catch (e: Throwable) {
             val shown = e.shown()
             now.copy(busy = false, problem = shown, secondFactor = now.secondFactor || shown.problem == Problem.SecondFactor)
+        }
+    }
+
+    /** Reads where this account is signed in. */
+    suspend fun loadDevices() = devicesStep(null) { it.sessions() }
+
+    /** Ends another session; this phone's own ends by signing out. */
+    suspend fun endDevice(id: String) = devicesStep(Devices.Done.Ended) { it.endSession(id) }
+
+    /** Ends every other session, or only those not marked as the person's devices. */
+    suspend fun endOtherDevices(unmarkedOnly: Boolean) =
+        devicesStep(if (unmarkedOnly) Devices.Done.EndedUnmarked else Devices.Done.EndedOthers) { it.endOtherSessions(unmarkedOnly) }
+
+    /** Opens the step that marks a session as the person's device: it asks for the password again. */
+    fun beginMark(id: String) {
+        _devices.update { it.copy(marking = id, problem = null, done = null) }
+    }
+
+    fun cancelMark() {
+        _devices.update { it.copy(marking = null, problem = null, secondFactor = false) }
+    }
+
+    /** Marks the session being marked, under a name or none; with two-factor sign-in a code of the app instead. */
+    suspend fun markDevice(name: String, password: String, second: String?) {
+        val id = _devices.value.marking ?: return
+        val marked = devicesStep(Devices.Done.Marked) { it.trustSession(id, name, password, second) }
+        if (marked) {
+            _devices.update { it.copy(marking = null, secondFactor = false) }
+        } else {
+            _devices.update { it.copy(secondFactor = it.secondFactor || it.problem?.problem == Problem.SecondFactor) }
+        }
+    }
+
+    /** Takes the mark off; nothing is asked again for that. */
+    suspend fun unmarkDevice(id: String) = devicesStep(Devices.Done.Unmarked) { it.untrustSession(id) }
+
+    private suspend fun devicesStep(done: Devices.Done?, step: suspend (Bridge) -> SessionsView): Boolean {
+        val bridge = bridge ?: return false
+        _devices.update { it.copy(busy = true, problem = null, done = null) }
+        return try {
+            val view = step(bridge)
+            _devices.update { it.copy(view = view, busy = false, done = done) }
+            true
+        } catch (e: Throwable) {
+            val shown = e.shown()
+            _devices.update { it.copy(busy = false, problem = shown) }
+            if (shown.problem == Problem.SignedOut) signedOut(shown)
+            false
         }
     }
 

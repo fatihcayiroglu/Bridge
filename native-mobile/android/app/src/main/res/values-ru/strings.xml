@@ -86,6 +86,26 @@
     <string name="session_desktop" formatted="false">Bridge для компьютера</string>
     <string name="session_mobile" formatted="false">Bridge для телефона</string>
     <string name="session_unknown" formatted="false">Неизвестное приложение</string>
+    <string name="session_this" formatted="false">Этот сеанс</string>
+    <string name="session_end" formatted="false">Завершить сеанс</string>
+    <string name="session_times">Вход: %1$s · Последнее использование: %2$s</string>
+    <string name="sessions" formatted="false">Где выполнен вход</string>
+    <string name="sessions_end_others" formatted="false">Завершить другие сеансы</string>
+    <string name="sessions_end_unmarked" formatted="false">Завершить сеансы не с моих устройств</string>
+    <string name="sessions_ended_others" formatted="false">Остальные сеансы завершены.</string>
+    <string name="sessions_ended_unmarked" formatted="false">Сеансы, не отмеченные как ваши устройства, завершены.</string>
+    <string name="sessions_unsure" formatted="false">Если вы видите незнакомый сеанс, завершите его и смените пароль.</string>
+    <string name="session_ended_unsure" formatted="false">Сеанс завершён. Если он вам незнаком, смените и пароль.</string>
+    <string name="device_mark" formatted="false">Отметить как моё устройство</string>
+    <string name="device_mark_hint" formatted="false">Отмечайте устройства, которые узнаёте, — тогда незнакомый сеанс сразу заметен. Отметка не упрощает вход.</string>
+    <string name="device_marked" formatted="false">Отмечено как ваше устройство. Всем открытым сеансам сообщено.</string>
+    <string name="device_unmark" formatted="false">Снять отметку</string>
+    <string name="device_unmarked" formatted="false">Отметка снята.</string>
+    <string name="device_mine" formatted="false">Ваше устройство</string>
+    <string name="device_name" formatted="false">Название устройства (необязательно)</string>
+    <string name="device_name_bad" formatted="false">Название — одна строка не длиннее 40 символов.</string>
+    <string name="step_up_title" formatted="false">Подтвердите, что это вы</string>
+    <string name="step_up_continue" formatted="false">Продолжить</string>
     <string name="cue_message">Сообщение от %1$s</string>
     <string name="cue_connect_lost" formatted="false">Соединение потеряно. Пробуем снова…</string>
     <string name="cue_connect_back" formatted="false">Снова на связи</string>

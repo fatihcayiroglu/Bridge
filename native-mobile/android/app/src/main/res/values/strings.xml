@@ -86,6 +86,26 @@
     <string name="session_desktop" formatted="false">Bridge desktop</string>
     <string name="session_mobile" formatted="false">Bridge mobile</string>
     <string name="session_unknown" formatted="false">Unknown app</string>
+    <string name="session_this" formatted="false">This session</string>
+    <string name="session_end" formatted="false">End session</string>
+    <string name="session_times">Signed in: %1$s · Last used: %2$s</string>
+    <string name="sessions" formatted="false">Where you are signed in</string>
+    <string name="sessions_end_others" formatted="false">End the other sessions</string>
+    <string name="sessions_end_unmarked" formatted="false">End sessions that aren\'t my devices</string>
+    <string name="sessions_ended_others" formatted="false">The other sessions were ended.</string>
+    <string name="sessions_ended_unmarked" formatted="false">The sessions not marked as your devices were ended.</string>
+    <string name="sessions_unsure" formatted="false">If you see a session you do not know, end it and change your password.</string>
+    <string name="session_ended_unsure" formatted="false">The session was ended. If you did not know it, change your password too.</string>
+    <string name="device_mark" formatted="false">Mark as my device</string>
+    <string name="device_mark_hint" formatted="false">Mark the devices you recognise, so that a session you don\'t know stands out at once. A mark doesn\'t make signing in easier.</string>
+    <string name="device_marked" formatted="false">Marked as your device. All your open sessions were told.</string>
+    <string name="device_unmark" formatted="false">Remove the mark</string>
+    <string name="device_unmarked" formatted="false">The mark was removed.</string>
+    <string name="device_mine" formatted="false">Your device</string>
+    <string name="device_name" formatted="false">Name of this device (optional)</string>
+    <string name="device_name_bad" formatted="false">A name can be one line of at most 40 characters.</string>
+    <string name="step_up_title" formatted="false">Confirm it\'s you</string>
+    <string name="step_up_continue" formatted="false">Continue</string>
     <string name="cue_message">Message from %1$s</string>
     <string name="cue_connect_lost" formatted="false">Connection lost. Trying again…</string>
     <string name="cue_connect_back" formatted="false">Connected again</string>

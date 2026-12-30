@@ -86,6 +86,26 @@
     <string name="session_desktop" formatted="false">Bridge pour ordinateur</string>
     <string name="session_mobile" formatted="false">Bridge mobile</string>
     <string name="session_unknown" formatted="false">Application inconnue</string>
+    <string name="session_this" formatted="false">Cette session</string>
+    <string name="session_end" formatted="false">Fermer la session</string>
+    <string name="session_times">Connexion : %1$s · Dernière utilisation : %2$s</string>
+    <string name="sessions" formatted="false">Où vous êtes connecté</string>
+    <string name="sessions_end_others" formatted="false">Fermer les autres sessions</string>
+    <string name="sessions_end_unmarked" formatted="false">Fermer les sessions qui ne sont pas mes appareils</string>
+    <string name="sessions_ended_others" formatted="false">Les autres sessions ont été fermées.</string>
+    <string name="sessions_ended_unmarked" formatted="false">Les sessions non marquées comme tes appareils ont été fermées.</string>
+    <string name="sessions_unsure" formatted="false">Si tu vois une session inconnue, ferme-la et change ton mot de passe.</string>
+    <string name="session_ended_unsure" formatted="false">Session fermée. Si vous ne la reconnaissiez pas, changez aussi votre mot de passe.</string>
+    <string name="device_mark" formatted="false">Marquer comme mon appareil</string>
+    <string name="device_mark_hint" formatted="false">Marque les appareils que tu reconnais : une session inconnue se remarque aussitôt. Une marque ne facilite pas la connexion.</string>
+    <string name="device_marked" formatted="false">Marqué comme ton appareil. Toutes tes sessions ouvertes ont été prévenues.</string>
+    <string name="device_unmark" formatted="false">Retirer la marque</string>
+    <string name="device_unmarked" formatted="false">La marque a été retirée.</string>
+    <string name="device_mine" formatted="false">Ton appareil</string>
+    <string name="device_name" formatted="false">Nom de cet appareil (facultatif)</string>
+    <string name="device_name_bad" formatted="false">Un nom tient sur une ligne de 40 caractères au plus.</string>
+    <string name="step_up_title" formatted="false">Confirmez que c’est bien vous</string>
+    <string name="step_up_continue" formatted="false">Continuer</string>
     <string name="cue_message">Message de %1$s</string>
     <string name="cue_connect_lost" formatted="false">Connexion perdue. Nouvelle tentative…</string>
     <string name="cue_connect_back" formatted="false">Reconnecté</string>

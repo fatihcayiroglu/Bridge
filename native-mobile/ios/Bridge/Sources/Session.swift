@@ -95,6 +95,33 @@ struct LetIn: Equatable {
     var done: Done?
 }
 
+/// Where this account is signed in and which sessions are the person's own devices (the desktop's Sessions page).
+struct Devices: Equatable {
+    enum Done: Equatable { case ended, endedOthers, endedUnmarked, marked, unmarked }
+    /// `nil` until the list was read once.
+    var view: SessionsView?
+    var busy = false
+    var problem: Problem?
+    /// The session whose mark asks for the password again.
+    var marking: String?
+    var secondFactor = false
+    var done: Done?
+}
+
+extension SessionRow {
+    /// Which program and system, as for a device that asks to be let in.
+    var label: String {
+        let name: String
+        switch app {
+        case "desktop": name = String(localized: "session_desktop")
+        case "mobile": name = String(localized: "session_mobile")
+        case "unknown": name = String(localized: "session_unknown")
+        default: name = app
+        }
+        return system.isEmpty ? name : "\(name) · \(system)"
+    }
+}
+
 extension PairAsk {
     /// Which program asks, as the desktop calls it: Bridge's own apps in words, a browser by its name.
     var client: String {
@@ -181,6 +208,7 @@ final class Session: ObservableObject {
         directs = []
         talks = [:]
         people = PeopleView(loaded: false, friends: [], asking: [], blocked: [])
+        devices = Devices()
         play = nil
         link = .resting
         screen = .signIn(address: bridge?.address() ?? keptAddress ?? "", problem: problem, busy: false)
@@ -251,6 +279,7 @@ final class Session: ObservableObject {
 
     private var pairing: Task<Void, Never>?
     @Published private(set) var letIn = LetIn()
+    @Published private(set) var devices = Devices()
 
     /// Shows a code for this device on the server typed in the sign-in form, and waits for another device to allow it.
     func pairWithAnother(typed: String) {
@@ -327,6 +356,66 @@ final class Session: ObservableObject {
             letIn = before
             letIn.problem = problem
             letIn.secondFactor = before.secondFactor || problem == .secondFactor
+        }
+    }
+
+    /// Reads where this account is signed in.
+    @discardableResult
+    func loadDevices() async -> Bool { await devicesStep(nil) { try await $0.sessions() } }
+
+    /// Ends another session; this phone's own ends by signing out.
+    func endDevice(_ id: String) async { await devicesStep(.ended) { try await $0.endSession(id: id) } }
+
+    /// Ends every other session, or only those not marked as the person's devices.
+    func endOtherDevices(unmarkedOnly: Bool) async {
+        await devicesStep(unmarkedOnly ? .endedUnmarked : .endedOthers) { try await $0.endOtherSessions(unmarkedOnly: unmarkedOnly) }
+    }
+
+    /// Opens the step that marks a session as the person's device: it asks for the password again.
+    func beginMark(_ id: String) {
+        devices.marking = id
+        devices.problem = nil
+        devices.done = nil
+    }
+
+    func cancelMark() {
+        devices.marking = nil
+        devices.problem = nil
+        devices.secondFactor = false
+    }
+
+    /// Marks the session being marked, under a name or none; with two-factor sign-in a code of the app instead.
+    func markDevice(name: String, password: String, second: String?) async {
+        guard let id = devices.marking else { return }
+        if await devicesStep(.marked, { try await $0.trustSession(id: id, name: name, password: password, second: second) }) {
+            devices.marking = nil
+            devices.secondFactor = false
+        } else {
+            devices.secondFactor = devices.secondFactor || devices.problem == .secondFactor
+        }
+    }
+
+    /// Takes the mark off; nothing is asked again for that.
+    func unmarkDevice(_ id: String) async { await devicesStep(.unmarked) { try await $0.untrustSession(id: id) } }
+
+    @discardableResult
+    private func devicesStep(_ done: Devices.Done?, _ step: (Bridge) async throws -> SessionsView) async -> Bool {
+        guard let bridge else { return false }
+        devices.busy = true
+        devices.problem = nil
+        devices.done = nil
+        do {
+            let view = try await step(bridge)
+            devices.view = view
+            devices.busy = false
+            devices.done = done
+            return true
+        } catch {
+            let problem = Problem(error)
+            devices.busy = false
+            devices.problem = problem
+            if problem == .signedOut { signedOut(problem) }
+            return false
         }
     }
 

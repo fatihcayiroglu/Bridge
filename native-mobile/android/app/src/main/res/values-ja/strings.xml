@@ -86,6 +86,26 @@
     <string name="session_desktop" formatted="false">Bridge デスクトップ</string>
     <string name="session_mobile" formatted="false">Bridge モバイル</string>
     <string name="session_unknown" formatted="false">不明なアプリ</string>
+    <string name="session_this" formatted="false">このセッション</string>
+    <string name="session_end" formatted="false">セッションを終了</string>
+    <string name="session_times">ログイン: %1$s · 最終使用: %2$s</string>
+    <string name="sessions" formatted="false">ログイン中の場所</string>
+    <string name="sessions_end_others" formatted="false">他のセッションを終了</string>
+    <string name="sessions_end_unmarked" formatted="false">自分のデバイス以外のセッションを終了</string>
+    <string name="sessions_ended_others" formatted="false">他のセッションを終了しました。</string>
+    <string name="sessions_ended_unmarked" formatted="false">デバイスとして登録していないセッションを終了しました。</string>
+    <string name="sessions_unsure" formatted="false">見覚えのないセッションがあれば、終了してパスワードを変更してください。</string>
+    <string name="session_ended_unsure" formatted="false">セッションを終了しました。心当たりがない場合はパスワードも変更してください。</string>
+    <string name="device_mark" formatted="false">自分のデバイスとして登録</string>
+    <string name="device_mark_hint" formatted="false">見覚えのあるデバイスを登録すると、知らないセッションがすぐに目立ちます。登録してもサインインは簡単になりません。</string>
+    <string name="device_marked" formatted="false">あなたのデバイスとして登録しました。開いているすべてのセッションに通知しました。</string>
+    <string name="device_unmark" formatted="false">登録を外す</string>
+    <string name="device_unmarked" formatted="false">登録を外しました。</string>
+    <string name="device_mine" formatted="false">あなたのデバイス</string>
+    <string name="device_name" formatted="false">このデバイスの名前（任意）</string>
+    <string name="device_name_bad" formatted="false">名前は40文字以内の1行にしてください。</string>
+    <string name="step_up_title" formatted="false">本人確認</string>
+    <string name="step_up_continue" formatted="false">続行</string>
     <string name="cue_message">%1$s からのメッセージ</string>
     <string name="cue_connect_lost" formatted="false">接続が切れました。再接続しています…</string>
     <string name="cue_connect_back" formatted="false">再接続しました</string>

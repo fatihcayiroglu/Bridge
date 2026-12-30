@@ -86,6 +86,26 @@
     <string name="session_desktop" formatted="false">Bridge para desktop</string>
     <string name="session_mobile" formatted="false">Bridge móvel</string>
     <string name="session_unknown" formatted="false">App desconhecido</string>
+    <string name="session_this" formatted="false">Esta sessão</string>
+    <string name="session_end" formatted="false">Encerrar sessão</string>
+    <string name="session_times">Início: %1$s · Último uso: %2$s</string>
+    <string name="sessions" formatted="false">Onde você está conectado</string>
+    <string name="sessions_end_others" formatted="false">Encerrar as outras sessões</string>
+    <string name="sessions_end_unmarked" formatted="false">Terminar as sessões que não são os meus dispositivos</string>
+    <string name="sessions_ended_others" formatted="false">As outras sessões foram encerradas.</string>
+    <string name="sessions_ended_unmarked" formatted="false">As sessões não marcadas como teus dispositivos foram terminadas.</string>
+    <string name="sessions_unsure" formatted="false">Se vir uma sessão que não reconhece, encerre-a e altere sua senha.</string>
+    <string name="session_ended_unsure" formatted="false">Sessão encerrada. Se você não a reconhecia, altere também a senha.</string>
+    <string name="device_mark" formatted="false">Marcar como meu dispositivo</string>
+    <string name="device_mark_hint" formatted="false">Marca os dispositivos que reconheces, para que uma sessão desconhecida se destaque logo. Uma marca não facilita o início de sessão.</string>
+    <string name="device_marked" formatted="false">Marcado como teu dispositivo. Todas as tuas sessões abertas foram avisadas.</string>
+    <string name="device_unmark" formatted="false">Retirar a marca</string>
+    <string name="device_unmarked" formatted="false">A marca foi retirada.</string>
+    <string name="device_mine" formatted="false">O teu dispositivo</string>
+    <string name="device_name" formatted="false">Nome deste dispositivo (opcional)</string>
+    <string name="device_name_bad" formatted="false">Um nome pode ter uma linha de no máximo 40 caracteres.</string>
+    <string name="step_up_title" formatted="false">Confirme que é você</string>
+    <string name="step_up_continue" formatted="false">Continuar</string>
     <string name="cue_message">Mensagem de %1$s</string>
     <string name="cue_connect_lost" formatted="false">Conexão perdida. Tentando de novo…</string>
     <string name="cue_connect_back" formatted="false">Conectado de novo</string>

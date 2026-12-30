@@ -86,6 +86,26 @@
     <string name="session_desktop" formatted="false">Bridge masaüstü</string>
     <string name="session_mobile" formatted="false">Bridge mobil</string>
     <string name="session_unknown" formatted="false">Bilinmeyen uygulama</string>
+    <string name="session_this" formatted="false">Bu oturum</string>
+    <string name="session_end" formatted="false">Oturumu kapat</string>
+    <string name="session_times">Açılış: %1$s · Son kullanım: %2$s</string>
+    <string name="sessions" formatted="false">Nerelerde oturum açık</string>
+    <string name="sessions_end_others" formatted="false">Diğer oturumları kapat</string>
+    <string name="sessions_end_unmarked" formatted="false">Cihazım olmayanları kapat</string>
+    <string name="sessions_ended_others" formatted="false">Diğer oturumlar kapatıldı.</string>
+    <string name="sessions_ended_unmarked" formatted="false">Cihazın olarak işaretlenmeyen oturumlar kapatıldı.</string>
+    <string name="sessions_unsure" formatted="false">Tanımadığın bir oturum görürsen onu kapat ve parolanı değiştir.</string>
+    <string name="session_ended_unsure" formatted="false">Oturum kapatıldı. Onu tanımıyorsan parolanı da değiştir.</string>
+    <string name="device_mark" formatted="false">Cihazım olarak işaretle</string>
+    <string name="device_mark_hint" formatted="false">Tanıdığın cihazları işaretle; tanımadığın bir oturum böylece hemen göze çarpar. İşaret, girişi kolaylaştırmaz.</string>
+    <string name="device_marked" formatted="false">Cihazın olarak işaretlendi. Açık oturumlarının hepsine bildirildi.</string>
+    <string name="device_unmark" formatted="false">İşareti kaldır</string>
+    <string name="device_unmarked" formatted="false">İşaret kaldırıldı.</string>
+    <string name="device_mine" formatted="false">Cihazın</string>
+    <string name="device_name" formatted="false">Bu cihazın adı (isteğe bağlı)</string>
+    <string name="device_name_bad" formatted="false">Ad en fazla 40 karakterlik tek bir satır olabilir.</string>
+    <string name="step_up_title" formatted="false">Siz olduğunuzu doğrulayın</string>
+    <string name="step_up_continue" formatted="false">Devam et</string>
     <string name="cue_message">%1$s kişisinden mesaj</string>
     <string name="cue_connect_lost" formatted="false">Bağlantı koptu. Yeniden deneniyor…</string>
     <string name="cue_connect_back" formatted="false">Yeniden bağlandı</string>

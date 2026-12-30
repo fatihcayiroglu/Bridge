@@ -583,6 +583,86 @@ async fn a_phone_keeps_friends_requests_and_blocked_people() {
     assert_eq!(phone_a.load_people().await, Err(Trouble::SignedOut));
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phone_marks_its_owners_devices_and_ends_the_other_sessions() {
+    let base = base();
+    let ada = person(&base, "devices").await;
+    // A second way in for Ada, as a laptop would be.
+    let laptop_api = Api::new(&base).unwrap();
+    let laptop = match laptop_api
+        .login(&ada.name, &ada.password)
+        .await
+        .expect("a second session")
+    {
+        bridge_net::LoginOutcome::Authenticated(session) => session,
+        other => panic!("no second step was set up: {other:?}"),
+    };
+
+    let keys = Arc::new(Keys::default());
+    let (phone_a, _told) = phone(&base, &keys);
+    phone_a
+        .sign_in(ada.name.clone(), ada.password.clone())
+        .await
+        .unwrap();
+    let all = phone_a.sessions().await.unwrap();
+    assert!(all.known);
+    assert!(all.sessions.len() >= 3, "{:?}", all.sessions);
+    assert!(all.sessions[0].current, "this phone first");
+    assert_eq!(all.unmarked_others as usize, all.sessions.len() - 1);
+    let others: Vec<String> = all
+        .sessions
+        .iter()
+        .filter(|s| !s.current)
+        .map(|s| s.id.clone())
+        .collect();
+    let this = all.sessions[0].id.clone();
+
+    // This phone's own session ends by signing out, not from the list.
+    assert_eq!(
+        phone_a.end_session(this.clone()).await,
+        Err(Trouble::Refused {
+            code: "THIS_SESSION".into()
+        })
+    );
+    // A mark wants the password again, and a name that is one short line. Proving it again shares the server's
+    // limit of five tries in five minutes with the other tests here, so this test proves it once; what a wrong
+    // password reads as is tested in the core (`pairing.rs`).
+    let first = others[0].clone();
+    assert!(matches!(
+        phone_a
+            .trust_session(first.clone(), "x".repeat(41), ada.password.clone(), None)
+            .await,
+        Err(Trouble::Refused { .. })
+    ));
+    let marked = phone_a
+        .trust_session(first.clone(), " Laptop ".into(), ada.password.clone(), None)
+        .await
+        .unwrap();
+    let row = marked.sessions.iter().find(|s| s.id == first).unwrap();
+    assert!(row.trusted);
+    assert_eq!(row.name, "Laptop");
+    assert_eq!(marked.unmarked_others as usize, others.len() - 1);
+
+    // Ending the unmarked ones leaves the marked one and this phone.
+    let left = phone_a.end_other_sessions(true).await.unwrap();
+    let ids: Vec<&str> = left.sessions.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, [this.as_str(), first.as_str()]);
+    assert_eq!(left.unmarked_others, 0);
+
+    // The mark comes off without asking again, then that session is ended too.
+    let unmarked = phone_a.untrust_session(first.clone()).await.unwrap();
+    assert_eq!(unmarked.unmarked_others, 1);
+    let alone = phone_a.end_session(first.clone()).await.unwrap();
+    assert_eq!(alone.sessions.len(), 1);
+    assert!(alone.sessions[0].current);
+    // The ended sessions cannot be used any more.
+    assert!(laptop_api.account_sessions(&laptop.token).await.is_err());
+    assert!(ada.api.account_sessions(&ada.token).await.is_err());
+
+    phone_a.sign_out().await.unwrap();
+    assert_eq!(phone_a.sessions().await, Err(Trouble::SignedOut));
+}
+
 /// Waits longer than [`eventually`]: walking to a portal takes some seconds.
 async fn after_walking(rx: &mut mpsc::UnboundedReceiver<Changed>, check: impl Fn() -> bool) {
     tokio::time::timeout(Duration::from_secs(90), async {
