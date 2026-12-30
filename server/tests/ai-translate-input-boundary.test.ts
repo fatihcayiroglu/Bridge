@@ -12,6 +12,7 @@ jest.mock('../lib/fetch', () => ({ fetchT: jest.fn() }));
 
 import express from 'express';
 import request from 'supertest';
+import { withConsent, withYes } from './helpers/aiConsent';
 import router from '../routes/ai/translate';
 
 function app(){ const a=express(); a.use(express.json()); a.use('/api/ai/translate',router); return a; }
@@ -31,7 +32,7 @@ describe('AI translation hostile input boundary', () => {
   });
 
   it('accepts a bounded BCP47-like language code and calls the provider', async()=>{
-    const res=await request(app()).post('/api/ai/translate').send({text:'hello',sourceLang:'en-US',targetLang:'tr'});
+    const res=await withYes((consent?: string) => request(app()).post('/api/ai/translate').send(consent ? { ...{text:'hello',sourceLang:'en-US',targetLang:'tr'}, consent } : {text:'hello',sourceLang:'en-US',targetLang:'tr'}));
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({translated:'çeviri',provider:'test',targetLang:'tr'});
     expect(callAI).toHaveBeenCalledTimes(1);

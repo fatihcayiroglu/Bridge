@@ -11,6 +11,8 @@ export interface AskReply {
   degraded?: boolean;
   aiOff?: boolean;
   aiDisabledForServer?: boolean;
+  /** What would be sent, when nothing was sent yet (D10-13-07). */
+  preview?: unknown;
   sources: AskSource[];
 }
 export type AnswerPart = { text: string; n?: undefined } | { text?: undefined; n: number };

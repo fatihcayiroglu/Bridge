@@ -42,6 +42,7 @@ const router = express.Router();
 import { authMiddleware } from '../../middleware/auth';
 import { limits } from '../../middleware/rateLimit';
 import { PROVIDER, safeProvider, aiFailureForClient } from '../../lib/aiProvider';
+import { consentCovers, consentNeeded, sentText, type AiSend } from '../../lib/aiConsent';
 import { aiFor } from '../../lib/aiForPerson';
 import { serverAllowsAi, AI_DISABLED_FOR_SERVER, AI_DISABLED_FOR_SERVER_MESSAGE } from '../../lib/aiServerPolicy';
 import { fetchT } from '../../lib/fetch';
@@ -54,6 +55,15 @@ const TRANSLATE_KEY = process.env.LIBRETRANSLATE_KEY || '';
 const LANG_NAMES: Record<string, string> = {
   tr: 'Türkçe', en: 'İngilizce', de: 'Almanca', fr: 'Fransızca',
   es: 'İspanyolca', ar: 'Arapça', zh: 'Çince', ja: 'Japonca', ru: 'Rusça',
+};
+
+const NO_SERVICE = {
+  error: 'Çeviri servisi yok',
+  hint:  'GROQ_API_KEY veya LIBRETRANSLATE_URL ekle (.env)',
+  free: {
+    groq:           'groq.com (ücretsiz kayıt)',
+    libretranslate: 'docker run -p 5000:5000 libretranslate/libretranslate',
+  },
 };
 
 // POST /api/ai/translate
@@ -83,6 +93,17 @@ router.post('/', authMiddleware, limits.ai(), async (req, res) => {
     }
   }
 
+  // D10-13-05/07: whichever service would translate, the person sees first what goes to it and says yes to that text.
+  const ai = await aiFor(castAuthed(req).user.id);
+  const service = TRANSLATE_URL ? 'libretranslate' : ai.enabled ? (ai.personal ? 'personal' : safeProvider(PROVIDER)) : null;
+  if (service === null) return res.status(503).json(NO_SERVICE);
+  const send: AiSend = {
+    purpose: 'translation', provider: service,
+    instruction: TRANSLATE_URL ? `libretranslate ${sourceLang} ${targetLang}` : 'Çeviri asistanı. Sadece çeviriyi ver.',
+    parts: [{ label: 'text', text: TRANSLATE_URL ? text : `"${text}" → ${LANG_NAMES[targetLang] || targetLang}` }],
+  };
+  if (!consentCovers(body.consent, send)) return res.status(428).json(consentNeeded(send));
+
   // LibreTranslate (self-hosted, free)
   if (TRANSLATE_URL) {
     try {
@@ -96,17 +117,15 @@ router.post('/', authMiddleware, limits.ai(), async (req, res) => {
       const d = await r.json() as { translatedText?: string };
       if (r.ok && d.translatedText)
         return res.json({ translated: d.translatedText, provider: safeProvider('libretranslate'), targetLang });
-    } catch { /* fall through to AI */ }
+    } catch { /* no answer from the service the person said yes to */ }
+    // The person said yes to LibreTranslate, not to an AI provider: a failure there sends nothing elsewhere.
+    return res.status(503).json({ error: 'Çeviri servisi şu an yanıt vermiyor' });
   }
 
   // D10-13-03: the person's own key answers when they keep one.
-  const ai = await aiFor(castAuthed(req).user.id);
   if (ai.enabled) {
     try {
-      const translated = await ai.call(
-        'Çeviri asistanı. Sadece çeviriyi ver.',
-        `"${text}" → ${LANG_NAMES[targetLang] || targetLang}`,
-      );
+      const translated = await ai.call(send.instruction, sentText(send));
       return res.json({ translated, provider: ai.personal ? 'personal' : safeProvider(PROVIDER), targetLang });
     } catch (err) {
       // P5 AI-07: an outage is a 503 with a generic reason, not a 500.
@@ -114,14 +133,7 @@ router.post('/', authMiddleware, limits.ai(), async (req, res) => {
     }
   }
 
-  res.status(503).json({
-    error: 'Çeviri servisi yok',
-    hint:  'GROQ_API_KEY veya LIBRETRANSLATE_URL ekle (.env)',
-    free: {
-      groq:           'groq.com (ücretsiz kayıt)',
-      libretranslate: 'docker run -p 5000:5000 libretranslate/libretranslate',
-    },
-  });
+  res.status(503).json(NO_SERVICE);
 });
 
 export default router;

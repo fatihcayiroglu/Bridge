@@ -40,6 +40,7 @@ jest.mock('../lib/aiProvider', () => {
 });
 
 import request from 'supertest';
+import { withConsent, withYes } from './helpers/aiConsent';
 import express from 'express';
 import summarize from '../routes/ai/summarize';
 import aiIndex from '../routes/ai/index';
@@ -63,21 +64,21 @@ beforeEach(() => {
 describe('AI-02 deletion', () => {
   it('the summary query excludes deleted and system messages', async () => {
     callAI.mockResolvedValue('summary');
-    await request(app).get('/api/ai/summarize/c1');
+    await withYes((consent?: string) => request(app).get(withConsent('/api/ai/summarize/c1', consent)));
     expect(messagesFind).toHaveBeenCalledWith({ channelId: 'c1', deletedAt: null, type: { $ne: 'system' } });
   });
 
   it('a summary cached before a deletion is not served after it', async () => {
     callAI.mockResolvedValue('summary v1');
-    const first = await request(app).get('/api/ai/summarize/c1');
+    const first = await withYes((consent?: string) => request(app).get(withConsent('/api/ai/summarize/c1', consent)));
     expect(first.body.cached).toBeUndefined();
-    const again = await request(app).get('/api/ai/summarize/c1');
+    const again = await withYes((consent?: string) => request(app).get(withConsent('/api/ai/summarize/c1', consent)));
     expect(again.body.cached).toBe(true);           // control: the cache works
     expect(callAI).toHaveBeenCalledTimes(1);
 
     rows.current = rows.current.filter((r) => r._id !== 'm2'); // the message is deleted
     callAI.mockResolvedValue('summary v2');
-    const after = await request(app).get('/api/ai/summarize/c1');
+    const after = await withYes((consent?: string) => request(app).get(withConsent('/api/ai/summarize/c1', consent)));
     expect(after.body.cached).toBeUndefined();
     expect(after.body.summary).toBe('summary v2');
     expect(callAI).toHaveBeenCalledTimes(2);
@@ -87,7 +88,7 @@ describe('AI-02 deletion', () => {
   it('E2EE payloads are never summarised', async () => {
     rows.current.push({ _id: 'm3', userId: 'u2', content: '🔒e2e:cipher', createdAt: 3 });
     callAI.mockResolvedValue('s');
-    await request(app).get('/api/ai/summarize/c1');
+    await withYes((consent?: string) => request(app).get(withConsent('/api/ai/summarize/c1', consent)));
     expect(String(callAI.mock.calls[0][1])).not.toContain('cipher');
   });
 });
@@ -97,18 +98,18 @@ describe('AI-07 outage', () => {
 
   it('summarize degrades to the local summary, flagged and NOT cached', async () => {
     callAI.mockRejectedValue(outage);
-    const r = await request(app).get('/api/ai/summarize/c1');
+    const r = await withYes((consent?: string) => request(app).get(withConsent('/api/ai/summarize/c1', consent)));
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ provider: 'rules', degraded: true });
     expect(JSON.stringify(r.body)).not.toContain('10.0.0.9');
     callAI.mockResolvedValue('recovered');
-    const next = await request(app).get('/api/ai/summarize/c1');
+    const next = await withYes((consent?: string) => request(app).get(withConsent('/api/ai/summarize/c1', consent)));
     expect(next.body.summary).toBe('recovered');     // the outage answer was not cached
   });
 
   it('suggest-reply degrades to canned suggestions', async () => {
     callAI.mockRejectedValue(outage);
-    const r = await request(app).get('/api/ai/suggest-reply/c1');
+    const r = await withYes((consent?: string) => request(app).get(withConsent('/api/ai/suggest-reply/c1', consent)));
     expect(r.status).toBe(200);
     expect(r.body.degraded).toBe(true);
     expect(r.body.suggestions.length).toBeGreaterThan(0);
@@ -116,7 +117,7 @@ describe('AI-07 outage', () => {
 
   it('translate answers 503 with a generic reason', async () => {
     callAI.mockRejectedValue(outage);
-    const r = await request(app).post('/api/ai/translate').send({ text: 'merhaba', targetLang: 'en' });
+    const r = await withYes((consent?: string) => request(app).post('/api/ai/translate').send(consent ? { ...{ text: 'merhaba', targetLang: 'en' }, consent } : { text: 'merhaba', targetLang: 'en' }));
     expect(r.status).toBe(503);
     expect(JSON.stringify(r.body)).not.toContain('10.0.0.9');
   });

@@ -35,7 +35,13 @@ RUN('asking the pages of a community', () => {
     await q('DELETE FROM servers WHERE _id = $1', [S]);
     await q('DELETE FROM users WHERE _id LIKE $1', [`${P}%`]);
   };
-  const ask = (who: string, question: unknown) => request(app).post(`/api/servers/${S}/workspace/ask`).set('x-as', who).send({ question });
+  const ask = (who: string, question: unknown, consent?: string) =>
+    request(app).post(`/api/servers/${S}/workspace/ask`).set('x-as', who).send({ question, ...(consent ? { consent } : {}) });
+  /** As a person who saw what would be sent and said yes to it (D10-13-05). */
+  const askAgreed = async (who: string, question: unknown) => {
+    const first = await ask(who, question);
+    return first.body?.preview?.digest ? ask(who, question, first.body.preview.digest) : first;
+  };
   const page = (id: string, channelId: string, title: string, body: string, at: number) => q(
     `INSERT INTO channel_pages (_id, "serverId", "channelId", title, body, version, "createdAt", "updatedAt")
      VALUES ($1, $2, $3, $4, $5, 1, $6, $6)`, [P + id, S, channelId, title, body, at]);
@@ -76,7 +82,18 @@ RUN('asking the pages of a community', () => {
   test('with AI: the numbered pages go as data, the answer names them, and a page cannot close the block', async () => {
     Object.assign(mockAi, { enabled: true });
     mockAi.call.mockResolvedValue('Read the guide first [1], then come on Monday [2]. Not [7].');
-    const body = (await ask(BEN, 'When is onboarding?').expect(200)).body;
+    // First what would be sent, and nothing sent: the pages and the question, as they would go.
+    const shown = (await ask(BEN, 'When is onboarding?').expect(200)).body;
+    expect(mockAi.call).not.toHaveBeenCalled();
+    expect(shown).toMatchObject({ answer: null, preview: { purpose: 'pages-question', digest: expect.stringMatching(/^[0-9a-f]{32}$/) } });
+    expect(shown.sources.every((s: { sent: boolean }) => !s.sent)).toBe(true);
+    expect(shown.preview.parts.map((p: { label: string }) => p.label)).toEqual(['pages', 'question']);
+    expect(shown.preview.parts[0].text).toContain('[1] Onboarding guide (#general)');
+    expect(shown.preview.parts[0].text).not.toContain('vault');
+    // A yes to another question sends nothing.
+    expect((await ask(BEN, 'When is game night?', shown.preview.digest).expect(200)).body.answer).toBeNull();
+    expect(mockAi.call).not.toHaveBeenCalled();
+    const body = (await ask(BEN, 'When is onboarding?', shown.preview.digest).expect(200)).body;
     expect(body).toMatchObject({ answer: 'Read the guide first [1], then come on Monday [2]. Not [7].', cited: [1, 2] });
     expect(body.sources.every((s: { sent: boolean }) => s.sent)).toBe(true);
     const [system, user] = mockAi.call.mock.calls[0] as [string, string];
@@ -86,17 +103,19 @@ RUN('asking the pages of a community', () => {
     expect(user).not.toContain('vault');
     expect(user.match(/<<<END_COMMUNITY_PAGES>>>/g)).toHaveLength(1);
     expect(user.trimEnd().endsWith('Question: When is onboarding?')).toBe(true);
+    expect(user).toBe(shown.preview.parts.map((p: { text: string }) => p.text).join('\n\n'));
   });
 
   test('a failing provider, or a community that turned AI off, leaves the pages', async () => {
     Object.assign(mockAi, { enabled: true });
     mockAi.call.mockRejectedValue(new Error('provider down'));
-    expect((await ask(BEN, 'onboarding').expect(200)).body).toMatchObject({ answer: null, degraded: true });
+    expect((await askAgreed(BEN, 'onboarding')).body).toMatchObject({ answer: null, degraded: true });
     mockAi.call.mockReset();
     await q('UPDATE servers SET "aiEnabled" = false WHERE _id = $1', [S]);
     try {
-      const body = (await ask(BEN, 'onboarding').expect(200)).body;
+      const body = (await askAgreed(BEN, 'onboarding')).body;
       expect(body).toMatchObject({ answer: null, aiDisabledForServer: true });
+      expect(body.preview).toBeUndefined();
       expect(body.sources).toHaveLength(3);
       expect(mockAi.call).not.toHaveBeenCalled();
     } finally {

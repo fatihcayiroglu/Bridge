@@ -11,6 +11,7 @@ import { resolvePermissions, hasPermission, PERMS } from '../../lib/permissions'
 import { channelRecordIsLive, channelAvailabilityErrors } from '../../lib/channelLiveReadSet';
 import { AI_ENABLED, PROVIDER, safeProvider } from '../../lib/aiProvider';
 import { aiFor } from '../../lib/aiForPerson';
+import { consentCovers, previewOf, sentText, type AiSend } from '../../lib/aiConsent';
 import { personalKeysAllowed } from '../../lib/personalAiKey';
 import { serverAllowsAi, serversAllowingAi } from '../../lib/aiServerPolicy';
 
@@ -314,9 +315,14 @@ router.get('/suggest-reply/:channelId', authMiddleware, limits.ai(), async (req,
     .join('\n');
 
   const _aiSystemPrompt = 'Sen bir sohbet asistanısın. [MSG] etiketli mesajlara bakarak 3 kısa Türkçe yanıt öner. SADECE JSON: ["öneri1","öneri2","öneri3"]';
+  // D10-13-05/07: the last messages leave only once the person said yes to them, as shown.
+  const send: AiSend = { purpose: 'reply-suggestions', provider: ai.personal ? 'personal' : safeProvider(PROVIDER), instruction: _aiSystemPrompt, parts: [{ label: 'messages', text: transcript }] };
+  if (!consentCovers(req.query.consent, send)) {
+    return res.json({ suggestions: ['👍', 'Anladım!', 'Teşekkürler!', '🔥'], provider: safeProvider('rules'), preview: previewOf(send) });
+  }
   let raw: string;
   try {
-    raw = await ai.call(_aiSystemPrompt, transcript, 120);
+    raw = await ai.call(send.instruction, sentText(send), 120);
   } catch (err) {
     // P5 AI-07: provider outage → canned suggestions, flagged; never a 500.
     aiFailureForClient(err, 'ai.suggest_reply');
@@ -372,11 +378,22 @@ router.get('/discover-match', authMiddleware, async (req, res) => {
     return res.json({ recommendations: enriched.map(s => ({ ...s, reason: 'Popüler topluluk' })), provider: safeProvider('rules') });
   }
 
-  const raw = await callAI(
-    'Sunucu önerisi. Sadece JSON: [{"id":"...","reason":"Türkçe kısa neden"}]',
-    `İlgiler: ${interests.join(', ') || '?'}\nBio: ${bio || '?'}\nSunucular: ${JSON.stringify(list)}\nEn uygun 5 seç.`,
-    250,
-  );
+  // D10-13-05/07: what is said about this person (their communities' tags and their bio) leaves only on their yes.
+  const send: AiSend = {
+    purpose: 'community-suggestions', provider: safeProvider(PROVIDER),
+    instruction: 'Sunucu önerisi. Sadece JSON: [{"id":"...","reason":"Türkçe kısa neden"}]\nEn uygun 5 seç.',
+    parts: [
+      { label: 'interests', text: `İlgiler: ${interests.join(', ') || '?'}` },
+      { label: 'about-you', text: `Bio: ${bio || '?'}` },
+      { label: 'communities', text: `Sunucular: ${JSON.stringify(list)}` },
+    ],
+  };
+  if (!consentCovers(req.query.consent, send)) {
+    const enriched = await enrich(servers.slice(0, 5));
+    enriched.sort((a, b) => b.memberCount - a.memberCount);
+    return res.json({ recommendations: enriched.map(s => ({ ...s, reason: 'Popüler topluluk' })), provider: safeProvider('rules'), preview: previewOf(send) });
+  }
+  const raw = await callAI(send.instruction, sentText(send), 250);
 
   let recs: { id: string; reason: string }[];
   try {

@@ -17,6 +17,10 @@
  *       - in: query
  *         name: limit
  *         schema: { type: integer, default: 50, maximum: 100 }
+ *       - in: query
+ *         name: consent
+ *         description: The digest of a preview this person said yes to (D10-13-05). Without it nothing is sent to a provider.
+ *         schema: { type: string, pattern: '^[0-9a-f]{32}$' }
  *     responses:
  *       200:
  *         description: Özet başarıyla oluşturuldu
@@ -50,6 +54,7 @@ import { aiFor } from '../../lib/aiForPerson';
 import { serverAllowsAi } from '../../lib/aiServerPolicy';
 import { limits } from '../../middleware/rateLimit';
 import { createHash } from 'crypto';
+import { consentCovers, previewOf, sentText, type AiSend } from '../../lib/aiConsent';
 import logger from '../../lib/logger';
 import { resolvePermissions, hasPermission, PERMS } from '../../lib/permissions';
 import { parseBoundedPositiveIntQuery } from '../../lib/queryNumbers';
@@ -97,8 +102,6 @@ router.get('/:channelId', authMiddleware, limits.ai(), async (req, res) => {
   // D10-13-03: the person's own key answers when they keep one; its summary is theirs, so it is neither read from nor
   // written to the cache that everybody in the channel shares.
   const ai = await aiFor(_u.id);
-  const cached = serverAi && !ai.personal ? await cache.get(cacheKey) : null;
-  if (cached) return res.json({ ...cached, cached: true });
 
   const userIds = [...new Set(msgs.map((m: { userId: string }) => m.userId))];
   const users   = await Users.findByIds(userIds);
@@ -110,15 +113,20 @@ router.get('/:channelId', authMiddleware, limits.ai(), async (req, res) => {
   let summary: string;
   let provider = ai.personal ? 'personal' : PROVIDER;
   let degraded = false;
-
+  // D10-13-05/07: what would be sent, shown first; it is sent only once the person says yes to this very text.
+  let send: AiSend | null = null;
   if (ai.enabled && serverAi) {
     const block = channelDataBlock(msgs.map((m: MessageLike) =>
       ({ author: userMap[m.userId] || '?', content: (m.content || '').slice(0, 150) })), 5000);
+    send = { purpose: 'summary', provider, instruction: `Bridge chat asistanı. Türkçe, kısa özetle. 2-3 cümle + ana konular (maddeli). ${CHANNEL_DATA_RULE}`, parts: [{ label: 'messages', text: `Son ${msgs.length} mesaj:\n${block}` }] };
+  }
+  const agreed = send !== null && consentCovers(req.query.consent, send);
+  const cached = agreed && !ai.personal ? await cache.get(cacheKey) : null;
+  if (cached) return res.json({ ...cached, cached: true });
+
+  if (send && agreed) {
     try {
-      summary = await ai.call(
-        `Bridge chat asistanı. Türkçe, kısa özetle. 2-3 cümle + ana konular (maddeli). ${CHANNEL_DATA_RULE}`,
-        `Son ${msgs.length} mesaj:\n${block}`,
-      );
+      summary = await ai.call(send.instruction, sentText(send));
     } catch (err) {
       // P5 AI-07: a provider outage degrades to the local summary — never a 500.
       logger.warn({ event: 'ai.summarize.degraded', err: err instanceof Error ? err.message.slice(0, 200) : 'non-error' },
@@ -141,10 +149,11 @@ router.get('/:channelId', authMiddleware, limits.ai(), async (req, res) => {
     to:            msgs[msgs.length - 1]?.createdAt,
     ...(degraded ? { degraded: true } : {}),
     ...(ai.enabled && !serverAi ? { aiDisabledForServer: true } : {}),
+    ...(send && !agreed ? { preview: previewOf(send) } : {}),
   };
   // An outage answer is not cached; neither is the local answer of a server
   // with AI off (turning AI back on must take effect on the next request).
-  if (!degraded && serverAi && !ai.personal) await cache.set(cacheKey, result, 300);
+  if (agreed && !degraded && !ai.personal) await cache.set(cacheKey, result, 300);
   res.json(result);
 });
 

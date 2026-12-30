@@ -17677,6 +17677,11 @@
                   "question"
                 ],
                 "properties": {
+                  "consent": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$",
+                    "description": "The digest of a preview this person said yes to (D10-13-05). Without it nothing is sent."
+                  },
                   "question": {
                     "type": "string",
                     "minLength": 3,
@@ -17695,6 +17700,9 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "preview": {
+                      "$ref": "#/components/schemas/AiPreview"
+                    },
                     "answer": {
                       "type": "string",
                       "nullable": true
@@ -25237,6 +25245,9 @@
         ],
         "parameters": [
           {
+            "$ref": "#/components/parameters/AiConsent"
+          },
+          {
             "in": "path",
             "name": "channelId",
             "required": true,
@@ -25253,6 +25264,9 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "preview": {
+                      "$ref": "#/components/schemas/AiPreview"
+                    },
                     "summary": {
                       "type": "string"
                     },
@@ -25304,6 +25318,9 @@
         ],
         "parameters": [
           {
+            "$ref": "#/components/parameters/AiConsent"
+          },
+          {
             "in": "query",
             "name": "q",
             "required": true,
@@ -25334,6 +25351,9 @@
           "400": {
             "description": "q parametresi eksik"
           },
+          "428": {
+            "$ref": "#/components/responses/AiConsentRequired"
+          },
           "429": {
             "description": "Rate limit aşıldı"
           },
@@ -25357,6 +25377,9 @@
           }
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/AiConsent"
+          },
           {
             "in": "query",
             "name": "q",
@@ -25394,6 +25417,9 @@
           },
           "400": {
             "description": "q parametresi eksik"
+          },
+          "428": {
+            "$ref": "#/components/responses/AiConsentRequired"
           },
           "429": {
             "description": "Rate limit aşıldı"
@@ -25522,6 +25548,9 @@
         ],
         "parameters": [
           {
+            "$ref": "#/components/parameters/AiConsent"
+          },
+          {
             "in": "path",
             "name": "channelId",
             "required": true,
@@ -25570,6 +25599,11 @@
             "bearerAuth": []
           }
         ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AiConsent"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Önerilen sunucular",
@@ -25614,6 +25648,11 @@
                   "text"
                 ],
                 "properties": {
+                  "consent": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$",
+                    "description": "The digest of a preview this person said yes to (D10-13-05). Without it nothing is sent."
+                  },
                   "text": {
                     "type": "string",
                     "maxLength": 1000
@@ -25657,6 +25696,9 @@
           "400": {
             "description": "Geçersiz giriş"
           },
+          "428": {
+            "$ref": "#/components/responses/AiConsentRequired"
+          },
           "429": {
             "description": "Rate limit aşıldı"
           },
@@ -25664,7 +25706,7 @@
             "description": "Çeviri servisi yapılandırılmamış"
           }
         },
-        "description": "LibreTranslate varsa önce onu dener; yoksa LLM ile çevirir. İkisi de yoksa 503 döner.\n",
+        "description": "LibreTranslate varsa önce onu dener; yoksa LLM ile çevirir. İkisi de yoksa 503 döner. Metin, kişi gönderilecek metne evet demeden hiçbir hizmete gitmez (D10-13-05): önce 428 ve ön izleme döner.\n",
         "operationId": "post_ai_translate"
       }
     },
@@ -27224,6 +27266,16 @@
       }
     },
     "parameters": {
+      "AiConsent": {
+        "in": "query",
+        "name": "consent",
+        "required": false,
+        "description": "The digest of a preview this person said yes to (D10-13-05). Without it nothing is sent to an AI service; the answer then carries `preview`, what would be sent.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        }
+      },
       "userId": {
         "name": "userId",
         "in": "path",
@@ -27258,6 +27310,34 @@
       }
     },
     "responses": {
+      "AiConsentRequired": {
+        "description": "Nothing was sent; the person first says yes to what would be sent (D10-13-05, D10-13-07)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "code",
+                "preview"
+              ],
+              "properties": {
+                "error": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "AI_CONSENT_REQUIRED"
+                  ]
+                },
+                "preview": {
+                  "$ref": "#/components/schemas/AiPreview"
+                }
+              }
+            }
+          }
+        }
+      },
       "BadRequest": {
         "description": "Geçersiz istek gövdesi",
         "content": {
@@ -27336,6 +27416,70 @@
       }
     },
     "schemas": {
+      "AiPreview": {
+        "type": "object",
+        "description": "What a request would send to an AI service, shown before anything leaves (D10-13-07)",
+        "required": [
+          "purpose",
+          "provider",
+          "parts",
+          "chars",
+          "digest"
+        ],
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "summary",
+              "translation",
+              "reply-suggestions",
+              "community-suggestions",
+              "question",
+              "pages-question",
+              "assistant"
+            ]
+          },
+          "provider": {
+            "type": "string",
+            "description": "The service, `personal` for the person's own key, or `libretranslate`"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "text"
+              ],
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "enum": [
+                    "messages",
+                    "question",
+                    "text",
+                    "pages",
+                    "history",
+                    "interests",
+                    "about-you",
+                    "communities"
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chars": {
+            "type": "integer"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          }
+        }
+      },
       "ErrorResponse": {
         "type": "object",
         "required": [

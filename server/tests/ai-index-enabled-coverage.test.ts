@@ -42,6 +42,7 @@ jest.mock('../db/repositories', () => ({
 
 import express from 'express';
 import request from 'supertest';
+import { withConsent, withYes } from './helpers/aiConsent';
 import aiRouter from '../routes/ai';
 
 function app() {
@@ -53,7 +54,8 @@ function app() {
 
 function chainMessages(rows: any[]) {
   return {
-    sort: jest.fn(() => ({ limit: jest.fn(async () => rows) })),
+    // A new array for each query, as the database gives: the route reverses what it gets.
+    sort: jest.fn(() => ({ limit: jest.fn(async () => [...rows]) })),
   };
 }
 
@@ -82,21 +84,21 @@ beforeEach(() => {
 describe('AI index enabled orchestration', () => {
   it('fails closed on missing channel, membership and channel-history permissions', async () => {
     channelFindById.mockResolvedValueOnce(null);
-    expect((await request(app()).get('/api/ai/suggest-reply/missing')).status).toBe(404);
+    expect((await withYes((consent?: string) => request(app()).get(withConsent('/api/ai/suggest-reply/missing', consent)))).status).toBe(404);
 
     memberFindOne.mockResolvedValueOnce(null);
-    expect((await request(app()).get('/api/ai/suggest-reply/c1')).status).toBe(403);
+    expect((await withYes((consent?: string) => request(app()).get(withConsent('/api/ai/suggest-reply/c1', consent)))).status).toBe(403);
 
     resolvePermissions.mockResolvedValueOnce(1);
-    expect((await request(app()).get('/api/ai/suggest-reply/c1')).status).toBe(403);
+    expect((await withYes((consent?: string) => request(app()).get(withConsent('/api/ai/suggest-reply/c1', consent)))).status).toBe(403);
 
     resolvePermissions.mockRejectedValueOnce(new Error('permission store unavailable'));
-    expect((await request(app()).get('/api/ai/suggest-reply/c1')).status).toBe(403);
+    expect((await withYes((consent?: string) => request(app()).get(withConsent('/api/ai/suggest-reply/c1', consent)))).status).toBe(403);
   });
 
   it('sanitizes transcript control tokens and accepts only bounded string suggestions', async () => {
     callAI.mockResolvedValueOnce('```json\n["one",42,"'.concat('x'.repeat(100),'"]\n```'));
-    const res = await request(app()).get('/api/ai/suggest-reply/c1');
+    const res = await withYes((consent?: string) => request(app()).get(withConsent('/api/ai/suggest-reply/c1', consent)));
     expect(res.status).toBe(200);
     expect(res.body.provider).toBe('groq');
     expect(res.body.suggestions).toEqual(['one', 'x'.repeat(80)]);
@@ -109,14 +111,14 @@ describe('AI index enabled orchestration', () => {
 
   it('falls back when AI suggestion payload is malformed or not an array', async () => {
     callAI.mockResolvedValueOnce('{"suggestion":"no-array"}');
-    const res = await request(app()).get('/api/ai/suggest-reply/c1');
+    const res = await withYes((consent?: string) => request(app()).get(withConsent('/api/ai/suggest-reply/c1', consent)));
     expect(res.status).toBe(200);
     expect(res.body.suggestions).toEqual(['Anladım! 👍', 'Harika!', 'Teşekkürler!']);
   });
 
   it('returns no discover recommendations when every discoverable server is already joined/absent', async () => {
     serverFind.mockResolvedValueOnce([]);
-    const res = await request(app()).get('/api/ai/discover-match');
+    const res = await withYes((consent?: string) => request(app()).get(withConsent('/api/ai/discover-match', consent)));
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ recommendations: [], provider: 'none' });
     expect(callAI).not.toHaveBeenCalled();
@@ -124,7 +126,7 @@ describe('AI index enabled orchestration', () => {
 
   it('normalizes string/array tags, ignores non-string tags and enriches valid AI recommendations', async () => {
     callAI.mockResolvedValueOnce('```json\n[{"id":"quiet","reason":"müzik"},{"id":"popular","reason":"kod"}]\n```');
-    const res = await request(app()).get('/api/ai/discover-match');
+    const res = await withYes((consent?: string) => request(app()).get(withConsent('/api/ai/discover-match', consent)));
     expect(res.status).toBe(200);
     expect(res.body.provider).toBe('groq');
     expect(res.body.recommendations).toEqual([
@@ -140,12 +142,12 @@ describe('AI index enabled orchestration', () => {
 
   it('falls back from malformed AI discovery JSON and drops unknown recommendation ids', async () => {
     callAI.mockResolvedValueOnce('not-json');
-    let res = await request(app()).get('/api/ai/discover-match');
+    let res = await withYes((consent?: string) => request(app()).get(withConsent('/api/ai/discover-match', consent)));
     expect(res.status).toBe(200);
     expect(res.body.recommendations.map((x: any) => x.id)).toEqual(['popular', 'quiet']);
 
     callAI.mockResolvedValueOnce('[{"id":"does-not-exist","reason":"x"},{"id":"quiet","reason":"ok"}]');
-    res = await request(app()).get('/api/ai/discover-match');
+    res = await withYes((consent?: string) => request(app()).get(withConsent('/api/ai/discover-match', consent)));
     expect(res.status).toBe(200);
     expect(res.body.recommendations).toHaveLength(1);
     expect(res.body.recommendations[0].id).toBe('quiet');
