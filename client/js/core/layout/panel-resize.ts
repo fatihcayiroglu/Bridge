@@ -74,6 +74,10 @@ function showSidebarButton(doc: Document): void {
   const open = !isFolded('sidebar');
   button.setAttribute('aria-expanded', String(open));
   const words = open ? t('pf_sidebar_hide', 'Kanal panelini gizle') : t('pf_sidebar_show', 'Kanal panelini göster');
+  // Whoever puts the page into another language later says the same.
+  const key = open ? 'pf_sidebar_hide' : 'pf_sidebar_show';
+  button.dataset.tipI18n = key;
+  button.dataset.i18nAriaLabel = key;
   button.setAttribute('aria-label', words);
   button.dataset.tip = words;
 }

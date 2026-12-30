@@ -8,11 +8,11 @@
   import { apiFetch } from '../api-fetch.ts';
   import { readStoredTheme } from '../theme-store.ts';
 
-  const KINDS = ['problem', 'idea', 'praise'] as const;
+  type Kind = 'problem' | 'idea' | 'praise';
   const AREAS = ['messages', 'voice', 'video', 'communities', 'settings', 'sign-in', 'games', 'accessibility', 'other'] as const;
   const MAX = 2000;
 
-  let kind = $state<(typeof KINDS)[number]>('problem');
+  let kind = $state<Kind>('problem');
   let area = $state('');
   let text = $state('');
   let withDiagnostics = $state(true);

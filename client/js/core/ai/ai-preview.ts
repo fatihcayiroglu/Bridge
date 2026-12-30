@@ -31,5 +31,14 @@ export function serviceName(provider: string): string {
 }
 
 export function partLabel(label: AiPartLabel): string {
-  return t(`aip_part_${label.replace('-', '_')}`);
+  switch (label) {
+    case 'messages': return t('aip_part_messages');
+    case 'question': return t('aip_part_question');
+    case 'text': return t('aip_part_text');
+    case 'pages': return t('aip_part_pages');
+    case 'history': return t('aip_part_history');
+    case 'interests': return t('aip_part_interests');
+    case 'about-you': return t('aip_part_about_you');
+    case 'communities': return t('aip_part_communities');
+  }
 }
