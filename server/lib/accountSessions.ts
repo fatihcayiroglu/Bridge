@@ -8,6 +8,7 @@ import type { Request } from 'express';
 import { Auth, Notifications } from '../db/repositories';
 import logger from './logger';
 import { disconnectLiveSession, tellLiveSessions } from './sessionRevocation';
+import { TrustedSessions } from '../db/repositories/TrustedSessionRepository';
 import * as captcha from './captcha';
 
 export interface NewSession { sid: string; client: string | null }
@@ -40,7 +41,8 @@ export function newSession(req: Pick<Request, 'headers'> | null | undefined): Ne
 
 export type ActivityKind = 'sign_in' | 'session_ended' | 'other_sessions_ended' | 'signed_out_everywhere'
   | 'password_changed' | 'password_removed' | 'two_factor_on' | 'two_factor_off' | 'backup_codes_new' | 'passkey_added' | 'passkey_removed'
-  | 'recovery_email_changed' | 'sign_in_new' | 'token_reuse' | 'many_failed_sign_ins' | 'password_leaked' | 'device_paired';
+  | 'recovery_email_changed' | 'sign_in_new' | 'token_reuse' | 'many_failed_sign_ins' | 'password_leaked' | 'device_paired'
+  | 'session_trusted' | 'session_untrusted';
 
 /** The change itself has succeeded by now, so a log that cannot be written must not undo it. */
 export async function noteActivity(userId: string, kind: ActivityKind, client: string | null = null): Promise<void> {
@@ -82,7 +84,7 @@ export async function noteFirstSignIn(req: SignedInRequest, userId: string, clie
 }
 
 /** Something the owner should look at. Not mailed: anybody could then fill their mailbox. */
-export async function noteWarning(userId: string, kind: 'token_reuse' | 'many_failed_sign_ins' | 'password_leaked' | 'device_paired', client: string | null = null): Promise<void> {
+export async function noteWarning(userId: string, kind: 'token_reuse' | 'many_failed_sign_ins' | 'password_leaked' | 'device_paired' | 'session_trusted', client: string | null = null): Promise<void> {
   await noteActivity(userId, kind, client);
   await tellLiveSessions(userId, kind, client);
 }
@@ -90,6 +92,10 @@ export async function noteWarning(userId: string, kind: 'token_reuse' | 'many_fa
 /** End one session of this account. False when there is none (any more). */
 export async function endSession(userId: string, sid: string, reason: string): Promise<boolean> {
   if (!await Auth.endSession(userId, sid)) return false;
+  // A device marked as the owner's goes with its session (migration 145).
+  await TrustedSessions.forget(userId, sid).catch((err: unknown) => {
+    logger.error({ err, userId, event: 'auth.session.trust_cleanup_failed' }, 'The mark of an ended session was left; it is shown nowhere');
+  });
   try {
     await Notifications.removePushTargetsOfSession(userId, sid);
   } catch (err) {

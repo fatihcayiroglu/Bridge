@@ -118,6 +118,8 @@ pub(super) fn activity_name(kind: &str) -> Option<Msg> {
         "backup_codes_new" => Msg::ActivityCodes,
         "passkey_added" => Msg::ActivityKeyAdded,
         "passkey_removed" => Msg::ActivityKeyRemoved,
+        "session_trusted" => Msg::ActivitySessionTrusted,
+        "session_untrusted" => Msg::ActivitySessionUntrusted,
         _ => return None,
     })
 }
@@ -307,16 +309,32 @@ impl ClientView {
         };
         let time = |at: Option<i64>| at.map_or_else(|| "—".to_string(), date_of);
         let mut rows: Vec<AnyElement> = vec![line(t(Msg::SessionsUnsure), GREY).into_any_element()];
+        let mut ends = row();
         if all.sessions.iter().any(|session| !session.current) {
             let step = SecurityStep::OtherSessions;
-            let others = self.step_button("end-others", Msg::SessionsEndOthers, "", step, cx);
-            rows.push(row().child(others).into_any_element());
+            ends = ends.child(self.step_button("end-others", Msg::SessionsEndOthers, "", step, cx));
         }
+        // Only where some are marked: otherwise it would end the same ones as the button before it.
+        let marked = all.sessions.iter().any(|one| one.trusted);
+        if marked && all.sessions.iter().any(|one| !one.current && !one.trusted) {
+            let step = SecurityStep::UntrustedSessions;
+            ends = ends.child(self.step_button(
+                "end-untrusted",
+                Msg::SessionsEndUntrusted,
+                "",
+                step,
+                cx,
+            ));
+        }
+        rows.push(ends.into_any_element());
         // The one in use first, then as they were last used.
         let mut sessions: Vec<_> = all.sessions.iter().collect();
         sessions.sort_by_key(|one| (!one.current, std::cmp::Reverse(one.used_at)));
         rows.extend(sessions.into_iter().map(|session| {
-            let name = client_name(session.client.as_deref());
+            let client = client_name(session.client.as_deref());
+            // A device the owner marked goes by the name they gave it, with what it is below.
+            let named = session.name.as_deref().filter(|_| session.trusted);
+            let name = named.map_or_else(|| client.clone(), str::to_string);
             let (start, used) = (time(session.started_at), time(session.used_at));
             let times = tf(Msg::SessionTimes, &[("start", &start), ("used", &used)]);
             let id = session.id.clone();
@@ -329,11 +347,29 @@ impl ClientView {
                     v.step_security(Some(SecurityStep::Session(id.clone())), cx)
                 })
             };
-            let words = div().flex_1().child(kit::strong(name));
+            let mut words = div().flex_1().child(kit::strong(name.clone()));
+            if named.is_some() {
+                words = words.child(line(client.clone(), GREY));
+            }
+            if session.trusted {
+                words = words.child(line(t(Msg::DeviceMine), theme::GOOD));
+            }
             let sign = client_icon(session.client.as_deref());
+            let mark = if session.trusted {
+                let id = session.id.clone();
+                let key = format!("session-untrust-{id}");
+                self.small(key, Msg::DeviceUntrust, &name, cx, move |v, cx| {
+                    v.act(|s| s.untrust_session(&id), cx)
+                })
+            } else {
+                let step = SecurityStep::Trust(session.id.clone());
+                let key = format!("session-trust-{}", session.id);
+                self.step_button(&key, Msg::DeviceTrust, &name, step, cx)
+            };
             row()
                 .child(icon(sign, 20., theme::rgb(GREY)).mr_1())
                 .child(words.child(line(times, GREY)))
+                .child(mark)
                 .child(end)
                 .into_any_element()
         }));

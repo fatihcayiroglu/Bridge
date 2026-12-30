@@ -772,3 +772,80 @@ describe('hesap parolasız ve sunucu yavaşlatınca', () => {
     expect(el('sec-error')?.textContent).not.toBe(cok);
   });
 });
+
+describe('güvenilir cihazlar (D10-04-12)', () => {
+  type S = { id: string; client: string; startedAt: number; usedAt: number; current: boolean; trusted?: boolean; name?: string | null; trustedAt?: number | null };
+  let open: S[];
+  let refuseProof: boolean;
+  async function openTab(sessions: S[]) {
+    open = sessions;
+    refuseProof = false;
+    yonlendir = (url, init) => {
+      if (!url.includes('/api/me/sessions')) return yanit(200, { enabled: false });
+      const trust = url.match(/\/api\/me\/sessions\/([^/?]+)\/trust$/);
+      if (trust && init?.method === 'PUT') {
+        if (refuseProof) return yanit(403, { error: 'STEP_UP_REQUIRED' });
+        const { name } = JSON.parse(String(init.body)) as { name: string | null };
+        if (name && name.length > 40) return yanit(400, { error: 'name' });
+        open = open.map((s) => (s.id === decodeURIComponent(trust[1]!) ? { ...s, trusted: true, name, trustedAt: 9 } : s));
+        return yanit(200, { family: trust[1], name, trustedAt: 9 });
+      }
+      if (trust && init?.method === 'DELETE') {
+        open = open.map((s) => (s.id === decodeURIComponent(trust[1]!) ? { ...s, trusted: false, name: null, trustedAt: null } : s));
+        return yanit(200, { ok: true, had: true });
+      }
+      if (init?.method === 'DELETE' && url.endsWith('?untrusted=1')) {
+        open = open.filter((s) => s.current || s.trusted);
+        return yanit(200, { ended: 1 });
+      }
+      return yanit(200, { sessions: open, activity: [{ kind: 'session_trusted', client: 'firefox/linux', createdAt: 5 }] });
+    };
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    instance = mount(SecurityTab, { target: host, props: { store: sahteStore } });
+    await bekle();
+  }
+  const here: S = { id: 'h', client: 'firefox/linux', startedAt: 1, usedAt: 3, current: true };
+  const laptop: S = { id: 'l 1', client: 'desktop/windows', startedAt: 1, usedAt: 2, current: false };
+  const strange: S = { id: 'x', client: 'chrome/android', startedAt: 1, usedAt: 1, current: false };
+
+  it('işaretler; adı gösterir, ad kurallarına uymayanı göndermez, kanıt verilmezse hiçbir şey değişmez', async () => {
+    await openTab([here, laptop, strange]);
+    expect(host.querySelectorAll('[data-testid="sec-session-mark"]')).toHaveLength(3);
+    expect(el('sec-sessions-end-untrusted')).toBeNull();
+    const marks = [...host.querySelectorAll<HTMLElement>('[data-testid="sec-session-mark"]')];
+    marks[1]!.click(); flushSync();
+    yaz('sec-session-name', 'x'.repeat(41));
+    expect((el('sec-session-name-save') as HTMLButtonElement).disabled).toBe(true);
+    yaz('sec-session-name', 'iş\u200bbilgisayarı');
+    expect((el('sec-session-name-save') as HTMLButtonElement).disabled).toBe(true);
+    refuseProof = true;
+    yaz('sec-session-name', '  İş bilgisayarım ');
+    tikla('sec-session-name-save'); await bekle();
+    expect(host.querySelectorAll('[data-testid="sec-session-trusted"]')).toHaveLength(0);
+    refuseProof = false;
+    tikla('sec-session-name-save'); await bekle();
+    const put = cagrilar.filter((c) => c.init?.method === 'PUT').at(-1)!;
+    expect(put.url).toBe('/api/me/sessions/l%201/trust');
+    expect(JSON.parse(String(put.init!.body))).toEqual({ name: 'İş bilgisayarım' });
+    expect(el('sec-session-list')!.textContent).toMatch(/İş bilgisayarım/);
+    expect(host.querySelectorAll('[data-testid="sec-session-trusted"]')).toHaveLength(1);
+    expect(el('sec-sessions-said')!.textContent).toMatch(/bildirildi/);
+    // The activity says a device was marked, and asks for a look.
+    expect(el('sec-activity')!.textContent).toMatch(/cihazın olarak işaretlendi/);
+  });
+
+  it('cihaz olmayan oturumları iki adımda kapatır, sorana dokunmaz; işaret kanıtsız kaldırılır', async () => {
+    await openTab([here, { ...laptop, trusted: true, name: null, trustedAt: 4 }, strange]);
+    tikla('sec-sessions-end-untrusted');
+    expect(el('sec-sessions-end-untrusted')!.textContent).toMatch(/Onayla/);
+    expect(cagrilar.filter((c) => c.init?.method === 'DELETE')).toHaveLength(0);
+    tikla('sec-sessions-end-untrusted'); await bekle();
+    expect(cagrilar.filter((c) => c.init?.method === 'DELETE').at(-1)!.url).toBe('/api/me/sessions?untrusted=1');
+    expect(el('sec-session-list')!.querySelectorAll('li')).toHaveLength(2);
+    expect(el('sec-sessions-end-untrusted')).toBeNull();
+    tikla('sec-session-unmark'); await bekle();
+    expect(cagrilar.filter((c) => c.init?.method === 'DELETE').at(-1)!.url).toBe('/api/me/sessions/l%201/trust');
+    expect(host.querySelectorAll('[data-testid="sec-session-trusted"]')).toHaveLength(0);
+  });
+});

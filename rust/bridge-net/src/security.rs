@@ -47,6 +47,11 @@ pub struct AccountSession {
     pub started_at: Option<i64>,
     pub used_at: Option<i64>,
     pub current: bool,
+    /// Marked by the owner as their own device; a record only, no rule of signing in changes.
+    pub trusted: bool,
+    /// What the owner calls it, when it is marked and named.
+    pub name: Option<String>,
+    pub trusted_at: Option<i64>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
@@ -238,6 +243,38 @@ impl Api {
             .map(drop)
     }
 
+    /// Marks one session as the owner's own device, under a name or none. The server wants a
+    /// fresh proof for it and tells every open session.
+    pub async fn trust_session(
+        &self,
+        token: &str,
+        proof: &Proof,
+        id: &str,
+        name: Option<&str>,
+    ) -> Result<()> {
+        self.prove(token, proof, ACCOUNT).await?;
+        let path = format!("/me/sessions/{}/trust", url_encode(id));
+        let body = json!({ "name": name });
+        self.mutate_scoped::<Value>(Method::PUT, &path, token, body, Some(ACCOUNT))
+            .await
+            .map(drop)
+    }
+
+    /// Takes the mark off; no proof is wanted for that.
+    pub async fn untrust_session(&self, token: &str, id: &str) -> Result<()> {
+        let path = format!("/me/sessions/{}/trust", url_encode(id));
+        self.mutate::<Value>(Method::DELETE, &path, token, json!({}))
+            .await
+            .map(drop)
+    }
+
+    /// Every session but this one that is not marked as the owner's device.
+    pub async fn end_untrusted_sessions(&self, token: &str) -> Result<()> {
+        self.mutate::<Value>(Method::DELETE, "/me/sessions?untrusted=1", token, json!({}))
+            .await
+            .map(drop)
+    }
+
     /// Every session but this one.
     pub async fn end_other_sessions(&self, token: &str) -> Result<()> {
         self.mutate::<Value>(Method::DELETE, "/me/sessions", token, json!({}))
@@ -264,6 +301,26 @@ impl Api {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_session_says_whether_its_owner_marked_it_and_older_servers_say_nothing() {
+        let marked: AccountSessions = serde_json::from_value(json!({ "sessions": [
+            { "id": "a", "client": "firefox/linux", "current": true, "trusted": true, "name": "Work laptop", "trustedAt": 7 },
+            { "id": "b", "client": null, "current": false }
+        ] }))
+        .unwrap();
+        let [a, b] = &marked.sessions[..] else {
+            panic!()
+        };
+        assert_eq!(
+            (a.trusted, a.name.as_deref(), a.trusted_at),
+            (true, Some("Work laptop"), Some(7))
+        );
+        assert_eq!(
+            (b.trusted, b.name.as_deref(), b.trusted_at),
+            (false, None, None)
+        );
+    }
 
     #[test]
     fn a_picture_is_read_and_a_secret_is_not_printed() {

@@ -88,6 +88,8 @@ pub enum Field {
     ProofCode,
     EmailAddress,
     PasskeyName,
+    /// What the owner calls a session they mark as their own device.
+    DeviceName,
     PairCode,
     Icon,
     FeedAddress,
@@ -215,7 +217,7 @@ impl Field {
         )
     }
 
-    pub const ALL: [Field; 77] = [
+    pub const ALL: [Field; 78] = [
         Field::User,
         Field::Password,
         Field::Code,
@@ -271,6 +273,7 @@ impl Field {
         Field::ProofCode,
         Field::EmailAddress,
         Field::PasskeyName,
+        Field::DeviceName,
         Field::PairCode,
         Field::Icon,
         Field::FeedAddress,
@@ -353,6 +356,7 @@ impl Field {
             Field::ProofCode => Msg::TwoFactorCode,
             Field::EmailAddress => Msg::EmailField,
             Field::PasskeyName => Msg::AssetName,
+            Field::DeviceName => Msg::DeviceNameField,
             Field::PairCode => Msg::TwoFactorCode,
             Field::Icon => Msg::IconField,
             Field::FeedAddress => Msg::FeedAddress,
@@ -1183,6 +1187,8 @@ pub fn security(l: Locale, state: &AppState) -> Option<Form> {
         Step::PasskeyDelete(_) => (Msg::Delete, None),
         Step::Session(_) => (Msg::SessionEnd, Some(tx(Msg::SessionEndConfirm))),
         Step::OtherSessions => (Msg::SessionsEndOthers, Some(tx(Msg::SessionsUnsure))),
+        Step::Trust(_) => (Msg::DeviceTrust, Some(tx(Msg::DeviceTrustHint))),
+        Step::UntrustedSessions => (Msg::SessionsEndUntrusted, Some(tx(Msg::SessionsUnsure))),
         Step::Everywhere => (Msg::SignOutEverywhere, Some(tx(Msg::SignOutEverywhereHint))),
         Step::DeleteAccount => (Msg::AccountDelete, Some(tx(Msg::AccountDeleteHint))),
         Step::Pair => (Msg::PairEnter, Some(tx(Msg::PairEnterHelp))),
@@ -1202,6 +1208,7 @@ pub fn security(l: Locale, state: &AppState) -> Option<Form> {
     let mut fields = match step {
         Step::Email => vec![Field::EmailAddress],
         Step::PasskeyName(_) => vec![Field::PasskeyName],
+        Step::Trust(_) => vec![Field::DeviceName],
         Step::Pair => vec![Field::PairCode],
         _ => vec![],
     };
@@ -1218,6 +1225,12 @@ pub fn security(l: Locale, state: &AppState) -> Option<Form> {
             let page = security.list.items.as_ref();
             page.and_then(|page| page.passkeys.iter().find(|key| key.id == *id))
                 .map(crate::social::passkey_name)
+        }
+        Step::Trust(id) => {
+            let page = security.list.items.as_ref();
+            let sessions = page.and_then(|page| page.sessions.as_ref());
+            let session = sessions.and_then(|all| all.sessions.iter().find(|one| one.id == *id));
+            session.map(|one| crate::social::client_name(one.client.as_deref()))
         }
         _ => None,
     };
@@ -1698,7 +1711,9 @@ impl ClientView {
             Field::NewPassword => &self.security_fields[1],
             Field::RepeatPassword => &self.security_fields[2],
             Field::ProofCode => &self.security_fields[3],
-            Field::EmailAddress | Field::PasskeyName | Field::PairCode => &self.security_fields[4],
+            Field::EmailAddress | Field::PasskeyName | Field::DeviceName | Field::PairCode => {
+                &self.security_fields[4]
+            }
             Field::SealedCode | Field::SealedKey => &self.sealed_field,
             Field::ChannelTopic | Field::Icon => &self.topic_field,
             Field::DisplayName => &self.profile_fields[0],

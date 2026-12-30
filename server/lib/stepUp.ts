@@ -87,6 +87,7 @@ export const STEP_UP_ACTIONS = Object.freeze({
   'email.change': { scope: 'account-security', when: 'always', why: 'Your recovery e-mail controls password reset, so changing it needs a fresh proof.' },
   'passkey.add': { scope: 'account-security', when: 'always', why: 'A new passkey is a permanent way to sign in to your account.' },
   'device.pair': { scope: 'account-security', when: 'always', why: 'The other device will be signed in to your account.' },
+  'session.trust': { scope: 'account-security', when: 'always', why: 'Marking a session as your own device says you recognise it, so it needs a fresh proof.' },
   'passkey.remove': { scope: 'account-security', when: 'always', why: 'Removing a passkey can lock you out of your account.' },
   'password.set': { scope: 'account-security', when: 'always', why: 'A password is one more way to sign in to your account.' },
   'password.remove': { scope: 'account-security', when: 'always', why: 'Without a password only your passkeys open your account.' },

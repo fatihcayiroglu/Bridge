@@ -72,6 +72,7 @@ const MATRIX: Row403[] = [
   { method: 'post', path: () => '/api/password/remove', body: {}, action: 'password.remove', scope: 'account-security' },
   { method: 'post', path: () => '/api/password/set', body: { newPassword: 'kestane vapur 7' }, action: 'password.set', scope: 'account-security' },
   { method: 'post', path: () => '/api/pair/allow', body: { code: 'BCDFGHJK' }, action: 'device.pair', scope: 'account-security' },
+  { method: 'put', path: () => '/api/me/sessions/some-session/trust', body: { name: 'My laptop' }, action: 'session.trust', scope: 'account-security' },
   { method: 'delete', path: () => '/api/webauthn/credentials/some-credential', action: 'passkey.remove', scope: 'account-security' },
   { method: 'post', path: () => '/api/2fa/setup', body: {}, action: 'two_factor.enable', scope: 'account-security' },
   { method: 'post', path: () => '/api/2fa/verify', body: { code: '123456' }, action: 'two_factor.enable', scope: 'account-security' },

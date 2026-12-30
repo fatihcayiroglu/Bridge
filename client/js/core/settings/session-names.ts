@@ -36,7 +36,7 @@ export function clientKind(label: string | null): string {
 }
 
 /** Events that ask for a look; the mark beside them is not the only sign, the words say it too. */
-export const needsALook = (kind: string): boolean => kind === 'sign_in_new' || kind === 'token_reuse' || kind === 'many_failed_sign_ins' || kind === 'password_leaked' || kind === 'device_paired';
+export const needsALook = (kind: string): boolean => kind === 'sign_in_new' || kind === 'token_reuse' || kind === 'many_failed_sign_ins' || kind === 'password_leaked' || kind === 'device_paired' || kind === 'session_trusted';
 
 export const timeOf = (at: number | null): string =>
   at ? new Date(at).toLocaleString(localeTag(), { dateStyle: 'medium', timeStyle: 'short' }) : '—';
@@ -71,6 +71,8 @@ export function activityName(kind: string): string {
     case 'passkey_added': return t('sec_activity_passkey_added', 'Geçiş anahtarı eklendi');
     case 'passkey_removed': return t('sec_activity_passkey_removed', 'Geçiş anahtarı silindi');
     case 'recovery_email_changed': return t('sec_activity_recovery_email');
+    case 'session_trusted': return t('sec_activity_session_trusted', 'Bir oturum cihazın olarak işaretlendi');
+    case 'session_untrusted': return t('sec_activity_session_untrusted', 'Bir oturumun cihaz işareti kaldırıldı');
     default: return '';
   }
 }

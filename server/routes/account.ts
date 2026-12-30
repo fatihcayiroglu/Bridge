@@ -129,6 +129,8 @@ const EXPORT_SOURCES: Array<{ key: string; table: string; column: string; column
   { key: 'threadMessages',     table: 'thread_messages',    column: 'userId' },
   { key: 'savedMessages',      table: 'saved_messages',     column: 'userId' },
   { key: 'securityActivity',   table: 'account_activity',   column: 'userId' },
+  // Migration 145: the sessions the person marked as their own device, with the names they gave them.
+  { key: 'trustedDevices',     table: 'trusted_sessions',   column: 'userId', columns: ['family', 'name', 'trustedAt'] },
   { key: 'notificationPrefs',  table: 'notification_prefs', column: 'userId' },
   { key: 'notificationKeywords', table: 'notification_keywords', column: 'userId' },
   { key: 'channelReadPositions', table: 'channel_read_positions', column: 'userId' },

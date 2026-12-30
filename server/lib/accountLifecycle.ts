@@ -100,6 +100,8 @@ export const LIFECYCLE: LifecycleRule[] = [
     why: 'Rol başkasınındır ve kalır; kimin verdiği yönetim kaydındadır.' },
   { table: 'platform_roles',        columns: ['createdBy'], disposition: 'ANONYMIZE',
     why: 'Rolü başkaları kullanıyor olabilir; rol kalır, yapanın kimliği kopar.' },
+  { table: 'trusted_sessions',      columns: ['userId'],   disposition: 'DELETE',
+    why: 'Sahibin kendi cihazı olarak işaretlediği oturumlar; oturumla ve hesapla birlikte gider (FK CASCADE, migration 145).' },
   { table: 'account_activity',      columns: ['userId'],   disposition: 'DELETE',
     why: 'Hesabın son güvenlik olayları; yalnız sahibine gösterilir.' },
   { table: 'oauth_tokens',          columns: ['userId'],   disposition: 'DELETE',

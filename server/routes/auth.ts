@@ -6,6 +6,8 @@ import { tryPasswordOf } from '../lib/loginGuard';
 import { sendWait } from '../lib/sendWait';
 import express from 'express';
 import { clientLabel, endOtherSessions, endSession, newSession, noteActivity, noteFirstSignIn, noteSignIn, noteWarning } from '../lib/accountSessions';
+import { TrustedSessions } from '../db/repositories/TrustedSessionRepository';
+import { deviceNameOf } from '../lib/trustedSessions';
 import { normalizeServerLocale } from '../lib/serverLocale';
 import { checkAndAwardAutoBadges } from './badges';
 import * as bcrypt from '../lib/passwordHash';
@@ -631,6 +633,8 @@ router.post('/logout-all', authMiddleware, async (req: import("express").Request
   _invalidateTokenCache(_u.id);
   await disconnectLiveUserSessions(_u.id, 'logout_all');
   await endPushForAccount(_u.id, 'logout_all');
+  // No session is left, so no mark of one is kept (migration 145).
+  await TrustedSessions.forgetAllBut(_u.id, []).catch(() => undefined);
   await noteActivity(_u.id, 'signed_out_everywhere', clientLabel(req.headers['user-agent']));
   res.json({ message: 'All sessions logged out.' });
 });
@@ -663,11 +667,18 @@ router.post('/logout-all', authMiddleware, async (req: import("express").Request
 const ACTIVITY_PAGE = 30;
 router.get('/me/sessions', authMiddleware, async (req: import("express").Request, res: import("express").Response) => {
   const { id, sid } = castAuthed(req).user;
-  const [sessions, activity] = await Promise.all([Auth.listSessions(id), Auth.listActivity(id, ACTIVITY_PAGE)]);
+  const [sessions, activity, marks] = await Promise.all([Auth.listSessions(id), Auth.listActivity(id, ACTIVITY_PAGE), TrustedSessions.list(id)]);
+  // A mark of a session that has ended means nothing; it is not kept (migration 145).
+  const open = new Set(sessions.map((s) => s.id));
+  if (marks.some((m) => !open.has(m.family))) await TrustedSessions.forgetAllBut(id, [...open]);
+  const markOf = new Map(marks.map((m) => [m.family, m]));
   res.setHeader('Cache-Control', 'no-store');
   res.json({
     // The one that asks comes first, the others as they were last used.
-    sessions: sessions.map((s) => ({ ...s, current: s.id === sid })).sort((a, b) => Number(b.current) - Number(a.current)),
+    sessions: sessions.map((s) => {
+      const mark = markOf.get(s.id);
+      return { ...s, current: s.id === sid, trusted: !!mark, name: mark?.name ?? null, trustedAt: mark?.trustedAt ?? null };
+    }).sort((a, b) => Number(b.current) - Number(a.current)),
     activity: activity.map((a) => ({ kind: a.kind, client: a.client ?? null, createdAt: Number(a.createdAt) })),
   });
 });
@@ -698,6 +709,17 @@ router.get('/me/activity', authMiddleware, limits.settings(), async (req: import
 router.delete('/me/sessions', authMiddleware, limits.settings(), async (req: import("express").Request, res: import("express").Response) => {
   const { id, sid } = castAuthed(req).user;
   if (!sid) return res.status(409).json({ error: 'Sign in again to end the other sessions' });
+  // `?untrusted=1`: only those not marked as the owner's device (D10-04-12); the one that asks always stays.
+  if (req.query.untrusted !== undefined) {
+    if (req.query.untrusted !== '1') return res.status(400).json({ error: 'untrusted must be 1' });
+    const marked = new Set((await TrustedSessions.list(id)).map((m) => m.family));
+    let ended = 0;
+    for (const other of await Auth.listSessions(id)) {
+      if (other.id !== sid && !marked.has(other.id) && await endSession(id, other.id, 'session_ended')) ended += 1;
+    }
+    if (ended) await noteActivity(id, 'other_sessions_ended', clientLabel(req.headers['user-agent']));
+    return res.json({ ended });
+  }
   const ended = await endOtherSessions(id, sid, 'session_ended');
   if (ended) await noteActivity(id, 'other_sessions_ended', clientLabel(req.headers['user-agent']));
   res.json({ ended });
@@ -710,6 +732,55 @@ router.delete('/me/sessions/:id', authMiddleware, limits.settings(), async (req:
   if (!ended || !await endSession(id, target, 'session_ended')) return res.status(404).json({ error: 'Session not found' });
   await noteActivity(id, 'session_ended', ended.client);
   res.json({ ok: true });
+});
+
+/**
+ * @openapi
+ * /me/sessions/{id}/trust:
+ *   put:
+ *     tags: [Auth]
+ *     summary: Mark one open session of the caller as their own device, with a name (D10-04-12)
+ *     description: A record for the owner; no rule of signing in changes. Needs a fresh proof (step-up session.trust), and
+ *       every open session of the account is told.
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: string } }
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema: { type: object, properties: { name: { type: string, maxLength: 40, nullable: true } } }
+ *     responses:
+ *       200: { description: 'The mark: family, name, trustedAt' }
+ *       400: { description: The name is not a short line of text }
+ *       403: { description: STEP_UP_REQUIRED }
+ *       404: { description: No such open session of this account }
+ *   delete:
+ *     tags: [Auth]
+ *     summary: Take the mark of a trusted device off one session of the caller
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: string } }
+ *     responses:
+ *       200: { description: 'Whether there was a mark' }
+ */
+router.put('/me/sessions/:id/trust', authMiddleware, limits.settings(), requireStepUp('session.trust'), async (req: import("express").Request, res: import("express").Response) => {
+  const { id } = castAuthed(req).user;
+  const target = String(req.params.id ?? '');
+  const name = deviceNameOf((req.body as { name?: unknown } | undefined)?.name);
+  if (name === undefined) return res.status(400).json({ error: 'name must be a line of at most 40 characters' });
+  const session = target.length <= 256 && (await Auth.listSessions(id)).find((s) => s.id === target);
+  if (!session) return res.status(404).json({ error: 'Session not found' });
+  const mark = await TrustedSessions.trust(id, target, name);
+  // Told to every open session, so that a mark nobody expected is seen at once.
+  await noteWarning(id, 'session_trusted', session.client);
+  res.json(mark);
+});
+
+router.delete('/me/sessions/:id/trust', authMiddleware, limits.settings(), async (req: import("express").Request, res: import("express").Response) => {
+  const { id } = castAuthed(req).user;
+  const target = String(req.params.id ?? '');
+  const session = target.length <= 256 ? (await Auth.listSessions(id)).find((s) => s.id === target) : undefined;
+  const had = target.length <= 256 && await TrustedSessions.forget(id, target);
+  if (had) await noteActivity(id, 'session_untrusted', session?.client ?? null);
+  res.json({ ok: true, had });
 });
 
 // GET /api/me

@@ -1535,6 +1535,14 @@ const EXTRA_TABLES: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_channel_whiteboards_created_by ON channel_whiteboards ("createdBy")`,
   // Migration 144 — members of a role shown apart in the member list (D11-07-07); presentation only, never a right.
   `ALTER TABLE roles ADD COLUMN IF NOT EXISTS hoist BOOLEAN NOT NULL DEFAULT FALSE`,
+  // 145: sessions the owner marked as their own device (D10-04-12). A record for the owner; no sign-in rule changes.
+  `CREATE TABLE IF NOT EXISTS trusted_sessions (
+    "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+    family TEXT NOT NULL,
+    name TEXT,
+    "trustedAt" BIGINT NOT NULL,
+    PRIMARY KEY ("userId", family)
+  )`,
   // Migration 074 — storage format of channel message text (0 legacy sanitized, 1 raw).
   // Mirrored here so a booting instance never writes `contentFormat` into a table without it.
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS "contentFormat" SMALLINT NOT NULL DEFAULT 0`,
