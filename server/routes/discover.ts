@@ -159,8 +159,33 @@ function searchMatch(server: ServerRow, query: string): SearchMatch | undefined 
   return undefined;
 }
 
+/** At most this many interests, each this long; they are used for one search and kept nowhere on the server. */
+export const INTERESTS_MAX = 8;
+export const INTEREST_CHARS = 32;
+
+/** The interests a viewer chose to share for this search (D10-14-04, -06): words or short tags, each once. */
+export function interestsOf(raw: unknown): string[] {
+  const text = typeof raw === 'string' ? raw : Array.isArray(raw) ? raw.filter((x) => typeof x === 'string').join(',') : '';
+  const out: string[] = [];
+  for (const piece of text.split(',')) {
+    const interest = piece.trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!interest || interest.length > INTEREST_CHARS || !/^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u.test(interest) || out.includes(interest)) continue;
+    out.push(interest);
+    if (out.length === INTERESTS_MAX) break;
+  }
+  return out;
+}
+
+/** Why a community ranks where it does (D10-14-05): the signals that counted, and the interests it shares. */
+interface RelevanceWhy {
+  score: number;
+  signals: Array<{ name: string; points: number }>;
+  interests: string[];
+}
+
 interface DiscoverQuery {
   text: string;
+  interests?: string[];
   tag?: string;
   sort: unknown;
   category?: string;
@@ -196,8 +221,23 @@ router.get('/', authMiddleware, async (req: Request, res: Response) => {
   const { q, tag, sort = 'members', category, limit } = req.query;
   const result = await listDiscoverable({
     text: queryString(q), tag: queryString(tag), sort, category: queryString(category), limit: requestedLimit(limit),
+    interests: interestsOf(req.query.interests),
   });
   res.json(result);
+});
+
+/**
+ * @openapi
+ * /discover/options:
+ *   get:
+ *     tags: [Discover]
+ *     summary: What this installation's discovery offers
+ *     description: '`relevance` is true where the operator turned on ordering by relevance (BRIDGE_DISCOVERY_RELEVANCE=1).'
+ *     responses:
+ *       200: { description: '{ relevance }' }
+ */
+router.get('/options', authMiddleware, (_req: Request, res: Response) => {
+  res.json({ relevance: discoveryRelevanceEnabled() });
 });
 
 /**
@@ -240,10 +280,11 @@ router.post('/search', authMiddleware, limits.search(), async (req: Request, res
   res.json(result);
 });
 
-async function listDiscoverable({ text, tag = '', sort, category = '', limit, explain }: DiscoverQuery) {
+async function listDiscoverable({ text, tag = '', sort, category = '', limit, explain, interests = [] }: DiscoverQuery) {
   let servers = await Servers.find({ discoverable: 1 }) as ServerRow[];
   const query = text.trim().toLowerCase();
   const matches = new Map<string, SearchMatch>();
+  const relevance = new Map<string, RelevanceWhy>();
   if (query) {
     servers = servers.filter((server) => {
       const match = searchMatch(server, query);
@@ -282,7 +323,8 @@ async function listDiscoverable({ text, tag = '', sort, category = '', limit, ex
     // Opt-in, explainable ordering (lib/discoveryRanking.ts). OFF unless
     // BRIDGE_DISCOVERY_RELEVANCE=1; with the flag off `sort=relevance` is an
     // unknown sort value and behaves exactly as before (no re-ordering).
-    // No viewer data is used: only the query the viewer typed.
+    // No viewer data is used beyond what this request carries: the query typed and the interests the viewer chose to
+    // share for this search (D10-14-06). Neither is kept.
     const online = await Promise.all(servers.map((s: ServerRow) => getOnlineCountFromPresence(s._id)));
     const ranking = rankDiscoveryCandidates(servers.map((s: ServerRow, i: number) => ({
       id: s._id,
@@ -295,8 +337,17 @@ async function listDiscoverable({ text, tag = '', sort, category = '', limit, ex
       safetyHold: false,
       memberCount: s._memberCount || 0,
       onlineCount: online[i] || 0,
-    })), { query: text });
+    })), { query: text, interests });
     const position = new Map(ranking.ranked.map((entry, index) => [entry.id, index]));
+    for (const entry of ranking.ranked) {
+      const server = servers.find((s: ServerRow) => s._id === entry.id);
+      const tags = new Set(normalizeTags(server?.tags).map((t) => t.trim().toLowerCase()));
+      relevance.set(entry.id, {
+        score: Math.round(entry.score * 1000) / 1000,
+        signals: entry.signals.filter((x) => x.contribution > 0).map((x) => ({ name: x.name, points: Math.round(x.contribution * 1000) / 1000 })),
+        interests: interests.filter((i) => tags.has(i)),
+      });
+    }
     servers = servers
       .filter((s: ServerRow) => position.has(s._id))
       .sort((a: ServerRow, b: ServerRow) => (position.get(a._id) ?? 0) - (position.get(b._id) ?? 0));
@@ -305,7 +356,8 @@ async function listDiscoverable({ text, tag = '', sort, category = '', limit, ex
   return Promise.all(servers.slice(0, limit).map(async (server) => {
     const result = await serializeServer(server);
     const match = matches.get(server._id);
-    return match ? { ...result, searchMatch: match } : result;
+    const why = relevance.get(server._id);
+    return { ...result, ...(match ? { searchMatch: match } : {}), ...(why ? { relevance: why } : {}) };
   }));
 }
 

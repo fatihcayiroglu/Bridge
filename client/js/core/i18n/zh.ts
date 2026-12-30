@@ -4692,6 +4692,17 @@ const translations: Record<string, string> = {
   "aip_part_about_you": "你写的自我介绍",
   "aip_part_communities": "社区",
   "ka_ai_off_you": "你已在“设置 > 隐私”中关闭 AI 协助；只显示页面。",
+  "dfy_label": "你的兴趣",
+  "dfy_placeholder": "例如：音乐, 国际象棋, 游戏",
+  "dfy_save": "保存",
+  "dfy_forget": "忘记",
+  "dfy_hint_kept": "保存在此设备上；只在“为你推荐”搜索时发送，服务器不保存。",
+  "dfy_hint_none": "没有兴趣时，“为你推荐”按规模和活跃度排序。",
+  "dfy_why": "原因：{reasons}",
+  "dfy_why_interests": "共同兴趣：{list}",
+  "dfy_why_query": "与你的搜索匹配",
+  "dfy_why_size": "大型社区",
+  "dfy_why_activity": "当前活跃",
 };
 
 export default translations;

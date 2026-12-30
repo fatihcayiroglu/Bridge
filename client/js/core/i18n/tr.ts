@@ -4663,5 +4663,16 @@ const translations: Record<string, string> = {
   "aip_part_about_you": "Hakkında yazdıkların",
   "aip_part_communities": "Topluluklar",
   "ka_ai_off_you": "Yapay zekâ yardımını Ayarlar > Gizlilik'te kapattın; yalnız sayfalar gösteriliyor.",
+  "dfy_label": "İlgi alanların",
+  "dfy_placeholder": "ör. müzik, satranç, oyun",
+  "dfy_save": "Kaydet",
+  "dfy_forget": "Unut",
+  "dfy_hint_kept": "Bu cihazda tutulur; yalnız Sizin İçin aramasıyla gönderilir ve sunucuda saklanmaz.",
+  "dfy_hint_none": "İlgi alanı eklemezsen Sizin İçin, büyüklüğe ve etkinliğe göre sıralanır.",
+  "dfy_why": "Neden: {reasons}",
+  "dfy_why_interests": "ortak ilgi: {list}",
+  "dfy_why_query": "aramana uyuyor",
+  "dfy_why_size": "büyük topluluk",
+  "dfy_why_activity": "şu an etkin",
 };
 export default translations;

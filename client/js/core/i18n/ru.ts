@@ -4692,6 +4692,17 @@ const translations: Record<string, string> = {
   "aip_part_about_you": "Что вы написали о себе",
   "aip_part_communities": "Сообщества",
   "ka_ai_off_you": "Вы отключили помощь ИИ в «Настройки > Конфиденциальность»; показаны только страницы.",
+  "dfy_label": "Ваши интересы",
+  "dfy_placeholder": "напр. музыка, шахматы, игры",
+  "dfy_save": "Сохранить",
+  "dfy_forget": "Забыть",
+  "dfy_hint_kept": "Хранятся на этом устройстве; отправляются только с поиском «Для вас» и не сохраняются на сервере.",
+  "dfy_hint_none": "Без интересов «Для вас» упорядочено по размеру и активности.",
+  "dfy_why": "Почему: {reasons}",
+  "dfy_why_interests": "общие интересы: {list}",
+  "dfy_why_query": "подходит к вашему поиску",
+  "dfy_why_size": "большое сообщество",
+  "dfy_why_activity": "активно сейчас",
 };
 
 export default translations;

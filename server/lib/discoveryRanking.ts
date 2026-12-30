@@ -1,10 +1,11 @@
 /**
  * P10 discovery: explainable, spam-resistant ranking of community candidates.
  *
- * STATUS: IMPLEMENTED_UNVERIFIED (docs/p7-p10-offline/P10-STATUS.md). The discovery
- * route (`routes/discover.ts`) calls this module only for `sort=relevance` AND only
- * when `BRIDGE_DISCOVERY_RELEVANCE=1`; off by default. Its other sorts (members,
- * newest, name, online) behave as before. The client never requests this sort.
+ * The discovery route (`routes/discover.ts`) calls this module only for `sort=relevance`
+ * AND only when `BRIDGE_DISCOVERY_RELEVANCE=1`; off by default. Its other sorts (members,
+ * newest, name, online) behave as before. The web client asks for this sort for Discover >
+ * For you when GET /discover/options says it is on, with the interests the person keeps on
+ * their device, and shows each result's signals as the reason it is suggested.
  *
  * What this is: a deterministic scoring function whose every point is attributed
  * to a named signal, so a result can be explained to the user who sees it and to

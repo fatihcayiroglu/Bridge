@@ -4692,6 +4692,17 @@ const translations: Record<string, string> = {
   "aip_part_about_you": "O que escreveu sobre si",
   "aip_part_communities": "Comunidades",
   "ka_ai_off_you": "Desligou a ajuda de IA em Definições > Privacidade; só são mostradas as páginas.",
+  "dfy_label": "Os seus interesses",
+  "dfy_placeholder": "p. ex. música, xadrez, jogos",
+  "dfy_save": "Guardar",
+  "dfy_forget": "Esquecer",
+  "dfy_hint_kept": "Guardados neste dispositivo; enviados só com uma pesquisa Para si e não guardados no servidor.",
+  "dfy_hint_none": "Sem interesses, Para si é ordenado por tamanho e atividade.",
+  "dfy_why": "Porquê: {reasons}",
+  "dfy_why_interests": "interesses em comum: {list}",
+  "dfy_why_query": "corresponde à sua pesquisa",
+  "dfy_why_size": "uma comunidade grande",
+  "dfy_why_activity": "ativa agora",
 };
 
 export default translations;

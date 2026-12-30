@@ -4658,5 +4658,16 @@ const translations: Record<string, string> = {
   "aip_part_about_you": "What you wrote about yourself",
   "aip_part_communities": "Communities",
   "ka_ai_off_you": "You turned AI assistance off in Settings > Privacy; only the pages are shown.",
+  "dfy_label": "Your interests",
+  "dfy_placeholder": "e.g. music, chess, games",
+  "dfy_save": "Save",
+  "dfy_forget": "Forget",
+  "dfy_hint_kept": "Kept on this device; sent only with a For you search and not kept on the server.",
+  "dfy_hint_none": "Without interests, For you is ordered by size and activity.",
+  "dfy_why": "Why: {reasons}",
+  "dfy_why_interests": "shared interests: {list}",
+  "dfy_why_query": "matches your search",
+  "dfy_why_size": "a large community",
+  "dfy_why_activity": "active right now",
 };
 export default translations;

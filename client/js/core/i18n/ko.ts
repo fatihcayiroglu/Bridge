@@ -4692,6 +4692,17 @@ const translations: Record<string, string> = {
   "aip_part_about_you": "내가 쓴 자기소개",
   "aip_part_communities": "커뮤니티",
   "ka_ai_off_you": "설정 > 개인정보에서 AI 도움을 꺼 두었습니다. 페이지만 보여 줍니다.",
+  "dfy_label": "내 관심사",
+  "dfy_placeholder": "예: 음악, 체스, 게임",
+  "dfy_save": "저장",
+  "dfy_forget": "잊기",
+  "dfy_hint_kept": "이 기기에 보관되며 '나를 위한' 검색에만 함께 보내지고 서버에는 저장되지 않습니다.",
+  "dfy_hint_none": "관심사가 없으면 '나를 위한'은 규모와 활동량 순으로 정렬됩니다.",
+  "dfy_why": "이유: {reasons}",
+  "dfy_why_interests": "공통 관심사: {list}",
+  "dfy_why_query": "검색어와 일치",
+  "dfy_why_size": "큰 커뮤니티",
+  "dfy_why_activity": "지금 활발함",
 };
 
 export default translations;

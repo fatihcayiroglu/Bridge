@@ -4692,6 +4692,17 @@ const translations: Record<string, string> = {
   "aip_part_about_you": "あなたが自分について書いたこと",
   "aip_part_communities": "コミュニティ",
   "ka_ai_off_you": "設定 > プライバシーで AI アシストをオフにしています。ページのみ表示します。",
+  "dfy_label": "あなたの関心",
+  "dfy_placeholder": "例: 音楽, チェス, ゲーム",
+  "dfy_save": "保存",
+  "dfy_forget": "忘れる",
+  "dfy_hint_kept": "この端末に保存され、「あなたへ」の検索時にだけ送られ、サーバーには保存されません。",
+  "dfy_hint_none": "関心がない場合、「あなたへ」は規模と活発さで並びます。",
+  "dfy_why": "理由: {reasons}",
+  "dfy_why_interests": "共通の関心: {list}",
+  "dfy_why_query": "検索に一致",
+  "dfy_why_size": "大きなコミュニティ",
+  "dfy_why_activity": "今活発",
 };
 
 export default translations;

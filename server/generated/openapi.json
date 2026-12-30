@@ -10329,6 +10329,30 @@
               "type": "string"
             },
             "description": "Arama sorgusu"
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "members",
+                "newest",
+                "name",
+                "online",
+                "relevance"
+              ]
+            },
+            "description": "`relevance` orders by the query, the interests given and size, where the operator turned it on (GET /discover/options); each community then carries `relevance`, why it ranks where it does (D10-14-05)."
+          },
+          {
+            "in": "query",
+            "name": "interests",
+            "schema": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "description": "Up to 8 interests, comma separated, shared for this search only and kept nowhere (D10-14-06)."
           }
         ],
         "responses": {
@@ -10347,6 +10371,38 @@
           }
         },
         "operationId": "get_discover"
+      }
+    },
+    "/discover/options": {
+      "get": {
+        "tags": [
+          "Discover"
+        ],
+        "summary": "What this installation's discovery offers",
+        "description": "`relevance` is true where the operator turned on ordering by relevance (BRIDGE_DISCOVERY_RELEVANCE=1).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The options",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "relevance": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "get_discover_options"
       }
     },
     "/discover/search": {
