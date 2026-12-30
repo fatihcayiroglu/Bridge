@@ -3,6 +3,7 @@
 - **Decision (owner, 2026-12-22):** adopt mediasoup **3.34.0** (exact pin, `server/package.json`) with the `tar` override at **8.1.3**.
 - **Update, 2026-12-24:** with the estimate release (`e6746304`) the hosted gates were met in 20 of 20 cycles; see *With the estimate release* below. The owner decided the same day to keep MEDIA-11 **open**: its cost for the sound and real networks are not measured. The rest of this page is the state of 2026-12-22, without it.
 - **MEDIA-11 (2026-12-22):** **open, unresolved recovery defect.** 3.34.0 alone does not pass the MEDIA-11 acceptance gates on the hosted media lab. No threshold was changed and no MEDIA-11 gate is claimed as passing.
+- **Update, 2026-12-30:** the `tar` override moves from 8.1.3 to **8.2.3** in the root, server and desktop locks. Four high-severity advisories published after the decision cover `tar` 8.1.5 and older (GHSA-2h56-6pjq-xv8m, GHSA-5vw7-xqq4-x9hg, GHSA-q6pp-gp3x-fc7h, GHSA-qxp6-2fh7-hvwj), so the audit gate failed. 8.2.3 keeps `extract({ input })`, the call mediasoup's install uses, and still meets mediasoup 3.34.0's `tar ^8.1.3`. mediasoup stays at 3.34.0.
 - **Supersedes:** the 3.31.0 pin and `docs/MEDIASOUP_331_WORKER_ACQUISITION.md` (kept as history).
 
 ## Why 3.31.0 could not stay
