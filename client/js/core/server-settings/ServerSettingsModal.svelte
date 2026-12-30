@@ -306,7 +306,11 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
+    /* Only the long list scrolls, and its bar has a place of its own: a bar that comes and goes
+       would change the width of a list as wide as its words, and the tabs would never hold still. */
+    overflow-x: hidden;
     overflow-y: auto;
+    scrollbar-gutter: stable;
     border-right: 1px solid var(--border, #3f4147);
   }
   .ss-nav-btn {
@@ -329,6 +333,7 @@
      kontrast 3.5:1 idi (WCAG 1.4.3 AA = 4.5:1). `--brand-ink` koyu temada
      `--brand`e eşittir, dolayısıyla koyu tema görünümü değişmez. */
   .ss-nav-btn.active     { background: var(--brand-alpha, rgba(45,156,219,.2)); color: var(--brand-ink, var(--brand, #2d9cdb)); font-weight: 600; }
+  .ss-nav-label          { min-width: 0; overflow-wrap: anywhere; }
   .ss-nav-icon           { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .ss-nav-group {
     margin: 12px 10px 4px; font-size: var(--text-xs); font-weight: 700; letter-spacing: .04em;
@@ -378,6 +383,7 @@
       padding: var(--space-2) var(--space-3);
       overflow-x: auto;
       overflow-y: hidden;
+      scrollbar-gutter: auto;
       border-right: 0;
       border-bottom: 1px solid var(--border);
       scrollbar-width: thin;
