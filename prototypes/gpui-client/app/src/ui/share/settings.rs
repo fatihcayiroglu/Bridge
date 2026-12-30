@@ -1096,6 +1096,46 @@ mod tests {
         });
     }
 
+    /// The automatic choice can be left: size, rate and bit rate are set by hand and kept, and the
+    /// automatic bit rate comes back with one press (D14-02-07).
+    #[gpui::test]
+    fn size_rate_and_bit_rate_are_set_by_hand_and_the_automatic_rate_comes_back(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        let mut camera = CaptureChoice::new(CaptureTarget::AnyCamera, "Camera", Some((1280, 720)));
+        camera.fps = Some(30);
+        let (view, cx) = picker_with(cx, camera, true);
+        let press = |view: &Entity<ClientView>, cx: &mut gpui::VisualTestContext, key: &str| {
+            cx.run_until_parked();
+            view.update_in(cx, |v, window, cx| {
+                assert!(v.press_named(key, window, cx), "{key}")
+            });
+            cx.run_until_parked();
+        };
+        let size = |view: &Entity<ClientView>, cx: &mut gpui::VisualTestContext| {
+            view.read_with(cx, |v, _| v.state.share_how.size(VideoKind::Camera))
+        };
+        press(&view, cx, "share-advanced");
+        press(&view, cx, "share-rate-24");
+        assert_eq!(size(&view, cx).fps, 24);
+        press(&view, cx, "share-high-480");
+        let now = size(&view, cx);
+        assert_eq!(
+            (now.high, now.fps),
+            (480, 24),
+            "the rate stays when the size changes"
+        );
+        assert_eq!(now.kbps, None, "the bit rate is still chosen by itself");
+        press(&view, cx, "share-more-kbps");
+        let by_hand = size(&view, cx).kbps.expect("a bit rate of its own");
+        assert!(by_hand >= OWN_KBPS.0, "{by_hand}");
+        press(&view, cx, "share-more-kbps");
+        assert!(size(&view, cx).kbps.unwrap() > by_hand);
+        press(&view, cx, "share-rate-auto");
+        let now = size(&view, cx);
+        assert_eq!((now.high, now.fps, now.kbps), (480, 24, None));
+    }
+
     #[test]
     fn every_purpose_has_a_name_of_its_own_and_can_be_chosen_by_hand_too() {
         for all in [&PURPOSES[..], &FACES[..]] {
