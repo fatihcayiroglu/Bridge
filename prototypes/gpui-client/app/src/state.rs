@@ -5079,6 +5079,59 @@ mod moderation_confirmation_tests {
         assert!(state.confirm_destructive_execute().is_empty());
     }
 
+    /// A moderator who may: a ban is asked about first, sent only once on a yes, and nothing on a no (D29-09-09).
+    fn moderator() -> AppState {
+        let mut state = AppState {
+            conn: Some(ConnState::Online),
+            active_panel: Some(Panel::Moderation),
+            selected_server: Some("server-a".into()),
+            ..AppState::default()
+        };
+        state.me = Some(
+            serde_json::from_value(serde_json::json!({"_id": "user-a", "username": "ben"}))
+                .unwrap(),
+        );
+        state.servers = vec![
+            serde_json::from_value(serde_json::json!({"_id": "server-a", "name": "a"})).unwrap(),
+        ];
+        state
+    }
+
+    #[test]
+    fn a_ban_is_asked_about_first_and_sent_once_on_a_yes_and_not_at_all_on_a_no() {
+        let mut state = moderator();
+        state.confirm_destructive("ban", "server-a", "user-b", "spam");
+        let asked = state.confirm_action.as_ref().expect("asked first");
+        assert_eq!(
+            (asked.action.as_str(), asked.target.as_str()),
+            ("ban", "user-b")
+        );
+        let sent = state.confirm_destructive_execute();
+        assert!(
+            matches!(
+                sent.as_slice(),
+                [Command::Moderation(moderation::Cmd::BanMember { server_id, user_id, reason, .. })]
+                    if server_id == "server-a" && user_id == "user-b" && reason == "spam"
+            ),
+            "{sent:?}"
+        );
+        assert!(
+            state.confirm_destructive_execute().is_empty(),
+            "never twice"
+        );
+        state.confirm_destructive("ban", "server-a", "user-b", "spam");
+        state.confirm_destructive_cancel();
+        assert!(
+            state.confirm_destructive_execute().is_empty(),
+            "a no sends nothing"
+        );
+        // A ban needs a reason, and a server the moderator is looking at.
+        state.confirm_destructive("ban", "server-a", "user-b", " ");
+        assert!(state.confirm_action.is_none());
+        state.confirm_destructive("ban", "server-b", "user-b", "spam");
+        assert!(state.confirm_action.is_none());
+    }
+
     #[test]
     fn changing_panel_or_disconnect_cancels_confirmation() {
         let mut state = AppState {
