@@ -4709,6 +4709,8 @@ const translations: Record<string, string> = {
   "rg_apart": "Aparte en la lista",
   "rg_apart_aria": "Mostrar aparte a los miembros de {role} en la lista de miembros",
   "rg_hidden_note": "Un rol oculto en los perfiles tampoco se muestra aparte en la lista de miembros.",
+  "pf_sidebar_hide": "Ocultar el panel de canales",
+  "pf_sidebar_show": "Mostrar el panel de canales",
 };
 
 export default translations;

@@ -4709,6 +4709,8 @@ const translations: Record<string, string> = {
   "rg_apart": "Отдельно в списке",
   "rg_apart_aria": "Показывать участников роли {role} отдельно в списке участников",
   "rg_hidden_note": "Роль, скрытая в профилях, не выделяется и в списке участников.",
+  "pf_sidebar_hide": "Скрыть панель каналов",
+  "pf_sidebar_show": "Показать панель каналов",
 };
 
 export default translations;

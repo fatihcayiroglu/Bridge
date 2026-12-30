@@ -4709,6 +4709,8 @@ const translations: Record<string, string> = {
   "rg_apart": "在列表中单独显示",
   "rg_apart_aria": "在成员列表中单独显示 {role} 的成员",
   "rg_hidden_note": "在个人资料中隐藏的身份组也不会在成员列表中单独显示。",
+  "pf_sidebar_hide": "隐藏频道面板",
+  "pf_sidebar_show": "显示频道面板",
 };
 
 export default translations;

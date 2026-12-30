@@ -4709,6 +4709,8 @@ const translations: Record<string, string> = {
   "rg_apart": "À part dans la liste",
   "rg_apart_aria": "Afficher à part les membres de {role} dans la liste des membres",
   "rg_hidden_note": "Un rôle masqué sur les profils n’est pas non plus affiché à part dans la liste des membres.",
+  "pf_sidebar_hide": "Masquer le panneau des salons",
+  "pf_sidebar_show": "Afficher le panneau des salons",
 };
 
 export default translations;

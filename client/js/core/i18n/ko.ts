@@ -4709,6 +4709,8 @@ const translations: Record<string, string> = {
   "rg_apart": "목록에서 따로 표시",
   "rg_apart_aria": "멤버 목록에서 {role} 멤버를 따로 표시",
   "rg_hidden_note": "프로필에서 숨긴 역할은 멤버 목록에서도 따로 표시되지 않습니다.",
+  "pf_sidebar_hide": "채널 패널 숨기기",
+  "pf_sidebar_show": "채널 패널 보기",
 };
 
 export default translations;

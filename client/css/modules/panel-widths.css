@@ -14,7 +14,7 @@
     top: 0;
     bottom: 0;
     width: 8px;
-    z-index: 5;
+    z-index: var(--z-base);
     cursor: col-resize;
     touch-action: none;
   }
@@ -34,6 +34,12 @@
   :root.is-resizing-panel .panel-resizer::after { background: var(--brand); }
   .panel-resizer:focus-visible { outline: none; }
   :root.is-resizing-panel, :root.is-resizing-panel * { cursor: col-resize; user-select: none; }
+  /* D11-05-09: the channel panel folded away by the person; the server rail stays. */
+  :root[data-sidebar-folded] .channel-sidebar { display: none; }
+}
+/* The header button that folds it is there only where the panel stands beside the conversation. */
+@media (max-width: 768px) {
+  #btn-sidebar { display: none; }
 }
 @media (max-width: 768px) {
   .panel-resizer { display: none; }

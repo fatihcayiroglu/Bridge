@@ -11,6 +11,7 @@
   import { intentLabel, statusLine } from './presence/status-words.ts';
   import { labOnLive } from './labs/labs-live.svelte.ts';
   import { isSessionChangeCancellation } from './session-cancellation.ts';
+  import { isFolded, setFolded } from './layout/panel-widths.ts';
 
   const log = createLogger('MemberListPanel');
 
@@ -259,6 +260,16 @@
     panel.classList.toggle('is-collapsed', !hidden);
     const button = document.getElementById('btn-members');
     button?.setAttribute('aria-expanded', String(hidden));
+    // D11-05-09: folded or open, the list stays so on this device.
+    setFolded('members', !hidden);
+  }
+
+  /** Where the list stands beside the conversation, it comes back folded if it was left folded (D11-05-09). */
+  function restoreFold(): void {
+    const wide = typeof matchMedia !== 'function' || matchMedia('(min-width: 769px)').matches;
+    if (!wide || !isFolded('members')) return;
+    document.getElementById('member-list')?.classList.add('is-collapsed');
+    document.getElementById('btn-members')?.setAttribute('aria-expanded', 'false');
   }
 
   function onLoadMembers(event: Event): void {
@@ -311,6 +322,7 @@
     BridgeRegistry.register('getCurrentServerMembers', () => members);
     BridgeRegistry.register('currentServerMembers', () => members);
     BridgeRegistry.register('toggleMemberList', toggleMemberList);
+    restoreFold();
 
     const server = BridgeRegistry.call<{ _id?: string } | null>('getCurrentServer');
     if (server?._id) void loadMembers(server._id);

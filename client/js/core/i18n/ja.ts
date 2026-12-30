@@ -4709,6 +4709,8 @@ const translations: Record<string, string> = {
   "rg_apart": "一覧で別表示",
   "rg_apart_aria": "メンバー一覧で {role} のメンバーを別に表示",
   "rg_hidden_note": "プロフィールで非表示のロールは、メンバー一覧でも別表示されません。",
+  "pf_sidebar_hide": "チャンネルパネルを隠す",
+  "pf_sidebar_show": "チャンネルパネルを表示",
 };
 
 export default translations;

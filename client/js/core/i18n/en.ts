@@ -4675,5 +4675,7 @@ const translations: Record<string, string> = {
   "rg_apart": "Shown apart",
   "rg_apart_aria": "Show {role} members apart in the member list",
   "rg_hidden_note": "A role hidden from profiles is not shown apart in the member list either.",
+  "pf_sidebar_hide": "Hide the channel panel",
+  "pf_sidebar_show": "Show the channel panel",
 };
 export default translations;

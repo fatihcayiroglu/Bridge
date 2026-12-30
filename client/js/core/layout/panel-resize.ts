@@ -1,8 +1,9 @@
 // client/js/core/layout/panel-resize.ts — the edges of the channel panel and the member list that change their widths
 // (layout/panel-widths.ts). Each edge is a separator a keyboard can reach: arrows move it, Shift more, Home and End go to
 // the narrowest and widest, Escape or Enter back to the usual width; a double click does that too.
-import { BOUNDS, applyWidths, loadWidths, setWidth, widthForKey, widthOf, type Panel } from './panel-widths.ts';
+import { BOUNDS, applyFolded, applyWidths, isFolded, loadFolded, loadWidths, setFolded, setWidth, widthForKey, widthOf, type Panel } from './panel-widths.ts';
 import { locale, t } from '../i18n/index.ts';
+import { BridgeRegistry } from '../bridge-registry.ts';
 
 const PANELS: ReadonlyArray<{ panel: Panel; selector: string; edge: 'end' | 'start' }> = [
   { panel: 'sidebar', selector: '.channel-sidebar', edge: 'end' },
@@ -66,10 +67,31 @@ export function attachResizer(host: HTMLElement, panel: Panel, edge: 'end' | 'st
   return handle;
 }
 
+/** The header button that folds the channel panel says whether it is open (D11-05-09). */
+function showSidebarButton(doc: Document): void {
+  const button = doc.getElementById('btn-sidebar');
+  if (!button) return;
+  const open = !isFolded('sidebar');
+  button.setAttribute('aria-expanded', String(open));
+  const words = open ? t('pf_sidebar_hide', 'Kanal panelini gizle') : t('pf_sidebar_show', 'Kanal panelini göster');
+  button.setAttribute('aria-label', words);
+  button.dataset.tip = words;
+}
+
+/** Folds the channel panel away, or opens it again; kept on this device. Answers whether it is now open. */
+export function toggleChannelSidebar(doc: Document = document): boolean {
+  const open = !setFolded('sidebar', !isFolded('sidebar'), doc.documentElement);
+  showSidebarButton(doc);
+  return open;
+}
+
 /** Puts the kept widths on the page and an edge on each panel that is there. */
 let relabelling = false;
 export function initPanelResize(doc: Document = document): void {
   applyWidths(loadWidths(), doc.documentElement);
+  applyFolded(loadFolded(), doc.documentElement);
+  showSidebarButton(doc);
+  BridgeRegistry.register('toggleChannelSidebar', () => toggleChannelSidebar(doc));
   for (const { panel, selector, edge } of PANELS) {
     const host = doc.querySelector<HTMLElement>(selector);
     if (host) attachResizer(host, panel, edge);
@@ -83,6 +105,7 @@ export function initPanelResize(doc: Document = document): void {
       handle.setAttribute('aria-label', label(panel));
       show(handle, panel, widthOf(panel));
     }
+    showSidebarButton(doc);
   });
 }
 

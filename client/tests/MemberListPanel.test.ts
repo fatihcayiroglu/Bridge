@@ -493,4 +493,32 @@ describe('MemberListPanel — canonical production owner', () => {
     await waitFor(() => expect(view.queryByRole('button', { name: /Staff/ })).toBeNull());
     expect(view.getByRole('button', { name: /Offline — 2/ })).toBeTruthy();
   });
+
+  it('D11-05-09: the member list stays folded on this device, beside the conversation', async () => {
+    const { isFolded, setFolded } = await import('../js/core/layout/panel-widths.ts');
+    localStorage.clear();
+    apiFetch.mockResolvedValue(response([]));
+    const first = render(MemberListPanel);
+    registry.toggleMemberList();
+    expect(document.getElementById('member-list')!.classList.contains('is-collapsed')).toBe(true);
+    expect(isFolded('members')).toBe(true);
+    first.unmount();
+    // A new page: the list comes back folded and its button says so.
+    document.getElementById('member-list')!.classList.remove('is-collapsed');
+    document.getElementById('btn-members')!.setAttribute('aria-expanded', 'true');
+    const second = render(MemberListPanel);
+    expect(document.getElementById('member-list')!.classList.contains('is-collapsed')).toBe(true);
+    expect(document.getElementById('btn-members')!.getAttribute('aria-expanded')).toBe('false');
+    registry.toggleMemberList();
+    expect(isFolded('members')).toBe(false);
+    second.unmount();
+    // Where the list is a drawer, a kept fold is not put back.
+    setFolded('members', true);
+    document.getElementById('member-list')!.classList.remove('is-collapsed');
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false }) as MediaQueryList));
+    render(MemberListPanel);
+    expect(document.getElementById('member-list')!.classList.contains('is-collapsed')).toBe(false);
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
 });

@@ -4,8 +4,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { BOUNDS, PANEL_WIDTHS_KEY, SNAP_PX, applyWidths, clampWidth, loadWidths, setWidth, widthForKey } from '../js/core/layout/panel-widths.ts';
-import { attachResizer, initPanelResize } from '../js/core/layout/panel-resize.ts';
+import { BOUNDS, PANEL_FOLDED_KEY, PANEL_WIDTHS_KEY, SNAP_PX, applyFolded, applyWidths, clampWidth, isFolded, loadFolded, loadWidths, setFolded, setWidth, widthForKey } from '../js/core/layout/panel-widths.ts';
+import { attachResizer, initPanelResize, toggleChannelSidebar } from '../js/core/layout/panel-resize.ts';
+import { BridgeRegistry } from '../js/core/bridge-registry.ts';
 import { setLocale } from '../js/core/i18n/index.ts';
 
 const CLIENT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -13,7 +14,7 @@ const root = () => document.documentElement;
 
 beforeAll(async () => { await setLocale('en'); });
 beforeEach(() => { localStorage.clear(); applyWidths({}); document.body.innerHTML = ''; document.documentElement.dir = ''; });
-afterEach(() => { localStorage.clear(); applyWidths({}); });
+afterEach(() => { localStorage.clear(); applyWidths({}); applyFolded({ sidebar: false, members: false }); });
 
 describe('the widths', () => {
   it('stay within bounds, and snap to the usual width when near it', () => {
@@ -112,6 +113,54 @@ describe('the edges', () => {
     expect(root().classList.contains('is-resizing-panel')).toBe(false);
     pointer('pointermove', 900);
     expect(loadWidths().members).toBe(BOUNDS.members.min);
+  });
+});
+
+describe('folding a panel (D11-05-09)', () => {
+  it('folds each panel by itself, keeps it on this device, and reads back only a yes', () => {
+    expect(loadFolded()).toEqual({ sidebar: false, members: false });
+    setFolded('members', true);
+    expect(isFolded('members')).toBe(true);
+    expect(isFolded('sidebar')).toBe(false);
+    // The member list is folded by its owner; only the channel panel by the root.
+    expect(root().hasAttribute('data-sidebar-folded')).toBe(false);
+    setFolded('sidebar', true);
+    expect(root().hasAttribute('data-sidebar-folded')).toBe(true);
+    expect(JSON.parse(localStorage.getItem(PANEL_FOLDED_KEY)!)).toEqual({ sidebar: true, members: true });
+    setFolded('sidebar', false); setFolded('members', false);
+    expect(localStorage.getItem(PANEL_FOLDED_KEY)).toBeNull();
+    localStorage.setItem(PANEL_FOLDED_KEY, JSON.stringify({ sidebar: 'yes', members: 1 }));
+    expect(loadFolded()).toEqual({ sidebar: false, members: false });
+    localStorage.setItem(PANEL_FOLDED_KEY, '{not json');
+    expect(loadFolded()).toEqual({ sidebar: false, members: false });
+  });
+
+  it('the header button folds the channel panel and says whether it is open, after a reload too', () => {
+    document.body.innerHTML = '<div class="channel-sidebar"></div><button id="btn-sidebar" data-bridge-action="toggleChannelSidebar"></button>';
+    initPanelResize();
+    const button = document.getElementById('btn-sidebar')!;
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(button.getAttribute('aria-label')).toBe('Hide the channel panel');
+    expect(BridgeRegistry.call('toggleChannelSidebar')).toBe(false);
+    expect(root().hasAttribute('data-sidebar-folded')).toBe(true);
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(button.getAttribute('aria-label')).toBe('Show the channel panel');
+    expect(button.dataset.tip).toBe('Show the channel panel');
+    // A new page comes back folded.
+    applyFolded({ sidebar: false, members: false });
+    initPanelResize();
+    expect(root().hasAttribute('data-sidebar-folded')).toBe(true);
+    expect(toggleChannelSidebar()).toBe(true);
+    expect(root().hasAttribute('data-sidebar-folded')).toBe(false);
+  });
+
+  it('hides the folded channel panel only beside the conversation, and the button with it below that', () => {
+    const css = fs.readFileSync(path.join(CLIENT, 'css/modules/panel-widths.css'), 'utf8');
+    const wide = css.slice(css.indexOf('@media (min-width: 769px)'), css.indexOf('@media (max-width: 768px)'));
+    expect(wide).toContain(':root[data-sidebar-folded] .channel-sidebar { display: none; }');
+    expect(css).toMatch(/@media \(max-width: 768px\) \{\s*#btn-sidebar \{ display: none; \}/);
+    const html = fs.readFileSync(path.join(CLIENT, 'index.html'), 'utf8');
+    expect(html).toMatch(/id="btn-sidebar"[^>]*data-bridge-action="toggleChannelSidebar"[^>]*aria-expanded="true"/);
   });
 });
 

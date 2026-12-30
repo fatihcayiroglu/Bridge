@@ -4709,6 +4709,8 @@ const translations: Record<string, string> = {
   "rg_apart": "Separat gelistet",
   "rg_apart_aria": "{role}-Mitglieder in der Mitgliederliste separat zeigen",
   "rg_hidden_note": "Eine im Profil verborgene Rolle wird auch in der Mitgliederliste nicht separat gezeigt.",
+  "pf_sidebar_hide": "Kanalbereich ausblenden",
+  "pf_sidebar_show": "Kanalbereich einblenden",
 };
 
 export default translations;

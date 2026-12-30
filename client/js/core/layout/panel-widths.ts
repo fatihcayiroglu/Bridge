@@ -80,3 +80,33 @@ export function widthForKey(panel: Panel, current: number, key: string, shift: b
   if (key === 'Escape' || key === 'Enter') return BOUNDS[panel].usual;
   return null;
 }
+
+// ── Folding a panel away (D11-05-09) ────────────────────────────────────────────────────────────────────────────────
+// Each panel folds by itself and stays folded on this device. The channel panel folds by an attribute on the root
+// (css/modules/panel-widths.css); the member list by its own `is-collapsed` class, which MemberListPanel owns.
+export const PANEL_FOLDED_KEY = 'bridge_panel_folded';
+
+export function loadFolded(): Record<Panel, boolean> {
+  try {
+    const raw = JSON.parse(storage()?.getItem(PANEL_FOLDED_KEY) ?? '{}') as Record<string, unknown>;
+    return { sidebar: raw.sidebar === true, members: raw.members === true };
+  } catch { return { sidebar: false, members: false }; }
+}
+
+export function isFolded(panel: Panel): boolean {
+  return loadFolded()[panel];
+}
+
+/** Shows the channel panel folded or open; the member list is shown by its owner. */
+export function applyFolded(folded: Record<Panel, boolean>, root: HTMLElement = document.documentElement): void {
+  if (folded.sidebar) root.dataset.sidebarFolded = ''; else delete root.dataset.sidebarFolded;
+}
+
+/** Keeps whether a panel is folded and shows it; answers what it now is. */
+export function setFolded(panel: Panel, folded: boolean, root: HTMLElement = document.documentElement): boolean {
+  const all = { ...loadFolded(), [panel]: folded };
+  if (all.sidebar || all.members) storage()?.setItem(PANEL_FOLDED_KEY, JSON.stringify(all));
+  else storage()?.removeItem(PANEL_FOLDED_KEY);
+  applyFolded(all, root);
+  return folded;
+}

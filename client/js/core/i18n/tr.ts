@@ -4680,5 +4680,7 @@ const translations: Record<string, string> = {
   "rg_apart": "Listede ayrı",
   "rg_apart_aria": "{role} üyelerini üye listesinde ayrı göster",
   "rg_hidden_note": "Profilde gizli bir rol üye listesinde de ayrı gösterilmez.",
+  "pf_sidebar_hide": "Kanal panelini gizle",
+  "pf_sidebar_show": "Kanal panelini göster",
 };
 export default translations;
