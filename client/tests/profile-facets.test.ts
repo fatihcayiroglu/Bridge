@@ -155,6 +155,17 @@ describe('Settings > Profile: faces', () => {
     replies['GET /api/account/profile-faces/preview?as=community&server=s1'] = [0, {}];
     await press('Show');
     expect(await screen.findByRole('alert')).toBeTruthy();
+    // A friend outside any community sees what is shared with friends, without a pseudonym.
+    replies['GET /api/account/profile-faces/preview?as=friend'] = [200, { profile: { displayName: 'Ada', bio: 'Builds bridges', location: 'Izmir', website: 'https://ada.example' }, facets: [], pseudonym: false }];
+    await fireEvent.change(screen.getByLabelText('Look as'), { target: { value: 'friend' } });
+    await fireEvent.change(screen.getByLabelText('In which community'), { target: { value: '' } });
+    await press('Show');
+    const friend = await screen.findByLabelText('As others see it', { selector: 'div' });
+    expect(friend.textContent).toContain('Builds bridges');
+    expect(friend.textContent).toContain('Izmir');
+    expect(friend.textContent).not.toContain('@');
+    expect(screen.queryByText('Your pseudonym shows here.')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('says when the settings cannot be read, and works without a list of communities', async () => {
