@@ -766,6 +766,42 @@ mod tests {
     }
 
     #[gpui::test]
+    fn after_a_wrong_password_the_name_stays_and_the_reason_is_said_in_words(
+        cx: &mut TestAppContext,
+    ) {
+        let (view, cx) = shown(cx);
+        // Tab goes from the name to the password, and Enter there sends both.
+        cx.simulate_input("ben");
+        cx.simulate_keystrokes("tab");
+        cx.simulate_input("wrong");
+        cx.simulate_keystrokes("enter");
+        view.read_with(cx, |v, _| assert_eq!(v.state.sign_in, SignIn::Pending));
+        // While the server is asked, the form says so and sends nothing twice.
+        let form = |cx: &mut VisualTestContext| {
+            view.read_with(cx, |v, _| forms::current(Locale::En, &v.state).unwrap())
+        };
+        assert!(form(cx).buttons.is_empty() || !form(cx).buttons.contains(&Button::SignIn));
+        view.update(cx, |v, cx| {
+            v.on_net_event(NetEvent::LoginFailed(Msg::WrongCredentials.into()), cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        view.read_with(cx, |v, cx| {
+            assert_eq!(
+                v.sign_in_user.read(cx).text(),
+                "ben",
+                "the name need not be typed again"
+            );
+            assert_eq!(v.sign_in_password.read(cx).text(), "", "the password is");
+        });
+        // Said in words, not by colour alone, and in whatever language is chosen afterwards.
+        for l in Locale::ALL {
+            let said = view.read_with(cx, |v, _| forms::current(l, &v.state).unwrap().error);
+            assert_eq!(said.as_deref(), Some(i18n::text(l, Msg::WrongCredentials)));
+        }
+    }
+
+    #[gpui::test]
     fn language_and_theme_are_chosen_before_signing_in(cx: &mut TestAppContext) {
         let (view, cx) = shown(cx);
         let dir = std::env::temp_dir().join(format!("bridge-language-{}", std::process::id()));
