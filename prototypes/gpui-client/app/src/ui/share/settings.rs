@@ -811,8 +811,14 @@ mod tests {
     fn each_purpose_sets_its_size_and_the_nearest_possible_is_planned(
         cx: &mut gpui::TestAppContext,
     ) {
-        // Nothing chosen yet: how screens will be shared is set before.
+        // Nothing chosen yet, and outside a voice room: how screens will be shared is set before, with
+        // no plan of a server to hold it back.
         let (view, cx) = picker_with(cx, screen_of_4k(), false);
+        view.update(cx, |v, cx| {
+            v.state.voice = None;
+            cx.notify();
+        });
+        cx.run_until_parked();
         let wanted: [(&str, (u32, u32)); 10] = [
             ("saving", (480, 15)),
             ("performance", (720, 30)),
@@ -1019,6 +1025,66 @@ mod tests {
         assert_eq!(sent, 0, "nothing starts without a choice");
         view.read_with(cx, |v, _| {
             assert!(v.shell.picker.is_some(), "the picker stays open")
+        });
+    }
+
+    #[cfg(target_os = "linux")]
+    #[gpui::test]
+    fn a_running_share_is_paused_resumed_and_stopped_and_camera_and_screen_each_have_a_line(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        let (view, cx, mut peer) = picker_and_peer(cx, screen_of_4k(), false);
+        let running = |target: CaptureTarget, name: &str, paused: bool| crate::media::Running {
+            share: crate::media::Share {
+                target,
+                name: name.into(),
+                how: crate::media::How::default(),
+                part: None,
+                most_kbps: None,
+            },
+            paused,
+            real: None,
+        };
+        let sent = |peer: &mut crate::backend::BackendPeer| {
+            let mut out = vec![];
+            while let Ok(command) = peer.commands.try_recv() {
+                if let Command::Capture { action, .. } = command {
+                    out.push(action);
+                }
+            }
+            out
+        };
+        // One line for each that is shared.
+        view.update(cx, |v, cx| {
+            v.state.capture_status.camera = true;
+            v.state.capture_status.running =
+                vec![running(CaptureTarget::AnyCamera, "Camera", false)];
+            assert_eq!(v.share_strip(cx).len(), 1);
+            let screen = running(CaptureTarget::AnyCamera, "Display 1", false);
+            v.state.capture_status.running.push(screen);
+            assert_eq!(v.share_strip(cx).len(), 2);
+            v.state.capture_status.running.pop();
+        });
+        sent(&mut peer);
+        view.update(cx, |v, _| {
+            let kind = VideoKind::Camera;
+            // Paused once; pausing what rests already sends nothing.
+            let paused = v.state.pause_capture(kind);
+            assert!(matches!(&paused[..], [Command::Capture { action: crate::media::CaptureAction::Pause(k), .. }] if *k == kind));
+            v.state.capture_status.running[0].paused = true;
+            assert!(v.state.pause_capture(kind).is_empty());
+            // Going on starts the same share again.
+            let resumed = v.state.resume_capture(kind);
+            let [Command::Capture { action: crate::media::CaptureAction::Start(share), .. }] = &resumed[..] else {
+                panic!("{resumed:?}");
+            };
+            assert_eq!(share.name, "Camera");
+            // Stopping ends it.
+            let stopped = v.state.stop_capture(kind);
+            assert!(matches!(&stopped[..], [Command::Capture { action: crate::media::CaptureAction::Stop(k), .. }] if *k == kind));
+            // Outside a voice room nothing is sent.
+            v.state.voice = None;
+            assert!(v.state.stop_capture(kind).is_empty() && v.state.pause_capture(kind).is_empty());
         });
     }
 
