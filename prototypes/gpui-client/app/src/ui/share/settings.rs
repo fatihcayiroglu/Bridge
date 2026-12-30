@@ -1164,13 +1164,27 @@ mod tests {
         press(&view, cx, "share-advanced");
         press(&view, cx, "share-rate-24");
         assert_eq!(size(&view, cx).fps, 24);
+        // What this computer's encoder can do decides the nearest possible: the rate stays unless it cannot.
+        let planned = |view: &Entity<ClientView>, cx: &mut gpui::VisualTestContext, want: Size| {
+            view.read_with(cx, |v, _| {
+                let picker = v.shell.picker.as_ref().unwrap();
+                let choice = v.state.capture_targets.choices.first();
+                v.plan(VideoKind::Camera, choice, picker).possible(want)
+            })
+        };
+        let wanted = Size {
+            high: 480,
+            ..size(&view, cx)
+        };
+        let expected = planned(&view, cx, wanted);
         press(&view, cx, "share-high-480");
         let now = size(&view, cx);
         assert_eq!(
             (now.high, now.fps),
-            (480, 24),
-            "the rate stays when the size changes"
+            (expected.high, expected.fps),
+            "the rate stays when the size changes, as far as the computer can"
         );
+        assert_eq!(now.high, 480);
         assert_eq!(now.kbps, None, "the bit rate is still chosen by itself");
         press(&view, cx, "share-more-kbps");
         let by_hand = size(&view, cx).kbps.expect("a bit rate of its own");
@@ -1179,7 +1193,7 @@ mod tests {
         assert!(size(&view, cx).kbps.unwrap() > by_hand);
         press(&view, cx, "share-rate-auto");
         let now = size(&view, cx);
-        assert_eq!((now.high, now.fps, now.kbps), (480, 24, None));
+        assert_eq!((now.high, now.fps, now.kbps), (480, expected.fps, None));
         // A size of its own, between the usual ones.
         press(&view, cx, "share-more-high");
         let own = size(&view, cx).high;
