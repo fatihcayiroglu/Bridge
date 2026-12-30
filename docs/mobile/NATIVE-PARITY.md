@@ -74,8 +74,15 @@ of rest. The last two need a real phone; an emulator has no battery.
 ⁹ 2026-12-28: friends with how each shows (online, idle, do not disturb, offline) and their status words, friend requests
 to the person (accept, decline), asking somebody by user name, ending a friendship, blocking and unblocking
 (`bridge-mobile/src/people.rs`, tested in the crate and against a real server in `tests/live_server.rs`; the Friends tab
-on both phones). Direct and group messages with end-to-end encryption, message requests, the profile, privacy, notification
-rules and quiet hours are not there yet. The screens are compiled and tested only in CI.
+on both phones). 2026-12-30: direct and group messages read and written with end-to-end encryption, through the same
+MLS device and courier rules as the desktop (`bridge-mobile/src/sealed.rs`, `sealed_phone.rs`): turning it on after a second
+press, letting another device of the person in by its code, the safety code of a conversation of two and the warning when
+keys changed, restarting or rejoining a conversation the phone cannot follow, edits and deletions. The device's file lives
+in a folder backups leave out, its key in the Keystore or Keychain. Tested in the crate against a fake server with the
+server's rules, and between two phones against a real server (`two_phones_write_end_to_end_encrypted`: the server keeps no
+word, and a restarted phone reads its history). Reactions and replies are not carried in an encrypted conversation yet and
+are not offered there. Message requests, the profile, privacy, notification rules and quiet hours are not there yet. The
+screens are compiled and tested only in CI.
 ¹⁰ Bridge World and the ten games (D47-01-09): entering the world of a voice channel (in its voice room muted and deaf, the
 phones have no calls yet), walking by the four held buttons or to a game's portal by itself, playing, looking on and
 following players, the keypad of the Escape Room. What a client decides is shared with the desktop (`rust/bridge-play`), the

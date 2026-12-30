@@ -66,7 +66,7 @@ What it asks for is one order of changes, and Bridge has a server that can give 
 | Part | In an encrypted conversation |
 |---|---|
 | Web client | Reads and writes after the person opens the device with a passkey (point 4). The same module as the desktop (`rust/bridge-e2ee-wasm`) runs in a worker of its own, whose policy alone allows WebAssembly to compile (`server/app/e2eeWorkerCsp.ts`); the page's policy does not |
-| Phone clients | Cannot read or write; they say that it is encrypted and where it can be read |
+| Phone clients | Read and write, with the same module and the same courier rules as the desktop (`rust/bridge-mobile/src/sealed.rs`). The device's file is in a folder backups leave out; its key is in the phone's Keystore or Keychain, so a copy of the file elsewhere cannot be opened. Reactions and replies are not carried yet and are not offered |
 | Search | The server finds nothing |
 | Notifications | Say who, never what. The desktop shows the text only from its own copy |
 | Moderation, automod, AI | See nothing. Private conversations have no moderators, so their messages cannot be reported; a person can be blocked |
@@ -111,6 +111,7 @@ is at risk. Signatures would have to be forged while a conversation goes on, so 
 1. An independent review of `rust/bridge-e2ee`, the courier (`prototypes/gpui-client/app/src/sealed`)
    and the delivery routes (`server/routes/e2ee.ts`).
 2. The key stores of Windows, macOS and a real Linux desktop. So far a stand-in was used.
-3. Clients for phones, or an owner's decision to release without them. The web client exists
-   (2026-12-30) and is held to the same courier rules as the desktop by its tests; it still needs a
-   CI job that builds the module and runs the module's own tests in Node, which waits on the owner.
+3. The web client and the phone clients exist (2026-12-30) and are held to the same courier rules
+   as the desktop by their tests. The web module still needs a CI job that builds it and runs its
+   own tests in Node, which waits on the owner; the phones' screens are compiled only in CI, and
+   nobody has used them on a real phone yet.
