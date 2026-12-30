@@ -104,3 +104,54 @@ test('a refusal comes back as an error with its kind, and the wrong key opens no
   const wrong = new E2eeDevice(module, bora.store, 'bora', keyOf(9));
   await assert.rejects(wrong.open(), (e) => e instanceof E2eeError && e.kind === 'store');
 });
+
+// The web client's courier with the real module, over a delivery service with the server's rules.
+const { Courier } = await import('../../../client/js/core/e2ee/courier.ts');
+const { DeliveryService } = await import('../../../client/tests/helpers/e2ee-world.ts');
+
+async function person(server, user, n) {
+  const d = await device(user, n);
+  const seen = { lines: [], stood: [], troubles: [], failures: [], plains: [] };
+  const events = {
+    lines: (c, l, t) => seen.lines.push(...l), standing: (c, s) => seen.stood.push(s), trouble: (t) => seen.troubles.push(t),
+    failed: (c, nonce, why) => seen.failures.push([nonce, why]), plain: (c, t, nonce) => seen.plains.push([t, nonce]),
+  };
+  const courier = new Courier(d, server.as(user, d.device.device), d.device, events);
+  assert.equal(await courier.register(), true);
+  return { d, seen, courier };
+}
+
+test('the courier carries a real encrypted conversation, and lets in a further device after its code was compared', async () => {
+  const server = new DeliveryService();
+  const DMID = 'ada_bora';
+  server.room(DMID, ['ada', 'bora']);
+  const ada = await person(server, 'ada', 1);
+  const bora = await person(server, 'bora', 2);
+  for (const one of [ada, bora]) one.courier.know(DMID, true);
+  await ada.courier.begin(DMID);
+  await bora.courier.settle(DMID);
+  assert.equal(bora.seen.stood.at(-1), 'active');
+  await ada.courier.send(DMID, 'sealed hello', 'n1');
+  await bora.courier.settle(DMID);
+  const said = (p) => p.courier.page(DMID, null).then((l) => l.filter((x) => x.entry.state === 'said').map((x) => x.entry.text));
+  assert.deepEqual(await said(bora), ['sealed hello']);
+  assert.ok(!JSON.stringify(server.conversations.get(DMID).log).includes('sealed hello'), 'the server keeps no readable word');
+
+  // Bora's second device comes in only after Bora typed its code here.
+  const bora2 = await person(server, 'bora', 3);
+  bora2.courier.know(DMID, true);
+  await bora.courier.settle(DMID);
+  await bora2.courier.settle(DMID);
+  assert.equal(bora2.seen.stood.at(-1), 'outside');
+  const { code } = await bora2.d.ask({ op: 'deviceCode' });
+  await bora.courier.admit(code);
+  await bora2.courier.settle(DMID);
+  assert.equal(bora2.seen.stood.at(-1), 'active');
+  await ada.courier.settle(DMID);
+  await ada.courier.send(DMID, 'to both of them', 'n2');
+  await bora2.courier.settle(DMID);
+  assert.deepEqual(await said(bora2), ['to both of them']);
+
+  // Codes compared on both sides are the same.
+  assert.equal(await ada.courier.safetyCode(DMID, 'bora'), await bora.courier.safetyCode(DMID, 'ada'));
+});
