@@ -796,21 +796,33 @@ mod tests {
         (view, cx, peer)
     }
 
-    /// Where this build has no video codec, pictures cannot be shared, and the picker is not offered at all.
+    /// Where this build has no video codec, pictures cannot be shared, and the picker is not offered at all: in a
+    /// signed-in window, in a voice room, asking for it leaves no picker and no share overlay once it is drawn.
     fn share_is_not_offered(cx: &mut gpui::TestAppContext) {
         cx.update(crate::ui::bind_keys);
+        cx.executor().allow_parking();
         let (ui_link, _peer) = crate::backend::link();
         let commands = ui_link.commands.clone();
-        let (view, cx) =
-            cx.add_window_view(move |window, cx| ClientView::new(commands, window, cx));
+        let (view, cx) = cx.add_window_view(move |window, cx| {
+            let mut v = ClientView::new(commands, window, cx);
+            let me = serde_json::json!({"_id": "u1", "username": "ben", "displayName": "Ben"});
+            v.state.apply(crate::state::NetEvent::LoggedIn {
+                user: serde_json::from_value(me).unwrap(),
+            });
+            v.state.conn = Some(crate::state::ConnState::Online);
+            v
+        });
+        cx.simulate_resize(gpui::size(px(1500.), px(1100.)));
         view.update_in(cx, |v, window, cx| {
             v.state.capture_targets.choices = vec![screen_of_4k()];
             v.open_share(window, cx);
             cx.notify();
         });
         cx.run_until_parked();
-        view.read_with(cx, |v, _| {
+        view.update_in(cx, |v, window, cx| {
             assert!(!v.may_show());
+            // What every drawing does first.
+            v.tidy_overlay(window, cx);
             assert!(v.shell.picker.is_none() && v.shell.overlay != Some(Overlay::Share));
         });
     }
