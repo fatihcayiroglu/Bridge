@@ -725,6 +725,9 @@ impl Number {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::media::{CaptureChoice, CaptureTarget};
+    #[cfg(target_os = "linux")]
+    use gpui::Entity;
 
     #[test]
     fn numbers_are_read_as_they_are_written() {
@@ -735,6 +738,182 @@ mod tests {
             assert_eq!(Number::Kbps.read(wrong), None, "{wrong}");
             assert_eq!(Number::Part(0).read(wrong), None, "{wrong}");
         }
+    }
+
+    /// The share picker of a signed-in window, with `choice` among the sources and chosen if `chosen`.
+    #[cfg(target_os = "linux")]
+    fn picker_with(
+        cx: &mut gpui::TestAppContext,
+        choice: CaptureChoice,
+        chosen: bool,
+    ) -> (Entity<ClientView>, &mut gpui::VisualTestContext) {
+        cx.update(crate::ui::bind_keys);
+        cx.executor().allow_parking();
+        let (ui_link, peer) = crate::backend::link();
+        std::mem::forget(peer);
+        let commands = ui_link.commands.clone();
+        let (view, cx) = cx.add_window_view(move |window, cx| {
+            let mut v = ClientView::new(commands, window, cx);
+            let me = serde_json::json!({"_id": "u1", "username": "ben", "displayName": "Ben"});
+            v.state.apply(crate::state::NetEvent::LoggedIn {
+                user: serde_json::from_value(me).unwrap(),
+            });
+            v.state.conn = Some(crate::state::ConnState::Online);
+            v
+        });
+        cx.simulate_resize(gpui::size(px(1500.), px(1100.)));
+        view.update_in(cx, |v, window, cx| {
+            let target = choice.target.clone();
+            v.state.capture_targets.choices = vec![choice];
+            v.open_share(window, cx);
+            let picker = v.shell.picker.as_mut().unwrap();
+            if chosen {
+                picker.chosen = Some(target);
+            }
+            cx.notify();
+        });
+        cx.run_until_parked();
+        (view, cx)
+    }
+
+    fn screen_of_4k() -> CaptureChoice {
+        let mut screen =
+            CaptureChoice::new(CaptureTarget::AnyCamera, "Display 1", Some((3840, 2160)));
+        screen.fps = Some(60);
+        screen
+    }
+
+    #[cfg(target_os = "linux")]
+    #[gpui::test]
+    fn each_purpose_sets_its_size_and_the_nearest_possible_is_planned(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        // Nothing chosen yet: how screens will be shared is set before.
+        let (view, cx) = picker_with(cx, screen_of_4k(), false);
+        let wanted: [(&str, (u32, u32)); 10] = [
+            ("saving", (480, 15)),
+            ("performance", (720, 30)),
+            ("balanced", (1080, 15)),
+            ("text", (NATIVE, 15)),
+            ("film", (1080, 30)),
+            ("game", (1080, 60)),
+            ("fast", (1080, 120)),
+            ("four", (2160, 30)),
+            ("eight", (4320, 30)),
+            ("maximum", (NATIVE, 60)),
+        ];
+        let mut rates = vec![];
+        for (key, (high, fps)) in wanted {
+            view.update_in(cx, |v, window, cx| {
+                let pressed = v.press_named(&format!("share-for-{key}"), window, cx);
+                assert!(pressed, "{key} is not on screen");
+            });
+            cx.run_until_parked();
+            view.read_with(cx, |v, _| {
+                let liked = v.state.share_how.size(VideoKind::Screen);
+                assert_eq!(
+                    (liked.high, liked.fps),
+                    (high, fps),
+                    "{key} asks for its own size"
+                );
+                // For a source of 3840×2160 at 60 a second, what it has not cannot be sent.
+                let speed = Speeds::known(v.state.capture_status.codec);
+                let plan = Plan::new(liked, screen_of_4k().has(), speed, None);
+                let (w, h) = plan.sends().expect("something is sent");
+                assert!(
+                    w <= 3840 && h <= 2160,
+                    "{key} sends no more than the source: {w}×{h}"
+                );
+                assert!(plan.now.fps <= 60, "{key}: {} a second", plan.now.fps);
+                let (kbps, _) = plan.line();
+                assert!(kbps > 0, "{key} plans a rate");
+                rates.push((key, kbps));
+            });
+        }
+        // Saving uses the least of the line, the most of the source the most.
+        let rate = |key: &str| rates.iter().find(|(k, _)| *k == key).unwrap().1;
+        assert!(
+            rate("saving") < rate("balanced") && rate("balanced") <= rate("maximum"),
+            "{rates:?}"
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[gpui::test]
+    fn the_summary_names_source_plan_codec_and_sound_and_calls_a_plan_a_plan(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        let mut camera = CaptureChoice::new(CaptureTarget::AnyCamera, "Camera", Some((1280, 720)));
+        camera.fps = Some(30);
+        let (view, cx) = picker_with(cx, camera, true);
+        view.read_with(cx, |v, _| {
+            let picker = v.shell.picker.as_ref().unwrap();
+            let lines = v
+                .share_summary(picker)
+                .expect("a summary beside the button");
+            assert_eq!(lines.len(), 3, "{lines:?}");
+            assert!(lines[0].starts_with("Camera"), "{lines:?}");
+            let from = i18n::tf(Msg::SumFrom, &[("size", "1280×720")]);
+            assert!(lines[0].contains(&from), "{lines:?}");
+            let choice = &v.state.capture_targets.choices[0];
+            let plan = v.plan(VideoKind::Camera, Some(choice), picker);
+            let (w, h) = plan.sends().unwrap();
+            let fps = plan.now.fps.to_string();
+            let size = format!("{w}×{h}");
+            let rate = mbit(plan.line().0);
+            let of = [("size", &*size), ("fps", &*fps), ("rate", &*rate)];
+            // Nothing is sent yet, so it is what is planned, never what was measured.
+            assert!(
+                lines[1].starts_with(&i18n::tf(Msg::SumPlanned, &of)),
+                "{lines:?}"
+            );
+            assert!(
+                !lines[1].starts_with(&i18n::tf(Msg::SumReal, &of)),
+                "{lines:?}"
+            );
+            let codec = i18n::t(match plan.codec() {
+                Codec::Vp8 => Msg::SumCodec,
+                Codec::H264 => Msg::SumChip,
+            });
+            assert!(lines[1].ends_with(codec), "{lines:?}");
+            assert!(lines[2].starts_with(i18n::t(Msg::SumNoSound)), "{lines:?}");
+        });
+        // Once it is sent and measured, what was measured takes the place of the plan.
+        view.update(cx, |v, cx| {
+            let share = crate::media::Share {
+                target: CaptureTarget::AnyCamera,
+                name: "Camera".into(),
+                how: v.state.share_how,
+                part: None,
+                most_kbps: None,
+            };
+            let real = crate::media::Real {
+                size: (960, 540),
+                fps: 24,
+                kbps: 1_234,
+                codec: Codec::Vp8,
+                round_trip: None,
+            };
+            v.state.capture_status.camera = true;
+            let running = crate::media::Running {
+                share,
+                paused: false,
+                real: Some(real),
+            };
+            v.state.capture_status.running = vec![running];
+            cx.notify();
+        });
+        cx.run_until_parked();
+        view.read_with(cx, |v, _| {
+            let lines = v.share_summary(v.shell.picker.as_ref().unwrap()).unwrap();
+            let rate = mbit(1_234);
+            let of = [("size", "960×540"), ("fps", "24"), ("rate", &*rate)];
+            assert!(
+                lines[1].starts_with(&i18n::tf(Msg::SumReal, &of)),
+                "{lines:?}"
+            );
+            assert!(lines[1].ends_with(i18n::t(Msg::SumCodec)), "{lines:?}");
+        });
     }
 
     #[test]
