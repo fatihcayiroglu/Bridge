@@ -150,9 +150,9 @@ describe('GET /api/discover?sort=relevance', () => {
     // The bigger community has nothing in common with the viewer.
     await addMembers(jazz._id, 1);
     await addMembers(rock._id, 6);
-    const plain = await list('sort=relevance') as Array<{ _id: string; relevance: { interests: string[] } }>;
+    const plain = await list('sort=relevance') as unknown as Array<{ _id: string; relevance: { interests: string[] } }>;
     expect(plain.map((s) => s._id)).toEqual([rock._id, jazz._id]);
-    const mine = await list('sort=relevance&interests=Jazz,%20piano,jazz') as Array<{ _id: string; relevance: { interests: string[]; signals: Array<{ name: string }> } }>;
+    const mine = await list('sort=relevance&interests=Jazz,%20piano,jazz') as unknown as Array<{ _id: string; relevance: { interests: string[]; signals: Array<{ name: string }> } }>;
     expect(mine.map((s) => s._id)).toEqual([jazz._id, rock._id]);
     expect(mine[0]!.relevance.interests).toEqual(['jazz']);
     expect(mine[0]!.relevance.signals.map((x) => x.name)).toContain('sharedInterests');
