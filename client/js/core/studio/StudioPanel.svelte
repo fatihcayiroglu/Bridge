@@ -20,7 +20,7 @@
   } from './scenes.ts';
   import { startCompositor, type Compositor } from './compositor.ts';
   import { createMixer, type Mixer, type StripState } from './mixer.ts';
-  import { fileName, recordingAvailable, saveTake, startRecording, trimTake, trimmingAvailable, type Session, type Take } from './recorder.ts';
+  import { CLIP_LENGTHS_S, fileName, recordingAvailable, saveTake, startRecording, startReplayBuffer, trimTake, trimmingAvailable, type ReplayBuffer, type Session, type Take } from './recorder.ts';
 
   const WIDTH = 1280;
   const HEIGHT = 720;
@@ -58,6 +58,11 @@
   let voiceStream: MediaStream | null = null;
   let recordingTracks: MediaStream | null = null;
   let takes = $state<Take[]>([]);
+  // D10-18-15: a clip buffer runs only after the person turns it on, and shows a badge while it does.
+  let clipBuffer = $state.raw<ReplayBuffer | null>(null);
+  let clipTracks: MediaStream | null = null;
+  let clipLength = $state<number>(30);
+  let clipBusy = $state(false);
   let trimming = $state<string | null>(null);
   let trimStart = $state(0);
   let trimEnd = $state(0);
@@ -93,6 +98,7 @@
   export function closeStudio(): void {
     open = false;
     // With nothing live or recording, nothing keeps running: every capture is let go and the camera light goes off.
+    if (!live) stopClipBuffer();
     if (!live && !session) releaseEverything();
   }
 
@@ -107,6 +113,7 @@
   function stopTracks(stream: MediaStream | null): void { stream?.getTracks().forEach((track) => track.stop()); }
 
   function releaseEverything(): void {
+    stopClipBuffer();
     compositor?.stop(); compositor = null;
     if (meterTimer) { clearInterval(meterTimer); meterTimer = null; }
     stopTracks(screenStream); screenStream = null; screenVideo.srcObject = null;
@@ -303,7 +310,43 @@
     if (!open && !live) releaseEverything();
   }
 
-  const WORDS = $derived({ recording: t('st_file_recording'), voice: t('st_file_voice') });
+  // ── Clips ────────────────────────────────────────────────────────────────
+  function startClipBuffer(): void {
+    if (clipBuffer) return;
+    const stream = programStream();
+    if (!stream) { say(t('st_rec_failed')); return; }
+    const started = startReplayBuffer(stream, clipLength);
+    if (!started) { stopTracks(stream); say(t('st_rec_failed')); return; }
+    clipBuffer = started;
+    clipTracks = stream;
+    say(t('st_clip_on', undefined, { n: clipLength }));
+  }
+
+  function stopClipBuffer(): void {
+    if (!clipBuffer) return;
+    clipBuffer.stop();
+    clipBuffer = null;
+    stopTracks(clipTracks); clipTracks = null;
+  }
+
+  async function takeClip(): Promise<void> {
+    if (!clipBuffer || clipBusy) return;
+    clipBusy = true;
+    const clip = await clipBuffer.clip();
+    clipBusy = false;
+    if (!clip) { say(t('st_clip_failed')); return; }
+    takes = [clip, ...takes];
+    say(t('st_clip_done', undefined, { n: Math.round(clip.durationMs / 1000) }));
+  }
+
+  /** Puts a clip in the message box of the open channel; the person sends it from there, or not. */
+  function sendClip(take: Take): void {
+    const file = new File([take.blob], fileName(take, WORDS), { type: take.mimeType });
+    const attached = BridgeRegistry.call<boolean>('attachFile', file);
+    say(attached ? t('st_clip_attached') : t('st_clip_not_attached'));
+  }
+
+  const WORDS = $derived({ recording: t('st_file_recording'), voice: t('st_file_voice'), clip: t('st_file_clip') });
 
   function save(take: Take): void { saveTake(take, fileName(take, WORDS)); }
   function forget(take: Take): void { takes = takes.filter((x) => x.id !== take.id); if (trimming === take.id) trimming = null; }
@@ -343,13 +386,14 @@
   });
 </script>
 
-{#if open || live || session}
+{#if open || live || session || clipBuffer}
 <div class="studio-overlay" class:studio-hidden={!open} hidden={!open} data-testid="studio">
   <div class="studio" role="dialog" aria-modal="true" aria-labelledby="studio-title" use:focusTrap onkeydown={onKey} tabindex="-1">
     <header class="studio-head">
       <h2 id="studio-title">{t('st_title')}</h2>
       {#if live}<span class="studio-badge live" data-testid="studio-live">{t('st_badge_live')}</span>{/if}
       {#if session}<span class="studio-badge rec" data-testid="studio-rec">{t('st_badge_rec')}</span>{/if}
+      {#if clipBuffer}<span class="studio-badge rec" data-testid="studio-clip-badge" title={t('st_clip_badge_hint', undefined, { n: clipLength })}>{t('st_badge_clip')}</span>{/if}
       <button type="button" class="btn btn-sm studio-close" onclick={closeStudio} aria-label={t('st_close')} data-testid="studio-close">✕</button>
     </header>
 
@@ -374,6 +418,22 @@
             {/if}
           {/if}
         </div>
+        {#if canRecord}
+          <div class="studio-send" data-testid="studio-clips">
+            {#if clipBuffer}
+              <button type="button" class="btn btn-primary" onclick={() => void takeClip()} disabled={clipBusy} data-testid="studio-clip">{t('st_clip_take')}</button>
+              <button type="button" class="btn" onclick={() => { stopClipBuffer(); say(t('st_clip_off')); }} data-testid="studio-clip-off">{t('st_clip_stop')}</button>
+            {:else}
+              <button type="button" class="btn" onclick={startClipBuffer} data-testid="studio-clip-on">{t('st_clip_start')}</button>
+              <label>{t('st_clip_length')}
+                <select bind:value={clipLength} data-testid="studio-clip-length">
+                  {#each CLIP_LENGTHS_S as n (n)}<option value={n}>{t('st_clip_seconds', undefined, { n })}</option>{/each}
+                </select>
+              </label>
+            {/if}
+          </div>
+          <p class="studio-hint">{t('st_clip_hint')}</p>
+        {/if}
         <p class="studio-consent">{t('st_consent')}</p>
         <p class="studio-note" role="status" aria-live="polite" data-testid="studio-note">{note}</p>
       </section>
@@ -477,8 +537,9 @@
           <ul class="studio-takes">
             {#each takes as take (take.id)}
               <li data-testid="studio-take">
-                <span>{take.part === 'voice' ? t('st_take_voice') : t('st_take_program')} · {duration(take.durationMs)}</span>
+                <span>{take.part === 'voice' ? t('st_take_voice') : take.part === 'clip' ? t('st_take_clip') : t('st_take_program')} · {duration(take.durationMs)}</span>
                 <button type="button" class="btn btn-sm" onclick={() => save(take)}>{t('st_save')}</button>
+                {#if take.part === 'clip'}<button type="button" class="btn btn-sm" onclick={() => sendClip(take)} data-testid="studio-clip-send">{t('st_clip_send')}</button>{/if}
                 {#if canTrim}<button type="button" class="btn btn-sm btn-quiet" onclick={() => startTrim(take)} disabled={trimBusy}>{t('st_trim')}</button>{/if}
                 <button type="button" class="btn btn-sm btn-quiet" onclick={() => forget(take)}>{t('st_forget')}</button>
                 {#if trimming === take.id}

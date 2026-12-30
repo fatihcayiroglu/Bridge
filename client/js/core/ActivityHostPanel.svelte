@@ -37,7 +37,8 @@ KASITLI SINIRLAR (ürün kararı — Round 8):
   import { onDestroy } from 'svelte';
   import { BridgeRegistry } from './bridge-registry.js';
   import { createLogger } from './logger.js';
-  import { createActivityBridge, type ActivityBridge, type ActivityId } from './activity-bridge.ts';
+  import { createActivityBridge, type ActivityBridge, type ActivityId, type BoardList } from './activity-bridge.ts';
+  import { apiFetch } from './api-fetch.ts';
   import { t } from './i18n/reactive.svelte.ts';
 
   const log = createLogger('ActivityHost');
@@ -429,6 +430,9 @@ KASITLI SINIRLAR (ürün kararı — Round 8):
     bindOne(sock, 'draw:participant-joined',  forwardToBridge('draw:participant-joined'));
     bindOne(sock, 'draw:participant-left',    forwardToBridge('draw:participant-left'));
     bindOne(sock, 'draw:error',        forwardToBridge('draw:error'));
+    bindOne(sock, 'draw:board-saved',  forwardToBridge('draw:board-saved'));
+    bindOne(sock, 'draw:board-opened', forwardToBridge('draw:board-opened'));
+    bindOne(sock, 'draw:board-error',  forwardToBridge('draw:board-error'));
 
     // ── Chess katılımcı adları: ses odası peer listesi ────────────────────────
     bindOne(sock, 'voice:room-update', (...args: unknown[]) => {
@@ -603,6 +607,65 @@ KASITLI SINIRLAR (ürün kararı — Round 8):
     document.removeEventListener('bridge:socket-disconnected', onSocketDisconnected);
   });
 
+  /** D10-11-07: the channel's saved whiteboards, read with the user's own session (the page cannot). */
+  async function listBoards(channelId: string): Promise<BoardList> {
+    const res = await apiFetch<BoardList>(`/api/channels/${encodeURIComponent(channelId)}/whiteboards`);
+    if (!res.ok) throw new Error(`whiteboards ${res.status}`);
+    return res.typed();
+  }
+
+  /** D10-11-07: a board as an SVG file, fetched with the user's session and saved through a link of this page. */
+  async function downloadBoard(channelId: string, boardId: string): Promise<void> {
+    const res = await apiFetch(`/api/channels/${encodeURIComponent(channelId)}/whiteboards/${encodeURIComponent(boardId)}/svg`);
+    if (!res.ok) { lastError = t('draw_board_download_failed', 'Tahta indirilemedi.'); return; }
+    lastError = '';
+    const url = URL.createObjectURL(await res.blob());
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `whiteboard-${boardId}.svg`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
+  /** The drawing page's words in the user's language; the page keeps its Turkish words for any left out. */
+  function drawLabels(): Record<string, string> {
+    return {
+      title: t('draw_title', '🎨 Birlikte Çiz'),
+      connecting: t('draw_connecting', 'Bağlanıyor…'),
+      participants: t('draw_participants', 'Katılımcılar'),
+      count: t('draw_count', '{count} kişi'),
+      pen: t('draw_tool_pen', '✏️ Kalem'),
+      line: t('draw_tool_line', '📏 Çizgi'),
+      rect: t('draw_tool_rect', '⬜ Dikdörtgen'),
+      circle: t('draw_tool_circle', '⭕ Daire'),
+      eraser: t('draw_tool_eraser', '🧹 Sil'),
+      color: t('draw_color', 'Renk'),
+      size: t('draw_size', 'Boyut'),
+      undo: t('draw_undo', '↩️ Geri'),
+      undoHint: t('draw_undo_hint', 'Geri al (Ctrl+Z)'),
+      clear: t('draw_clear', '🗑️ Temizle'),
+      boards: t('draw_boards', 'Kayıtlı tahtalar'),
+      boardTitle: t('draw_board_title', 'Tahta adı'),
+      save: t('draw_board_save', '💾 Kaydet'),
+      saveNew: t('draw_board_save_new', 'Yeni tahta olarak kaydet'),
+      open: t('draw_board_open', 'Aç'),
+      download: t('draw_board_download', 'SVG indir'),
+      none: t('draw_boards_none', 'Henüz kayıtlı tahta yok.'),
+      listFailed: t('draw_boards_failed', 'Tahtalar yüklenemedi.'),
+      saved: t('draw_board_saved', '{name}, “{title}” tahtasını kaydetti.'),
+      opened: t('draw_board_opened', '“{title}” açıldı.'),
+      strokes: t('draw_board_strokes', '{count} çizgi'),
+      openHostOnly: t('draw_board_host_only', 'Bir tahtayı yalnız oturumu başlatan açabilir.'),
+      errTITLE: t('draw_board_err_title', 'Tahtaya 1–80 karakterlik bir ad ver.'),
+      errFORBIDDEN: t('draw_board_err_forbidden', 'Bu tahtayı değiştirme iznin yok; yeni tahta olarak kaydedebilirsin.'),
+      errINVALID: t('draw_board_err_invalid', 'Tahta kaydedilemedi.'),
+      errNOT_FOUND: t('draw_board_err_not_found', 'Bu tahta artık yok.'),
+      errCHANGED: t('draw_board_err_changed', 'Tahta bu arada değişti; listeyi yenileyip tekrar dene.'),
+      errFULL: t('draw_board_err_full', 'Bu kanal en fazla 50 tahta tutar; önce birini sil.'),
+      errHOST_ONLY: t('draw_board_host_only', 'Bir tahtayı yalnız oturumu başlatan açabilir.'),
+    };
+  }
+
   // Köprüyü iframe render olduğunda kur; kapatırken çöz.
   $effect(() => {
     if (phase === 'active' && frameEl && kind !== 'none' && sessionId && !bridge) {
@@ -624,6 +687,11 @@ KASITLI SINIRLAR (ürün kararı — Round 8):
         },
         getFrameWindow: () => frameEl?.contentWindow ?? null,
         resolveUserName: (uid: string) => voiceNames.get(uid) ?? null,
+        ...(kind === 'draw-together' ? {
+          listBoards: () => listBoards(activeChannelId),
+          downloadBoard: (boardId: string) => { void downloadBoard(activeChannelId, boardId); },
+          labels: drawLabels(),
+        } : {}),
       });
       log.info('Activity köprüsü kuruldu');
     }
@@ -649,6 +717,7 @@ KASITLI SINIRLAR (ürün kararı — Round 8):
       </span>
       <button type="button" class="activity-host-leave" onclick={leave}>{t('activity_leave', 'Ayrıl')}</button>
     </header>
+    {#if lastError}<p class="activity-host-error" role="alert">{lastError}</p>{/if}
     <iframe
       bind:this={frameEl}
       title={titleFor(kind)}

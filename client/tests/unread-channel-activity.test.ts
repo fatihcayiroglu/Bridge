@@ -218,4 +218,38 @@ describe('unread channel activity', { timeout: 20_000 }, () => {
     expect(c1.hasAttribute('data-unread')).toBe(false);
     expect(snapshots()).toBe(before + 1);
   });
+
+  it('a malformed snapshot marks only what is well formed, finds a missing server, and a failed one keeps what was shown', async () => {
+    const c1 = channelItem('c1'); const c2 = channelItem('c2'); const s1 = serverIcon('s1');
+    const { mod, apiFetch, socket } = await boot({
+      channels: [{ channelId: 'c1' }, { channelId: 5 }, null, { channelId: '' }],
+      muted: { channels: ['c2', 3, ''], servers: 'all' },
+    });
+    try {
+      expect(c1.getAttribute('data-unread')).toBe('true');
+      expect(s1.getAttribute('data-has-unread')).toBe('true');
+      // Muted by the snapshot: live activity there leaves no mark.
+      socket.receive('channel:activity', { channelId: 'c2', messageId: 'm2', userId: 'u-other' });
+      expect(c2.hasAttribute('data-unread')).toBe(false);
+      // Activity without a channel, or a message without an id in the open channel, changes nothing.
+      socket.receive('channel:activity', { serverId: 's1' });
+      socket.receive('channel:activity', null);
+      socket.receive('channel:activity', { channelId: 'c-open', userId: 'u-other' });
+      expect(readCalls(apiFetch)).toEqual([]);
+      // A snapshot that cannot be had, or is refused, keeps what is shown.
+      apiFetch.mockImplementationOnce(async () => { throw new TypeError('offline'); });
+      document.dispatchEvent(new Event('visibilitychange'));
+      await flush();
+      apiFetch.mockImplementationOnce(async () => ({ ok: false, status: 503, json: async () => ({}) }) as unknown as Response);
+      document.dispatchEvent(new Event('visibilitychange'));
+      await flush();
+      expect(c1.getAttribute('data-unread')).toBe('true');
+      // In a hidden tab the change of visibility asks nothing.
+      const asked = apiFetch.mock.calls.length;
+      visibility = 'hidden';
+      document.dispatchEvent(new Event('visibilitychange'));
+      await flush();
+      expect(apiFetch.mock.calls.length).toBe(asked);
+    } finally { mod.unmountUnread(); }
+  });
 });

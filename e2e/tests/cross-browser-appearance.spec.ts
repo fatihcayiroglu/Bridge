@@ -100,9 +100,9 @@ test('a theme, an arrangement and a density change the window and are still chos
     await theme(page, id).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', id);
     await expect(theme(page, id)).toHaveAttribute('aria-pressed', 'true');
-    // One choice in each group: theme, arrangement, density, text size and colours for colour blindness.
-    await expect(pressed(page)).toHaveCount(5);
-    for (const group of ['.theme-options', '.layout-options', '.density-options', '.text-size-options', '.colour-vision-options']) {
+    // One choice in each group: theme, arrangement, density, text size, colours for colour blindness and easier reading.
+    await expect(pressed(page)).toHaveCount(6);
+    for (const group of ['.theme-options', '.layout-options', '.density-options', '.text-size-options', '.colour-vision-options', '.reading-options']) {
       await expect(page.locator(`${group} .look-btn[aria-pressed="true"]`)).toHaveCount(1);
     }
     await expect(theme(page, id).locator('.look-mark')).toBeVisible();

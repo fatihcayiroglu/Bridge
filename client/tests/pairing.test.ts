@@ -43,6 +43,38 @@ describe('the new device', () => {
   const paths = () => net.mock.calls.map(([url]) => String(url).split('/').pop());
   const waits = (seconds = 100) => answer(202, { waiting: true, seconds });
 
+  it('a busy or unwell server, a refusal, a code that is over and a lost line are each said, and end or wait as they should', async () => {
+    net.mockResolvedValueOnce(answer(429));
+    await startPairing(vi.fn());
+    expect(byId('pair-state').textContent).toBe(t('auth_too_many_attempts'));
+    expect(byId('pair-again').hidden).toBe(false);
+    net.mockResolvedValueOnce(answer(503));
+    await startPairing(vi.fn());
+    expect(byId('pair-state').textContent).toBe(t('auth_service_unavailable'));
+    net.mockRejectedValueOnce(new TypeError('offline'));
+    await startPairing(vi.fn());
+    expect(byId('pair-state').textContent).toBe(t('auth_server_unreachable'));
+    // Refused on the other device: over, and the code is gone.
+    net.mockResolvedValueOnce(answer(200, asked)).mockResolvedValueOnce(answer(403));
+    await startPairing(vi.fn());
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(byId('pair-state').textContent).toBe(t('pair_refused'));
+    expect(byId('pair-code').textContent).toBe('');
+    net.mockResolvedValueOnce(answer(200, asked)).mockResolvedValueOnce(answer(410));
+    await startPairing(vi.fn());
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(byId('pair-state').textContent).toBe(t('pair_over'));
+    // A lost line is said and asked again while the code holds; then it goes on waiting.
+    net.mockResolvedValueOnce(answer(200, asked)).mockRejectedValueOnce(new TypeError('offline')).mockResolvedValueOnce(answer(500)).mockResolvedValue(waits());
+    await startPairing(vi.fn());
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(byId('pair-state').textContent).toBe(t('pair_lost'));
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(byId('pair-state').textContent).toBe(t('pair_lost'));
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(byId('pair-state').textContent).toBe(t('pair_waiting'));
+  });
+
   it('counts down by what the server says, never upwards', async () => {
     net.mockResolvedValueOnce(answer(200, asked)).mockResolvedValueOnce(waits(60)).mockResolvedValue(waits(9999));
     await startPairing(vi.fn());

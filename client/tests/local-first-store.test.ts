@@ -6,6 +6,7 @@ import {
   MemoryRecordBackend,
   localRecordId,
   localRecordScope,
+  sameEncryptedRecord,
 } from '../js/core/local-first/store.ts';
 
 describe('P7 encrypted local-first store', () => {
@@ -219,4 +220,41 @@ describe('P7 encrypted store integrity boundaries', () => {
     await expect(store.list('history')).rejects.toThrow('namespace authentication failed');
   });
 
+
+  it('wants exactly one key source, bound to the account', () => {
+    const backend = new MemoryRecordBackend();
+    expect(() => new EncryptedLocalStore('alice', backend, null)).toThrow(/Exactly one/);
+    const cipher = { userId: 'bob', durable: false } as never;
+    expect(() => new EncryptedLocalStore('alice', backend, null, cipher)).toThrow(/Exactly one/);
+    expect(() => new EncryptedLocalStore('alice', backend, new MemoryKeyProvider(), { userId: 'alice' } as never)).toThrow(/Exactly one/);
+  });
+
+  it('two records are the same only when every part of them and of their envelope is', async () => {
+    const backend = new MemoryRecordBackend();
+    const store = new EncryptedLocalStore('alice', backend, new MemoryKeyProvider());
+    await store.putJson('history', 'r1', { a: 1 });
+    const one = await backend.get(localRecordId('alice', 'history', 'r1'));
+    expect(sameEncryptedRecord(null, null)).toBe(true);
+    expect(sameEncryptedRecord(one, null)).toBe(false);
+    expect(sameEncryptedRecord(one, structuredClone(one))).toBe(true);
+    expect(sameEncryptedRecord(one, { ...one!, envelope: undefined } as never)).toBe(false);
+    expect(sameEncryptedRecord(one, { ...one!, envelope: { ...one!.envelope, iv: 'other' } })).toBe(false);
+    expect(sameEncryptedRecord(one, { ...one!, updatedAt: one!.updatedAt + 1 })).toBe(false);
+  });
+
+  it('a change of a record is refused where the store cannot swap atomically, and nothing changes', async () => {
+    const backend = new MemoryRecordBackend();
+    const store = new EncryptedLocalStore('alice', backend, new MemoryKeyProvider());
+    await store.putJson('history', 'r1', { a: 1 });
+    const plain = new EncryptedLocalStore('alice', { kind: 'plain', durable: false, get: backend.get.bind(backend), put: backend.put.bind(backend),
+      delete: backend.delete.bind(backend), listByPrefix: backend.listByPrefix.bind(backend), clearPrefix: backend.clearPrefix.bind(backend) } as never, new MemoryKeyProvider());
+    await expect(plain.updateJson('history', 'r1', () => ({ a: 2 }))).rejects.toThrow(/Atomic/);
+    // An update that answers undefined keeps what is there.
+    await expect(store.updateJson('history', 'r1', () => undefined)).resolves.toEqual({ a: 1 });
+    // A write guarded by a check that no longer holds writes nothing.
+    await backend.put({ ...(await backend.get(localRecordId('alice', 'history', 'r1')))!, id: 'x' }, () => false);
+    expect(await backend.get('x')).toBeNull();
+    await backend.delete(localRecordId('alice', 'history', 'r1'), () => false);
+    await expect(store.getJson('history', 'r1')).resolves.toEqual({ a: 1 });
+  });
 });

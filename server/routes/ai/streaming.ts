@@ -91,7 +91,8 @@ const router = express.Router();
 
 import { authMiddleware } from '../../middleware/auth';
 import { limits } from '../../middleware/rateLimit';
-import { callAI, AI_ENABLED, GROQ_KEY, GEMINI_KEY, OPENROUTER_KEY, OLLAMA_URL, OLLAMA_MODEL, AI_BASE_URL, AI_MODEL, AI_API_KEY, aiFailureForClient } from '../../lib/aiProvider';
+import { callAI, AI_ENABLED, GROQ_KEY, GEMINI_KEY, OPENROUTER_KEY, OLLAMA_URL, OLLAMA_MODEL, AI_BASE_URL, AI_MODEL, AI_API_KEY, aiFailureForClient, PROVIDER, safeProvider } from '../../lib/aiProvider';
+import { consentCovers, consentNeeded, sentText, type AiSend } from '../../lib/aiConsent';
 import { fetchT } from '../../lib/fetch';
 import { readChannelForAi, channelDataBlock, CHANNEL_DATA_RULE, sanitizeHistory } from '../../lib/aiContext';
 import { safeCastAuthed as castAuthed } from '../../lib/authSafe';
@@ -258,6 +259,16 @@ router.get('/ask/stream', authMiddleware, limits['ai.stream'](), async (req, res
   const ctx = await getAuthorizedChannelContext(castAuthed(req).user.id, channelId);
   if (!ctx.ok) return res.status(ctx.status).json({ error: ctx.error, ...(ctx.code ? { code: ctx.code } : {}) });
 
+  // P5 AI-05: channel text is data in the user turn, not system authority.
+  const channelContext = ctx.context;
+  // D10-13-05/07: the question and the channel's messages go out only once the person said yes to them, as shown.
+  const outgoing: AiSend = {
+    purpose: 'question', provider: safeProvider(PROVIDER),
+    instruction: channelContext ? `Bridge sohbet asistanısın. ${CHANNEL_DATA_RULE}` : 'Bridge sohbet asistanısın.',
+    parts: [...(channelContext ? [{ label: 'messages' as const, text: channelContext }] : []), { label: 'question', text: q }],
+  };
+  if (!consentCovers(req.query.consent, outgoing)) return res.status(428).json(consentNeeded(outgoing));
+
   sseHeaders(res);
   
   // RELIABILITY: Cleanup on client disconnect or error
@@ -278,11 +289,9 @@ router.get('/ask/stream', authMiddleware, limits['ai.stream'](), async (req, res
     try { res.write(`data: ${JSON.stringify(data)}\n\n`); } catch { /* client gone */ }
   };
 
-  // P5 AI-05: channel text is data in the user turn, not system authority.
-  const channelContext = ctx.context;
   const messages: StreamMessage[] = [
-    { role: 'system', content: channelContext ? `Bridge sohbet asistanısın. ${CHANNEL_DATA_RULE}` : 'Bridge sohbet asistanısın.' },
-    { role: 'user', content: channelContext ? `${channelContext}\n\n${q}` : q },
+    { role: 'system', content: outgoing.instruction },
+    { role: 'user', content: sentText(outgoing) },
   ];
 
   try {
@@ -309,16 +318,23 @@ router.get('/stream', authMiddleware, limits['ai.stream'](), async (req, res) =>
   const ctx = await getAuthorizedChannelContext(castAuthed(req).user.id, channelId);
   if (!ctx.ok) return res.status(ctx.status).json({ error: ctx.error, ...(ctx.code ? { code: ctx.code } : {}) });
 
+  const context  = ctx.context;
+  const system   = 'Bridge chat uygulamasının yardımcı asistanısın. Türkçe yanıt ver. Kısa ve öz ol.'
+    + (context ? ` ${CHANNEL_DATA_RULE}` : '');
+  // D10-13-05/07: shown first, sent only on the person's yes to this very text.
+  const outgoing: AiSend = {
+    purpose: 'question', provider: safeProvider(PROVIDER), instruction: system,
+    parts: context ? [{ label: 'messages', text: `Son mesajlar:\n${context}` }, { label: 'question', text: `Soru: ${q}` }] : [{ label: 'question', text: q }],
+  };
+  if (!consentCovers(req.query.consent, outgoing)) return res.status(428).json(consentNeeded(outgoing));
+
   sseHeaders(res);
 
   const sendEvent = (event: string, data: unknown) => {
     res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   };
 
-  const context  = ctx.context;
-  const system   = 'Bridge chat uygulamasının yardımcı asistanısın. Türkçe yanıt ver. Kısa ve öz ol.'
-    + (context ? ` ${CHANNEL_DATA_RULE}` : '');
-  const userMsg  = context ? `Son mesajlar:\n${context}\n\nSoru: ${q}` : q;
+  const userMsg  = sentText(outgoing);
   const messages = [
     { role: 'system', content: system },
     { role: 'user',   content: userMsg },
@@ -348,6 +364,16 @@ router.get('/stream', authMiddleware, limits['ai.stream'](), async (req, res) =>
   }
 });
 
+function clydeSystemPrompt(channelContext: string | null | undefined): string {
+  return [
+    'Sen Bridge chat uygulamasının AI asistanı Clyde\'sın.',
+    'Kişiliğin: Samimi, yardımsever, zeki ve esprili.',
+    'Yanıtlarında markdown kullanabilirsin: **kalın**, `kod`, ```kod blokları```.',
+    'Kısa ve öz ol. Kullanıcının dilinde yanıt ver.',
+    channelContext ? CHANNEL_DATA_RULE : '',
+  ].join('\n');
+}
+
 // ── GET /api/ai/clyde/stream?q=...&channelId=...&history=[...] ──
 
 router.get('/clyde/stream', authMiddleware, limits['ai.stream'](), async (req, res) => {
@@ -366,6 +392,18 @@ router.get('/clyde/stream', authMiddleware, limits['ai.stream'](), async (req, r
       history = sanitizeHistory(JSON.parse(String(req.query.history as string)));
     }
   } catch { /* invalid history — ignore */ }
+
+  // D10-13-05/07: the channel's messages, the earlier turns and the question leave only on the person's yes to them.
+  const clydeContext = ctx.context;
+  const outgoing: AiSend = {
+    purpose: 'assistant', provider: safeProvider(PROVIDER), instruction: clydeSystemPrompt(clydeContext),
+    parts: [
+      ...(clydeContext ? [{ label: 'messages' as const, text: `Mevcut kanal bağlamı:\n${clydeContext}` }] : []),
+      ...(history.length ? [{ label: 'history' as const, text: history.map((m) => `${m.role}: ${m.content}`).join('\n') }] : []),
+      { label: 'question', text: q },
+    ],
+  };
+  if (!consentCovers(req.query.consent, outgoing)) return res.status(428).json(consentNeeded(outgoing));
 
   sseHeaders(res);
   
@@ -387,14 +425,8 @@ router.get('/clyde/stream', authMiddleware, limits['ai.stream'](), async (req, r
     try { res.write(`data: ${JSON.stringify(data)}\n\n`); } catch { /* client gone */ }
   };
 
-  const channelContext = ctx.context;
-  const systemPrompt   = [
-    'Sen Bridge chat uygulamasının AI asistanı Clyde\'sın.',
-    'Kişiliğin: Samimi, yardımsever, zeki ve esprili.',
-    'Yanıtlarında markdown kullanabilirsin: **kalın**, `kod`, ```kod blokları```.',
-    'Kısa ve öz ol. Kullanıcının dilinde yanıt ver.',
-    channelContext ? CHANNEL_DATA_RULE : '',
-  ].join('\n');
+  const channelContext = clydeContext;
+  const systemPrompt   = outgoing.instruction;
 
   // P5 AI-05: the channel block is a user turn, not part of the system prompt.
   const contextTurn: StreamMessage[] = channelContext

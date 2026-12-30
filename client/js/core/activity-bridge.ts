@@ -63,6 +63,17 @@ export interface ActivityBridgeOptions {
   getFrameWindow(): Window | null;
   /** Chess katılımcı adları: ses odası peer listesinden (voice:room-update). */
   resolveUserName?(userId: string): string | null;
+  /** Draw: the channel's saved whiteboards (D10-11-07), read by the host with the user's own session. */
+  listBoards?(): Promise<BoardList>;
+  /** Draw: the host saves a board's SVG for the user (the sandboxed page may not download). */
+  downloadBoard?(boardId: string): void;
+  /** Draw: the page's labels in the user's language; the page keeps its own words for any left out. */
+  labels?: Record<string, string>;
+}
+
+export interface BoardList {
+  boards: Array<{ id: string; title: string; strokeCount: number; version: number; createdBy: string | null; updatedAt: number }>;
+  may: { save: boolean; manage: boolean };
 }
 
 export interface ActivityBridge {
@@ -85,6 +96,8 @@ const DRAW_SEND_WHITELIST: ReadonlySet<string> = new Set([
   'draw:clear',
   'draw:cursor',
   'draw:tool',
+  'draw:save-board',
+  'draw:open-board',
 ]);
 
 /** Sunucudan sayfaya iletilecek draw olayları (draw:X → draw-together:X). */
@@ -98,7 +111,12 @@ const DRAW_FORWARD_EVENTS: ReadonlySet<string> = new Set([
   'draw:participant-joined',
   'draw:participant-left',
   'draw:error',
+  'draw:board-saved',
+  'draw:board-opened',
+  'draw:board-error',
 ]);
+
+const BOARD_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -200,12 +218,34 @@ export function createActivityBridge(options: ActivityBridgeOptions): ActivityBr
           displayName: identity.displayName,
           avatarColor: identity.avatarColor,
           isHost,
+          labels: options.labels ?? {},
         });
         return;
       }
       if (!claimsThisSession(data)) return;
       socket.emit('activity:join', { channelId, sessionId });
       socket.emit('draw:join', { channelId, sessionId });
+      return;
+    }
+    if (data.type === 'draw-together:list-boards') {
+      if (!claimsThisSession(data) || !options.listBoards) return;
+      // The page cannot fetch (opaque origin, no credentials); the host reads the list and passes only the summaries.
+      options.listBoards().then(
+        (list) => postToPage({
+          type: 'draw-together:boards',
+          boards: list.boards
+            .filter((b) => isRecord(b) && typeof b.id === 'string' && BOARD_ID_RE.test(b.id))
+            .map((b) => ({ id: b.id, title: String(b.title), strokeCount: Number(b.strokeCount) || 0,
+              version: Number(b.version) || 0, mine: b.createdBy === identity.userId, updatedAt: Number(b.updatedAt) || 0 })),
+          may: { save: list.may?.save === true, manage: list.may?.manage === true },
+        }),
+        () => postToPage({ type: 'draw-together:boards', boards: [], may: { save: false, manage: false }, failed: true }),
+      );
+      return;
+    }
+    if (data.type === 'draw-together:download-board') {
+      if (!claimsThisSession(data) || !options.downloadBoard) return;
+      if (typeof data.boardId === 'string' && BOARD_ID_RE.test(data.boardId)) options.downloadBoard(data.boardId);
       return;
     }
     if (data.type === 'draw-together:send') {

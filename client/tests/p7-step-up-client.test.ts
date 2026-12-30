@@ -472,3 +472,27 @@ describe('apiFetch + step-up', () => {
     expect(callsTo('/api/servers/s1/bans')).toHaveLength(1);
   });
 });
+
+describe('why a proof is asked, in the person\u2019s language', () => {
+  it('every action the server can name has its reason, and one this client does not know has the general one', async () => {
+    const reasons: Record<string, string> = {
+      'email.change': 'stepup_why_email_change', 'passkey.add': 'stepup_why_passkey_add', 'device.pair': 'stepup_why_device_pair',
+      'session.trust': 'stepup_why_session_trust', 'passkey.remove': 'stepup_why_passkey_remove', 'password.set': 'stepup_why_password_set',
+      'password.remove': 'stepup_why_password_remove', 'two_factor.enable': 'stepup_why_two_factor_enable',
+      'two_factor.disable': 'stepup_why_two_factor_disable', 'backup_codes.regenerate': 'stepup_why_backup_codes',
+      'account.export': 'stepup_why_account_export', 'account.import': 'stepup_generic_why', 'account.delete': 'stepup_why_account_delete',
+      'sdk.grant': 'stepup_why_sdk_grant', 'ai.key': 'stepup_why_ai_key', 'server.delete': 'stepup_why_server_delete',
+      'channel.delete': 'stepup_generic_why', 'channel.expiry.change': 'stepup_generic_why',
+      'admin.user.delete': 'stepup_why_admin_user_delete', 'admin.server.delete': 'stepup_why_admin_server_delete',
+      'moderation.ban': 'stepup_why_moderation_burst', 'moderation.kick': 'stepup_why_moderation_burst',
+      'messages.bulk_delete': 'stepup_why_moderation_burst', 'something.new': 'stepup_generic_why',
+    };
+    for (const [action, key] of Object.entries(reasons)) {
+      mocks.prompt.mockReset();
+      mocks.prompt.mockResolvedValueOnce(null);
+      await obtainStepUp(refusalBody({ action }), null, { send: vi.fn(), signInAgain: vi.fn() });
+      const shown = mocks.prompt.mock.calls[0]![0] as { message: string };
+      expect(shown.message, action).toBe(t(key));
+    }
+  });
+});

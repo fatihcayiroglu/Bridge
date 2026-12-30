@@ -1355,3 +1355,69 @@ describe('DiscoverPanel — etkinlikler ve üreticiler (D10-14-02, -03)', () => 
     await waitFor(() => expect(document.querySelector('.discover-search-input')).not.toBeNull());
   });
 });
+
+describe('DiscoverPanel — For you by relevance (D10-14-04..07)', () => {
+  const ranked = [
+    { _id: 's3', name: 'Müzik Kulübü', memberCount: 850, onlineCount: 45, tags: ['müzik', 'rock'],
+      relevance: { score: 0.31, signals: [{ name: 'sharedInterests', points: 0.2 }, { name: 'size', points: 0.11 }], interests: ['rock'] } },
+    { _id: 's2', name: 'Kod Kampüsü', memberCount: 1200, onlineCount: 89, tags: ['kod'],
+      relevance: { score: 0.12, signals: [{ name: 'size', points: 0.12 }, { name: 'bogus', points: 9 }], interests: [] } },
+  ];
+  const forYouCalls = () => mockApiFetch.mock.calls.map((c) => String(c[0])).filter((u) => u.includes('sort=relevance'));
+
+  beforeEach(() => {
+    localStorage.clear();
+    mockApiFetch.mockImplementation((url: string) => {
+      if (url.includes('/discover/options'))   return Promise.resolve(makeOkResponse({ relevance: true }));
+      if (url.includes('sort=relevance'))      return Promise.resolve(makeOkResponse(ranked));
+      if (url.includes('/discover/featured'))  return Promise.resolve(makeOkResponse(mockFeatured));
+      if (url.includes('/discover'))           return Promise.resolve(makeOkResponse(mockServers));
+      return Promise.resolve(makeOkResponse({}));
+    });
+  });
+
+  test('asks the server once relevance is on, shows why, and sends the interests kept on this device', async () => {
+    localStorage.setItem('bridge_discover_interests', JSON.stringify(['rock', 'jazz']));
+    render(DiscoverPanel);
+    await openPanel();
+    await waitFor(() => expect(forYouCalls()).toHaveLength(1));
+    expect(forYouCalls()[0]).toContain('interests=rock%2Cjazz');
+    await fireEvent.click(await screen.findByText('💡 Sizin İçin'));
+    await waitFor(() => expect(screen.getAllByTestId('discover-why')).toHaveLength(2));
+    const reasons = screen.getAllByTestId('discover-why').map((n) => n.textContent);
+    expect(reasons[0]).toBe('Neden: ortak ilgi: rock · büyük topluluk');
+    // An unknown signal from the server is not shown.
+    expect(reasons[1]).toBe('Neden: büyük topluluk');
+    expect(screen.getByTestId('discover-interests-input')).toHaveValue('rock, jazz');
+  });
+
+  test('saving new interests asks again with them; forgetting asks with none and keeps nothing', async () => {
+    render(DiscoverPanel);
+    await openPanel();
+    await fireEvent.click(await screen.findByText('💡 Sizin İçin'));
+    const input = await screen.findByTestId('discover-interests-input');
+    expect(screen.queryByTestId('discover-interests-forget')).toBeNull();
+    await fireEvent.input(input, { target: { value: 'Board Games, <b>, chess, chess' } });
+    await fireEvent.submit(screen.getByTestId('discover-interests'));
+    await waitFor(() => expect(forYouCalls().at(-1)).toContain('interests=board+games%2Cchess'));
+    expect(JSON.parse(localStorage.getItem('bridge_discover_interests')!)).toEqual(['board games', 'chess']);
+    await fireEvent.click(screen.getByTestId('discover-interests-forget'));
+    await waitFor(() => expect(forYouCalls().at(-1)).not.toContain('interests='));
+    expect(localStorage.getItem('bridge_discover_interests')).toBeNull();
+  });
+
+  test('with relevance off nothing is asked by relevance and no interests are offered', async () => {
+    mockApiFetch.mockImplementation((url: string) => {
+      if (url.includes('/discover/options'))  return Promise.resolve(makeOkResponse({ relevance: false }));
+      if (url.includes('/discover/featured')) return Promise.resolve(makeOkResponse(mockFeatured));
+      return Promise.resolve(makeOkResponse(mockServers));
+    });
+    render(DiscoverPanel);
+    await openPanel();
+    await waitFor(() => expect(mockApiFetch.mock.calls.some((c) => String(c[0]).includes('/discover/options'))).toBe(true));
+    await fireEvent.click(await screen.findByText('💡 Sizin İçin'));
+    expect(forYouCalls()).toHaveLength(0);
+    expect(screen.queryByTestId('discover-interests')).toBeNull();
+    expect(screen.queryByTestId('discover-why')).toBeNull();
+  });
+});

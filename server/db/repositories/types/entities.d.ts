@@ -351,6 +351,8 @@ export interface Role {
   hoist?: boolean;
   /** Presentation only; never participates in permission resolution. */
   displayOnProfile?: boolean;
+  /** Presentation only (migration 144): its members stand apart in the member list. */
+  hoist?: boolean;
   mentionable?: boolean;
   icon?: string | null;
   createdAt: Timestamp;

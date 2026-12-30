@@ -1,0 +1,46 @@
+/* ── Bridge · panel-widths.css ──────────────────────────────────────────────
+   Widths of the channel panel and the member list chosen by the person (D11-09-13), from js/core/layout/panel-widths.ts.
+   Only above 768 px, where the panels stand beside the conversation; below it they are drawers with their own widths.
+   Comes after the layouts and the responsive rules, so a chosen width wins over a layout's.
+   ─────────────────────────────────────────────────────────────────────────── */
+@media (min-width: 769px) {
+  :root[data-panel-widths] {
+    --shell-sidebar-width: var(--user-sidebar-width, 256px);
+    --shell-members-width: var(--user-members-width, 244px);
+  }
+  .channel-sidebar, #member-list { position: relative; }
+  .panel-resizer {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 8px;
+    z-index: var(--z-base);
+    cursor: col-resize;
+    touch-action: none;
+  }
+  .panel-resizer--end { inset-inline-end: -4px; }
+  .panel-resizer--start { inset-inline-start: -4px; }
+  .panel-resizer::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 3px;
+    width: 2px;
+    background: transparent;
+    transition: background var(--duration-fast);
+  }
+  .panel-resizer:hover::after,
+  .panel-resizer:focus-visible::after,
+  :root.is-resizing-panel .panel-resizer::after { background: var(--brand); }
+  .panel-resizer:focus-visible { outline: none; }
+  :root.is-resizing-panel, :root.is-resizing-panel * { cursor: col-resize; user-select: none; }
+  /* D11-05-09: the channel panel folded away by the person; the server rail stays. */
+  :root[data-sidebar-folded] .channel-sidebar { display: none; }
+}
+/* The header button that folds it is there only where the panel stands beside the conversation. */
+@media (max-width: 768px) {
+  #btn-sidebar { display: none; }
+}
+@media (max-width: 768px) {
+  .panel-resizer { display: none; }
+}

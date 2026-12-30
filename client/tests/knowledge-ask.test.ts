@@ -5,6 +5,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/sv
 import { tick } from 'svelte';
 import ChannelPagesPanel from '../js/core/ChannelPagesPanel.svelte';
 import { BridgeRegistry } from '../js/core/bridge-registry.ts';
+// The real fetch helper registers itself when it is first loaded. A part loaded lazily during a test could load it then
+// and replace the test's own; loading it here first keeps the test's in place.
+import '../js/core/api-fetch.ts';
 import { dropPageDraft } from '../js/core/local-first/page-drafts.ts';
 import { localeReady, setLocale } from '../js/core/i18n/index.ts';
 import { answerParts, askNote, askRefusal } from '../js/core/workspace/ask.ts';
@@ -95,6 +98,65 @@ describe('ChannelPagesPanel: asking the pages', () => {
     expect(screen.queryByText(/were sent to the AI provider/)).toBeNull();
   });
 
+  const PREVIEW = { purpose: 'pages-question', provider: 'openai', chars: 40, digest: 'a'.repeat(32),
+    parts: [{ label: 'pages', text: '[1] Rules (#general) be kind' }, { label: 'question', text: 'Question: What are the rules?' }] };
+
+  it('shows what would be sent and sends nothing until the person says yes to it (D10-13-05, D10-13-07)', async () => {
+    BridgeRegistry.register('getAiAssistanceEnabled', () => true);
+    replies['POST /servers/s1/workspace/ask'] = [200, { answer: null, provider: null, sources: [{ ...HERE, sent: false }], preview: PREVIEW }];
+    await open();
+    await askIt('What are the rules?');
+    const preview = await screen.findByTestId('ai-preview');
+    expect(preview.textContent).toContain('For an answer, 40 characters would be sent to openai.');
+    expect(screen.getAllByTestId('ai-preview-part').map((p) => p.textContent)).toEqual(['[1] Rules (#general) be kind', 'Question: What are the rules?']);
+    expect([...preview.querySelectorAll('h5')].map((h) => h.textContent)).toEqual(['Pages', 'Question']);
+    expect(screen.queryByText(/were sent to the AI provider/)).toBeNull();
+    const asks = () => sent.filter((s) => s.what === 'POST /servers/s1/workspace/ask');
+    expect(asks()).toHaveLength(1);
+    expect(asks()[0]!.body).toEqual({ question: 'What are the rules?' });
+
+    replies['POST /servers/s1/workspace/ask'] = [200, { answer: 'Be kind [1].', provider: 'openai', cited: [1], sources: [HERE] }];
+    await fireEvent.click(screen.getByTestId('ai-preview-send'));
+    expect((await screen.findByTestId('ka-answer')).textContent).toBe('Be kind [1].');
+    expect(asks()[1]!.body).toEqual({ question: 'What are the rules?', consent: 'a'.repeat(32) });
+    expect(screen.queryByTestId('ai-preview')).toBeNull();
+    BridgeRegistry.unregister('getAiAssistanceEnabled');
+  });
+
+  it('a yes that comes back with a new preview says nothing was sent; "Don\'t send" sends nothing', async () => {
+    BridgeRegistry.register('getAiAssistanceEnabled', () => true);
+    replies['POST /servers/s1/workspace/ask'] = [200, { answer: null, provider: null, sources: [{ ...HERE, sent: false }], preview: PREVIEW }];
+    await open();
+    await askIt('What are the rules?');
+    await fireEvent.click(await screen.findByTestId('ai-preview-send'));
+    expect(await screen.findByText(/Something changed in the meantime, so nothing was sent/)).toBeTruthy();
+    await fireEvent.click(screen.getByTestId('ai-preview-cancel'));
+    expect(screen.queryByTestId('ai-preview')).toBeNull();
+    expect(sent.filter((s) => s.what === 'POST /servers/s1/workspace/ask')).toHaveLength(2);
+    BridgeRegistry.unregister('getAiAssistanceEnabled');
+  });
+
+  it('with the person\'s own AI switch off, no preview is offered and the pages are shown', async () => {
+    BridgeRegistry.register('getAiAssistanceEnabled', () => false);
+    replies['POST /servers/s1/workspace/ask'] = [200, { answer: null, provider: null, sources: [{ ...HERE, sent: false }], preview: PREVIEW }];
+    await open();
+    await askIt('What are the rules?');
+    expect((await screen.findByTestId('ka-note')).textContent).toMatch(/turned AI assistance off/);
+    expect(screen.queryByTestId('ai-preview')).toBeNull();
+    expect(screen.getByText(/#general · be kind/)).toBeTruthy();
+    BridgeRegistry.unregister('getAiAssistanceEnabled');
+  });
+
+  it('a preview that is not well formed is not shown', async () => {
+    const { previewIn } = await import('../js/core/ai/ai-preview.ts');
+    expect(previewIn({ preview: PREVIEW })).toMatchObject({ digest: 'a'.repeat(32), chars: 40 });
+    expect(previewIn({ preview: { ...PREVIEW, digest: 'x' } })).toBeNull();
+    expect(previewIn({ preview: { ...PREVIEW, parts: [{ label: 'secret', text: 'x' }] } })).toBeNull();
+    expect(previewIn({ preview: { ...PREVIEW, parts: 'x' } })).toBeNull();
+    expect(previewIn({})).toBeNull();
+    expect(previewIn(null)).toBeNull();
+  });
+
   it('a question too short is not sent, and a refusal is said', async () => {
     replies['POST /servers/s1/workspace/ask'] = [403, { error: 'no' }];
     await open();
@@ -104,6 +166,28 @@ describe('ChannelPagesPanel: asking the pages', () => {
     await fireEvent.input(screen.getByLabelText('Your question'), { target: { value: 'the rules' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/could not be asked/);
+  });
+
+  it('a broken line is said, and an answer that cannot be read is said the same way and shows nothing', async () => {
+    const real = BridgeRegistry.get<(url: string, init?: RequestInit) => Promise<Response>>('apiFetch')!;
+    let mode: 'down' | 'garbled' = 'down';
+    BridgeRegistry.unregister('apiFetch');
+    BridgeRegistry.register('apiFetch', (async (url: string, init?: RequestInit) => {
+      if (!url.endsWith('/workspace/ask')) return real(url, init);
+      if (mode === 'down') throw new TypeError('offline');
+      return { ok: true, status: 200, json: async () => { throw new SyntaxError('not json'); } } as unknown as Response;
+    }) as never);
+    await open();
+    await fireEvent.click(await screen.findByRole('button', { name: 'Ask the pages' }));
+    await fireEvent.input(await screen.findByLabelText('Your question'), { target: { value: 'the rules' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(askRefusal(0));
+    mode = 'garbled';
+    await fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    await tick();
+    expect((await screen.findByRole('alert')).textContent).toBe(askRefusal(0));
+    expect(screen.queryByRole('button', { name: /send/i })).toBeNull();
+    expect(screen.queryByText('Sources')).toBeNull();
   });
 
   it('is not offered outside a community', async () => {

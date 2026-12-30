@@ -11,6 +11,15 @@ use crate::i18n::{self, Msg};
 use crate::state::{AppState, Command, Panel, Secret};
 
 const RETRY_MS: i64 = 30_000;
+/// The longest name of a device, as the server takes it.
+pub const DEVICE_NAME_MAX: usize = 40;
+
+/// A name the server takes: one line of at most forty characters with nothing invisible in it.
+pub fn device_name_fits(name: &str) -> bool {
+    let name = name.trim();
+    name.chars().count() <= DEVICE_NAME_MAX
+        && !name.chars().any(|c| c.is_control() || matches!(c, '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}'))
+}
 /// How many events are shown at first, and with each step further back.
 pub(super) const ACTIVITY_STEP: usize = 10;
 /// How many the server sends with the page. Fewer mean that there are no older ones.
@@ -38,6 +47,10 @@ pub enum SecurityStep {
     PasskeyDelete(String),
     Session(String),
     OtherSessions,
+    /// Marking one session as the owner's own device, under the name in the field.
+    Trust(String),
+    /// Ending every other session that is not marked as the owner's device.
+    UntrustedSessions,
     Everywhere,
     DeleteAccount,
     /// The code that a new device shows.
@@ -58,6 +71,7 @@ impl SecurityStep {
                 | Self::PasskeyName(_)
                 | Self::Session(_)
                 | Self::OtherSessions
+                | Self::UntrustedSessions
                 | Self::Everywhere
                 | Self::Pair
         )
@@ -89,6 +103,13 @@ pub enum SecurityChange {
     },
     SessionEnd(String),
     OtherSessionsEnd,
+    SessionTrust {
+        id: String,
+        name: Option<String>,
+        proof: Proof,
+    },
+    SessionUntrust(String),
+    UntrustedEnd,
     Everywhere,
     DeleteAccount(Proof),
     PairLook(String),
@@ -265,6 +286,11 @@ impl AppState {
         security.clear_fields = true;
     }
 
+    /// Takes the mark of the owner's device off a session; asks for nothing.
+    pub fn untrust_session(&mut self, id: &str) -> Vec<Command> {
+        self.security(Some(SecurityChange::SessionUntrust(id.to_string())))
+    }
+
     pub fn resend_email(&mut self) -> Vec<Command> {
         self.security(Some(SecurityChange::ResendEmail))
     }
@@ -391,6 +417,15 @@ impl AppState {
             // The own one ends by signing out.
             SecurityStep::Session(id) => SecurityChange::SessionEnd(id),
             SecurityStep::OtherSessions => SecurityChange::OtherSessionsEnd,
+            SecurityStep::Trust(_) if !device_name_fits(&text) => {
+                return Err(Msg::DeviceNameTooLong);
+            }
+            SecurityStep::Trust(id) => SecurityChange::SessionTrust {
+                id,
+                name: (!text.is_empty()).then_some(text),
+                proof,
+            },
+            SecurityStep::UntrustedSessions => SecurityChange::UntrustedEnd,
             SecurityStep::Everywhere => SecurityChange::Everywhere,
             SecurityStep::DeleteAccount => SecurityChange::DeleteAccount(proof),
             SecurityStep::Pair => {
@@ -700,6 +735,71 @@ mod tests {
         let said = i18n::t(Msg::SessionsEndedOthers);
         assert_eq!(s.inbox.notice.as_deref(), Some(said));
         assert!(s.social.security.step.is_none());
+    }
+
+    #[test]
+    fn a_device_is_marked_only_with_a_proof_and_a_fitting_name_and_unmarked_without_one() {
+        let mut s = state(false);
+        s.step_security(Some(SecurityStep::Trust("s2".into())));
+        // Marking proves who asks: without the password nothing is sent.
+        assert!(s.submit_security(SecurityWords::default()).is_empty());
+        let long = words("pw", "", "", "", &"x".repeat(41));
+        assert!(s.submit_security(long).is_empty());
+        assert_eq!(
+            s.social.security.refused.as_deref(),
+            Some(i18n::t(Msg::DeviceNameTooLong))
+        );
+        let hidden = words("pw", "", "", "", "iş\u{200b}bilgisayarı");
+        assert!(s.submit_security(hidden).is_empty());
+        let commands = s.submit_security(words("pw", "", "", "", "  Work laptop "));
+        let SecurityChange::SessionTrust { id, name, proof } = sent(&commands) else {
+            panic!("{commands:?}");
+        };
+        assert_eq!(
+            (id.as_str(), name.as_deref(), proof.password.as_str()),
+            ("s2", Some("Work laptop"), "pw")
+        );
+        // No name is no name, not an empty one.
+        let mut s = state(false);
+        s.step_security(Some(SecurityStep::Trust("s3".into())));
+        let commands = s.submit_security(words("pw", "", "", "", "   "));
+        assert!(matches!(
+            sent(&commands),
+            SecurityChange::SessionTrust { name: None, .. }
+        ));
+        // The mark comes off at once and asks for nothing.
+        let mut s = state(false);
+        let commands = s.untrust_session("s2");
+        assert_eq!(
+            sent(&commands),
+            &SecurityChange::SessionUntrust("s2".into())
+        );
+        // The others not marked end after a second look, without a password.
+        let mut s = state(false);
+        s.step_security(Some(SecurityStep::UntrustedSessions));
+        assert!(
+            !SecurityStep::UntrustedSessions.proves()
+                && SecurityStep::Trust(String::new()).proves()
+        );
+        let commands = s.submit_security(SecurityWords::default());
+        assert_eq!(sent(&commands), &SecurityChange::UntrustedEnd);
+    }
+
+    #[test]
+    fn a_name_fits_when_it_is_one_short_line() {
+        assert!(
+            device_name_fits("Work laptop")
+                && device_name_fits("")
+                && device_name_fits(&"ş".repeat(40))
+        );
+        for wrong in [
+            &"x".repeat(41),
+            "two\nlines",
+            "zero\u{200b}width",
+            "bidi\u{202e}",
+        ] {
+            assert!(!device_name_fits(wrong), "{wrong:?}");
+        }
     }
 
     fn events(from: i64, count: i64) -> Vec<AccountActivity> {

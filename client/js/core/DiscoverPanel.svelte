@@ -14,6 +14,8 @@
   import { getAPI }          from './globals.js';
   import { resolveLocalAssetUrl } from './local-asset-url.js';
   import { closeExclusivePeers } from './exclusive-surface.ts';
+  import { loadInterests, reasonText, relevanceOf, type Relevance } from './discover/interests.ts';
+  import ForYouInterests from './discover/ForYouInterests.svelte';
 
   // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -33,6 +35,8 @@
     createdAt?:   number;
     _trendScore?: number;
     searchMatch?: SearchMatch;
+    /** Why "For you" suggests it, where the installation ranks by relevance (D10-14-05). */
+    relevance?: Relevance;
   }
 
   type SearchMatch = 'name' | 'description' | 'tag';
@@ -68,6 +72,10 @@
   // ── Svelte 5 Runes — State ───────────────────────────────────────────────────
 
   let allServers   = $state<DiscoverServer[]>([]);
+  // D10-14-04..07: where the operator turned on relevance, "For you" asks the server with the interests kept here.
+  let relevanceOn  = $state(false);
+  let forYou       = $state<DiscoverServer[] | null>(null);
+  let forYouSeq    = 0;
   let featured     = $state<DiscoverServer[]>([]);
   let loading      = $state(true);
   let error        = $state('');
@@ -144,6 +152,7 @@
       createdAt: boundedNumber(raw.createdAt, Number.MAX_SAFE_INTEGER),
       searchMatch: raw.searchMatch === 'name' || raw.searchMatch === 'description' || raw.searchMatch === 'tag'
         ? raw.searchMatch : undefined,
+      relevance: relevanceOf(raw.relevance),
     };
   }
 
@@ -183,7 +192,7 @@
   // gösterilmez; kullanıcı bir sekme seçmediyse içeriği olan ilk sekme açılır.
   function tabHasContent(id: DiscoverTab): boolean {
     if (id === 'featured') return featured.length > 0 || allServers.some(s => s.featured);
-    if (id === 'foryou') return allServers.some(s => (s.memberCount ?? 0) > 50 && (s.memberCount ?? 0) < 5000);
+    if (id === 'foryou') return relevanceOn ? allServers.length > 0 : allServers.some(s => (s.memberCount ?? 0) > 50 && (s.memberCount ?? 0) < 5000);
     return allServers.length > 0;
   }
   let tabChosenByUser = false;
@@ -208,6 +217,7 @@
         list = [...allServers].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
         break;
       case 'foryou':
+        if (relevanceOn && forYou) { list = forYou; break; }
         list = [...allServers]
           .filter(s => {
             const memberCount = s.memberCount ?? 0;
@@ -237,6 +247,31 @@
 
   // ── Init ─────────────────────────────────────────────────────────────────────
 
+  /** "For you" by relevance: the interests go with this one search and are kept nowhere on the server. */
+  async function loadForYou(interests: string[] = loadInterests()): Promise<void> {
+    const seq = ++forYouSeq;
+    const params = new URLSearchParams({ sort: 'relevance', limit: '60' });
+    if (interests.length) params.set('interests', interests.join(','));
+    try {
+      const res = await apiFetch(`${getAPI()}/api/discover?${params}`);
+      if (!res.ok || seq !== forYouSeq) return;
+      forYou = normalizeServers(await res.json() as unknown, 60);
+    } catch { /* "For you" keeps its ordering by size */ }
+  }
+
+  let optionsAsked = false;
+  /** Asked once, after the list has come: whether "For you" may order by relevance here. */
+  async function loadOptions(): Promise<void> {
+    if (optionsAsked) return;
+    optionsAsked = true;
+    try {
+      const res = await apiFetch(`${getAPI()}/api/discover/options`);
+      if (!res.ok) return;
+      relevanceOn = (await res.json() as { relevance?: unknown }).relevance === true;
+      if (relevanceOn) void loadForYou();
+    } catch { /* relevance stays off */ }
+  }
+
   async function init(): Promise<void> {
     const seq = ++requestSeq;
     loading = true;
@@ -264,6 +299,7 @@
       nextFeatured.forEach(s => { s._trendScore = trendScore(s); });
       allServers = nextServers;
       featured = nextFeatured;
+      void loadOptions();
 
     } catch (e) {
       if (seq === requestSeq && isVisible) {
@@ -604,6 +640,10 @@
 
     {/if}
 
+    {#if section === 'communities' && !searching && tab === 'foryou' && relevanceOn}
+      <ForYouInterests onChange={(list) => void loadForYou(list)} />
+    {/if}
+
     <!-- Category chips (communities and events) -->
     {#if section !== 'creators'}
     <div class="discover-categories">
@@ -743,6 +783,9 @@
                     <span>👥 {(s.memberCount ?? 0).toLocaleString(localeTag())}</span>
                     <span class="online-count" class:none={!s.onlineCount}>{t("ui_online_count", undefined, { count: (s.onlineCount ?? 0).toLocaleString(localeTag()) })}</span>
                   </div>
+                  {#if tab === 'foryou' && s.relevance && reasonText(s.relevance)}
+                    <p class="discover-card-why" data-testid="discover-why">{t('dfy_why', undefined, { reasons: reasonText(s.relevance) })}</p>
+                  {/if}
                 </div>
               </div>
 
@@ -896,6 +939,7 @@
   }
 
   /* Tabs */
+  .discover-card-why { margin: 4px 0 0; color: var(--text-muted); font-size: var(--text-xs); }
   .discover-tabs {
     display: flex;
     gap: 4px;

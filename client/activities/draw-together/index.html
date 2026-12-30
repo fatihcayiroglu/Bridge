@@ -100,6 +100,18 @@
       border-bottom: 1px solid rgba(255,255,255,.05);
     }
     #participants { flex: 1; overflow-y: auto; padding: 6px 0; }
+    /* D10-11-07: whiteboards the channel keeps. */
+    #boards { border-top: 1px solid rgba(255,255,255,.08); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; max-height: 50%; overflow-y: auto; }
+    #boards[hidden], #boards [hidden] { display: none; }
+    #board-title { width: 100%; box-sizing: border-box; font-size: 12px; padding: 4px 6px; border-radius: 4px; border: 1px solid #444; background: #1e1e2e; color: #eee; }
+    .board-row { display: flex; align-items: center; gap: 4px; font-size: 12px; color: #ccc; }
+    .board-row .board-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .board-row .board-meta { font-size: 10px; color: #888; flex-shrink: 0; }
+    .board-row button, #boards > button { font-size: 11px; padding: 2px 6px; }
+    .sidebar-subtitle { font-size: 11px; font-weight: 600; color: #9ca3af; text-transform: uppercase; letter-spacing: .05em; }
+    #board-save { display: flex; flex-direction: column; gap: 4px; }
+    #board-status { font-size: 11px; color: #9ca3af; min-height: 1em; }
+    #board-status.error { color: #f87171; }
     .participant {
       display: flex;
       align-items: center;
@@ -149,20 +161,20 @@
 <body>
 
 <div id="header">
-  <h2>🎨 Birlikte Çiz</h2>
-  <span id="participant-count">Bağlanıyor…</span>
+  <h2 data-l="title">🎨 Birlikte Çiz</h2>
+  <span id="participant-count" data-l="connecting">Bağlanıyor…</span>
 
   <div id="toolbar">
-    <button class="tool-btn active" data-tool="pen"    onclick="setTool('pen')">✏️ Kalem</button>
-    <button class="tool-btn"       data-tool="line"   onclick="setTool('line')">📏 Çizgi</button>
-    <button class="tool-btn"       data-tool="rect"   onclick="setTool('rect')">⬜ Dikdörtgen</button>
-    <button class="tool-btn"       data-tool="circle" onclick="setTool('circle')">⭕ Daire</button>
-    <button class="tool-btn"       data-tool="eraser" onclick="setTool('eraser')">🧹 Sil</button>
-    <input type="color" id="color-picker" value="#1a1a2e" oninput="setColor(this.value)" title="Renk">
-    <input type="range" id="size-slider" min="1" max="40" value="4" oninput="setSize(+this.value)" title="Boyut">
+    <button class="tool-btn active" data-tool="pen"    onclick="setTool('pen')" data-l="pen">✏️ Kalem</button>
+    <button class="tool-btn"       data-tool="line"   onclick="setTool('line')" data-l="line">📏 Çizgi</button>
+    <button class="tool-btn"       data-tool="rect"   onclick="setTool('rect')" data-l="rect">⬜ Dikdörtgen</button>
+    <button class="tool-btn"       data-tool="circle" onclick="setTool('circle')" data-l="circle">⭕ Daire</button>
+    <button class="tool-btn"       data-tool="eraser" onclick="setTool('eraser')" data-l="eraser">🧹 Sil</button>
+    <input type="color" id="color-picker" value="#1a1a2e" oninput="setColor(this.value)" title="Renk" data-l-title="color" data-l-label="color">
+    <input type="range" id="size-slider" min="1" max="40" value="4" oninput="setSize(+this.value)" title="Boyut" data-l-title="size" data-l-label="size">
     <span id="size-label">4px</span>
-    <button class="tool-btn" onclick="undoStroke()" title="Geri al (Ctrl+Z)">↩️ Geri</button>
-    <button class="tool-btn danger" id="clear-btn" onclick="clearCanvas()" title="Temizle">🗑️ Temizle</button>
+    <button class="tool-btn" onclick="undoStroke()" title="Geri al (Ctrl+Z)" data-l="undo" data-l-title="undoHint">↩️ Geri</button>
+    <button class="tool-btn danger" id="clear-btn" onclick="clearCanvas()" title="Temizle" data-l="clear" data-l-title="clear">🗑️ Temizle</button>
   </div>
 </div>
 
@@ -174,8 +186,18 @@
   </div>
 
   <div id="sidebar">
-    <div id="sidebar-title">Katılımcılar</div>
+    <div id="sidebar-title" data-l="participants">Katılımcılar</div>
     <div id="participants"></div>
+    <section id="boards" hidden aria-labelledby="boards-title">
+      <div id="boards-title" class="sidebar-subtitle" data-l="boards">Kayıtlı tahtalar</div>
+      <div id="board-save" hidden>
+        <input id="board-title" maxlength="80" placeholder="Tahta adı" data-l-placeholder="boardTitle" data-l-label="boardTitle">
+        <button type="button" class="tool-btn" id="board-save-btn" data-l="save">💾 Kaydet</button>
+        <button type="button" class="tool-btn" id="board-save-new-btn" data-l="saveNew" hidden>Yeni tahta olarak kaydet</button>
+      </div>
+      <div id="board-status" role="status" aria-live="polite"></div>
+      <div id="board-list"></div>
+    </section>
   </div>
 </div>
 
@@ -239,6 +261,105 @@ function atMostEvery(ms, run) {
   };
 }
 let participants = new Map(); // userId → { displayName, color, isHost }
+
+// ── Words (sent by the host in the user's language; the Turkish ones in the markup stay for any left out) ──
+let labels = {};
+function L(key, fallback, vars) {
+  let text = typeof labels[key] === 'string' && labels[key] ? labels[key] : fallback;
+  for (const [k, v] of Object.entries(vars || {})) text = text.split('{' + k + '}').join(String(v));
+  return text;
+}
+function applyLabels(given) {
+  labels = given && typeof given === 'object' ? given : {};
+  for (const el of document.querySelectorAll('[data-l]')) el.textContent = L(el.dataset.l, el.textContent);
+  for (const el of document.querySelectorAll('[data-l-title]')) el.title = L(el.dataset.lTitle, el.title);
+  for (const el of document.querySelectorAll('[data-l-placeholder]')) el.placeholder = L(el.dataset.lPlaceholder, el.placeholder);
+  for (const el of document.querySelectorAll('[data-l-label]')) el.setAttribute('aria-label', L(el.dataset.lLabel, el.getAttribute('aria-label') || el.title || el.placeholder || ''));
+}
+
+// ── Saved whiteboards (D10-11-07): the server keeps them per channel; this page only asks and shows ──
+let currentBoard = null; // { id, version, title } of the board this drawing was opened from or saved as
+const BOARD_ERRORS = {
+  TITLE: 'Tahtaya 1–80 karakterlik bir ad ver.',
+  FORBIDDEN: 'Bu tahtayı değiştirme iznin yok; yeni tahta olarak kaydedebilirsin.',
+  INVALID: 'Tahta kaydedilemedi.',
+  NOT_FOUND: 'Bu tahta artık yok.',
+  CHANGED: 'Tahta bu arada değişti; listeyi yenileyip tekrar dene.',
+  FULL: 'Bu kanal en fazla 50 tahta tutar; önce birini sil.',
+  HOST_ONLY: 'Bir tahtayı yalnız oturumu başlatan açabilir.',
+};
+function boardStatus(text, isError) {
+  const el = document.getElementById('board-status');
+  el.textContent = text;
+  el.classList.toggle('error', !!isError);
+}
+function requestBoards() {
+  postToBridgeParent({ type: 'draw-together:list-boards', channelId, sessionId });
+}
+function setCurrentBoard(board) {
+  currentBoard = board;
+  if (board) document.getElementById('board-title').value = board.title;
+  document.getElementById('board-save-new-btn').hidden = !board;
+}
+function saveBoard(asNew) {
+  const title = document.getElementById('board-title').value.trim();
+  if (!title || title.length > 80) { boardStatus(L('errTITLE', BOARD_ERRORS.TITLE), true); return; }
+  const payload = { channelId, title };
+  if (currentBoard && !asNew) { payload.boardId = currentBoard.id; payload.version = currentBoard.version; }
+  postToBridgeParent({ type: 'draw-together:send', event: 'draw:save-board', payload });
+}
+document.getElementById('board-save-btn').addEventListener('click', () => saveBoard(false));
+document.getElementById('board-save-new-btn').addEventListener('click', () => saveBoard(true));
+function openBoard(boardId) {
+  postToBridgeParent({ type: 'draw-together:send', event: 'draw:open-board', payload: { channelId, boardId } });
+}
+function downloadBoard(boardId) {
+  postToBridgeParent({ type: 'draw-together:download-board', channelId, sessionId, boardId });
+}
+function renderBoards(d) {
+  const section = document.getElementById('boards');
+  section.hidden = false;
+  document.getElementById('board-save').hidden = !(d.may && d.may.save);
+  const list = document.getElementById('board-list');
+  list.replaceChildren();
+  if (d.failed) { boardStatus(L('listFailed', 'Tahtalar yüklenemedi.'), true); return; }
+  const boards = Array.isArray(d.boards) ? d.boards : [];
+  if (!boards.length) {
+    const empty = document.createElement('div');
+    empty.className = 'board-meta';
+    empty.textContent = L('none', 'Henüz kayıtlı tahta yok.');
+    list.append(empty);
+  }
+  for (const b of boards) {
+    const row = document.createElement('div');
+    row.className = 'board-row';
+    const name = document.createElement('span');
+    name.className = 'board-name';
+    name.textContent = b.title;
+    name.title = b.title;
+    const meta = document.createElement('span');
+    meta.className = 'board-meta';
+    meta.textContent = L('strokes', '{count} çizgi', { count: b.strokeCount });
+    row.append(name, meta);
+    if (isHost) {
+      const open = document.createElement('button');
+      open.type = 'button'; open.className = 'tool-btn';
+      open.textContent = L('open', 'Aç');
+      open.setAttribute('aria-label', L('open', 'Aç') + ': ' + b.title);
+      open.onclick = () => openBoard(b.id);
+      row.append(open);
+    }
+    const svg = document.createElement('button');
+    svg.type = 'button'; svg.className = 'tool-btn';
+    svg.textContent = 'SVG';
+    svg.title = L('download', 'SVG indir');
+    svg.setAttribute('aria-label', L('download', 'SVG indir') + ': ' + b.title);
+    svg.onclick = () => downloadBoard(b.id);
+    row.append(svg);
+    list.append(row);
+    if (currentBoard && currentBoard.id === b.id) currentBoard.version = b.version;
+  }
+}
 let remoteCursors = new Map(); // userId → { x, y, color, name }
 
 // Canvas refs
@@ -274,8 +395,10 @@ window.addEventListener('message', (e) => {
       myDisplayName = d.displayName || 'Anonim';
       myColor      = d.avatarColor  || '#2d9cdb';
       isHost       = !!d.isHost;
+      applyLabels(d.labels);
       document.getElementById('clear-btn').style.display = isHost ? '' : 'none';
       postToBridgeParent({ type: 'draw-together:ready', channelId, sessionId });
+      requestBoards();
       break;
 
     // State snapshot from server (on join)
@@ -298,6 +421,29 @@ window.addEventListener('message', (e) => {
     case 'draw-together:participant-joined': addParticipant(d);         break;
     case 'draw-together:participant-left':   if (!d.stillPresent) removeParticipant(d.userId); break;
     case 'draw-together:error':       console.warn('[draw-together]', d.message); break;
+    case 'draw-together:boards':      renderBoards(d); break;
+    case 'draw-together:board-saved':
+      if (d.board && typeof d.board.id === 'string') {
+        if (d.byUserId === myUserId || (currentBoard && currentBoard.id === d.board.id)) {
+          setCurrentBoard({ id: d.board.id, version: d.board.version, title: d.board.title });
+        }
+        boardStatus(L('saved', '{name}, “{title}” tahtasını kaydetti.', { name: d.displayName || '', title: d.board.title }), false);
+        requestBoards();
+      }
+      break;
+    case 'draw-together:board-opened':
+      if (typeof d.boardId === 'string') {
+        setCurrentBoard({ id: d.boardId, version: d.version, title: d.title });
+        boardStatus(L('opened', '“{title}” açıldı.', { title: d.title }), false);
+      }
+      break;
+    case 'draw-together:board-error': {
+      const code = typeof d.code === 'string' && BOARD_ERRORS[d.code] ? d.code : 'INVALID';
+      boardStatus(L('err' + code, BOARD_ERRORS[code]), true);
+      if (code === 'NOT_FOUND' || code === 'FORBIDDEN') setCurrentBoard(null);
+      if (code === 'CHANGED' || code === 'NOT_FOUND') requestBoards();
+      break;
+    }
   }
 });
 
@@ -526,7 +672,7 @@ function removeParticipant(userId) {
 }
 function renderParticipants() {
   const count = participants.size || 1;
-  document.getElementById('participant-count').textContent = count + ' kişi';
+  document.getElementById('participant-count').textContent = L('count', '{count} kişi', { count });
   const el = document.getElementById('participants');
   el.innerHTML = [...participants.entries()].map(([uid, p]) => `
     <div class="participant">

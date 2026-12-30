@@ -3528,6 +3528,19 @@ async fn change_security(
             api.end_other_sessions(token).await?;
             Done::Said(Msg::SessionsEndedOthers)
         }
+        Change::SessionTrust { id, name, proof } => {
+            api.trust_session(token, &proof, &id, name.as_deref())
+                .await?;
+            Done::Said(Msg::DeviceTrusted)
+        }
+        Change::SessionUntrust(id) => {
+            api.untrust_session(token, &id).await?;
+            Done::Said(Msg::DeviceUntrusted)
+        }
+        Change::UntrustedEnd => {
+            api.end_untrusted_sessions(token).await?;
+            Done::Said(Msg::SessionsEndedUntrusted)
+        }
         Change::Everywhere => {
             api.sign_out_everywhere(token).await?;
             Done::Over

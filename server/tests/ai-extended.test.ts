@@ -52,6 +52,7 @@ jest.mock('../lib/fetch', () => ({
 }));
 
 const request  = require('supertest');
+const { withYes } = require('./helpers/aiConsent');
 const express  = require('express');
 const jwt      = require('jsonwebtoken');
 import { v4 as uuidv4 } from 'uuid';
@@ -355,10 +356,10 @@ describe('GET /api/ai/ask/stream', () => {
       },
     });
 
-    const res = await request(freshApp)
+    const res = await withYes((consent?: string) => request(freshApp)
       .get('/api/ai/ask/stream')
       .set('Authorization', `Bearer ${token()}`)
-      .query({ q: 'Merhaba dünya' });
+      .query(consent ? { ...{ q: 'Merhaba dünya' }, consent } : { q: 'Merhaba dünya' }));
 
     expect(res.headers['content-type']).toMatch(/text\/event-stream/);
 
@@ -448,10 +449,10 @@ describe('GET /api/ai/clyde/stream', () => {
       },
     });
 
-    const res = await request(freshApp2)
+    const res = await withYes((consent?: string) => request(freshApp2)
       .get('/api/ai/clyde/stream')
       .set('Authorization', `Bearer ${token()}`)
-      .query({ q: 'test', channelId: CHAN_ID });
+      .query(consent ? { ...{ q: 'test', channelId: CHAN_ID }, consent } : { q: 'test', channelId: CHAN_ID }));
 
     expect(res.headers['content-type']).toMatch(/text\/event-stream/);
     delete process.env.GROQ_API_KEY;

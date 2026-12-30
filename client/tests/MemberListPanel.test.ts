@@ -455,4 +455,75 @@ describe('MemberListPanel — canonical production owner', () => {
     await fireEvent.input(search, { target: { value: 'nobody here' } });
     expect(view.getByText('No member matches this search.')).toBeTruthy();
   });
+
+  it('D11-07-07: on-line members stand under the highest role set apart for them, groups fold, and nothing malformed is set apart', async () => {
+    const callbacks = new Map<string, (data: unknown) => void>();
+    registry.socket = { on: vi.fn((name: string, fn: (data: unknown) => void) => { callbacks.set(name, fn); }), off: vi.fn() } as unknown as (...args: unknown[]) => unknown;
+    apiFetch.mockResolvedValue(response([
+      { id: 'ana', displayName: 'Ana', status: 'online', listGroup: { id: 'staff', name: 'Staff', color: '#ff0000', position: 30 } },
+      { id: 'ben', displayName: 'Ben', status: 'idle', listGroup: { id: 'helpers', name: 'Helpers', color: '#00ff00', position: 20 } },
+      { id: 'cem', displayName: 'Cem', status: 'online', listGroup: { id: 'helpers', name: 'Helpers', color: '#00ff00', position: 20 } },
+      { id: 'dia', displayName: 'Dia', status: 'online' },
+      { id: 'eli', displayName: 'Eli', status: 'online', listGroup: { id: 'x', name: '   ', color: 'url(javascript:alert(1))' } },
+      { id: 'fay', displayName: 'Fay', status: 'online', listGroup: { id: 'evil', name: 'Evil', color: 'red; background:url(x)', position: 99 } },
+      { id: 'gus', displayName: 'Gus', status: 'offline', listGroup: { id: 'staff', name: 'Staff', color: '#ff0000', position: 30 } },
+      { id: 'hal', displayName: 'Hal', status: 'online', listGroup: { id: 5, name: 'Number' } },
+      { id: 'ivy', displayName: 'Ivy', status: 'online', listGroup: { id: 'b', name: 'Beta', color: 7, position: 'high' } },
+      { id: 'jon', displayName: 'Jon', status: 'online', listGroup: { id: 'a', name: 'Alpha' } },
+    ]));
+    const view = render(MemberListPanel);
+    document.dispatchEvent(new CustomEvent('bridge:load-members', { detail: { serverId: 'groups-server' } }));
+    await view.findByText('Ana');
+    const heads = [...view.container.querySelectorAll('.member-cat')].map((el) => el.textContent?.replace(/[▸▾]/g, '').trim());
+    // Highest role first; who is off line is never set apart; a nameless group sets nobody apart.
+    // A group with no place stands below the others, and two at one place go by name.
+    expect(heads).toEqual(['Evil — 1', 'Staff — 1', 'Helpers — 2', 'Alpha — 1', 'Beta — 1', 'Online — 3', 'Offline — 1']);
+    expect(view.container.querySelector('[data-group="role:b"] .member-cat-dot')).toBeNull();
+    // A colour that is not a plain hex colour is never written into the page.
+    const evil = view.container.querySelector('[data-group="role:evil"]')!;
+    expect(evil.querySelector('.member-cat-dot')).toBeNull();
+    expect(view.container.querySelector('[data-group="role:staff"] .member-cat-dot')?.getAttribute('style')).toContain('rgb(255, 0, 0)');
+    // A role group folds like any other.
+    const helpers = view.getByRole('button', { name: /Helpers — 2/ });
+    await fireEvent.click(helpers);
+    expect(helpers.getAttribute('aria-expanded')).toBe('false');
+    expect(view.queryByText('Ben')).toBeNull();
+    expect(view.queryByText('Cem')).toBeNull();
+    // Search narrows the groups too.
+    await fireEvent.input(view.getByLabelText('Search members'), { target: { value: 'ana' } });
+    expect([...view.container.querySelectorAll('.member-cat')].map((el) => el.getAttribute('data-group'))).toEqual(['role:staff']);
+    await fireEvent.input(view.getByLabelText('Search members'), { target: { value: '' } });
+    // Going off line moves a member out of their role group.
+    callbacks.get('user:status')!({ userId: 'ana', status: 'offline' });
+    await waitFor(() => expect(view.queryByRole('button', { name: /Staff/ })).toBeNull());
+    expect(view.getByRole('button', { name: /Offline — 2/ })).toBeTruthy();
+  });
+
+  it('D11-05-09: the member list stays folded on this device, beside the conversation', async () => {
+    const { isFolded, setFolded } = await import('../js/core/layout/panel-widths.ts');
+    localStorage.clear();
+    apiFetch.mockResolvedValue(response([]));
+    const first = render(MemberListPanel);
+    registry.toggleMemberList();
+    expect(document.getElementById('member-list')!.classList.contains('is-collapsed')).toBe(true);
+    expect(isFolded('members')).toBe(true);
+    first.unmount();
+    // A new page: the list comes back folded and its button says so.
+    document.getElementById('member-list')!.classList.remove('is-collapsed');
+    document.getElementById('btn-members')!.setAttribute('aria-expanded', 'true');
+    const second = render(MemberListPanel);
+    expect(document.getElementById('member-list')!.classList.contains('is-collapsed')).toBe(true);
+    expect(document.getElementById('btn-members')!.getAttribute('aria-expanded')).toBe('false');
+    registry.toggleMemberList();
+    expect(isFolded('members')).toBe(false);
+    second.unmount();
+    // Where the list is a drawer, a kept fold is not put back.
+    setFolded('members', true);
+    document.getElementById('member-list')!.classList.remove('is-collapsed');
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false }) as MediaQueryList));
+    render(MemberListPanel);
+    expect(document.getElementById('member-list')!.classList.contains('is-collapsed')).toBe(false);
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
 });

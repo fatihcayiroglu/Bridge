@@ -1,4 +1,4 @@
-// D10-18-13 recording, D10-18-14 multitrack recording where justified and D10-18-16 trimming.
+// D10-18-13 recording, D10-18-14 multitrack recording where justified, D10-18-15 clips and D10-18-16 trimming.
 //
 // Studio records what it sends — its own picture and sound mix — and, when asked, the person's own microphone as a
 // separate file beside it, so a voice can be cleaned or levelled later without the rest of the mix. That is where a
@@ -35,8 +35,8 @@ export function pickMimeType(candidates: readonly string[], Recorder: RecorderCl
 
 export interface Take {
   id: string;
-  /** 'program' is the picture and the mix; 'voice' is the person's microphone alone. */
-  part: 'program' | 'voice';
+  /** 'program' is the picture and the mix; 'voice' is the person's microphone alone; 'clip' is the last moments of the program. */
+  part: 'program' | 'voice' | 'clip';
   blob: Blob;
   mimeType: string;
   startedAt: number;
@@ -86,13 +86,83 @@ export function startRecording(program: MediaStream, voice: MediaStream | null, 
   return { startedAt, stop: () => Promise.all(parts.map((p) => p.stop())) };
 }
 
-/** A file name that sorts by time and says what it is, in the person's words for "recording" and "voice". */
-export function fileName(take: Pick<Take, 'part' | 'startedAt' | 'mimeType'>, words: { recording: string; voice: string }): string {
+// ── Clips (D10-18-15) ───────────────────────────────────────────────────────
+// A clip is what was just shown: the last moments of the program, kept only after the person asks for it.
+//
+// A WebM file cannot be cut from the middle of a running recording: only its first chunk holds what a player needs
+// to start. So a clip buffer runs two recordings of the program, started one clip length apart, and each is begun
+// again when it is two clip lengths old. When the person asks for a clip, the older one is ended and handed over:
+// it holds at least the last clip length (once the buffer has run that long) and at most twice that. A new
+// recording takes its place at once. The buffer is off until the person turns it on, because it encodes the
+// program twice; nothing it holds leaves the browser unless the person saves or sends the clip.
+
+export const CLIP_LENGTHS_S = [15, 30, 60] as const;
+
+export interface ReplayBuffer {
+  /** Ends the oldest recording and returns it as a clip; null when there is nothing yet or recording failed. */
+  clip(): Promise<Take | null>;
+  /** Stops the buffer and lets every recording go, keeping nothing. */
+  stop(): void;
+  readonly lengthMs: number;
+}
+
+interface TimerApi {
+  setInterval(run: () => void, ms: number): unknown;
+  clearInterval(handle: unknown): void;
+}
+
+/**
+ * Starts a clip buffer on the program. Returns null where the browser cannot record. The stream's tracks are the
+ * caller's: stopping the buffer stops no track.
+ */
+export function startReplayBuffer(program: MediaStream, lengthS: number, opts: { Recorder?: RecorderClass | null; now?: () => number; timers?: TimerApi } = {}): ReplayBuffer | null {
+  const Recorder = opts.Recorder === undefined ? recorderClass() : opts.Recorder;
+  if (!Recorder) return null;
+  const now = opts.now ?? Date.now;
+  const timers: TimerApi = opts.timers ?? { setInterval: (run, ms) => setInterval(run, ms), clearInterval: (h) => clearInterval(h as ReturnType<typeof setInterval>) };
+  const lengthMs = Math.round((CLIP_LENGTHS_S as readonly number[]).includes(lengthS) ? lengthS * 1000 : 30_000);
+  // Oldest first; at most two run at once.
+  const running: Array<{ startedAt: number; stop(): Promise<Take> }> = [];
+  let stopped = false;
+  const begin = () => {
+    const one = recordOne(program, 'clip', MIME_CANDIDATES, Recorder, now);
+    running.push({ startedAt: now(), stop: one.stop });
+  };
+  const drop = (entry: { stop(): Promise<Take> } | undefined) => { if (entry) void entry.stop(); };
+  // Every clip length: the oldest goes once it is two lengths old, and a new one starts.
+  const tick = () => {
+    if (stopped) return;
+    while (running.length && now() - running[0]!.startedAt >= 2 * lengthMs) drop(running.shift());
+    if (running.length < 2) begin();
+  };
+  begin();
+  const handle = timers.setInterval(tick, lengthMs);
+  return {
+    lengthMs,
+    async clip() {
+      if (stopped || !running.length) return null;
+      const oldest = running.shift()!;
+      begin();
+      const take = await oldest.stop();
+      return take.blob.size > 0 ? take : null;
+    },
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      timers.clearInterval(handle);
+      while (running.length) drop(running.shift());
+    },
+  };
+}
+
+/** A file name that sorts by time and says what it is, in the person's words for "recording", "voice" and "clip". */
+export function fileName(take: Pick<Take, 'part' | 'startedAt' | 'mimeType'>, words: { recording: string; voice: string; clip?: string }): string {
   const d = new Date(take.startedAt);
   const pad = (n: number) => String(n).padStart(2, '0');
   const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}.${pad(d.getMinutes())}.${pad(d.getSeconds())}`;
   const ext = take.mimeType.includes('mp4') ? 'mp4' : take.mimeType.includes('ogg') ? 'ogg' : 'webm';
-  const what = take.part === 'voice' ? `${words.recording} ${stamp} ${words.voice}` : `${words.recording} ${stamp}`;
+  const what = take.part === 'voice' ? `${words.recording} ${stamp} ${words.voice}`
+    : take.part === 'clip' ? `${words.clip ?? words.recording} ${stamp}` : `${words.recording} ${stamp}`;
   return `Bridge ${what}.${ext}`.replace(/[\\/:*?"<>|]/g, '-');
 }
 

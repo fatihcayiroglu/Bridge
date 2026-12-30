@@ -20,6 +20,7 @@ import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 import { getChannelKeyPackage } from '../lib/channelE2EE';
 import { ChannelAvailabilityUnverifiable, liveReadableChannelIds } from '../lib/channelLiveReadSet';
 import { searchOf } from './channelPages';
+import { consentCovers, previewOf, sentText, type AiSend } from '../lib/aiConsent';
 import { aiFor } from '../lib/aiForPerson';
 import { serverAllowsAi } from '../lib/aiServerPolicy';
 import { PROVIDER } from '../lib/aiProvider';
@@ -82,8 +83,16 @@ router.post('/:sid/workspace/ask', authMiddleware, limits.ai(), async (req: Requ
       ...(!ai.enabled ? { aiOff: true } : {}),
     });
   }
+  // D10-13-05/07: the pages and the question go to the provider only on the person's yes to this very text.
+  const send: AiSend = {
+    purpose: 'pages-question', provider: ai.personal ? 'personal' : PROVIDER, instruction: KNOWLEDGE_RULE,
+    parts: [{ label: 'pages', text: sourcesBlock(sources) }, { label: 'question', text: `Question: ${question}` }],
+  };
+  if (!consentCovers((req.body as { consent?: unknown } | undefined)?.consent, send)) {
+    return res.json({ answer: null, provider: null, sources: shown(false), preview: previewOf(send) });
+  }
   try {
-    const answer = (await ai.call(KNOWLEDGE_RULE, `${sourcesBlock(sources)}\n\nQuestion: ${question}`)).trim().slice(0, 4000);
+    const answer = (await ai.call(send.instruction, sentText(send))).trim().slice(0, 4000);
     return res.json({ answer, provider: ai.personal ? 'personal' : PROVIDER, cited: citedIn(answer, sources.length), sources: shown(true) });
   } catch (err) {
     // A provider that fails leaves the pages, which were sent and may be read here too.

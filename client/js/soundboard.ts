@@ -627,8 +627,10 @@ function placeAboveComposer(): void {
 function watchComposer(panel: HTMLElement): void {
   placeAboveComposer();
   const chat = panel.closest('.main-content'); if (!chat || typeof ResizeObserver === 'undefined') return;
-  _placeObserver = new ResizeObserver(() => placeAboveComposer());
+  // The marks for more collections follow the strip's own size and its tabs', which a slow engine settles after the window said its size.
+  _placeObserver = new ResizeObserver(() => { placeAboveComposer(); syncCategoryOverflow(); });
   _placeObserver.observe(chat); for (const part of chat.querySelectorAll('#msg-input-wrap, .vc-dock-wrap')) _placeObserver.observe(part);
+  for (const part of panel.querySelectorAll('.soundboard-categories, .soundboard-category')) _placeObserver.observe(part);
 }
 /** Says on which side there are more collections than fit. */
 function syncCategoryOverflow(): void {

@@ -112,6 +112,79 @@ mod tests {
     }
 
     #[test]
+    fn each_person_is_heard_from_silent_to_twice_as_loud_and_the_others_as_before() {
+        let mut s = AppState::default();
+        // What the audio gets is the whole of it, at once.
+        let sent = s.set_volume_of("ada", 0);
+        assert_eq!(sent, [Command::VoicePrefs(s.voice_prefs.clone())]);
+        assert_eq!(s.volume_of("ada"), 0, "silent is a volume too");
+        s.set_volume_of("bob", 250);
+        assert_eq!(s.volume_of("bob"), 200, "never more than twice as loud");
+        s.set_volume_of("cem", 137);
+        assert_eq!(s.volume_of("cem"), 137, "every percent between");
+        assert_eq!(
+            s.volume_of("dia"),
+            100,
+            "whoever was not changed is heard as before"
+        );
+        // Back to as before keeps nothing.
+        s.set_volume_of("cem", 100);
+        let kept: Vec<_> = s
+            .voice_prefs
+            .volumes
+            .iter()
+            .map(|(u, p)| (u.as_str(), *p))
+            .collect();
+        assert_eq!(kept, [("ada", 0), ("bob", 200)]);
+    }
+
+    /// The microphone and what is heard through are chosen apart, only among the devices there are, and the voice
+    /// path is told at once (D29-05-07).
+    #[test]
+    fn microphone_and_speakers_are_chosen_apart_among_the_devices_there_are() {
+        let device = |id: &str| DeviceChoice {
+            id: id.to_string(),
+            name: id.to_string(),
+            is_default: false,
+        };
+        let mut s = AppState::default();
+        s.apply(NetEvent::AudioDevices(AudioDevices {
+            inputs: vec![device("mic"), device("headset-mic")],
+            outputs: vec![device("speakers"), device("headset")],
+            ..AudioDevices::default()
+        }));
+        let told = s.choose_audio_device(true, Some("headset-mic".into()));
+        assert!(
+            matches!(told.as_slice(), [Command::VoicePrefs(p)] if p.input_device.as_deref() == Some("headset-mic")),
+            "{told:?}"
+        );
+        let told = s.choose_audio_device(false, Some("headset".into()));
+        assert!(
+            matches!(told.as_slice(), [Command::VoicePrefs(p)] if p.output_device.as_deref() == Some("headset")
+            && p.input_device.as_deref() == Some("headset-mic")),
+            "{told:?}"
+        );
+        // A device that is not there, or the one already chosen, changes nothing and tells nothing.
+        assert!(
+            s.choose_audio_device(false, Some("speakers-gone".into()))
+                .is_empty()
+        );
+        assert!(
+            s.choose_audio_device(true, Some("headset".into()))
+                .is_empty(),
+            "a speaker is no microphone"
+        );
+        assert!(
+            s.choose_audio_device(true, Some("headset-mic".into()))
+                .is_empty()
+        );
+        assert_eq!(s.voice_prefs.output_device.as_deref(), Some("headset"));
+        // The system's own again.
+        assert!(!s.choose_audio_device(false, None).is_empty());
+        assert_eq!(s.voice_prefs.output_device, None);
+    }
+
+    #[test]
     fn choices_outlive_the_program_and_an_unplugged_device() {
         let dir = std::env::temp_dir().join(format!("bridge-sound-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();

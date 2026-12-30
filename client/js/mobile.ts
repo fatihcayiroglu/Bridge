@@ -15,8 +15,9 @@ let memberOwner: MemberToggle | null = null;
 
 function updateVisualViewport(): void {
   const viewport = window.visualViewport;
-  const height = Math.round(viewport?.height ?? window.innerHeight);
   const pageHeight = Math.round(window.innerHeight);
+  // The visible part is never taller than the window; a slow engine still reports the old, larger one when the window has just become smaller.
+  const height = Math.min(pageHeight, Math.round(viewport?.height ?? window.innerHeight));
   const keyboardInset = Math.max(0, pageHeight - height - Math.round(viewport?.offsetTop ?? 0));
   document.documentElement.style.setProperty('--bridge-visual-viewport-height', `${height}px`);
   document.documentElement.style.setProperty('--bridge-keyboard-inset', `${keyboardInset}px`);

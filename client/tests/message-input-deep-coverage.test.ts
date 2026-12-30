@@ -689,3 +689,42 @@ describe('MessageInputPanel — upload cancellation and queue boundaries', () =>
     expect(preview()).toHaveTextContent('bounded.bin');
   });
 });
+
+describe('a sticker goes out only from a text channel, with a server, and from the sticker store', () => {
+  const sticker = { id: 'st-1', packId: 'pk-1', name: 'Wave', url: '/uploads/stickers/wave.webp', width: 128, height: 96 };
+  const sendSticker = (value: unknown) => BridgeRegistry.call<boolean>('sendSticker', value);
+  const queued = () => appendMessage.mock.calls.map(([m]) => m as Record<string, unknown>);
+
+  it('is refused, and says why, where it cannot go', () => {
+    channel = null;
+    expect(sendSticker(sticker)).toBe(false);
+    flushSync();
+    expect(alertText().trim()).toBe(t('ui_sticker_gondermek_icin_bir_metin_kanali_sec'));
+    channel = { _id: 'voice-a', serverId: 'server-a', name: 'ses', type: 'voice' };
+    expect(sendSticker(sticker)).toBe(false);
+    channel = { _id: 'channel-a', name: 'genel', type: 'text' };
+    currentServer = null;
+    expect(sendSticker(sticker)).toBe(false);
+    flushSync();
+    expect(alertText().trim()).toBe(t('ui_sticker_baglami_gecersiz'));
+    currentServer = { _id: 'server-a' };
+    expect(sendSticker({ ...sticker, packId: '' })).toBe(false);
+    for (const url of ['https://evil.example/a.png', '/uploads/stickers/../secret', '/uploads/stickers/.hidden', '/uploads/other/a.png']) {
+      expect(sendSticker({ ...sticker, url }), url).toBe(false);
+    }
+    flushSync();
+    expect(alertText().trim()).toBe(t('ui_sticker_basvurusu_guvenilir_degil'));
+    expect(queued()).toHaveLength(0);
+  });
+
+  it('goes out once, by its identity, with the server of the page when the channel names none and a size it can trust', () => {
+    channel = { _id: 'channel-a', name: 'genel', type: 'text' };
+    expect(sendSticker({ ...sticker, width: 'wide', height: Number.NaN, name: 'x'.repeat(150) })).toBe(true);
+    const [one] = queued();
+    expect(one).toBeTruthy();
+    expect(one).toMatchObject({ type: 'sticker', content: '', channelId: 'channel-a', pending: true,
+      sticker: { id: 'st-1', packId: 'pk-1', url: '/uploads/stickers/wave.webp', width: 160, height: 160 } });
+    expect(String((one!.sticker as { name: string }).name)).toHaveLength(100);
+    expect(queued()).toHaveLength(1);
+  });
+});

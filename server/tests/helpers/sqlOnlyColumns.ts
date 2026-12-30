@@ -40,6 +40,10 @@ export const DELIBERATELY_UNREACHABLE: Record<string, string> = {
   // world_rooms (migration 142): read and written only by WorldRoomRepository, in SQL.
   theme: 'world_rooms (migration 142), SQL only in WorldRoomRepository',
   decor: 'world_rooms (migration 142), SQL only in WorldRoomRepository',
+  // channel_whiteboards (migration 143): read and written only by WhiteboardRepository, in SQL.
+  strokes: 'channel_whiteboards (migration 143), SQL only in WhiteboardRepository',
+  // trusted_sessions (migration 145): read and written only by TrustedSessionRepository, in SQL.
+  trustedAt: 'trusted_sessions (migration 145), SQL only in TrustedSessionRepository',
   reserved: '091 upload_release_keys: deletion fence, dedicated parameterized SQL and database triggers only; no generic PgCollection writes (lib/uploadReleaseFence.ts)',
   // P7 D2 migration 089: never written through the generic PgCollection.
   enqueuedAt: '089 channel_object_release_outbox: the expiry worker\'s own queue, raw parameterized SQL only (lib/channelExpiryWorker.ts)',

@@ -1255,6 +1255,28 @@ router.post('/:sid/join', authMiddleware, limits.servers(), async (req, res) => 
 });
 
 // GET /api/servers/:sid/members
+/** A role whose members stand apart in the member list (migration 144, presentation only). */
+interface ListGroup { id: string; name: string; color: string; position: number }
+
+/** The roles of a community set apart in the member list, highest first. Unreadable roles set nobody apart. */
+async function listGroups(serverId: string): Promise<ListGroup[]> {
+  try {
+    const roles = await Roles.findByServer(serverId) as Array<{ _id: string; name?: string; color?: string; position?: number; hoist?: unknown; displayOnProfile?: unknown }>;
+    // A role hidden from profiles is not shown in the list either: setting it apart would show who holds it.
+    return roles.filter((r) => r.hoist === true && r.displayOnProfile !== false)
+      .map((r) => ({ id: String(r._id), name: String(r.name ?? ''), color: String(r.color ?? ''), position: Number(r.position) || 0 }))
+      .sort((a, b) => b.position - a.position);
+  } catch { return []; }
+}
+
+/** The highest of a member's roles that stands apart, if any (D11-07-07). */
+function groupOf(memberRoles: unknown, groups: readonly ListGroup[]): ListGroup | undefined {
+  if (!groups.length) return undefined;
+  const mine = new Set(Array.isArray(memberRoles) ? memberRoles.map(String)
+    : typeof memberRoles === 'string' ? (() => { try { const v = JSON.parse(memberRoles) as unknown; return Array.isArray(v) ? v.map(String) : []; } catch { return []; } })() : []);
+  return groups.find((g) => mine.has(g.id));
+}
+
 router.get('/:sid/members', authMiddleware, async (req, res) => {
   const _u = castAuthed(req).user;
   const serverId = String(req.params.sid ?? '');
@@ -1267,12 +1289,19 @@ router.get('/:sid/members', authMiddleware, async (req, res) => {
     // the historical bare-array response until every consumer has migrated.
     const memberships = await Members.findByServer(serverId);
     const users       = await Users.findByIds(memberships.map(m => m.userId));
+    const groups      = await listGroups(serverId);
     const nickMap: Record<string, string> = {};
-    memberships.forEach(m => { if (m.nickname) nickMap[m.userId] = m.nickname; });
+    const groupMap: Record<string, ListGroup> = {};
+    memberships.forEach(m => {
+      if (m.nickname) nickMap[m.userId] = m.nickname;
+      const group = groupOf((m as { roles?: unknown }).roles, groups);
+      if (group) groupMap[m.userId] = group;
+    });
 
     return res.json(users.map(u => {
       const safe = sanitizeUser(u) as unknown as Record<string, unknown>;
       if (nickMap[u._id]) safe.nickname = nickMap[u._id];
+      if (groupMap[u._id]) safe.listGroup = groupMap[u._id];
       return safe;
     }));
   }
@@ -1317,12 +1346,15 @@ router.get('/:sid/members', authMiddleware, async (req, res) => {
   const userIds = page.map(row => String(row.userId));
   const users = await Users.findByIds(userIds);
   const usersById = new Map(users.map(user => [user._id, user]));
+  const groups = await listGroups(serverId);
   const members = page.flatMap(row => {
     const userId = String(row.userId);
     const user = usersById.get(userId);
     if (!user) return [];
     const safe = sanitizeUser(user) as unknown as Record<string, unknown>;
     if (row.nickname) safe.nickname = String(row.nickname);
+    const group = groupOf((row as { roles?: unknown }).roles, groups);
+    if (group) safe.listGroup = group;
     return [safe];
   });
   const boundary = page.at(-1);

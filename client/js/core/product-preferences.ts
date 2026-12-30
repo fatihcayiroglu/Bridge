@@ -65,6 +65,28 @@ export function setColourVision(value: ColourVision): ColourVision {
   return next;
 }
 
+/** D10-34-14: easier reading — a plain face, more space between letters, words and lines (css/modules/reading-ease.css). */
+export const READING_STYLES = ['standard', 'easy'] as const;
+export type ReadingStyle = (typeof READING_STYLES)[number];
+const READING_KEY = 'bridge_reading';
+
+export function getReadingStyle(): ReadingStyle {
+  return storage()?.getItem(READING_KEY) === 'easy' ? 'easy' : 'standard';
+}
+
+function showReadingStyle(value: ReadingStyle): void {
+  if (value === 'standard') delete document.documentElement.dataset.reading;
+  else document.documentElement.dataset.reading = value;
+}
+
+export function setReadingStyle(value: ReadingStyle): ReadingStyle {
+  const next: ReadingStyle = value === 'easy' ? 'easy' : 'standard';
+  if (next === 'standard') storage()?.removeItem(READING_KEY); else storage()?.setItem(READING_KEY, next);
+  showReadingStyle(next);
+  document.dispatchEvent(new CustomEvent('bridge:reading-style-changed', { detail: { reading: next } }));
+  return next;
+}
+
 /**
  * D10-34-16: one-handed use of a phone. Off, or the hand that holds it: Bridge then puts the controls that sit at the
  * top of the screen within reach of that thumb (core/ui/ReachBar.svelte) and keeps menus and sheets at the bottom.
@@ -111,6 +133,7 @@ export function initProductPreferences(): void {
   document.documentElement.dataset.aiAssistance = getAiAssistanceEnabled() ? 'enabled' : 'disabled';
   showColourVision(getColourVision());
   showOneHanded(getOneHanded());
+  showReadingStyle(getReadingStyle());
 
   BridgeRegistry.register('getUiDensity', getUiDensity);
   BridgeRegistry.register('setUiDensity', setUiDensity);
@@ -118,6 +141,8 @@ export function initProductPreferences(): void {
   BridgeRegistry.register('setTextSize', setTextSize);
   BridgeRegistry.register('getColourVision', getColourVision);
   BridgeRegistry.register('setColourVision', setColourVision);
+  BridgeRegistry.register('getReadingStyle', getReadingStyle);
+  BridgeRegistry.register('setReadingStyle', setReadingStyle);
   BridgeRegistry.register('getOneHanded', getOneHanded);
   BridgeRegistry.register('setOneHanded', setOneHanded);
   BridgeRegistry.register('getAiAssistanceEnabled', getAiAssistanceEnabled);

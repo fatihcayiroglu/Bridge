@@ -44,6 +44,7 @@ export const EXPORT_EXCLUSIONS: readonly ExportExclusion[] = [
   { table: 'bot_marketplace', reason: 'COMMUNITY_OWNED', why: 'Public marketplace listing.' },
   { table: 'lab_switches', reason: 'COMMUNITY_OWNED', why: 'Installation configuration: a Labs switch of the operator.' },
   { table: 'lab_switch_history', reason: 'COMMUNITY_OWNED', why: 'History of the installation Labs switches.' },
+  { table: 'channel_whiteboards', reason: 'COMMUNITY_OWNED', why: 'A whiteboard belongs to its channel and its strokes name nobody; the person is only who saved it, and it stays without their name.' },
   { table: 'incidents', reason: 'COMMUNITY_OWNED', why: 'An incident of the installation on the public status page; staff are only who wrote it, and it stays without their name.' },
   { table: 'automation_workflows', reason: 'COMMUNITY_OWNED', why: 'A server workflow; the person is only who made it.' },
   { table: 'automation_versions', reason: 'COMMUNITY_OWNED', why: 'Saved versions of a server workflow.' },

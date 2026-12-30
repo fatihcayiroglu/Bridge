@@ -725,6 +725,8 @@ impl Number {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::media::{CaptureChoice, CaptureTarget};
+    use gpui::Entity;
 
     #[test]
     fn numbers_are_read_as_they_are_written() {
@@ -735,6 +737,468 @@ mod tests {
             assert_eq!(Number::Kbps.read(wrong), None, "{wrong}");
             assert_eq!(Number::Part(0).read(wrong), None, "{wrong}");
         }
+    }
+
+    /// The share picker of a signed-in window, with `choice` among the sources and chosen if `chosen`.
+    fn picker_with(
+        cx: &mut gpui::TestAppContext,
+        choice: CaptureChoice,
+        chosen: bool,
+    ) -> (Entity<ClientView>, &mut gpui::VisualTestContext) {
+        let (view, cx, peer) = picker_and_peer(cx, choice, chosen);
+        std::mem::forget(peer);
+        (view, cx)
+    }
+
+    /// The same, with the other end of the line to the backend, to see what was sent.
+    fn picker_and_peer(
+        cx: &mut gpui::TestAppContext,
+        choice: CaptureChoice,
+        chosen: bool,
+    ) -> (
+        Entity<ClientView>,
+        &mut gpui::VisualTestContext,
+        crate::backend::BackendPeer,
+    ) {
+        cx.update(crate::ui::bind_keys);
+        cx.executor().allow_parking();
+        let (ui_link, peer) = crate::backend::link();
+        let commands = ui_link.commands.clone();
+        let (view, cx) = cx.add_window_view(move |window, cx| {
+            let mut v = ClientView::new(commands, window, cx);
+            let me = serde_json::json!({"_id": "u1", "username": "ben", "displayName": "Ben"});
+            v.state.apply(crate::state::NetEvent::LoggedIn {
+                user: serde_json::from_value(me).unwrap(),
+            });
+            v.state.conn = Some(crate::state::ConnState::Online);
+            v.state.voice = Some(crate::state::VoiceUi {
+                channel_id: "v1".into(),
+                phase: crate::state::VoicePhase::Connected,
+                sent_frames: 0,
+                peers: 1,
+                received_rtp: 0,
+                lost_rtp: 0,
+            });
+            v
+        });
+        cx.simulate_resize(gpui::size(px(1500.), px(1100.)));
+        view.update_in(cx, |v, window, cx| {
+            let target = choice.target.clone();
+            v.state.capture_targets.choices = vec![choice];
+            v.open_share(window, cx);
+            let picker = v.shell.picker.as_mut().unwrap();
+            if chosen {
+                picker.chosen = Some(target);
+            }
+            cx.notify();
+        });
+        cx.run_until_parked();
+        (view, cx, peer)
+    }
+
+    /// Where this build has no video codec, pictures cannot be shared, and the picker is not offered at all: in a
+    /// signed-in window, in a voice room, asking for it leaves no picker and no share overlay once it is drawn.
+    fn share_is_not_offered(cx: &mut gpui::TestAppContext) {
+        cx.update(crate::ui::bind_keys);
+        cx.executor().allow_parking();
+        let (ui_link, _peer) = crate::backend::link();
+        let commands = ui_link.commands.clone();
+        let (view, cx) = cx.add_window_view(move |window, cx| {
+            let mut v = ClientView::new(commands, window, cx);
+            let me = serde_json::json!({"_id": "u1", "username": "ben", "displayName": "Ben"});
+            v.state.apply(crate::state::NetEvent::LoggedIn {
+                user: serde_json::from_value(me).unwrap(),
+            });
+            v.state.conn = Some(crate::state::ConnState::Online);
+            v
+        });
+        cx.simulate_resize(gpui::size(px(1500.), px(1100.)));
+        view.update_in(cx, |v, window, cx| {
+            v.state.capture_targets.choices = vec![screen_of_4k()];
+            v.open_share(window, cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        view.update_in(cx, |v, window, cx| {
+            assert!(!v.may_show());
+            // What every drawing does first.
+            v.tidy_overlay(window, cx);
+            assert!(v.shell.picker.is_none() && v.shell.overlay != Some(Overlay::Share));
+        });
+    }
+
+    fn screen_of_4k() -> CaptureChoice {
+        let mut screen =
+            CaptureChoice::new(CaptureTarget::AnyCamera, "Display 1", Some((3840, 2160)));
+        screen.fps = Some(60);
+        screen
+    }
+
+    #[gpui::test]
+    fn each_purpose_sets_its_size_and_the_nearest_possible_is_planned(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        if !bridge_voice::video::VIDEO_CODEC_BUILT {
+            return share_is_not_offered(cx);
+        }
+        // Nothing chosen yet, and outside a voice room: how screens will be shared is set before, with
+        // no plan of a server to hold it back.
+        let (view, cx) = picker_with(cx, screen_of_4k(), false);
+        view.update(cx, |v, cx| {
+            v.state.voice = None;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let wanted: [(&str, (u32, u32)); 10] = [
+            ("saving", (480, 15)),
+            ("performance", (720, 30)),
+            ("balanced", (1080, 15)),
+            ("text", (NATIVE, 15)),
+            ("film", (1080, 30)),
+            ("game", (1080, 60)),
+            ("fast", (1080, 120)),
+            ("four", (2160, 30)),
+            ("eight", (4320, 30)),
+            ("maximum", (NATIVE, 60)),
+        ];
+        let mut rates = vec![];
+        for (key, (high, fps)) in wanted {
+            // An exact purpose that this computer or the line cannot do is refused, with the reason, and
+            // changes nothing; what the encoder measured on this computer decides that.
+            let (before, refused) = view.read_with(cx, |v, _| {
+                let picker = v.shell.picker.as_ref().unwrap();
+                let plan = v.plan(VideoKind::Screen, None, picker);
+                let size = Size::new(high, fps);
+                let exact = PURPOSES.iter().find(|p| p.key == key).unwrap().exact;
+                (
+                    v.state.share_how.size(VideoKind::Screen),
+                    exact && plan.why_not(size).is_some(),
+                )
+            });
+            view.update_in(cx, |v, window, cx| {
+                let pressed = v.press_named(&format!("share-for-{key}"), window, cx);
+                assert!(pressed, "{key} is not on screen");
+            });
+            cx.run_until_parked();
+            view.read_with(cx, |v, _| {
+                let liked = v.state.share_how.size(VideoKind::Screen);
+                if refused {
+                    assert_eq!(liked, before, "{key} is refused and changes nothing");
+                    return;
+                }
+                assert_eq!(
+                    (liked.high, liked.fps),
+                    (high, fps),
+                    "{key} asks for its own size"
+                );
+                // For a source of 3840×2160 at 60 a second, what it has not cannot be sent.
+                let speed = Speeds::known(v.state.capture_status.codec);
+                let plan = Plan::new(liked, screen_of_4k().has(), speed, None);
+                let (w, h) = plan.sends().expect("something is sent");
+                assert!(
+                    w <= 3840 && h <= 2160,
+                    "{key} sends no more than the source: {w}×{h}"
+                );
+                assert!(plan.now.fps <= 60, "{key}: {} a second", plan.now.fps);
+                let (kbps, _) = plan.line();
+                assert!(kbps > 0, "{key} plans a rate");
+                rates.push((key, kbps));
+            });
+        }
+        // Saving uses the least of the line, the most of the source the most.
+        let rate = |key: &str| rates.iter().find(|(k, _)| *k == key).unwrap().1;
+        assert!(
+            rate("saving") < rate("balanced") && rate("balanced") <= rate("maximum"),
+            "{rates:?}"
+        );
+    }
+
+    #[gpui::test]
+    fn the_summary_names_source_plan_codec_and_sound_and_calls_a_plan_a_plan(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        if !bridge_voice::video::VIDEO_CODEC_BUILT {
+            return share_is_not_offered(cx);
+        }
+        let mut camera = CaptureChoice::new(CaptureTarget::AnyCamera, "Camera", Some((1280, 720)));
+        camera.fps = Some(30);
+        let (view, cx) = picker_with(cx, camera, true);
+        view.read_with(cx, |v, _| {
+            let picker = v.shell.picker.as_ref().unwrap();
+            let lines = v
+                .share_summary(picker)
+                .expect("a summary beside the button");
+            assert_eq!(lines.len(), 3, "{lines:?}");
+            assert!(lines[0].starts_with("Camera"), "{lines:?}");
+            let from = i18n::tf(Msg::SumFrom, &[("size", "1280×720")]);
+            assert!(lines[0].contains(&from), "{lines:?}");
+            let choice = &v.state.capture_targets.choices[0];
+            let plan = v.plan(VideoKind::Camera, Some(choice), picker);
+            let (w, h) = plan.sends().unwrap();
+            let fps = plan.now.fps.to_string();
+            let size = format!("{w}×{h}");
+            let rate = mbit(plan.line().0);
+            let of = [("size", &*size), ("fps", &*fps), ("rate", &*rate)];
+            // Nothing is sent yet, so it is what is planned, never what was measured.
+            assert!(
+                lines[1].starts_with(&i18n::tf(Msg::SumPlanned, &of)),
+                "{lines:?}"
+            );
+            assert!(
+                !lines[1].starts_with(&i18n::tf(Msg::SumReal, &of)),
+                "{lines:?}"
+            );
+            let codec = i18n::t(match plan.codec() {
+                Codec::Vp8 => Msg::SumCodec,
+                Codec::H264 => Msg::SumChip,
+            });
+            assert!(lines[1].ends_with(codec), "{lines:?}");
+            assert!(lines[2].starts_with(i18n::t(Msg::SumNoSound)), "{lines:?}");
+        });
+        // Once it is sent and measured, what was measured takes the place of the plan.
+        view.update(cx, |v, cx| {
+            let share = crate::media::Share {
+                target: CaptureTarget::AnyCamera,
+                name: "Camera".into(),
+                how: v.state.share_how,
+                part: None,
+                most_kbps: None,
+            };
+            let real = crate::media::Real {
+                size: (960, 540),
+                fps: 24,
+                kbps: 1_234,
+                codec: Codec::Vp8,
+                round_trip: None,
+            };
+            v.state.capture_status.camera = true;
+            let running = crate::media::Running {
+                share,
+                paused: false,
+                real: Some(real),
+            };
+            v.state.capture_status.running = vec![running];
+            cx.notify();
+        });
+        cx.run_until_parked();
+        view.read_with(cx, |v, _| {
+            let lines = v.share_summary(v.shell.picker.as_ref().unwrap()).unwrap();
+            let rate = mbit(1_234);
+            let of = [("size", "960×540"), ("fps", "24"), ("rate", &*rate)];
+            assert!(
+                lines[1].starts_with(&i18n::tf(Msg::SumReal, &of)),
+                "{lines:?}"
+            );
+            assert!(lines[1].ends_with(i18n::t(Msg::SumCodec)), "{lines:?}");
+        });
+    }
+
+    #[gpui::test]
+    fn nothing_is_sent_before_share_is_pressed_and_its_buttons_stay_in_reach(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        if !bridge_voice::video::VIDEO_CODEC_BUILT {
+            return share_is_not_offered(cx);
+        }
+        let mut camera = CaptureChoice::new(CaptureTarget::AnyCamera, "Camera", Some((1280, 720)));
+        camera.fps = Some(30);
+        let (view, cx, mut peer) = picker_and_peer(cx, camera, true);
+        let there = |view: &Entity<ClientView>, cx: &mut gpui::VisualTestContext, key: &str| {
+            cx.run_until_parked();
+            view.read_with(cx, |v, _| v.press_bounds(key).is_some())
+        };
+        let press = |view: &Entity<ClientView>, cx: &mut gpui::VisualTestContext, key: &str| {
+            view.update_in(cx, |v, window, cx| {
+                assert!(v.press_named(key, window, cx), "{key}")
+            });
+            cx.run_until_parked();
+        };
+        let started = |peer: &mut crate::backend::BackendPeer| {
+            let mut n = 0;
+            while let Ok(command) = peer.commands.try_recv() {
+                if let Command::Capture {
+                    action: crate::media::CaptureAction::Start(_),
+                    ..
+                } = command
+                {
+                    n += 1;
+                }
+            }
+            n
+        };
+        // Choosing, changing and the simple and the advanced settings send nothing.
+        press(&view, cx, "share-for-performance");
+        assert!(there(&view, cx, "share-advanced"));
+        press(&view, cx, "share-advanced");
+        view.read_with(cx, |v, _| assert!(v.state.share_how.advanced));
+        // In the advanced settings the groups fold, one by one.
+        assert!(there(&view, cx, "share-fold-0"));
+        press(&view, cx, "share-fold-0");
+        press(&view, cx, "share-fold-0");
+        assert_eq!(
+            started(&mut peer),
+            0,
+            "nothing of the picture left before Share"
+        );
+        // Share and Cancel stay in reach, in a narrow window too.
+        for wide in [1500., 800.] {
+            cx.simulate_resize(gpui::size(px(wide), px(700.)));
+            assert!(
+                there(&view, cx, "share-start") && there(&view, cx, "share-cancel"),
+                "{wide}"
+            );
+        }
+        press(&view, cx, "share-start");
+        assert_eq!(started(&mut peer), 1, "Share starts it, once");
+        view.read_with(cx, |v, _| {
+            assert!(v.shell.picker.is_none(), "the picker closes")
+        });
+    }
+
+    #[gpui::test]
+    fn where_nothing_is_chosen_a_note_says_to_choose_and_share_waits(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        if !bridge_voice::video::VIDEO_CODEC_BUILT {
+            return share_is_not_offered(cx);
+        }
+        let (view, cx, mut peer) = picker_and_peer(cx, screen_of_4k(), false);
+        view.read_with(cx, |v, _| {
+            assert!(v.shell.picker.as_ref().unwrap().chosen.is_none())
+        });
+        view.update_in(cx, |v, window, cx| {
+            v.press_named("share-start", window, cx);
+        });
+        cx.run_until_parked();
+        let mut sent = 0;
+        while let Ok(command) = peer.commands.try_recv() {
+            sent += usize::from(matches!(command, Command::Capture { .. }));
+        }
+        assert_eq!(sent, 0, "nothing starts without a choice");
+        view.read_with(cx, |v, _| {
+            assert!(v.shell.picker.is_some(), "the picker stays open")
+        });
+    }
+
+    #[gpui::test]
+    fn a_running_share_is_paused_resumed_and_stopped_and_camera_and_screen_each_have_a_line(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        let (view, cx, mut peer) = picker_and_peer(cx, screen_of_4k(), false);
+        let running = |target: CaptureTarget, name: &str, paused: bool| crate::media::Running {
+            share: crate::media::Share {
+                target,
+                name: name.into(),
+                how: crate::media::How::default(),
+                part: None,
+                most_kbps: None,
+            },
+            paused,
+            real: None,
+        };
+        let sent = |peer: &mut crate::backend::BackendPeer| {
+            let mut out = vec![];
+            while let Ok(command) = peer.commands.try_recv() {
+                if let Command::Capture { action, .. } = command {
+                    out.push(action);
+                }
+            }
+            out
+        };
+        // One line for each that is shared.
+        view.update(cx, |v, cx| {
+            v.state.capture_status.camera = true;
+            v.state.capture_status.running =
+                vec![running(CaptureTarget::AnyCamera, "Camera", false)];
+            assert_eq!(v.share_strip(cx).len(), 1);
+            let screen = running(CaptureTarget::AnyCamera, "Display 1", false);
+            v.state.capture_status.running.push(screen);
+            assert_eq!(v.share_strip(cx).len(), 2);
+            v.state.capture_status.running.pop();
+        });
+        sent(&mut peer);
+        view.update(cx, |v, _| {
+            let kind = VideoKind::Camera;
+            // Paused once; pausing what rests already sends nothing.
+            let paused = v.state.pause_capture(kind);
+            assert!(matches!(&paused[..], [Command::Capture { action: crate::media::CaptureAction::Pause(k), .. }] if *k == kind));
+            v.state.capture_status.running[0].paused = true;
+            assert!(v.state.pause_capture(kind).is_empty());
+            // Going on starts the same share again.
+            let resumed = v.state.resume_capture(kind);
+            let [Command::Capture { action: crate::media::CaptureAction::Start(share), .. }] = &resumed[..] else {
+                panic!("{resumed:?}");
+            };
+            assert_eq!(share.name, "Camera");
+            // Stopping ends it.
+            let stopped = v.state.stop_capture(kind);
+            assert!(matches!(&stopped[..], [Command::Capture { action: crate::media::CaptureAction::Stop(k), .. }] if *k == kind));
+            // Outside a voice room nothing is sent.
+            v.state.voice = None;
+            assert!(v.state.stop_capture(kind).is_empty() && v.state.pause_capture(kind).is_empty());
+        });
+    }
+
+    /// The automatic choice can be left: size, rate and bit rate are set by hand and kept, and the
+    /// automatic bit rate comes back with one press (D14-02-07).
+    #[gpui::test]
+    fn size_rate_and_bit_rate_are_set_by_hand_and_the_automatic_rate_comes_back(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        if !bridge_voice::video::VIDEO_CODEC_BUILT {
+            return share_is_not_offered(cx);
+        }
+        let mut camera = CaptureChoice::new(CaptureTarget::AnyCamera, "Camera", Some((1280, 720)));
+        camera.fps = Some(30);
+        let (view, cx) = picker_with(cx, camera, true);
+        let press = |view: &Entity<ClientView>, cx: &mut gpui::VisualTestContext, key: &str| {
+            cx.run_until_parked();
+            view.update_in(cx, |v, window, cx| {
+                assert!(v.press_named(key, window, cx), "{key}")
+            });
+            cx.run_until_parked();
+        };
+        let size = |view: &Entity<ClientView>, cx: &mut gpui::VisualTestContext| {
+            view.read_with(cx, |v, _| v.state.share_how.size(VideoKind::Camera))
+        };
+        press(&view, cx, "share-advanced");
+        press(&view, cx, "share-rate-24");
+        assert_eq!(size(&view, cx).fps, 24);
+        // What this computer's encoder can do decides the nearest possible: the rate stays unless it cannot.
+        let planned = |view: &Entity<ClientView>, cx: &mut gpui::VisualTestContext, want: Size| {
+            view.read_with(cx, |v, _| {
+                let picker = v.shell.picker.as_ref().unwrap();
+                let choice = v.state.capture_targets.choices.first();
+                v.plan(VideoKind::Camera, choice, picker).possible(want)
+            })
+        };
+        let wanted = Size {
+            high: 480,
+            ..size(&view, cx)
+        };
+        let expected = planned(&view, cx, wanted);
+        press(&view, cx, "share-high-480");
+        let now = size(&view, cx);
+        assert_eq!(
+            (now.high, now.fps),
+            (expected.high, expected.fps),
+            "the rate stays when the size changes, as far as the computer can"
+        );
+        assert_eq!(now.high, 480);
+        assert_eq!(now.kbps, None, "the bit rate is still chosen by itself");
+        press(&view, cx, "share-more-kbps");
+        let by_hand = size(&view, cx).kbps.expect("a bit rate of its own");
+        assert!(by_hand >= OWN_KBPS.0, "{by_hand}");
+        press(&view, cx, "share-more-kbps");
+        assert!(size(&view, cx).kbps.unwrap() > by_hand);
+        press(&view, cx, "share-rate-auto");
+        let now = size(&view, cx);
+        assert_eq!((now.high, now.fps, now.kbps), (480, expected.fps, None));
+        // A size of its own, between the usual ones.
+        press(&view, cx, "share-more-high");
+        let own = size(&view, cx).high;
+        assert!(own > 480 && own < 720 && !HEIGHTS.contains(&own), "{own}");
+        assert_eq!(own % 2, 0, "the pictures have an even number of rows");
     }
 
     #[test]

@@ -345,6 +345,10 @@
     <div class="channel-header" id="channel-header">
       <!-- D29-09-05: back and forward through the places opened in this visit (core/navigation-history.ts), the same as
            Alt+← / Alt+→ and a mouse's side buttons. Disabled while there is nowhere to go. -->
+      <!-- D11-05-09: folds the channel panel away and opens it again (core/layout/panel-resize.ts), kept on this device. -->
+      <button type="button" class="h-btn tooltip" id="btn-sidebar" data-tip-i18n="pf_sidebar_hide" data-tip="Kanal panelini gizle" data-i18n-aria-label="pf_sidebar_hide" data-bridge-action="toggleChannelSidebar" aria-label="Kanal panelini gizle" aria-expanded="true">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15"/></svg>
+      </button>
       <button type="button" class="h-btn h-nav-btn tooltip" id="btn-nav-back" data-tip-i18n="nav_back" data-tip="Geri" data-i18n-aria-label="nav_back" aria-label="Geri" data-bridge-action="navigateBack" disabled aria-disabled="true">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg>
       </button>

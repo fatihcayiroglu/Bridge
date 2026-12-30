@@ -22,6 +22,7 @@ interface RoleRow {
   permissions: number;
   position: number;
   displayOnProfile?: boolean;
+  hoist?: boolean;
 }
 
 async function getMemberPerms(userId: string, serverId: string): Promise<number> {
@@ -349,7 +350,7 @@ router.patch('/:sid/roles/:rid', authMiddleware, limits.roles(), async (req: Req
     return void res.status(403).json({ error: 'Role hierarchy prevents managing this role' });
 
   const body = (req.body && typeof req.body === 'object' && !Array.isArray(req.body)) ? req.body as Record<string, unknown> : {};
-  const { name, color, permissions, displayOnProfile } = body;
+  const { name, color, permissions, displayOnProfile, hoist } = body;
   if (name !== undefined && typeof name !== 'string') return void res.status(400).json({ error: 'Role name must be a string' });
   if (color !== undefined && typeof color !== 'string') return void res.status(400).json({ error: 'Role color must be a string' });
   const updates: Record<string, unknown> = {};
@@ -376,6 +377,11 @@ router.patch('/:sid/roles/:rid', authMiddleware, limits.roles(), async (req: Req
       return void res.status(400).json({ error: 'displayOnProfile must be a boolean' });
     updates['displayOnProfile'] = displayOnProfile;
   }
+  // SUNUM AYARI — YETKI DEGILDIR (migration 144, D11-07-07): the role's members stand apart in the member list.
+  if (hoist !== undefined) {
+    if (typeof hoist !== 'boolean') return void res.status(400).json({ error: 'hoist must be a boolean' });
+    updates['hoist'] = hoist;
+  }
 
   await Roles.update(rid, sid, updates);
   const updated = await Roles.findByIdAndServer(rid, sid) as RoleRow | null;
@@ -385,6 +391,14 @@ router.patch('/:sid/roles/:rid', authMiddleware, limits.roles(), async (req: Req
       roleName: existing.name,
       before: { displayOnProfile: existing.displayOnProfile !== false },
       after:  { displayOnProfile },
+    });
+  }
+
+  if (hoist !== undefined && hoist !== (existing.hoist === true)) {
+    await logAudit(sid, _u.id, 'ROLE_MEMBER_LIST_GROUP_UPDATE', rid, {
+      roleName: existing.name,
+      before: { hoist: existing.hoist === true },
+      after:  { hoist },
     });
   }
 

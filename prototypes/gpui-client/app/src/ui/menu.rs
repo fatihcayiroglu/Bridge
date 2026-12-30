@@ -704,6 +704,68 @@ mod tests {
         assert_eq!(rank("Genel sohbet", "  "), Some(0));
     }
 
+    #[gpui::test]
+    fn ctrl_k_opens_the_palette_which_finds_a_conversation_and_goes_there(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        use crate::messaging::{ConvKey, ConvSummary, Face};
+        cx.update(crate::ui::bind_keys);
+        cx.executor().allow_parking();
+        let (ui_link, peer) = crate::backend::link();
+        std::mem::forget(peer);
+        let commands = ui_link.commands.clone();
+        let (view, cx) = cx.add_window_view(move |window, cx| {
+            let mut v = ClientView::new(commands, window, cx);
+            let me = serde_json::json!({"_id": "u1", "username": "ben", "displayName": "Ben"});
+            v.state.apply(crate::state::NetEvent::LoggedIn {
+                user: serde_json::from_value(me).unwrap(),
+            });
+            v.state.conn = Some(crate::state::ConnState::Online);
+            let conv = |id: &str, title: &str| ConvSummary {
+                key: ConvKey::Dm(id.into()),
+                title: title.into(),
+                face: Face::default(),
+                peer_id: Some(id.into()),
+                unread: 0,
+                last_at: 0.,
+                encrypted: false,
+            };
+            v.state.inbox.convs = vec![conv("d1", "Ayşe Yılmaz"), conv("d2", "Kerem")];
+            v
+        });
+        cx.simulate_resize(gpui::size(px(1300.), px(900.)));
+        cx.run_until_parked();
+        // Ctrl+K (Cmd+K on a Mac) opens it, wherever the focus is.
+        cx.simulate_keystrokes("secondary-k");
+        cx.run_until_parked();
+        view.read_with(cx, |v, _| {
+            assert_eq!(v.shell.overlay, Some(Overlay::Palette))
+        });
+        // What is typed finds a conversation by its name, whatever the case.
+        cx.simulate_input("AYŞE");
+        cx.run_until_parked();
+        let found = view.read_with(cx, |v, cx| {
+            let typed = v.shell.palette_field.read(cx).text().to_string();
+            v.palette_items(&typed)
+                .into_iter()
+                .map(|item| item.key)
+                .collect::<Vec<_>>()
+        });
+        assert_eq!(
+            found.first().map(String::as_str),
+            Some("go-conv-0"),
+            "{found:?}"
+        );
+        assert!(!found.iter().any(|key| key == "go-conv-1"), "{found:?}");
+        // Enter goes there and closes the palette.
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        view.read_with(cx, |v, _| {
+            assert_eq!(v.shell.overlay, None);
+            assert_eq!(v.state.inbox.selected, Some(ConvKey::Dm("d1".into())));
+        });
+    }
+
     #[test]
     fn no_emoji_is_offered_twice() {
         for (i, emoji) in EMOJI.iter().enumerate() {

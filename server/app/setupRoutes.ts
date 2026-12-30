@@ -69,6 +69,7 @@ import guardianRouter                       from '../routes/guardian';
 import feedbackRouter                       from '../routes/feedback';
 import automationRouter                     from '../routes/automation';
 import dashboardsRouter                     from '../routes/dashboards';
+import whiteboardsRouter                    from '../routes/whiteboards';
 import { securityTxt }                      from '../lib/securityTxt';
 import { adminPersonalDataRequestsRouter }  from '../routes/personalDataRequests';
 import interactionsRouter                   from '../routes/interactions';
@@ -194,6 +195,7 @@ export function setupRoutes(app: Application): void {
   mountApi('/channels', channelPagesRouter);
   mountApi('/channels', channelFormsRouter); // D10-20-06 forms of a channel
   mountApi('/channels', worldRoomsRouter); // D10-09-03 the room of a voice channel's world
+  mountApi('/channels', whiteboardsRouter); // D10-11-07 whiteboards a channel keeps
   mountApi('/channels', channelPlaylistsRouter); // D10-21-04 playlists shared to a channel
   mountApi('/account/media', accountMediaRouter); // D10-21-05/06/08 a person's own media library
   mountApi('/account/calendar', myCalendarRouter); // D10-11-05 a person's own calendar across their communities

@@ -178,6 +178,7 @@ function explanation(refusal: StepUpRefusal): string {
     case 'email.change': return t('stepup_why_email_change');
     case 'passkey.add': return t('stepup_why_passkey_add');
     case 'device.pair': return t('stepup_why_device_pair');
+    case 'session.trust': return t('stepup_why_session_trust');
     case 'passkey.remove': return t('stepup_why_passkey_remove');
     case 'password.set': return t('stepup_why_password_set');
     case 'password.remove': return t('stepup_why_password_remove');

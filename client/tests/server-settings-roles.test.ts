@@ -94,6 +94,29 @@ describe('Profil rolleri yonetimi', () => {
     expect(JSON.parse(String((init as RequestInit).body))).toEqual({ displayOnProfile: false });
   });
 
+  it('D11-07-07: listede ayri gosterme yalniz hoist sunum ayarini PATCH eder, ret olunca geri alinir', async () => {
+    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') {
+        const body = JSON.parse(String(init.body));
+        return body.hoist === false ? response({ error: 'no' }, 403) : response({ ...roles[1], hoist: body.hoist });
+      }
+      return response(roles);
+    });
+    await mountTab();
+    const boxes = host.querySelectorAll<HTMLInputElement>('[data-testid="role-list-group"]');
+    expect(boxes).toHaveLength(2);
+    const developer = boxes[0]!;
+    expect(developer.checked).toBe(false);
+    expect(developer.getAttribute('aria-label')).toContain('Developer');
+    developer.click();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(String((fetchMock.mock.calls[1]![1] as RequestInit).body))).toEqual({ hoist: true });
+    await vi.waitFor(() => { flushSync(); const box = host.querySelectorAll<HTMLInputElement>('[data-testid="role-list-group"]')[0]!; expect(box.checked).toBe(true); expect(box.disabled).toBe(false); });
+    host.querySelectorAll<HTMLInputElement>('[data-testid="role-list-group"]')[0]!.click();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    await vi.waitFor(() => { flushSync(); const box = host.querySelectorAll<HTMLInputElement>('[data-testid="role-list-group"]')[0]!; expect(box.disabled).toBe(false); expect(box.checked).toBe(true); });
+  });
+
   it('sunucu degistiyse eski sunucuya yazmayi fail-closed engeller', async () => {
     await mountTab();
     setCurrent({ _id: 'srv-other' });

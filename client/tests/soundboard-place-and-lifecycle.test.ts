@@ -50,9 +50,29 @@ describe('where the soundboard stands', () => {
     vi.stubGlobal('ResizeObserver', class { constructor(public run: () => void) {} observe(one: Element) { seen.push(one); this.run(); } disconnect = ended; });
     apiFetch.mockResolvedValue(answer([sound(1)]));
     await openSoundboard();
-    expect(seen).toEqual([document.querySelector('.main-content'), document.getElementById('msg-input-wrap')]);
+    const strip = document.querySelector('.soundboard-categories')!;
+    expect(seen).toEqual([document.querySelector('.main-content'), document.getElementById('msg-input-wrap'), strip, ...strip.querySelectorAll('.soundboard-category')]);
     closeSoundboardPanel();
     expect(ended).toHaveBeenCalledTimes(1);
+  });
+
+  it('says there are more collections once the strip itself becomes narrower than its tabs', async () => {
+    let resized: (() => void) | null = null;
+    vi.stubGlobal('ResizeObserver', class { constructor(run: () => void) { resized = run; } observe() {} disconnect() {} });
+    apiFetch.mockResolvedValue(answer([sound(1)]));
+    await openSoundboard();
+    const strip = document.querySelector<HTMLElement>('.soundboard-categories')!; const frame = strip.parentElement!;
+    expect(frame.hasAttribute('data-more-after')).toBe(false);
+    // No window resize: only the strip's own box changes, as a slow engine reports it later.
+    Object.defineProperty(strip, 'scrollWidth', { configurable: true, value: 600 });
+    Object.defineProperty(strip, 'clientWidth', { configurable: true, value: 300 });
+    resized!();
+    expect(frame.hasAttribute('data-more-after')).toBe(true);
+    expect(frame.hasAttribute('data-more-before')).toBe(false);
+    Object.defineProperty(strip, 'scrollWidth', { configurable: true, value: 300 });
+    resized!();
+    expect(frame.hasAttribute('data-more-after')).toBe(false);
+    closeSoundboardPanel();
   });
 
   it('does not bring up the keyboard of a touch screen', async () => {

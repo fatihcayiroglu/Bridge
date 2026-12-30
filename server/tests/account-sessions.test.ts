@@ -66,7 +66,9 @@ describe('account sessions', () => {
     const { body } = await list(laptop);
     expect(body.sessions.map((s: { client: string; current: boolean }) => [s.client, s.current]).sort())
       .toEqual([['chrome/android', false], ['firefox/linux', true]]);
-    expect(Object.keys(body.sessions[0]).sort()).toEqual(['client', 'current', 'id', 'startedAt', 'usedAt']);
+    // Besides these, only the owner's own mark of a trusted device and the name they gave it (migration 145).
+    expect(Object.keys(body.sessions[0]).sort()).toEqual(['client', 'current', 'id', 'name', 'startedAt', 'trusted', 'trustedAt', 'usedAt']);
+    expect(body.sessions.map((s: { trusted: boolean; name: unknown; trustedAt: unknown }) => [s.trusted, s.name, s.trustedAt])).toEqual([[false, null, null], [false, null, null]]);
     expect(body.activity.map((a: { kind: string }) => a.kind)).toEqual(['sign_in', 'sign_in']);
     expect(JSON.stringify(body)).not.toMatch(/Mozilla|127\.0\.0\.1|140\.0/);
   });

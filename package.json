@@ -205,8 +205,8 @@
     "engine.io": "6.6.13",
     "socket.io-adapter": "2.5.9",
     "test-exclude": {
-      "minimatch": "11.0.20"
+      "minimatch": "11.0.31"
     },
-    "minimatch": "11.0.20"
+    "minimatch": "11.0.31"
   }
 }

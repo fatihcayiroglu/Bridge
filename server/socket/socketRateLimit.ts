@@ -93,6 +93,9 @@ export const SOCKET_RL: Record<string, { max: number; windowMs: number }> = {
   // seconds of drawing dropped the user's chat, `draw:stroke-end` and leave events.
   'draw:cursor':   { max: _n('RL_SOCK_DRAW_CURSOR_MAX', 900), windowMs: _n('RL_SOCK_DRAW_CURSOR_WIN', 60_000) },
   'draw:stroke':   { max: _n('RL_SOCK_DRAW_STROKE_MAX', 900), windowMs: _n('RL_SOCK_DRAW_STROKE_WIN', 60_000) },
+  // Saving a whiteboard writes up to a whole session to the database, and opening one redraws it for everybody.
+  'draw:save-board': { max: _n('RL_SOCK_DRAW_SAVE_MAX', 6), windowMs: _n('RL_SOCK_DRAW_SAVE_WIN', 60_000) },
+  'draw:open-board': { max: _n('RL_SOCK_DRAW_OPEN_MAX', 12), windowMs: _n('RL_SOCK_DRAW_OPEN_WIN', 60_000) },
   '*':             { max: _n('RL_SOCK_EVENT_MAX', 200),  windowMs: _n('RL_SOCK_EVENT_WIN', 60_000) },
 };
 

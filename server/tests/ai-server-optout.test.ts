@@ -69,6 +69,7 @@ jest.mock('../lib/fetch', () => ({ fetchT: (...a: unknown[]) => (fetchT as unkno
 
 import express from 'express';
 import request from 'supertest';
+import { withConsent, withYes } from './helpers/aiConsent';
 import jwt from 'jsonwebtoken';
 import db from '../db/loader';
 import aiRouter from '../routes/ai';
@@ -112,17 +113,19 @@ const setAi = (sid: string, aiEnabled: unknown, as = OWNER) =>
   request(app()).patch(`/api/servers/${sid}`).set('Authorization', `Bearer ${tok(as)}`).send({ aiEnabled });
 
 // Every provider-reaching request, aimed at a server's content.
-const ROUTES: Array<{ name: string; run: (sid: 's1' | 's2') => request.Test; local?: boolean }> = [
-  { name: 'summarize', local: true, run: (sid) => request(app()).get(`/api/ai/summarize/${sid === 's1' ? 'c1' : 'c2'}`).set('Authorization', `Bearer ${tok(MEMBER)}`) },
-  { name: 'suggest-reply', local: true, run: (sid) => request(app()).get(`/api/ai/suggest-reply/${sid === 's1' ? 'c1' : 'c2'}`).set('Authorization', `Bearer ${tok(MEMBER)}`) },
-  { name: 'ask/stream', run: (sid) => request(app()).get(`/api/ai/ask/stream?q=hi&channelId=${sid === 's1' ? 'c1' : 'c2'}`).set('Authorization', `Bearer ${tok(MEMBER)}`) },
-  { name: 'stream', run: (sid) => request(app()).get(`/api/ai/stream?q=hi&channelId=${sid === 's1' ? 'c1' : 'c2'}`).set('Authorization', `Bearer ${tok(MEMBER)}`) },
-  { name: 'clyde/stream', run: (sid) => request(app()).get(`/api/ai/clyde/stream?q=hi&channelId=${sid === 's1' ? 'c1' : 'c2'}`).set('Authorization', `Bearer ${tok(MEMBER)}`) },
+const ROUTES: Array<{ name: string; run: (sid: 's1' | 's2', consent?: string) => request.Test; local?: boolean }> = [
+  { name: 'summarize', local: true, run: (sid, consent) => request(app()).get(withConsent(`/api/ai/summarize/${sid === 's1' ? 'c1' : 'c2'}`, consent)).set('Authorization', `Bearer ${tok(MEMBER)}`) },
+  { name: 'suggest-reply', local: true, run: (sid, consent) => request(app()).get(withConsent(`/api/ai/suggest-reply/${sid === 's1' ? 'c1' : 'c2'}`, consent)).set('Authorization', `Bearer ${tok(MEMBER)}`) },
+  { name: 'ask/stream', run: (sid, consent) => request(app()).get(withConsent(`/api/ai/ask/stream?q=hi&channelId=${sid === 's1' ? 'c1' : 'c2'}`, consent)).set('Authorization', `Bearer ${tok(MEMBER)}`) },
+  { name: 'stream', run: (sid, consent) => request(app()).get(withConsent(`/api/ai/stream?q=hi&channelId=${sid === 's1' ? 'c1' : 'c2'}`, consent)).set('Authorization', `Bearer ${tok(MEMBER)}`) },
+  { name: 'clyde/stream', run: (sid, consent) => request(app()).get(withConsent(`/api/ai/clyde/stream?q=hi&channelId=${sid === 's1' ? 'c1' : 'c2'}`, consent)).set('Authorization', `Bearer ${tok(MEMBER)}`) },
   { name: 'moderate', local: true, run: (sid) => request(app()).post('/api/ai/moderate').set('Authorization', `Bearer ${tok(MEMBER)}`).send({ messageId: sid === 's1' ? 'm1' : 'm2' }) },
-  { name: 'translate', run: (sid) => request(app()).post('/api/ai/translate').set('Authorization', `Bearer ${tok(MEMBER)}`).send({ text: 'merhaba', targetLang: 'en', serverId: sid }) },
+  { name: 'translate', run: (sid, consent) => request(app()).post('/api/ai/translate').set('Authorization', `Bearer ${tok(MEMBER)}`).send({ text: 'merhaba', targetLang: 'en', serverId: sid, ...(consent ? { consent } : {}) }) },
   { name: 'semantic search', local: true, run: (sid) => request(app()).post('/api/semantic/search').set('Authorization', `Bearer ${tok(MEMBER)}`).send({ query: 'plans', serverId: sid }) },
   { name: 'digest', local: true, run: (sid) => request(app()).get(`/api/semantic/digest/${sid}`).set('Authorization', `Bearer ${tok(MEMBER)}`) },
 ];
+/** The route as a person who saw the preview and said yes to it. */
+const agreed = (route: (typeof ROUTES)[number], sid: 's1' | 's2') => withYes((consent) => route.run(sid, consent));
 
 beforeEach(async () => {
   (db as unknown as { _reset?: () => void })._reset?.();
@@ -170,7 +173,7 @@ describe('the owner controls the setting; nobody else can', () => {
 
 describe('enabled server: every route reaches the provider (positive control)', () => {
   it.each(ROUTES.map((r) => [r.name, r] as const))('%s sends the request to the provider', async (_n, route) => {
-    const r = await route.run('s1');
+    const r = await agreed(route, 's1');
     expect(r.status).toBeLessThan(400);
     expect(providerCalls().length).toBeGreaterThan(0);
   });
@@ -180,7 +183,7 @@ describe('disabled server: zero provider traffic from every route', () => {
   it.each(ROUTES.map((r) => [r.name, r] as const))('%s', async (_n, route) => {
     await setAi('s1', false);
     sent.length = 0;
-    const r = await route.run('s1');
+    const r = await agreed(route, 's1');
     expect(providerCalls()).toHaveLength(0);
     if (route.local) {
       // Routes with a local fallback still answer, flagged, without AI.
@@ -195,7 +198,7 @@ describe('disabled server: zero provider traffic from every route', () => {
   it('the private canary never appears in anything sent out', async () => {
     await setAi('s1', false);
     sent.length = 0;
-    for (const route of ROUTES) await route.run('s1');
+    for (const route of ROUTES) await agreed(route, 's1');
     expect(sent.map((s) => s.body).join('\n')).not.toContain('S1-PRIVATE-CANARY');
   });
 });
@@ -204,7 +207,7 @@ describe('a neighbour server on the same installation is unaffected', () => {
   it.each(ROUTES.map((r) => [r.name, r] as const))('%s on s2 still reaches the provider while s1 is off', async (_n, route) => {
     await setAi('s1', false);
     sent.length = 0;
-    const r = await route.run('s2');
+    const r = await agreed(route, 's2');
     expect(r.status).toBeLessThan(400);
     expect(providerCalls().length).toBeGreaterThan(0);
     expect(sent.map((s) => s.body).join('\n')).not.toContain('S1-PRIVATE-CANARY');
@@ -214,7 +217,7 @@ describe('a neighbour server on the same installation is unaffected', () => {
     await db.servers.insert({ _id: 's3', ownerId: STRANGER, name: 'Candidate', tags: ['cand-tag'], discoverable: 1, createdAt: 1 });
     await setAi('s1', false);
     sent.length = 0;
-    const r = await request(app()).get('/api/ai/discover-match').set('Authorization', `Bearer ${tok(MEMBER)}`);
+    const r = await withYes((consent) => request(app()).get(withConsent('/api/ai/discover-match', consent)).set('Authorization', `Bearer ${tok(MEMBER)}`));
     expect(r.status).toBe(200);
     const out = sent.map((s) => s.body).join('\n');
     expect(out).not.toContain('secret-tag');
@@ -223,15 +226,61 @@ describe('a neighbour server on the same installation is unaffected', () => {
   });
 });
 
+describe('the person says yes to exactly what is sent (D10-13-05, D10-13-07)', () => {
+  const ASKED = ROUTES.filter((r) => ['summarize', 'suggest-reply', 'ask/stream', 'stream', 'clyde/stream', 'translate'].includes(r.name));
+
+  it.each(ASKED.map((r) => [r.name, r] as const))('%s sends nothing before the yes, and shows the very text it would send', async (_n, route) => {
+    const r = await route.run('s1');
+    expect(providerCalls()).toHaveLength(0);
+    expect(r.status === 200 || r.status === 428).toBe(true);
+    if (r.status === 428) expect(r.body.code).toBe('AI_CONSENT_REQUIRED');
+    const preview = r.body.preview as { digest: string; provider: string; chars: number; parts: Array<{ label: string; text: string }> };
+    expect(preview.digest).toMatch(/^[0-9a-f]{32}$/);
+    expect(preview.provider).toBe('openai-compatible');
+    expect(preview.chars).toBe(preview.parts.reduce((n, p) => n + p.text.length, 0));
+    const shown = preview.parts.map((p) => p.text).join('\n');
+    expect(shown).toContain(route.name === 'translate' ? 'merhaba' : 'S1-PRIVATE-CANARY');
+    // What the provider then gets is what was shown.
+    await route.run('s1', preview.digest);
+    expect(providerCalls().length).toBeGreaterThan(0);
+    const out = sent.map((x) => x.body).join('\n');
+    for (const part of preview.parts) expect(out).toContain(JSON.stringify(part.text).slice(1, -1).slice(0, 60));
+  });
+
+  it('a yes to what was shown before a new message arrived sends nothing, and shows the new text', async () => {
+    const route = ROUTES.find((r) => r.name === 'summarize')!;
+    const first = (await route.run('s1')).body.preview as { digest: string };
+    await db.messages.insert({ _id: 'm9', channelId: 'c1', serverId: 's1', userId: MEMBER, username: MEMBER, content: 'LATE-ARRIVAL', type: 'text', createdAt: Date.now() });
+    const r = await route.run('s1', first.digest);
+    expect(providerCalls()).toHaveLength(0);
+    expect(r.body.provider).toBe('rules');
+    expect(r.body.preview.digest).not.toBe(first.digest);
+    expect(JSON.stringify(r.body.preview.parts)).toContain('LATE-ARRIVAL');
+  });
+
+  it.each(ASKED.map((r) => [r.name, r] as const))('%s: a made-up or malformed yes sends nothing', async (_n, route) => {
+    for (const consent of ['0'.repeat(32), 'yes', 'A'.repeat(32)]) await route.run('s1', consent);
+    expect(providerCalls()).toHaveLength(0);
+  });
+
+  it('a yes says nothing about another question in the same channel', async () => {
+    const route = ROUTES.find((r) => r.name === 'ask/stream')!;
+    const digest = (await route.run('s1')).body.preview.digest as string;
+    const other = await request(app()).get(withConsent('/api/ai/ask/stream?q=another&channelId=c1', digest)).set('Authorization', `Bearer ${tok(MEMBER)}`);
+    expect(other.status).toBe(428);
+    expect(providerCalls()).toHaveLength(0);
+  });
+});
+
 describe('changes take effect on the next request, both ways', () => {
   it('an AI summary cached before the opt-out is not served after it', async () => {
-    const before = await request(app()).get('/api/ai/summarize/c1').set('Authorization', `Bearer ${tok(MEMBER)}`);
+    const before = await withYes((consent) => request(app()).get(withConsent('/api/ai/summarize/c1', consent)).set('Authorization', `Bearer ${tok(MEMBER)}`));
     expect(before.body.provider).not.toBe('rules');
-    const cachedAgain = await request(app()).get('/api/ai/summarize/c1').set('Authorization', `Bearer ${tok(MEMBER)}`);
+    const cachedAgain = await withYes((consent) => request(app()).get(withConsent('/api/ai/summarize/c1', consent)).set('Authorization', `Bearer ${tok(MEMBER)}`));
     expect(cachedAgain.body.cached).toBe(true); // control: the cache works
 
     await setAi('s1', false);
-    const after = await request(app()).get('/api/ai/summarize/c1').set('Authorization', `Bearer ${tok(MEMBER)}`);
+    const after = await withYes((consent) => request(app()).get(withConsent('/api/ai/summarize/c1', consent)).set('Authorization', `Bearer ${tok(MEMBER)}`));
     expect(after.body.cached).toBeUndefined();
     expect(after.body.provider).toBe('rules');
     expect(after.body.aiDisabledForServer).toBe(true);
@@ -239,10 +288,10 @@ describe('changes take effect on the next request, both ways', () => {
 
   it('re-enabling restores AI on the very next request (the local answer was not cached)', async () => {
     await setAi('s1', false);
-    await request(app()).get('/api/ai/summarize/c1').set('Authorization', `Bearer ${tok(MEMBER)}`);
+    await withYes((consent) => request(app()).get(withConsent('/api/ai/summarize/c1', consent)).set('Authorization', `Bearer ${tok(MEMBER)}`));
     await setAi('s1', true);
     sent.length = 0;
-    const r = await request(app()).get('/api/ai/summarize/c1').set('Authorization', `Bearer ${tok(MEMBER)}`);
+    const r = await withYes((consent) => request(app()).get(withConsent('/api/ai/summarize/c1', consent)).set('Authorization', `Bearer ${tok(MEMBER)}`));
     expect(r.body.provider).not.toBe('rules');
     expect(providerCalls().length).toBe(1);
   });
@@ -291,8 +340,8 @@ describe('negative control: without the server gate the same request reaches the
       ungated.use(express.json());
       ungated.use('/api/ai', require('../routes/ai').default);
       sent.length = 0;
-      await request(ungated).get('/api/ai/summarize/c1').set('Authorization', `Bearer ${tok(MEMBER)}`);
-      await request(ungated).get('/api/ai/ask/stream?q=hi&channelId=c1').set('Authorization', `Bearer ${tok(MEMBER)}`);
+      await withYes((consent) => request(ungated).get(withConsent('/api/ai/summarize/c1', consent)).set('Authorization', `Bearer ${tok(MEMBER)}`));
+      await withYes((consent) => request(ungated).get(withConsent('/api/ai/ask/stream?q=hi&channelId=c1', consent)).set('Authorization', `Bearer ${tok(MEMBER)}`));
       leaked = providerCalls().length;
     });
     expect(leaked).toBe(2);
