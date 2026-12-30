@@ -11,6 +11,9 @@ crate-type = ["lib", "cdylib", "staticlib"]
 
 [dependencies]
 bridge-net = { path = "../bridge-net" }
+# The same MLS device as the desktop, its rows in a SQLite file of the app (ADR-0016).
+bridge-e2ee = { path = "../bridge-e2ee" }
+bridge-core = { path = "../bridge-core" }
 bridge-game-core = { path = "../bridge-game-core", features = ["wire"] }
 bridge-play = { path = "../bridge-play" }
 # The CPU rasteriser of the shared scenes, without dependencies of its own; the desktop client draws with it too.

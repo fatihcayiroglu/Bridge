@@ -13,6 +13,7 @@ mod devices;
 mod pairing;
 mod people;
 mod play;
+mod sealed;
 mod talk;
 mod trouble;
 mod views;
@@ -27,6 +28,7 @@ pub use play::{
     Frame, GameControl, GameInfo, GamePress, MatchView, NameTag, PlayNotice, PlayView, PlayerRow,
     RoundPhase, Stage,
 };
+pub use sealed::{SealedStanding, SealedTrouble};
 pub use trouble::Trouble;
 pub use views::{
     Attached, Changed, ChannelRow, ChannelSection, Delivery, DirectRow, Face, Link, MessageRow,
