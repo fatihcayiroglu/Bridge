@@ -225,3 +225,13 @@ it('says what the server refused a change for, and asks for the present password
     expect(net.saveToken).not.toHaveBeenCalled();
   }
 });
+
+it('each event says when as people say it, with the full date and time on hover and for machines (D24-01-06)', async () => {
+  const { timeOf } = await import('../js/core/settings/session-names.ts');
+  const at = Date.now() - 3 * 3_600_000;
+  show(HistoryPart as never, { first: [{ kind: 'sign_in', client: 'firefox/linux', createdAt: at }] });
+  const time = document.querySelector('time')!;
+  expect(time.textContent).toBe(agoOf(at));
+  expect(time.getAttribute('title')).toBe(timeOf(at));
+  expect(time.getAttribute('datetime')).toBe(new Date(at).toISOString());
+});
