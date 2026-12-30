@@ -173,4 +173,37 @@
     <string name="games_title" formatted="false">Juegos</string>
     <string name="games_players">%1$s–%2$s jugadores</string>
     <string name="games_players_exactly">%1$s jugadores</string>
+    <string name="sealed_title" formatted="false">Cifrado de extremo a extremo</string>
+    <string name="sealed_on" formatted="false">Los mensajes nuevos están cifrados de extremo a extremo</string>
+    <string name="sealed_about" formatted="false">Al activarlo, solo los dispositivos de esta conversación podrán leer los mensajes nuevos. No se puede desactivar. Esta función es experimental y aún no ha sido revisada de forma independiente.</string>
+    <string name="sealed_meta" formatted="false">El servidor no puede leer el contenido, pero ve quién escribe con quién, cuándo y aproximadamente cuánto. Las llamadas no están incluidas en este cifrado.</string>
+    <string name="sealed_begin" formatted="false">Activar el cifrado</string>
+    <string name="sealed_confirm" formatted="false">Activar para siempre</string>
+    <string name="sealed_outside" formatted="false">Esta conversación está cifrada y este dispositivo aún no tiene acceso. Introduce el código de abajo en otro de tus dispositivos que ya participe. Los mensajes anteriores no aparecerán aquí.</string>
+    <string name="sealed_replaced" formatted="false">La conversación se reinició con otras claves. Pregunta por otro medio quién lo hizo antes de unirte.</string>
+    <string name="sealed_behind" formatted="false">Este dispositivo estuvo ausente demasiado tiempo; el servidor ya no tiene los mensajes que faltan. Reinicia la conversación para continuar.</string>
+    <string name="sealed_stopped" formatted="false">Llegó un cambio que no debía ocurrir y la conversación se detuvo por seguridad. No se envía ningún mensaje.</string>
+    <string name="sealed_restart" formatted="false">Reiniciar</string>
+    <string name="sealed_rejoin" formatted="false">Unirse a la nueva</string>
+    <string name="sealed_code_with">Código de seguridad con %1$s</string>
+    <string name="sealed_compare" formatted="false">Compara el código en persona o por teléfono. Si coincide, no hay nadie en medio.</string>
+    <string name="sealed_same" formatted="false">Los códigos coinciden</string>
+    <string name="sealed_verified" formatted="false">Verificado</string>
+    <string name="sealed_unverified" formatted="false">Aún sin comparar</string>
+    <string name="sealed_keys_changed" formatted="false">Las claves de la otra persona cambiaron. No se enviará ningún mensaje hasta que decidas.</string>
+    <string name="sealed_go_on" formatted="false">Continuar sin comparar</string>
+    <string name="sealed_this_device" formatted="false">Código de este dispositivo</string>
+    <string name="sealed_admit" formatted="false">Aprobar dispositivo</string>
+    <string name="sealed_admit_about" formatted="false">El código de 30 cifras que muestra tu nuevo dispositivo</string>
+    <string name="sealed_admitted" formatted="false">El dispositivo fue aprobado.</string>
+    <string name="sealed_unreadable" formatted="false">Este mensaje no se pudo abrir en este dispositivo.</string>
+    <string name="sealed_code_changed" formatted="false">El código cambió mientras tanto. Compáralo de nuevo.</string>
+    <string name="sealed_nobody_ready" formatted="false">La otra persona no tiene ningún dispositivo conectado que lo admita.</string>
+    <string name="sealed_no_such_device" formatted="false">Ninguno de tus dispositivos tiene este código.</string>
+    <string name="sealed_nothing_to_share" formatted="false">Aún no hay conversaciones cifradas en este dispositivo.</string>
+    <string name="sealed_store_failed" formatted="false">No se pudieron leer ni escribir las conversaciones cifradas en este teléfono.</string>
+    <string name="sealed_not_open" formatted="false">No se hizo: la conversación cifrada no está abierta en este dispositivo.</string>
+    <string name="sealed_write" formatted="false">Mensaje cifrado</string>
+    <string name="message_deleted" formatted="false">Mensaje eliminado</string>
+    <string name="sealed_not_sent" formatted="false">No se envió en la conversación cifrada, ni tampoco sin cifrar.</string>
 </resources>

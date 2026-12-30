@@ -17,6 +17,8 @@ import com.bridge.core.PeopleView
 import com.bridge.core.Person
 import com.bridge.core.Place
 import com.bridge.core.PlayView
+import com.bridge.core.SealedTrouble
+import com.bridge.core.SealedTrust
 import com.bridge.core.ServerRow
 import com.bridge.core.SessionsView
 import com.bridge.core.TalkView
@@ -99,6 +101,8 @@ class Session(
     private val scope: CoroutineScope,
     private val vault: Vault,
     private val kept: KeptAddress,
+    /** The app's own folder for encrypted conversations, kept out of backups; `null` keeps them off on this phone. */
+    private val sealedDir: String? = null,
 ) {
     private var bridge: Bridge? = null
     private val changes = Channel<Changed>(Channel.UNLIMITED)
@@ -172,7 +176,10 @@ class Session(
         val now = bridge
         if (now != null && now.address() == address) return now
         now?.close()
-        return Bridge(address, vault, watcher).also { bridge = it }
+        return Bridge(address, vault, watcher).also { made ->
+            bridge = made
+            sealedDir?.let { made.keepSealedIn(it) }
+        }
     }
 
     /** At the start of the app: the last server, and whoever was signed in there. */
@@ -315,6 +322,31 @@ class Session(
             now.copy(busy = false, problem = shown, secondFactor = now.secondFactor || shown.problem == Problem.SecondFactor)
         }
     }
+
+    /** The code this phone shows, to be let into encrypted conversations by another device of the person. */
+    suspend fun sealedCode(): String? = bridge?.sealedCode()
+
+    /** Lets another device of the person in by its code; `null` when it was let in. */
+    suspend fun sealedAdmit(code: String): SealedTrouble? = bridge?.sealedAdmit(code)
+
+    /** Begins encryption in a conversation, after the person confirmed it; `null` when it was begun. */
+    suspend fun sealedBegin(place: Place): SealedTrouble? {
+        val bridge = bridge ?: return SealedTrouble.STORE
+        val trouble = bridge.sealedBegin(place)
+        _talks.update { it + (place.key to bridge.talk(place)) }
+        return trouble
+    }
+
+    suspend fun sealedRestart(place: Place): SealedTrouble? = bridge?.sealedRestart(place)
+
+    suspend fun sealedRejoin(place: Place) { bridge?.sealedRejoin(place) }
+
+    suspend fun safetyCode(place: Place): String? = bridge?.safetyCode(place)
+
+    suspend fun sealedTrust(place: Place): SealedTrust? = bridge?.sealedTrust(place)
+
+    /** The codes were compared and are the same (`verified`), or the person goes on without comparing. */
+    suspend fun sealedDecide(place: Place, code: String, verified: Boolean): SealedTrouble? = bridge?.sealedDecide(place, code, verified)
 
     /** Reads where this account is signed in. */
     suspend fun loadDevices() = devicesStep(null) { it.sessions() }

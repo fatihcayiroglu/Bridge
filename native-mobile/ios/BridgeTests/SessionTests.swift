@@ -154,6 +154,37 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(Problem.offline.devicesText, Problem.offline.text)
     }
 
+    func testEncryptedConversationsNeedASignInAndSaySoWithoutOne() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("sealed-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let place = Place.direct(dmId: "dm", userId: "u")
+        for session in [Session(vault: MemoryVault(), defaults: defaults()), Session(vault: MemoryVault(), defaults: defaults(), sealedDir: folder.path)] {
+            let code = await session.sealedCode()
+            XCTAssertNil(code)
+            let safety = await session.safetyCode(place)
+            XCTAssertNil(safety)
+            let admit = await session.sealedAdmit("123")
+            XCTAssertEqual(admit, .store)
+            let begin = await session.sealedBegin(place)
+            XCTAssertEqual(begin, .store)
+            let decide = await session.sealedDecide(place, code: "1", verified: true)
+            XCTAssertEqual(decide, .store)
+        }
+        // Nothing is written before a sign-in: not a key, not a file.
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [])
+        try FileManager.default.removeItem(at: folder)
+    }
+
+    func testEveryStepOfEncryptionThatWentWrongHasWords() {
+        let all: [SealedTrouble] = [.store, .notReached, .nobodyReady, .codeChanged, .noSuchDevice, .nothingToShare, .notDone]
+        for t in all {
+            XCTAssertFalse(t.text.isEmpty)
+            XCTAssertFalse(t.text.contains("_"), "a key, not words: \(t.text)")
+        }
+        XCTAssertFalse(String(localized: "message_deleted").contains("_"))
+        XCTAssertFalse(String(localized: "sealed_unreadable").contains("_"))
+    }
+
     func testAgainstARealServer() async throws {
         let env = ProcessInfo.processInfo.environment
         guard let url = env["BRIDGE_DEV_URL"], !url.isEmpty,

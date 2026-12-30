@@ -8,6 +8,8 @@ struct DevicesView: View {
     @State private var ending: Ending?
     @State private var confirming = false
     @State private var marking = false
+    @State private var admitting = false
+    @State private var sealedCode: String?
 
     private enum Ending {
         case one(SessionRow), others, unmarked
@@ -48,9 +50,22 @@ struct DevicesView: View {
                     Text(String(localized: "device_mark_hint"))
                 }
             }
+            // The encrypted conversations of this phone: its own code, and letting another device of the person in.
+            if let sealedCode {
+                Section(String(localized: "sealed_title")) {
+                    LabeledContent(String(localized: "sealed_this_device")) {
+                        Text(sealedCode).font(.body.monospacedDigit()).textSelection(.enabled)
+                    }
+                    Button(String(localized: "sealed_admit")) { admitting = true }
+                }
+            }
         }
         .navigationTitle(String(localized: "sessions"))
-        .task { await session.loadDevices() }
+        .task {
+            await session.loadDevices()
+            sealedCode = await session.sealedCode()
+        }
+        .sheet(isPresented: $admitting) { AdmitSheet() }
         .refreshable { await session.loadDevices() }
         .confirmationDialog(
             ending.map(title) ?? "",

@@ -173,4 +173,37 @@
     <string name="games_title" formatted="false">Jeux</string>
     <string name="games_players">%1$s à %2$s joueurs</string>
     <string name="games_players_exactly">%1$s joueurs</string>
+    <string name="sealed_title" formatted="false">Chiffrement de bout en bout</string>
+    <string name="sealed_on" formatted="false">Les nouveaux messages sont chiffrés de bout en bout</string>
+    <string name="sealed_about" formatted="false">Une fois activé, seuls les appareils de cette conversation pourront lire les nouveaux messages. Il est impossible de revenir en arrière. Cette fonction est expérimentale et n’a pas encore été vérifiée de façon indépendante.</string>
+    <string name="sealed_meta" formatted="false">Le serveur ne peut pas lire le contenu, mais il voit qui écrit à qui, quand et à peu près combien. Les appels ne sont pas couverts par ce chiffrement.</string>
+    <string name="sealed_begin" formatted="false">Activer le chiffrement</string>
+    <string name="sealed_confirm" formatted="false">Activer définitivement</string>
+    <string name="sealed_outside" formatted="false">Cette conversation est chiffrée et cet appareil n’y a pas encore été admis. Saisissez le code ci-dessous sur un autre de vos appareils qui y participe déjà. Les messages précédents n’apparaîtront pas ici.</string>
+    <string name="sealed_replaced" formatted="false">La conversation a été recommencée avec d’autres clés. Demandez par un autre moyen qui l’a fait avant de la rejoindre.</string>
+    <string name="sealed_behind" formatted="false">Cet appareil est resté absent trop longtemps ; le serveur n’a plus les messages manquants. Recommencez la conversation pour continuer.</string>
+    <string name="sealed_stopped" formatted="false">Un changement anormal est arrivé et la conversation a été arrêtée par sécurité. Aucun message n’est envoyé.</string>
+    <string name="sealed_restart" formatted="false">Recommencer</string>
+    <string name="sealed_rejoin" formatted="false">Rejoindre la nouvelle</string>
+    <string name="sealed_code_with">Code de sécurité avec %1$s</string>
+    <string name="sealed_compare" formatted="false">Comparez le code en personne ou par téléphone. S’il est identique, personne ne s’est interposé.</string>
+    <string name="sealed_same" formatted="false">Les codes sont identiques</string>
+    <string name="sealed_verified" formatted="false">Vérifié</string>
+    <string name="sealed_unverified" formatted="false">Pas encore comparé</string>
+    <string name="sealed_keys_changed" formatted="false">Les clés de l’autre personne ont changé. Aucun message n’est envoyé avant votre décision.</string>
+    <string name="sealed_go_on" formatted="false">Continuer sans comparer</string>
+    <string name="sealed_this_device" formatted="false">Code de cet appareil</string>
+    <string name="sealed_admit" formatted="false">Approuver l’appareil</string>
+    <string name="sealed_admit_about" formatted="false">Le code à 30 chiffres affiché sur votre nouvel appareil</string>
+    <string name="sealed_admitted" formatted="false">L’appareil a été approuvé.</string>
+    <string name="sealed_unreadable" formatted="false">Ce message n’a pas pu être ouvert sur cet appareil.</string>
+    <string name="sealed_code_changed" formatted="false">Le code a changé entre-temps. Comparez-le à nouveau.</string>
+    <string name="sealed_nobody_ready" formatted="false">L’autre personne n’a aucun appareil connecté compatible.</string>
+    <string name="sealed_no_such_device" formatted="false">Aucun de vos appareils n’a ce code.</string>
+    <string name="sealed_nothing_to_share" formatted="false">Il n’y a pas encore de conversation chiffrée sur cet appareil.</string>
+    <string name="sealed_store_failed" formatted="false">Impossible de lire ou d’écrire les conversations chiffrées sur ce téléphone.</string>
+    <string name="sealed_not_open" formatted="false">Non effectué : la conversation chiffrée n’est pas ouverte sur cet appareil.</string>
+    <string name="sealed_write" formatted="false">Message chiffré</string>
+    <string name="message_deleted" formatted="false">Message supprimé</string>
+    <string name="sealed_not_sent" formatted="false">Non envoyé dans la conversation chiffrée, ni envoyé en clair à la place.</string>
 </resources>

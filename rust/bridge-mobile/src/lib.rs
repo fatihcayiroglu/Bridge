@@ -33,8 +33,8 @@ pub use sealed::{SealedStanding, SealedTrouble};
 pub use sealed_phone::SealedTrust;
 pub use trouble::Trouble;
 pub use views::{
-    Attached, Changed, ChannelRow, ChannelSection, Delivery, DirectRow, Face, Link, MessageRow,
-    Person, Place, Quote, Reaction, ServerRow, TalkView,
+    Attached, Changed, ChannelRow, ChannelSection, Delivery, DirectRow, Face, Line, Link,
+    MessageRow, Person, Place, Quote, Reaction, ServerRow, TalkView,
 };
 
 uniffi::setup_scaffolding!();

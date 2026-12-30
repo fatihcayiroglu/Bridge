@@ -137,6 +137,7 @@ impl Talk {
             quote,
             attached: None,
             answers: 0,
+            line: crate::views::Line::Message,
         };
         let row = Row {
             shown,

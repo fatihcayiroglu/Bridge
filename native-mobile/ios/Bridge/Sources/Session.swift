@@ -67,7 +67,7 @@ enum Problem: Equatable {
         case .notAllowed: return String(localized: "not_allowed")
         case .gone: return String(localized: "gone")
         case .tooLong: return String(localized: "too_long")
-        case .sealed: return String(localized: "keys_elsewhere")
+        case .sealed: return String(localized: "sealed_not_sent")
         case .secondFactor: return String(localized: "second_factor")
         case .refused(let code): return String(format: String(localized: "refused"), code)
         case .unexpected: return String(localized: "unexpected")
@@ -173,12 +173,15 @@ final class Session: ObservableObject {
 
     private let vault: Vault
     private let defaults: UserDefaults
+    /// The app's own folder for encrypted conversations, kept out of backups; `nil` keeps them off on this phone.
+    private let sealedDir: String?
     private let relay = Relay()
     private var bridge: Bridge?
 
-    init(vault: Vault, defaults: UserDefaults = .standard) {
+    init(vault: Vault, defaults: UserDefaults = .standard, sealedDir: String? = nil) {
         self.vault = vault
         self.defaults = defaults
+        self.sealedDir = sealedDir
         relay.session = self
     }
 
@@ -218,6 +221,7 @@ final class Session: ObservableObject {
         if let bridge, bridge.address() == address { return bridge }
         let new = try Bridge(address: address, vault: vault, watcher: relay)
         bridge = new
+        if let sealedDir { new.keepSealedIn(dir: sealedDir) }
         return new
     }
 
@@ -357,6 +361,40 @@ final class Session: ObservableObject {
             letIn.problem = problem
             letIn.secondFactor = before.secondFactor || problem == .secondFactor
         }
+    }
+
+    /// The code this phone shows, to be let into encrypted conversations by another device of the person.
+    func sealedCode() async -> String? { await bridge?.sealedCode() }
+
+    /// Lets another device of the person in by its code; `nil` when it was let in.
+    func sealedAdmit(_ code: String) async -> SealedTrouble? {
+        guard let bridge else { return .store }
+        return await bridge.sealedAdmit(code: code)
+    }
+
+    /// Begins encryption in a conversation, after the person confirmed it; `nil` when it was begun.
+    func sealedBegin(_ place: Place) async -> SealedTrouble? {
+        guard let bridge else { return .store }
+        let trouble = await bridge.sealedBegin(place: place)
+        talks[place.key] = bridge.talk(place: place)
+        return trouble
+    }
+
+    func sealedRestart(_ place: Place) async -> SealedTrouble? {
+        guard let bridge else { return .store }
+        return await bridge.sealedRestart(place: place)
+    }
+
+    func sealedRejoin(_ place: Place) async { await bridge?.sealedRejoin(place: place) }
+
+    func safetyCode(_ place: Place) async -> String? { await bridge?.safetyCode(place: place) }
+
+    func sealedTrust(_ place: Place) async -> SealedTrust? { await bridge?.sealedTrust(place: place) }
+
+    /// The codes were compared and are the same (`verified`), or the person goes on without comparing.
+    func sealedDecide(_ place: Place, code: String, verified: Bool) async -> SealedTrouble? {
+        guard let bridge else { return .store }
+        return await bridge.sealedDecide(place: place, code: code, verified: verified)
     }
 
     /// Reads where this account is signed in.

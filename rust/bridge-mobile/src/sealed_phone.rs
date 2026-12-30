@@ -16,7 +16,7 @@ use zeroize::Zeroize;
 
 use crate::bridge::{Bridge, Inner};
 use crate::sealed::{Courier, Events, Post};
-use crate::views::{Changed, Delivery, Face, MessageRow, Place};
+use crate::views::{Changed, Delivery, Face, Line, MessageRow, Place};
 use crate::{SealedStanding, SealedTrouble, Trouble};
 
 /// The name of the key in the vault: one device of one person on one server.
@@ -122,7 +122,7 @@ impl Events for Told {
         };
         let rows = lines
             .into_iter()
-            .map(|(position, entry)| (position, inner.line(&entry)))
+            .filter_map(|(position, entry)| Some((position, inner.line(&entry)?)))
             .collect();
         inner.in_sealed(conversation, |talk| {
             talk.opened(rows);
@@ -135,7 +135,11 @@ impl Events for Told {
             return;
         };
         inner.in_sealed(conversation, |talk| {
-            talk.standing.replace(standing) != Some(standing)
+            // A conversation that is encrypted shows so at once on the phone that began it, before the server's word.
+            let before = (talk.sealed, talk.standing);
+            talk.sealed = standing != SealedStanding::Plain;
+            talk.standing = Some(standing);
+            before != (talk.sealed, talk.standing)
         });
     }
 
@@ -230,8 +234,11 @@ impl Inner {
         }
     }
 
-    /// A line the device opened, as a row of the conversation.
-    fn line(&self, entry: &Entry) -> MessageRow {
+    /// A line the device opened, as a row of the conversation. A change of the members is no row.
+    fn line(&self, entry: &Entry) -> Option<MessageRow> {
+        if matches!(entry.state, EntryState::Members { .. }) {
+            return None;
+        }
         let me = self.state().me.clone();
         let sender = entry.sender.as_ref().map(|s| s.user.clone());
         let mine = sender.is_some() && sender == me.as_ref().map(|m| m.id.clone());
@@ -245,12 +252,14 @@ impl Inner {
             (Some(user), false) => self.author(user),
             (None, _) => (String::new(), Face::new("", None, None)),
         };
-        let (words, edited) = match &entry.state {
-            EntryState::Said { text, edited, .. } => (text.clone(), *edited),
+        let (words, edited, kind) = match &entry.state {
+            EntryState::Said { text, edited, .. } => (text.clone(), *edited, Line::Message),
             // The screens have words for these; a line is never passed over.
-            _ => (String::new(), false),
+            EntryState::Deleted => (String::new(), false, Line::Deleted),
+            EntryState::Unreadable => (String::new(), false, Line::Unreadable),
+            EntryState::Members { .. } => return None,
         };
-        MessageRow {
+        Some(MessageRow {
             id: entry.id.clone(),
             author_id: sender,
             author,
@@ -265,7 +274,8 @@ impl Inner {
             quote: None,
             attached: None,
             answers: 0,
-        }
+            line: kind,
+        })
     }
 
     /// The name and picture of somebody in a conversation of the lists.
@@ -361,7 +371,10 @@ impl Inner {
             .await;
         let lines = courier.page(&id, None).await;
         if !lines.is_empty() {
-            let rows = lines.iter().map(|(p, e)| (*p, self.line(e))).collect();
+            let rows = lines
+                .iter()
+                .filter_map(|(p, e)| Some((*p, self.line(e)?)))
+                .collect();
             self.in_sealed(&id, |talk| {
                 talk.opened(rows);
                 true
@@ -428,7 +441,9 @@ impl Bridge {
 
     /// Lets another device of the person in, by the code it shows. `None` when it was let in.
     pub async fn sealed_admit(&self, code: String) -> Option<SealedTrouble> {
-        let courier = self.inner().courier()?;
+        let Some(courier) = self.inner().courier() else {
+            return Some(SealedTrouble::Store);
+        };
         self.inner().home().trouble = None;
         courier.admit(&code).await;
         self.inner().home().trouble.take()
@@ -449,7 +464,9 @@ impl Bridge {
 
     /// Begins anew a conversation this phone cannot follow any more.
     pub async fn sealed_restart(&self, place: Place) -> Option<SealedTrouble> {
-        let courier = self.inner().courier()?;
+        let Some(courier) = self.inner().courier() else {
+            return Some(SealedTrouble::Store);
+        };
         self.inner().home().trouble = None;
         courier.restart(place.id()).await;
         self.inner().home().trouble.take()
@@ -489,9 +506,11 @@ impl Bridge {
         verified: bool,
     ) -> Option<SealedTrouble> {
         let Place::Direct { dm_id, user_id } = &place else {
-            return None;
+            return Some(SealedTrouble::NotDone);
         };
-        let courier = self.inner().courier()?;
+        let Some(courier) = self.inner().courier() else {
+            return Some(SealedTrouble::Store);
+        };
         self.inner().home().trouble = None;
         courier.decide(dm_id, user_id, &code, verified).await;
         self.inner().home().trouble.take()

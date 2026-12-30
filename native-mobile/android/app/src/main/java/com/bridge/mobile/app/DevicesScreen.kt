@@ -55,7 +55,12 @@ import kotlinx.coroutines.launch
 fun DevicesScreen(scope: CoroutineScope, session: Session, back: () -> Unit) {
     val state by session.devices.collectAsStateWithLifecycle()
     var ending by remember { mutableStateOf<Ending?>(null) }
-    LaunchedEffect(Unit) { session.loadDevices() }
+    var admitting by remember { mutableStateOf(false) }
+    var sealedCode by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        session.loadDevices()
+        sealedCode = session.sealedCode()
+    }
 
     Scaffold(topBar = { Bar(stringResource(R.string.sessions), back, session) }) { padding ->
         Column(
@@ -94,8 +99,17 @@ fun DevicesScreen(scope: CoroutineScope, session: Session, back: () -> Unit) {
                     )
                 }
             }
+            // The encrypted conversations of this phone: its own code, and letting another device of the person in.
+            sealedCode?.let { code ->
+                Text(stringResource(R.string.sealed_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.sealed_this_device), style = MaterialTheme.typography.labelMedium)
+                Text(code, style = MaterialTheme.typography.titleMedium)
+                OutlinedButton(onClick = { admitting = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.sealed_admit)) }
+            }
         }
     }
+
+    if (admitting) AdmitDialog(scope, session) { admitting = false }
 
     ending?.let { what ->
         AlertDialog(

@@ -12,8 +12,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use bridge_mobile::{
-    Bridge, Changed, Delivery, Entered, GamePress, Link, Paired, Place, PlayNotice, RoundPhase,
-    SealedStanding, SealedTrust, Stage, Trouble, Vault, VaultError, Watcher,
+    Bridge, Changed, Delivery, Entered, GamePress, Line, Link, Paired, Place, PlayNotice,
+    RoundPhase, SealedStanding, SealedTrust, Stage, Trouble, Vault, VaultError, Watcher,
 };
 use bridge_net::{Api, Proof, Realtime, random_id};
 use tokio::sync::mpsc;
@@ -764,6 +764,9 @@ async fn two_phones_write_end_to_end_encrypted() {
     phone_a.open(place_a.clone()).await.unwrap();
     assert!(!phone_a.talk(place_a.clone()).sealed);
     assert_eq!(phone_a.sealed_begin(place_a.clone()).await, None);
+    // The phone that began it shows the conversation as encrypted at once.
+    let begun = phone_a.talk(place_a.clone());
+    assert!(begun.sealed && begun.standing == Some(SealedStanding::Active));
 
     phone_b.load_directs().await.unwrap();
     let place_b = Place::Direct {
@@ -822,6 +825,38 @@ async fn two_phones_write_end_to_end_encrypted() {
         Err(Trouble::Sealed)
     );
 
+    // An edit and a deletion reach the other phone encrypted too; the deleted line stays, said as deleted.
+    phone_a
+        .edit(place_a.clone(), mine.id.clone(), format!("{words} (fixed)"))
+        .await
+        .unwrap();
+    eventually(&mut told_b, || {
+        phone_b
+            .talk(place_b.clone())
+            .messages
+            .iter()
+            .any(|m| m.words == format!("{words} (fixed)") && m.edited)
+    })
+    .await;
+    let back = phone_b
+        .talk(place_b.clone())
+        .messages
+        .into_iter()
+        .find(|m| m.words == "and back")
+        .unwrap();
+    phone_b
+        .delete(place_b.clone(), back.id.clone())
+        .await
+        .unwrap();
+    eventually(&mut told_a, || {
+        phone_a
+            .talk(place_a.clone())
+            .messages
+            .iter()
+            .any(|m| m.id == back.id && m.line == Line::Deleted && m.words.is_empty())
+    })
+    .await;
+
     // The server keeps no word of it.
     let kept = ada
         .api
@@ -861,7 +896,7 @@ async fn two_phones_write_end_to_end_encrypted() {
             .talk(place_a.clone())
             .messages
             .iter()
-            .any(|m| m.words == words)
+            .any(|m| m.words == format!("{words} (fixed)"))
     );
     assert_eq!(
         again.sealed_trust(place_a.clone()).await,

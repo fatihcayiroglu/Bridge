@@ -11,8 +11,12 @@ struct TalkScreen: View {
     @State private var words = ""
     @State private var answering: MessageRow?
     @State private var editing: MessageRow?
+    @State private var beginning = false
+    @State private var comparing = false
 
     private var talk: TalkView? { session.talks[place.key] }
+    private var sealed: Bool { talk?.sealed == true }
+    private var sealedHere: Bool { sealed && talk?.standing == .active }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -42,14 +46,17 @@ struct TalkScreen: View {
             if let problem = session.problem ?? talk?.trouble.map(Problem.init) {
                 Text(problem.text).foregroundStyle(palette.bad).font(.footnote).padding(.horizontal)
             }
-            if talk?.sealed == true {
-                Text(String(localized: "keys_elsewhere")).foregroundStyle(.secondary).padding()
+            if sealed {
+                SealedFoot(place: place, standing: talk?.standing) { composer }
             } else {
                 composer
             }
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar { lock }
+        .sheet(isPresented: $beginning) { BeginSealedSheet(place: place) }
+        .sheet(isPresented: $comparing) { SafetyCodeSheet(place: place, name: title) }
         .safeAreaInset(edge: .top) { LinkLine(link: session.link) }
         .task(id: place.key) {
             session.problem = nil
@@ -58,14 +65,42 @@ struct TalkScreen: View {
         .onDisappear { Task { await session.leaveTalk() } }
     }
 
+    /// Encryption is for conversations between people, never for a server's channels (ADR-0016).
+    @ToolbarContentBuilder
+    private var lock: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            if case .channel = place {
+                EmptyView()
+            } else if talk?.loaded == true, !sealed {
+                Button { beginning = true } label: {
+                    Image(systemName: "lock.open").accessibilityLabel(String(localized: "sealed_begin"))
+                }
+            } else if sealedHere, case .direct = place {
+                Button { comparing = true } label: {
+                    Image(systemName: "lock.fill").accessibilityLabel(String(localized: "sealed_title"))
+                }
+            }
+        }
+    }
+
+    private var isChannel: Bool {
+        if case .channel = place { return true }
+        return false
+    }
+
     @ViewBuilder
     private func menu(_ m: MessageRow) -> some View {
-        ForEach(quick, id: \.self) { emoji in
-            Button(emoji) { Task { await session.react(place, m.id, emoji) } }
+        // Reactions and replies are not carried inside an encrypted conversation yet; they are not offered there.
+        if !sealed {
+            ForEach(quick, id: \.self) { emoji in
+                Button(emoji) { Task { await session.react(place, m.id, emoji) } }
+            }
+            Button(String(localized: "reply")) { answering = m; editing = nil }
         }
-        Button(String(localized: "reply")) { answering = m; editing = nil }
-        Button(String(localized: "copy_text")) { UIPasteboard.general.string = m.words }
-        if m.mine, m.delivery == .sent, case .channel = place {
+        if m.line == .message {
+            Button(String(localized: "copy_text")) { UIPasteboard.general.string = m.words }
+        }
+        if m.mine, m.delivery == .sent, m.line == .message, isChannel || sealedHere {
             Button(String(localized: "edit")) { editing = m; answering = nil; words = m.words }
             Button(String(localized: "delete"), role: .destructive) { Task { await session.delete(place, m.id) } }
         }
@@ -90,7 +125,7 @@ struct TalkScreen: View {
                 }
             }
             HStack(alignment: .bottom) {
-                TextField(String(localized: "composer"), text: $words, axis: .vertical)
+                TextField(String(localized: sealed ? "sealed_write" : "composer"), text: $words, axis: .vertical)
                     .lineLimit(1...6)
                     .textFieldStyle(.roundedBorder)
                 Button {
@@ -145,7 +180,14 @@ private struct MessageLine: View {
                         .padding(6)
                         .background(palette.raised, in: RoundedRectangle(cornerRadius: 6))
                 }
-                if !m.words.isEmpty { Text(m.words).foregroundStyle(palette.text).textSelection(.enabled) }
+                switch m.line {
+                case .deleted:
+                    Text(String(localized: "message_deleted")).font(.footnote).foregroundStyle(palette.muted)
+                case .unreadable:
+                    Text(String(localized: "sealed_unreadable")).font(.footnote).foregroundStyle(palette.warn)
+                case .message:
+                    if !m.words.isEmpty { Text(m.words).foregroundStyle(palette.text).textSelection(.enabled) }
+                }
                 if let a = m.attached { Text("📎 \(a.name)").font(.caption).foregroundStyle(palette.mention) }
                 if m.edited { Text(String(localized: "edited")).font(.caption2).foregroundStyle(palette.muted) }
                 delivery

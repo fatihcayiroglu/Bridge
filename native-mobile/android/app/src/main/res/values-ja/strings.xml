@@ -173,4 +173,37 @@
     <string name="games_title" formatted="false">ゲーム</string>
     <string name="games_players">%1$s～%2$s人</string>
     <string name="games_players_exactly">%1$s人</string>
+    <string name="sealed_title" formatted="false">エンドツーエンド暗号化</string>
+    <string name="sealed_on" formatted="false">新しいメッセージはエンドツーエンドで暗号化されます</string>
+    <string name="sealed_about" formatted="false">オンにすると、新しいメッセージを読めるのはこの会話の端末だけです。オフには戻せません。この機能は試験段階で、独立した審査はまだ受けていません。</string>
+    <string name="sealed_meta" formatted="false">サーバーは内容を読めませんが、誰が誰と、いつ、どのくらいの長さでやり取りしたかはわかります。通話はこの暗号化の対象外です。</string>
+    <string name="sealed_begin" formatted="false">暗号化をオンにする</string>
+    <string name="sealed_confirm" formatted="false">元に戻さずオンにする</string>
+    <string name="sealed_outside" formatted="false">この会話は暗号化されており、この端末はまだ参加していません。すでに参加している自分の別の端末で下のコードを入力してください。以前のメッセージはここには表示されません。</string>
+    <string name="sealed_replaced" formatted="false">会話が別の鍵で始め直されました。参加する前に、誰が行ったのかを別の手段で確認してください。</string>
+    <string name="sealed_behind" formatted="false">この端末は長期間オフラインだったため、不足しているメッセージはもうサーバーにありません。続けるには会話を始め直してください。</string>
+    <string name="sealed_stopped" formatted="false">あってはならない変更が届いたため、安全のために会話を停止しました。メッセージは送信されません。</string>
+    <string name="sealed_restart" formatted="false">始め直す</string>
+    <string name="sealed_rejoin" formatted="false">新しい会話に参加</string>
+    <string name="sealed_code_with">%1$s との安全コード</string>
+    <string name="sealed_compare" formatted="false">対面か電話でコードを比べてください。同じなら、間に誰も入っていません。</string>
+    <string name="sealed_same" formatted="false">コードは同じ</string>
+    <string name="sealed_verified" formatted="false">確認済み</string>
+    <string name="sealed_unverified" formatted="false">まだ比較していません</string>
+    <string name="sealed_keys_changed" formatted="false">相手の鍵が変わりました。あなたが決めるまでメッセージは送信されません。</string>
+    <string name="sealed_go_on" formatted="false">比較せずに続ける</string>
+    <string name="sealed_this_device" formatted="false">この端末のコード</string>
+    <string name="sealed_admit" formatted="false">端末を承認</string>
+    <string name="sealed_admit_about" formatted="false">新しい端末に表示された30桁のコード</string>
+    <string name="sealed_admitted" formatted="false">端末を承認しました。</string>
+    <string name="sealed_unreadable" formatted="false">このメッセージはこの端末では開けませんでした。</string>
+    <string name="sealed_code_changed" formatted="false">その間にコードが変わりました。もう一度比べてください。</string>
+    <string name="sealed_nobody_ready" formatted="false">相手には、これに対応するログイン中の端末がありません。</string>
+    <string name="sealed_no_such_device" formatted="false">このコードの端末は見つかりませんでした。</string>
+    <string name="sealed_nothing_to_share" formatted="false">この端末にはまだ暗号化された会話がありません。</string>
+    <string name="sealed_store_failed" formatted="false">この電話で暗号化された会話を読み書きできませんでした。</string>
+    <string name="sealed_not_open" formatted="false">できませんでした。暗号化された会話がこの端末で開いていません。</string>
+    <string name="sealed_write" formatted="false">暗号化されたメッセージ</string>
+    <string name="message_deleted" formatted="false">削除されたメッセージ</string>
+    <string name="sealed_not_sent" formatted="false">暗号化された会話で送信されませんでした。暗号化なしでも送信していません。</string>
 </resources>

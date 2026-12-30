@@ -173,4 +173,37 @@
     <string name="games_title" formatted="false">Jogos</string>
     <string name="games_players">%1$s–%2$s jogadores</string>
     <string name="games_players_exactly">%1$s jogadores</string>
+    <string name="sealed_title" formatted="false">Criptografia de ponta a ponta</string>
+    <string name="sealed_on" formatted="false">As novas mensagens têm criptografia de ponta a ponta</string>
+    <string name="sealed_about" formatted="false">Depois de ativada, só os dispositivos desta conversa poderão ler as novas mensagens. Não é possível desativar. Este recurso é experimental e ainda não passou por análise independente.</string>
+    <string name="sealed_meta" formatted="false">O servidor não consegue ler o conteúdo, mas vê quem escreve com quem, quando e aproximadamente quanto. As chamadas não estão incluídas nesta criptografia.</string>
+    <string name="sealed_begin" formatted="false">Ativar a criptografia</string>
+    <string name="sealed_confirm" formatted="false">Ativar de forma permanente</string>
+    <string name="sealed_outside" formatted="false">Esta conversa é criptografada e este dispositivo ainda não foi admitido. Digite o código abaixo em outro dispositivo seu que já participa. As mensagens anteriores não aparecerão aqui.</string>
+    <string name="sealed_replaced" formatted="false">A conversa foi recomeçada com outras chaves. Pergunte por outro meio quem fez isso antes de entrar.</string>
+    <string name="sealed_behind" formatted="false">Este dispositivo ficou ausente por tempo demais; o servidor já não tem as mensagens que faltam. Recomece a conversa para continuar.</string>
+    <string name="sealed_stopped" formatted="false">Chegou uma alteração que não deveria ocorrer e a conversa foi interrompida por segurança. Nenhuma mensagem está sendo enviada.</string>
+    <string name="sealed_restart" formatted="false">Recomeçar</string>
+    <string name="sealed_rejoin" formatted="false">Entrar na nova</string>
+    <string name="sealed_code_with">Código de segurança com %1$s</string>
+    <string name="sealed_compare" formatted="false">Compare o código pessoalmente ou por telefone. Se for igual, não há ninguém no meio.</string>
+    <string name="sealed_same" formatted="false">Os códigos são iguais</string>
+    <string name="sealed_verified" formatted="false">Verificado</string>
+    <string name="sealed_unverified" formatted="false">Ainda não comparado</string>
+    <string name="sealed_keys_changed" formatted="false">As chaves da outra pessoa mudaram. Nenhuma mensagem será enviada até você decidir.</string>
+    <string name="sealed_go_on" formatted="false">Continuar sem comparar</string>
+    <string name="sealed_this_device" formatted="false">Código deste dispositivo</string>
+    <string name="sealed_admit" formatted="false">Aprovar dispositivo</string>
+    <string name="sealed_admit_about" formatted="false">O código de 30 dígitos mostrado no novo dispositivo</string>
+    <string name="sealed_admitted" formatted="false">O dispositivo foi aprovado.</string>
+    <string name="sealed_unreadable" formatted="false">Não foi possível abrir esta mensagem neste dispositivo.</string>
+    <string name="sealed_code_changed" formatted="false">O código mudou nesse meio-tempo. Compare de novo.</string>
+    <string name="sealed_nobody_ready" formatted="false">A outra pessoa não tem um dispositivo conectado compatível.</string>
+    <string name="sealed_no_such_device" formatted="false">Nenhum dispositivo seu tem este código.</string>
+    <string name="sealed_nothing_to_share" formatted="false">Ainda não há conversas criptografadas neste dispositivo.</string>
+    <string name="sealed_store_failed" formatted="false">Não foi possível ler nem gravar as conversas criptografadas neste telefone.</string>
+    <string name="sealed_not_open" formatted="false">Não foi feito: a conversa criptografada não está aberta neste dispositivo.</string>
+    <string name="sealed_write" formatted="false">Mensagem criptografada</string>
+    <string name="message_deleted" formatted="false">Mensagem excluída</string>
+    <string name="sealed_not_sent" formatted="false">Não foi enviado na conversa criptografada, nem sem criptografia.</string>
 </resources>

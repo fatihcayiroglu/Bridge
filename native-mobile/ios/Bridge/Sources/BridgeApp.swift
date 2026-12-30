@@ -46,9 +46,28 @@ extension EnvironmentValues {
     }
 }
 
+/// Where this phone keeps its encrypted conversations: a folder of the app's own, left out of backups. The key that
+/// opens them stays in this phone's Keychain, so a copy elsewhere could never be opened. `nil` when it cannot be made:
+/// encrypted conversations then stay off here, and nothing is written elsewhere instead.
+private func sealedFolder() -> String? {
+    guard let base = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true) else {
+        return nil
+    }
+    var folder = base.appendingPathComponent("sealed", isDirectory: true)
+    do {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try folder.setResourceValues(values)
+    } catch {
+        return nil
+    }
+    return folder.path
+}
+
 @main
 struct BridgeApp: App {
-    @StateObject private var session = Session(vault: KeychainVault())
+    @StateObject private var session = Session(vault: KeychainVault(), sealedDir: sealedFolder())
     @AppStorage("bridge.look") private var look: Look = .system
     @Environment(\.scenePhase) private var phase
 

@@ -173,4 +173,37 @@
     <string name="games_title" formatted="false">Spiele</string>
     <string name="games_players">%1$s–%2$s Spieler</string>
     <string name="games_players_exactly">%1$s Spieler</string>
+    <string name="sealed_title" formatted="false">Ende-zu-Ende-Verschlüsselung</string>
+    <string name="sealed_on" formatted="false">Neue Nachrichten sind Ende-zu-Ende-verschlüsselt</string>
+    <string name="sealed_about" formatted="false">Danach können nur die Geräte in dieser Unterhaltung neue Nachrichten lesen. Das lässt sich nicht rückgängig machen. Die Funktion ist experimentell und wurde noch nicht unabhängig geprüft.</string>
+    <string name="sealed_meta" formatted="false">Der Server kann den Inhalt nicht lesen, sieht aber, wer wann mit wem und ungefähr wie viel schreibt. Anrufe sind von dieser Verschlüsselung nicht erfasst.</string>
+    <string name="sealed_begin" formatted="false">Verschlüsselung einschalten</string>
+    <string name="sealed_confirm" formatted="false">Dauerhaft einschalten</string>
+    <string name="sealed_outside" formatted="false">Diese Unterhaltung ist verschlüsselt und dieses Gerät wurde noch nicht zugelassen. Gib den Code unten auf einem anderen deiner Geräte ein, das schon dabei ist. Frühere Nachrichten erscheinen hier nicht.</string>
+    <string name="sealed_replaced" formatted="false">Die Unterhaltung wurde mit anderen Schlüsseln neu begonnen. Frag auf einem anderen Weg nach, wer das war, bevor du beitrittst.</string>
+    <string name="sealed_behind" formatted="false">Dieses Gerät war zu lange weg; der Server hat die fehlenden Nachrichten nicht mehr. Beginne die Unterhaltung neu, um fortzufahren.</string>
+    <string name="sealed_stopped" formatted="false">Es kam eine unzulässige Änderung, und die Unterhaltung wurde zur Sicherheit angehalten. Es wird keine Nachricht gesendet.</string>
+    <string name="sealed_restart" formatted="false">Neu beginnen</string>
+    <string name="sealed_rejoin" formatted="false">Der neuen beitreten</string>
+    <string name="sealed_code_with">Sicherheitscode mit %1$s</string>
+    <string name="sealed_compare" formatted="false">Vergleicht den Code persönlich oder am Telefon. Ist er gleich, sitzt niemand dazwischen.</string>
+    <string name="sealed_same" formatted="false">Die Codes stimmen überein</string>
+    <string name="sealed_verified" formatted="false">Überprüft</string>
+    <string name="sealed_unverified" formatted="false">Noch nicht verglichen</string>
+    <string name="sealed_keys_changed" formatted="false">Die Schlüssel der anderen Person haben sich geändert. Bis du entscheidest, wird nichts gesendet.</string>
+    <string name="sealed_go_on" formatted="false">Ohne Vergleich fortfahren</string>
+    <string name="sealed_this_device" formatted="false">Code dieses Geräts</string>
+    <string name="sealed_admit" formatted="false">Gerät freigeben</string>
+    <string name="sealed_admit_about" formatted="false">Der 30-stellige Code auf deinem neuen Gerät</string>
+    <string name="sealed_admitted" formatted="false">Das Gerät wurde freigegeben.</string>
+    <string name="sealed_unreadable" formatted="false">Diese Nachricht konnte auf diesem Gerät nicht geöffnet werden.</string>
+    <string name="sealed_code_changed" formatted="false">Der Code hat sich inzwischen geändert. Vergleicht ihn noch einmal.</string>
+    <string name="sealed_nobody_ready" formatted="false">Die andere Person hat kein angemeldetes Gerät, das dies unterstützt.</string>
+    <string name="sealed_no_such_device" formatted="false">Keines deiner Geräte hat diesen Code.</string>
+    <string name="sealed_nothing_to_share" formatted="false">Auf diesem Gerät gibt es noch keine verschlüsselte Unterhaltung.</string>
+    <string name="sealed_store_failed" formatted="false">Die verschlüsselten Unterhaltungen konnten auf diesem Telefon nicht gelesen oder geschrieben werden.</string>
+    <string name="sealed_not_open" formatted="false">Nicht erledigt: Die verschlüsselte Unterhaltung ist auf diesem Gerät nicht offen.</string>
+    <string name="sealed_write" formatted="false">Verschlüsselte Nachricht</string>
+    <string name="message_deleted" formatted="false">Gelöschte Nachricht</string>
+    <string name="sealed_not_sent" formatted="false">Nicht in der verschlüsselten Unterhaltung gesendet und auch nicht unverschlüsselt.</string>
 </resources>

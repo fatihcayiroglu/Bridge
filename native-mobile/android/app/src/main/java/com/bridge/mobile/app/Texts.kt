@@ -22,7 +22,7 @@ fun Shown.text(): String = when (problem) {
     Problem.NotAllowed -> stringResource(R.string.not_allowed)
     Problem.Gone -> stringResource(R.string.gone)
     Problem.TooLong -> stringResource(R.string.too_long)
-    Problem.Sealed -> stringResource(R.string.keys_elsewhere)
+    Problem.Sealed -> stringResource(R.string.sealed_not_sent)
     Problem.SecondFactor -> stringResource(R.string.second_factor)
     Problem.Refused -> stringResource(R.string.refused, code.orEmpty())
     Problem.Unexpected -> stringResource(R.string.unexpected)

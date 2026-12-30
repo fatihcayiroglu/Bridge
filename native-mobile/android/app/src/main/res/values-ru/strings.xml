@@ -173,4 +173,37 @@
     <string name="games_title" formatted="false">Игры</string>
     <string name="games_players">Игроков: %1$s–%2$s</string>
     <string name="games_players_exactly">Игроков: %1$s</string>
+    <string name="sealed_title" formatted="false">Сквозное шифрование</string>
+    <string name="sealed_on" formatted="false">Новые сообщения защищены сквозным шифрованием</string>
+    <string name="sealed_about" formatted="false">После включения новые сообщения смогут читать только устройства этой беседы. Отключить нельзя. Функция экспериментальная и ещё не прошла независимую проверку.</string>
+    <string name="sealed_meta" formatted="false">Сервер не может прочитать содержимое, но видит, кто с кем, когда и примерно сколько пишет. На звонки это шифрование не распространяется.</string>
+    <string name="sealed_begin" formatted="false">Включить шифрование</string>
+    <string name="sealed_confirm" formatted="false">Включить навсегда</string>
+    <string name="sealed_outside" formatted="false">Эта беседа зашифрована, и это устройство ещё не допущено. Введите код ниже на другом своём устройстве, которое уже в беседе. Прежние сообщения здесь не появятся.</string>
+    <string name="sealed_replaced" formatted="false">Беседа начата заново с другими ключами. Прежде чем присоединиться, уточните другим способом, кто это сделал.</string>
+    <string name="sealed_behind" formatted="false">Это устройство слишком долго было не в сети; недостающих сообщений на сервере больше нет. Чтобы продолжить, начните беседу заново.</string>
+    <string name="sealed_stopped" formatted="false">Пришло недопустимое изменение, и беседа остановлена ради безопасности. Сообщения не отправляются.</string>
+    <string name="sealed_restart" formatted="false">Начать заново</string>
+    <string name="sealed_rejoin" formatted="false">Присоединиться к новой</string>
+    <string name="sealed_code_with">Код безопасности с %1$s</string>
+    <string name="sealed_compare" formatted="false">Сравните код лично или по телефону. Если он совпадает, посредника нет.</string>
+    <string name="sealed_same" formatted="false">Коды совпадают</string>
+    <string name="sealed_verified" formatted="false">Проверено</string>
+    <string name="sealed_unverified" formatted="false">Ещё не сравнивали</string>
+    <string name="sealed_keys_changed" formatted="false">Ключи собеседника изменились. Сообщения не отправляются, пока вы не решите.</string>
+    <string name="sealed_go_on" formatted="false">Продолжить без сравнения</string>
+    <string name="sealed_this_device" formatted="false">Код этого устройства</string>
+    <string name="sealed_admit" formatted="false">Подтвердить устройство</string>
+    <string name="sealed_admit_about" formatted="false">30-значный код с нового устройства</string>
+    <string name="sealed_admitted" formatted="false">Устройство подтверждено.</string>
+    <string name="sealed_unreadable" formatted="false">Это сообщение не удалось открыть на этом устройстве.</string>
+    <string name="sealed_code_changed" formatted="false">Код за это время изменился. Сравните его снова.</string>
+    <string name="sealed_nobody_ready" formatted="false">У собеседника нет подключённого устройства, которое это поддерживает.</string>
+    <string name="sealed_no_such_device" formatted="false">У вас нет устройства с таким кодом.</string>
+    <string name="sealed_nothing_to_share" formatted="false">На этом устройстве ещё нет зашифрованных бесед.</string>
+    <string name="sealed_store_failed" formatted="false">Не удалось прочитать или записать зашифрованные беседы на этом телефоне.</string>
+    <string name="sealed_not_open" formatted="false">Не выполнено: зашифрованная беседа не открыта на этом устройстве.</string>
+    <string name="sealed_write" formatted="false">Зашифрованное сообщение</string>
+    <string name="message_deleted" formatted="false">Удалённое сообщение</string>
+    <string name="sealed_not_sent" formatted="false">Не отправлено в зашифрованной беседе и не отправлено без шифрования.</string>
 </resources>

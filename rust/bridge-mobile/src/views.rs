@@ -275,6 +275,18 @@ pub struct MessageRow {
     pub quote: Option<Quote>,
     pub attached: Option<Attached>,
     pub answers: u32,
+    /// An encrypted line that is not a message any more, or that this phone's device could not open. It is shown,
+    /// never passed over.
+    pub line: Line,
+}
+
+/// What a row is: a message, or a line of an encrypted conversation that is not one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, uniffi::Enum)]
+pub enum Line {
+    #[default]
+    Message,
+    Deleted,
+    Unreadable,
 }
 
 impl MessageRow {
@@ -306,6 +318,7 @@ impl MessageRow {
             quote: Quote::within(&m.extra),
             attached: attached.or(sticker),
             answers: m.thread_count,
+            line: Line::Message,
         }
     }
 }

@@ -173,4 +173,37 @@
     <string name="games_title" formatted="false">Oyunlar</string>
     <string name="games_players">%1$s–%2$s oyuncu</string>
     <string name="games_players_exactly">%1$s oyuncu</string>
+    <string name="sealed_title" formatted="false">Uçtan uca şifreleme</string>
+    <string name="sealed_on" formatted="false">Yeni mesajlar uçtan uca şifreli</string>
+    <string name="sealed_about" formatted="false">Açtığınızda yeni mesajları yalnızca bu konuşmadaki cihazlar okuyabilir. Geri kapatılamaz. Bu özellik deneyseldir ve henüz bağımsız olarak incelenmedi.</string>
+    <string name="sealed_meta" formatted="false">Sunucu içeriği okuyamaz; ama kimin kiminle, ne zaman ve yaklaşık ne uzunlukta yazıştığını görür. Aramalar bu şifrelemenin kapsamında değildir.</string>
+    <string name="sealed_begin" formatted="false">Şifrelemeyi aç</string>
+    <string name="sealed_confirm" formatted="false">Kalıcı olarak aç</string>
+    <string name="sealed_outside" formatted="false">Bu konuşma şifreli ve bu cihaz henüz içeri alınmadı. Bridge açık olan diğer cihazınızda aşağıdaki kodu girin. Önceki mesajlar burada görünmez.</string>
+    <string name="sealed_replaced" formatted="false">Konuşma başka anahtarlarla yeniden başlatıldı. Kimin başlattığını başka bir yoldan sorun, sonra katılın.</string>
+    <string name="sealed_behind" formatted="false">Bu cihaz çok uzun süre uzak kaldı; eksik mesajlar artık sunucuda yok. Devam etmek için konuşmayı yeniden başlatın.</string>
+    <string name="sealed_stopped" formatted="false">Olmaması gereken bir değişiklik geldi ve konuşma güvenlik için durduruldu. Hiçbir mesaj gönderilmiyor.</string>
+    <string name="sealed_restart" formatted="false">Yeniden başlat</string>
+    <string name="sealed_rejoin" formatted="false">Yeni konuşmaya katıl</string>
+    <string name="sealed_code_with">%1$s ile güvenlik kodu</string>
+    <string name="sealed_compare" formatted="false">Kodu yüz yüze veya telefonda karşılaştırın. Aynıysa araya giren yoktur.</string>
+    <string name="sealed_same" formatted="false">Kodlar aynı</string>
+    <string name="sealed_verified" formatted="false">Doğrulandı</string>
+    <string name="sealed_unverified" formatted="false">Henüz karşılaştırılmadı</string>
+    <string name="sealed_keys_changed" formatted="false">Karşı tarafın anahtarları değişti. Siz karar verene kadar mesaj gönderilmez.</string>
+    <string name="sealed_go_on" formatted="false">Karşılaştırmadan devam et</string>
+    <string name="sealed_this_device" formatted="false">Bu cihazın kodu</string>
+    <string name="sealed_admit" formatted="false">Cihazı onayla</string>
+    <string name="sealed_admit_about" formatted="false">Yeni cihazınızda gösterilen 30 haneli kod</string>
+    <string name="sealed_admitted" formatted="false">Cihaz onaylandı.</string>
+    <string name="sealed_unreadable" formatted="false">Bu mesaj bu cihazda açılamadı.</string>
+    <string name="sealed_code_changed" formatted="false">Kod bu arada değişti. Yeniden karşılaştırın.</string>
+    <string name="sealed_nobody_ready" formatted="false">Karşı tarafın bunu destekleyen açık bir cihazı yok.</string>
+    <string name="sealed_no_such_device" formatted="false">Bu koda sahip bir cihazınız bulunamadı.</string>
+    <string name="sealed_nothing_to_share" formatted="false">Bu cihazda henüz şifreli bir konuşma yok.</string>
+    <string name="sealed_store_failed" formatted="false">Şifreli konuşmalar bu telefonda okunamadı veya yazılamadı.</string>
+    <string name="sealed_not_open" formatted="false">Olmadı: şifreli konuşma bu cihazda açık değil.</string>
+    <string name="sealed_write" formatted="false">Şifreli mesaj gönder</string>
+    <string name="message_deleted" formatted="false">Silinen mesaj</string>
+    <string name="sealed_not_sent" formatted="false">Şifreli konuşmada gönderilmedi; okunabilir biçimde de gönderilmedi.</string>
 </resources>

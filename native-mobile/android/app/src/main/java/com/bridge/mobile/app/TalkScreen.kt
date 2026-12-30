@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -54,8 +55,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bridge.core.Delivery
+import com.bridge.core.Line
 import com.bridge.core.MessageRow
 import com.bridge.core.Place
+import com.bridge.core.SealedStanding
 import com.bridge.core.TalkView
 import com.bridge.mobile.Session
 import com.bridge.mobile.key
@@ -74,7 +77,7 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
     val talks by session.talks.collectAsStateWithLifecycle()
     val problem by session.problem.collectAsStateWithLifecycle()
     val link by session.link.collectAsStateWithLifecycle()
-    val talk = talks[place.key] ?: TalkView(emptyList(), loaded = false, loading = true, sealed = false, older = false, trouble = null)
+    val talk = talks[place.key] ?: TalkView(emptyList(), loaded = false, loading = true, sealed = false, older = false, trouble = null, standing = null)
     LaunchedEffect(place.key) {
         session.clearProblem()
         session.openTalk(place)
@@ -85,6 +88,8 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
     var answering by remember(place.key) { mutableStateOf<MessageRow?>(null) }
     var editing by remember(place.key) { mutableStateOf<MessageRow?>(null) }
     var chosen by remember(place.key) { mutableStateOf<MessageRow?>(null) }
+    var sealedStep by remember(place.key) { mutableStateOf<String?>(null) }
+    val sealedHere = talk.sealed && talk.standing == SealedStanding.ACTIVE
     val list = rememberLazyListState()
     val newestFirst = talk.messages.asReversed()
 
@@ -108,6 +113,20 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
                 navigationIcon = {
                     IconButton(onClick = back) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                    }
+                },
+                actions = {
+                    // Encryption is for conversations between people, never for a server's channels (ADR-0016).
+                    val step = when {
+                        place is Place.Channel || !talk.loaded -> null
+                        !talk.sealed -> "begin"
+                        sealedHere && place is Place.Direct -> "code"
+                        else -> null
+                    }
+                    if (step != null) {
+                        IconButton(onClick = { sealedStep = step }) {
+                            Icon(Icons.Filled.Lock, contentDescription = stringResource(if (step == "begin") R.string.sealed_begin else R.string.sealed_title))
+                        }
                     }
                 },
             )
@@ -139,10 +158,9 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
             (problem ?: talk.trouble?.shown())?.let {
                 Text(it.text(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite })
             }
-            if (talk.sealed) {
-                Text(stringResource(R.string.keys_elsewhere), modifier = Modifier.padding(16.dp).navigationBarsPadding(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
+            val composer: @Composable () -> Unit = {
                 Composer(
+                    sealed = talk.sealed,
                     words = words,
                     onWords = { words = it },
                     answering = answering,
@@ -159,21 +177,28 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
                     },
                 )
             }
+            if (talk.sealed) SealedFoot(scope, session, place, talk, composer) else composer()
         }
+    }
+
+    when (sealedStep) {
+        "begin" -> BeginSealedDialog(scope, session, place) { sealedStep = null }
+        "code" -> SafetyCodeDialog(scope, session, place, title) { sealedStep = null }
     }
 
     chosen?.let { m ->
         val clipboard = LocalClipboardManager.current
         ModalBottomSheet(onDismissRequest = { chosen = null }) {
             Column(Modifier.padding(16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Reactions and replies are not carried inside an encrypted conversation yet; they are not offered there.
+                if (!talk.sealed) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     QUICK.forEach { emoji ->
                         TextButton(onClick = { chosen = null; scope.launch { session.react(place, m.id, emoji) } }) { Text(emoji) }
                     }
                 }
-                TextButton(onClick = { answering = m; editing = null; chosen = null }) { Text(stringResource(R.string.reply)) }
-                TextButton(onClick = { clipboard.setText(AnnotatedString(m.words)); chosen = null }) { Text(stringResource(R.string.copy_text)) }
-                if (m.mine && m.delivery is Delivery.Sent && place is Place.Channel) {
+                if (!talk.sealed) TextButton(onClick = { answering = m; editing = null; chosen = null }) { Text(stringResource(R.string.reply)) }
+                if (m.line == Line.MESSAGE) TextButton(onClick = { clipboard.setText(AnnotatedString(m.words)); chosen = null }) { Text(stringResource(R.string.copy_text)) }
+                if (m.mine && m.delivery is Delivery.Sent && m.line == Line.MESSAGE && (place is Place.Channel || sealedHere)) {
                     TextButton(onClick = { editing = m; answering = null; words = m.words; chosen = null }) { Text(stringResource(R.string.edit)) }
                     TextButton(onClick = { chosen = null; scope.launch { session.delete(place, m.id) } }) {
                         Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
@@ -209,7 +234,11 @@ private fun Message(m: MessageRow, onLong: () -> Unit, onReact: (String) -> Unit
                     Text("${q.name}: ${q.words}", maxLines = 2, overflow = TextOverflow.Ellipsis, color = p.muted, style = MaterialTheme.typography.bodySmall)
                 }
             }
-            if (m.words.isNotEmpty()) Text(m.words, color = p.text)
+            when (m.line) {
+                Line.DELETED -> Text(stringResource(R.string.message_deleted), color = p.muted, style = MaterialTheme.typography.bodySmall)
+                Line.UNREADABLE -> Text(stringResource(R.string.sealed_unreadable), color = p.warn, style = MaterialTheme.typography.bodySmall)
+                Line.MESSAGE -> if (m.words.isNotEmpty()) Text(m.words, color = p.text)
+            }
             m.attached?.let { a -> Text("📎 ${a.name}", color = p.mention, style = MaterialTheme.typography.bodySmall) }
             if (m.edited) Text(stringResource(R.string.edited), style = MaterialTheme.typography.labelSmall, color = p.muted)
             when (val d = m.delivery) {
@@ -235,6 +264,7 @@ private fun Message(m: MessageRow, onLong: () -> Unit, onReact: (String) -> Unit
 
 @Composable
 private fun Composer(
+    sealed: Boolean,
     words: String,
     onWords: (String) -> Unit,
     answering: MessageRow?,
@@ -256,7 +286,7 @@ private fun Composer(
             OutlinedTextField(
                 value = words,
                 onValueChange = onWords,
-                placeholder = { Text(stringResource(R.string.composer)) },
+                placeholder = { Text(stringResource(if (sealed) R.string.sealed_write else R.string.composer)) },
                 modifier = Modifier.weight(1f),
                 maxLines = 6,
             )

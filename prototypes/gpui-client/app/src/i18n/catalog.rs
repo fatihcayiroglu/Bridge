@@ -2008,6 +2008,8 @@ pub enum Msg {
     PhoneSecondFactor,
     PhonePairCode,
     PhoneSessionsTitle,
+    PhoneSealedStoreFailed,
+    PhoneSealedNotSent,
     CueSomebody,
     CueMessage,
     CueMention,
@@ -2066,7 +2068,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2032] = [
+pub static CATALOG: [Entry; 2035] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -24566,16 +24568,16 @@ pub static CATALOG: [Entry; 2032] = [
         Msg::SealedAbout,
         None,
         [
-            "Açtığınızda yeni mesajları yalnızca bu konuşmadaki cihazlar okuyabilir. Geri kapatılamaz. Web ve mobil sürümler bu mesajları gösteremez. Bu özellik deneyseldir ve henüz bağımsız olarak incelenmedi.",
-            "Once on, only the devices in this conversation can read new messages. It cannot be turned off. The web and mobile versions cannot show these messages. This feature is experimental and has not been reviewed independently yet.",
-            "Al activarlo, solo los dispositivos de esta conversación podrán leer los mensajes nuevos. No se puede desactivar. Las versiones web y móvil no pueden mostrar estos mensajes. Esta función es experimental y aún no ha sido revisada de forma independiente.",
-            "После включения новые сообщения смогут читать только устройства этой беседы. Отключить нельзя. Веб- и мобильная версии не могут показать эти сообщения. Функция экспериментальная и ещё не прошла независимую проверку.",
-            "オンにすると、新しいメッセージを読めるのはこの会話の端末だけです。オフには戻せません。ウェブ版とモバイル版ではこれらのメッセージを表示できません。この機能は試験段階で、独立した審査はまだ受けていません。",
-            "켜면 이 대화의 기기만 새 메시지를 읽을 수 있습니다. 다시 끌 수 없습니다. 웹과 모바일 버전은 이 메시지를 표시할 수 없습니다. 이 기능은 실험 단계이며 아직 독립적인 검토를 받지 않았습니다.",
-            "开启后，只有此对话中的设备才能阅读新消息，且无法关闭。网页版和移动版无法显示这些消息。此功能为实验性功能，尚未经过独立审查。",
-            "Depois de ativada, só os dispositivos desta conversa poderão ler as novas mensagens. Não é possível desativar. As versões web e móvel não conseguem mostrar estas mensagens. Este recurso é experimental e ainda não passou por análise independente.",
-            "Danach können nur die Geräte in dieser Unterhaltung neue Nachrichten lesen. Das lässt sich nicht rückgängig machen. Web- und Mobilversion können diese Nachrichten nicht anzeigen. Die Funktion ist experimentell und wurde noch nicht unabhängig geprüft.",
-            "Une fois activé, seuls les appareils de cette conversation pourront lire les nouveaux messages. Il est impossible de revenir en arrière. Les versions web et mobile ne peuvent pas afficher ces messages. Cette fonction est expérimentale et n’a pas encore été vérifiée de façon indépendante.",
+            "Açtığınızda yeni mesajları yalnızca bu konuşmadaki cihazlar okuyabilir. Geri kapatılamaz. Bu özellik deneyseldir ve henüz bağımsız olarak incelenmedi.",
+            "Once on, only the devices in this conversation can read new messages. It cannot be turned off. This feature is experimental and has not been reviewed independently yet.",
+            "Al activarlo, solo los dispositivos de esta conversación podrán leer los mensajes nuevos. No se puede desactivar. Esta función es experimental y aún no ha sido revisada de forma independiente.",
+            "После включения новые сообщения смогут читать только устройства этой беседы. Отключить нельзя. Функция экспериментальная и ещё не прошла независимую проверку.",
+            "オンにすると、新しいメッセージを読めるのはこの会話の端末だけです。オフには戻せません。この機能は試験段階で、独立した審査はまだ受けていません。",
+            "켜면 이 대화의 기기만 새 메시지를 읽을 수 있습니다. 다시 끌 수 없습니다. 이 기능은 실험 단계이며 아직 독립적인 검토를 받지 않았습니다.",
+            "开启后，只有此对话中的设备才能阅读新消息，且无法关闭。此功能为实验性功能，尚未经过独立审查。",
+            "Depois de ativada, só os dispositivos desta conversa poderão ler as novas mensagens. Não é possível desativar. Este recurso é experimental e ainda não passou por análise independente.",
+            "Danach können nur die Geräte in dieser Unterhaltung neue Nachrichten lesen. Das lässt sich nicht rückgängig machen. Die Funktion ist experimentell und wurde noch nicht unabhängig geprüft.",
+            "Une fois activé, seuls les appareils de cette conversation pourront lire les nouveaux messages. Il est impossible de revenir en arrière. Cette fonction est expérimentale et n’a pas encore été vérifiée de façon indépendante.",
         ],
     ),
     e(
@@ -33774,6 +33776,38 @@ pub static CATALOG: [Entry; 2032] = [
             "Onde você está conectado",
             "Wo du angemeldet bist",
             "Où vous êtes connecté",
+        ],
+    ),
+    e(
+        Msg::PhoneSealedStoreFailed,
+        None,
+        [
+            "Şifreli konuşmalar bu telefonda okunamadı veya yazılamadı.",
+            "The encrypted conversations could not be read or written on this phone.",
+            "No se pudieron leer ni escribir las conversaciones cifradas en este teléfono.",
+            "Не удалось прочитать или записать зашифрованные беседы на этом телефоне.",
+            "この電話で暗号化された会話を読み書きできませんでした。",
+            "이 휴대전화에서 암호화된 대화를 읽거나 쓸 수 없습니다.",
+            "无法在此手机上读取或写入加密对话。",
+            "Não foi possível ler nem gravar as conversas criptografadas neste telefone.",
+            "Die verschlüsselten Unterhaltungen konnten auf diesem Telefon nicht gelesen oder geschrieben werden.",
+            "Impossible de lire ou d’écrire les conversations chiffrées sur ce téléphone.",
+        ],
+    ),
+    e(
+        Msg::PhoneSealedNotSent,
+        None,
+        [
+            "Şifreli konuşmada gönderilmedi; okunabilir biçimde de gönderilmedi.",
+            "Not sent in the encrypted conversation, and not sent readable instead.",
+            "No se envió en la conversación cifrada, ni tampoco sin cifrar.",
+            "Не отправлено в зашифрованной беседе и не отправлено без шифрования.",
+            "暗号化された会話で送信されませんでした。暗号化なしでも送信していません。",
+            "암호화된 대화로 보내지 않았으며, 암호화 없이도 보내지 않았습니다.",
+            "未在加密对话中发送，也没有以未加密方式发送。",
+            "Não foi enviado na conversa criptografada, nem sem criptografia.",
+            "Nicht in der verschlüsselten Unterhaltung gesendet und auch nicht unverschlüsselt.",
+            "Non envoyé dans la conversation chiffrée, ni envoyé en clair à la place.",
         ],
     ),
     e(
