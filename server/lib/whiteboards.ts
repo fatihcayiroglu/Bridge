@@ -20,7 +20,6 @@ export interface BoardPoint { x: number; y: number }
 export interface BoardStroke { tool: Tool; color: string; size: number; opacity: number; points: BoardPoint[]; text?: string }
 
 const COLOR = /^#[0-9a-fA-F]{3,8}$/;
-// eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 
 /** The title of a board, trimmed; null when it cannot be one. */

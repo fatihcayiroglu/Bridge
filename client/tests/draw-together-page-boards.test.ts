@@ -24,7 +24,7 @@ beforeAll(() => {
     return new Proxy({}, { get: () => () => {}, set: () => true }) as unknown as CanvasRenderingContext2D;
   } as typeof HTMLCanvasElement.prototype.getContext;
   vi.spyOn(window, 'postMessage').mockImplementation(((message: Record<string, unknown>) => { sent.push(message); }) as typeof window.postMessage);
-  (0, eval)(script);
+  new Function(script)();
   deliver({
     type: 'draw-together:init', channelId: 'c1', sessionId: 's1', userId: 'me', displayName: 'Me', avatarColor: '#123456', isHost: true,
     labels: { title: '🎨 Draw Together', pen: '✏️ Pen', undoHint: 'Undo (Ctrl+Z)', boardTitle: 'Board name', save: '💾 Save',
