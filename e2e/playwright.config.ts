@@ -121,8 +121,8 @@ export default defineConfig({
     {
       name: 'firefox',
       // DIAGNOSTIC BRANCH ONLY, never merged: the three tests that failed in Quality Gate 52918745410, each run six times.
-      grep: /TEPKİ eklenir|a game is agreed to and taken back|surfaces in tr/,
-      repeatEach: 6,
+      grep: /surfaces in tr/,
+      repeatEach: 2,
       use: {
         ...devices['Desktop Firefox'],
         locale: 'tr-TR',
@@ -138,7 +138,7 @@ export default defineConfig({
     {
       name: 'webkit',
       // DIAGNOSTIC BRANCH ONLY, never merged: the three tests that failed in Quality Gate 52918745410, each run six times.
-      grep: /TEPKİ eklenir|a game is agreed to and taken back|surfaces in tr/,
+      grep: /a game is agreed to and taken back|surfaces in tr/,
       repeatEach: 6,
       use: {
         ...devices['Desktop Safari'],
@@ -153,8 +153,8 @@ export default defineConfig({
     {
       name: 'chromium',
       // DIAGNOSTIC BRANCH ONLY, never merged: the three tests that failed in Quality Gate 52918745410, each run six times.
-      grep: /TEPKİ eklenir|a game is agreed to and taken back|surfaces in tr/,
-      repeatEach: 6,
+      grep: /surfaces in tr/,
+      repeatEach: 2,
       use: {
         ...devices['Desktop Chrome'],
         // Auth state'i globalSetup'tan al (login akışı)

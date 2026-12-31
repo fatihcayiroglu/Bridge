@@ -11,6 +11,7 @@ import { settleFirefoxCoopSwap } from '../helpers/apiTest';
 import { AxeBuilder } from '@axe-core/playwright';
 import { registerFreshUser, loginViaUI, createTestServer, createTestChannel, sendApiMessage, reloadPage } from '../helpers/bridge';
 import { stallEvidence } from '../helpers/stall-evidence';
+import { clockState, frameEvidence, framesAfter } from '../helpers/frame-evidence';
 
 const SHOTS = process.env.SURFACES_SHOTS;
 const ONLY = process.env.SURFACES?.split(',');
@@ -163,8 +164,11 @@ LOCALES.forEach((locale, at) => test(`surfaces in ${locale}`, async ({ page, req
       await page.waitForFunction(() => document.getAnimations().every((one) => one.playState !== 'running' || one.effect?.getTiming().iterations === Infinity), undefined, { timeout: 3000 }).catch(() => undefined);
       const axe = await new AxeBuilder({ page }).include('[data-surface]').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze() as { violations: Array<{ id: string; nodes: Array<{ html: string; any: Array<{ message: string }> }> }> };
       add(`${where} axe`, axe.violations.flatMap((v) => v.nodes.slice(0, 4).map((n) => `${v.id}: ${n.html.slice(0, 120)} ${/contrast/.test(v.id) ? (n.any[0]?.message ?? '').slice(0, 130) : ''}`)));
+      const drawn: Array<[string, number | string]> = [['before', await framesAfter(page)]];
+      const clockBefore = await clockState(page);
       for (const [width, height] of SIZES) {
         await page.setViewportSize({ width, height });
+        drawn.push([`${width}`, await framesAfter(page)]);
         await page.waitForTimeout(120);
         let wrong = await faults(page);
         // The height of the visible part is told to the page a moment after the window changed.
@@ -173,6 +177,8 @@ LOCALES.forEach((locale, at) => test(`surfaces in ${locale}`, async ({ page, req
         if (SHOTS && at < 2 && width < 7680) await page.screenshot({ path: path.join(SHOTS, `${locale}-${where.replace(/\W+/g, '_')}-${width}.png`) });
       }
       await page.setViewportSize({ width: 1366, height: 768 });
+      drawn.push(['back', await framesAfter(page)]);
+      frameEvidence(where, drawn, { before: clockBefore, after: await clockState(page) });
     });
     await reloadPage(page);
     await expect(page.locator('#app')).toBeVisible({ timeout: 25_000 });
