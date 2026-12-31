@@ -101,9 +101,9 @@ const PLACES: usize = MAP + 1;
 const CONTROLS: usize = PLACES + District::ALL.len() + PORTALS.len();
 const CHOICE: usize = CONTROLS + 1;
 const NEAR: usize = CHOICE + Ask::COUNT + 1;
-/// The button that opens the courses, and those shown: the three holes and so many of the community's.
+/// Reserve a focus slot for every community course allowed by GameCourseRepository.
 const COURSES: usize = NEAR + 1;
-const COURSES_SHOWN: usize = 8;
+const COURSES_SHOWN: usize = 25;
 const COURSE: usize = COURSES + 1;
 pub const SLOTS: usize = COURSE + 1 + COURSES_SHOWN;
 /// The map in pixels, both ways.
