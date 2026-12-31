@@ -689,6 +689,16 @@ final class Session: ObservableObject {
         return ok ? posts : nil
     }
 
+    func setPostPinned(_ threadId: String, _ pinned: Bool) async -> Bool {
+        guard let bridge else { return false }
+        return await attempt { try await bridge.setPostPinned(threadId: threadId, pinned: pinned) }
+    }
+
+    func setPostLocked(_ threadId: String, _ locked: Bool) async -> Bool {
+        guard let bridge else { return false }
+        return await attempt { try await bridge.setPostLocked(threadId: threadId, locked: locked) }
+    }
+
     func newPost(_ channelId: String, _ title: String, _ text: String) async -> ThreadView? {
         await threadStep { try await $0.newPost(channelId: channelId, title: title, text: text) }
     }

@@ -344,6 +344,9 @@
 "forum_empty" = "Il n’y a pas encore de publication dans ce forum.";
 "forum_pinned" = "Épinglé";
 "forum_locked" = "Verrouillé";
+"forum_lock" = "Verrouiller";
+"forum_unlock" = "Déverrouiller";
+"forum_load_failed" = "Impossible de charger les publications du forum.";
 "bots_listed" = "Catalogue de bots";
 "bots_none" = "Aucun bot dans le catalogue.";
 "bot_add" = "Ajouter au serveur";

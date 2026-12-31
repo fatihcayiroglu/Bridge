@@ -344,6 +344,9 @@
 "forum_empty" = "이 포럼에는 아직 게시물이 없습니다.";
 "forum_pinned" = "고정됨";
 "forum_locked" = "잠김";
+"forum_lock" = "잠그기";
+"forum_unlock" = "잠금 해제";
+"forum_load_failed" = "포럼 게시물을 불러오지 못했습니다.";
 "bots_listed" = "봇 카탈로그";
 "bots_none" = "카탈로그에 봇이 없습니다.";
 "bot_add" = "서버에 추가";

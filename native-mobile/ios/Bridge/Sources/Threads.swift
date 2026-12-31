@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The posts of a forum channel (A7), pinned ones first; a post is opened as a thread, and a new one begun with a
-/// title and, where wanted, a first message. Pinning and locking stay on the web and the desktop.
+/// title and, where wanted, a first message. The forum shows moderation controls only with the server's permission.
 struct ForumScreen: View {
     let channelId: String
     let name: String
@@ -10,8 +10,25 @@ struct ForumScreen: View {
     @State private var posts: [PostRow]?
     @State private var loaded = false
     @State private var writing = false
+    @State private var busy = false
     @State private var title = ""
     @State private var text = ""
+
+    private func reload() async {
+        let next = await session.forum(channelId)
+        guard !Task.isCancelled else { return }
+        posts = next
+        loaded = true
+    }
+
+    private func manage(_ action: @escaping () async -> Bool) {
+        guard !busy, !writing else { return }
+        busy = true
+        Task {
+            defer { busy = false }
+            if await action() { await reload() }
+        }
+    }
 
     var body: some View {
         List {
@@ -20,12 +37,30 @@ struct ForumScreen: View {
             }
             if !loaded {
                 Text(String(localized: "loading"))
+            } else if posts == nil {
+                Text(String(localized: "forum_load_failed"))
+                Button(String(localized: "retry")) { manage { true } }.disabled(busy)
             } else if let posts, posts.isEmpty {
                 Text(String(localized: "forum_empty")).foregroundStyle(.secondary)
             }
             ForEach(posts ?? [], id: \.threadId) { post in
-                NavigationLink(value: Route.post(threadId: post.threadId, name: post.title)) {
-                    PostLine(post: post)
+                VStack(alignment: .leading, spacing: 8) {
+                    NavigationLink(value: Route.post(threadId: post.threadId, name: post.title)) {
+                        PostLine(post: post)
+                    }
+                    .disabled(busy)
+                    if post.canManage {
+                        HStack {
+                            Button(post.pinned ? String(localized: "unpin") : String(localized: "pin")) {
+                                manage { await session.setPostPinned(post.threadId, !post.pinned) }
+                            }
+                            Button(post.locked ? String(localized: "forum_unlock") : String(localized: "forum_lock")) {
+                                manage { await session.setPostLocked(post.threadId, !post.locked) }
+                            }
+                        }
+                        .buttonStyle(.borderless)
+                        .disabled(busy)
+                    }
                 }
             }
         }
@@ -35,6 +70,7 @@ struct ForumScreen: View {
                 Button { writing = true } label: {
                     Image(systemName: "square.and.pencil").accessibilityLabel(String(localized: "forum_new_post"))
                 }
+                .disabled(busy)
             }
         }
         .sheet(isPresented: $writing) {
@@ -65,10 +101,7 @@ struct ForumScreen: View {
                 }
             }
         }
-        .task(id: channelId) {
-            posts = await session.forum(channelId)
-            loaded = true
-        }
+        .task(id: channelId) { await reload() }
     }
 }
 

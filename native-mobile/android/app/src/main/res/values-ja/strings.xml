@@ -346,6 +346,9 @@
     <string name="forum_empty" formatted="false">このフォーラムにはまだ投稿がありません。</string>
     <string name="forum_pinned" formatted="false">固定済み</string>
     <string name="forum_locked" formatted="false">ロック済み</string>
+    <string name="forum_lock" formatted="false">ロック</string>
+    <string name="forum_unlock" formatted="false">ロック解除</string>
+    <string name="forum_load_failed" formatted="false">フォーラム投稿を読み込めませんでした。</string>
     <string name="bots_listed" formatted="false">ボットカタログ</string>
     <string name="bots_none" formatted="false">カタログにボットはありません。</string>
     <string name="bot_add" formatted="false">サーバーに追加</string>

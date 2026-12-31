@@ -135,8 +135,7 @@ are read and its tasks added and ticked off, those still to do first; a task cha
 changed over them (2026-12-31, `notes.rs`, against a real server); writing pages stays on the web and the desktop. The
 answers to a channel's message are opened as a thread, begun on first use, read and answered; a forum's posts are listed,
 pinned ones first, opened, answered and begun with a title and, where wanted, a first message; a locked thread is only
-read (2026-12-31, `threads.rs`, against a real server, an answer sent twice written once). Pinning and locking posts
-stay on the web and the desktop.
+read (2026-12-31, `threads.rs`, against a real server, an answer sent twice written once). Both apps expose pin/unpin and lock/unlock controls when the server reports permission to manage posts. Native build and live permission checks for these controls are pending.
 ¹³ Sharing a message's words on to another app through the system's own list, and a touch of the phone when a message is
 held for its menu (2026-12-31). The message menu offers up to eight distinct, whitespace-separated HTTP(S) links.
 Selecting one sends only that URL to the system's handler. No preview is fetched. Native build and device checks

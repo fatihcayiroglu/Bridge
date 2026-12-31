@@ -344,6 +344,9 @@
 "forum_empty" = "There are no posts in this forum yet.";
 "forum_pinned" = "Pinned";
 "forum_locked" = "Locked";
+"forum_lock" = "Lock";
+"forum_unlock" = "Unlock";
+"forum_load_failed" = "Forum posts could not be loaded.";
 "bots_listed" = "Bot catalog";
 "bots_none" = "There are no bots in the catalog.";
 "bot_add" = "Add to the server";

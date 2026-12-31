@@ -347,6 +347,9 @@ forum_first_message ForumFirstMessage
 forum_empty ForumEmpty
 forum_pinned ForumPinned
 forum_locked ForumLocked
+forum_lock ForumLock
+forum_unlock ForumUnlock
+forum_load_failed ForumLoadFailed
 bots_listed BotsListed
 bots_none BotsNone
 bot_add BotAdd

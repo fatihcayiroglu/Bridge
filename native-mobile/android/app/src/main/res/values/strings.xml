@@ -346,6 +346,9 @@
     <string name="forum_empty" formatted="false">There are no posts in this forum yet.</string>
     <string name="forum_pinned" formatted="false">Pinned</string>
     <string name="forum_locked" formatted="false">Locked</string>
+    <string name="forum_lock" formatted="false">Lock</string>
+    <string name="forum_unlock" formatted="false">Unlock</string>
+    <string name="forum_load_failed" formatted="false">Forum posts could not be loaded.</string>
     <string name="bots_listed" formatted="false">Bot catalog</string>
     <string name="bots_none" formatted="false">There are no bots in the catalog.</string>
     <string name="bot_add" formatted="false">Add to the server</string>

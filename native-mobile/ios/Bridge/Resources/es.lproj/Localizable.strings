@@ -344,6 +344,9 @@
 "forum_empty" = "Aún no hay publicaciones en este foro.";
 "forum_pinned" = "Fijado";
 "forum_locked" = "Bloqueado";
+"forum_lock" = "Bloquear";
+"forum_unlock" = "Desbloquear";
+"forum_load_failed" = "No se pudieron cargar las publicaciones del foro.";
 "bots_listed" = "Catálogo de bots";
 "bots_none" = "No hay bots en el catálogo.";
 "bot_add" = "Añadir al servidor";

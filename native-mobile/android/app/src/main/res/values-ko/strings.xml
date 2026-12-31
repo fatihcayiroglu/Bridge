@@ -346,6 +346,9 @@
     <string name="forum_empty" formatted="false">이 포럼에는 아직 게시물이 없습니다.</string>
     <string name="forum_pinned" formatted="false">고정됨</string>
     <string name="forum_locked" formatted="false">잠김</string>
+    <string name="forum_lock" formatted="false">잠그기</string>
+    <string name="forum_unlock" formatted="false">잠금 해제</string>
+    <string name="forum_load_failed" formatted="false">포럼 게시물을 불러오지 못했습니다.</string>
     <string name="bots_listed" formatted="false">봇 카탈로그</string>
     <string name="bots_none" formatted="false">카탈로그에 봇이 없습니다.</string>
     <string name="bot_add" formatted="false">서버에 추가</string>

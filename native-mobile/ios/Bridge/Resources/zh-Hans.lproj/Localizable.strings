@@ -344,6 +344,9 @@
 "forum_empty" = "此论坛暂无帖子。";
 "forum_pinned" = "已置顶";
 "forum_locked" = "已锁定";
+"forum_lock" = "锁定";
+"forum_unlock" = "解锁";
+"forum_load_failed" = "无法加载论坛帖子。";
 "bots_listed" = "机器人目录";
 "bots_none" = "目录中没有机器人。";
 "bot_add" = "添加到服务器";

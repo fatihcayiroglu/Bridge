@@ -647,6 +647,16 @@ class Session(
         return if (attempt { posts = bridge.forum(channelId) }) posts else null
     }
 
+    suspend fun setPostPinned(threadId: String, pinned: Boolean): Boolean {
+        val client = bridge ?: return false
+        return attempt { client.setPostPinned(threadId, pinned) }
+    }
+
+    suspend fun setPostLocked(threadId: String, locked: Boolean): Boolean {
+        val client = bridge ?: return false
+        return attempt { client.setPostLocked(threadId, locked) }
+    }
+
     suspend fun newPost(channelId: String, title: String, text: String): ThreadView? =
         threadStep { it.newPost(channelId, title, text) }
 

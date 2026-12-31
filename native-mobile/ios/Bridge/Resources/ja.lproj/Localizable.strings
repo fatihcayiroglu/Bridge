@@ -344,6 +344,9 @@
 "forum_empty" = "このフォーラムにはまだ投稿がありません。";
 "forum_pinned" = "固定済み";
 "forum_locked" = "ロック済み";
+"forum_lock" = "ロック";
+"forum_unlock" = "ロック解除";
+"forum_load_failed" = "フォーラム投稿を読み込めませんでした。";
 "bots_listed" = "ボットカタログ";
 "bots_none" = "カタログにボットはありません。";
 "bot_add" = "サーバーに追加";

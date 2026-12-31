@@ -346,6 +346,9 @@
     <string name="forum_empty" formatted="false">Bu forumda henüz ileti yok.</string>
     <string name="forum_pinned" formatted="false">Sabitlenmiş</string>
     <string name="forum_locked" formatted="false">Kilitli</string>
+    <string name="forum_lock" formatted="false">Kilitle</string>
+    <string name="forum_unlock" formatted="false">Kilidi aç</string>
+    <string name="forum_load_failed" formatted="false">Forum iletileri yüklenemedi.</string>
     <string name="bots_listed" formatted="false">Bot kataloğu</string>
     <string name="bots_none" formatted="false">Katalogda bot yok.</string>
     <string name="bot_add" formatted="false">Sunucuya ekle</string>

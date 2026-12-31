@@ -344,6 +344,9 @@
 "forum_empty" = "Bu forumda henüz ileti yok.";
 "forum_pinned" = "Sabitlenmiş";
 "forum_locked" = "Kilitli";
+"forum_lock" = "Kilitle";
+"forum_unlock" = "Kilidi aç";
+"forum_load_failed" = "Forum iletileri yüklenemedi.";
 "bots_listed" = "Bot kataloğu";
 "bots_none" = "Katalogda bot yok.";
 "bot_add" = "Sunucuya ekle";

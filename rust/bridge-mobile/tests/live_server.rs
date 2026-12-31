@@ -1191,6 +1191,84 @@ async fn a_phone_answers_in_threads_and_the_forum() {
         .find(|p| p.thread_id == post.thread_id)
         .expect("the post is listed");
     assert_eq!(listed.start, "Nereden okunur?");
+    assert!(listed.can_manage);
+    let second = bridge
+        .new_post(forum.id.clone(), "İkinci gönderi".into(), "".into())
+        .await
+        .unwrap();
+    for _ in 0..2 {
+        bridge
+            .set_post_pinned(post.thread_id.clone(), true)
+            .await
+            .unwrap();
+    }
+    let pinned = bridge.forum(forum.id.clone()).await.unwrap();
+    assert_eq!(pinned[0].thread_id, post.thread_id);
+    assert!(pinned[0].pinned);
+    assert!(
+        pinned
+            .iter()
+            .any(|p| p.thread_id == second.thread_id && !p.pinned)
+    );
+
+    // A normal member sees the posts but cannot change either moderation flag.
+    let guest = person(&base, "forumguest").await;
+    let guest_keys = Arc::new(Keys::default());
+    let (guest_phone, mut guest_told) = phone(&base, &guest_keys);
+    let Entered::In { .. } = guest_phone
+        .sign_in(guest.name.clone(), guest.password.clone())
+        .await
+        .unwrap()
+    else {
+        panic!("no second step on this account")
+    };
+    until(&mut guest_told, |c| *c == Changed::Link { link: Link::Online }).await;
+    let invite = bridge.make_invite(server.id.clone()).await.unwrap();
+    assert_eq!(guest_phone.join_by_invite(invite).await.unwrap(), server.id);
+    let guest_posts = guest_phone.forum(forum.id.clone()).await.unwrap();
+    assert!(!guest_posts.is_empty());
+    assert!(guest_posts.iter().all(|p| !p.can_manage));
+    assert!(
+        guest_phone
+            .set_post_pinned(post.thread_id.clone(), false)
+            .await
+            .is_err()
+    );
+    assert!(
+        guest_phone
+            .set_post_locked(post.thread_id.clone(), true)
+            .await
+            .is_err()
+    );
+    let unchanged = bridge.forum(forum.id.clone()).await.unwrap();
+    let still = unchanged
+        .iter()
+        .find(|p| p.thread_id == post.thread_id)
+        .unwrap();
+    assert!(still.pinned && !still.locked);
+    bridge
+        .set_post_pinned(post.thread_id.clone(), false)
+        .await
+        .unwrap();
+    bridge
+        .set_post_locked(post.thread_id.clone(), true)
+        .await
+        .unwrap();
+    let locked = bridge.thread_of(post.thread_id.clone()).await.unwrap();
+    assert!(locked.locked);
+    bridge
+        .set_post_locked(post.thread_id.clone(), false)
+        .await
+        .unwrap();
+    assert!(
+        !bridge
+            .thread_of(post.thread_id.clone())
+            .await
+            .unwrap()
+            .locked
+    );
+    let unpinned = bridge.forum(forum.id.clone()).await.unwrap();
+    assert!(unpinned.iter().all(|p| !p.pinned));
     let answered = bridge
         .answer_in(post.thread_id.clone(), "#kurallar kanalında".into(), None)
         .await

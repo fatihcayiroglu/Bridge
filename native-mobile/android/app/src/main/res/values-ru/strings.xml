@@ -346,6 +346,9 @@
     <string name="forum_empty" formatted="false">В этом форуме пока нет сообщений.</string>
     <string name="forum_pinned" formatted="false">Закреплено</string>
     <string name="forum_locked" formatted="false">Заблокировано</string>
+    <string name="forum_lock" formatted="false">Заблокировать</string>
+    <string name="forum_unlock" formatted="false">Разблокировать</string>
+    <string name="forum_load_failed" formatted="false">Не удалось загрузить публикации форума.</string>
     <string name="bots_listed" formatted="false">Каталог ботов</string>
     <string name="bots_none" formatted="false">В каталоге нет ботов.</string>
     <string name="bot_add" formatted="false">Добавить на сервер</string>

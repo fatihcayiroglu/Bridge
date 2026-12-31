@@ -346,6 +346,9 @@
     <string name="forum_empty" formatted="false">Il n’y a pas encore de publication dans ce forum.</string>
     <string name="forum_pinned" formatted="false">Épinglé</string>
     <string name="forum_locked" formatted="false">Verrouillé</string>
+    <string name="forum_lock" formatted="false">Verrouiller</string>
+    <string name="forum_unlock" formatted="false">Déverrouiller</string>
+    <string name="forum_load_failed" formatted="false">Impossible de charger les publications du forum.</string>
     <string name="bots_listed" formatted="false">Catalogue de bots</string>
     <string name="bots_none" formatted="false">Aucun bot dans le catalogue.</string>
     <string name="bot_add" formatted="false">Ajouter au serveur</string>

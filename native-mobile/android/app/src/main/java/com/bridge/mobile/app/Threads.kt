@@ -50,7 +50,7 @@ import java.util.Date
 
 /**
  * The posts of a forum channel (A7), pinned ones first; a post is opened as a thread, and a new one begun with a
- * title and, where wanted, a first message. Pinning and locking stay on the web and the desktop.
+ * title and, where wanted, a first message. The forum shows moderation controls only with the server's permission.
  */
 @Composable
 fun ForumScreen(session: Session, channelId: String, name: String, open: (Route) -> Unit, back: () -> Unit) {
@@ -59,13 +59,26 @@ fun ForumScreen(session: Session, channelId: String, name: String, open: (Route)
     var posts by remember(channelId) { mutableStateOf<List<PostRow>?>(null) }
     var loaded by remember(channelId) { mutableStateOf(false) }
     var writing by remember(channelId) { mutableStateOf(false) }
-    LaunchedEffect(channelId) {
+    var busy by remember(channelId) { mutableStateOf(false) }
+    suspend fun reload() {
         posts = session.forum(channelId)
         loaded = true
     }
+    fun manage(action: suspend () -> Boolean) {
+        if (busy || writing) return
+        busy = true
+        scope.launch {
+            try {
+                if (action()) reload()
+            } finally {
+                busy = false
+            }
+        }
+    }
+    LaunchedEffect(channelId) { reload() }
     Scaffold(topBar = {
         Bar("💬 $name", back, session) {
-            IconButton(onClick = { writing = true }) {
+            IconButton(enabled = !busy, onClick = { writing = true }) {
                 Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.forum_new_post))
             }
         }
@@ -77,13 +90,21 @@ fun ForumScreen(session: Session, channelId: String, name: String, open: (Route)
             val shown = posts
             when {
                 !loaded -> Text(stringResource(R.string.loading), modifier = Modifier.padding(16.dp))
-                shown != null && shown.isEmpty() -> Text(stringResource(R.string.forum_empty), modifier = Modifier.padding(16.dp))
-                shown != null -> LazyColumn(
+                shown == null -> Column(Modifier.padding(16.dp)) {
+                    Text(stringResource(R.string.forum_load_failed))
+                    TextButton(enabled = !busy, onClick = { manage { true } }) {
+                        Text(stringResource(R.string.retry))
+                    }
+                }
+                shown.isEmpty() -> Text(stringResource(R.string.forum_empty), modifier = Modifier.padding(16.dp))
+                else -> LazyColumn(
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(shown, key = { it.threadId }) { post ->
-                        PostCard(post) { open(Route.Thread(post.threadId, null, post.title)) }
+                        PostCard(post, busy, onOpen = { open(Route.Thread(post.threadId, null, post.title)) },
+                            pin = { manage { session.setPostPinned(post.threadId, !post.pinned) } },
+                            lock = { manage { session.setPostLocked(post.threadId, !post.locked) } })
                     }
                 }
             }
@@ -103,10 +124,10 @@ fun ForumScreen(session: Session, channelId: String, name: String, open: (Route)
 }
 
 @Composable
-private fun PostCard(post: PostRow, onOpen: () -> Unit) {
+private fun PostCard(post: PostRow, busy: Boolean, onOpen: () -> Unit, pin: () -> Unit, lock: () -> Unit) {
     val time = remember(post.last) { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(post.last.toLong())) }
-    Card(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().clickable(enabled = !busy, role = Role.Button, onClick = onOpen).padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(post.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             val marks = listOfNotNull(
                 stringResource(R.string.forum_pinned).takeIf { post.pinned },
@@ -119,6 +140,16 @@ private fun PostCard(post: PostRow, onOpen: () -> Unit) {
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        if (post.canManage) {
+            Row(Modifier.padding(horizontal = 8.dp)) {
+                TextButton(enabled = !busy, onClick = pin, modifier = Modifier.weight(1f)) {
+                    Text(if (post.pinned) stringResource(R.string.unpin) else stringResource(R.string.pin))
+                }
+                TextButton(enabled = !busy, onClick = lock, modifier = Modifier.weight(1f)) {
+                    Text(if (post.locked) stringResource(R.string.forum_unlock) else stringResource(R.string.forum_lock))
+                }
+            }
         }
     }
 }

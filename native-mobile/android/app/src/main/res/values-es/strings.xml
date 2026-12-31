@@ -346,6 +346,9 @@
     <string name="forum_empty" formatted="false">Aún no hay publicaciones en este foro.</string>
     <string name="forum_pinned" formatted="false">Fijado</string>
     <string name="forum_locked" formatted="false">Bloqueado</string>
+    <string name="forum_lock" formatted="false">Bloquear</string>
+    <string name="forum_unlock" formatted="false">Desbloquear</string>
+    <string name="forum_load_failed" formatted="false">No se pudieron cargar las publicaciones del foro.</string>
     <string name="bots_listed" formatted="false">Catálogo de bots</string>
     <string name="bots_none" formatted="false">No hay bots en el catálogo.</string>
     <string name="bot_add" formatted="false">Añadir al servidor</string>

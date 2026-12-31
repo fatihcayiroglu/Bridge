@@ -1,8 +1,10 @@
 //! Answers to a message, and the posts of a forum channel, on the phone (A7). Both are threads on the server: the
 //! answers to a message are opened from it (made on first use), a forum post is one from the start. A locked thread is
-//! read and not written in. Pinning and locking posts stays on the web and the desktop.
+//! read and not written in. The forum exposes its server-issued moderation permission.
 
-use bridge_net::{ApiError, ForumQuery, NewPost, POST_TEXT_MAX, POST_TITLE_MAX, Thread, random_id};
+use bridge_net::{
+    ApiError, ForumQuery, NewPost, POST_TEXT_MAX, POST_TITLE_MAX, PostFlag, Thread, random_id,
+};
 
 use crate::Trouble;
 use crate::bridge::{Bridge, Inner};
@@ -34,11 +36,13 @@ pub struct PostRow {
     pub answers: u32,
     pub pinned: bool,
     pub locked: bool,
+    /// The server says this account may manage posts in this channel.
+    pub can_manage: bool,
     /// Milliseconds since 1970.
     pub last: f64,
 }
 
-fn post_row(t: Thread) -> PostRow {
+fn post_row(t: Thread, can_manage: bool) -> PostRow {
     PostRow {
         answers: u32::try_from(t.message_count).unwrap_or(u32::MAX),
         thread_id: t.id,
@@ -47,6 +51,7 @@ fn post_row(t: Thread) -> PostRow {
         tags: t.tags,
         pinned: t.pinned,
         locked: t.locked,
+        can_manage,
         last: t.last_message_at,
     }
 }
@@ -138,7 +143,38 @@ impl Bridge {
                 .forum_posts(&session, &channel_id, &ForumQuery::default())
                 .await,
         )?;
-        Ok(posts.posts.into_iter().map(post_row).collect())
+        let can_manage = posts.can_manage;
+        Ok(posts
+            .posts
+            .into_iter()
+            .map(|t| post_row(t, can_manage))
+            .collect())
+    }
+
+    /// Sets the intended state explicitly, so retrying a request cannot toggle it back.
+    /// The server checks the caller's current permission for this thread.
+    pub async fn set_post_pinned(&self, thread_id: String, pinned: bool) -> Result<(), Trouble> {
+        let inner = self.inner();
+        let session = inner.session()?;
+        inner.heard(
+            inner
+                .api
+                .forum_flag(&session, &thread_id, PostFlag::Pinned, pinned)
+                .await,
+        )?;
+        Ok(())
+    }
+
+    pub async fn set_post_locked(&self, thread_id: String, locked: bool) -> Result<(), Trouble> {
+        let inner = self.inner();
+        let session = inner.session()?;
+        inner.heard(
+            inner
+                .api
+                .forum_flag(&session, &thread_id, PostFlag::Locked, locked)
+                .await,
+        )?;
+        Ok(())
     }
 
     /// Begins a post; its text, where there is one, is its first message.
