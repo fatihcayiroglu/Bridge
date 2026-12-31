@@ -440,6 +440,33 @@
     <string name="call_alone" formatted="false">まだ誰も参加していません</string>
     <string name="call_on" formatted="false">ボイス接続中</string>
     <string name="call_channel" formatted="false">ボイスチャンネル</string>
+    <string name="stage_channel" formatted="false">ステージ</string>
+    <string name="stage_live" formatted="false">ライブ</string>
+    <string name="stage_leave" formatted="false">ステージを退出</string>
+    <string name="stage_listen" formatted="false">リスナーになる</string>
+    <string name="stage_hand_up" formatted="false">手を挙げる</string>
+    <string name="stage_hand_down" formatted="false">手を下げる</string>
+    <string name="stage_speak" formatted="false">スピーカーになる</string>
+    <string name="stage_live_start" formatted="false">ライブにする</string>
+    <string name="stage_live_end" formatted="false">ライブを終了</string>
+    <string name="stage_topic_change" formatted="false">トピックを変更</string>
+    <string name="stage_speakers" formatted="false">スピーカー</string>
+    <string name="stage_listeners" formatted="false">リスナー</string>
+    <string name="stage_promote" formatted="false">スピーカーにする</string>
+    <string name="stage_demote" formatted="false">リスナーにする</string>
+    <string name="stage_you_speak" formatted="false">スピーカーになりました。マイクはミュート中です。話すには解除してください。</string>
+    <string name="stage_you_listen" formatted="false">リスナーになりました。</string>
+    <string name="stage_refused" formatted="false">ステージの操作を完了できませんでした。</string>
+    <string name="stage_role_refused" formatted="false">ステージでの役割を変更できませんでした。</string>
+    <string name="stage_unavailable" formatted="false">このステージに参加できませんでした。</string>
+    <string name="soundboard" formatted="false">サウンドボード</string>
+    <string name="sound_play" formatted="false">再生</string>
+    <string name="sound_played_by">%1$sさんがサウンドを再生しました: %2$s</string>
+    <string name="sounds_none" formatted="false">ここにサウンドはありません。</string>
+    <string name="sounds_not_found" formatted="false">検索に一致するサウンドはありません。</string>
+    <string name="sound_locked" formatted="false">このサウンドを再生する権限がありません</string>
+    <string name="sound_search" formatted="false">サウンドを検索</string>
+    <string name="sound_players" formatted="false">サウンドを再生した人</string>
     <string name="ring_start">%1$sさんに発信</string>
     <string name="ring_incoming">%1$sさんから着信中…</string>
     <string name="ring_accept" formatted="false">通話に応答</string>

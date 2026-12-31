@@ -40,6 +40,8 @@ sealed interface Route {
     data class World(val serverId: String, val channelId: String, val name: String) : Route
     /** A voice channel: its call, and the way into its world. */
     data class Voice(val serverId: String, val channelId: String, val name: String) : Route
+    /** A stage channel: who speaks, who listens, and its sound. */
+    data class Stage(val serverId: String, val channelId: String, val name: String) : Route
     data object Settings : Route
     data object LetIn : Route
     /** Where the account is signed in, and which sessions are the person's devices. */
@@ -157,6 +159,7 @@ fun BridgeApp(app: BridgeApplication, session: Session) {
                         is Route.Talk -> TalkScreen(app.scope, session, top.place, top.title, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
                         is Route.World -> WorldScreen(app.scope, session, top, back = { stack.removeAt(stack.lastIndex) })
                         is Route.Voice -> VoiceScreen(app.scope, session, top, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
+                        is Route.Stage -> StageScreen(app.scope, session, top, back = { stack.removeAt(stack.lastIndex) })
                         Route.Settings -> SettingsScreen(app, session, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
                         Route.LetIn -> LetInScreen(app.scope, session, back = { stack.removeAt(stack.lastIndex) })
                         Route.Devices -> DevicesScreen(app.scope, session, back = { stack.removeAt(stack.lastIndex) })

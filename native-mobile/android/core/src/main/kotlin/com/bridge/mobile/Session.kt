@@ -7,6 +7,12 @@ import com.bridge.core.Authenticator
 import com.bridge.core.SecurityView
 import com.bridge.core.CallEnd
 import com.bridge.core.CallView
+import com.bridge.core.SoundHeard
+import com.bridge.core.SoundPlayer
+import com.bridge.core.SoundRow
+import com.bridge.core.StageAct
+import com.bridge.core.StageSaid
+import com.bridge.core.StageView
 import com.bridge.core.RingEnd
 import com.bridge.core.RingView
 import com.bridge.core.Changed
@@ -172,6 +178,15 @@ class Session(
     /** How the last call ended, when it was not left. */
     private val _callEnded = MutableStateFlow<CallEnd?>(null)
     val callEnded: StateFlow<CallEnd?> = _callEnded.asStateFlow()
+    /** The stage this phone is at; its sound is [call]. */
+    private val _stage = MutableStateFlow<StageView?>(null)
+    val stage: StateFlow<StageView?> = _stage.asStateFlow()
+    /** What the stage said once about this person's role, until the screen has said it. */
+    private val _stageSaid = MutableStateFlow<StageSaid?>(null)
+    val stageSaid: StateFlow<StageSaid?> = _stageSaid.asStateFlow()
+    /** Who played a sound of the soundboard in the call last, until the screen has said it. */
+    private val _soundHeard = MutableStateFlow<SoundHeard?>(null)
+    val soundHeard: StateFlow<SoundHeard?> = _soundHeard.asStateFlow()
     /** A call between two people, as the core last said. */
     private val _ring = MutableStateFlow<RingView?>(null)
     val ring: StateFlow<RingView?> = _ring.asStateFlow()
@@ -212,6 +227,8 @@ class Session(
             is Changed.Call -> {
                 _call.value = bridge.call()
                 bridge.callEnded()?.let { _callEnded.value = it }
+                lookAtStage(bridge)
+                bridge.soundHeard()?.let { _soundHeard.value = it }
             }
             is Changed.Ring -> {
                 _ring.value = bridge.ring()
@@ -233,6 +250,9 @@ class Session(
         _devices.value = Devices()
         _play.value = null
         _call.value = null
+        _stage.value = null
+        _stageSaid.value = null
+        _soundHeard.value = null
         _ring.value = null
         _link.value = Link.RESTING
         _screen.value = Screen.SignIn(bridge?.address() ?: kept.read().orEmpty(), problem)
@@ -991,6 +1011,7 @@ class Session(
         _callEnded.value = null
         attempt { bridge.joinCall(serverId, channelId) }
         _call.value = bridge.call()
+        lookAtStage(bridge)
         bridge.callEnded()?.let { _callEnded.value = it }
     }
 
@@ -998,6 +1019,7 @@ class Session(
         val bridge = bridge ?: return
         bridge.leaveCall()
         _call.value = null
+        _stage.value = null
         _play.value = bridge.play()
     }
 
@@ -1043,7 +1065,67 @@ class Session(
 
     /** Who is talking changes all the time: a call screen asks again as often as it shows it. */
     fun refreshCall() {
-        _call.value = bridge?.call()
+        val bridge = bridge ?: return
+        _call.value = bridge.call()
+        lookAtStage(bridge)
+    }
+
+    private fun lookAtStage(bridge: Bridge) {
+        val stage = bridge.stage()
+        stage?.said?.let { _stageSaid.value = it }
+        _stage.value = stage
+    }
+
+    /** Onto a stage as a listener, hearing it; a call or another stage is left first. */
+    suspend fun enterStage(serverId: String, channelId: String) {
+        val bridge = bridge ?: return
+        _callEnded.value = null
+        attempt { bridge.enterStage(serverId, channelId) }
+        _call.value = bridge.call()
+        lookAtStage(bridge)
+        bridge.callEnded()?.let { _callEnded.value = it }
+    }
+
+    suspend fun leaveStage() {
+        val bridge = bridge ?: return
+        bridge.leaveStage()
+        _call.value = null
+        _stage.value = null
+    }
+
+    /** A hand, speaking or listening, and for who manages the stage: who speaks, its topic, whether it is live. */
+    suspend fun stageAct(act: StageAct) {
+        val bridge = bridge ?: return
+        attempt { bridge.stageAct(act) }
+        lookAtStage(bridge)
+    }
+
+    fun forgetStageSaid() {
+        _stageSaid.value = null
+    }
+
+    /** The sounds of a server's soundboard and every server's own, found by their words. */
+    suspend fun sounds(serverId: String, search: String): List<SoundRow>? {
+        val bridge = bridge ?: return null
+        var found: List<SoundRow>? = null
+        attempt { found = bridge.sounds(serverId, search) }
+        return found
+    }
+
+    /** Plays a sound into the call, for everybody in it. */
+    suspend fun playSound(soundId: String): Boolean {
+        val bridge = bridge ?: return false
+        return attempt { bridge.playSound(soundId) }
+    }
+
+    fun soundPlayers(): List<SoundPlayer> = bridge?.soundPlayers().orEmpty()
+
+    fun hushSoundsOf(userId: String, hushed: Boolean) {
+        bridge?.hushSoundsOf(userId, hushed)
+    }
+
+    fun forgetSoundHeard() {
+        _soundHeard.value = null
     }
 
     /** 48 kHz mono 16-bit little-endian samples of the microphone; on the recording thread. */

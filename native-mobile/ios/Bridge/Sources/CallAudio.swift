@@ -13,8 +13,12 @@ final class CallAudio: @unchecked Sendable {
         self.bridge = bridge
     }
 
+    /// Whether it was started with the microphone.
+    private(set) var hears = false
+
     /// `hears`: the microphone may be used; without it the call is only heard.
     func start(hears: Bool) throws {
+        self.hears = hears
         let system = AVAudioSession.sharedInstance()
         try system.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker])
         try system.setPreferredSampleRate(48_000)

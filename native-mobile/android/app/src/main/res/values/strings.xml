@@ -440,6 +440,33 @@
     <string name="call_alone" formatted="false">Nobody has joined yet</string>
     <string name="call_on" formatted="false">Voice connected</string>
     <string name="call_channel" formatted="false">Voice Channel</string>
+    <string name="stage_channel" formatted="false">Stage</string>
+    <string name="stage_live" formatted="false">Live</string>
+    <string name="stage_leave" formatted="false">Leave the stage</string>
+    <string name="stage_listen" formatted="false">Become a listener</string>
+    <string name="stage_hand_up" formatted="false">Raise hand</string>
+    <string name="stage_hand_down" formatted="false">Lower hand</string>
+    <string name="stage_speak" formatted="false">Become a speaker</string>
+    <string name="stage_live_start" formatted="false">Mark as live</string>
+    <string name="stage_live_end" formatted="false">End live</string>
+    <string name="stage_topic_change" formatted="false">Change the topic</string>
+    <string name="stage_speakers" formatted="false">Speakers</string>
+    <string name="stage_listeners" formatted="false">Listeners</string>
+    <string name="stage_promote" formatted="false">Make a speaker</string>
+    <string name="stage_demote" formatted="false">Make a listener</string>
+    <string name="stage_you_speak" formatted="false">You are a speaker now. Your microphone is muted; unmute it to speak.</string>
+    <string name="stage_you_listen" formatted="false">You are a listener now.</string>
+    <string name="stage_refused" formatted="false">The action on the stage was refused.</string>
+    <string name="stage_role_refused" formatted="false">Your role on the stage could not be changed.</string>
+    <string name="stage_unavailable" formatted="false">You could not join this stage.</string>
+    <string name="soundboard" formatted="false">Soundboard</string>
+    <string name="sound_play" formatted="false">Play</string>
+    <string name="sound_played_by">%1$s played a sound: %2$s</string>
+    <string name="sounds_none" formatted="false">No sounds here.</string>
+    <string name="sounds_not_found" formatted="false">No sounds match your search.</string>
+    <string name="sound_locked" formatted="false">You do not have permission to play this sound</string>
+    <string name="sound_search" formatted="false">Search sounds</string>
+    <string name="sound_players" formatted="false">Who played sounds</string>
     <string name="ring_start">Call %1$s</string>
     <string name="ring_incoming">%1$s is calling you…</string>
     <string name="ring_accept" formatted="false">Accept call</string>

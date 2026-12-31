@@ -440,6 +440,33 @@
     <string name="call_alone" formatted="false">Ainda ninguém entrou</string>
     <string name="call_on" formatted="false">Voz conectada</string>
     <string name="call_channel" formatted="false">Canal de voz</string>
+    <string name="stage_channel" formatted="false">Palco</string>
+    <string name="stage_live" formatted="false">Ao vivo</string>
+    <string name="stage_leave" formatted="false">Sair do palco</string>
+    <string name="stage_listen" formatted="false">Ser ouvinte</string>
+    <string name="stage_hand_up" formatted="false">Levantar a mão</string>
+    <string name="stage_hand_down" formatted="false">Baixar a mão</string>
+    <string name="stage_speak" formatted="false">Ser orador</string>
+    <string name="stage_live_start" formatted="false">Marcar como ao vivo</string>
+    <string name="stage_live_end" formatted="false">Encerrar ao vivo</string>
+    <string name="stage_topic_change" formatted="false">Mudar o tema</string>
+    <string name="stage_speakers" formatted="false">Oradores</string>
+    <string name="stage_listeners" formatted="false">Ouvintes</string>
+    <string name="stage_promote" formatted="false">Tornar orador</string>
+    <string name="stage_demote" formatted="false">Tornar ouvinte</string>
+    <string name="stage_you_speak" formatted="false">Agora você é orador. Seu microfone está silenciado; ative-o para falar.</string>
+    <string name="stage_you_listen" formatted="false">Agora você é ouvinte.</string>
+    <string name="stage_refused" formatted="false">A ação no palco não foi concluída.</string>
+    <string name="stage_role_refused" formatted="false">Não foi possível mudar seu papel no palco.</string>
+    <string name="stage_unavailable" formatted="false">Não foi possível entrar neste palco.</string>
+    <string name="soundboard" formatted="false">Painel de sons</string>
+    <string name="sound_play" formatted="false">Tocar</string>
+    <string name="sound_played_by">%1$s tocou um som: %2$s</string>
+    <string name="sounds_none" formatted="false">Não há sons aqui.</string>
+    <string name="sounds_not_found" formatted="false">Nenhum som corresponde à sua pesquisa.</string>
+    <string name="sound_locked" formatted="false">Você não tem permissão para reproduzir este som</string>
+    <string name="sound_search" formatted="false">Buscar sons</string>
+    <string name="sound_players" formatted="false">Quem tocou sons</string>
     <string name="ring_start">Ligar para %1$s</string>
     <string name="ring_incoming">%1$s está ligando para você…</string>
     <string name="ring_accept" formatted="false">Aceitar chamada</string>

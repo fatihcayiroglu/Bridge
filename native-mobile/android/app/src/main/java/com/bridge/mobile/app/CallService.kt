@@ -123,8 +123,19 @@ class CallAudio(private val context: Context, private val session: Session, priv
         sound.mode = AudioManager.MODE_NORMAL
     }
 
+    /** Whether the call wants the microphone now: a stage's listener has none, so none is opened for it. */
+    private fun wanted() = session.call.value?.listening != true
+
     private fun record() {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
+        while (going) {
+            // A microphone the system would not open is asked for again a moment later, not at once.
+            if (wanted()) recordWhileWanted()
+            if (going) Thread.sleep(100)
+        }
+    }
+
+    private fun recordWhileWanted() {
         val least = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val mic = AudioRecord(
             MediaRecorder.AudioSource.VOICE_COMMUNICATION,
@@ -140,7 +151,7 @@ class CallAudio(private val context: Context, private val session: Session, priv
         val frame = ByteArray(FRAME * 2)
         mic.startRecording()
         try {
-            while (going) {
+            while (going && wanted()) {
                 val read = mic.read(frame, 0, frame.size)
                 if (read > 0) session.microphone(if (read == frame.size) frame.copyOf() else frame.copyOf(read))
             }

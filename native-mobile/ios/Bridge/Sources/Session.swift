@@ -172,12 +172,20 @@ final class Session: ObservableObject {
     @Published private(set) var call: CallView?
     /// How the last call ended, when it was not left.
     @Published private(set) var callEnded: CallEnd?
+    /// The stage this phone is at; its sound is `call`.
+    @Published private(set) var stage: StageView?
+    /// What the stage said once about this person's role, until the screen has said it.
+    @Published var stageSaid: StageSaid?
+    /// Who played a sound of the soundboard in the call last, until the screen has said it.
+    @Published var soundHeard: SoundHeard?
     /// A call between two people, as the core last said.
     @Published private(set) var ring: RingView?
     /// Why the last call between two people ended, when it was not hung up here.
     @Published var ringEnded: RingEnd?
     private var callAudio: CallAudio?
     private var callHears = false
+    /// The microphone was asked for since the stage was entered.
+    private var askedOnStage = false
     @Published var problem: Problem?
     /// A link that opened the app, until the screen has followed it.
     @Published private(set) var opened: Opened?
@@ -218,6 +226,8 @@ final class Session: ObservableObject {
         case .call:
             call = bridge.call()
             if let end = bridge.callEnded() { callEnded = end }
+            lookAtStage(bridge)
+            if let heard = bridge.soundHeard() { soundHeard = heard }
             settleCallAudio()
         case .ring:
             ring = bridge.ring()
@@ -237,6 +247,9 @@ final class Session: ObservableObject {
         talks = [:]
         people = PeopleView(loaded: false, friends: [], asking: [], blocked: [])
         call = nil
+        stage = nil
+        stageSaid = nil
+        soundHeard = nil
         ring = nil
         settleCallAudio()
         devices = Devices()
@@ -1100,6 +1113,7 @@ final class Session: ObservableObject {
         callHears = await AVAudioApplication.requestRecordPermission()
         await attempt { try await bridge.joinCall(serverId: serverId, channelId: channelId) }
         call = bridge.call()
+        lookAtStage(bridge)
         if let end = bridge.callEnded() { callEnded = end }
         if !callHears, call != nil { await setCallQuiet(muted: true, deafened: false) }
         settleCallAudio()
@@ -1109,6 +1123,7 @@ final class Session: ObservableObject {
         guard let bridge else { return }
         await bridge.leaveCall()
         call = nil
+        stage = nil
         play = bridge.play()
         settleCallAudio()
     }
@@ -1121,7 +1136,64 @@ final class Session: ObservableObject {
     }
 
     /// Who is talking changes all the time: a call screen asks again as often as it shows it.
-    func refreshCall() { call = bridge?.call() }
+    func refreshCall() {
+        guard let bridge else { return }
+        call = bridge.call()
+        lookAtStage(bridge)
+        settleCallAudio()
+    }
+
+    private func lookAtStage(_ bridge: Bridge) {
+        let now = bridge.stage()
+        if let said = now?.said { stageSaid = said }
+        stage = now
+    }
+
+    /// Onto a stage as a listener, hearing it, with no microphone; a call or another stage is left first.
+    func enterStage(serverId: String, channelId: String) async {
+        guard let bridge else { return }
+        callEnded = nil
+        stageSaid = nil
+        askedOnStage = false
+        await attempt { try await bridge.enterStage(serverId: serverId, channelId: channelId) }
+        call = bridge.call()
+        lookAtStage(bridge)
+        if let end = bridge.callEnded() { callEnded = end }
+        settleCallAudio()
+    }
+
+    func leaveStage() async {
+        guard let bridge else { return }
+        await bridge.leaveStage()
+        call = nil
+        stage = nil
+        settleCallAudio()
+    }
+
+    /// A hand, speaking or listening, and for who manages the stage: who speaks, its topic, whether it is live.
+    func stageAct(_ act: StageAct) async {
+        guard let bridge else { return }
+        await attempt { try await bridge.stageAct(act: act) }
+        lookAtStage(bridge)
+    }
+
+    /// The sounds of a server's soundboard and every server's own, found by their words.
+    func sounds(serverId: String, search: String) async -> [SoundRow]? {
+        guard let bridge else { return nil }
+        var found: [SoundRow]?
+        await attempt { found = try await bridge.sounds(serverId: serverId, search: search) }
+        return found
+    }
+
+    /// Plays a sound into the call, for everybody in it.
+    func playSound(_ soundId: String) async {
+        guard let bridge else { return }
+        await attempt { try await bridge.playSound(soundId: soundId) }
+    }
+
+    func soundPlayers() -> [SoundPlayer] { bridge?.soundPlayers() ?? [] }
+
+    func hushSoundsOf(_ userId: String, hushed: Bool) { bridge?.hushSoundsOf(userId: userId, hushed: hushed) }
 
     /// Calls somebody, with sound only; a call in a voice channel is left first.
     func ringPerson(userId: String, name: String) async {
@@ -1162,17 +1234,28 @@ final class Session: ObservableObject {
     /// The microphone and the speaker run while the call does.
     private func settleCallAudio() {
         let talking = call != nil || ring.map { $0.phase == .connecting || $0.phase == .talking } == true
+        // A stage's listener opens no microphone; made a speaker, the call opens one again.
+        let hears = callHears && call?.listening != true
+        if let audio = callAudio, !talking || audio.hears != hears {
+            audio.stop()
+            callAudio = nil
+        }
         if talking, callAudio == nil, let bridge {
             let audio = CallAudio(bridge: bridge)
             do {
-                try audio.start(hears: callHears)
+                try audio.start(hears: hears)
                 callAudio = audio
             } catch {
                 audio.stop()
             }
-        } else if !talking, let audio = callAudio {
-            audio.stop()
-            callAudio = nil
+        }
+        if talking, stage?.iSpeak == true, call?.listening == false, !callHears, !askedOnStage {
+            // Made a speaker on a stage: the microphone is asked for now, once. Asked before, the system's answer stands.
+            askedOnStage = true
+            Task { @MainActor in
+                callHears = await AVAudioApplication.requestRecordPermission()
+                if callHears { settleCallAudio() }
+            }
         }
     }
     /// For the others to see; nobody sees it at a game.

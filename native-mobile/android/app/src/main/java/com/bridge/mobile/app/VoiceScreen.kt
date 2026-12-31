@@ -93,6 +93,7 @@ fun VoiceScreen(scope: CoroutineScope, session: Session, route: Route.Voice, ope
                             Text(stringResource(if (here.deafened) R.string.call_undeafen else R.string.call_deafen))
                         }
                     }
+                    Soundboard(scope, session, route.serverId)
                     Button(onClick = { scope.launch { session.leaveCall() } }, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.call_leave))
                     }
@@ -119,7 +120,7 @@ private fun Person(person: CallPerson) {
 }
 
 @Composable
-private fun CallEnd.text(): String = stringResource(
+internal fun CallEnd.text(): String = stringResource(
     when (this) {
         CallEnd.LOST -> R.string.call_lost
         CallEnd.FULL, CallEnd.FORBIDDEN -> R.string.call_not_joined

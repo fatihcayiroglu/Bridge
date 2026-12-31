@@ -60,6 +60,7 @@ struct VoiceView: View {
                             Task { await session.leaveCall() }
                         }
                     }
+                    SoundboardSection(serverId: serverId)
                 }
             } else {
                 Button(String(localized: "join")) {

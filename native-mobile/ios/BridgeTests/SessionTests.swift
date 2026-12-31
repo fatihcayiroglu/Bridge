@@ -316,6 +316,20 @@ final class SessionTests: XCTestCase {
         XCTAssertFalse(String(localized: "sealed_unreadable").contains("_"))
     }
 
+    func testEveryWordOfTheStageAndTheSoundboardIsWords() {
+        let refusals: [StageRefusal] = [.unavailable, .roleRefused, .refused]
+        let said: [StageSaid] = [.youSpeak, .youListen]
+        for text in refusals.map(\.text) + said.map(\.text) {
+            XCTAssertFalse(text.isEmpty)
+            XCTAssertFalse(text.contains("_"), "a key, not words: \(text)")
+        }
+        for key in ["stage_channel", "stage_hand_up", "stage_promote", "soundboard", "sound_players", "sounds_none"] {
+            XCTAssertFalse(String(localized: String.LocalizationValue(key)).contains("_"), key)
+        }
+        let played = String(format: String(localized: "sound_played_by"), "Ada", "Pop")
+        XCTAssertTrue(played.contains("Ada") && played.contains("Pop"), played)
+    }
+
     func testAgainstARealServer() async throws {
         let env = ProcessInfo.processInfo.environment
         guard let url = env["BRIDGE_DEV_URL"], !url.isEmpty,

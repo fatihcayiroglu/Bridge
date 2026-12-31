@@ -440,6 +440,33 @@
     <string name="call_alone" formatted="false">还没有人加入</string>
     <string name="call_on" formatted="false">语音已连接</string>
     <string name="call_channel" formatted="false">语音频道</string>
+    <string name="stage_channel" formatted="false">舞台</string>
+    <string name="stage_live" formatted="false">直播中</string>
+    <string name="stage_leave" formatted="false">离开舞台</string>
+    <string name="stage_listen" formatted="false">成为听众</string>
+    <string name="stage_hand_up" formatted="false">举手</string>
+    <string name="stage_hand_down" formatted="false">放下手</string>
+    <string name="stage_speak" formatted="false">成为演讲者</string>
+    <string name="stage_live_start" formatted="false">标记为直播</string>
+    <string name="stage_live_end" formatted="false">结束直播</string>
+    <string name="stage_topic_change" formatted="false">更改主题</string>
+    <string name="stage_speakers" formatted="false">演讲者</string>
+    <string name="stage_listeners" formatted="false">听众</string>
+    <string name="stage_promote" formatted="false">设为演讲者</string>
+    <string name="stage_demote" formatted="false">设为听众</string>
+    <string name="stage_you_speak" formatted="false">你现在是演讲者。麦克风已静音，发言请先取消静音。</string>
+    <string name="stage_you_listen" formatted="false">你现在是听众。</string>
+    <string name="stage_refused" formatted="false">舞台操作未完成。</string>
+    <string name="stage_role_refused" formatted="false">无法更改你在舞台上的角色。</string>
+    <string name="stage_unavailable" formatted="false">无法加入此舞台。</string>
+    <string name="soundboard" formatted="false">音效板</string>
+    <string name="sound_play" formatted="false">播放</string>
+    <string name="sound_played_by">%1$s 播放了音效：%2$s</string>
+    <string name="sounds_none" formatted="false">这里没有音效。</string>
+    <string name="sounds_not_found" formatted="false">没有与搜索匹配的声音。</string>
+    <string name="sound_locked" formatted="false">你没有播放此声音的权限</string>
+    <string name="sound_search" formatted="false">搜索声音</string>
+    <string name="sound_players" formatted="false">播放过音效的人</string>
     <string name="ring_start">呼叫 %1$s</string>
     <string name="ring_incoming">%1$s 正在呼叫你…</string>
     <string name="ring_accept" formatted="false">接听通话</string>

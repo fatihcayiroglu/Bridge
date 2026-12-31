@@ -440,6 +440,33 @@
     <string name="call_alone" formatted="false">아직 아무도 참여하지 않았습니다</string>
     <string name="call_on" formatted="false">음성 연결됨</string>
     <string name="call_channel" formatted="false">음성 채널</string>
+    <string name="stage_channel" formatted="false">스테이지</string>
+    <string name="stage_live" formatted="false">라이브</string>
+    <string name="stage_leave" formatted="false">스테이지 나가기</string>
+    <string name="stage_listen" formatted="false">청중 되기</string>
+    <string name="stage_hand_up" formatted="false">손 들기</string>
+    <string name="stage_hand_down" formatted="false">손 내리기</string>
+    <string name="stage_speak" formatted="false">발언자 되기</string>
+    <string name="stage_live_start" formatted="false">라이브로 표시</string>
+    <string name="stage_live_end" formatted="false">라이브 종료</string>
+    <string name="stage_topic_change" formatted="false">주제 변경</string>
+    <string name="stage_speakers" formatted="false">발언자</string>
+    <string name="stage_listeners" formatted="false">청중</string>
+    <string name="stage_promote" formatted="false">발언자로 지정</string>
+    <string name="stage_demote" formatted="false">청중으로 변경</string>
+    <string name="stage_you_speak" formatted="false">이제 발언자입니다. 마이크가 음소거되어 있으니 말하려면 해제하세요.</string>
+    <string name="stage_you_listen" formatted="false">이제 청중입니다.</string>
+    <string name="stage_refused" formatted="false">스테이지 작업을 완료하지 못했습니다.</string>
+    <string name="stage_role_refused" formatted="false">스테이지 역할을 바꿀 수 없습니다.</string>
+    <string name="stage_unavailable" formatted="false">이 스테이지에 참여할 수 없습니다.</string>
+    <string name="soundboard" formatted="false">사운드보드</string>
+    <string name="sound_play" formatted="false">재생</string>
+    <string name="sound_played_by">%1$s님이 사운드를 재생했습니다: %2$s</string>
+    <string name="sounds_none" formatted="false">여기에는 사운드가 없습니다.</string>
+    <string name="sounds_not_found" formatted="false">검색과 일치하는 사운드가 없습니다.</string>
+    <string name="sound_locked" formatted="false">이 사운드를 재생할 권한이 없습니다</string>
+    <string name="sound_search" formatted="false">사운드 검색</string>
+    <string name="sound_players" formatted="false">사운드를 재생한 사람</string>
     <string name="ring_start">%1$s 님에게 전화</string>
     <string name="ring_incoming">%1$s 님이 전화를 걸고 있습니다…</string>
     <string name="ring_accept" formatted="false">통화 수락</string>

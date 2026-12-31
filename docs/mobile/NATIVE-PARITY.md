@@ -37,7 +37,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | A5 | Messages: read, older ones, write, edit, delete, reply, react, attachments, voice messages, stickers | built⁵ | built⁵ |
 | A6 | Direct messages with end-to-end encryption, group messages, requests, blocked people | built⁹ | built⁹ |
 | A7 | Threads, forum, pinned, saved, polls, events, pages and tasks, inbox, search | built¹² | built¹² |
-| A8 | Voice, video, stage, looking at a shared screen, sharing one's own, soundboard, spatial voice, captions | built²¹ (voice only) | built²¹ (voice only) |
+| A8 | Voice, video, stage, looking at a shared screen, sharing one's own, soundboard, spatial voice, captions | built²¹ (voice, stage, soundboard) | built²¹ (voice, stage, soundboard) |
 | A9 | One-to-one calls | built²² (sound only) | built²² (sound only) |
 | A10 | Friends, profile, presence, privacy, notification rules, quiet hours | built⁹ | built⁹ |
 | A10b | Sounds of messages, mentions, calls and the connection, with the line said to the screen reader (web `core/cues`, desktop `cues.rs`; the notes are in `cue-tones.ts`) | built⁸ | built⁸ |
@@ -197,8 +197,20 @@ app goes behind others, and ends when it is lost. Two phones' cores talked again
 connection stayed behind other apps. Android records and plays with the system's voice processing (`VOICE_COMMUNICATION`)
 in a foreground service that holds the call behind other apps (`CallService.kt`); iOS with `AVAudioEngine` in the voice
 chat mode and the audio background mode (`CallAudio.swift`). Those are compiled in CI; no call was made on a phone or an
-emulator with a microphone. Video, screens, stage, soundboard, spatial voice and captions are not there, nor a bar of
-the system's own for the call (Android's call style, iOS's CallKit).
+emulator with a microphone. Stages (2027-01-01, `bridge-mobile/src/stage.rs`), as the desktop has them: a listener hears
+the stage with no microphone open (Android opens none, iOS starts none), raises a hand, and is made a speaker by who
+manages it, connected again with the microphone muted (the server makes every new speaker muted); who manages also sets
+the topic and whether it is live; a speaker's being muted and speaking reach the others, speaking only once the
+unmuting was taken. The soundboard (2027-01-01, `bridge-mobile/src/soundboard.rs`) in the call of a voice channel or a
+stage: the server's sounds and every server's own, found by their words, played for everybody in the call (six in five
+seconds, as the server allows), heard when somebody else plays one, read by the desktop's reader
+(`bridge_voice::sound_file`) and mixed into the call's speaker; deafened hears none, and who played can be hushed. Two
+phones' cores, live against a real server (`two_phones_on_a_stage_raise_a_hand_speak_and_hear_the_soundboard`): a hand
+raised and seen, a promotion, a 300 Hz tone said by the new speaker and heard at 270–330 Hz, the topic and live
+reaching the other, a built-in sound heard and then hushed, stepping down and leaving. The Android and iOS screens
+(`StageScreen.kt`, `StageViews.swift`, the soundboard in both calls) are compiled in CI; none was tried on a phone.
+Video, screens, spatial voice and captions are not there, nor a bar of the system's own for the call (Android's call
+style, iOS's CallKit).
 
 ²² Calls between two people (2026-12-31, `bridge-mobile/src/ring.rs`): the server's `dm:call` protocol as the web and the
 desktop speak it, with sound only: call from a direct conversation, be rung above whatever screen is open, answer,

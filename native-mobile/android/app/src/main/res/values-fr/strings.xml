@@ -440,6 +440,33 @@
     <string name="call_alone" formatted="false">Personne n’a encore rejoint</string>
     <string name="call_on" formatted="false">Voix connectée</string>
     <string name="call_channel" formatted="false">Canal vocal</string>
+    <string name="stage_channel" formatted="false">Scène</string>
+    <string name="stage_live" formatted="false">En direct</string>
+    <string name="stage_leave" formatted="false">Quitter la scène</string>
+    <string name="stage_listen" formatted="false">Devenir auditeur</string>
+    <string name="stage_hand_up" formatted="false">Lever la main</string>
+    <string name="stage_hand_down" formatted="false">Baisser la main</string>
+    <string name="stage_speak" formatted="false">Devenir intervenant</string>
+    <string name="stage_live_start" formatted="false">Marquer en direct</string>
+    <string name="stage_live_end" formatted="false">Terminer le direct</string>
+    <string name="stage_topic_change" formatted="false">Changer le sujet</string>
+    <string name="stage_speakers" formatted="false">Intervenants</string>
+    <string name="stage_listeners" formatted="false">Auditeurs</string>
+    <string name="stage_promote" formatted="false">Nommer intervenant</string>
+    <string name="stage_demote" formatted="false">Nommer auditeur</string>
+    <string name="stage_you_speak" formatted="false">Vous êtes maintenant intervenant. Votre micro est coupé ; activez-le pour parler.</string>
+    <string name="stage_you_listen" formatted="false">Vous êtes maintenant auditeur.</string>
+    <string name="stage_refused" formatted="false">L’action sur la scène a été refusée.</string>
+    <string name="stage_role_refused" formatted="false">Votre rôle sur la scène n’a pas pu être changé.</string>
+    <string name="stage_unavailable" formatted="false">Impossible de rejoindre cette scène.</string>
+    <string name="soundboard" formatted="false">Table de sons</string>
+    <string name="sound_play" formatted="false">Lire</string>
+    <string name="sound_played_by">%1$s a lancé un son : %2$s</string>
+    <string name="sounds_none" formatted="false">Aucun son ici.</string>
+    <string name="sounds_not_found" formatted="false">Aucun son ne correspond à votre recherche.</string>
+    <string name="sound_locked" formatted="false">Vous n’avez pas l’autorisation de lire ce son</string>
+    <string name="sound_search" formatted="false">Rechercher des sons</string>
+    <string name="sound_players" formatted="false">Qui a lancé des sons</string>
     <string name="ring_start">Appeler %1$s</string>
     <string name="ring_incoming">%1$s vous appelle…</string>
     <string name="ring_accept" formatted="false">Accepter l’appel</string>
