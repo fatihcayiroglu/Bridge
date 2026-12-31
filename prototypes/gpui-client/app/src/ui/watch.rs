@@ -396,6 +396,7 @@ impl ClientView {
             .when_some(self.watching.focus.clone().filter(|_| full), |d, focus| {
                 d.track_focus(&focus)
             })
+            .children(self.own_shares(cx))
             .children(large.into_iter().flatten())
             .children(small)
             .children(hidden)
@@ -403,6 +404,37 @@ impl ClientView {
             .when(!floats && !full, |d| d.child(self.border(high, cx)))
             .child(a11y::track(PLACE, &self.bounds));
         Some(place.into_any_element())
+    }
+
+    /// Above the pictures, while this person shows a screen or a window to the call: what goes out, and the way to
+    /// end it, so that it is never shown unknowingly (D13-04-16). The operating system says it too.
+    fn own_shares(&self, cx: &Context<Self>) -> Vec<gpui::AnyElement> {
+        let shown = shared_here(&self.state.capture_status);
+        shown
+            .into_iter()
+            .map(|(kind, name, paused)| {
+                let words = i18n::tf(Msg::ShareGoesOn, &[("name", &name)]);
+                let stop = Press::new("watch-share-stop", i18n::t(Msg::ShareStop));
+                let stop = self.press(
+                    kit::button(i18n::t(Msg::ShareStop), kit::Look::Soft),
+                    stop,
+                    cx,
+                    move |v, _, cx| v.act(|s| s.stop_capture(kind), cx),
+                );
+                let dot = div().flex_none().size(px(8.)).rounded(px(4.));
+                let live = if paused { theme::MUTED } else { theme::LIVE };
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .gap_2()
+                    .text_size(kit::text(kit::NOTE))
+                    .child(dot.bg(theme::rgb(live)))
+                    .child(words)
+                    .child(stop)
+                    .into_any_element()
+            })
+            .collect()
     }
 
     /// The line between the pictures and the conversation: dragged, or moved with the arrow keys.
@@ -1169,9 +1201,65 @@ impl Render for OnTop {
     }
 }
 
+/// The screens and windows this person shows now, and whether each rests; a camera is seen in its own picture.
+fn shared_here(status: &crate::media::CaptureStatus) -> Vec<(VideoKind, String, bool)> {
+    let shares = status
+        .running
+        .iter()
+        .filter(|r| r.share.target.kind() != VideoKind::Camera);
+    shares
+        .map(|r| (r.share.target.kind(), r.share.name.clone(), r.paused))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn running(
+        target: crate::media::CaptureTarget,
+        name: &str,
+        paused: bool,
+    ) -> crate::media::Running {
+        crate::media::Running {
+            share: crate::media::Share {
+                target,
+                name: name.into(),
+                how: crate::media::How::default(),
+                part: None,
+                most_kbps: None,
+            },
+            paused,
+            real: None,
+        }
+    }
+
+    #[test]
+    fn the_call_window_says_what_screen_goes_out_and_not_the_camera() {
+        let mut status = crate::media::CaptureStatus::default();
+        assert!(shared_here(&status).is_empty());
+        status.running.push(running(
+            crate::media::CaptureTarget::AnyCamera,
+            "Camera",
+            false,
+        ));
+        assert!(
+            shared_here(&status).is_empty(),
+            "a camera is seen in its own picture"
+        );
+        #[cfg(target_os = "linux")]
+        {
+            status.running.push(running(
+                crate::media::CaptureTarget::DesktopPortal,
+                "Display 1",
+                true,
+            ));
+            assert_eq!(
+                shared_here(&status),
+                [(VideoKind::Screen, "Display 1".to_owned(), true)]
+            );
+        }
+    }
 
     #[test]
     fn the_window_of_its_own_goes_round_the_screens() {
