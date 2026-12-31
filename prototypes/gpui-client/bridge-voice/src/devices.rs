@@ -1364,6 +1364,45 @@ impl RingPolicy {
     }
 }
 
+/// Keeps what the speaker plays from clipping. Where voices together, or one made louder, would go past the ceiling,
+/// both ears are turned down at once, so that the picture of where somebody stands is kept, and come back up over
+/// about a tenth of a second; anything below the ceiling passes as it is.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Limiter {
+    gain: f32,
+}
+
+impl Limiter {
+    /// Just under full scale (-1 dBFS).
+    const CEILING: f32 = 0.891;
+    /// How much of the way back to the full sound is gone each sample: a tenth of a second at the mixer's rate.
+    const RELEASE: f32 = 1. / (RATE as f32 / 10.);
+
+    fn new() -> Self {
+        Self { gain: 1. }
+    }
+
+    fn apply(&mut self, [left, right]: &mut [Vec<f32>; 2]) {
+        for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+            let peak = l.abs().max(r.abs());
+            let most = if peak > Self::CEILING {
+                Self::CEILING / peak
+            } else {
+                1.
+            };
+            self.gain = if most < self.gain {
+                most
+            } else {
+                let back = self.gain + (most - self.gain) * Self::RELEASE;
+                // Within a hundredth of a decibel the sound is whole again: in f32 the slope stalls a hair under it.
+                if most - back < 1e-3 { most } else { back }
+            };
+            *l *= self.gain;
+            *r *= self.gain;
+        }
+    }
+}
+
 /// Mixer state carried between ticks.
 struct MixState {
     /// What is played, for the microphone's echo canceller.
@@ -1375,6 +1414,7 @@ struct MixState {
     /// How loud each sound was at the end of the last tick, so that nothing jumps.
     last: HashMap<String, [f32; 2]>,
     heard: bool,
+    limiter: Limiter,
 }
 
 impl MixState {
@@ -1386,6 +1426,7 @@ impl MixState {
             out: [(); 2].map(|()| Vec::with_capacity(device_rate as usize / 25)),
             last: HashMap::new(),
             heard: false,
+            limiter: Limiter::new(),
         }
     }
 }
@@ -1438,6 +1479,7 @@ fn mix_tick<S: Sound>(
         out,
         last,
         heard,
+        limiter,
     } = state;
     let max_ring = policy.max;
     mix.iter_mut().for_each(|ear| ear.fill(0.0));
@@ -1466,6 +1508,7 @@ fn mix_tick<S: Sound>(
             }
         }
     }
+    limiter.apply(mix);
     // What the speaker plays, as one ear hears both, for the echo canceller; silence while deafened, as nothing is
     // played. Every tick, so that its timeline runs with the microphone's. A full ring (no microphone takes it) only
     // drops this tick's.
@@ -2031,6 +2074,77 @@ mod tests {
             "{}",
             controls.input_level()
         );
+    }
+
+    #[test]
+    fn the_limiter_keeps_loud_sound_under_the_ceiling_and_quiet_sound_as_it_is() {
+        let mut limiter = Limiter::new();
+        let mut quiet = [vec![0.5f32; 480], vec![-0.25f32; 480]];
+        limiter.apply(&mut quiet);
+        assert!(quiet[0].iter().all(|s| *s == 0.5) && quiet[1].iter().all(|s| *s == -0.25));
+
+        // A loud burst: never past the ceiling, both ears turned down alike.
+        let mut loud = [vec![1.6f32; 480], vec![0.8f32; 480]];
+        limiter.apply(&mut loud);
+        assert!(
+            loud.iter()
+                .flatten()
+                .all(|s| s.abs() <= Limiter::CEILING + 1e-6)
+        );
+        assert!(
+            (loud[0][100] / loud[1][100] - 2.).abs() < 1e-4,
+            "the place is kept"
+        );
+
+        // After it, the sound comes back up slowly, not at once, and then whole.
+        let mut after = [vec![0.5f32; 480], vec![0.5f32; 480]];
+        limiter.apply(&mut after);
+        assert!(after[0][0] < 0.3, "{}", after[0][0]);
+        assert!(after[0][479] > after[0][0]);
+        let mut later = [vec![0.5f32; 48_000], vec![0.5f32; 48_000]];
+        limiter.apply(&mut later);
+        assert_eq!(later[0][47_999], 0.5);
+    }
+
+    #[test]
+    fn two_loud_voices_together_do_not_clip_the_speaker() {
+        let controls = VoiceControls::new();
+        controls.set_owners(&HashMap::from([
+            ("p1".to_string(), "ada".to_string()),
+            ("p2".to_string(), "bob".to_string()),
+        ]));
+        controls.set_volumes([("ada".to_string(), 2.)].into_iter().collect());
+        let (mut p, mut c) = RingBuffer::<f32>::new(48_000);
+        let queues = Mutex::new(MixerQueues::default());
+        let policy = RingPolicy::cpal(48_000);
+        let mut state = MixState::new(48_000, RingBuffer::new(FRAME * 4).0);
+        // A tone near full scale from each, one of them made twice as loud.
+        let tone: Vec<i16> = (0..FRAME)
+            .map(|i| ((i as f32 * 0.07).sin() * 26_000.) as i16)
+            .collect();
+        for _ in 0..3 {
+            let mut q = queues.lock().unwrap();
+            q.peers
+                .entry("p1".into())
+                .or_default()
+                .push_back(tone.clone());
+            q.peers
+                .entry("p2".into())
+                .or_default()
+                .push_back(tone.clone());
+            drop(q);
+            mix_tick(&queues, &mut p, &mut state, &controls, &policy);
+        }
+        let mut most = 0f32;
+        let mut count = 0;
+        while let Ok(s) = c.pop() {
+            most = most.max(s.abs());
+            count += 1;
+        }
+        assert!(count > FRAME, "{count}");
+        // Without the limiter this would be cut flat at 1.0 for most of every wave.
+        assert!(most <= Limiter::CEILING + 0.01, "{most}");
+        assert!(most > 0.8, "still loud: {most}");
     }
 
     #[test]
