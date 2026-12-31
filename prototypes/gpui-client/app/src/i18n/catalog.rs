@@ -69,6 +69,9 @@ pub enum Msg {
     Deafen,
     Undeafen,
     PushToTalk,
+    VoiceEchoCancellation,
+    VoiceNoiseSuppression,
+    VoiceFiltersAbout,
     PushToTalkHint,
     OpenMicrophone,
     InputDevice,
@@ -2068,7 +2071,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2035] = [
+pub static CATALOG: [Entry; 2038] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -2977,6 +2980,54 @@ pub static CATALOG: [Entry; 2035] = [
             "Pressione para falar",
             "Push-to-Talk",
             "Appuyer pour parler",
+        ],
+    ),
+    e(
+        Msg::VoiceEchoCancellation,
+        Some("vc_echo_cancel"),
+        [
+            "Yankı engelleme",
+            "Echo cancellation",
+            "Cancelación de eco",
+            "Подавление эха",
+            "エコーキャンセル",
+            "에코 제거",
+            "回声消除",
+            "Cancelamento de eco",
+            "Echounterdrückung",
+            "Annulation d’écho",
+        ],
+    ),
+    e(
+        Msg::VoiceNoiseSuppression,
+        Some("vc_noise_suppress"),
+        [
+            "Gürültü bastırma",
+            "Noise suppression",
+            "Supresión de ruido",
+            "Шумоподавление",
+            "ノイズ抑制",
+            "소음 억제",
+            "噪声抑制",
+            "Supressão de ruído",
+            "Rauschunterdrückung",
+            "Suppression du bruit",
+        ],
+    ),
+    e(
+        Msg::VoiceFiltersAbout,
+        None,
+        [
+            "Mikrofonun sesini gönderilmeden önce temizler; müzik için kapatın.",
+            "They clean the microphone before it is sent; turn them off for music.",
+            "Limpian el micrófono antes de enviarlo; desactívalos para la música.",
+            "Очищают звук микрофона перед отправкой; для музыки отключите их.",
+            "送信前にマイクの音をきれいにします。音楽ではオフにしてください。",
+            "보내기 전에 마이크 소리를 정리합니다. 음악에는 끄세요.",
+            "在发送前清理麦克风的声音；播放音乐时请关闭。",
+            "Limpam o microfone antes do envio; desative-os para música.",
+            "Sie säubern das Mikrofon vor dem Senden; für Musik ausschalten.",
+            "Ils nettoient le micro avant l’envoi ; désactivez-les pour la musique.",
         ],
     ),
     e(

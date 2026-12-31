@@ -1,5 +1,6 @@
 //! What this computer remembers about sound: which microphone and speaker were chosen, whether one
-//! talks by holding a key, how loud the soundboard is, and how a screen is shared. Whether one is muted is not kept.
+//! talks by holding a key, whether the microphone's echo canceller and noise suppressor are on, how loud
+//! the soundboard is, and how a screen is shared. Whether one is muted is not kept.
 
 use std::path::PathBuf;
 
@@ -30,6 +31,9 @@ impl AppState {
         self.voice_prefs.input_device = self.sound.input.clone();
         self.voice_prefs.output_device = self.sound.output.clone();
         self.voice_prefs.push_to_talk = kept["pushToTalk"] == true;
+        // On unless turned off: a file of before them has neither, and both are on.
+        self.voice_prefs.echo_off = kept["echoCancellation"] == false;
+        self.voice_prefs.noise_off = kept["noiseSuppression"] == false;
         let volumes = kept["people"].as_object().into_iter().flatten();
         let volumes = volumes.filter_map(|(user, percent)| {
             let percent = percent.as_u64().filter(|p| *p <= 200)?;
@@ -49,6 +53,20 @@ impl AppState {
     pub fn choose_loudness(&mut self, loudness: Loudness) {
         self.sound_loudness = loudness;
         self.keep_sound();
+    }
+
+    /// The echo canceller of the microphone, at once, also in a call.
+    pub(crate) fn toggle_echo_cancellation(&mut self) -> Vec<Command> {
+        self.voice_prefs.echo_off = !self.voice_prefs.echo_off;
+        self.keep_sound();
+        self.prefs_changed()
+    }
+
+    /// The noise suppressor of the microphone, at once, also in a call.
+    pub(crate) fn toggle_noise_suppression(&mut self) -> Vec<Command> {
+        self.voice_prefs.noise_off = !self.voice_prefs.noise_off;
+        self.keep_sound();
+        self.prefs_changed()
     }
 
     pub(crate) fn hear_by_distance(&mut self, on: bool) {
@@ -81,6 +99,8 @@ impl AppState {
             "input": self.sound.input,
             "output": self.sound.output,
             "pushToTalk": self.voice_prefs.push_to_talk,
+            "echoCancellation": !self.voice_prefs.echo_off,
+            "noiseSuppression": !self.voice_prefs.noise_off,
             "soundboard": self.sound_loudness.0,
             "people": self.voice_prefs.volumes,
             "worldNear": self.world_near,
@@ -195,6 +215,11 @@ mod tests {
         s.choose_audio_device(true, Some("headset".into()));
         s.toggle_push_to_talk();
         s.toggle_mute();
+        assert_eq!(
+            s.toggle_noise_suppression(),
+            [Command::VoicePrefs(s.voice_prefs.clone())],
+            "applied at once"
+        );
         s.choose_loudness(Loudness(25));
         s.share_like(|how| how.mirror = false);
         s.hear_by_distance(true);
@@ -206,6 +231,13 @@ mod tests {
         let sent = later.keep_sound_in(file.clone());
         let prefs = &later.voice_prefs;
         assert!(prefs.push_to_talk && !prefs.muted);
+        assert!(
+            !prefs.echo_off && prefs.noise_off,
+            "the noise suppressor stays off, the echo canceller on"
+        );
+        assert!(
+            !AppState::default().voice_prefs.echo_off && !AppState::default().voice_prefs.noise_off
+        );
         assert_eq!(sent, [Command::VoicePrefs(prefs.clone())]);
         assert_eq!(later.sound_loudness, Loudness(25));
         assert!(later.world_near && !AppState::default().world_near);

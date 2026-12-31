@@ -7,8 +7,8 @@
 //! transport), renegotiated when a producer appears.
 //!
 //! OS audio devices: [`devices`] (feature `devices`). Video (camera and screen producers, video
-//! consumers): [`video`] with VP8 through libvpx (WORKSTREAM-G3.md). Not yet here: echo
-//! cancellation / noise suppression, simulcast sending.
+//! consumers): [`video`] with VP8 through libvpx (WORKSTREAM-G3.md). Echo cancelling and noise
+//! suppression of the microphone: [`processing`]. Not yet here: simulcast sending.
 
 pub mod audio;
 pub mod control;
@@ -23,6 +23,7 @@ pub mod host_pause;
 mod keep_time;
 #[cfg(feature = "devices")]
 pub mod note;
+pub mod processing;
 pub mod sdp;
 mod session;
 pub mod video;
