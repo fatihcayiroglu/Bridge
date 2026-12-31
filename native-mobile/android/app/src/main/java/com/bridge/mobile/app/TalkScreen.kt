@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -101,6 +102,7 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
     var sealedStep by remember(place.key) { mutableStateOf<String?>(null) }
     var showPinned by remember(place.key) { mutableStateOf(false) }
     var showPolls by remember(place.key) { mutableStateOf(false) }
+    var showNotes by remember(place.key) { mutableStateOf(false) }
     var notice by remember(place.key) { mutableStateOf<Int?>(null) }
     val sealedHere = talk.sealed && talk.standing == SealedStanding.ACTIVE
     val list = rememberLazyListState()
@@ -142,6 +144,9 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
                         }
                         IconButton(onClick = { showPolls = true }) {
                             Icon(Icons.Filled.CheckCircle, contentDescription = stringResource(R.string.polls))
+                        }
+                        IconButton(onClick = { showNotes = true }) {
+                            Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.notes_tasks))
                         }
                     }
                     if (step != null) {
@@ -225,6 +230,7 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
 
     if (showPinned && place is Place.Channel) PinnedDialog(scope, session, place) { showPinned = false }
     if (showPolls && place is Place.Channel) PollsDialog(scope, session, place.channelId) { showPolls = false }
+    if (showNotes && place is Place.Channel) NotesDialog(scope, session, place.channelId) { showNotes = false }
 
     when (sealedStep) {
         "begin" -> BeginSealedDialog(scope, session, place) { sealedStep = null }

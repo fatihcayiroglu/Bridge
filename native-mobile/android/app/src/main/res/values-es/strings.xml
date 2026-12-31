@@ -319,4 +319,12 @@
     <string name="one_hour" formatted="false">1 hora</string>
     <string name="one_day" formatted="false">24 horas</string>
     <string name="seven_days" formatted="false">7 días</string>
+    <string name="notes_tasks" formatted="false">Notas y tareas</string>
+    <string name="pages" formatted="false">Páginas</string>
+    <string name="tasks" formatted="false">Tareas</string>
+    <string name="no_pages" formatted="false">Aún no hay páginas en este canal.</string>
+    <string name="no_tasks" formatted="false">Aún no hay tareas en este canal.</string>
+    <string name="task_title" formatted="false">¿Qué hay que hacer?</string>
+    <string name="task_add" formatted="false">Añadir</string>
+    <string name="due_date" formatted="false">Fecha límite</string>
 </resources>

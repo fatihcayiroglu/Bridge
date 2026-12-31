@@ -317,3 +317,11 @@
 "one_hour" = "1 Stunde";
 "one_day" = "24 Stunden";
 "seven_days" = "7 Tage";
+"notes_tasks" = "Notizen und Aufgaben";
+"pages" = "Seiten";
+"tasks" = "Aufgaben";
+"no_pages" = "In diesem Kanal gibt es noch keine Seiten.";
+"no_tasks" = "In diesem Kanal gibt es noch keine Aufgaben.";
+"task_title" = "Was ist zu tun?";
+"task_add" = "Hinzufügen";
+"due_date" = "Fällig am";

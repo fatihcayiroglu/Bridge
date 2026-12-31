@@ -545,6 +545,34 @@ final class Session: ObservableObject {
     }
 
     /// A link that lets someone into the server; nil where the server did not make one, and says why.
+    /// The pages and tasks of a channel; nil where they could not be read (the problem says why).
+    func notes(_ channelId: String) async -> NotesView? {
+        await notesStep { try await $0.notes(channelId: channelId) }
+    }
+
+    func addTask(_ channelId: String, _ title: String) async -> NotesView? {
+        await notesStep { try await $0.addTask(channelId: channelId, title: title) }
+    }
+
+    /// Ticks a task off or not; a task changed meanwhile is shown as it is now.
+    func tickTask(_ channelId: String, _ task: TaskRow, _ done: Bool) async -> NotesView? {
+        await notesStep { try await $0.tickTask(channelId: channelId, task: task, done: done) }
+    }
+
+    func page(_ channelId: String, _ id: String) async -> PageView? {
+        guard let bridge else { return nil }
+        var page: PageView?
+        let ok = await attempt { page = try await bridge.pageOf(channelId: channelId, id: id) }
+        return ok ? page : nil
+    }
+
+    private func notesStep(_ step: (Bridge) async throws -> NotesView) async -> NotesView? {
+        guard let bridge else { return nil }
+        var view: NotesView?
+        let ok = await attempt { view = try await step(bridge) }
+        return ok ? view : nil
+    }
+
     /// The polls of a channel; nil where they could not be read (the problem says why).
     func polls(_ channelId: String) async -> [PollRow]? {
         await pollStep { try await $0.polls(channelId: channelId) }

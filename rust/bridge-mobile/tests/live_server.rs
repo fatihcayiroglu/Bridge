@@ -905,6 +905,83 @@ async fn a_phone_sends_pictures_to_a_channel() {
     );
 }
 
+/// A phone reads a channel's page, adds a task and ticks it off; a tick on a task changed meanwhile changes nothing
+/// over the other change.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phone_reads_pages_and_ticks_tasks() {
+    let base = base();
+    let owner = person(&base, "notes").await;
+    let server = owner
+        .api
+        .create_server(&owner.token, "Notlar")
+        .await
+        .unwrap();
+    let channel = owner
+        .api
+        .create_channel(&owner.token, &server.id, "plan")
+        .await
+        .unwrap();
+    let page = owner
+        .api
+        .page_save(&owner.token, &channel.id, None, "Kurallar", "Saygılı ol.")
+        .await
+        .unwrap();
+
+    let keys = Arc::new(Keys::default());
+    let (bridge, mut told) = phone(&base, &keys);
+    let Entered::In { .. } = bridge
+        .sign_in(owner.name.clone(), owner.password.clone())
+        .await
+        .unwrap()
+    else {
+        panic!("no second step on this account")
+    };
+    until(&mut told, |c| *c == Changed::Link { link: Link::Online }).await;
+    let notes = bridge.notes(channel.id.clone()).await.unwrap();
+    assert!(notes.may_write);
+    assert!(
+        notes
+            .pages
+            .iter()
+            .any(|p| p.id == page.id && p.title == "Kurallar")
+    );
+    let read = bridge
+        .page_of(channel.id.clone(), page.id.clone())
+        .await
+        .unwrap();
+    assert_eq!(
+        (read.title.as_str(), read.text.as_str()),
+        ("Kurallar", "Saygılı ol.")
+    );
+
+    let notes = bridge
+        .add_task(channel.id.clone(), "  Masaları kur ".into())
+        .await
+        .unwrap();
+    let task = notes
+        .tasks
+        .iter()
+        .find(|t| t.title == "Masaları kur")
+        .expect("the task is added")
+        .clone();
+    assert!(!task.done);
+    let notes = bridge
+        .tick_task(channel.id.clone(), task.clone(), true)
+        .await
+        .unwrap();
+    assert!(notes.tasks.iter().any(|t| t.id == task.id && t.done));
+
+    // The old version: somebody else was faster. Nothing is changed over them.
+    let notes = bridge
+        .tick_task(channel.id.clone(), task.clone(), false)
+        .await
+        .unwrap();
+    assert!(
+        notes.tasks.iter().any(|t| t.id == task.id && t.done),
+        "a stale tick changes nothing"
+    );
+}
+
 /// A phone votes in a channel's poll, sees the count, and takes the vote back where the poll allows it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_phone_votes_in_a_poll() {

@@ -319,4 +319,12 @@
     <string name="one_hour" formatted="false">1시간</string>
     <string name="one_day" formatted="false">24시간</string>
     <string name="seven_days" formatted="false">7일</string>
+    <string name="notes_tasks" formatted="false">메모와 할 일</string>
+    <string name="pages" formatted="false">페이지</string>
+    <string name="tasks" formatted="false">할 일</string>
+    <string name="no_pages" formatted="false">이 채널에는 아직 페이지가 없습니다.</string>
+    <string name="no_tasks" formatted="false">이 채널에는 아직 할 일이 없습니다.</string>
+    <string name="task_title" formatted="false">무엇을 해야 하나요?</string>
+    <string name="task_add" formatted="false">추가</string>
+    <string name="due_date" formatted="false">기한</string>
 </resources>

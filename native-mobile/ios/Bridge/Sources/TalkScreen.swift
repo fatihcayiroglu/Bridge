@@ -17,6 +17,7 @@ struct TalkScreen: View {
     @State private var comparing = false
     @State private var showingPinned = false
     @State private var showingPolls = false
+    @State private var showingNotes = false
     @State private var notice: String?
 
     private var talk: TalkView? { session.talks[place.key] }
@@ -119,6 +120,14 @@ struct TalkScreen: View {
                     Image(systemName: "chart.bar").accessibilityLabel(String(localized: "polls"))
                 }
                 .sheet(isPresented: $showingPolls) { PollsSheet(channelId: channelId) }
+            }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            if case .channel(_, let channelId) = place {
+                Button { showingNotes = true } label: {
+                    Image(systemName: "checklist").accessibilityLabel(String(localized: "notes_tasks"))
+                }
+                .sheet(isPresented: $showingNotes) { NotesSheet(channelId: channelId) }
             }
         }
     }

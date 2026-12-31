@@ -317,3 +317,11 @@
 "one_hour" = "1 saat";
 "one_day" = "24 saat";
 "seven_days" = "7 gün";
+"notes_tasks" = "Notlar ve görevler";
+"pages" = "Sayfalar";
+"tasks" = "Görevler";
+"no_pages" = "Bu kanalda henüz sayfa yok.";
+"no_tasks" = "Bu kanalda henüz görev yok.";
+"task_title" = "Ne yapılacak?";
+"task_add" = "Ekle";
+"due_date" = "Son gün";

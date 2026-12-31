@@ -317,3 +317,11 @@
 "one_hour" = "1 小时";
 "one_day" = "24 小时";
 "seven_days" = "7 天";
+"notes_tasks" = "笔记与任务";
+"pages" = "页面";
+"tasks" = "任务";
+"no_pages" = "此频道暂无页面。";
+"no_tasks" = "此频道暂无任务。";
+"task_title" = "要做什么？";
+"task_add" = "添加";
+"due_date" = "截止日期";

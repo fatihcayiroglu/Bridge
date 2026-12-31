@@ -319,4 +319,12 @@
     <string name="one_hour" formatted="false">1 小时</string>
     <string name="one_day" formatted="false">24 小时</string>
     <string name="seven_days" formatted="false">7 天</string>
+    <string name="notes_tasks" formatted="false">笔记与任务</string>
+    <string name="pages" formatted="false">页面</string>
+    <string name="tasks" formatted="false">任务</string>
+    <string name="no_pages" formatted="false">此频道暂无页面。</string>
+    <string name="no_tasks" formatted="false">此频道暂无任务。</string>
+    <string name="task_title" formatted="false">要做什么？</string>
+    <string name="task_add" formatted="false">添加</string>
+    <string name="due_date" formatted="false">截止日期</string>
 </resources>

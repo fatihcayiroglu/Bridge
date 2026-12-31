@@ -26,6 +26,9 @@ import com.bridge.core.LookPart
 import com.bridge.core.ReportWhy
 import com.bridge.core.Profile
 import com.bridge.core.Notices
+import com.bridge.core.NotesView
+import com.bridge.core.PageView
+import com.bridge.core.TaskRow
 import com.bridge.core.LinkPlace
 import com.bridge.core.Opened
 import com.bridge.core.PairAsk
@@ -516,6 +519,27 @@ class Session(
     }
 
     /** A link that lets someone into the server; null where the server did not make one, and says why. */
+    /** The pages and tasks of a channel; null where they could not be read (the problem says why). */
+    suspend fun notes(channelId: String): NotesView? = notesStep { it.notes(channelId) }
+
+    suspend fun addTask(channelId: String, title: String): NotesView? = notesStep { it.addTask(channelId, title) }
+
+    /** Ticks a task off or not; a task changed meanwhile is shown as it is now. */
+    suspend fun tickTask(channelId: String, task: TaskRow, done: Boolean): NotesView? =
+        notesStep { it.tickTask(channelId, task, done) }
+
+    suspend fun page(channelId: String, id: String): PageView? {
+        val bridge = bridge ?: return null
+        var page: PageView? = null
+        return if (attempt { page = bridge.pageOf(channelId, id) }) page else null
+    }
+
+    private suspend fun notesStep(step: suspend (Bridge) -> NotesView): NotesView? {
+        val bridge = bridge ?: return null
+        var view: NotesView? = null
+        return if (attempt { view = step(bridge) }) view else null
+    }
+
     /** The polls of a channel; null where they could not be read (the problem says why). */
     suspend fun polls(channelId: String): List<PollRow>? = pollStep { it.polls(channelId) }
 

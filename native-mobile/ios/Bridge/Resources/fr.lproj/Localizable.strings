@@ -317,3 +317,11 @@
 "one_hour" = "1 heure";
 "one_day" = "24 heures";
 "seven_days" = "7 jours";
+"notes_tasks" = "Notes et tâches";
+"pages" = "Pages";
+"tasks" = "Tâches";
+"no_pages" = "Il n’y a pas encore de page dans ce salon.";
+"no_tasks" = "Il n’y a pas encore de tâche dans ce salon.";
+"task_title" = "Que faut-il faire ?";
+"task_add" = "Ajouter";
+"due_date" = "Échéance";

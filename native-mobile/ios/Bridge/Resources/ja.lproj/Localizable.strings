@@ -317,3 +317,11 @@
 "one_hour" = "1時間";
 "one_day" = "24時間";
 "seven_days" = "7日";
+"notes_tasks" = "メモとタスク";
+"pages" = "ページ";
+"tasks" = "タスク";
+"no_pages" = "このチャンネルにはまだページがありません。";
+"no_tasks" = "このチャンネルにはまだタスクがありません。";
+"task_title" = "何をしますか？";
+"task_add" = "追加";
+"due_date" = "期限";

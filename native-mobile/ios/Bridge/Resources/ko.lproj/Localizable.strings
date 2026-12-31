@@ -317,3 +317,11 @@
 "one_hour" = "1시간";
 "one_day" = "24시간";
 "seven_days" = "7일";
+"notes_tasks" = "메모와 할 일";
+"pages" = "페이지";
+"tasks" = "할 일";
+"no_pages" = "이 채널에는 아직 페이지가 없습니다.";
+"no_tasks" = "이 채널에는 아직 할 일이 없습니다.";
+"task_title" = "무엇을 해야 하나요?";
+"task_add" = "추가";
+"due_date" = "기한";

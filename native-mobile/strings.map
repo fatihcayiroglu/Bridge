@@ -320,3 +320,11 @@ reminder Reminder
 one_hour OneHour
 one_day OneDay
 seven_days SevenDays
+notes_tasks NotesAndTasks
+pages Pages
+tasks Tasks
+no_pages NoPages
+no_tasks NoTasks
+task_title TaskTitle
+task_add TaskAdd
+due_date DueDate

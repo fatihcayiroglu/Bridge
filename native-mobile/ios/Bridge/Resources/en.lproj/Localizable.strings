@@ -317,3 +317,11 @@
 "one_hour" = "1 hour";
 "one_day" = "24 hours";
 "seven_days" = "7 days";
+"notes_tasks" = "Notes and tasks";
+"pages" = "Pages";
+"tasks" = "Tasks";
+"no_pages" = "There are no pages in this channel yet.";
+"no_tasks" = "There are no tasks in this channel yet.";
+"task_title" = "What is to be done?";
+"task_add" = "Add";
+"due_date" = "Due date";

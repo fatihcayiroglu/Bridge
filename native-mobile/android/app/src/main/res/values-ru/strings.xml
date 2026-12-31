@@ -319,4 +319,12 @@
     <string name="one_hour" formatted="false">1 час</string>
     <string name="one_day" formatted="false">24 часа</string>
     <string name="seven_days" formatted="false">7 дней</string>
+    <string name="notes_tasks" formatted="false">Заметки и задачи</string>
+    <string name="pages" formatted="false">Страницы</string>
+    <string name="tasks" formatted="false">Задачи</string>
+    <string name="no_pages" formatted="false">В этом канале пока нет страниц.</string>
+    <string name="no_tasks" formatted="false">В этом канале пока нет задач.</string>
+    <string name="task_title" formatted="false">Что нужно сделать?</string>
+    <string name="task_add" formatted="false">Добавить</string>
+    <string name="due_date" formatted="false">Срок</string>
 </resources>

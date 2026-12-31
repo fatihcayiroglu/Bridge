@@ -319,4 +319,12 @@
     <string name="one_hour" formatted="false">1 saat</string>
     <string name="one_day" formatted="false">24 saat</string>
     <string name="seven_days" formatted="false">7 gün</string>
+    <string name="notes_tasks" formatted="false">Notlar ve görevler</string>
+    <string name="pages" formatted="false">Sayfalar</string>
+    <string name="tasks" formatted="false">Görevler</string>
+    <string name="no_pages" formatted="false">Bu kanalda henüz sayfa yok.</string>
+    <string name="no_tasks" formatted="false">Bu kanalda henüz görev yok.</string>
+    <string name="task_title" formatted="false">Ne yapılacak?</string>
+    <string name="task_add" formatted="false">Ekle</string>
+    <string name="due_date" formatted="false">Son gün</string>
 </resources>
