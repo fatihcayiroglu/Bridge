@@ -8,6 +8,8 @@ struct TalkScreen: View {
     let title: String
     @EnvironmentObject private var session: Session
     @Environment(\.palette) private var palette
+    /// The system's Reduce Motion: a new message is then jumped to, not slid to.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var words = ""
     @State private var answering: MessageRow?
     @State private var editing: MessageRow?
@@ -42,7 +44,13 @@ struct TalkScreen: View {
                 }
                 .listStyle(.plain)
                 .onChange(of: talk?.messages.last?.id) { _, last in
-                    if let last { withAnimation { reader.scrollTo(last, anchor: .bottom) } }
+                    if let last {
+                        if reduceMotion {
+                            reader.scrollTo(last, anchor: .bottom)
+                        } else {
+                            withAnimation { reader.scrollTo(last, anchor: .bottom) }
+                        }
+                    }
                 }
             }
             if let notice {
