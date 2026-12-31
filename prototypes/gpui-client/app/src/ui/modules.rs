@@ -11,6 +11,9 @@ use crate::appearance;
 use crate::icons::Icon;
 use crate::kit;
 
+/// How many modules have a key of their own: the command key with 1 to 8.
+pub(crate) const NUMBERED: usize = 8;
+
 /// How many are remembered as used, and how many have room on the rail.
 const RECENT: usize = 3;
 pub(crate) const LIKED: usize = 8;
@@ -115,11 +118,47 @@ impl ClientView {
         }
     }
 
-    pub(super) fn module_items(&self) -> Vec<menu::Item> {
+    /// The modules offered here, in the order of their list.
+    fn offered_modules(&self, recent: &[Module]) -> Vec<Module> {
         let worn = appearance::worn();
-        let all = ordered(&worn.modules, &self.shell.recent);
+        let all = ordered(&worn.modules, recent);
         let offered = all.into_iter().filter(|(_, m)| self.module_offered(*m));
-        offered.map(|(_, m)| self.module_item(m)).collect()
+        offered.map(|(_, m)| m).collect()
+    }
+
+    /// Which have a number, in an order that using them does not change: the liked ones as the person put them,
+    /// then the others as they always stand.
+    fn numbered_modules(&self) -> Vec<Module> {
+        let mut all = self.offered_modules(&[]);
+        all.truncate(NUMBERED);
+        all
+    }
+
+    pub(super) fn module_items(&self) -> Vec<menu::Item> {
+        let numbered = self.numbered_modules();
+        // The key that opens it from anywhere, beside what it is made of.
+        let offered = self.offered_modules(&self.shell.recent).into_iter();
+        offered
+            .map(|m| {
+                let item = self.module_item(m);
+                let Some(at) = numbered.iter().position(|n| *n == m) else {
+                    return item;
+                };
+                let key = menu::keys(&(at + 1).to_string());
+                let detail = match item.detail.is_empty() {
+                    true => key,
+                    false => format!("{} · {key}", item.detail),
+                };
+                item.detail(detail)
+            })
+            .collect()
+    }
+
+    /// The command key with a number opens the module that has it; the list is not opened.
+    pub(super) fn open_nth_module(&mut self, at: usize, cx: &mut Context<Self>) {
+        if let Some(module) = self.numbered_modules().get(at).copied() {
+            self.open_module(module, cx);
+        }
     }
 
     /// The entry that opens it, also for the palette.
@@ -392,6 +431,50 @@ mod tests {
             );
             assert_eq!(recent[0], (Group::Recent, *Module::ALL.last().unwrap()));
         });
+    }
+
+    /// D12-04-07: the command key with a number opens a module from anywhere, and using one does not move the others.
+    #[gpui::test]
+    fn the_command_key_with_a_number_opens_the_module_that_has_it(cx: &mut gpui::TestAppContext) {
+        cx.update(crate::ui::bind_keys);
+        cx.executor().allow_parking();
+        let (ui_link, peer) = crate::backend::link();
+        std::mem::forget(peer);
+        let commands = ui_link.commands.clone();
+        let (view, cx) = cx.add_window_view(move |window, cx| {
+            let mut v = ClientView::new(commands, window, cx);
+            let me = serde_json::json!({"_id": "u1", "username": "ben", "displayName": "Ben"});
+            v.state.apply(crate::state::NetEvent::LoggedIn {
+                user: serde_json::from_value(me).unwrap(),
+            });
+            v.state.conn = Some(crate::state::ConnState::Online);
+            v
+        });
+        cx.simulate_resize(gpui::size(px(1300.), px(900.)));
+        cx.run_until_parked();
+        let numbered = view.read_with(cx, |v, _| v.numbered_modules());
+        assert!(
+            numbered.len() >= 3 && numbered.len() <= NUMBERED,
+            "{numbered:?}"
+        );
+        cx.simulate_keystrokes("secondary-3");
+        cx.run_until_parked();
+        view.read_with(cx, |v, _| {
+            assert_eq!(v.shell.recent.first(), Some(&numbered[2]));
+            assert_eq!(v.numbered_modules(), numbered, "using one moves no number");
+        });
+        cx.simulate_keystrokes("secondary-1");
+        cx.run_until_parked();
+        view.read_with(cx, |v, _| {
+            assert_eq!(v.shell.recent.first(), Some(&numbered[0]))
+        });
+        // The list says each one's key.
+        let items = view.read_with(cx, |v, _| v.module_items());
+        let first = items
+            .iter()
+            .find(|i| i.key == format!("module-{}", numbered[0].key()))
+            .unwrap();
+        assert!(first.detail.ends_with(&menu::keys("1")), "{}", first.detail);
     }
 
     #[test]
