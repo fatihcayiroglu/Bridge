@@ -1,6 +1,7 @@
 //! RTP plumbing for video on the voice session's PeerConnections: the paced encoder thread feeding
 //! a VP8 track, keyframe requests from the SFU, and the receive loop (depacketize → decode → sink)
-//! with PLI when the decoder needs a keyframe.
+//! with PLI when the decoder needs a keyframe. Where the system of a phone writes and reads the pictures
+//! (`outside-codec`), what it wrote is sent as it is, and what came is given to it put together.
 
 use std::{
     sync::{
@@ -24,10 +25,13 @@ use webrtc::{
     },
 };
 
+#[cfg(feature = "outside-codec")]
+use super::outside::WrittenSource;
+use super::{Codec, VideoKind, VideoSink, frames::Frames, packets::is_key};
+#[cfg(vp8_codec)]
 use super::{
-    Codec, EncodedFrame, EncoderConfig, VideoKind, VideoSink, VideoSource,
-    coder::{Coder, Reader, Told, Written, is_key},
-    frames::Frames,
+    EncoderConfig, VideoSource,
+    coder::{Coder, Reader, Told, Written},
 };
 use crate::session::{Gaps, Jitter, VoiceStats};
 
@@ -65,7 +69,11 @@ pub(crate) fn spawn_rtcp_reader(
 #[derive(Default)]
 pub(crate) struct Left {
     /// The pictures still come: somebody else may send them on, in another codec.
+    #[cfg(vp8_codec)]
     pub source: Mutex<Option<Box<dyn VideoSource>>>,
+    /// Likewise, where the system writes them.
+    #[cfg(feature = "outside-codec")]
+    pub written: Mutex<Option<Box<dyn WrittenSource>>>,
     /// This computer does not write this codec at this size after all.
     pub refused: AtomicBool,
 }
@@ -94,8 +102,107 @@ impl Drop for VideoSenderExit {
 /// Between two pictures; longer pauses are not told.
 const LONGEST: Duration = Duration::from_secs(5);
 
+/// A picture ready for the track: its bytes, whether it stands for itself, and until the next one.
+type Ready = (Vec<u8>, bool, Duration);
+
+/// Writes what was encoded to the track until the session or the producer stops.
+fn spawn_writer(
+    mut rx: tokio::sync::mpsc::Receiver<Ready>,
+    track: Arc<TrackLocalStaticSample>,
+    (key, own): (&'static str, String),
+    stats: Arc<Mutex<VoiceStats>>,
+    stop: Arc<AtomicBool>,
+) -> tokio::task::JoinHandle<()> {
+    tokio::spawn(async move {
+        while let Some((data, keyframe, duration)) = rx.recv().await {
+            if stop.load(Ordering::Acquire) {
+                break;
+            }
+            let bytes = data.len() as u64;
+            if track
+                .write_sample(&Sample {
+                    data: Bytes::from(data),
+                    duration,
+                    ..Default::default()
+                })
+                .await
+                .is_ok()
+            {
+                let mut s = stats.lock().unwrap();
+                *s.video_frames_sent.entry(key.into()).or_default() += 1;
+                s.flows.entry(own.clone()).or_default().bytes += bytes;
+                if keyframe {
+                    *s.video_keyframes_sent.entry(key.into()).or_default() += 1;
+                }
+            }
+        }
+    })
+}
+
+/// What the system of a phone wrote → RTP for one producer. The source paces the thread; a source that does not
+/// write the codec is refused, and its pictures are left for another.
+#[cfg(feature = "outside-codec")]
+pub(crate) fn spawn_written_sender(
+    (kind, codec): (VideoKind, Codec),
+    producer_id: String,
+    (mut source, left): (Box<dyn WrittenSource>, Arc<Left>),
+    track: Arc<TrackLocalStaticSample>,
+    force_keyframe: Arc<AtomicBool>,
+    stats: Arc<Mutex<VoiceStats>>,
+    stop: Arc<AtomicBool>,
+) -> tokio::task::JoinHandle<()> {
+    let (tx, rx) = tokio::sync::mpsc::channel::<Ready>(VIDEO_QUEUE);
+    let key = kind.producer_key();
+    let (stop2, stats2, own) = (stop.clone(), stats.clone(), producer_id.clone());
+    std::thread::Builder::new()
+        .name(format!("bridge-video-out-{key}"))
+        .spawn(move || {
+            let id = producer_id.clone();
+            let _exit = VideoSenderExit {
+                kind,
+                producer: producer_id,
+                stop: stop2.clone(),
+                stats: stats2.clone(),
+                left: left.clone(),
+            };
+            force_keyframe.store(true, Ordering::Release);
+            if !source.begin(codec, force_keyframe.clone()) {
+                left.refused.store(true, Ordering::Release);
+                *left.written.lock().unwrap() = Some(source);
+                return;
+            }
+            while !stop2.load(Ordering::Acquire) {
+                let Some(one) = source.next_written() else {
+                    return;
+                };
+                if stop2.load(Ordering::Acquire) {
+                    break;
+                }
+                {
+                    let mut stats = stats2.lock().unwrap();
+                    let flow = stats.flows.entry(id.clone()).or_default();
+                    flow.frames += 1;
+                    flow.size = source.size();
+                    flow.codec = Some(codec);
+                }
+                let lasts = one.lasts.min(LONGEST);
+                if let Err(TrySendError::Full(_)) = tx.try_send((one.data, one.whole, lasts)) {
+                    // The reference chain is broken for the receiver: restart it.
+                    force_keyframe.store(true, Ordering::Release);
+                    let mut stats = stats2.lock().unwrap();
+                    *stats.video_frames_dropped.entry(key.into()).or_default() += 1;
+                    stats.flows.entry(id.clone()).or_default().skipped += 1;
+                }
+            }
+            *left.written.lock().unwrap() = Some(source);
+        })
+        .expect("spawn video sender thread");
+    spawn_writer(rx, track, (key, own), stats, stop)
+}
+
 /// Capture → codec → RTP for one producer. The capture source paces the thread. Gives back the task
 /// that writes what was encoded.
+#[cfg(vp8_codec)]
 pub(crate) fn spawn_video_sender(
     (kind, codec): (VideoKind, Codec),
     producer_id: String,
@@ -105,7 +212,7 @@ pub(crate) fn spawn_video_sender(
     stats: Arc<Mutex<VoiceStats>>,
     stop: Arc<AtomicBool>,
 ) -> tokio::task::JoinHandle<()> {
-    let (tx, mut rx) = tokio::sync::mpsc::channel::<(EncodedFrame, Duration)>(VIDEO_QUEUE);
+    let (tx, rx) = tokio::sync::mpsc::channel::<Ready>(VIDEO_QUEUE);
     let key = kind.producer_key();
     let stop2 = stop.clone();
     let stats2 = stats.clone();
@@ -131,7 +238,8 @@ pub(crate) fn spawn_video_sender(
                         flow.work += one.work;
                         flow.frames += 1;
                     }
-                    if let Err(TrySendError::Full(_)) = tx.try_send((one.frame, one.lasts)) {
+                    let ready = (one.frame.data, one.frame.keyframe, one.lasts);
+                    if let Err(TrySendError::Full(_)) = tx.try_send(ready) {
                         // The reference chain is broken for the receiver: restart it.
                         force_keyframe.store(true, Ordering::Release);
                         let mut stats = stats.lock().unwrap();
@@ -207,30 +315,7 @@ pub(crate) fn spawn_video_sender(
             *left.source.lock().unwrap() = Some(source);
         })
         .expect("spawn video encoder thread");
-    tokio::spawn(async move {
-        while let Some((pkt, duration)) = rx.recv().await {
-            if stop.load(Ordering::Acquire) {
-                break;
-            }
-            let (keyframe, bytes) = (pkt.keyframe, pkt.data.len() as u64);
-            if track
-                .write_sample(&Sample {
-                    data: Bytes::from(pkt.data),
-                    duration,
-                    ..Default::default()
-                })
-                .await
-                .is_ok()
-            {
-                let mut s = stats.lock().unwrap();
-                *s.video_frames_sent.entry(key.into()).or_default() += 1;
-                s.flows.entry(own.clone()).or_default().bytes += bytes;
-                if keyframe {
-                    *s.video_keyframes_sent.entry(key.into()).or_default() += 1;
-                }
-            }
-        }
-    })
+    spawn_writer(rx, track, (key, own), stats, stop)
 }
 
 /// What is done with a picture that has arrived.
@@ -267,15 +352,140 @@ pub(crate) async fn receive_video(
     let ssrc = track.ssrc();
     let codec = Codec::from_mime(&track.codec().capability.mime_type).unwrap_or(Codec::Vp8);
     let need_keyframe = Arc::new(AtomicBool::new(true));
-    // Decode on a plain thread: libvpx calls are blocking and CPU-bound.
+    let mut take = if sink.reads_itself() {
+        Take::Itself { keyed: false }
+    } else {
+        #[cfg(vp8_codec)]
+        {
+            Take::Decoder(spawn_decoder(
+                codec,
+                (producer.clone(), kind),
+                sink.clone(),
+                stats.clone(),
+                need_keyframe.clone(),
+            ))
+        }
+        // Nothing here reads them.
+        #[cfg(not(vp8_codec))]
+        return;
+    };
+    let mut frames = Frames::new(codec);
+    let mut last_pli: Option<Instant> = None;
+    let (mut gaps, mut jitter) = (Gaps::default(), Jitter::new(90_000));
+    while !stop.load(Ordering::Relaxed) {
+        if need_keyframe.load(Ordering::Acquire)
+            && last_pli.is_none_or(|t| t.elapsed() >= PLI_INTERVAL)
+            && let Some(pc) = pc.upgrade()
+        {
+            let pli = PictureLossIndication {
+                sender_ssrc: 0,
+                media_ssrc: ssrc,
+            };
+            if pc.write_rtcp(&[Box::new(pli)]).await.is_ok() {
+                need_keyframe.store(false, Ordering::Release);
+                last_pli = Some(Instant::now());
+                *stats
+                    .lock()
+                    .unwrap()
+                    .video_plis_sent
+                    .entry(producer.clone())
+                    .or_default() += 1;
+            }
+        }
+        let read = tokio::time::timeout(PLI_INTERVAL, track.read_rtp()).await;
+        let pkt = match read {
+            Err(_) => continue, // no RTP for a while: loop to re-check stop / PLI
+            Ok(Ok((pkt, _))) => pkt,
+            Ok(Err(_)) => break,
+        };
+        let lost = gaps.after(pkt.header.sequence_number);
+        let jitter = jitter.after(Instant::now(), pkt.header.timestamp);
+        {
+            let mut s = stats.lock().unwrap();
+            *s.received_rtp.entry(producer.clone()).or_default() += 1;
+            s.lost_rtp.insert(producer.clone(), lost);
+            let flow = s.flows.entry(producer.clone()).or_default();
+            flow.bytes += pkt.payload.len() as u64;
+            flow.jitter = jitter;
+        }
+        frames.push(pkt);
+        let now = Instant::now();
+        while let Some((data, lost)) = frames.pop(now) {
+            // One that stands for itself needs none of those that are lost.
+            if lost && !is_key(codec, &data) {
+                need_keyframe.store(true, Ordering::Release);
+            }
+            match &mut take {
+                #[cfg(vp8_codec)]
+                Take::Decoder(tx) => match tx.try_send((data, now)) {
+                    Ok(()) => {}
+                    // The decoder is behind: skipping a frame breaks the reference chain.
+                    Err(std::sync::mpsc::TrySendError::Full(_)) => {
+                        need_keyframe.store(true, Ordering::Release);
+                        let mut s = stats.lock().unwrap();
+                        s.flows.entry(producer.clone()).or_default().skipped += 1;
+                    }
+                    Err(std::sync::mpsc::TrySendError::Disconnected(_)) => return,
+                },
+                Take::Itself { keyed } => {
+                    let whole = is_key(codec, &data);
+                    match next(sink.wants(&producer), keyed, whole) {
+                        Next::Skip => {}
+                        Next::AskForWhole => need_keyframe.store(true, Ordering::Release),
+                        Next::Decode if sink.on_written(&producer, kind, codec, &data, whole) => {
+                            // The ones after it can be read from it on.
+                            *keyed = true;
+                            let mut s = stats.lock().unwrap();
+                            *s.video_frames_decoded.entry(producer.clone()).or_default() += 1;
+                            if whole {
+                                *s.video_keyframes_received
+                                    .entry(producer.clone())
+                                    .or_default() += 1;
+                            }
+                            let flow = s.flows.entry(producer.clone()).or_default();
+                            flow.frames += 1;
+                            flow.codec = Some(codec);
+                        }
+                        Next::Decode => {
+                            *keyed = false;
+                            need_keyframe.store(true, Ordering::Release);
+                            *stats
+                                .lock()
+                                .unwrap()
+                                .video_decode_errors
+                                .entry(producer.clone())
+                                .or_default() += 1;
+                        }
+                    }
+                }
+            }
+        }
+        if frames.ask(now) {
+            need_keyframe.store(true, Ordering::Release);
+        }
+    }
+}
+
+/// Who reads what came: the decoder of this crate on its own thread, or the sink itself.
+enum Take {
+    #[cfg(vp8_codec)]
+    Decoder(std::sync::mpsc::SyncSender<(Vec<u8>, Instant)>),
+    Itself {
+        keyed: bool,
+    },
+}
+
+/// Decode on a plain thread: libvpx calls are blocking and CPU-bound.
+#[cfg(vp8_codec)]
+fn spawn_decoder(
+    codec: Codec,
+    (producer, kind): (String, VideoKind),
+    sink: Arc<dyn VideoSink>,
+    stats: Arc<Mutex<VoiceStats>>,
+    need_keyframe: Arc<AtomicBool>,
+) -> std::sync::mpsc::SyncSender<(Vec<u8>, Instant)> {
     let (tx, rx) = std::sync::mpsc::sync_channel::<(Vec<u8>, Instant)>(VIDEO_QUEUE);
     {
-        let (producer, sink, stats, need_keyframe) = (
-            producer.clone(),
-            sink.clone(),
-            stats.clone(),
-            need_keyframe.clone(),
-        );
         std::thread::Builder::new()
             .name("bridge-video-dec".into())
             .spawn(move || {
@@ -334,67 +544,7 @@ pub(crate) async fn receive_video(
             })
             .expect("spawn video decoder thread");
     }
-    let mut frames = Frames::new(codec);
-    let mut last_pli: Option<Instant> = None;
-    let (mut gaps, mut jitter) = (Gaps::default(), Jitter::new(90_000));
-    while !stop.load(Ordering::Relaxed) {
-        if need_keyframe.load(Ordering::Acquire)
-            && last_pli.is_none_or(|t| t.elapsed() >= PLI_INTERVAL)
-            && let Some(pc) = pc.upgrade()
-        {
-            let pli = PictureLossIndication {
-                sender_ssrc: 0,
-                media_ssrc: ssrc,
-            };
-            if pc.write_rtcp(&[Box::new(pli)]).await.is_ok() {
-                need_keyframe.store(false, Ordering::Release);
-                last_pli = Some(Instant::now());
-                *stats
-                    .lock()
-                    .unwrap()
-                    .video_plis_sent
-                    .entry(producer.clone())
-                    .or_default() += 1;
-            }
-        }
-        let read = tokio::time::timeout(PLI_INTERVAL, track.read_rtp()).await;
-        let pkt = match read {
-            Err(_) => continue, // no RTP for a while: loop to re-check stop / PLI
-            Ok(Ok((pkt, _))) => pkt,
-            Ok(Err(_)) => break,
-        };
-        let lost = gaps.after(pkt.header.sequence_number);
-        let jitter = jitter.after(Instant::now(), pkt.header.timestamp);
-        {
-            let mut s = stats.lock().unwrap();
-            *s.received_rtp.entry(producer.clone()).or_default() += 1;
-            s.lost_rtp.insert(producer.clone(), lost);
-            let flow = s.flows.entry(producer.clone()).or_default();
-            flow.bytes += pkt.payload.len() as u64;
-            flow.jitter = jitter;
-        }
-        frames.push(pkt);
-        let now = Instant::now();
-        while let Some((data, lost)) = frames.pop(now) {
-            // One that stands for itself needs none of those that are lost.
-            if lost && !is_key(codec, &data) {
-                need_keyframe.store(true, Ordering::Release);
-            }
-            match tx.try_send((data, now)) {
-                Ok(()) => {}
-                // The decoder is behind: skipping a frame breaks the reference chain.
-                Err(std::sync::mpsc::TrySendError::Full(_)) => {
-                    need_keyframe.store(true, Ordering::Release);
-                    let mut s = stats.lock().unwrap();
-                    s.flows.entry(producer.clone()).or_default().skipped += 1;
-                }
-                Err(std::sync::mpsc::TrySendError::Disconnected(_)) => return,
-            }
-        }
-        if frames.ask(now) {
-            need_keyframe.store(true, Ordering::Release);
-        }
-    }
+    tx
 }
 
 #[cfg(test)]

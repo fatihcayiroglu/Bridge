@@ -189,6 +189,10 @@ pub struct CallView {
     pub deafened: bool,
     /// The others, by name.
     pub people: Vec<CallPerson>,
+    /// Whose pictures there are (`video.rs`).
+    pub videos: Vec<crate::CallVideo>,
+    /// The camera is on.
+    pub camera: bool,
 }
 
 /// Why a call ended without being left.
@@ -211,7 +215,11 @@ pub(crate) struct Call {
     pub(crate) speaker: Arc<Speaker>,
     /// Only heard: a listener of a stage opens no microphone.
     pub(crate) listening: bool,
-    session: Option<Arc<VoiceSession>>,
+    pub(crate) session: Option<Arc<VoiceSession>>,
+    /// The others' pictures, until the app takes them (`video.rs`).
+    pub(crate) pictures: Arc<crate::video::Pictures>,
+    /// The camera, while it is on.
+    pub(crate) camera: Option<Arc<crate::video::Camera>>,
     /// Which call this is, so that a join that comes back late does not take a newer one's place.
     turn: u64,
 }
@@ -265,6 +273,10 @@ impl Inner {
             let watcher = self.watcher.clone();
             crate::spawn(async move {
                 let _ = session.handle_event(&event, &payload).await;
+                // Somebody came who cannot show what the camera writes, or went.
+                if event == "sfu:video-codecs" {
+                    let _ = session.settle_codecs().await;
+                }
                 watcher.changed(Changed::Call);
             });
         }
@@ -287,6 +299,9 @@ impl Inner {
             calls.now.take()
         };
         self.kept_up();
+        if let Some(camera) = call.as_ref().and_then(|call| call.camera.as_ref()) {
+            camera.end();
+        }
         if let Some(session) = call.and_then(|call| call.session) {
             crate::spawn(async move { session.close_local().await });
         }
@@ -300,6 +315,9 @@ impl Inner {
             calls.ended = why;
         }
         drop(calls);
+        if let Some(camera) = &call.camera {
+            camera.end();
+        }
         self.kept_up();
         if let Some(session) = call.session {
             crate::spawn(async move {
@@ -357,6 +375,8 @@ impl Inner {
                 speaker: speaker.clone(),
                 listening: listen,
                 session: None,
+                pictures: Arc::default(),
+                camera: None,
                 turn: calls.turns,
             });
             calls.turns
@@ -386,6 +406,7 @@ impl Inner {
                 Ok(session) if ours => {
                     if let Some(call) = calls.now.as_mut() {
                         call.session = Some(session.clone());
+                        inner.watch_pictures(session.clone(), call.pictures.clone());
                         // What was chosen while the call was being set up, or before it, is told now.
                         let muted = call.microphone.muted.load(Ordering::Relaxed);
                         let deaf = call.speaker.deaf.load(Ordering::Relaxed);
@@ -463,6 +484,8 @@ impl Bridge {
                 muted,
                 deafened,
                 people: vec![],
+                videos: vec![],
+                camera: call.camera.is_some(),
             });
         };
         let stats = session.stats();
@@ -496,6 +519,8 @@ impl Bridge {
             muted,
             deafened,
             people,
+            videos: inner.call_videos(&stats, &call.pictures),
+            camera: call.camera.is_some(),
         })
     }
 

@@ -41,10 +41,14 @@ use webrtc::{
     },
 };
 
-#[cfg(vp8_codec)]
+#[cfg(video_rtp)]
 use crate::sdp::SendSection;
 #[cfg(vp8_codec)]
-use crate::video::rtc::{Left, receive_video, spawn_rtcp_reader, spawn_video_sender};
+use crate::video::rtc::spawn_video_sender;
+#[cfg(video_rtp)]
+use crate::video::rtc::{Left, receive_video, spawn_rtcp_reader};
+#[cfg(feature = "outside-codec")]
+use crate::video::{outside, rtc::spawn_written_sender};
 use crate::{
     Result, VoiceError,
     audio::{AudioSink, AudioSource, FRAME},
@@ -149,9 +153,9 @@ pub struct VoiceStats {
 
 /// The send PeerConnection's negotiated sections (audio first, video transceivers appended).
 struct SendSide {
-    #[cfg(vp8_codec)]
+    #[cfg(video_rtp)]
     transport: Value,
-    #[cfg(vp8_codec)]
+    #[cfg(video_rtp)]
     sections: Vec<SendSection>,
     /// One transceiver for each kind and codec, created on first use and reused after stop/start.
     video: HashMap<(VideoKind, Codec), VideoTx>,
@@ -160,13 +164,13 @@ struct SendSide {
 }
 
 struct VideoTx {
-    #[cfg(vp8_codec)]
+    #[cfg(video_rtp)]
     sender: Arc<webrtc::rtp_transceiver::rtp_sender::RTCRtpSender>,
-    #[cfg(vp8_codec)]
+    #[cfg(video_rtp)]
     track: Arc<TrackLocalStaticSample>,
-    #[cfg(vp8_codec)]
+    #[cfg(video_rtp)]
     mid: String,
-    #[cfg(vp8_codec)]
+    #[cfg(video_rtp)]
     local: sdp::LocalSection,
     running: Option<VideoTransmission>,
 }
@@ -174,8 +178,20 @@ struct VideoTx {
 struct VideoTransmission {
     stop: Arc<AtomicBool>,
     rtcp: tokio::task::JoinHandle<()>,
-    #[cfg(vp8_codec)]
+    #[cfg(video_rtp)]
     left: Arc<Left>,
+    /// The system of the phone writes them, not this crate.
+    #[cfg(video_rtp)]
+    written: bool,
+}
+
+/// What is sent: pictures that this crate writes, or that the system of a phone wrote.
+#[cfg(video_rtp)]
+enum Feed {
+    #[cfg(vp8_codec)]
+    Raw(Box<dyn VideoSource>),
+    #[cfg(feature = "outside-codec")]
+    Written(Box<dyn outside::WrittenSource>),
 }
 
 impl Drop for VideoTransmission {
@@ -227,9 +243,9 @@ struct Sending {
     pc: Arc<RTCPeerConnection>,
     track: Option<Arc<TrackLocalStaticSample>>,
     producer_id: String,
-    #[cfg(vp8_codec)]
+    #[cfg(video_rtp)]
     transport: Value,
-    #[cfg(vp8_codec)]
+    #[cfg(video_rtp)]
     sections: Vec<SendSection>,
 }
 
@@ -558,9 +574,9 @@ impl VoiceSession {
                 pc: new_pc().await?,
                 track: None,
                 producer_id: String::new(),
-                #[cfg(vp8_codec)]
+                #[cfg(video_rtp)]
                 transport: Value::Null,
-                #[cfg(vp8_codec)]
+                #[cfg(video_rtp)]
                 sections: vec![],
             }
         } else {
@@ -591,9 +607,9 @@ impl VoiceSession {
             caps,
             send_pc: sending.pc,
             send: tokio::sync::Mutex::new(SendSide {
-                #[cfg(vp8_codec)]
+                #[cfg(video_rtp)]
                 transport: sending.transport,
-                #[cfg(vp8_codec)]
+                #[cfg(video_rtp)]
                 sections: sending.sections,
                 video: HashMap::new(),
                 refused: HashSet::new(),
@@ -733,9 +749,9 @@ impl VoiceSession {
             pc: send_pc,
             track: Some(track),
             producer_id,
-            #[cfg(vp8_codec)]
+            #[cfg(video_rtp)]
             transport: st,
-            #[cfg(vp8_codec)]
+            #[cfg(video_rtp)]
             sections: vec![SendSection::audio(&mid)],
         })
     }
@@ -1081,14 +1097,31 @@ impl VoiceSession {
             ))
         }
         #[cfg(vp8_codec)]
-        self.publish_video(kind, source, cancelled).await
+        self.publish_video(kind, Feed::Raw(source), cancelled).await
     }
 
-    #[cfg(vp8_codec)]
+    /// Publish a camera or screen share whose pictures the system of a phone writes, in the codec the source is
+    /// told to begin with: one that everybody in the room can show and the system writes. Returns the server's
+    /// producer id; `None` when cancelled.
+    #[cfg(feature = "outside-codec")]
+    pub async fn start_written_video_until(
+        &self,
+        kind: VideoKind,
+        source: Box<dyn outside::WrittenSource>,
+        cancelled: impl Fn() -> bool + Send,
+    ) -> Result<Option<String>> {
+        if cancelled() {
+            return Ok(None);
+        }
+        self.publish_video(kind, Feed::Written(source), cancelled)
+            .await
+    }
+
+    #[cfg(video_rtp)]
     async fn publish_video(
         &self,
         kind: VideoKind,
-        source: Box<dyn VideoSource>,
+        feed: Feed,
         cancelled: impl Fn() -> bool + Send,
     ) -> Result<Option<String>> {
         if self.stop.load(Ordering::Acquire) {
@@ -1101,9 +1134,29 @@ impl VoiceSession {
         if cancelled() {
             return Ok(None);
         }
-        let codec = match send.refused.contains(&kind) {
-            true => Codec::Vp8,
-            false => Codec::best(&self.common.lock().unwrap()).for_size(source.size()),
+        let refused = send.refused.contains(&kind);
+        let codec = match &feed {
+            #[cfg(vp8_codec)]
+            Feed::Raw(source) => match refused {
+                true => Codec::Vp8,
+                false => Codec::best(&self.common.lock().unwrap()).for_size(source.size()),
+            },
+            #[cfg(feature = "outside-codec")]
+            Feed::Written(_) => {
+                // What the system turned out not to write is its chip's H.264.
+                let not = if refused { vec![Codec::H264] } else { vec![] };
+                outside::best(&self.common.lock().unwrap(), &not).ok_or_else(|| {
+                    VoiceError::Video(
+                        "nobody in the room could show what this device writes".into(),
+                    )
+                })?
+            }
+        };
+        let written = match &feed {
+            #[cfg(vp8_codec)]
+            Feed::Raw(_) => false,
+            #[cfg(feature = "outside-codec")]
+            Feed::Written(_) => true,
         };
         let mut all = send.video.iter();
         if all.any(|((k, _), v)| *k == kind && v.running.is_some()) {
@@ -1229,17 +1282,31 @@ impl VoiceSession {
             stop: stop.clone(),
             rtcp,
             left: left.clone(),
+            written,
         });
         // It ends with `stop`.
-        drop(spawn_video_sender(
-            key,
-            producer_id.clone(),
-            (source, left),
-            tx.track.clone(),
-            force_keyframe,
-            self.stats.clone(),
-            stop,
-        ));
+        match feed {
+            #[cfg(vp8_codec)]
+            Feed::Raw(source) => drop(spawn_video_sender(
+                key,
+                producer_id.clone(),
+                (source, left),
+                tx.track.clone(),
+                force_keyframe,
+                self.stats.clone(),
+                stop,
+            )),
+            #[cfg(feature = "outside-codec")]
+            Feed::Written(source) => drop(spawn_written_sender(
+                key,
+                producer_id.clone(),
+                (source, left),
+                tx.track.clone(),
+                force_keyframe,
+                self.stats.clone(),
+                stop,
+            )),
+        }
         Ok(Some(producer_id))
     }
 
@@ -1271,19 +1338,30 @@ impl VoiceSession {
     /// Sends on in another codec what somebody in the room cannot show, or what this computer does
     /// not write after all. To be asked now and then. What everybody can show goes on as it is, also
     /// when a better one becomes possible: a change is seen as a short stop.
-    #[cfg(vp8_codec)]
+    #[cfg(video_rtp)]
     pub async fn settle_codecs(&self) -> Result<()> {
         for kind in [VideoKind::Screen, VideoKind::Camera] {
             let left = {
                 let mut send = self.send.lock().await;
-                let Some(tx) = send.video.get_mut(&(kind, Codec::H264)) else {
+                let common = self.common.lock().unwrap().clone();
+                let running = Codec::ALL.into_iter().find(|codec| {
+                    send.video
+                        .get(&(kind, *codec))
+                        .is_some_and(|tx| tx.running.is_some())
+                });
+                let Some(codec) = running else {
                     continue;
                 };
-                let Some(running) = &tx.running else {
-                    continue;
-                };
+                let tx = send.video.get_mut(&(kind, codec)).expect("running");
+                let running = tx.running.as_ref().expect("running");
                 let refused = running.left.refused.load(Ordering::Acquire);
-                if !refused && self.common.lock().unwrap().contains(&Codec::H264) {
+                // This crate writes VP8 for everybody; its chip's H.264 only while all show it. What the system of a
+                // phone writes goes on in a codec everybody shows, or none is known.
+                let shown = match running.written {
+                    false => codec != Codec::H264 || common.contains(&Codec::H264),
+                    true => common.is_empty() || common.contains(&codec),
+                };
+                if !refused && shown {
                     continue;
                 }
                 self.changing.lock().unwrap().insert(kind);
@@ -1297,10 +1375,17 @@ impl VoiceSession {
             };
             // It may be waiting for a picture of a screen on which nothing moves.
             let until = tokio::time::Instant::now() + T;
-            let source = loop {
-                let source = left.source.lock().unwrap().take();
-                if source.is_some() || tokio::time::Instant::now() > until {
-                    break source;
+            let feed = loop {
+                #[cfg(vp8_codec)]
+                if let Some(source) = left.source.lock().unwrap().take() {
+                    break Some(Feed::Raw(source));
+                }
+                #[cfg(feature = "outside-codec")]
+                if let Some(source) = left.written.lock().unwrap().take() {
+                    break Some(Feed::Written(source));
+                }
+                if tokio::time::Instant::now() > until {
+                    break None;
                 }
                 tokio::time::sleep(GENERATION_CHECK_INTERVAL).await;
             };
@@ -1309,8 +1394,8 @@ impl VoiceSession {
                 continue;
             }
             self.close_video_producer(kind).await?;
-            let sent = match source {
-                Some(source) => self.publish_video(kind, source, stopped).await,
+            let sent = match feed {
+                Some(feed) => self.publish_video(kind, feed, stopped).await,
                 None => Err(VoiceError::Video("the pictures ended".into())),
             };
             self.changing.lock().unwrap().remove(&kind);
@@ -1324,7 +1409,7 @@ impl VoiceSession {
         Ok(())
     }
 
-    #[cfg(not(vp8_codec))]
+    #[cfg(not(video_rtp))]
     pub async fn settle_codecs(&self) -> Result<()> {
         Ok(())
     }
@@ -1364,12 +1449,12 @@ impl VoiceSession {
                 if track.kind() == RTPCodecType::Video {
                     let kind = kinds.lock().unwrap().get(&producer).copied();
                     let video_sink = video_recv.lock().unwrap().sink.clone();
-                    #[cfg(vp8_codec)]
+                    #[cfg(video_rtp)]
                     if let (Some(kind), Some(video_sink)) = (kind, video_sink) {
                         receive_video(track, producer, kind, weak_pc, video_sink, stats, stop)
                             .await;
                     }
-                    #[cfg(not(vp8_codec))]
+                    #[cfg(not(video_rtp))]
                     let _ = (kind, video_sink, weak_pc);
                     return;
                 }

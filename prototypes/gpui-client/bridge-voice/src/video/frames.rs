@@ -11,7 +11,7 @@ use webrtc::rtp::{packet::Packet, packetizer::Depacketizer};
 
 use super::{
     Codec,
-    coder::{Unpack, is_key},
+    packets::{Unpack, is_key},
 };
 
 /// A picture of 8K that stands for itself takes thousands of packets.

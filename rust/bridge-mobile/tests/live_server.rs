@@ -15,7 +15,7 @@ use bridge_mobile::{
     Answer, Attached, Bridge, CallEnd, Changed, Delivery, Entered, EventRow, GamePress,
     InboxFilter, Line, Link, Opened, PackageWhole, Paired, Picture, Place, PlayNotice, PushService,
     RingEnd, RingPhase, RoundPhase, SealedStanding, SealedTrust, Stage, Trouble, Vault, VaultError,
-    Watcher, opened_notice,
+    VideoCodec, Watcher, opened_notice,
 };
 use bridge_net::{Api, Realtime, random_id};
 use tokio::sync::mpsc;
@@ -3726,6 +3726,242 @@ async fn two_phones_play_mini_golf_on_a_course_their_community_drew() {
     );
     phone_a.leave_world();
     phone_b.leave_world();
+    phone_a.sign_out().await.unwrap();
+    phone_b.sign_out().await.unwrap();
+}
+
+/// A picture as libvpx would write it, the frame's number inside: one that stands for itself begins with the key
+/// frame's start code and size, as the server's reader looks for them.
+fn vp8_picture(n: u32, whole: bool) -> Vec<u8> {
+    let mut data = Vec::with_capacity(3_000);
+    // Frame tag: a key frame has bit 0 clear; shown; the first part's size.
+    let size = 2_000u32;
+    let tag = u32::from(!whole) | (1 << 4) | (size << 5);
+    data.extend_from_slice(&tag.to_le_bytes()[..3]);
+    if whole {
+        data.extend_from_slice(&[0x9d, 0x01, 0x2a]);
+        data.extend_from_slice(&320u16.to_le_bytes());
+        data.extend_from_slice(&240u16.to_le_bytes());
+    }
+    data.extend_from_slice(&n.to_be_bytes());
+    // Long enough to go in more than one packet.
+    data.extend((0..2_800u32).map(|i| (i.wrapping_mul(31).wrapping_add(n)) as u8));
+    data
+}
+
+/// A picture as a chip writes H.264, Annex B: the parameter sets before one that stands for itself.
+fn h264_picture(n: u32, whole: bool) -> Vec<u8> {
+    let mut data = Vec::new();
+    let start = [0, 0, 0, 1];
+    if whole {
+        data.extend_from_slice(&start);
+        data.extend_from_slice(&[0x67, 0x42, 0xe0, 0x1f, 0x8d, 0x68, 0x0a, 0x03, 0xda, 0x10]);
+        data.extend_from_slice(&start);
+        data.extend_from_slice(&[0x68, 0xce, 0x3c, 0x80]);
+    }
+    data.extend_from_slice(&start);
+    data.push(if whole { 0x65 } else { 0x41 });
+    data.extend_from_slice(&n.to_be_bytes());
+    // No zero pairs, so that nothing inside reads as a start code; long enough for more than one packet.
+    data.extend((0..2_800u32).map(|i| 1 + (i.wrapping_mul(7).wrapping_add(n) % 250) as u8));
+    data
+}
+
+/// The number written inside a picture.
+fn picture_number(codec: VideoCodec, data: &[u8]) -> Option<u32> {
+    let at = match codec {
+        VideoCodec::Vp8 => match data.first()? & 1 {
+            0 => 10,
+            _ => 3,
+        },
+        VideoCodec::H264 => {
+            // After the last start code, the slice's header byte.
+            let last = data.windows(3).rposition(|w| w == [0, 0, 1])?;
+            last + 4
+        }
+    };
+    Some(u32::from_be_bytes(data.get(at..at + 4)?.try_into().ok()?))
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_camera_of_one_phone_is_seen_on_another_as_its_system_wrote_it() {
+    let base = base();
+    let ada = person(&base, "ada").await;
+    let ben = person(&base, "ben").await;
+    let server = ada.api.create_server(&ada.token, "Görüntü").await.unwrap();
+    let voice = ada
+        .api
+        .create_channel_of_kind(&ada.token, &server.id, "Ses", "voice")
+        .await
+        .unwrap();
+    let code = ada.api.create_invite(&ada.token, &server.id).await.unwrap();
+    ben.api.use_invite(&ben.token, &code).await.unwrap();
+    let (phone_a, mut told_a) = phone(&base, &Arc::new(Keys::default()));
+    let (phone_b, mut told_b) = phone(&base, &Arc::new(Keys::default()));
+    // Both systems read and write VP8 and H.264, VP8 rather (one process: the list is shared).
+    phone_a.set_video_codecs(
+        vec![VideoCodec::Vp8, VideoCodec::H264],
+        vec![VideoCodec::Vp8, VideoCodec::H264],
+    );
+    phone_a
+        .sign_in(ada.name.clone(), ada.password.clone())
+        .await
+        .unwrap();
+    phone_b
+        .sign_in(ben.name.clone(), ben.password.clone())
+        .await
+        .unwrap();
+    eventually(&mut told_a, || phone_a.link() == Link::Online).await;
+    eventually(&mut told_b, || phone_b.link() == Link::Online).await;
+    assert_eq!(
+        phone_a.start_camera(320, 240).await.unwrap(),
+        None,
+        "no camera out of a call"
+    );
+    assert!(phone_a.camera_ask().is_none());
+    assert!(!phone_a.camera_written(VideoCodec::Vp8, vec![1], true, 33));
+
+    phone_a
+        .join_call(server.id.clone(), voice.id.clone())
+        .await
+        .unwrap();
+    phone_b
+        .join_call(server.id.clone(), voice.id.clone())
+        .await
+        .unwrap();
+    let joined = |phone: &Bridge, other: &str| {
+        phone
+            .call()
+            .is_some_and(|call| !call.joining && call.people.iter().any(|p| p.user_id == other))
+    };
+    eventually(&mut told_a, || joined(&phone_a, &ben.id)).await;
+    eventually(&mut told_b, || joined(&phone_b, &ada.id)).await;
+
+    for (rather, write) in [
+        (VideoCodec::Vp8, vec![VideoCodec::Vp8, VideoCodec::H264]),
+        (VideoCodec::H264, vec![VideoCodec::H264, VideoCodec::Vp8]),
+    ] {
+        phone_a.set_video_codecs(vec![VideoCodec::Vp8, VideoCodec::H264], write);
+        let codec = phone_a.start_camera(320, 240).await.unwrap();
+        assert_eq!(
+            codec,
+            Some(rather),
+            "written in what the system would rather"
+        );
+        assert!(phone_a.call().is_some_and(|call| call.camera));
+
+        // The app's writer: about 30 pictures a second, one that stands for itself when asked.
+        let writing = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let writer = {
+            let (phone, writing) = (phone_a.clone(), writing.clone());
+            std::thread::spawn(move || {
+                let mut n = 0u32;
+                let mut sent = HashMap::new();
+                while writing.load(std::sync::atomic::Ordering::Relaxed) {
+                    if let Some(ask) = phone.camera_ask() {
+                        let whole = ask.whole || n % 60 == 0;
+                        let data = match ask.codec {
+                            VideoCodec::Vp8 => vp8_picture(n, whole),
+                            VideoCodec::H264 => h264_picture(n, whole),
+                        };
+                        if phone.camera_written(ask.codec, data.clone(), whole, 33) {
+                            sent.insert(n, (ask.codec, whole, data));
+                        }
+                        n += 1;
+                    }
+                    std::thread::sleep(Duration::from_millis(33));
+                }
+                sent
+            })
+        };
+        let seen = |phone: &Bridge| {
+            phone.call().and_then(|call| {
+                call.videos
+                    .into_iter()
+                    .find(|v| v.user_id == ada.id && !v.screen)
+            })
+        };
+        eventually(&mut told_b, || seen(&phone_b).is_some()).await;
+        let video = seen(&phone_b).unwrap();
+        assert!(!video.unreadable, "this phone reads what came");
+
+        let mut came = Vec::new();
+        let until = std::time::Instant::now() + Duration::from_secs(20);
+        while std::time::Instant::now() < until && came.len() < 45 {
+            came.extend(
+                phone_b
+                    .call_pictures()
+                    .into_iter()
+                    .filter(|p| p.producer_id == video.producer_id),
+            );
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        writing.store(false, std::sync::atomic::Ordering::Relaxed);
+        let sent = tokio::task::spawn_blocking(move || writer.join().unwrap())
+            .await
+            .unwrap();
+        assert!(
+            came.len() >= 45,
+            "a second and a half of pictures came: {}",
+            came.len()
+        );
+        assert!(came[0].whole, "the first that came stands for itself");
+        let mut matched = 0;
+        for picture in &came {
+            assert_eq!(picture.codec, rather);
+            let n = picture_number(picture.codec, &picture.data).expect("a number inside");
+            let (codec, whole, data) = sent.get(&n).expect("a picture that was written");
+            assert_eq!(
+                (*codec, *whole),
+                (picture.codec, picture.whole),
+                "picture {n}"
+            );
+            match picture.codec {
+                // VP8 comes back byte for byte.
+                VideoCodec::Vp8 => assert_eq!(&picture.data, data, "picture {n}"),
+                // H.264 comes back with the same units; a start code may be shorter.
+                VideoCodec::H264 => {
+                    let units = |d: &[u8]| -> Vec<Vec<u8>> {
+                        let mut out = Vec::new();
+                        let mut i = 0;
+                        let mut begin = None;
+                        while i + 3 <= d.len() {
+                            if d[i..i + 3] == [0, 0, 1] {
+                                if let Some(b) = begin {
+                                    let mut end = i;
+                                    while end > b && d[end - 1] == 0 {
+                                        end -= 1;
+                                    }
+                                    out.push(d[b..end].to_vec());
+                                }
+                                begin = Some(i + 3);
+                                i += 3;
+                            } else {
+                                i += 1;
+                            }
+                        }
+                        if let Some(b) = begin {
+                            out.push(d[b..].to_vec());
+                        }
+                        out
+                    };
+                    assert_eq!(units(&picture.data), units(data), "picture {n}");
+                }
+            }
+            matched += 1;
+        }
+        assert!(matched >= 45);
+
+        // Turned off, the other sees it go.
+        phone_a.stop_camera().await;
+        assert!(phone_a.call().is_some_and(|call| !call.camera));
+        assert!(phone_a.camera_ask().is_none());
+        eventually(&mut told_b, || seen(&phone_b).is_none()).await;
+    }
+
+    phone_a.leave_call().await;
+    phone_b.leave_call().await;
+    phone_a.set_video_codecs(vec![], vec![]);
     phone_a.sign_out().await.unwrap();
     phone_b.sign_out().await.unwrap();
 }

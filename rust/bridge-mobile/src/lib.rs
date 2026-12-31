@@ -42,6 +42,7 @@ mod talk;
 mod threads;
 mod trouble;
 mod unread;
+mod video;
 mod views;
 
 pub use address::{AccountPage, account_page, server_address};
@@ -83,6 +84,7 @@ pub use stage::{STAGE_TOPIC_MAX, StageAct, StagePersonView, StageRefusal, StageS
 pub use standings::{CourseRow, OwnGame, ResultsView, Round, StandingRow, TournamentRow};
 pub use threads::{PostRow, ThreadView};
 pub use trouble::Trouble;
+pub use video::{CallPicture, CallVideo, CameraAsk, PICTURE_AT_MOST, VideoCodec};
 pub use views::{
     Attached, Changed, ChannelRow, ChannelSection, Delivery, DirectRow, Face, Line, Link,
     MessageRow, Person, Place, Quote, Reaction, ServerRow, TalkView,

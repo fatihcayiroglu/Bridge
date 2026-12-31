@@ -110,6 +110,9 @@ windows-vp8 = []
 # VP8 on macOS against a static libvpx (Homebrew's has one); needs VPX_LIB_DIR, VPX_INCLUDE_DIR,
 # VPX_VERSION and VPX_STATIC=1 (scripts/macos-vp8.sh sets them). Off by default for the same reason.
 macos-vp8 = ["dep:vpx-mac"]
+# Pictures written and read by the system of a phone (Android's MediaCodec, iOS's VideoToolbox): this crate carries
+# what it wrote over RTP and gives it what came, without a codec of its own (video::outside, rust/bridge-mobile).
+outside-codec = []
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

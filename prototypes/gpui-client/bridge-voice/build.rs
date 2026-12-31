@@ -9,19 +9,28 @@
 //! - macOS: only with the `macos-vp8` feature, against a static libvpx through `env-libvpx-sys`. A
 //!   shared one is refused: the client would start only where Homebrew is.
 //! - Elsewhere: no codec; the session's video calls return `VoiceError::Video`.
+//!
+//! `cfg(video_rtp)`: the pictures' RTP is built, with the VP8 codec or with the feature `outside-codec`, where the
+//! system of a phone writes and reads them and this crate only carries what it wrote (Android's MediaCodec, iOS's
+//! VideoToolbox).
 
 /// The libvpx version `src/video/vpx_ffi_windows_1_16_0.rs` was generated from.
 const WINDOWS_BINDINGS_VERSION: &str = "1.16.0";
 
 fn main() {
     println!("cargo::rustc-check-cfg=cfg(vp8_codec)");
+    println!("cargo::rustc-check-cfg=cfg(video_rtp)");
+    if std::env::var_os("CARGO_FEATURE_OUTSIDE_CODEC").is_some() {
+        println!("cargo::rustc-cfg=video_rtp");
+    }
     println!("cargo::rerun-if-env-changed=VPX_LIB_DIR");
     println!("cargo::rerun-if-env-changed=VPX_VERSION");
     let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     let windows_vp8 = std::env::var_os("CARGO_FEATURE_WINDOWS_VP8").is_some();
     match os.as_str() {
         "linux" if std::env::var_os("CARGO_FEATURE_LINUX_VP8").is_some() => {
-            println!("cargo::rustc-cfg=vp8_codec")
+            println!("cargo::rustc-cfg=vp8_codec");
+            println!("cargo::rustc-cfg=video_rtp");
         }
         "macos" if std::env::var_os("CARGO_FEATURE_MACOS_VP8").is_some() => {
             println!("cargo::rerun-if-env-changed=VPX_STATIC");
@@ -29,6 +38,7 @@ fn main() {
                 panic!("feature `macos-vp8` needs VPX_STATIC=1; see scripts/macos-vp8.sh");
             }
             println!("cargo::rustc-cfg=vp8_codec");
+            println!("cargo::rustc-cfg=video_rtp");
             println!("cargo::rerun-if-changed=src/video/macos.m");
             println!("cargo::rerun-if-changed=src/video/videotoolbox.m");
             cc::Build::new()
@@ -72,6 +82,7 @@ fn main() {
             println!("cargo::rustc-link-search=native={lib_dir}");
             println!("cargo::rustc-link-lib=static=vpx");
             println!("cargo::rustc-cfg=vp8_codec");
+            println!("cargo::rustc-cfg=video_rtp");
         }
         _ => {}
     }

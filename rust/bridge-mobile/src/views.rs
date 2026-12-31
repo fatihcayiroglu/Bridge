@@ -32,6 +32,8 @@ pub enum Changed {
     /// The voice call (`call.rs`): read [`crate::Bridge::call`] again. Who is talking changes all the time; a screen
     /// asks again as often as it shows it.
     Call,
+    /// One of the others' pictures came in the call: take them with [`crate::Bridge::call_pictures`].
+    CallPicture,
     /// A call between two people (`ring.rs`): read [`crate::Bridge::ring`] again.
     Ring,
     Talk {
