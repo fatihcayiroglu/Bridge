@@ -75,6 +75,18 @@ fn setup(cx: &mut TestAppContext) -> Harness<'_> {
 }
 
 fn setup_with(cx: &mut TestAppContext, drafts: Option<DraftOpener>) -> Harness<'_> {
+    setup_channels(
+        cx,
+        drafts,
+        vec![channel("c1", "genel"), channel("c2", "oyun")],
+    )
+}
+
+fn setup_channels(
+    cx: &mut TestAppContext,
+    drafts: Option<DraftOpener>,
+    channels: Vec<Channel>,
+) -> Harness<'_> {
     cx.update(ui::bind_keys);
     let (ui_link, peer) = link();
     let commands = ui_link.commands.clone();
@@ -97,11 +109,7 @@ fn setup_with(cx: &mut TestAppContext, drafts: Option<DraftOpener>) -> Harness<'
     let load_servers = h.drain();
     h.feed(servers_reply(&load_servers, vec![server("s1")]));
     let load_channels = h.drain();
-    h.feed(channels_reply(
-        &load_channels,
-        "s1",
-        vec![channel("c1", "genel"), channel("c2", "oyun")],
-    ));
+    h.feed(channels_reply(&load_channels, "s1", channels));
     assert_eq!(
         h.drain(),
         vec![
@@ -118,6 +126,86 @@ fn setup_with(cx: &mut TestAppContext, drafts: Option<DraftOpener>) -> Harness<'
         ]
     );
     h
+}
+
+/// Where a node of the accessibility tree is drawn: left, top, right, bottom.
+fn drawn(h: &mut Harness, id: u64) -> (f64, f64, f64, f64) {
+    let view = h.view.clone();
+    let tree = h.cx.update(|w, cx| a11y::build_tree(view.read(cx), w, cx));
+    let (_, node) = tree
+        .nodes
+        .iter()
+        .find(|(n, _)| n.0 == id)
+        .unwrap_or_else(|| panic!("node {id} is in the tree"));
+    let b = node
+        .bounds()
+        .unwrap_or_else(|| panic!("node {id} is drawn"));
+    (b.x0, b.y0, b.x1, b.y1)
+}
+
+/// Long names stay inside their columns (D12-07-08, D12-07-09): a channel whose name runs to a hundred letters, and a
+/// message from somebody with a long name and a word longer than the conversation is wide, push neither the channel
+/// list nor the conversation wider than short names do, nor past the window.
+#[gpui::test]
+fn long_names_stay_inside_their_columns(cx: &mut TestAppContext) {
+    let short_cx = cx.clone();
+    let short = {
+        let mut cx = short_cx;
+        let mut h = setup(&mut cx);
+        h.feed(NetEvent::Message(msg("m1", "c1", 1.0, "merhaba")));
+        h.drain();
+        (
+            drawn(&mut h, a11y::CHANNELS.0),
+            drawn(&mut h, a11y::MESSAGES.0),
+        )
+    };
+    let long_channel = "çokuzunbirkanaladı".repeat(6);
+    let mut h = setup_channels(
+        cx,
+        None,
+        vec![channel("c1", &long_channel), channel("c2", "oyun")],
+    );
+    let author = "Şükrü Ağaoğlu Çelikkayalar Yıldırımtepe Öztürkmenoğlu";
+    let word = "ı".repeat(400);
+    let long: Message = serde_json::from_value(json!({
+        "_id": "m1", "channelId": "c1", "userId": "u2", "displayName": author,
+        "username": "sukru_agaoglu_celikkayalar_y", "content": word, "createdAt": 1.0,
+    }))
+    .unwrap();
+    h.feed(NetEvent::Message(long));
+    h.drain();
+    let window = h.cx.update(|w, _| w.viewport_size());
+    let (window_w, window_h) = (f64::from(window.width), f64::from(window.height));
+    let channels = drawn(&mut h, a11y::CHANNELS.0);
+    let messages = drawn(&mut h, a11y::MESSAGES.0);
+    assert_eq!(
+        channels, short.0,
+        "the channel list keeps its place with a long name in it"
+    );
+    assert_eq!(
+        messages, short.1,
+        "the conversation keeps its place with a long name and word in it"
+    );
+    let item = drawn(&mut h, a11y::channel_id(0));
+    assert!(
+        item.0 >= channels.0 && item.2 <= channels.2,
+        "the long channel stays inside the list: {item:?} in {channels:?}"
+    );
+    let row = drawn(&mut h, a11y::message_id(0));
+    assert!(
+        row.0 >= messages.0 - 0.5 && row.2 <= messages.2 + 0.5,
+        "the long message stays inside the conversation: {row:?} in {messages:?}"
+    );
+    for (what, b) in [
+        ("channels", channels),
+        ("messages", messages),
+        ("message", row),
+    ] {
+        assert!(
+            b.2 <= window_w + 0.5 && b.0 >= -0.5,
+            "{what} inside the window: {b:?}, {window_w}x{window_h}"
+        );
+    }
 }
 
 #[gpui::test]
