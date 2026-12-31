@@ -123,12 +123,22 @@ export default defineConfig({
       use: {
         ...devices['Desktop Firefox'],
         locale: 'tr-TR',
+        // A made-up microphone and camera, asked for with no prompt, for the call between two people
+        // (cross-browser-voice.spec.ts). Loopback addresses are allowed for the connection, as Chromium does.
+        launchOptions: {
+          firefoxUserPrefs: {
+            'media.navigator.streams.fake': true,
+            'media.navigator.permission.disabled': true,
+            'media.autoplay.default': 0,
+            'media.peerconnection.ice.loopback': true,
+          },
+        },
         // `storageState` bu projede PROJE BAZINDA verilir (ust duzeyde yok).
         // Ilk denemede atlandigi icin testler OTURUMSUZ kosmus ve giris
         // ekraninda takilmisti.
         storageState: 'fixtures/auth-state.json',
       },
-      testMatch: /cross-browser-(core|journeys|product|account|narrow|profile|pairing|accounts|password-strength|packages|surfaces|soundboard|pages|appearance|sign-in-lists)\.spec\.ts/,
+      testMatch: /cross-browser-(core|journeys|product|account|narrow|profile|pairing|accounts|password-strength|packages|surfaces|soundboard|pages|appearance|sign-in-lists|voice)\.spec\.ts/,
       // Every panel in all ten languages runs in Chromium; here three of them, one of each kind of writing and one with long words.
       grepInvert: /surfaces in (?!tr|de|ja)/,
     },
