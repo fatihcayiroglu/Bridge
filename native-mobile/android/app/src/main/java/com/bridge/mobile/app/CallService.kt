@@ -79,10 +79,9 @@ class CallService : Service() {
 
     private fun shown(channelName: String): Notification {
         val manager = getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(CHANNEL, getString(R.string.call_channel), NotificationManager.IMPORTANCE_LOW)
-            manager.createNotificationChannel(channel)
-        }
+        // Every Android Bridge runs on (8 and later, minSdk 26) shows a notice only through its channel.
+        val channel = NotificationChannel(CHANNEL, getString(R.string.call_channel), NotificationManager.IMPORTANCE_LOW)
+        manager.createNotificationChannel(channel)
         val back = packageManager.getLaunchIntentForPackage(packageName)
         val tap = back?.let { PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE) }
         return NotificationCompat.Builder(this, CHANNEL)
