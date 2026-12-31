@@ -287,3 +287,10 @@
 "file_no_app" = "Nenhum app deste celular abre este arquivo";
 "file_unavailable" = "Não foi possível abrir o arquivo";
 "channel_unread" = "Há mensagens novas";
+"events" = "Eventos";
+"events_none" = "Não há eventos.";
+"event_going" = "Vou";
+"event_maybe" = "Tenho interesse";
+"event_not_going" = "Não vou";
+"event_people" = "Virão: %1$@";
+"event_place" = "Local";

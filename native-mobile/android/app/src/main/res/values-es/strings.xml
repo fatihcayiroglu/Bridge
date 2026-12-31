@@ -289,4 +289,11 @@
     <string name="file_no_app" formatted="false">Ninguna app de este teléfono abre este archivo</string>
     <string name="file_unavailable" formatted="false">No se pudo abrir el archivo</string>
     <string name="channel_unread" formatted="false">Mensajes nuevos</string>
+    <string name="events" formatted="false">Eventos</string>
+    <string name="events_none" formatted="false">No hay eventos.</string>
+    <string name="event_going" formatted="false">Voy</string>
+    <string name="event_maybe" formatted="false">Me interesa</string>
+    <string name="event_not_going" formatted="false">No voy</string>
+    <string name="event_people">Asistirán: %1$s</string>
+    <string name="event_place" formatted="false">Lugar</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.bridge.mobile
 
+import com.bridge.core.Answer
 import com.bridge.core.Attached
 import com.bridge.core.Bridge
 import com.bridge.core.Changed
@@ -7,6 +8,7 @@ import com.bridge.core.Cue
 import com.bridge.core.ChannelSection
 import com.bridge.core.DirectRow
 import com.bridge.core.Entered
+import com.bridge.core.EventRow
 import com.bridge.core.FileBytes
 import com.bridge.core.Found
 import com.bridge.core.MessageRow
@@ -511,6 +513,20 @@ class Session(
     }
 
     /** A link that lets someone into the server; null where the server did not make one, and says why. */
+    /** A server's events still to come, the soonest first; null where they could not be read (the problem says why). */
+    suspend fun events(serverId: String): List<EventRow>? {
+        val bridge = bridge ?: return null
+        var rows: List<EventRow>? = null
+        return if (attempt { rows = bridge.events(serverId) }) rows else null
+    }
+
+    /** Gives, changes or, with null, takes back this account's answer; the events as they are then. */
+    suspend fun answerEvent(serverId: String, eventId: String, answer: Answer?): List<EventRow>? {
+        val bridge = bridge ?: return null
+        var rows: List<EventRow>? = null
+        return if (attempt { rows = bridge.answerEvent(serverId, eventId, answer) }) rows else null
+    }
+
     suspend fun makeInvite(serverId: String): String? {
         val bridge = bridge ?: return null
         var link: String? = null

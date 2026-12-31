@@ -287,3 +287,10 @@
 "file_no_app" = "На этом телефоне нет приложения для этого файла";
 "file_unavailable" = "Не удалось открыть файл";
 "channel_unread" = "Есть новые сообщения";
+"events" = "События";
+"events_none" = "Событий нет.";
+"event_going" = "Приду";
+"event_maybe" = "Интересно";
+"event_not_going" = "Не приду";
+"event_people" = "Придут: %1$@";
+"event_place" = "Место";

@@ -287,3 +287,10 @@
 "file_no_app" = "Bu telefonda bu dosyayı açacak bir uygulama yok";
 "file_unavailable" = "Dosya açılamadı";
 "channel_unread" = "Yeni mesajlar var";
+"events" = "Etkinlikler";
+"events_none" = "Etkinlik yok.";
+"event_going" = "Katılıyorum";
+"event_maybe" = "İlgileniyorum";
+"event_not_going" = "Katılmıyorum";
+"event_people" = "Gelecekler: %1$@";
+"event_place" = "Yer";

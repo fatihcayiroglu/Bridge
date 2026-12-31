@@ -12,9 +12,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use bridge_mobile::{
-    Attached, Bridge, Changed, Delivery, Entered, GamePress, Line, Link, Paired, Picture, Place,
-    PlayNotice, RoundPhase, SealedStanding, SealedTrust, Stage, Trouble, Vault, VaultError,
-    Watcher,
+    Answer, Attached, Bridge, Changed, Delivery, Entered, EventRow, GamePress, Line, Link, Paired,
+    Picture, Place, PlayNotice, RoundPhase, SealedStanding, SealedTrust, Stage, Trouble, Vault,
+    VaultError, Watcher,
 };
 use bridge_net::{Api, Proof, Realtime, random_id};
 use tokio::sync::mpsc;
@@ -903,6 +903,92 @@ async fn a_phone_sends_pictures_to_a_channel() {
         matches!(refused, Err(Trouble::Refused { .. })),
         "{refused:?}"
     );
+}
+
+/// A phone lists a server's events, answers one, changes the answer and takes it back, as the server keeps it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phone_answers_an_event() {
+    let base = base();
+    let owner = person(&base, "events").await;
+    let server = owner
+        .api
+        .create_server(&owner.token, "Etkinlik")
+        .await
+        .unwrap();
+    let in_a_week = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+        + 7 * 86_400;
+    let (days, rest) = (in_a_week / 86_400, in_a_week % 86_400);
+    // The date of `days` since 1970, in the civil calendar.
+    let z = days as i64 + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    let hour = rest / 3_600;
+    let starts = format!("{year:04}-{month:02}-{day:02}T{hour:02}:00:00.000Z");
+    let ends = format!("{year:04}-{month:02}-{day:02}T{hour:02}:59:00.000Z");
+    owner
+        .api
+        .event_create(
+            &owner.token,
+            &server.id,
+            None,
+            &bridge_net::EventDraft {
+                title: "Satranç gecesi".into(),
+                description: "Tahtanı getir".into(),
+                location: "Kütüphane".into(),
+                starts_at: starts.clone(),
+                ends_at: Some(ends),
+                repeat: None,
+            },
+        )
+        .await
+        .unwrap();
+
+    let keys = Arc::new(Keys::default());
+    let (bridge, mut told) = phone(&base, &keys);
+    let Entered::In { .. } = bridge
+        .sign_in(owner.name.clone(), owner.password.clone())
+        .await
+        .unwrap()
+    else {
+        panic!("no second step on this account")
+    };
+    until(&mut told, |c| *c == Changed::Link { link: Link::Online }).await;
+    let listed = bridge.events(server.id.clone()).await.unwrap();
+    let event = listed
+        .iter()
+        .find(|e| e.title == "Satranç gecesi")
+        .expect("the event is listed");
+    assert_eq!(event.place.as_deref(), Some("Kütüphane"));
+    assert_eq!(event.about.as_deref(), Some("Tahtanı getir"));
+    assert_eq!(event.mine, None);
+    assert!(event.ends.unwrap() > event.starts);
+    let id = event.id.clone();
+    let mine = |rows: &[EventRow]| rows.iter().find(|e| e.id == id).map(|e| (e.mine, e.coming));
+
+    let rows = bridge
+        .answer_event(server.id.clone(), id.clone(), Some(Answer::Going))
+        .await
+        .unwrap();
+    assert_eq!(mine(&rows), Some((Some(Answer::Going), 1)));
+    let rows = bridge
+        .answer_event(server.id.clone(), id.clone(), Some(Answer::Interested))
+        .await
+        .unwrap();
+    assert_eq!(mine(&rows).unwrap().0, Some(Answer::Interested));
+    let rows = bridge
+        .answer_event(server.id.clone(), id.clone(), None)
+        .await
+        .unwrap();
+    assert_eq!(mine(&rows), Some((None, 0)), "the answer is taken back");
 }
 
 /// A phone marks the channels where somebody else wrote while it looked elsewhere: live, from the server's watch, and

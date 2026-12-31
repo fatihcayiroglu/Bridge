@@ -287,3 +287,10 @@
 "file_no_app" = "この端末にはこのファイルを開けるアプリがありません";
 "file_unavailable" = "ファイルを開けませんでした";
 "channel_unread" = "新しいメッセージがあります";
+"events" = "イベント";
+"events_none" = "イベントはありません。";
+"event_going" = "参加する";
+"event_maybe" = "興味あり";
+"event_not_going" = "参加しない";
+"event_people" = "参加予定: %1$@";
+"event_place" = "場所";

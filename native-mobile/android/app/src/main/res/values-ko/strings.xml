@@ -289,4 +289,11 @@
     <string name="file_no_app" formatted="false">이 휴대폰에는 이 파일을 열 앱이 없습니다</string>
     <string name="file_unavailable" formatted="false">파일을 열 수 없습니다</string>
     <string name="channel_unread" formatted="false">새 메시지가 있습니다</string>
+    <string name="events" formatted="false">이벤트</string>
+    <string name="events_none" formatted="false">이벤트가 없습니다.</string>
+    <string name="event_going" formatted="false">참석</string>
+    <string name="event_maybe" formatted="false">관심 있음</string>
+    <string name="event_not_going" formatted="false">불참</string>
+    <string name="event_people">참석 예정: %1$s</string>
+    <string name="event_place" formatted="false">장소</string>
 </resources>

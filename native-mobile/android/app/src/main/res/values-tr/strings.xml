@@ -289,4 +289,11 @@
     <string name="file_no_app" formatted="false">Bu telefonda bu dosyayı açacak bir uygulama yok</string>
     <string name="file_unavailable" formatted="false">Dosya açılamadı</string>
     <string name="channel_unread" formatted="false">Yeni mesajlar var</string>
+    <string name="events" formatted="false">Etkinlikler</string>
+    <string name="events_none" formatted="false">Etkinlik yok.</string>
+    <string name="event_going" formatted="false">Katılıyorum</string>
+    <string name="event_maybe" formatted="false">İlgileniyorum</string>
+    <string name="event_not_going" formatted="false">Katılmıyorum</string>
+    <string name="event_people">Gelecekler: %1$s</string>
+    <string name="event_place" formatted="false">Yer</string>
 </resources>

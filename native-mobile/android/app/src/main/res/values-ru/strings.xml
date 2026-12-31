@@ -289,4 +289,11 @@
     <string name="file_no_app" formatted="false">На этом телефоне нет приложения для этого файла</string>
     <string name="file_unavailable" formatted="false">Не удалось открыть файл</string>
     <string name="channel_unread" formatted="false">Есть новые сообщения</string>
+    <string name="events" formatted="false">События</string>
+    <string name="events_none" formatted="false">Событий нет.</string>
+    <string name="event_going" formatted="false">Приду</string>
+    <string name="event_maybe" formatted="false">Интересно</string>
+    <string name="event_not_going" formatted="false">Не приду</string>
+    <string name="event_people">Придут: %1$s</string>
+    <string name="event_place" formatted="false">Место</string>
 </resources>

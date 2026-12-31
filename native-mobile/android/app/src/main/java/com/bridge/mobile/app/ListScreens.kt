@@ -290,6 +290,7 @@ fun ServerScreen(session: Session, server: ServerRow, open: (Route) -> Unit, bac
                         }
                     }
                 })
+                DropdownMenuItem(text = { Text(stringResource(R.string.events)) }, onClick = { menu = false; open(Route.Events(server.id, title)) })
                 if (server.mine) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.server_name)) }, onClick = { menu = false; renaming = true })
                 } else {

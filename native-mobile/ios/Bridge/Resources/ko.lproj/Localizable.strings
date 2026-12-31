@@ -287,3 +287,10 @@
 "file_no_app" = "이 휴대폰에는 이 파일을 열 앱이 없습니다";
 "file_unavailable" = "파일을 열 수 없습니다";
 "channel_unread" = "새 메시지가 있습니다";
+"events" = "이벤트";
+"events_none" = "이벤트가 없습니다.";
+"event_going" = "참석";
+"event_maybe" = "관심 있음";
+"event_not_going" = "불참";
+"event_people" = "참석 예정: %1$@";
+"event_place" = "장소";

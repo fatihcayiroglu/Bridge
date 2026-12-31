@@ -289,4 +289,11 @@
     <string name="file_no_app" formatted="false">この端末にはこのファイルを開けるアプリがありません</string>
     <string name="file_unavailable" formatted="false">ファイルを開けませんでした</string>
     <string name="channel_unread" formatted="false">新しいメッセージがあります</string>
+    <string name="events" formatted="false">イベント</string>
+    <string name="events_none" formatted="false">イベントはありません。</string>
+    <string name="event_going" formatted="false">参加する</string>
+    <string name="event_maybe" formatted="false">興味あり</string>
+    <string name="event_not_going" formatted="false">参加しない</string>
+    <string name="event_people">参加予定: %1$s</string>
+    <string name="event_place" formatted="false">場所</string>
 </resources>

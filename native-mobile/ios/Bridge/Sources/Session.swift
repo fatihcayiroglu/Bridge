@@ -545,6 +545,22 @@ final class Session: ObservableObject {
     }
 
     /// A link that lets someone into the server; nil where the server did not make one, and says why.
+    /// A server's events still to come, the soonest first; nil where they could not be read (the problem says why).
+    func events(_ serverId: String) async -> [EventRow]? {
+        guard let bridge else { return nil }
+        var rows: [EventRow]?
+        let ok = await attempt { rows = try await bridge.events(serverId: serverId) }
+        return ok ? rows : nil
+    }
+
+    /// Gives, changes or, with nil, takes back this account's answer; the events as they are then.
+    func answerEvent(_ serverId: String, _ eventId: String, _ answer: Answer?) async -> [EventRow]? {
+        guard let bridge else { return nil }
+        var rows: [EventRow]?
+        let ok = await attempt { rows = try await bridge.answerEvent(serverId: serverId, eventId: eventId, answer: answer) }
+        return ok ? rows : nil
+    }
+
     func makeInvite(_ serverId: String) async -> String? {
         guard let bridge else { return nil }
         var link: String?

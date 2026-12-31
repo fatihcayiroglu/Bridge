@@ -289,4 +289,11 @@
     <string name="file_no_app" formatted="false">此手机上没有能打开此文件的应用</string>
     <string name="file_unavailable" formatted="false">无法打开文件</string>
     <string name="channel_unread" formatted="false">有新消息</string>
+    <string name="events" formatted="false">活动</string>
+    <string name="events_none" formatted="false">没有活动。</string>
+    <string name="event_going" formatted="false">参加</string>
+    <string name="event_maybe" formatted="false">感兴趣</string>
+    <string name="event_not_going" formatted="false">不参加</string>
+    <string name="event_people">预计参加:%1$s</string>
+    <string name="event_place" formatted="false">地点</string>
 </resources>

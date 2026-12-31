@@ -290,3 +290,10 @@ file_open PhoneOpenFile
 file_no_app PhoneNoAppForFile
 file_unavailable PhoneFileUnavailable
 channel_unread PhoneChannelUnread
+events Events
+events_none EventsNone
+event_going EventGoing
+event_maybe EventMaybe
+event_not_going EventNotGoing
+event_people EventPeople
+event_place EventPlace

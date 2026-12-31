@@ -115,8 +115,10 @@ onboarding are not there.
 ¹² Pinned messages and search (2026-12-31): the pinned messages of a channel, pinning from a message's menu and taking a
 pin away from the list; searching the messages of a server by its words and opening the channel of what was found
 and saving a message for later, with the list of saved ones in the settings (`bridge-mobile/src/find.rs`; a phone pinned,
-found, unpinned and saved a message against a real server in `live_server.rs`). Not there: threads, forum, reminders on
-saved messages, polls, events, pages and tasks, the inbox.
+found, unpinned and saved a message against a real server in `live_server.rs`). A server's events still to come, when and
+where, how many come, and one's own answer given, changed or taken back (2026-12-31, `bridge-mobile/src/events.rs`, answered
+against a real server); making events stays on the web and the desktop. Not there: threads, forum, reminders on saved
+messages, polls, pages and tasks, the inbox.
 ¹³ Sharing a message's words on to another app through the system's own list, and a touch of the phone when a message is
 held for its menu (2026-12-31). Not there: opening links of a message in the browser, the number on the icon.
 ¹⁴ The lock of the app (2026-12-31): off unless the person turns it on in the settings, and turned on only once the system

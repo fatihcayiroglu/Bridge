@@ -287,3 +287,10 @@
 "file_no_app" = "此手机上没有能打开此文件的应用";
 "file_unavailable" = "无法打开文件";
 "channel_unread" = "有新消息";
+"events" = "活动";
+"events_none" = "没有活动。";
+"event_going" = "参加";
+"event_maybe" = "感兴趣";
+"event_not_going" = "不参加";
+"event_people" = "预计参加:%1$@";
+"event_place" = "地点";

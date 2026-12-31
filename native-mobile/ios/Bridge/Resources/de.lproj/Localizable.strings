@@ -287,3 +287,10 @@
 "file_no_app" = "Keine App auf diesem Telefon öffnet diese Datei";
 "file_unavailable" = "Die Datei konnte nicht geöffnet werden";
 "channel_unread" = "Neue Nachrichten";
+"events" = "Veranstaltungen";
+"events_none" = "Es gibt keine Veranstaltungen.";
+"event_going" = "Ich komme";
+"event_maybe" = "Interessiert";
+"event_not_going" = "Ich komme nicht";
+"event_people" = "Es kommen: %1$@";
+"event_place" = "Ort";
