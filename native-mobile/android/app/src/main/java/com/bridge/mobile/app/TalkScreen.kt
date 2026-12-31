@@ -1,5 +1,11 @@
 package com.bridge.mobile.app
 
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.rememberCoroutineScope
+import com.bridge.core.Notices
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -29,6 +35,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -89,6 +96,7 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
     val talks by session.talks.collectAsStateWithLifecycle()
     val problem by session.problem.collectAsStateWithLifecycle()
     val link by session.link.collectAsStateWithLifecycle()
+    var showChannelNotices by rememberSaveable { mutableStateOf(false) }
     val ringing by session.ring.collectAsStateWithLifecycle()
     val callContext = LocalContext.current
     // A call to the person of a direct conversation, with sound only (ring.rs).
@@ -127,6 +135,9 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
             }
     }
 
+    if (showChannelNotices && place is Place.Channel) {
+        ChannelNoticesDialog(session, place.serverId, place.channelId) { showChannelNotices = false }
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -158,6 +169,9 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
                         }
                         IconButton(onClick = { showNotes = true }) {
                             Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.notes_tasks))
+                        }
+                        IconButton(onClick = { showChannelNotices = true }) {
+                            Icon(Icons.Filled.Notifications, contentDescription = stringResource(R.string.notices_channel))
                         }
                     }
                     if (place is Place.Direct && ringing == null) {
@@ -431,4 +445,48 @@ private fun Composer(
             }
         }
     }
+}
+
+/** A channel's own rule of notices, or its server's (A10); the server keeps it for every device of the person. */
+@Composable
+private fun ChannelNoticesDialog(session: Session, serverId: String, channelId: String, close: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var known by remember(channelId) { mutableStateOf(false) }
+    var chosen by remember(channelId) { mutableStateOf<Notices?>(null) }
+    LaunchedEffect(channelId) {
+        val (read, notices) = session.channelNotices(serverId, channelId)
+        known = read
+        chosen = notices
+    }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(stringResource(R.string.notices_channel)) },
+        text = {
+            Column {
+                listOf(
+                    null to R.string.notices_as_server,
+                    Notices.EVERY to R.string.notices_every,
+                    Notices.ONLY_MENTIONS to R.string.notices_mentions,
+                    Notices.SILENT to R.string.notices_silent,
+                ).forEach { (one, words) ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .selectable(
+                                selected = known && chosen == one,
+                                enabled = known,
+                                onClick = { scope.launch { if (session.setChannelNotices(channelId, one)) chosen = one } },
+                                role = Role.RadioButton,
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = known && chosen == one, onClick = null)
+                        Text(stringResource(words), modifier = Modifier.padding(start = 12.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.close)) } },
+    )
 }

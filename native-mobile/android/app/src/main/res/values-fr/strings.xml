@@ -442,4 +442,6 @@
     <string name="ring_ended" formatted="false">Appel terminé</string>
     <string name="ring_elsewhere" formatted="false">L’appel a été pris sur un autre appareil.</string>
     <string name="talk_kept" formatted="false">Le serveur est injoignable ; cette conversation s\'affiche telle qu\'elle était lors de sa dernière lecture sur cet appareil.</string>
+    <string name="notices_channel">Me notifier dans #%1$s</string>
+    <string name="notices_as_server" formatted="false">Comme sur le serveur</string>
 </resources>

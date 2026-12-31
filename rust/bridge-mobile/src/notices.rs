@@ -1,5 +1,6 @@
 //! How much a server tells this person (A10), as the desktop's choice for a whole server: every message, only
-//! mentions, or nothing. The server keeps it, so every device of the person follows the same choice.
+//! mentions, or nothing; and the same for one channel, or as its server says. The server keeps it, so every device of
+//! the person follows the same choice.
 
 use crate::Trouble;
 use crate::bridge::Bridge;
@@ -49,6 +50,41 @@ impl Bridge {
             prefs.server_mute_until,
             now_ms(),
         ))
+    }
+
+    /// How much one channel tells this person; `None`: as its server says.
+    pub async fn channel_notices(
+        &self,
+        server_id: String,
+        channel_id: String,
+    ) -> Result<Option<Notices>, Trouble> {
+        let inner = self.inner();
+        let session = inner.session()?;
+        let prefs = inner.heard(inner.api.notification_prefs(&session, &server_id).await)?;
+        let pref = prefs.channels.iter().find(|p| p.channel_id == channel_id);
+        Ok(pref
+            .filter(|p| !p.level.is_empty() && p.level != "default")
+            .map(|p| Notices::of(&p.level, p.mute_until, now_ms())))
+    }
+
+    /// The rule of one channel (A10); `None` follows its server again. A silence chosen here lasts until it is chosen
+    /// otherwise.
+    pub async fn set_channel_notices(
+        &self,
+        channel_id: String,
+        notices: Option<Notices>,
+    ) -> Result<(), Trouble> {
+        let inner = self.inner();
+        let session = inner.session()?;
+        let level = notices.map_or("default", Notices::code);
+        inner
+            .heard(
+                inner
+                    .api
+                    .put_channel_pref(&session, &channel_id, level, None)
+                    .await,
+            )
+            .map(|_| ())
     }
 
     /// A silence chosen here lasts until it is chosen otherwise.

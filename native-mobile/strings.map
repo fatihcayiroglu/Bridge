@@ -445,3 +445,5 @@ ring_missed CallMissed
 ring_ended CallEnded
 ring_elsewhere CallElsewhere
 talk_kept PhoneKeptHistory
+notices_channel NoticesChannel
+notices_as_server NoticesAsServer

@@ -440,3 +440,5 @@
 "ring_ended" = "Call ended";
 "ring_elsewhere" = "The call was answered on another device.";
 "talk_kept" = "The server cannot be reached; this conversation is shown as it was when last read on this device.";
+"notices_channel" = "Notify me in #%1$@";
+"notices_as_server" = "As in the server";

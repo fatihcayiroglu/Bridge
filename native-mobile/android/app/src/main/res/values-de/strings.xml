@@ -442,4 +442,6 @@
     <string name="ring_ended" formatted="false">Anruf beendet</string>
     <string name="ring_elsewhere" formatted="false">Der Anruf wurde auf einem anderen Gerät angenommen.</string>
     <string name="talk_kept" formatted="false">Der Server ist nicht erreichbar; dieses Gespräch wird so gezeigt, wie es zuletzt auf diesem Gerät gelesen wurde.</string>
+    <string name="notices_channel">In #%1$s benachrichtigen</string>
+    <string name="notices_as_server" formatted="false">Wie auf dem Server</string>
 </resources>

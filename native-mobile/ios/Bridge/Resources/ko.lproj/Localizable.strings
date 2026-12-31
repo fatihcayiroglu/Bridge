@@ -440,3 +440,5 @@
 "ring_ended" = "통화 종료됨";
 "ring_elsewhere" = "다른 기기에서 전화를 받았습니다.";
 "talk_kept" = "서버에 연결할 수 없습니다. 이 대화는 이 기기에서 마지막으로 읽었을 때의 모습으로 표시됩니다.";
+"notices_channel" = "#%1$@ 알림";
+"notices_as_server" = "서버와 같게";

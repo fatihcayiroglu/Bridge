@@ -2153,6 +2153,33 @@ async fn a_phone_joins_a_server_by_an_invite() {
         phone_b.server_notices(elsewhere.id.clone()).await.is_err(),
         "not a member there"
     );
+
+    // One channel's own rule, and back to its server's.
+    let rule = |phone: Arc<Bridge>| {
+        let (server, channel) = (server.id.clone(), channel.id.clone());
+        async move { phone.channel_notices(server, channel).await }
+    };
+    assert_eq!(
+        rule(phone_b.clone()).await,
+        Ok(None),
+        "as the server says, at first"
+    );
+    for chosen in [Notices::Silent, Notices::OnlyMentions, Notices::Every] {
+        phone_b
+            .set_channel_notices(channel.id.clone(), Some(chosen))
+            .await
+            .unwrap();
+        assert_eq!(rule(phone_b.clone()).await, Ok(Some(chosen)));
+    }
+    phone_b
+        .set_channel_notices(channel.id.clone(), None)
+        .await
+        .unwrap();
+    assert_eq!(
+        rule(phone_b.clone()).await,
+        Ok(None),
+        "back to the server's"
+    );
 }
 
 /// End-to-end encrypted direct messages between two phones (ADR-0016): one begins encryption, the other is let in,

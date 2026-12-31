@@ -98,8 +98,8 @@ word, and a restarted phone reads its history). Reactions and replies are not ca
 are not offered there. How much a server tells the person (every message, only mentions, or nothing), kept by the server for every device
 (2026-12-31, `bridge-mobile/src/notices.rs`, tested against a real server). The profile and privacy (2026-12-31,
 `bridge-mobile/src/profile.rs`, tested against a real server): the name, a few words, pronouns, who may write first and
-hiding that one is online. Message requests, the profile's picture, the rules of a single channel and quiet hours are not
-there yet. The
+hiding that one is online. A channel's own rule (every message, only mentions, nothing, or as its server), kept by the server too (2026-12-31,
+tested against a real server). Message requests, the profile's picture and quiet hours are not there yet. The
 screens are compiled and tested only in CI.
 ¹⁰ Bridge World and the ten games (D47-01-09): entering the world of a voice channel (in its voice room muted and deaf, or in the call of that channel, ²¹), walking by the four held buttons or to a game's portal by itself, playing, looking on and
 following players, the keypad of the Escape Room. What a client decides is shared with the desktop (`rust/bridge-play`), the

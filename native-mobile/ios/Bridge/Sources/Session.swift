@@ -782,6 +782,21 @@ final class Session: ObservableObject {
         return await attempt { try await bridge.setServerNotices(serverId: serverId, notices: notices) }
     }
 
+    /// A channel's own rule: `known` is false while it could not be read; `notices` nil follows the server.
+    func channelNotices(_ serverId: String, _ channelId: String) async -> (known: Bool, notices: Notices?) {
+        guard let bridge else { return (false, nil) }
+        var notices: Notices?
+        let read = await attempt { notices = try await bridge.channelNotices(serverId: serverId, channelId: channelId) }
+        return (read, notices)
+    }
+
+    /// `nil` follows the server again.
+    @discardableResult
+    func setChannelNotices(_ channelId: String, _ notices: Notices?) async -> Bool {
+        guard let bridge else { return false }
+        return await attempt { try await bridge.setChannelNotices(channelId: channelId, notices: notices) }
+    }
+
     /// A link the system handed over; what is not a place is dropped.
     func openLink(_ url: String) {
         if let link = openedLink(url: url) { opened = link }

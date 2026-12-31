@@ -442,4 +442,6 @@
     <string name="ring_ended" formatted="false">통화 종료됨</string>
     <string name="ring_elsewhere" formatted="false">다른 기기에서 전화를 받았습니다.</string>
     <string name="talk_kept" formatted="false">서버에 연결할 수 없습니다. 이 대화는 이 기기에서 마지막으로 읽었을 때의 모습으로 표시됩니다.</string>
+    <string name="notices_channel">#%1$s 알림</string>
+    <string name="notices_as_server" formatted="false">서버와 같게</string>
 </resources>

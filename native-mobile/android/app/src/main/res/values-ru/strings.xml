@@ -442,4 +442,6 @@
     <string name="ring_ended" formatted="false">Вызов завершён</string>
     <string name="ring_elsewhere" formatted="false">На вызов ответили на другом устройстве.</string>
     <string name="talk_kept" formatted="false">Сервер недоступен; беседа показана такой, какой была при последнем чтении на этом устройстве.</string>
+    <string name="notices_channel">Уведомлять в #%1$s</string>
+    <string name="notices_as_server" formatted="false">Как на сервере</string>
 </resources>

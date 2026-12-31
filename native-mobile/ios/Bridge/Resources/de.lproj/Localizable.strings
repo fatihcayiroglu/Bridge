@@ -440,3 +440,5 @@
 "ring_ended" = "Anruf beendet";
 "ring_elsewhere" = "Der Anruf wurde auf einem anderen Gerät angenommen.";
 "talk_kept" = "Der Server ist nicht erreichbar; dieses Gespräch wird so gezeigt, wie es zuletzt auf diesem Gerät gelesen wurde.";
+"notices_channel" = "In #%1$@ benachrichtigen";
+"notices_as_server" = "Wie auf dem Server";

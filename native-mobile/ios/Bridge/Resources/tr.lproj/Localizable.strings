@@ -440,3 +440,5 @@
 "ring_ended" = "Çağrı sonlandı";
 "ring_elsewhere" = "Arama başka bir cihazında yanıtlandı.";
 "talk_kept" = "Sunucuya ulaşılamadı; bu sohbet bu cihazda en son okunduğu hâliyle gösteriliyor.";
+"notices_channel" = "#%1$@ kanalında bildir";
+"notices_as_server" = "Sunucudaki gibi";

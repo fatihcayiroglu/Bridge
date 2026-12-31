@@ -442,4 +442,6 @@
     <string name="ring_ended" formatted="false">Çağrı sonlandı</string>
     <string name="ring_elsewhere" formatted="false">Arama başka bir cihazında yanıtlandı.</string>
     <string name="talk_kept" formatted="false">Sunucuya ulaşılamadı; bu sohbet bu cihazda en son okunduğu hâliyle gösteriliyor.</string>
+    <string name="notices_channel">#%1$s kanalında bildir</string>
+    <string name="notices_as_server" formatted="false">Sunucudaki gibi</string>
 </resources>

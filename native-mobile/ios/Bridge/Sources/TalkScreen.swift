@@ -10,6 +10,8 @@ struct TalkScreen: View {
     @Environment(\.palette) private var palette
     /// The system's Reduce Motion: a new message is then jumped to, not slid to.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// This channel's own rule of notices as read: "server", "every", "mentions" or "silent"; nil until read.
+    @State private var rule: String?
     @State private var words = ""
     @State private var answering: MessageRow?
     @State private var editing: MessageRow?
@@ -81,6 +83,7 @@ struct TalkScreen: View {
         .toolbar { lock }
         .toolbar { pins }
         .toolbar { ringing }
+        .toolbar { channelNotices }
         .sheet(isPresented: $showingPinned) {
             if case .channel(let serverId, let channelId) = place {
                 PinnedSheet(serverId: serverId, channelId: channelId)
@@ -115,6 +118,46 @@ struct TalkScreen: View {
     }
 
     @ToolbarContentBuilder
+    /// A channel's own rule of notices, or its server's (A10); the server keeps it for every device of the person.
+    private var channelNotices: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            if case .channel(let serverId, let channelId) = place {
+                Menu {
+                    Picker(String(localized: "notices_channel"), selection: Binding(
+                        get: { rule ?? "server" },
+                        set: { chosen in
+                            let notices: Notices? = switch chosen {
+                            case "every": .every
+                            case "mentions": .onlyMentions
+                            case "silent": .silent
+                            default: nil
+                            }
+                            Task { if await session.setChannelNotices(channelId, notices) { rule = chosen } }
+                        }
+                    )) {
+                        Text(String(localized: "notices_as_server")).tag("server")
+                        Text(String(localized: "notices_every")).tag("every")
+                        Text(String(localized: "notices_mentions")).tag("mentions")
+                        Text(String(localized: "notices_silent")).tag("silent")
+                    }
+                } label: {
+                    Image(systemName: "bell").accessibilityLabel(String(localized: "notices_channel"))
+                }
+                .disabled(rule == nil)
+                .task(id: channelId) {
+                    let read = await session.channelNotices(serverId, channelId)
+                    guard read.known else { return }
+                    rule = switch read.notices {
+                    case .every?: "every"
+                    case .onlyMentions?: "mentions"
+                    case .silent?: "silent"
+                    case nil: "server"
+                    }
+                }
+            }
+        }
+    }
+
     /// A call to the person of a direct conversation, with sound only (ring.rs).
     private var ringing: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {

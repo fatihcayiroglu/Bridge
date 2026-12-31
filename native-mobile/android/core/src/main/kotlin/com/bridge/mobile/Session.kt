@@ -714,6 +714,20 @@ class Session(
         return attempt { bridge.setServerNotices(serverId, notices) }
     }
 
+    /** A channel's own rule: `first` is false while it is not known; `second` null follows the server. */
+    suspend fun channelNotices(serverId: String, channelId: String): Pair<Boolean, Notices?> {
+        val bridge = bridge ?: return false to null
+        var notices: Notices? = null
+        val read = attempt { notices = bridge.channelNotices(serverId, channelId) }
+        return read to notices
+    }
+
+    /** `null` follows the server again. */
+    suspend fun setChannelNotices(channelId: String, notices: Notices?): Boolean {
+        val bridge = bridge ?: return false
+        return attempt { bridge.setChannelNotices(channelId, notices) }
+    }
+
     /** A link the system handed over; what is not a place is dropped. */
     fun openLink(url: String) {
         openedLink(url)?.let { _opened.value = it }
