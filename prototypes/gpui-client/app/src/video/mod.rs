@@ -502,7 +502,8 @@ mod tests {
         // Dark on the left, light on the right.
         let mut picture = I420Frame::blank(64, 32);
         let luma = (picture.width * picture.height) as usize;
-        for row in picture.data[..luma].chunks_exact_mut(64) {
+        let (rows, _) = picture.data[..luma].as_chunks_mut::<64>();
+        for row in rows {
             row[32..].fill(235);
         }
         for (kind, mirror, seen_light_on_the_left) in [
