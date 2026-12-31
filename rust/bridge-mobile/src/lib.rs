@@ -10,6 +10,7 @@ mod address;
 mod bridge;
 mod cues;
 mod devices;
+mod find;
 mod pairing;
 mod people;
 mod play;
@@ -23,6 +24,7 @@ pub use address::{AccountPage, account_page, server_address};
 pub use bridge::{Bridge, Entered, Vault, VaultError, Watcher, invite_code};
 pub use cues::{CUE_RATE, Cue, cue_sound};
 pub use devices::{SessionRow, SessionsView};
+pub use find::Found;
 pub use pairing::{PairAsk, PairOffer, Paired};
 pub use people::{AskRow, BlockedRow, FriendRow, PeopleView, Presence};
 pub use play::{

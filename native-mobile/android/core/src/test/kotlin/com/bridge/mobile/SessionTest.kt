@@ -108,6 +108,18 @@ class SessionTest {
     }
 
     @Test
+    fun `pins and a search need a sign-in first`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val session = Session(scope, MemoryVault(), MemoryAddress())
+        val channel = Place.Channel("s", "c")
+        assertNull(session.pinned(channel))
+        assertTrue(!session.pin(channel, "m", pinned = true))
+        assertNull(session.search("s", "words"))
+        session.close()
+        scope.cancel()
+    }
+
+    @Test
     fun `signing out everywhere needs a sign-in first`() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val session = Session(scope, MemoryVault(), MemoryAddress())

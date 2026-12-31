@@ -209,3 +209,12 @@
 "sealed_not_sent" = "未在加密对话中发送，也没有以未加密方式发送。";
 "join_server" = "加入服务器";
 "invite_field" = "邀请码";
+"close" = "关闭";
+"pinned_messages" = "置顶消息";
+"pins_empty" = "暂无置顶消息";
+"pin" = "置顶";
+"unpin" = "取消置顶";
+"search" = "搜索";
+"search_field" = "搜索…";
+"search_none" = "未找到结果";
+"search_short" = "请至少输入两个字符。";

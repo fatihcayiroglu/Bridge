@@ -506,6 +506,31 @@ final class Session: ObservableObject {
         return servers.first { $0.id == joined }
     }
 
+    /// The pinned messages of a channel, newest first; nil where the server did not give them, and says why.
+    func pinned(serverId: String, channelId: String) async -> [MessageRow]? {
+        guard let bridge else { return nil }
+        var rows: [MessageRow]?
+        await attempt { rows = try await bridge.pinned(channelId: channelId) }
+        return rows
+    }
+
+    /// Pins a message of a channel or takes the pin away; the server decides whether this person may.
+    @discardableResult
+    func pin(serverId: String, channelId: String, id: String, pinned: Bool) async -> Bool {
+        guard let bridge else { return false }
+        return await attempt {
+            try await bridge.pin(serverId: serverId, channelId: channelId, messageId: id, pinned: pinned)
+        }
+    }
+
+    /// Messages of a server with these words, best first; nothing for fewer than two letters.
+    func search(serverId: String, words: String) async -> [Found]? {
+        guard let bridge else { return nil }
+        var found: [Found]?
+        await attempt { found = try await bridge.search(serverId: serverId, words: words) }
+        return found
+    }
+
     func loadPeople() async { await peopleAction { try await $0.loadPeople() } }
 
     /// Each step is decided again by the server; the lists are read again after it.

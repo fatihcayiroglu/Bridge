@@ -34,7 +34,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | A4 | Servers, categories, channels, unread | built⁴ | built⁴ |
 | A5 | Messages: read, older ones, write, edit, delete, reply, react, attachments, voice messages, stickers | built⁵ | built⁵ |
 | A6 | Direct messages with end-to-end encryption, group messages, requests, blocked people | built⁹ | built⁹ |
-| A7 | Threads, forum, pinned, saved, polls, events, pages and tasks, inbox, search | none | none |
+| A7 | Threads, forum, pinned, saved, polls, events, pages and tasks, inbox, search | built¹² | built¹² |
 | A8 | Voice, video, stage, looking at a shared screen, sharing one's own, soundboard, spatial voice, captions | none | none |
 | A9 | One-to-one calls | none | none |
 | A10 | Friends, profile, presence, privacy, notification rules, quiet hours | built⁹ | built⁹ |
@@ -95,3 +95,7 @@ in CI only. Not there: Activities, choosing one's look, emotes, reporting and re
 ¹¹ Joining a server by an invite (2026-12-31): its code typed, or its link pasted whole, read by the same rule as the
 desktop's (`invite_code` and `Bridge::join_by_invite` in `bridge-mobile/src/bridge.rs`; a phone joined a server by another
 person's invite against a real server in `live_server.rs`). Discover, making invitations and onboarding are not there.
+¹² Pinned messages and search (2026-12-31): the pinned messages of a channel, pinning from a message's menu and taking a
+pin away from the list; searching the messages of a server by its words and opening the channel of what was found
+(`bridge-mobile/src/find.rs`; a phone pinned, found and unpinned a message against a real server in `live_server.rs`). Not
+there: threads, forum, saved messages, polls, events, pages and tasks, the inbox.

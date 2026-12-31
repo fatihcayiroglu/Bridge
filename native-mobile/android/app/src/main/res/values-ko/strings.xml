@@ -211,4 +211,13 @@
     <string name="sealed_not_sent" formatted="false">암호화된 대화로 보내지 않았으며, 암호화 없이도 보내지 않았습니다.</string>
     <string name="join_server" formatted="false">서버 참여</string>
     <string name="invite_field" formatted="false">초대 코드</string>
+    <string name="close" formatted="false">닫기</string>
+    <string name="pinned_messages" formatted="false">고정된 메시지</string>
+    <string name="pins_empty" formatted="false">아직 고정된 메시지가 없습니다</string>
+    <string name="pin" formatted="false">고정</string>
+    <string name="unpin" formatted="false">고정 해제</string>
+    <string name="search" formatted="false">검색</string>
+    <string name="search_field" formatted="false">검색…</string>
+    <string name="search_none" formatted="false">결과 없음</string>
+    <string name="search_short" formatted="false">두 글자 이상으로 검색하세요.</string>
 </resources>

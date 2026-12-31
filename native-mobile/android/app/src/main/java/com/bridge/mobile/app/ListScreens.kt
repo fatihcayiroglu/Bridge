@@ -3,6 +3,8 @@ package com.bridge.mobile.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,6 +44,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,9 +57,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bridge.core.Face
+import com.bridge.core.Found
 import com.bridge.core.Person
 import com.bridge.core.Place
 import com.bridge.core.ServerRow
@@ -210,8 +216,42 @@ fun ServerScreen(session: Session, server: ServerRow, open: (Route) -> Unit, bac
     val all by session.channels.collectAsStateWithLifecycle()
     val sections = all[server.id].orEmpty()
     LaunchedEffect(server.id) { session.loadChannels(server.id) }
+    val scope = rememberCoroutineScope()
+    var words by rememberSaveable(server.id) { mutableStateOf("") }
+    // Null before a search; what the server found after it.
+    var found by remember(server.id) { mutableStateOf<List<Found>?>(null) }
+    var short by remember(server.id) { mutableStateOf(false) }
+    val search: () -> Unit = {
+        short = words.trim().length < 2
+        if (short) {
+            found = null
+        } else {
+            scope.launch { found = session.search(server.id, words) }
+        }
+    }
     Scaffold(topBar = { Bar(server.name, back, session) }) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+            item(key = "search") {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = words,
+                        onValueChange = { words = it; if (it.isBlank()) { found = null; short = false } },
+                        label = { Text(stringResource(R.string.search_field)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { search() }),
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { search() }) { Text(stringResource(R.string.search)) }
+                }
+                if (short) Text(stringResource(R.string.search_short), modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (found?.isEmpty() == true) Text(stringResource(R.string.search_none), modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            items(found.orEmpty(), key = { "f:" + it.row.id }) { hit ->
+                ListRow(hit.row.words, hit.row.face, detail = "# " + hit.channel + " · " + hit.row.author) {
+                    open(Route.Talk(Place.Channel(server.id, hit.channelId), "# " + hit.channel))
+                }
+            }
             sections.forEach { section ->
                 if (section.heading.isNotBlank()) {
                     item(key = "h:" + section.heading) {

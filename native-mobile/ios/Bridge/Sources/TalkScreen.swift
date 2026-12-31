@@ -13,6 +13,7 @@ struct TalkScreen: View {
     @State private var editing: MessageRow?
     @State private var beginning = false
     @State private var comparing = false
+    @State private var showingPinned = false
 
     private var talk: TalkView? { session.talks[place.key] }
     private var sealed: Bool { talk?.sealed == true }
@@ -55,6 +56,12 @@ struct TalkScreen: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { lock }
+        .toolbar { pins }
+        .sheet(isPresented: $showingPinned) {
+            if case .channel(let serverId, let channelId) = place {
+                PinnedSheet(serverId: serverId, channelId: channelId)
+            }
+        }
         .sheet(isPresented: $beginning) { BeginSealedSheet(place: place) }
         .sheet(isPresented: $comparing) { SafetyCodeSheet(place: place, name: title) }
         .safeAreaInset(edge: .top) { LinkLine(link: session.link) }
@@ -83,6 +90,17 @@ struct TalkScreen: View {
         }
     }
 
+    @ToolbarContentBuilder
+    private var pins: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            if isChannel {
+                Button { showingPinned = true } label: {
+                    Image(systemName: "pin").accessibilityLabel(String(localized: "pinned_messages"))
+                }
+            }
+        }
+    }
+
     private var isChannel: Bool {
         if case .channel = place { return true }
         return false
@@ -99,6 +117,11 @@ struct TalkScreen: View {
         }
         if m.line == .message {
             Button(String(localized: "copy_text")) { UIPasteboard.general.string = m.words }
+        }
+        if case .channel(let serverId, let channelId) = place, m.delivery == .sent {
+            Button(String(localized: "pin")) {
+                Task { await session.pin(serverId: serverId, channelId: channelId, id: m.id, pinned: true) }
+            }
         }
         if m.mine, m.delivery == .sent, m.line == .message, isChannel || sealedHere {
             Button(String(localized: "edit")) { editing = m; answering = nil; words = m.words }
@@ -218,6 +241,49 @@ private struct MessageLine: View {
                 Button(String(localized: "retry")) { Task { await session.sendAgain(place, m.id) } }.font(.caption2)
                 Button(String(localized: "discard")) { session.discard(place, m.id) }.font(.caption2)
             }
+        }
+    }
+}
+
+/// The pinned messages of a channel, newest first; each can be unpinned where the server lets this person.
+private struct PinnedSheet: View {
+    let serverId: String
+    let channelId: String
+    @EnvironmentObject private var session: Session
+    @Environment(\.dismiss) private var dismiss
+    @State private var rows: [MessageRow]?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let rows {
+                    if rows.isEmpty { Text(String(localized: "pins_empty")).foregroundStyle(.secondary) }
+                    ForEach(rows, id: \.id) { m in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(m.author).font(.headline)
+                            Text(m.words).lineLimit(4)
+                        }
+                        .swipeActions {
+                            Button(String(localized: "unpin"), role: .destructive) {
+                                Task {
+                                    if await session.pin(serverId: serverId, channelId: channelId, id: m.id, pinned: false) {
+                                        self.rows = await session.pinned(serverId: serverId, channelId: channelId)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Text(String(localized: "loading")).foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle(String(localized: "pinned_messages"))
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(String(localized: "close")) { dismiss() }
+                }
+            }
+            .task { rows = await session.pinned(serverId: serverId, channelId: channelId) }
         }
     }
 }

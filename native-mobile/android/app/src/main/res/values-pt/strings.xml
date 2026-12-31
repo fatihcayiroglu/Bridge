@@ -211,4 +211,13 @@
     <string name="sealed_not_sent" formatted="false">Não foi enviado na conversa criptografada, nem sem criptografia.</string>
     <string name="join_server" formatted="false">Entrar em um servidor</string>
     <string name="invite_field" formatted="false">Código de convite</string>
+    <string name="close" formatted="false">Fechar</string>
+    <string name="pinned_messages" formatted="false">Mensagens fixadas</string>
+    <string name="pins_empty" formatted="false">Ainda não há mensagens fixadas</string>
+    <string name="pin" formatted="false">Fixar</string>
+    <string name="unpin" formatted="false">Desafixar</string>
+    <string name="search" formatted="false">Pesquisa</string>
+    <string name="search_field" formatted="false">Pesquisar…</string>
+    <string name="search_none" formatted="false">Sem resultados</string>
+    <string name="search_short" formatted="false">Pesquise com pelo menos duas letras.</string>
 </resources>

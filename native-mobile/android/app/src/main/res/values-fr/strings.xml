@@ -211,4 +211,13 @@
     <string name="sealed_not_sent" formatted="false">Non envoyé dans la conversation chiffrée, ni envoyé en clair à la place.</string>
     <string name="join_server" formatted="false">Rejoindre un serveur</string>
     <string name="invite_field" formatted="false">Code d\'invitation</string>
+    <string name="close" formatted="false">Fermer</string>
+    <string name="pinned_messages" formatted="false">Messages épinglés</string>
+    <string name="pins_empty" formatted="false">Aucun message épinglé pour le moment</string>
+    <string name="pin" formatted="false">Épingler</string>
+    <string name="unpin" formatted="false">Désépingler</string>
+    <string name="search" formatted="false">Recherche</string>
+    <string name="search_field" formatted="false">Rechercher…</string>
+    <string name="search_none" formatted="false">Aucun résultat</string>
+    <string name="search_short" formatted="false">Cherchez avec au moins deux lettres.</string>
 </resources>

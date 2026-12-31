@@ -154,6 +154,16 @@ final class SessionTests: XCTestCase {
         XCTAssertNil(joined, "signed in nowhere: no server is joined")
     }
 
+    func testPinsAndASearchNeedASignInFirst() async {
+        let session = Session(vault: MemoryVault(), defaults: defaults())
+        let pinned = await session.pinned(serverId: "s", channelId: "c")
+        XCTAssertNil(pinned)
+        let pinning = await session.pin(serverId: "s", channelId: "c", id: "m", pinned: true)
+        XCTAssertFalse(pinning)
+        let found = await session.search(serverId: "s", words: "words")
+        XCTAssertNil(found)
+    }
+
     func testSigningOutEverywhereNeedsASignInFirst() async {
         let session = Session(vault: MemoryVault(), defaults: defaults())
         let ended = await session.signOutEverywhere()

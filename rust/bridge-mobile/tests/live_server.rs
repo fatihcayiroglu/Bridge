@@ -734,6 +734,102 @@ async fn a_phone_signs_out_everywhere() {
     );
 }
 
+/// A phone pins a message of a channel and finds it in the pinned list, finds it again by its words in the
+/// server, and takes the pin away.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phone_pins_and_finds_a_message() {
+    let base = base();
+    let owner = person(&base, "pinning").await;
+    let server = owner
+        .api
+        .create_server(&owner.token, "Bulma")
+        .await
+        .unwrap();
+    let channel = owner
+        .api
+        .create_channel(&owner.token, &server.id, "bulunan")
+        .await
+        .unwrap();
+    let keys = Arc::new(Keys::default());
+    let (bridge, mut told) = phone(&base, &keys);
+    let Entered::In { .. } = bridge
+        .sign_in(owner.name.clone(), owner.password.clone())
+        .await
+        .unwrap()
+    else {
+        panic!("no second step on this account")
+    };
+    until(&mut told, |c| *c == Changed::Link { link: Link::Online }).await;
+    let place = Place::Channel {
+        server_id: server.id.clone(),
+        channel_id: channel.id.clone(),
+    };
+    bridge.open(place.clone()).await.unwrap();
+    let words = format!("pusula{} yolu", owner.id);
+    bridge
+        .send(place.clone(), words.clone(), None)
+        .await
+        .unwrap();
+    eventually(&mut told, || {
+        bridge
+            .talk(place.clone())
+            .messages
+            .iter()
+            .any(|m| m.words == words && m.delivery == Delivery::Sent)
+    })
+    .await;
+    let id = bridge
+        .talk(place.clone())
+        .messages
+        .into_iter()
+        .find(|m| m.words == words)
+        .unwrap()
+        .id;
+
+    assert!(bridge.pinned(channel.id.clone()).await.unwrap().is_empty());
+    bridge
+        .pin(server.id.clone(), channel.id.clone(), id.clone(), true)
+        .await
+        .unwrap();
+    let pinned = bridge.pinned(channel.id.clone()).await.unwrap();
+    assert_eq!(
+        pinned.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(),
+        [id.as_str()]
+    );
+    assert!(pinned[0].mine);
+
+    assert!(
+        bridge
+            .search(server.id.clone(), " p ".into())
+            .await
+            .unwrap()
+            .is_empty(),
+        "one letter finds nothing"
+    );
+    let mut found = vec![];
+    for _ in 0..20 {
+        found = bridge
+            .search(server.id.clone(), format!("pusula{}", owner.id))
+            .await
+            .unwrap();
+        if !found.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    let hit = found
+        .iter()
+        .find(|f| f.row.id == id)
+        .expect("the words are found");
+    assert_eq!(hit.channel_id, channel.id);
+
+    bridge
+        .pin(server.id.clone(), channel.id.clone(), id.clone(), false)
+        .await
+        .unwrap();
+    assert!(bridge.pinned(channel.id.clone()).await.unwrap().is_empty());
+}
+
 /// A phone joins a server by the link of an invite that someone else made, and finds it among its servers;
 /// a code nobody made is no invite.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -764,7 +860,12 @@ async fn a_phone_joins_a_server_by_an_invite() {
         phone_b.join_by_invite("no such code!".into()).await,
         Err(Trouble::Gone)
     );
-    assert!(phone_b.join_by_invite("zz00nobodymadethis".into()).await.is_err());
+    assert!(
+        phone_b
+            .join_by_invite("zz00nobodymadethis".into())
+            .await
+            .is_err()
+    );
     let joined = phone_b
         .join_by_invite(format!(" {base}/invite/{code}?from=chat "))
         .await

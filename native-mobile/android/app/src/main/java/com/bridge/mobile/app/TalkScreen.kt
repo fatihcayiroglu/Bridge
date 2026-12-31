@@ -20,9 +20,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -89,6 +91,7 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
     var editing by remember(place.key) { mutableStateOf<MessageRow?>(null) }
     var chosen by remember(place.key) { mutableStateOf<MessageRow?>(null) }
     var sealedStep by remember(place.key) { mutableStateOf<String?>(null) }
+    var showPinned by remember(place.key) { mutableStateOf(false) }
     val sealedHere = talk.sealed && talk.standing == SealedStanding.ACTIVE
     val list = rememberLazyListState()
     val newestFirst = talk.messages.asReversed()
@@ -122,6 +125,11 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
                         !talk.sealed -> "begin"
                         sealedHere && place is Place.Direct -> "code"
                         else -> null
+                    }
+                    if (place is Place.Channel) {
+                        IconButton(onClick = { showPinned = true }) {
+                            Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.pinned_messages))
+                        }
                     }
                     if (step != null) {
                         IconButton(onClick = { sealedStep = step }) {
@@ -181,6 +189,8 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
         }
     }
 
+    if (showPinned && place is Place.Channel) PinnedDialog(scope, session, place) { showPinned = false }
+
     when (sealedStep) {
         "begin" -> BeginSealedDialog(scope, session, place) { sealedStep = null }
         "code" -> SafetyCodeDialog(scope, session, place, title) { sealedStep = null }
@@ -198,6 +208,9 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
                 }
                 if (!talk.sealed) TextButton(onClick = { answering = m; editing = null; chosen = null }) { Text(stringResource(R.string.reply)) }
                 if (m.line == Line.MESSAGE) TextButton(onClick = { clipboard.setText(AnnotatedString(m.words)); chosen = null }) { Text(stringResource(R.string.copy_text)) }
+                if (place is Place.Channel && m.delivery is Delivery.Sent) {
+                    TextButton(onClick = { chosen = null; scope.launch { session.pin(place, m.id, pinned = true) } }) { Text(stringResource(R.string.pin)) }
+                }
                 if (m.mine && m.delivery is Delivery.Sent && m.line == Line.MESSAGE && (place is Place.Channel || sealedHere)) {
                     TextButton(onClick = { editing = m; answering = null; words = m.words; chosen = null }) { Text(stringResource(R.string.edit)) }
                     TextButton(onClick = { chosen = null; scope.launch { session.delete(place, m.id) } }) {
@@ -207,6 +220,36 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
             }
         }
     }
+}
+
+/** The pinned messages of a channel, newest first; each can be unpinned where the server lets this person. */
+@Composable
+private fun PinnedDialog(scope: CoroutineScope, session: Session, place: Place.Channel, close: () -> Unit) {
+    var rows by remember(place.channelId) { mutableStateOf<List<MessageRow>?>(null) }
+    LaunchedEffect(place.channelId) { rows = session.pinned(place) }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(stringResource(R.string.pinned_messages)) },
+        text = {
+            val shown = rows
+            when {
+                shown == null -> Text(stringResource(R.string.loading))
+                shown.isEmpty() -> Text(stringResource(R.string.pins_empty))
+                else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(shown, key = { it.id }) { m ->
+                        Column {
+                            Text(m.author, style = MaterialTheme.typography.titleSmall)
+                            Text(m.words, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                            TextButton(onClick = {
+                                scope.launch { if (session.pin(place, m.id, pinned = false)) rows = session.pinned(place) }
+                            }) { Text(stringResource(R.string.unpin)) }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.close)) } },
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)

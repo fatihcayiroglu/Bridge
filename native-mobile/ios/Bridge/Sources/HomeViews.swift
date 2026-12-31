@@ -140,9 +140,29 @@ struct HomeView: View {
 struct ServerView: View {
     let server: ServerRow
     @EnvironmentObject private var session: Session
+    @State private var words = ""
+    /// Nil before a search; what the server found after it.
+    @State private var found: [Found]?
+    @State private var short = false
 
     var body: some View {
         List {
+            if short {
+                Text(String(localized: "search_short")).foregroundStyle(.secondary)
+            }
+            if let found {
+                Section(String(localized: "search")) {
+                    if found.isEmpty { Text(String(localized: "search_none")).foregroundStyle(.secondary) }
+                    ForEach(found, id: \.row.id) { hit in
+                        NavigationLink(value: Route.talk(.channel(serverId: server.id, channelId: hit.channelId), "# " + hit.channel)) {
+                            VStack(alignment: .leading) {
+                                Text(hit.row.words).lineLimit(3)
+                                Text("# " + hit.channel + " · " + hit.row.author).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
             ForEach(session.channels[server.id] ?? [], id: \.heading) { section in
                 Section(section.heading) {
                     ForEach(section.channels, id: \.id) { channel in
@@ -167,6 +187,22 @@ struct ServerView: View {
             }
         }
         .navigationTitle(server.name)
+        .searchable(text: $words, prompt: String(localized: "search_field"))
+        .onSubmit(of: .search) {
+            short = words.trimmingCharacters(in: .whitespaces).count < 2
+            if short {
+                found = nil
+            } else {
+                let typed = words
+                Task { found = await session.search(serverId: server.id, words: typed) }
+            }
+        }
+        .onChange(of: words) {
+            if words.isEmpty {
+                found = nil
+                short = false
+            }
+        }
         .task(id: server.id) { await session.loadChannels(server.id) }
     }
 }

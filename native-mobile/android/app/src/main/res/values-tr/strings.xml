@@ -211,4 +211,13 @@
     <string name="sealed_not_sent" formatted="false">Şifreli konuşmada gönderilmedi; okunabilir biçimde de gönderilmedi.</string>
     <string name="join_server" formatted="false">Sunucuya katıl</string>
     <string name="invite_field" formatted="false">Davet Kodu</string>
+    <string name="close" formatted="false">Kapat</string>
+    <string name="pinned_messages" formatted="false">Sabitlenmiş Mesajlar</string>
+    <string name="pins_empty" formatted="false">Henüz sabitlenmiş mesaj yok</string>
+    <string name="pin" formatted="false">Sabitle</string>
+    <string name="unpin" formatted="false">Sabitlemeyi Kaldır</string>
+    <string name="search" formatted="false">Arama</string>
+    <string name="search_field" formatted="false">Ara…</string>
+    <string name="search_none" formatted="false">Eşleşme bulunamadı</string>
+    <string name="search_short" formatted="false">En az iki harfle ara.</string>
 </resources>

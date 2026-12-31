@@ -211,4 +211,13 @@
     <string name="sealed_not_sent" formatted="false">Not sent in the encrypted conversation, and not sent readable instead.</string>
     <string name="join_server" formatted="false">Join a server</string>
     <string name="invite_field" formatted="false">Invite Code</string>
+    <string name="close" formatted="false">Close</string>
+    <string name="pinned_messages" formatted="false">Pinned Messages</string>
+    <string name="pins_empty" formatted="false">No pinned messages yet</string>
+    <string name="pin" formatted="false">Pin</string>
+    <string name="unpin" formatted="false">Unpin</string>
+    <string name="search" formatted="false">Search</string>
+    <string name="search_field" formatted="false">Search…</string>
+    <string name="search_none" formatted="false">No results</string>
+    <string name="search_short" formatted="false">Search for at least two letters.</string>
 </resources>

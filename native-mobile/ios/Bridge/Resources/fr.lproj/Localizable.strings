@@ -209,3 +209,12 @@
 "sealed_not_sent" = "Non envoyé dans la conversation chiffrée, ni envoyé en clair à la place.";
 "join_server" = "Rejoindre un serveur";
 "invite_field" = "Code d'invitation";
+"close" = "Fermer";
+"pinned_messages" = "Messages épinglés";
+"pins_empty" = "Aucun message épinglé pour le moment";
+"pin" = "Épingler";
+"unpin" = "Désépingler";
+"search" = "Recherche";
+"search_field" = "Rechercher…";
+"search_none" = "Aucun résultat";
+"search_short" = "Cherchez avec au moins deux lettres.";

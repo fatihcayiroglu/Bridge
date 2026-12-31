@@ -6,6 +6,8 @@ import com.bridge.core.Cue
 import com.bridge.core.ChannelSection
 import com.bridge.core.DirectRow
 import com.bridge.core.Entered
+import com.bridge.core.Found
+import com.bridge.core.MessageRow
 import com.bridge.core.Frame
 import com.bridge.core.GameInfo
 import com.bridge.core.GamePress
@@ -455,6 +457,28 @@ class Session(
         attempt { id = bridge.joinByInvite(typed) }
         _servers.value = bridge.servers()
         return id?.let { joined -> _servers.value.find { it.id == joined } }
+    }
+
+    /** The pinned messages of a channel, newest first; null where the server did not give them, and says why. */
+    suspend fun pinned(channel: Place.Channel): List<MessageRow>? {
+        val bridge = bridge ?: return null
+        var rows: List<MessageRow>? = null
+        attempt { rows = bridge.pinned(channel.channelId) }
+        return rows
+    }
+
+    /** Pins a message of a channel or takes the pin away; the server decides whether this person may. */
+    suspend fun pin(channel: Place.Channel, id: String, pinned: Boolean): Boolean {
+        val bridge = bridge ?: return false
+        return attempt { bridge.pin(channel.serverId, channel.channelId, id, pinned) }
+    }
+
+    /** Messages of a server with these words, best first; nothing for fewer than two letters. */
+    suspend fun search(serverId: String, words: String): List<Found>? {
+        val bridge = bridge ?: return null
+        var found: List<Found>? = null
+        attempt { found = bridge.search(serverId, words) }
+        return found
     }
 
     suspend fun loadPeople() = peopleAction { it.loadPeople() }

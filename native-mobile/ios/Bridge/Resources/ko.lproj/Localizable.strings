@@ -209,3 +209,12 @@
 "sealed_not_sent" = "암호화된 대화로 보내지 않았으며, 암호화 없이도 보내지 않았습니다.";
 "join_server" = "서버 참여";
 "invite_field" = "초대 코드";
+"close" = "닫기";
+"pinned_messages" = "고정된 메시지";
+"pins_empty" = "아직 고정된 메시지가 없습니다";
+"pin" = "고정";
+"unpin" = "고정 해제";
+"search" = "검색";
+"search_field" = "검색…";
+"search_none" = "결과 없음";
+"search_short" = "두 글자 이상으로 검색하세요.";

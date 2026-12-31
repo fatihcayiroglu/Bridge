@@ -211,4 +211,13 @@
     <string name="sealed_not_sent" formatted="false">暗号化された会話で送信されませんでした。暗号化なしでも送信していません。</string>
     <string name="join_server" formatted="false">サーバーに参加</string>
     <string name="invite_field" formatted="false">招待コード</string>
+    <string name="close" formatted="false">閉じる</string>
+    <string name="pinned_messages" formatted="false">ピン留めされたメッセージ</string>
+    <string name="pins_empty" formatted="false">ピン留めされたメッセージはまだありません</string>
+    <string name="pin" formatted="false">固定</string>
+    <string name="unpin" formatted="false">固定解除</string>
+    <string name="search" formatted="false">検索</string>
+    <string name="search_field" formatted="false">検索…</string>
+    <string name="search_none" formatted="false">結果が見つかりません</string>
+    <string name="search_short" formatted="false">2文字以上で検索してください。</string>
 </resources>

@@ -211,4 +211,13 @@
     <string name="sealed_not_sent" formatted="false">未在加密对话中发送，也没有以未加密方式发送。</string>
     <string name="join_server" formatted="false">加入服务器</string>
     <string name="invite_field" formatted="false">邀请码</string>
+    <string name="close" formatted="false">关闭</string>
+    <string name="pinned_messages" formatted="false">置顶消息</string>
+    <string name="pins_empty" formatted="false">暂无置顶消息</string>
+    <string name="pin" formatted="false">置顶</string>
+    <string name="unpin" formatted="false">取消置顶</string>
+    <string name="search" formatted="false">搜索</string>
+    <string name="search_field" formatted="false">搜索…</string>
+    <string name="search_none" formatted="false">未找到结果</string>
+    <string name="search_short" formatted="false">请至少输入两个字符。</string>
 </resources>

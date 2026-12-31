@@ -211,4 +211,13 @@
     <string name="sealed_not_sent" formatted="false">Nicht in der verschlüsselten Unterhaltung gesendet und auch nicht unverschlüsselt.</string>
     <string name="join_server" formatted="false">Server beitreten</string>
     <string name="invite_field" formatted="false">Einladungscode</string>
+    <string name="close" formatted="false">Schließen</string>
+    <string name="pinned_messages" formatted="false">Angeheftete Nachrichten</string>
+    <string name="pins_empty" formatted="false">Noch keine angehefteten Nachrichten</string>
+    <string name="pin" formatted="false">Anheften</string>
+    <string name="unpin" formatted="false">Loslösen</string>
+    <string name="search" formatted="false">Suche</string>
+    <string name="search_field" formatted="false">Suchen…</string>
+    <string name="search_none" formatted="false">Keine Ergebnisse</string>
+    <string name="search_short" formatted="false">Suche mit mindestens zwei Buchstaben.</string>
 </resources>

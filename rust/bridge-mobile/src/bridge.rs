@@ -189,7 +189,7 @@ impl Inner {
         self.state().session.clone().ok_or(Trouble::SignedOut)
     }
 
-    fn me(&self) -> String {
+    pub(crate) fn me(&self) -> String {
         let state = self.state();
         state
             .me
@@ -1195,7 +1195,9 @@ pub fn invite_code(typed: &str) -> Option<String> {
         None => typed,
     };
     let ok = (1..=32).contains(&code.len())
-        && code.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+        && code
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
     ok.then(|| code.to_owned())
 }
 
@@ -1214,7 +1216,14 @@ mod invite_tests {
         ] {
             assert_eq!(invite_code(typed).as_deref(), Some("a1b2_-"), "{typed}");
         }
-        for typed in ["", "a b", "https://bridge.example/", "/invite/", "ç", &"a".repeat(33)] {
+        for typed in [
+            "",
+            "a b",
+            "https://bridge.example/",
+            "/invite/",
+            "ç",
+            &"a".repeat(33),
+        ] {
             assert_eq!(invite_code(typed), None, "{typed}");
         }
     }

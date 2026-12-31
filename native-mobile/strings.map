@@ -212,3 +212,12 @@ message_deleted FeedMessageGone
 sealed_not_sent PhoneSealedNotSent
 join_server ServerJoin
 invite_field InviteField
+close Close
+pinned_messages PinnedMessages
+pins_empty PinsEmpty
+pin Pin
+unpin Unpin
+search SearchPanel
+search_field SearchPlaceholder
+search_none SearchNoResults
+search_short SearchTooShort

@@ -209,3 +209,12 @@
 "sealed_not_sent" = "暗号化された会話で送信されませんでした。暗号化なしでも送信していません。";
 "join_server" = "サーバーに参加";
 "invite_field" = "招待コード";
+"close" = "閉じる";
+"pinned_messages" = "ピン留めされたメッセージ";
+"pins_empty" = "ピン留めされたメッセージはまだありません";
+"pin" = "固定";
+"unpin" = "固定解除";
+"search" = "検索";
+"search_field" = "検索…";
+"search_none" = "結果が見つかりません";
+"search_short" = "2文字以上で検索してください。";

@@ -209,3 +209,12 @@
 "sealed_not_sent" = "Nicht in der verschlüsselten Unterhaltung gesendet und auch nicht unverschlüsselt.";
 "join_server" = "Server beitreten";
 "invite_field" = "Einladungscode";
+"close" = "Schließen";
+"pinned_messages" = "Angeheftete Nachrichten";
+"pins_empty" = "Noch keine angehefteten Nachrichten";
+"pin" = "Anheften";
+"unpin" = "Loslösen";
+"search" = "Suche";
+"search_field" = "Suchen…";
+"search_none" = "Keine Ergebnisse";
+"search_short" = "Suche mit mindestens zwei Buchstaben.";

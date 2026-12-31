@@ -209,3 +209,12 @@
 "sealed_not_sent" = "No se envió en la conversación cifrada, ni tampoco sin cifrar.";
 "join_server" = "Unirse a un servidor";
 "invite_field" = "Código de invitación";
+"close" = "Cerrar";
+"pinned_messages" = "Mensajes fijados";
+"pins_empty" = "Aún no hay mensajes fijados";
+"pin" = "Fijar";
+"unpin" = "Desfijar";
+"search" = "Búsqueda";
+"search_field" = "Buscar…";
+"search_none" = "Sin resultados";
+"search_short" = "Busca con al menos dos letras.";
