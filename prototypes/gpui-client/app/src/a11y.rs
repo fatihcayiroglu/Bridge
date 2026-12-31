@@ -85,6 +85,8 @@ pub const WATCH_PANEL_STATUS: NodeId = NodeId(20);
 pub const THREAD_LIST: NodeId = NodeId(21);
 pub const SEARCH_PANEL: NodeId = NodeId(22);
 pub const PALETTE: NodeId = NodeId(9_000_292);
+/// The share picker, while it is open.
+pub const SHARE_DIALOG: NodeId = NodeId(9_000_294);
 pub const MODERATION_CANCEL: NodeId = NodeId(23);
 pub const MODERATION_CONFIRM: NodeId = NodeId(24);
 
@@ -175,14 +177,17 @@ pub(crate) fn begin_said() {
     SAID_AT.with_borrow_mut(std::collections::HashMap::clear);
 }
 
+/// Whether `inner` is drawn within `outer`.
+fn inside(inner: &Rect, outer: &Rect) -> bool {
+    inner.x0 >= outer.x0 - 0.5
+        && inner.x1 <= outer.x1 + 0.5
+        && inner.y0 >= outer.y0 - 0.5
+        && inner.y1 <= outer.y1 + 0.5
+}
+
 /// The words drawn in this frame that no button or message already holds, which would say them twice.
 fn said_nodes(held: &[Rect]) -> Vec<(NodeId, Node)> {
-    let within = |inner: &Rect, outer: &Rect| {
-        inner.x0 >= outer.x0 - 0.5
-            && inner.x1 <= outer.x1 + 0.5
-            && inner.y0 >= outer.y0 - 0.5
-            && inner.y1 <= outer.y1 + 0.5
-    };
+    let within = inside;
     let at = SAID_AT.with_borrow(Clone::clone);
     SAID.with_borrow(|all| {
         let mut seen = std::collections::HashSet::new();
@@ -878,13 +883,34 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
         }
         nodes.push((PALETTE, field));
     }
-    let presses = v.press_nodes(None);
-    root_children.extend(presses.iter().map(|(id, _)| *id));
+    let mut presses = v.press_nodes(None);
     // What a panel says besides its buttons: buttons, and the messages, which have nodes of their own, hold theirs.
     let mut held: Vec<Rect> = presses.iter().filter_map(|(_, n)| n.bounds()).collect();
     held.extend(b(MESSAGES.0));
-    let said = said_nodes(&held);
-    root_children.extend(said.iter().map(|(id, _)| *id));
+    let mut said = said_nodes(&held);
+    if let Some(frame) = v.picker_frame() {
+        // The share picker is a modal dialog: what it holds is its own, and what it covers is hidden until it closes.
+        let frame = rect(&frame);
+        let within = |n: &Node| n.bounds().is_some_and(|b| inside(&b, &frame));
+        let mut dialog = Node::new(Role::Dialog);
+        dialog.set_modal();
+        dialog.set_label(tx(Msg::ShareTitle));
+        dialog.set_bounds(frame);
+        let mut held = vec![];
+        for (id, node) in presses.iter_mut().chain(said.iter_mut()) {
+            if within(node) {
+                held.push(*id);
+            } else {
+                node.set_hidden();
+            }
+        }
+        dialog.set_children(held);
+        root_children.push(SHARE_DIALOG);
+        nodes.push((SHARE_DIALOG, dialog));
+    } else {
+        root_children.extend(presses.iter().map(|(id, _)| *id));
+        root_children.extend(said.iter().map(|(id, _)| *id));
+    }
     nodes.extend(presses);
     nodes.extend(said);
     root.set_children(root_children);

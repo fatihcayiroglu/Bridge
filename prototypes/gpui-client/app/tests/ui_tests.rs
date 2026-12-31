@@ -5434,7 +5434,7 @@ mod presses {
 
     /// The share picker with its advanced settings open keeps within the window from a small one to 4K: nothing past
     /// its sides, the start and the way out always in sight, and no two buttons drawn over each other (D18-03-04,
-    /// D19-11-01, D21-01-14).
+    /// D19-11-01, D21-01-14). It is a modal dialog to assistive technology, which is not offered what it covers.
     #[gpui::test]
     fn the_share_picker_keeps_its_place_in_every_window(cx: &mut TestAppContext) {
         use bridge_gpui_client::media::{CaptureChoice, CaptureChoices, CaptureTarget};
@@ -5460,6 +5460,20 @@ mod presses {
             h.button("1080p").is_some(),
             "the advanced settings are open"
         );
+        // A modal dialog: it holds its own buttons, and what it covers is hidden from assistive technology.
+        let (nodes, _) = h.nodes();
+        let (_, dialog) = nodes
+            .iter()
+            .find(|(id, _)| *id == a11y::SHARE_DIALOG)
+            .expect("the picker is a dialog");
+        assert!(dialog.role() == Role::Dialog && dialog.is_modal());
+        let start = h.button("Paylaşmaya başla").unwrap();
+        assert!(dialog.children().contains(&start));
+        let covered = h
+            .button("Bildirimler")
+            .expect("the header is still drawn under it");
+        let (_, covered) = nodes.iter().find(|(id, _)| *id == covered).unwrap();
+        assert!(covered.is_hidden(), "what the picker covers is not offered");
         for (wide, high) in [
             (560., 600.),
             (800., 600.),
