@@ -109,6 +109,8 @@ export async function startReactionEvidence(page: Page) {
       pageErrors, authoritative: { readStatus, persistedReaction: persisted }, unavailable,
       limits: 'Snapshot after the UI assertion; asynchronous settlement may continue. UI click is not proof of callback completion. Dispatch follows the durable sending write. Polling, non-default namespaces and frames over 64 KiB are not decoded. Server receipt/broadcast and the private operation log are not directly observed. Null means unknown.',
     });
+    // The CI job log is readable even where artifacts are not; one bounded line, as the edit and delete evidence.
+    console.log(`REACTION-EVIDENCE ${report}`);
     // CI uses only the list reporter and uploads test-results. Inline attachment
     // bodies live in reporter metadata, so persist a file in the test output too.
     const evidencePath = info.outputPath('reaction-stage-evidence.json');
