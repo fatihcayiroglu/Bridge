@@ -259,4 +259,12 @@
     <string name="world_report_other" formatted="false">報告: その他</string>
     <string name="world_reported" formatted="false">報告をモデレーターに送信しました</string>
     <string name="world_err_report" formatted="false">報告を送信できませんでした</string>
+    <string name="world_look" formatted="false">アバターを変更</string>
+    <string name="world_look_done" formatted="false">アバター完了</string>
+    <string name="world_part_skin">肌: %1$s/%2$s</string>
+    <string name="world_part_hair">髪型: %1$s/%2$s</string>
+    <string name="world_part_hair_color">髪の色: %1$s/%2$s</string>
+    <string name="world_part_top">上着: %1$s/%2$s</string>
+    <string name="world_part_bottom">下: %1$s/%2$s</string>
+    <string name="world_part_hat">帽子: %1$s/%2$s</string>
 </resources>

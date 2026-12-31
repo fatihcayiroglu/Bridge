@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +61,7 @@ import com.bridge.core.GameControl
 import com.bridge.core.GameInfo
 import com.bridge.core.GamePress
 import com.bridge.core.Gesture
+import com.bridge.core.LookPart
 import com.bridge.core.MatchView
 import com.bridge.core.NameTag
 import com.bridge.core.PlayNotice
@@ -133,6 +135,7 @@ fun WorldScreen(scope: CoroutineScope, session: Session, route: Route.World, bac
                     view.heading?.let { Text(stringResource(R.string.world_play, it.title)) }
                     Pad(session)
                     Gestures(session, view)
+                    Look(session, view)
                     Others(session, view)
                     Games(session)
                     OutlinedButton(onClick = { session.leaveWorld(); back() }) { Text(stringResource(R.string.world_leave)) }
@@ -156,6 +159,30 @@ private fun Gestures(session: Session, view: PlayView) {
             OutlinedButton(onClick = { session.gesture(Gesture.NONE) }) { Text(stringResource(R.string.world_stand)) }
         } else {
             OutlinedButton(onClick = { session.gesture(Gesture.SIT) }) { Text(stringResource(R.string.world_sit)) }
+        }
+    }
+}
+
+/** The avatar's look, one part at a time to its next choice, as on the desktop. */
+@Composable
+private fun Look(session: Session, view: PlayView) {
+    var editing by rememberSaveable { mutableStateOf(false) }
+    OutlinedButton(onClick = { editing = !editing }) {
+        Text(stringResource(if (editing) R.string.world_look_done else R.string.world_look))
+    }
+    if (editing) {
+        view.look.forEach { choice ->
+            val words = when (choice.part) {
+                LookPart.SKIN -> R.string.world_part_skin
+                LookPart.HAIR -> R.string.world_part_hair
+                LookPart.HAIR_COLOR -> R.string.world_part_hair_color
+                LookPart.TOP -> R.string.world_part_top
+                LookPart.BOTTOM -> R.string.world_part_bottom
+                LookPart.HAT -> R.string.world_part_hat
+            }
+            TextButton(onClick = { session.changeLook(choice.part) }) {
+                Text(stringResource(words, choice.chosen.toString(), choice.of.toString()))
+            }
         }
     }
 }

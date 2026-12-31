@@ -260,3 +260,11 @@ world_report_disruption WorldReportDisruption
 world_report_other WorldReportOther
 world_reported WorldReported
 world_err_report WorldErrReport
+world_look WorldLook
+world_look_done WorldLookDone
+world_part_skin WorldPartSkin
+world_part_hair WorldPartHair
+world_part_hair_color WorldPartHairColor
+world_part_top WorldPartTop
+world_part_bottom WorldPartBottom
+world_part_hat WorldPartHat

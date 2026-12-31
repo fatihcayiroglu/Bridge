@@ -14,6 +14,7 @@ import com.bridge.core.GamePress
 import com.bridge.core.DmFrom
 import com.bridge.core.Gesture
 import com.bridge.core.Link
+import com.bridge.core.LookPart
 import com.bridge.core.ReportWhy
 import com.bridge.core.Profile
 import com.bridge.core.Notices
@@ -687,6 +688,9 @@ class Session(
     fun gesture(gesture: Gesture) = playAction { it.gesture(gesture) }
 
     fun reportInWorld(userId: String, why: ReportWhy) = playAction { it.reportInWorld(userId, why) }
+
+    /** The next choice of one part of the look; the account keeps it. */
+    fun changeLook(part: LookPart) = playAction { it.changeLook(part) }
 
     /** The server decides whether this person may. */
     fun removeFromWorld(userId: String) = playAction { it.removeFromWorld(userId) }

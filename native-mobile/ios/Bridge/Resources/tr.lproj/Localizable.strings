@@ -257,3 +257,11 @@
 "world_report_other" = "Bildir: diğer";
 "world_reported" = "Bildirim moderatörlere iletildi";
 "world_err_report" = "Bildirim gönderilemedi";
+"world_look" = "Avatarımı değiştir";
+"world_look_done" = "Avatar tamam";
+"world_part_skin" = "Ten: %1$@/%2$@";
+"world_part_hair" = "Saç: %1$@/%2$@";
+"world_part_hair_color" = "Saç rengi: %1$@/%2$@";
+"world_part_top" = "Üst: %1$@/%2$@";
+"world_part_bottom" = "Alt: %1$@/%2$@";
+"world_part_hat" = "Şapka: %1$@/%2$@";

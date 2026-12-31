@@ -257,3 +257,11 @@
 "world_report_other" = "신고: 기타";
 "world_reported" = "신고가 관리자에게 전달되었습니다";
 "world_err_report" = "신고를 보내지 못했습니다";
+"world_look" = "내 아바타 바꾸기";
+"world_look_done" = "아바타 완료";
+"world_part_skin" = "피부: %1$@/%2$@";
+"world_part_hair" = "머리 모양: %1$@/%2$@";
+"world_part_hair_color" = "머리 색: %1$@/%2$@";
+"world_part_top" = "상의: %1$@/%2$@";
+"world_part_bottom" = "하의: %1$@/%2$@";
+"world_part_hat" = "모자: %1$@/%2$@";

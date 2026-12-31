@@ -257,3 +257,11 @@
 "world_report_other" = "Report: other";
 "world_reported" = "The report was sent to the moderators";
 "world_err_report" = "The report could not be sent";
+"world_look" = "Change my avatar";
+"world_look_done" = "Avatar done";
+"world_part_skin" = "Skin: %1$@/%2$@";
+"world_part_hair" = "Hair: %1$@/%2$@";
+"world_part_hair_color" = "Hair colour: %1$@/%2$@";
+"world_part_top" = "Top: %1$@/%2$@";
+"world_part_bottom" = "Bottom: %1$@/%2$@";
+"world_part_hat" = "Hat: %1$@/%2$@";

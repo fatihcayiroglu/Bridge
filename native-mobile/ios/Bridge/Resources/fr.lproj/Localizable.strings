@@ -257,3 +257,11 @@
 "world_report_other" = "Signaler : autre";
 "world_reported" = "Le signalement a été envoyé aux modérateurs";
 "world_err_report" = "Le signalement n'a pas pu être envoyé";
+"world_look" = "Changer mon avatar";
+"world_look_done" = "Avatar terminé";
+"world_part_skin" = "Peau : %1$@/%2$@";
+"world_part_hair" = "Coiffure : %1$@/%2$@";
+"world_part_hair_color" = "Couleur des cheveux : %1$@/%2$@";
+"world_part_top" = "Haut : %1$@/%2$@";
+"world_part_bottom" = "Bas : %1$@/%2$@";
+"world_part_hat" = "Chapeau : %1$@/%2$@";

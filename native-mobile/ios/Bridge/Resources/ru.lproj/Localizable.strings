@@ -257,3 +257,11 @@
 "world_report_other" = "Пожаловаться: другое";
 "world_reported" = "Жалоба отправлена модераторам";
 "world_err_report" = "Не удалось отправить жалобу";
+"world_look" = "Изменить мой аватар";
+"world_look_done" = "Аватар готов";
+"world_part_skin" = "Кожа: %1$@/%2$@";
+"world_part_hair" = "Причёска: %1$@/%2$@";
+"world_part_hair_color" = "Цвет волос: %1$@/%2$@";
+"world_part_top" = "Верх: %1$@/%2$@";
+"world_part_bottom" = "Низ: %1$@/%2$@";
+"world_part_hat" = "Шляпа: %1$@/%2$@";

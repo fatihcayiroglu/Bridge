@@ -100,6 +100,7 @@ struct WorldView: View {
             Pad()
             if let view {
                 Gestures(sitting: view.gesture == .sit)
+                LookEditor(look: view.look)
                 Others(people: view.others, canRemove: view.canRemove)
             }
             GameList()
@@ -134,6 +135,36 @@ private struct Gestures: View {
             }
         }
         .buttonStyle(.bordered)
+    }
+}
+
+/// The avatar's look, one part at a time to its next choice, as on the desktop.
+private struct LookEditor: View {
+    @EnvironmentObject private var session: Session
+    let look: [LookChoice]
+    @State private var editing = false
+
+    var body: some View {
+        Button(String(localized: editing ? "world_look_done" : "world_look")) { editing.toggle() }
+            .buttonStyle(.bordered)
+        if editing {
+            ForEach(look, id: \.part) { choice in
+                Button(String(format: String(localized: key(choice.part)), String(choice.chosen), String(choice.of))) {
+                    session.changeLook(choice.part)
+                }
+            }
+        }
+    }
+
+    private func key(_ part: LookPart) -> String.LocalizationValue {
+        switch part {
+        case .skin: return "world_part_skin"
+        case .hair: return "world_part_hair"
+        case .hairColor: return "world_part_hair_color"
+        case .top: return "world_part_top"
+        case .bottom: return "world_part_bottom"
+        case .hat: return "world_part_hat"
+        }
     }
 }
 

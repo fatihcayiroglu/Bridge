@@ -1393,6 +1393,18 @@ async fn two_phones_walk_into_the_world_and_play_a_round_of_tower_chaos() {
         phone_b.play().notice == Some(PlayNotice::Reported)
     })
     .await;
+    // A part of the look goes to its next choice, and the account keeps it.
+    use bridge_mobile::LookPart;
+    let hat =
+        |p: &bridge_mobile::PlayView| p.look.iter().find(|c| c.part == LookPart::Hat).copied();
+    let before = hat(&phone_b.play()).expect("the look is shown in the world");
+    assert!((1..=before.of).contains(&before.chosen));
+    phone_b.change_look(LookPart::Hat);
+    let next = before.chosen % before.of + 1;
+    eventually(&mut told_b, || {
+        hat(&phone_b.play()).is_some_and(|c| c.chosen == next)
+    })
+    .await;
     phone_b.remove_from_world(ada.id.clone());
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert_eq!(

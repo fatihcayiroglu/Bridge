@@ -259,4 +259,12 @@
     <string name="world_report_other" formatted="false">举报：其他</string>
     <string name="world_reported" formatted="false">举报已发送给管理员</string>
     <string name="world_err_report" formatted="false">无法发送举报</string>
+    <string name="world_look" formatted="false">更换我的形象</string>
+    <string name="world_look_done" formatted="false">形象完成</string>
+    <string name="world_part_skin">肤色：%1$s/%2$s</string>
+    <string name="world_part_hair">发型：%1$s/%2$s</string>
+    <string name="world_part_hair_color">发色：%1$s/%2$s</string>
+    <string name="world_part_top">上衣：%1$s/%2$s</string>
+    <string name="world_part_bottom">下装：%1$s/%2$s</string>
+    <string name="world_part_hat">帽子：%1$s/%2$s</string>
 </resources>

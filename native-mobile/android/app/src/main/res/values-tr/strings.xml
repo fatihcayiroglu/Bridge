@@ -259,4 +259,12 @@
     <string name="world_report_other" formatted="false">Bildir: diğer</string>
     <string name="world_reported" formatted="false">Bildirim moderatörlere iletildi</string>
     <string name="world_err_report" formatted="false">Bildirim gönderilemedi</string>
+    <string name="world_look" formatted="false">Avatarımı değiştir</string>
+    <string name="world_look_done" formatted="false">Avatar tamam</string>
+    <string name="world_part_skin">Ten: %1$s/%2$s</string>
+    <string name="world_part_hair">Saç: %1$s/%2$s</string>
+    <string name="world_part_hair_color">Saç rengi: %1$s/%2$s</string>
+    <string name="world_part_top">Üst: %1$s/%2$s</string>
+    <string name="world_part_bottom">Alt: %1$s/%2$s</string>
+    <string name="world_part_hat">Şapka: %1$s/%2$s</string>
 </resources>

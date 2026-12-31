@@ -259,4 +259,12 @@
     <string name="world_report_other" formatted="false">Signaler : autre</string>
     <string name="world_reported" formatted="false">Le signalement a été envoyé aux modérateurs</string>
     <string name="world_err_report" formatted="false">Le signalement n\'a pas pu être envoyé</string>
+    <string name="world_look" formatted="false">Changer mon avatar</string>
+    <string name="world_look_done" formatted="false">Avatar terminé</string>
+    <string name="world_part_skin">Peau : %1$s/%2$s</string>
+    <string name="world_part_hair">Coiffure : %1$s/%2$s</string>
+    <string name="world_part_hair_color">Couleur des cheveux : %1$s/%2$s</string>
+    <string name="world_part_top">Haut : %1$s/%2$s</string>
+    <string name="world_part_bottom">Bas : %1$s/%2$s</string>
+    <string name="world_part_hat">Chapeau : %1$s/%2$s</string>
 </resources>

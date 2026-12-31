@@ -259,4 +259,12 @@
     <string name="world_report_other" formatted="false">Melden: Sonstiges</string>
     <string name="world_reported" formatted="false">Die Meldung wurde an die Moderatoren gesendet</string>
     <string name="world_err_report" formatted="false">Die Meldung konnte nicht gesendet werden</string>
+    <string name="world_look" formatted="false">Meinen Avatar ändern</string>
+    <string name="world_look_done" formatted="false">Avatar fertig</string>
+    <string name="world_part_skin">Haut: %1$s/%2$s</string>
+    <string name="world_part_hair">Frisur: %1$s/%2$s</string>
+    <string name="world_part_hair_color">Haarfarbe: %1$s/%2$s</string>
+    <string name="world_part_top">Oberteil: %1$s/%2$s</string>
+    <string name="world_part_bottom">Hose: %1$s/%2$s</string>
+    <string name="world_part_hat">Hut: %1$s/%2$s</string>
 </resources>

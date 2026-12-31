@@ -742,6 +742,8 @@ final class Session: ObservableObject {
     /// For the others to see; nobody sees it at a game.
     func gesture(_ gesture: Gesture) { playAction { $0.gesture(gesture: gesture) } }
     func reportInWorld(_ userId: String, _ why: ReportWhy) { playAction { $0.reportInWorld(userId: userId, why: why) } }
+    /// The next choice of one part of the look; the account keeps it.
+    func changeLook(_ part: LookPart) { playAction { $0.changeLook(part: part) } }
     /// The server decides whether this person may.
     func removeFromWorld(_ userId: String) { playAction { $0.removeFromWorld(userId: userId) } }
     func goToGame(_ game: String, watch: Bool) { playAction { $0.goToGame(game: game, watch: watch) } }

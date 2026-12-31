@@ -96,8 +96,8 @@ following players, the keypad of the Escape Room. What a client decides is share
 picture is drawn by the core's CPU rasteriser (`bridge-soft3d`) and the game's own lines come in ten languages. Two phones
 played a round of Tower Chaos against a real server through the core (`live_server.rs`); the screens are compiled and tested
 in CI only. Gestures (wave, cheer, dance, sit and stand), and reporting somebody in the world to the moderators or, for whoever
-may, taking them out for a while (2026-12-31; two phones did both against a real server). Not there: Activities, choosing
-one's look, results and tournaments.
+may, taking them out for a while, and choosing one's look part by part, which the account keeps (2026-12-31; two phones
+did these against a real server). Not there: Activities, results and tournaments.
 ¹¹ Joining a server by an invite (2026-12-31): its code typed, or its link pasted whole, read by the same rule as the
 desktop's (`invite_code` and `Bridge::join_by_invite` in `bridge-mobile/src/bridge.rs`; a phone joined a server by another
 person's invite against a real server in `live_server.rs`). Making an invite and passing its link on through the system's

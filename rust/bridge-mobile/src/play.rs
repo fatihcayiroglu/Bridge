@@ -16,7 +16,7 @@ use std::{
 };
 
 use bridge_game_core::{
-    avatar::{Appearance, Emote},
+    avatar::{Appearance, Emote, Part},
     games::{self, CATALOG, Control, Info},
     world::{PORTALS, portal_near},
 };
@@ -179,6 +179,47 @@ impl From<ReportWhy> for Reason {
     }
 }
 
+/// One thing of the avatar's look that a person chooses, as the desktop offers it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum LookPart {
+    Skin,
+    Hair,
+    HairColor,
+    Top,
+    Bottom,
+    Hat,
+}
+
+impl From<LookPart> for Part {
+    fn from(p: LookPart) -> Self {
+        match p {
+            LookPart::Skin => Part::Skin,
+            LookPart::Hair => Part::Hair,
+            LookPart::HairColor => Part::HairColor,
+            LookPart::Top => Part::Top,
+            LookPart::Bottom => Part::Bottom,
+            LookPart::Hat => Part::Hat,
+        }
+    }
+}
+
+/// A part with the choice made, counted from 1, of so many.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
+pub struct LookChoice {
+    pub part: LookPart,
+    pub chosen: u8,
+    pub of: u8,
+}
+
+const LOOK_PARTS: [LookPart; 6] = [
+    LookPart::Skin,
+    LookPart::Hair,
+    LookPart::HairColor,
+    LookPart::Top,
+    LookPart::Bottom,
+    LookPart::Hat,
+];
+
 /// Somebody else in the world.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct WorldPerson {
@@ -269,6 +310,8 @@ pub struct PlayView {
     pub others: Vec<WorldPerson>,
     /// This person may take somebody out of the world for a while.
     pub can_remove: bool,
+    /// The avatar's look as the world shows it; empty outside the world.
+    pub look: Vec<LookChoice>,
 }
 
 /// A press on a game's buttons.
@@ -388,6 +431,19 @@ impl Play {
                 })
                 .unwrap_or_default(),
             can_remove: world.is_some_and(|w| w.can_remove),
+            look: world
+                .and_then(WorldUi::own)
+                .map(|me| {
+                    LOOK_PARTS
+                        .iter()
+                        .map(|&part| LookChoice {
+                            part,
+                            chosen: me.look.get(part.into()) + 1,
+                            of: Part::from(part).choices(),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
         }
     }
 
@@ -863,6 +919,24 @@ impl Bridge {
         if in_world {
             inner.send_world(WorldCommand::Emote(gesture.into()));
         }
+    }
+
+    /// The next choice of one part of the look; the server keeps it for the account, so every device shows it.
+    pub fn change_look(&self, part: LookPart) {
+        let inner = self.inner_arc();
+        let look = {
+            let state = inner.state();
+            let Some(world) = state.play.world.as_ref().filter(|w| w.game.is_none()) else {
+                return;
+            };
+            let Some(me) = world.own() else {
+                return;
+            };
+            let mut look = me.look;
+            look.cycle(part.into(), true);
+            look
+        };
+        inner.send_world(WorldCommand::Look(look));
     }
 
     /// Tells the moderators about somebody here; the answer comes as a notice.

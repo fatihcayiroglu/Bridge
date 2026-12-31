@@ -259,4 +259,12 @@
     <string name="world_report_other" formatted="false">신고: 기타</string>
     <string name="world_reported" formatted="false">신고가 관리자에게 전달되었습니다</string>
     <string name="world_err_report" formatted="false">신고를 보내지 못했습니다</string>
+    <string name="world_look" formatted="false">내 아바타 바꾸기</string>
+    <string name="world_look_done" formatted="false">아바타 완료</string>
+    <string name="world_part_skin">피부: %1$s/%2$s</string>
+    <string name="world_part_hair">머리 모양: %1$s/%2$s</string>
+    <string name="world_part_hair_color">머리 색: %1$s/%2$s</string>
+    <string name="world_part_top">상의: %1$s/%2$s</string>
+    <string name="world_part_bottom">하의: %1$s/%2$s</string>
+    <string name="world_part_hat">모자: %1$s/%2$s</string>
 </resources>

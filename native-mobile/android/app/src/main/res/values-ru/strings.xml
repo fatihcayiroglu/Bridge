@@ -259,4 +259,12 @@
     <string name="world_report_other" formatted="false">Пожаловаться: другое</string>
     <string name="world_reported" formatted="false">Жалоба отправлена модераторам</string>
     <string name="world_err_report" formatted="false">Не удалось отправить жалобу</string>
+    <string name="world_look" formatted="false">Изменить мой аватар</string>
+    <string name="world_look_done" formatted="false">Аватар готов</string>
+    <string name="world_part_skin">Кожа: %1$s/%2$s</string>
+    <string name="world_part_hair">Причёска: %1$s/%2$s</string>
+    <string name="world_part_hair_color">Цвет волос: %1$s/%2$s</string>
+    <string name="world_part_top">Верх: %1$s/%2$s</string>
+    <string name="world_part_bottom">Низ: %1$s/%2$s</string>
+    <string name="world_part_hat">Шляпа: %1$s/%2$s</string>
 </resources>

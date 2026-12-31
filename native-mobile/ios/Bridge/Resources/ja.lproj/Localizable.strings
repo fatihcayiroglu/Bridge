@@ -257,3 +257,11 @@
 "world_report_other" = "報告: その他";
 "world_reported" = "報告をモデレーターに送信しました";
 "world_err_report" = "報告を送信できませんでした";
+"world_look" = "アバターを変更";
+"world_look_done" = "アバター完了";
+"world_part_skin" = "肌: %1$@/%2$@";
+"world_part_hair" = "髪型: %1$@/%2$@";
+"world_part_hair_color" = "髪の色: %1$@/%2$@";
+"world_part_top" = "上着: %1$@/%2$@";
+"world_part_bottom" = "下: %1$@/%2$@";
+"world_part_hat" = "帽子: %1$@/%2$@";
