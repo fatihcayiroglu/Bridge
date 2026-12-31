@@ -5,8 +5,17 @@ const DIALOG = '[role="dialog"][aria-modal="true"]';
 let messages = 0;
 let held: HTMLElement | null = null;
 
+/** Set by the shell (mobile.ts) while the engine still reports the visible part of a window that has just grown. */
+let caughtUpTo: number | null = null;
+
+/** The whole window is seen until the engine's own viewport catches up; `null` when it has. */
+export function seenWhileBehind(height: number | null): void {
+  caughtUpTo = height;
+}
+
 /** How far one can see down, in the window's own measure. An open keyboard takes the part below. */
 export function seenDownTo(): number {
+  if (caughtUpTo !== null) return Math.min(window.innerHeight, caughtUpTo);
   const view = window.visualViewport;
   return Math.min(window.innerHeight, Math.round(view ? view.offsetTop + view.height : window.innerHeight));
 }
