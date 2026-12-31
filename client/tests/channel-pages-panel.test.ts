@@ -5,8 +5,8 @@ import { tick } from 'svelte';
 import ChannelPagesPanel from '../js/core/ChannelPagesPanel.svelte';
 import { BridgeRegistry } from '../js/core/bridge-registry.ts';
 import { dropPageDraft, readPageDraft } from '../js/core/local-first/page-drafts.ts';
-import { dropChannelPages } from '../js/core/local-first/page-cache.ts';
-import { dropChannelTasks } from '../js/core/local-first/task-wait.ts';
+import { dropChannelPages, readCachedPage } from '../js/core/local-first/page-cache.ts';
+import { dropChannelTasks, readWaitingTasks } from '../js/core/local-first/task-wait.ts';
 import { localeReady, setLocale } from '../js/core/i18n/index.ts';
 import { applyOp, docFromText, encodeDoc, localInsert, textOf, type CrdtOp } from '../js/core/workspace/page-crdt.ts';
 
@@ -69,6 +69,8 @@ describe('ChannelPagesPanel', () => {
     await dropPageDraft('me', 'c/1');
     await dropChannelPages('me', 'c/1');
     await dropChannelTasks('me', 'c/1');
+    await dropChannelPages('you', 'c/1');
+    await dropChannelTasks('you', 'c/1');
     for (const key of ['getMe', 'getCurrentChannel', 'getCurrentServerMembers', 'toast', 'socket', 'apiFetch']) BridgeRegistry.unregister(key);
   });
 
@@ -599,6 +601,55 @@ describe('ChannelPagesPanel', () => {
     await fireEvent.input(await field(), { target: { value: 'half' } });
     await again('you', 'c2');
     expect((await field()).value).toBe('');
+  });
+
+  it('does not show or cache a page from an earlier login on the same channel', async () => {
+    let answer!: (reply: Reply) => void;
+    replies['GET pages/p1'] = () => new Promise<Reply>((resolve) => { answer = resolve; });
+    await open(); await press(/^Rules/);
+    await waitFor(() => expect(answer).toBeDefined());
+    document.dispatchEvent(new Event('bridge:auth-logout'));
+    BridgeRegistry.register('getMe', () => ({ _id: 'you' }));
+    BridgeRegistry.call('openChannelPages');
+    await screen.findByRole('button', { name: /^Rules/ });
+    answer([200, { ...PAGE, body: 'private former session' }]);
+    await tick(); await tick(); await tick();
+    expect(screen.queryByText('private former session')).toBeNull();
+    expect(await readCachedPage('you', 'c/1', 'p1')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Rules/ })).toBeTruthy();
+    await dropChannelPages('you', 'c/1');
+  });
+
+  it('does not enqueue an old login’s failed task in the next login', async () => {
+    let answer!: (reply: Reply) => void;
+    replies['POST tasks'] = () => new Promise<Reply>((resolve) => { answer = resolve; });
+    await open(); await press('Tasks');
+    await fireEvent.input(await screen.findByPlaceholderText('What is to be done?'), { target: { value: 'private old task' } });
+    await press('Add');
+    await waitFor(() => expect(answer).toBeDefined());
+    document.dispatchEvent(new Event('bridge:auth-logout'));
+    BridgeRegistry.register('getMe', () => ({ _id: 'you' }));
+    BridgeRegistry.call('openChannelPages');
+    await screen.findByRole('checkbox', { name: 'sweep' });
+    answer([503, {}]);
+    await tick(); await tick(); await tick();
+    expect(await readWaitingTasks('you', 'c/1')).toEqual([]);
+    expect(screen.queryByText('private old task')).toBeNull();
+    await dropChannelTasks('you', 'c/1');
+  });
+
+  it('does not use a previous login’s delete confirmation in the next login', async () => {
+    let answer!: (yes: boolean) => void;
+    confirm.mockImplementationOnce(() => new Promise<boolean>((resolve) => { answer = resolve; }));
+    await open(); await press(/^Rules/); await press('Delete');
+    await waitFor(() => expect(answer).toBeDefined());
+    document.dispatchEvent(new Event('bridge:auth-logout'));
+    BridgeRegistry.register('getMe', () => ({ _id: 'you' }));
+    BridgeRegistry.call('openChannelPages');
+    await screen.findByRole('button', { name: /^Rules/ });
+    answer(true);
+    await tick(); await tick(); await tick();
+    expect(sent.some((x) => x.what.startsWith('DELETE'))).toBe(false);
   });
 
   it('is gone when the person signs out', async () => {

@@ -51,7 +51,7 @@
   let waitingSteps = $state<WaitingStep[]>([]);
   const shownTasks = $derived(withWaiting(tasks, waitingSteps));
   const waitingAdds = $derived(waitingSteps.filter((s): s is Extract<WaitingStep, { kind: 'add' }> => s.kind === 'add'));
-  let flushing = false;
+  let flushing: object | null = null;
   let people = $state<Person[]>([]);
   let newTask = $state('');
   // D10-11, D10-12: search, tags, backlinks, the link graph, the board and the files of the community.
@@ -75,6 +75,8 @@
   let owner = '';
   let serverId = $state('');
   let loads = 0;
+  let viewEpoch = 0;
+  let sessionEpoch = 0;
   let keepTimer: ReturnType<typeof setTimeout> | undefined;
   let returnFocus: HTMLElement | null = null;
   let socket: SocketLike | null = null;
@@ -92,6 +94,12 @@
     const who = BridgeRegistry.has('getMe') ? BridgeRegistry.call<{ _id?: string; id?: string } | null>('getMe') : null;
     return who?._id ?? who?.id ?? '';
   };
+  // A pending request or confirmation belongs to the view and login that started it, not the next one.
+  const scope = () => ({ owner, serverId, channelId, viewEpoch, sessionEpoch });
+  type Scope = ReturnType<typeof scope>;
+  const sameLogin = (at: Scope): boolean => !!at.owner && at.owner === me() && at.sessionEpoch === sessionEpoch;
+  const current = (at: Scope): boolean => visible && sameLogin(at) && at.viewEpoch === viewEpoch &&
+    at.owner === owner && at.serverId === serverId && at.channelId === channelId;
   /** What is written, tags included (D10-12-06): a change of the tags alone is something to save too. */
   const written = (d: PageDraft): string => `${d.title}\n${d.body}${d.tags ? `\n\u0001${d.tags}` : ''}`;
   const wasOf = (title: string, body: string, tags: string): string => `${title}\n${body}${tags ? `\n\u0001${tags}` : ''}`;
@@ -105,11 +113,11 @@
   const endOf = (day: string): number | null => { const at = day ? new Date(`${day}T23:59:00`).getTime() : NaN; return Number.isFinite(at) ? at : null; };
 
   type Answer = { status: number; body: Record<string, unknown> };
-  async function ask(method: string, path: string, body?: object): Promise<Answer> {
+  async function ask(method: string, path: string, body?: object, at = scope()): Promise<Answer> {
     const fetcher = BridgeRegistry.get<(url: string, init?: RequestInit) => Promise<Response>>('apiFetch');
-    if (!fetcher || me() !== owner) return { status: 0, body: {} };
+    if (!fetcher || !current(at)) return { status: 0, body: {} };
     try {
-      const url = path.startsWith('/') ? `/api${path}` : `/api/channels/${encodeURIComponent(channelId)}/${path}`;
+      const url = path.startsWith('/') ? `/api${path}` : `/api/channels/${encodeURIComponent(at.channelId)}/${path}`;
       const response = await fetcher(url, body
         ? { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { method });
       // Without a connection `apiFetch` answers 503 itself; a proxy says the same of a server that is away.
@@ -133,23 +141,22 @@
   function shut(): void { pages = []; tasks = []; page = null; versions = null; theirs = null; hits = null; graph = null; backlinks = []; files = null; may = { write: false, moderate: false }; }
   /** The list of the open tab. What was asked for another channel meanwhile is not shown in this one. */
   async function load(): Promise<void> {
-    const [asked, what] = [++loads, tab];
+    const [asked, what, at] = [++loads, tab, scope()] as const;
     loading = true;
     if (what === 'forms' || what === 'playlists') { loading = false; return; } // these tabs read their own lists
     if (what === 'files') {
       const f = await ask('GET', `/servers/${encodeURIComponent(serverId)}/workspace/files`);
-      if (asked !== loads || !visible) return;
+      if (asked !== loads || !current(at)) return;
       loading = false;
       if (ok(f)) files = f.body.files as SharedFile[]; else error = why(f, true);
       return;
     }
     // What waits here is read beside the list, so the list comes no later for it.
     if (what === 'tasks') {
-      const channel = channelId;
-      void readWaitingTasks(owner, channel).then((steps) => { if (channel === channelId) waitingSteps = steps; });
+      void readWaitingTasks(at.owner, at.channelId).then((steps) => { if (current(at) && asked === loads) waitingSteps = steps; });
     }
     const a = await ask('GET', what);
-    if (asked !== loads || !visible) return;
+    if (asked !== loads || !current(at)) return;
     loading = false;
     if (!ok(a)) {
       error = why(a, true);
@@ -157,9 +164,8 @@
       if (a.status === 403 || a.status === 404) { shut(); void dropChannelPages(owner, channelId); void dropChannelTasks(owner, channelId); waitingSteps = []; }
       // Without a connection the list is the one read last here, and says so.
       if (a.status === 0 && what === 'pages') {
-        const channel = channelId;
-        const kept = await readPageList(owner, channel);
-        if (kept && asked === loads && visible && channel === channelId) { pages = kept.list as Head[]; keptAt = kept.at; }
+        const kept = await readPageList(at.owner, at.channelId);
+        if (kept && asked === loads && current(at)) { pages = kept.list as Head[]; keptAt = kept.at; }
       }
       return;
     }
@@ -171,27 +177,32 @@
     }
   }
   async function show(id: string, again = false): Promise<void> {
-    if (!await leaveDraft()) return;
+    const at = scope();
+    if (!await leaveDraft() || !current(at)) return;
     if (!again) { error = ''; versions = null; }
     const channel = channelId;
     const a = await ask('GET', `pages/${encodeURIComponent(id)}`);
-    if (channel !== channelId || (again && (draft || page?.id !== id))) return;
+    if (!current(at) || (again && (draft || page?.id !== id))) return;
     if (again && a.status === 0) return;
     if (ok(a)) { page = a.body as unknown as Page; keptAt = null; void keepPage(owner, serverId, channel, page); if (!again) void loadBacklinks(id); return; }
     if (a.status === 0) {
       // Read here before: shown as it was then.
-      const kept = await readCachedPage(owner, channel, id);
-      if (kept && channel === channelId && !draft) { page = kept.page as Page; keptAt = kept.at; error = ''; return; }
+      const kept = await readCachedPage(at.owner, channel, id);
+      if (!current(at)) return;
+      if (kept && !draft) { page = kept.page as Page; keptAt = kept.at; error = ''; return; }
     }
     error = why(a); page = null; void load();
   }
   /** Whether what is written may go: nothing changed, or the person says so. */
   async function leaveDraft(): Promise<boolean> {
+    const at = scope();
+    const leaving = draft;
     // Typed together, what was written is sent already, or now.
-    if (draft && live) { await live.flush(); if (live && !live.pending) draft.was = written(draft); }
+    if (draft && live) { await live.flush(); if (!current(at) || draft !== leaving) return false; if (live && !live.pending) draft.was = written(draft); }
     if (draft && written(draft) !== draft.was && !await confirmProductAction({
       title: t('pg_discard'), message: draft.title || t('pg_new'), confirmLabel: t('pg_discard_yes'), tone: 'danger',
     })) return false;
+    if (!current(at) || draft !== leaving) return false;
     if (draft) endWriting();
     return true;
   }
@@ -230,13 +241,14 @@
   function stopLive(): void { live?.stop(); live = null; liveStatus = null; }
   async function goLive(id: string): Promise<void> {
     stopLive();
+    const at = scope();
     // Until the shared text is there and what was typed meanwhile is on top of it, "saved" says nothing about this draft.
     let begun = false;
     const made = createLivePage({
       pageId: id,
-      ask: (method, path, body) => ask(method, path, body),
+      ask: (method, path, body) => ask(method, path, body, at),
       onStatus: (status) => {
-        if (live !== made) return;
+        if (!current(at) || live !== made) return;
         liveStatus = status;
         // Sent: kept here as a page being written, so that a reload goes on writing it, with nothing of its own left.
         if (status === 'saved' && draft && begun) { draft.was = written(draft); keep(); if (waiting) void done(); }
@@ -247,18 +259,18 @@
         else if (status === 'saved' || status === 'sending') error = '';
       },
       onText: (text, caret) => {
-        if (live !== made || !draft) return;
+        if (!current(at) || live !== made || !draft) return;
         // While the shared text is still on its way, what the person types here is kept: it goes on top of it once it
         // is there (below), and is not put out of the field by it.
         if (liveStatus === 'loading' && written(draft) !== draft.was) return;
         draft.body = text;
         if (caret !== null && bodyArea && document.activeElement === bodyArea) {
-          const at = caret;
-          queueMicrotask(() => { if (bodyArea) { bodyArea.selectionStart = at; bodyArea.selectionEnd = at; } });
+          const position = caret;
+          queueMicrotask(() => { if (current(at) && live === made && bodyArea) { bodyArea.selectionStart = position; bodyArea.selectionEnd = position; } });
         }
       },
       onMeta: (meta) => {
-        if (live !== made || !draft) return;
+        if (!current(at) || live !== made || !draft) return;
         draft.version = meta.version;
         // What the person is changing right now stays theirs.
         if (document.activeElement !== titleField) draft.title = meta.title;
@@ -267,7 +279,7 @@
     });
     live = made;
     const started = await made.start();
-    if (live !== made) return;
+    if (!current(at) || live !== made) return;
     if (!started) { stopLive(); return; }
     // What was typed while it was loading goes on top of the shared text.
     // A draft kept from before a reload has nothing of its own when all of it was sent: it takes the shared text, which
@@ -297,6 +309,7 @@
     if (!draft || !live) return;
     if (!draft.title.trim()) { error = t('pg_needs_title'); return; }
     const id = draft.id;
+    const at = scope(), writing = draft, editing = live;
     // A request that gets no answer at all (a connection that is gone without saying so) does not keep Done waiting.
     let clock: ReturnType<typeof setTimeout> | undefined;
     const answered = await Promise.race([
@@ -304,7 +317,7 @@
       new Promise<boolean>((done) => { clock = setTimeout(() => done(false), DONE_WAIT_MS); }),
     ]);
     clearTimeout(clock);
-    if (!live || !draft) return;
+    if (!current(at) || draft !== writing || live !== editing || !draft || !live) return;
     if (live.pending) {
       // Without a connection the words stay here and go, and the page closes, once there is one again.
       if (liveStatus === 'offline' || !answered) { waiting = true; error = t('ui_offline_waiting'); }
@@ -319,8 +332,10 @@
     if (pageFileInput) pageFileInput.value = '';
     if (!file || !may.write) return;
     error = '';
+    const at = scope();
     let text = '';
-    try { text = await file.text(); } catch { error = t('pgf_unreadable'); return; }
+    try { text = await file.text(); } catch { if (current(at)) error = t('pgf_unreadable'); return; }
+    if (!current(at)) return;
     const made = pageFromFile(file.name, file.size, text);
     if ('refused' in made) {
       error = made.refused === 'not_text' ? t('pgf_not_text') : made.refused === 'too_large' ? t('pgf_too_large') : made.refused === 'too_long' ? t('pgf_too_long') : t('pgf_empty');
@@ -339,12 +354,14 @@
     setTimeout(() => URL.revokeObjectURL(url), 0);
   }
   async function loadBacklinks(id: string): Promise<void> {
+    const at = scope();
     backlinks = [];
     const a = await ask('GET', `pages/${encodeURIComponent(id)}/backlinks`);
-    if (ok(a) && page?.id === id) backlinks = a.body.pages as Head[];
+    if (current(at) && ok(a) && page?.id === id) backlinks = a.body.pages as Head[];
   }
   /** Words or `#tag`, in this channel or in all the channels of the community that may be read. */
   async function search(): Promise<void> {
+    const at = scope();
     const text = query.trim();
     if (!text) { hits = null; return; }
     const tag = text.startsWith('#') ? text.slice(1) : '';
@@ -352,11 +369,14 @@
     const a = everywhere
       ? await ask('GET', `/servers/${encodeURIComponent(serverId)}/workspace/search?${asked}`)
       : await ask('GET', `pages/search?${asked}`);
+    if (!current(at)) return;
     if (ok(a)) { hits = a.body.pages as Hit[]; error = ''; } else error = why(a);
   }
   async function showGraph(): Promise<void> {
+    const at = scope();
     if (graph) { graph = null; return; }
     const a = await ask('GET', 'pages/graph');
+    if (!current(at)) return;
     if (ok(a)) graph = a.body as unknown as Graph; else error = why(a);
   }
   async function moveTask(task: Task, by: -1 | 1): Promise<void> {
@@ -370,6 +390,7 @@
     stopLive();
     if (!draft || busy) return;
     if (!draft.title.trim()) { error = t('pg_needs_title'); return; }
+    const at = scope(), writing = draft;
     busy = true; error = ''; waiting = false;
     keep();
     // Tags are sent only when they were changed; otherwise the page keeps the ones it has.
@@ -379,8 +400,9 @@
     const a = draft.id
       ? await ask('PUT', `pages/${encodeURIComponent(draft.id)}`, { ...words, version: draft.version })
       : await ask('POST', 'pages', words);
+    if (!current(at)) return;
     busy = false;
-    if (!draft) return;
+    if (!draft || draft !== writing) return;
     const now = a.body.code === 'CHANGED' ? a.body.current as Page : null;
     // The answer to an earlier try was lost, not the words.
     const there = !!now && now.title === words.title.trim() && now.body === words.body;
@@ -404,8 +426,10 @@
   const keepMine = (): void => { if (draft && theirs) { draft.version = theirs.version; theirs = null; void save(); } };
 
   async function remove(path: string, name: string): Promise<boolean> {
-    if (!await confirmProductAction({ title: t('pg_delete_ask'), message: name, confirmLabel: t('msg_action_delete'), tone: 'danger' })) return false;
-    const a = await ask('DELETE', path);
+    const at = scope();
+    if (!await confirmProductAction({ title: t('pg_delete_ask'), message: name, confirmLabel: t('msg_action_delete'), tone: 'danger' }) || !current(at)) return false;
+    const a = await ask('DELETE', path, undefined, at);
+    if (!current(at)) return false;
     error = ok(a) ? '' : why(a);
     void load();
     return ok(a);
@@ -413,22 +437,26 @@
   async function showVersions(): Promise<void> {
     if (!page) return;
     if (versions) { versions = null; return; }
+    const at = scope(), id = page.id;
     const a = await ask('GET', `pages/${encodeURIComponent(page.id)}/versions`);
+    if (!current(at) || page?.id !== id) return;
     if (ok(a)) versions = a.body.versions as Version[]; else error = why(a);
   }
   /** An earlier version comes back as something one can still look at and change before it is saved. */
   async function bringBack(version: number): Promise<void> {
     if (!page) return;
-    const from = page;
+    const from = page, at = scope();
     const a = await ask('GET', `pages/${encodeURIComponent(from.id)}/versions/${version}`);
+    if (!current(at) || page !== from) return;
     if (!ok(a)) { error = why(a); return; }
     write(from);
     if (draft) { draft.title = String(a.body.title); draft.body = String(a.body.body); keep(); }
   }
 
   /** A step that could not reach the server waits on this device; false where it cannot be kept here. */
-  async function wait(step: WaitingStep): Promise<boolean> {
-    if (!await keepWaitingTask(owner, serverId, channelId, step)) return false;
+  async function wait(step: WaitingStep, at: Scope): Promise<boolean> {
+    if (!sameLogin(at) || !await keepWaitingTask(at.owner, at.serverId, at.channelId, step)) return false;
+    if (!current(at)) return true;
     waitingSteps = [...waitingSteps, step];
     error = t('ui_offline_waiting');
     return true;
@@ -438,18 +466,23 @@
   async function addTask(): Promise<void> {
     const title = newTask.trim();
     if (!title || busy) return;
+    const at = scope(), seen = sameTitled(tasks, owner, title);
     busy = true;
-    const a = await ask('POST', 'tasks', { title });
+    const a = await ask('POST', 'tasks', { title }, at);
+    const kept = a.status === 0 && await wait({ kind: 'add', key: keyOf(), title, seen }, at);
+    if (!current(at)) return;
     busy = false;
-    if (a.status === 0 && await wait({ kind: 'add', key: keyOf(), title, seen: sameTitled(tasks, me(), title) })) { newTask = ''; return; }
+    if (kept) { newTask = ''; return; }
     error = ok(a) ? '' : why(a);
     if (ok(a)) newTask = '';
     void load();
   }
   async function changeTask(task: Task, change: Partial<Task>, back: () => void): Promise<void> {
-    const a = await ask('PATCH', `tasks/${encodeURIComponent(task.id)}`, { ...change, version: task.version });
+    const at = scope();
+    const a = await ask('PATCH', `tasks/${encodeURIComponent(task.id)}`, { ...change, version: task.version }, at);
     // It is shown as it will be, and goes once there is a connection.
-    if (a.status === 0 && await wait({ kind: 'change', key: keyOf(), id: task.id, version: task.version, change: change as TaskChange })) return;
+    if (a.status === 0 && await wait({ kind: 'change', key: keyOf(), id: task.id, version: task.version, change: change as TaskChange }, at)) return;
+    if (!current(at)) return;
     error = ok(a) ? '' : a.body.code === 'CHANGED' ? t('pg_task_changed') : why(a);
     // A field that shows what was refused goes back to what is true.
     if (ok(a)) tasks = tasks.map((one) => (one.id === task.id ? a.body as unknown as Task : one));
@@ -462,25 +495,27 @@
    * connection it waits on; a task somebody changed meanwhile is not overwritten, and the person is told.
    */
   async function sendWaitingTasks(): Promise<void> {
-    if (flushing || !owner || !channelId) return;
-    flushing = true;
-    const channel = channelId;
+    const at = scope();
+    if (flushing || !current(at) || !at.channelId) return;
+    const token = {}; flushing = token;
+    const channel = at.channelId;
     let sent = false;
     try {
-      const steps = await readWaitingTasks(owner, channel);
-      if (!steps.length) return;
+      const steps = await readWaitingTasks(at.owner, channel);
+      if (!current(at) || !steps.length) return;
       // The tasks as they are now, whichever tab is open: an added task an earlier answer made is not made again.
-      const list = await ask('GET', 'tasks');
-      if (!ok(list) || channel !== channelId) return;
+      const list = await ask('GET', 'tasks', undefined, at);
+      if (!ok(list) || !current(at)) return;
       let there = list.body.tasks as Task[];
       for (const step of steps) {
-        if (channel !== channelId || me() !== owner) return;
-        if (step.kind === 'add' && madeMeanwhile(step, there, me())) { await dropWaitingTask(owner, channel, step.key); continue; }
+        if (!current(at)) return;
+        if (step.kind === 'add' && madeMeanwhile(step, there, at.owner)) { await dropWaitingTask(at.owner, channel, step.key); continue; }
         const a = step.kind === 'add'
-          ? await ask('POST', 'tasks', { title: step.title })
-          : await ask('PATCH', `tasks/${encodeURIComponent(step.id)}`, { ...step.change, version: step.version });
-        if (a.status === 0) return;
-        await dropWaitingTask(owner, channel, step.key);
+          ? await ask('POST', 'tasks', { title: step.title }, at)
+          : await ask('PATCH', `tasks/${encodeURIComponent(step.id)}`, { ...step.change, version: step.version }, at);
+        if (!current(at) || a.status === 0) return;
+        await dropWaitingTask(at.owner, channel, step.key);
+        if (!current(at)) return;
         sent = true;
         if (ok(a)) {
           if (step.kind === 'add') there = [...there, a.body as unknown as Task];
@@ -490,16 +525,19 @@
         if (step.kind === 'change' && now && alreadyChanged(step.change, now)) continue;
         error = a.body.code === 'CHANGED' ? t('pg_task_changed') : why(a);
       }
-      if (channel === channelId && error === t('ui_offline_waiting')) error = '';
+      if (current(at) && error === t('ui_offline_waiting')) error = '';
     } finally {
-      flushing = false;
-      if (channel === channelId) waitingSteps = await readWaitingTasks(owner, channel);
-      if (sent && channel === channelId && tab === 'tasks') void load();
+      if (flushing === token) flushing = null;
+      if (current(at)) {
+        const remaining = await readWaitingTasks(at.owner, channel);
+        if (current(at)) { waitingSteps = remaining; if (sent && tab === 'tasks') void load(); }
+      } else if (visible) void sendWaitingTasks();
     }
   }
 
   async function turn(to: typeof tab): Promise<void> {
-    if (to === tab || !await leaveDraft()) return;
+    const at = scope();
+    if (to === tab || !await leaveDraft() || !current(at)) return;
     tab = to; error = ''; page = null; versions = null; hits = null; graph = null;
     void load();
   }
@@ -534,24 +572,25 @@
     const channel = BridgeRegistry.has('getCurrentChannel') ? BridgeRegistry.call<{ _id?: string; name?: string; serverId?: string } | null>('getCurrentChannel') : null;
     if (!channel?._id) { BridgeRegistry.call('toast', t('pg_channel_first'), 'error'); return; }
     closeExclusivePeers('pages');
+    viewEpoch++; busy = false; stopLive(); clearTimeout(keepTimer);
     returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     // A task that was half typed is still there after a look at the settings.
     if (channel._id !== channelId || me() !== owner) newTask = '';
     channelId = channel._id; channelName = channel.name ?? '';
     pages = []; tasks = []; waitingSteps = []; page = null; draft = null; theirs = null; versions = null; error = ''; waiting = false; loading = false; may = { write: false, moderate: false };
-    hits = null; graph = null; backlinks = []; files = null; query = '';
+    hits = null; graph = null; backlinks = []; files = null; query = ''; keptAt = null;
     if (tab === 'files') tab = 'pages';
     const members = BridgeRegistry.has('getCurrentServerMembers') ? BridgeRegistry.call<Array<Record<string, unknown>>>('getCurrentServerMembers') ?? [] : [];
     people = members.map((m) => ({ id: String(m.userId ?? m._id ?? ''), name: String(m.nickname || m.displayName || m.username || '') })).filter((m) => m.id && m.name);
     visible = true;
     owner = me(); serverId = channel.serverId ?? '';
     void load();
-    void resume(channelId);
+    void resume(scope());
   }
   /** What was being written here when Bridge was closed or the connection was lost. */
-  async function resume(channel: string): Promise<void> {
-    const kept = await readPageDraft(owner, channel);
-    if (!kept || !visible || channel !== channelId || draft) return;
+  async function resume(at: Scope): Promise<void> {
+    const kept = await readPageDraft(at.owner, at.channelId);
+    if (!kept || !current(at) || draft) return;
     tab = 'pages'; draft = kept;
     void load();
     // Typed together: back in the shared text, where what was not sent yet goes on top of it.
@@ -566,11 +605,11 @@
     if (visible && at instanceof HTMLElement && at.matches('.pg-task-title')) at.blur();
     if (visible) void live?.flush();
     stopLive();
-    visible = false; loads++; draft = null; theirs = null;
+    visible = false; loads++; viewEpoch++; busy = false; draft = null; theirs = null;
     if (restore && returnFocus?.isConnected) queueMicrotask(() => returnFocus?.focus());
     returnFocus = null;
   }
-  const leave = async (): Promise<void> => { if (await leaveDraft()) close(); };
+  const leave = async (): Promise<void> => { const at = scope(); if (await leaveDraft() && current(at)) close(); };
   /** Somebody changed something here. What one is writing stays; saving says whether it is still up to date. */
   function onChanged(payload: unknown): void {
     const what = payload as { channelId?: unknown; kind?: unknown; id?: unknown; seq?: unknown } | null;
@@ -591,7 +630,7 @@
     void load();
     if (page && !draft) void show(page.id, true);
   }
-  const onSessionEnded = (): void => { close(false); newTask = ''; };
+  const onSessionEnded = (): void => { sessionEpoch++; close(false); newTask = ''; shut(); waitingSteps = []; owner = ''; };
 
   onMount(() => {
     BridgeRegistry.register('openChannelPages', open); BridgeRegistry.register('closeChannelPages', close);
@@ -602,6 +641,7 @@
     document.addEventListener('bridge:auth-logout', onSessionEnded, { capture: true });
   });
   onDestroy(() => {
+    viewEpoch++; visible = false;
     BridgeRegistry.unregister('openChannelPages'); BridgeRegistry.unregister('closeChannelPages');
     socket?.off?.('channel:pages', onChanged); socket?.off?.('connect', onConnected);
     for (const event of ACCESS) socket?.off?.(event, onAccess);
