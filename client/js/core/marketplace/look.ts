@@ -15,7 +15,7 @@ const TOKENS: Readonly<Record<string, readonly string[]>> = {
 };
 const VARS = new Set([...Object.values(TOKENS).flat(), '--bg-rgb', '--brand-h', '--brand-s']);
 /** The themes of the native client that the browser does not have. */
-const NEAREST: Readonly<Record<string, ThemeId>> = { contrast: 'amoled', minimal: 'dark', glass: 'midnight', classic: 'dark' };
+const NEAREST: Readonly<Record<string, ThemeId>> = { minimal: 'dark', glass: 'midnight', classic: 'dark' };
 const ACCENTS: Readonly<Record<string, string>> = { harbor: '#5aa9f7', teal: '#2fc4b2', violet: '#9b87f5', rose: '#f472a5', amber: '#f5a623' };
 /** What a surface looks like when the theme does not say: like the one it lies on. Never as in the theme below, on which these words were not tried. */
 const LIKE: ReadonlyArray<[string, string]> = [['panel', 'ground'], ['aside', 'panel'], ['raised', 'ground'], ['field', 'aside'], ['here', 'raised'], ['button', 'here']];

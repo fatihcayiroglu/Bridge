@@ -85,9 +85,9 @@ const ALL = svelteFiles(path.join(CLIENT_ROOT, 'js'));
 const LIVE = ALL.filter(f => !(rel(f) in DORMANT_EXCLUSIONS));
 
 describe('tasarım sistemi — token temeli', () => {
-  it('tokens.css beş temayı da tanımlar', () => {
+  it('tokens.css altı temayı da tanımlar', () => {
     const css = fs.readFileSync(path.join(CLIENT_ROOT, 'css/tokens.css'), 'utf8');
-    for (const theme of ['dark', 'light', 'amoled', 'aurora', 'midnight']) {
+    for (const theme of ['dark', 'light', 'amoled', 'aurora', 'midnight', 'contrast']) {
       expect(css).toContain(`[data-theme="${theme}"]`);
     }
   });

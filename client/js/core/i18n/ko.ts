@@ -2638,6 +2638,7 @@ const translations: Record<string, string> = {
   "theme_amoled": "AMOLED",
   "theme_aurora": "오로라",
   "theme_midnight": "미드나이트",
+  "theme_contrast": "고대비",
   "perm_context_invalid": "서버/채널 컨텍스트가 올바르지 않습니다.",
   "perm_explanation_admin_only": "상세 권한 설명은 권한이 있는 관리자만 볼 수 있습니다.",
   "perm_explanation_invalid": "권한 설명 응답을 확인할 수 없습니다. 다시 시도하세요.",

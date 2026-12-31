@@ -2638,6 +2638,7 @@ const translations: Record<string, string> = {
   "theme_amoled": "AMOLED",
   "theme_aurora": "极光",
   "theme_midnight": "午夜",
+  "theme_contrast": "高对比度",
   "perm_context_invalid": "服务器/频道上下文无效。",
   "perm_explanation_admin_only": "详细权限说明仅对获授权的管理员开放。",
   "perm_explanation_invalid": "无法验证权限说明响应。请重试。",

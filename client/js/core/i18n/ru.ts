@@ -2638,6 +2638,7 @@ const translations: Record<string, string> = {
   "theme_amoled": "AMOLED",
   "theme_aurora": "Аврора",
   "theme_midnight": "Полночь",
+  "theme_contrast": "Высокая контрастность",
   "perm_context_invalid": "Недопустимый контекст сервера/канала.",
   "perm_explanation_admin_only": "Подробные объяснения разрешений доступны только уполномоченным администраторам.",
   "perm_explanation_invalid": "Не удалось проверить ответ с объяснением разрешений. Повторите попытку.",

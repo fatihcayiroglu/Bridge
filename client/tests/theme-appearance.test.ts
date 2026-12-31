@@ -55,11 +55,11 @@ afterEach(async () => {
 });
 
 describe('appearance theme contract', () => {
-  it('sistemi ve canonical beş temayı theme-store sırasıyla sunar', () => {
+  it('sistemi ve canonical altı temayı theme-store sırasıyla sunar', () => {
     const labels = [...appearanceHost.querySelectorAll<HTMLButtonElement>('.theme-btn')]
       .map(button => button.textContent?.trim());
 
-    expect(labels).toEqual(['Sistemle aynı', 'Koyu', 'Açık', 'AMOLED', 'Aurora', 'Gece Yarısı']);
+    expect(labels).toEqual(['Sistemle aynı', 'Koyu', 'Açık', 'AMOLED', 'Aurora', 'Gece Yarısı', 'Yüksek karşıtlık']);
   });
 
   it('seçimi setTheme sözleşmesiyle html, body ve bridge:theme:v1 anahtarına uygular', () => {

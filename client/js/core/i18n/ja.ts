@@ -2638,6 +2638,7 @@ const translations: Record<string, string> = {
   "theme_amoled": "AMOLED",
   "theme_aurora": "オーロラ",
   "theme_midnight": "ミッドナイト",
+  "theme_contrast": "ハイコントラスト",
   "perm_context_invalid": "サーバー/チャンネルのコンテキストが無効です。",
   "perm_explanation_admin_only": "詳細な権限説明は権限を持つ管理者のみ利用できます。",
   "perm_explanation_invalid": "権限説明の応答を検証できませんでした。もう一度お試しください。",

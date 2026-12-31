@@ -17,6 +17,7 @@ function themeName(id: (typeof THEMES)[number]): string {
     case 'theme_amoled': return t('theme_amoled');
     case 'theme_aurora': return t('theme_aurora');
     case 'theme_midnight': return t('theme_midnight');
+    case 'theme_contrast': return t('theme_contrast');
     default: return t('theme_dark');
   }
 }

@@ -30,7 +30,7 @@ const log = createLogger('ThemeStore');
  * yüzeylerle (okunamaz metin) kalıyordu. Yeni tema eklenecekse ÖNCE
  * tokens.css'e bloğu yazılmalı, sonra buraya eklenmeli.
  */
-export const THEMES = ['dark', 'light', 'amoled', 'aurora', 'midnight'] as const;
+export const THEMES = ['dark', 'light', 'amoled', 'aurora', 'midnight', 'contrast'] as const;
 
 export type ThemeId = typeof THEMES[number];
 
@@ -43,11 +43,12 @@ export const THEME_ICONS: Record<ThemeId, string> = {
   amoled:   '🌑',
   aurora:   '🌠',
   midnight: '🌌',
+  contrast: '◐',
 };
 
 export const THEME_LABEL_KEYS: Record<ThemeId, string> = {
   dark: 'theme_dark', light: 'theme_light', amoled: 'theme_amoled',
-  aurora: 'theme_aurora', midnight: 'theme_midnight',
+  aurora: 'theme_aurora', midnight: 'theme_midnight', contrast: 'theme_contrast',
 };
 
 /**
@@ -128,6 +129,9 @@ export function writeStoredTheme(theme: ThemeId): void {
  */
 export function systemTheme(): ThemeId {
   try {
+    // A system that asks for more contrast (or forces its own colours) is given the theme made for it; the boot script in
+    // index.html asks the same two questions first.
+    if (globalThis.matchMedia?.('(prefers-contrast: more)')?.matches || globalThis.matchMedia?.('(forced-colors: active)')?.matches) return 'contrast';
     return globalThis.matchMedia?.('(prefers-color-scheme: light)')?.matches ? 'light' : DEFAULT_THEME;
   } catch {
     return DEFAULT_THEME;

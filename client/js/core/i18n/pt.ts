@@ -2638,6 +2638,7 @@ const translations: Record<string, string> = {
   "theme_amoled": "AMOLED",
   "theme_aurora": "Aurora",
   "theme_midnight": "Meia-noite",
+  "theme_contrast": "Alto contraste",
   "perm_context_invalid": "O contexto do servidor/canal é inválido.",
   "perm_explanation_admin_only": "Explicações detalhadas de permissões estão disponíveis apenas para administradores autorizados.",
   "perm_explanation_invalid": "Não foi possível verificar a resposta da explicação de permissões. Tente novamente.",

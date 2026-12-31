@@ -12,7 +12,7 @@ const CLIENT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TOKENS = fs.readFileSync(path.join(CLIENT, 'css/tokens.css'), 'utf8');
 const AUTH = fs.readFileSync(path.join(CLIENT, 'css/modules/auth.css'), 'utf8');
 
-const THEMES = ['dark', 'light', 'amoled', 'aurora', 'midnight'] as const;
+const THEMES = ['dark', 'light', 'amoled', 'aurora', 'midnight', 'contrast'] as const;
 type Rgba = [number, number, number, number];
 
 function blocks(selector: RegExp): string[] {

@@ -2604,6 +2604,7 @@ const translations: Record<string, string> = {
   "theme_amoled": "AMOLED",
   "theme_aurora": "Aurora",
   "theme_midnight": "Midnight",
+  "theme_contrast": "High contrast",
   "perm_context_invalid": "The server/channel context is invalid.",
   "perm_explanation_admin_only": "Detailed permission explanations are available only to authorized administrators.",
   "perm_explanation_invalid": "The permission explanation response could not be verified. Try again.",

@@ -10,7 +10,7 @@
        (koyu) tokenlarıyla çiziliyordu. `index.html` ile birebir aynı blok. ── -->
 <script>
 (function () {
-  var THEMES = ['dark', 'light', 'amoled', 'aurora', 'midnight'];
+  var THEMES = ['dark', 'light', 'amoled', 'aurora', 'midnight', 'contrast'];
   var theme = null;
   try {
     var saved = localStorage.getItem('bridge:theme:v1') || localStorage.getItem('bridge_theme');
@@ -18,7 +18,8 @@
   } catch (e) { /* depolama kapalı — sistem tercihine düşülür */ }
   if (!theme) {
     try {
-      theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      var mq = function (q) { return window.matchMedia && window.matchMedia(q).matches; };
+      theme = mq('(prefers-contrast: more)') || mq('(forced-colors: active)') ? 'contrast' : mq('(prefers-color-scheme: light)') ? 'light' : 'dark';
     } catch (e) { theme = 'dark'; }
   }
   var root = document.documentElement;

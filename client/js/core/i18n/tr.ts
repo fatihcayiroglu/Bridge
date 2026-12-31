@@ -2609,6 +2609,7 @@ const translations: Record<string, string> = {
   "theme_amoled": "AMOLED",
   "theme_aurora": "Aurora",
   "theme_midnight": "Gece Yarısı",
+  "theme_contrast": "Yüksek karşıtlık",
   "perm_context_invalid": "Sunucu/kanal bağlamı geçersiz.",
   "perm_explanation_admin_only": "Ayrıntılı izin açıklaması yalnız yetkili yöneticilere açıktır.",
   "perm_explanation_invalid": "İzin açıklaması yanıtı doğrulanamadı. Tekrar deneyin.",

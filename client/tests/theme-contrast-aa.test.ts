@@ -38,7 +38,7 @@ import { fileURLToPath } from 'url';
 const CLIENT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CSS = fs.readFileSync(path.join(CLIENT, 'css/tokens.css'), 'utf8');
 
-const THEMES = ['dark', 'light', 'amoled', 'aurora', 'midnight'] as const;
+const THEMES = ['dark', 'light', 'amoled', 'aurora', 'midnight', 'contrast'] as const;
 
 /** Bir tema bloğunun gövdesi (son tanım kazanır — CSS semantiği). */
 function themeBlocks(theme: string): string[] {
@@ -155,4 +155,28 @@ describe('TEMA KONTRASTI — beş temanın tamamı AA', () => {
       check('katı üzeri metin / marka', '--text-on-solid', () => brand);
     });
   }
+});
+
+// The theme for weak eyes is held to more than AA: what is read is at 7:1 (WCAG AAA, 1.4.6) on every ground of it, and the
+// lines around things at 3:1 (1.4.11), as in the desktop's Contrast theme (theme.rs, the_theme_for_weak_eyes_has_much_more_contrast).
+describe('HIGH CONTRAST — 7:1 for words, 3:1 for lines', () => {
+  const grounds = ['--bg-0', '--bg-1', '--bg-2', '--bg-3', '--bg-4', '--bg-5'];
+  const rgbOf = (name: string) => toRgb('contrast', readVar('contrast', name));
+  for (const ground of grounds) {
+    for (const word of ['--text-primary', '--text-2', '--text-muted', '--text-link', '--brand', '--brand-ink', '--danger', '--green']) {
+      it(`${word} / ${ground} >= 7:1`, () => {
+        expect(rgbOf(word)).not.toBeNull();
+        expect(ratio(rgbOf(word)!, rgbOf(ground)!)).toBeGreaterThanOrEqual(7);
+      });
+    }
+    for (const line of ['--border', '--border-strong']) {
+      it(`${line} / ${ground} >= 3:1`, () => {
+        expect(ratio(rgbOf(line)!, rgbOf(ground)!)).toBeGreaterThanOrEqual(3);
+      });
+    }
+  }
+  it('words on a filled button are read at 7:1, and the brand is the accent the person chose', () => {
+    expect(ratio(rgbOf('--text-on-solid')!, rgbOf('--brand')!)).toBeGreaterThanOrEqual(7);
+    expect(readVar('contrast', '--brand')).toContain('var(--brand-h)');
+  });
 });

@@ -294,7 +294,7 @@
   .field-hint { margin: -6px 0 14px; color: var(--text-muted); font-size: var(--text-sm); line-height: 1.45; }
   .look-group { min-width: 0; border: none; padding: 0; margin: 0 0 22px; }
   .look-options { display: grid; gap: 12px; }
-  .theme-options { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .theme-options { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .layout-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .density-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .colour-vision-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -332,6 +332,8 @@
   .mini:is([data-theme="dark"], [data-theme="light"], [data-theme="amoled"]) { --brand-h: 210; --brand-s: 88%; }
   .mini[data-theme="light"] { --mini: hsl(var(--brand-h), var(--brand-s), 46%); }
   .mini[data-theme="midnight"] { --mini: hsl(var(--brand-h), var(--brand-s), 65%); }
+  .mini[data-theme="contrast"] { --mini: hsl(var(--brand-h), 100%, 76%); }
+  .mini[data-theme="contrast"] b { opacity: 1; }
   .mini { position: absolute; inset: 0; display: grid; grid-template-columns: 11% 25% minmax(0, 1fr) 19%; background: var(--surface-content); }
   .mini.focus { grid-template-columns: 8% 19% minmax(0, 1fr) 16%; }
   .mini.compact { grid-template-columns: 8% 15% minmax(0, 1fr) 13%; }
@@ -361,8 +363,8 @@
   .look-btn:focus-visible { outline: 3px solid var(--text-primary); outline-offset: 2px; }
   .locale-select:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 
-  /* Six themes are two rows of three or three rows of two: none is left over. */
-  @media (max-width: 1040px) { .theme-options { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  /* Seven choices (the system and six themes): one row, or rows of four, or of two. */
+  @media (max-width: 1040px) { .theme-options { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   @media (max-width: 820px) {
     /* Lying cards, one under the other: the text sizes too, whose words would be cut in a column a quarter wide. */
     .layout-options, .density-options, .colour-vision-options, .text-size-options { grid-template-columns: minmax(0, 1fr); }
