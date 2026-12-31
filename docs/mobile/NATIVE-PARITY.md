@@ -11,7 +11,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 
 | # | Capability today | Where today | Android | iOS |
 |---|---|---|---|---|
-| S1 | Push: register, unregister, clear the number, open the right conversation from a tap | `POST /push/register`, `/unregister`, `/badge/clear`; channel `bridge_default` | none | none |
+| S1 | Push: register, unregister, clear the number, open the right conversation from a tap | `POST /push/register`, `/unregister`, `/badge/clear`; channel `bridge_default` | core²⁰ | built²⁰ |
 | S2 | Local notifications | `@capacitor/local-notifications` | none | none |
 | S3 | Links `com.bridge.app://`, `bridge://` and `https://*.bridge.app` | intent filters, associated domains | built¹⁵ | built¹⁵ |
 | S4 | Back button: closes what is on top, then leaves the app in the background | `mobile/` shell | built | – |
@@ -167,3 +167,13 @@ through (a theme installed and taken off, a game refused where games are off, a 
 phone CI has no staff account, so there it reads the shelves and the refusals only. Not there: wearing a theme and
 playing a game of a package, which happen in Bridge on the web and the computer (the phone says so), and plugins, which
 go into a community from there.
+
+²⁰ Pushed notices (2026-12-31, `bridge-mobile/src/push.rs`): the core gives the server this installation's token with the
+sign-in (the server drops it when that sign-in ends), takes it back, clears the number on the icons, and reads where a
+tapped notice leads from its ids only: a direct message to the conversation with who wrote, a group's to the group, a
+mention to its channel, an event's reminder to its server; it leads only into the person's own places, as a link does.
+Run against a real server (`live_server.rs`). iOS asks once signed in, gives the APNs token, lists a notice that comes
+while the app is in front without a banner (the conversation has its own sound), opens the place of a tapped one and
+clears the number when the app comes to the front (`Notices.swift`). A notice that reaches a phone needs the owner's
+APNs key on the server and a build signed with the push service: not tried on a device. Android has no token yet: that
+needs Firebase Cloud Messaging, a new dependency and a Firebase project of the owner's.

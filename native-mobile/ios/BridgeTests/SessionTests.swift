@@ -230,6 +230,22 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(session.screen, .signIn(address: "http://bridge.example", problem: .addressPlain, busy: false))
     }
 
+    func testATappedNoticeOpensWhereItsIdsLeadAndNowhereElse() {
+        let session = Session(vault: MemoryVault(), defaults: defaults())
+        session.openNotice(["type": "gdm", "groupId": "g1"])
+        XCTAssertEqual(session.opened, .group(groupId: "g1"))
+        session.followed()
+        session.openNotice(["type": "mention", "serverId": "s1", "channelId": "c1"])
+        XCTAssertEqual(session.opened, .channel(serverId: "s1", channelId: "c1"))
+        session.followed()
+        session.openNotice(["type": "saved:reminder", "url": "/app?saved=1"])
+        XCTAssertNil(session.opened, "a reminder of a saved message has no place")
+        session.openNotice(["type": "dm", "fromUserId": "../x"])
+        XCTAssertNil(session.opened, "what is not an id is not followed")
+        let info: [AnyHashable: Any] = ["type": "dm", "fromUserId": "u1", "aps": ["badge": 1], 7: "seven"]
+        XCTAssertEqual(Notices.ids(info), ["type": "dm", "fromUserId": "u1"])
+    }
+
     func testWithoutAKeptServerTheFirstScreenAsksForOne() async {
         let session = Session(vault: MemoryVault(), defaults: defaults())
         await session.start()

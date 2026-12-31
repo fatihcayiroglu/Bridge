@@ -118,7 +118,7 @@ fun BridgeApp(app: BridgeApplication, session: Session) {
                         session.loadHome()
                         session.servers.value.find { it.id == link.serverId }?.let { stack.add(Route.Server(it)) }
                     }
-                    is Opened.Channel, is Opened.Direct -> session.placeOfLink(link)?.let { stack.add(Route.Talk(it.place, it.title)) }
+                    is Opened.Channel, is Opened.Direct, is Opened.Group -> session.placeOfLink(link)?.let { stack.add(Route.Talk(it.place, it.title)) }
                 }
                 session.followed()
             }

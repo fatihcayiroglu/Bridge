@@ -23,6 +23,10 @@ pub enum Opened {
     Direct {
         user_id: String,
     },
+    /// A group conversation of the person's own; only a pushed notice leads there (`push.rs`), no link does.
+    Group {
+        group_id: String,
+    },
 }
 
 /// Where a link leads on this phone, with the name to show above it.
@@ -79,6 +83,16 @@ impl Bridge {
                 self.load_directs().await?;
                 Ok(self.directs().into_iter().find_map(|row| match &row.place {
                     Place::Direct { user_id: who, .. } if *who == user_id => Some(LinkPlace {
+                        place: row.place.clone(),
+                        title: row.name.clone(),
+                    }),
+                    _ => None,
+                }))
+            }
+            Opened::Group { group_id } => {
+                self.load_directs().await?;
+                Ok(self.directs().into_iter().find_map(|row| match &row.place {
+                    Place::Group { group_id: id } if *id == group_id => Some(LinkPlace {
                         place: row.place.clone(),
                         title: row.name.clone(),
                     }),

@@ -146,7 +146,7 @@ struct HomeView: View {
         case .server(let serverId):
             await session.loadHome()
             if let row = session.servers.first(where: { $0.id == serverId }) { path.append(.server(row)) }
-        case .channel, .direct:
+        case .channel, .direct, .group:
             if let led = await session.placeOfLink(link) { path.append(.talk(led.place, led.title)) }
         }
         session.followed()

@@ -258,6 +258,44 @@ impl Api {
             .await
     }
 
+    /// `POST /api/v1/mobile/push/register` (`server/routes/mobilePush.ts`): this installation's push token, kept with
+    /// the sign-in it was sent under, so that signing that one out forgets it there too.
+    pub async fn push_register(
+        &self,
+        token: &str,
+        platform: &str,
+        push_token: &str,
+    ) -> Result<serde_json::Value> {
+        self.mutate(
+            Method::POST,
+            "/mobile/push/register",
+            token,
+            json!({ "token": push_token, "platform": platform }),
+        )
+        .await
+    }
+
+    /// `DELETE /api/v1/mobile/push/unregister` with the token: only this installation's row, and only the caller's.
+    pub async fn push_unregister(
+        &self,
+        token: &str,
+        push_token: &str,
+    ) -> Result<serde_json::Value> {
+        self.mutate(
+            Method::DELETE,
+            "/mobile/push/unregister",
+            token,
+            json!({ "token": push_token }),
+        )
+        .await
+    }
+
+    /// `POST /api/v1/mobile/push/badge/clear`: the number on the icons of the caller's devices goes back to nothing.
+    pub async fn push_badge_clear(&self, token: &str) -> Result<serde_json::Value> {
+        self.mutate(Method::POST, "/mobile/push/badge/clear", token, json!({}))
+            .await
+    }
+
     /// `GET /api/v1/notification-prefs?serverId=` (403 for non-members).
     pub async fn notification_prefs(
         &self,

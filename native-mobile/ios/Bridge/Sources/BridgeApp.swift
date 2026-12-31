@@ -69,6 +69,7 @@ private func sealedFolder() -> String? {
 struct BridgeApp: App {
     @StateObject private var session = Session(vault: KeychainVault(), sealedDir: sealedFolder())
     @StateObject private var lock = AppLock()
+    @UIApplicationDelegateAdaptor(Notices.self) private var notices
     @AppStorage("bridge.look") private var look: Look = .system
     @Environment(\.scenePhase) private var phase
 
@@ -81,12 +82,17 @@ struct BridgeApp: App {
                 .task {
                     let cues = Cues()
                     session.onSound = { cue, from in cues.play(cue, from: from) }
+                    notices.session = session
                     await session.start()
+                }
+                .onChange(of: session.signedIn, initial: true) { _, inside in
+                    if inside { Task { await notices.askOnce(); await notices.seen() } }
                 }
         }
         .onChange(of: phase) { _, now in
             session.awake(now == .active)
             if now == .background { lock.leave() }
+            if now == .active, session.signedIn { Task { await notices.seen() } }
         }
     }
 }

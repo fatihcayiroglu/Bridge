@@ -765,6 +765,29 @@ final class Session: ObservableObject {
         if let link = openedLink(url: url) { opened = link }
     }
 
+    /// A tapped notice: its ids lead where a link would, and nowhere else (rust/bridge-mobile/src/push.rs).
+    func openNotice(_ data: [String: String]) {
+        if let link = openedNotice(data: data) { opened = link }
+    }
+
+    var signedIn: Bool {
+        if case .inside = screen { return true }
+        return false
+    }
+
+    /// The token the system gave this installation goes to the server with this sign-in. Quietly: without it the app
+    /// works as before, only without notices while it is closed.
+    func pushToken(_ token: String) async {
+        guard let bridge, signedIn else { return }
+        try? await bridge.registerPush(service: .ios, token: token)
+    }
+
+    /// Everything is in front of the person: the server clears the number on the icons of their other phones too.
+    func noticesSeen() async {
+        guard let bridge, signedIn else { return }
+        try? await bridge.clearBadge()
+    }
+
     func followed() {
         opened = nil
     }

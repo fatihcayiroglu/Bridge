@@ -13,8 +13,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use bridge_mobile::{
     Answer, Attached, Bridge, Changed, Delivery, Entered, EventRow, GamePress, InboxFilter, Line,
-    Link, PackageWhole, Paired, Picture, Place, PlayNotice, RoundPhase, SealedStanding,
-    SealedTrust, Stage, Trouble, Vault, VaultError, Watcher,
+    Link, PackageWhole, Paired, Picture, Place, PlayNotice, PushService, RoundPhase,
+    SealedStanding, SealedTrust, Stage, Trouble, Vault, VaultError, Watcher, opened_notice,
 };
 use bridge_net::{Api, Proof, Realtime, random_id};
 use tokio::sync::mpsc;
@@ -1437,6 +1437,80 @@ async fn a_phone_reads_its_inbox() {
         after.rows.iter().all(|r| r.id != mention.id),
         "read, it leaves the inbox"
     );
+}
+
+/// A phone gives the server its push token and takes it back, clears the number on the icon, and a tapped notice of a
+/// group conversation leads into that group (S1). Tokens the services would never make are not sent at all.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phone_registers_for_pushed_notices_and_a_tap_leads_to_the_conversation() {
+    let base = base();
+    let me = person(&base, "push").await;
+    let friend = person(&base, "pushfriend").await;
+    let keys = Arc::new(Keys::default());
+    let (bridge, mut told) = phone(&base, &keys);
+    let Entered::In { .. } = bridge
+        .sign_in(me.name.clone(), me.password.clone())
+        .await
+        .unwrap()
+    else {
+        panic!("no second step on this account")
+    };
+    until(&mut told, |c| *c == Changed::Link { link: Link::Online }).await;
+
+    let token = format!("phone-test-{}", &random_id("t")[2..18]);
+    bridge
+        .register_push(PushService::Android, token.clone())
+        .await
+        .expect("the server keeps the token");
+    // Once more is the same row, not a second one.
+    bridge
+        .register_push(PushService::Ios, token.clone())
+        .await
+        .expect("the same token again");
+    assert_eq!(
+        bridge
+            .register_push(PushService::Android, "two words".into())
+            .await,
+        Err(Trouble::Unexpected),
+        "never sent"
+    );
+    bridge.clear_badge().await.expect("the number is cleared");
+    bridge
+        .forget_push(token)
+        .await
+        .expect("the token is taken back");
+
+    // A group of the friend's with this person in it: the notice of it leads there, with its name above.
+    let group = friend
+        .api
+        .gdm_create(&friend.token, "Bildirim grubu", "", &[me.id.clone()])
+        .await
+        .expect("a group");
+    let notice: HashMap<String, String> = [("type", "gdm"), ("groupId", group.id.as_str())]
+        .into_iter()
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .collect();
+    let opened = opened_notice(notice).expect("a group's notice leads somewhere");
+    let led = bridge
+        .place_of_link(opened)
+        .await
+        .unwrap()
+        .expect("into the group");
+    assert_eq!(
+        led.place,
+        Place::Group {
+            group_id: group.id.clone()
+        }
+    );
+    // A group this person is not in leads nowhere.
+    let elsewhere = opened_notice(
+        [("type", "gdm"), ("groupId", "not-a-group-of-mine")]
+            .into_iter()
+            .map(|(k, v)| (k.to_owned(), v.to_owned()))
+            .collect(),
+    )
+    .unwrap();
+    assert_eq!(bridge.place_of_link(elsewhere).await.unwrap(), None);
 }
 
 /// A phone lists a server's events, answers one, changes the answer and takes it back, as the server keeps it.
