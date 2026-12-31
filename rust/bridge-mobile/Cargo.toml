@@ -13,6 +13,11 @@ crate-type = ["lib", "cdylib", "staticlib"]
 bridge-net = { path = "../bridge-net" }
 bridge-game-core = { path = "../bridge-game-core", features = ["wire"] }
 bridge-play = { path = "../bridge-play" }
+# Encrypted conversations (MLS by OpenMLS) and the sealed local key they are kept under.
+bridge-e2ee = { path = "../bridge-e2ee" }
+bridge-core = { path = "../bridge-core" }
+zeroize = "1"
+base64 = "0.22"
 # The CPU rasteriser of the shared scenes, without dependencies of its own; the desktop client draws with it too.
 bridge-soft3d = { path = "../../prototypes/gpui-arcade/soft3d" }
 tokio = { version = "1", features = ["rt", "macros", "time", "sync"] }
@@ -29,6 +34,7 @@ openssl = { version = "0.10", features = ["vendored"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "test-util"] }
 # The live test computes the codes of an authenticator app (HMAC-SHA1); ring is in the graph already.
 ring = "0.17"
+tempfile = "3"
 
 
 [features]

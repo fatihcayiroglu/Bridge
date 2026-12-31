@@ -328,6 +328,8 @@ pub struct TalkView {
     pub loading: bool,
     /// End-to-end encrypted: what is written in it now is not shown here.
     pub sealed: bool,
+    /// End-to-end encrypted, and this phone takes part: what is in it is shown and written here.
+    pub encrypted: bool,
     /// There are older ones on the server.
     pub older: bool,
     /// The last page could not be loaded.

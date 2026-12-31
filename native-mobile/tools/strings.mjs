@@ -119,10 +119,41 @@ export function renderHud(text = readFileSync(CATALOG, 'utf8')) {
   ].join('\n');
 }
 
+/** The words that encrypted conversations on the phones write themselves, from the catalogue (the screens' own words are in strings.map). */
+export const SEALED_WORDS = [
+  'SealedKeysChanged', 'SealedUnreadable', 'SealedDeviceAdded', 'SealedDeviceRemoved', 'SealedNotOpen', 'SealedBlocked',
+  'SealedCodeChanged', 'SealedNobodyReady', 'SealedNoSuchDevice', 'SealedNothingToShare', 'SealedStoreFailed', 'SealedNoKeys',
+  'SealedBroken', 'SealedFileGone', 'SealedFileBad', 'SealedFilesFull', 'ServerUnreachable',
+];
+export function renderSealed(text = readFileSync(CATALOG, 'utf8')) {
+  const catalog = readCatalog(text);
+  const rows = SEALED_WORDS.map((msg) => {
+    const texts = catalog.get(msg);
+    if (!texts) throw new Error(`catalog.rs: ${msg} has no texts`);
+    return `    [${LOCALES.map((l) => rustText(texts[l])).join(', ')}],`;
+  });
+  return [
+    '// Written by native-mobile/tools/strings.mjs from prototypes/gpui-client/app/src/i18n/catalog.rs. Do not edit.',
+    '// The words encrypted conversations write themselves, in the order of the catalogue: tr, en, es, ru, ja, ko, zh, pt, de, fr.',
+    '',
+    '#[derive(Debug, Clone, Copy, PartialEq, Eq)]',
+    'pub enum Word {',
+    ...SEALED_WORDS.map((n) => `    ${n.replace(/^Sealed/, '')},`),
+    '}',
+    '',
+    '#[rustfmt::skip]',
+    `pub(crate) const WORDS: [[&str; 10]; ${rows.length}] = [`,
+    ...rows,
+    '];',
+    '',
+  ].join('\n');
+}
+
 function main() {
   const check = process.argv.includes('--check');
   const files = render(readCatalog(), readMap(readFileSync(join(here, '../strings.map'), 'utf8')));
   files.set('rust/bridge-play/src/hud_texts.rs', renderHud());
+  files.set('rust/bridge-mobile/src/sealed/words.rs', renderSealed());
   const stale = [];
   for (const [rel, text] of files) {
     const path = join(repo, rel);

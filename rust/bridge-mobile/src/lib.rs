@@ -9,9 +9,12 @@
 mod address;
 mod bridge;
 mod cues;
+mod encrypted;
+mod keeper;
 mod pairing;
 mod people;
 mod play;
+mod sealed;
 mod talk;
 mod trouble;
 mod views;
@@ -19,6 +22,7 @@ mod views;
 pub use address::server_address;
 pub use bridge::{Bridge, Entered, Vault, VaultError, Watcher};
 pub use cues::{CUE_RATE, Cue, cue_sound};
+pub use encrypted::{SealedPerson, SealedStanding, SealedStatus, SealedTrust, SealedView};
 pub use pairing::{PairAsk, PairOffer, Paired};
 pub use people::{AskRow, BlockedRow, FriendRow, PeopleView, Presence};
 pub use play::{

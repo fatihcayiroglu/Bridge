@@ -100,6 +100,13 @@ impl Talk {
         timeline::put(&mut self.rows, row);
     }
 
+    /// Where the oldest encrypted line here stands in its conversation, to ask for the ones before.
+    pub fn oldest_sealed(&self) -> Option<i64> {
+        let rows = self.rows.iter().filter(|r| r.sent());
+        rows.filter_map(|r| r.id().strip_prefix("sealed:")?.split(':').next()?.parse().ok())
+            .min()
+    }
+
     pub fn has(&self, id: &str) -> bool {
         self.rows.iter().any(|r| r.shown.id == id)
     }
@@ -281,6 +288,7 @@ impl Talk {
             loaded: self.loaded,
             loading: self.loading,
             sealed: self.sealed,
+            encrypted: false,
             older: self.older,
             trouble: self.trouble.clone(),
         }

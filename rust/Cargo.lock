@@ -617,6 +617,9 @@ dependencies = [
 name = "bridge-mobile"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
+ "bridge-core",
+ "bridge-e2ee",
  "bridge-game-core",
  "bridge-net",
  "bridge-play",
@@ -624,9 +627,11 @@ dependencies = [
  "openssl",
  "ring",
  "serde_json",
+ "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "uniffi",
+ "zeroize",
 ]
 
 [[package]]
