@@ -6293,3 +6293,45 @@ mod presses {
         assert_eq!(h.focused(), "Mesaj", "typing works again");
     }
 }
+
+/// The keys that fold the navigation away and bring it back (D12-04-08): the sidebar with Ctrl+B (Cmd on a Mac), the
+/// rail of servers and modules with Ctrl+Shift+B; each again brings it back.
+#[gpui::test]
+fn the_navigation_folds_away_and_comes_back_by_its_keys(cx: &mut TestAppContext) {
+    let mut h = setup(cx);
+    let folded = |h: &mut Harness| {
+        h.view
+            .read_with(h.cx, |v, _| (v.state.layout.sidebar_hidden, v.state.layout.rail_hidden))
+    };
+    assert_eq!(folded(&mut h), (false, false));
+    h.cx.simulate_keystrokes("secondary-b");
+    assert_eq!(folded(&mut h), (true, false), "the sidebar folds away");
+    h.cx.simulate_keystrokes("secondary-shift-b");
+    assert_eq!(folded(&mut h), (true, true), "the rail too");
+    h.cx.simulate_keystrokes("secondary-b");
+    h.cx.simulate_keystrokes("secondary-shift-b");
+    assert_eq!(folded(&mut h), (false, false), "and both come back");
+}
+
+/// The command key with a number opens the modules from anywhere, in the order of their list (D12-04-07): the
+/// community's, the workspace's, the knowledge's, the media's and the automation's first panel; a module that needs a
+/// voice room says so rather than opening.
+#[gpui::test]
+fn the_number_keys_open_the_modules_from_anywhere(cx: &mut TestAppContext) {
+    let mut h = setup(cx);
+    let panel = |h: &mut Harness| h.view.read_with(h.cx, |v, _| v.state.active_panel);
+    for (key, opened) in [
+        ("secondary-2", Panel::Servers),
+        ("secondary-5", Panel::Events),
+        ("secondary-6", Panel::Pages),
+        ("secondary-7", Panel::Sounds),
+        ("secondary-8", Panel::Bots),
+    ] {
+        h.cx.simulate_keystrokes(key);
+        assert_eq!(panel(&mut h), Some(opened), "{key}");
+    }
+    h.view.update(h.cx, |v, _| v.state.inbox.notice = None);
+    h.cx.simulate_keystrokes("secondary-3");
+    let notice = h.view.read_with(h.cx, |v, _| v.state.inbox.notice.clone());
+    assert!(notice.is_some(), "Play needs a voice room first, and says so");
+}
