@@ -544,6 +544,24 @@ impl ClientView {
 mod tests {
     use super::*;
 
+    /// D12-06-16: a measured value is shown with its unit; what the system does not tell is said to
+    /// be unknown, never shown as nothing or as a zero.
+    #[test]
+    fn what_is_not_told_is_called_unknown() {
+        let gauge = |value: Option<&str>| Gauge {
+            key: "test",
+            name: Msg::VitalCard,
+            value: value.map(str::to_string),
+            more: String::new(),
+            past: vec![],
+            least: 0.,
+        };
+        assert_eq!(gauge(Some("12 %")).words(), "12 %");
+        let unknown = gauge(None).words();
+        assert_eq!(unknown, i18n::t(Msg::VitalUnknown));
+        assert!(!unknown.trim().is_empty() && !unknown.chars().any(|c| c.is_ascii_digit()));
+    }
+
     #[test]
     fn the_oldest_make_room() {
         let mut vitals = Vitals::default();
