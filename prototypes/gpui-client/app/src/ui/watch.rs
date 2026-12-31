@@ -535,7 +535,7 @@ impl ClientView {
         let ring = if self.watching.over.as_ref() == Some(&shown.key) {
             theme::rgb(theme::CHOSEN_EDGE)
         } else if speaks {
-            theme::rgb(theme::LIVE)
+            theme::rgb(speaker_ring(appearance::picked(Pick::RING)))
         } else {
             gpui::transparent_black().into()
         };
@@ -1201,6 +1201,16 @@ impl Render for OnTop {
     }
 }
 
+/// The colour of the frame around who speaks, as the appearance chose it (D13-10-05); never the colour of what is
+/// pointed at, so the two are not mistaken for each other.
+fn speaker_ring(picked: &str) -> theme::Paint {
+    match picked {
+        "amber" => theme::WARN,
+        "bright" => theme::STRONG,
+        _ => theme::LIVE,
+    }
+}
+
 /// The screens and windows this person shows now, and whether each rests; a camera is seen in its own picture.
 fn shared_here(status: &crate::media::CaptureStatus) -> Vec<(VideoKind, String, bool)> {
     let shares = status
@@ -1231,6 +1241,17 @@ mod tests {
             },
             paused,
             real: None,
+        }
+    }
+
+    #[test]
+    fn the_frame_of_who_speaks_is_as_chosen_and_never_that_of_what_is_pointed_at() {
+        assert_eq!(speaker_ring("green"), theme::LIVE);
+        assert_eq!(speaker_ring("amber"), theme::WARN);
+        assert_eq!(speaker_ring("bright"), theme::STRONG);
+        assert_eq!(speaker_ring("anything else"), theme::LIVE);
+        for option in Pick::RING.info().options {
+            assert_ne!(speaker_ring(option.0), theme::CHOSEN_EDGE);
         }
     }
 

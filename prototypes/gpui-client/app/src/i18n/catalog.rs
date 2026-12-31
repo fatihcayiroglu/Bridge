@@ -1692,6 +1692,9 @@ pub enum Msg {
     /// Why what goes out of a share is less than was asked for, where it is known.
     QualityWhyLine,
     QualityWhyRoom,
+    /// The colour of the frame around who speaks in a call, chosen in the appearance.
+    SpeakerRing,
+    RingBright,
     ShareAsk,
     ShareNow,
     ShareInstead,
@@ -2081,7 +2084,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2045] = [
+pub static CATALOG: [Entry; 2047] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -28734,6 +28737,38 @@ pub static CATALOG: [Entry; 2045] = [
             "Mais baixo porque o servidor reserva menos para esta sala",
             "Niedriger, weil der Server diesem Raum weniger zuteilt",
             "Plus bas, car le serveur prévoit moins pour ce salon",
+        ],
+    ),
+    e(
+        Msg::SpeakerRing,
+        None,
+        [
+            "Konuşanın çerçevesi",
+            "Frame of who speaks",
+            "Marco de quien habla",
+            "Рамка говорящего",
+            "話している人の枠",
+            "말하는 사람의 테두리",
+            "发言者的边框",
+            "Moldura de quem fala",
+            "Rahmen der sprechenden Person",
+            "Cadre de la personne qui parle",
+        ],
+    ),
+    e(
+        Msg::RingBright,
+        None,
+        [
+            "Açık",
+            "Bright",
+            "Claro",
+            "Светлый",
+            "明るい色",
+            "밝은 색",
+            "亮色",
+            "Claro",
+            "Hell",
+            "Clair",
         ],
     ),
     e(
