@@ -449,3 +449,5 @@
 "picture_choose" = "Bild wählen";
 "picture_remove" = "Bild entfernen";
 "picture_bad" = "Diese Datei ist kein brauchbares Bild.";
+"notice_no_words" = "Neue Nachricht";
+"notices_messages" = "Nachrichten";

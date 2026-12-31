@@ -449,3 +449,5 @@
 "picture_choose" = "Выбрать картинку";
 "picture_remove" = "Убрать картинку";
 "picture_bad" = "Этот файл не подходит как картинка.";
+"notice_no_words" = "Новое сообщение";
+"notices_messages" = "Сообщения";

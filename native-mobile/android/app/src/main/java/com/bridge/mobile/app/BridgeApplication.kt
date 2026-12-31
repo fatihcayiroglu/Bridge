@@ -46,6 +46,8 @@ class BridgeApplication : Application() {
         // Keystore of this phone, so a copy elsewhere could never be opened.
         lock = AppLock(this)
         session = Session(scope, KeystoreVault(this), PrefsAddress(this), java.io.File(noBackupFilesDir, "sealed").path)
+        val notices = LocalNotices(this)
+        session.onNotice = { from, words, data -> notices.show(from, words, data) }
         scope.launch { session.start() }
         // Behind other apps there is no live connection; pushed notices say what happens meanwhile.
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {

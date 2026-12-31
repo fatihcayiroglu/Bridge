@@ -2754,6 +2754,31 @@ async fn two_phones_talk_in_the_call_of_a_voice_channel() {
         Link::Online,
         "a call keeps the connection behind other apps"
     );
+    // A direct message that comes meanwhile is shown as the system's own notice, and a tap on it leads to who
+    // wrote, as a pushed one's does.
+    let (rt, _events) = Realtime::connect(&base, &ada.token, T).await.unwrap();
+    rt.dm_send(&ben.id, "Kapıdayım", &random_id("n"), T)
+        .await
+        .unwrap();
+    let mut notice = None;
+    tokio::time::timeout(T, async {
+        while notice.is_none() {
+            if let Some(Changed::Notice { from, words, data }) = told_b.recv().await {
+                notice = Some((from, words, data));
+            }
+        }
+    })
+    .await
+    .expect("a notice within the time");
+    let (from, words, data) = notice.unwrap();
+    assert_eq!(words, "Kapıdayım");
+    assert!(!from.is_empty());
+    assert_eq!(
+        opened_notice(data),
+        Some(Opened::Direct {
+            user_id: ada.id.clone()
+        })
+    );
 
     // Muted, nothing more of the voice comes, and the other sees the microphone off.
     phone_a.set_call_quiet(true, false).await.unwrap();

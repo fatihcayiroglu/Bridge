@@ -451,4 +451,6 @@
     <string name="picture_choose" formatted="false">选择图片</string>
     <string name="picture_remove" formatted="false">移除图片</string>
     <string name="picture_bad" formatted="false">此文件不是可用的图片。</string>
+    <string name="notice_no_words" formatted="false">新消息</string>
+    <string name="notices_messages" formatted="false">消息</string>
 </resources>

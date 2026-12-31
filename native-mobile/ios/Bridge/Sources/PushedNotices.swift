@@ -35,6 +35,18 @@ final class PushedNotices: NSObject, UIApplicationDelegate, UNUserNotificationCe
         await session?.noticesSeen()
     }
 
+    /// A message that came while the app is behind others yet connected, shown as the system's own notice (S2), as the
+    /// Capacitor app did with its local notifications; in quiet hours without a sound. A tap leads where its ids do.
+    func show(from: String, words: String, data: [String: String]) {
+        let content = UNMutableNotificationContent()
+        content.title = from
+        content.body = words.isEmpty ? String(localized: "notice_no_words") : words
+        content.userInfo = data
+        content.sound = QuietHours.now() ? nil : .default
+        let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(request) { _ in }
+    }
+
     /// In front, a notice is only listed: the conversation itself shows what came, with its own sound.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         [.list]

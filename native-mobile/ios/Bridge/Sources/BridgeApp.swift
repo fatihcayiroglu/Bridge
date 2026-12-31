@@ -84,6 +84,7 @@ struct BridgeApp: App {
                 .task {
                     let cues = Cues()
                     session.onSound = { cue, from in cues.play(cue, from: from) }
+                    session.onNotice = { [notices] from, words, data in notices.show(from: from, words: words, data: data) }
                     notices.session = session
                     await session.start()
                 }

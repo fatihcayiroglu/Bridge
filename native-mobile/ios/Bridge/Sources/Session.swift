@@ -183,6 +183,9 @@ final class Session: ObservableObject {
     @Published private(set) var opened: Opened?
     /// A sound is due (the core decides when, rust/bridge-mobile/src/cues.rs); `from` names who wrote.
     var onSound: (@MainActor (Cue, String) -> Void)?
+    /// A direct or group message came while the app is behind others yet connected (a call keeps it so): who wrote, its
+    /// words (empty when encrypted or without words) and the ids a tap leads by, as a pushed notice's.
+    var onNotice: (@MainActor (String, String, [String: String]) -> Void)?
 
     private let vault: Vault
     private let defaults: UserDefaults
@@ -223,6 +226,7 @@ final class Session: ObservableObject {
         case .talk(let place): talks[place.key] = bridge.talk(place: place)
         case .signedOut: signedOut(.signedOut)
         case .sound(let cue, let from): onSound?(cue, from)
+        case .notice(let from, let words, let data): onNotice?(from, words, data)
         }
     }
 

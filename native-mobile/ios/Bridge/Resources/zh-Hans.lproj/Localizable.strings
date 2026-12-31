@@ -449,3 +449,5 @@
 "picture_choose" = "选择图片";
 "picture_remove" = "移除图片";
 "picture_bad" = "此文件不是可用的图片。";
+"notice_no_words" = "新消息";
+"notices_messages" = "消息";

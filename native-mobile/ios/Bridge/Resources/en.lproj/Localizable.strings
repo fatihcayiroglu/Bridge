@@ -449,3 +449,5 @@
 "picture_choose" = "Choose a picture";
 "picture_remove" = "Remove the picture";
 "picture_bad" = "This file is not a picture that can be used.";
+"notice_no_words" = "New message";
+"notices_messages" = "Messages";

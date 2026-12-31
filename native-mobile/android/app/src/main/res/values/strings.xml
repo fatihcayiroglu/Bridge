@@ -451,4 +451,6 @@
     <string name="picture_choose" formatted="false">Choose a picture</string>
     <string name="picture_remove" formatted="false">Remove the picture</string>
     <string name="picture_bad" formatted="false">This file is not a picture that can be used.</string>
+    <string name="notice_no_words" formatted="false">New message</string>
+    <string name="notices_messages" formatted="false">Messages</string>
 </resources>

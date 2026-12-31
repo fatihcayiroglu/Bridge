@@ -449,3 +449,5 @@
 "picture_choose" = "Resim seç";
 "picture_remove" = "Resmi kaldır";
 "picture_bad" = "Bu dosya kullanılabilir bir resim değil.";
+"notice_no_words" = "Yeni mesaj";
+"notices_messages" = "Mesajlar";

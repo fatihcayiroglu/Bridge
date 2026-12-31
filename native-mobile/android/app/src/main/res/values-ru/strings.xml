@@ -451,4 +451,6 @@
     <string name="picture_choose" formatted="false">Выбрать картинку</string>
     <string name="picture_remove" formatted="false">Убрать картинку</string>
     <string name="picture_bad" formatted="false">Этот файл не подходит как картинка.</string>
+    <string name="notice_no_words" formatted="false">Новое сообщение</string>
+    <string name="notices_messages" formatted="false">Сообщения</string>
 </resources>

@@ -12,7 +12,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | # | Capability today | Where today | Android | iOS |
 |---|---|---|---|---|
 | S1 | Push: register, unregister, clear the number, open the right conversation from a tap | `POST /push/register`, `/unregister`, `/badge/clear`; channel `bridge_default` | core²⁰ | built²⁰ |
-| S2 | Local notifications | `@capacitor/local-notifications` | none | none |
+| S2 | Local notifications | `@capacitor/local-notifications` | built²³ | built²³ |
 | S3 | Links `com.bridge.app://`, `bridge://` and `https://*.bridge.app` | intent filters, associated domains | built¹⁵ | built¹⁵ |
 | S4 | Back button: closes what is on top, then leaves the app in the background | `mobile/` shell | built | – |
 | S5 | Status bar, safe areas, keyboard: nothing under them | `StatusBar`, `Keyboard` | built | built |
@@ -206,3 +206,12 @@ cores, live against a real server (`live_server.rs`): a declined call, then an a
 into one is heard at 300–360 Hz by the other while its app is behind others, then hung up. No ring reaches a phone whose
 app is closed (that needs pushed calls: Firebase on Android, PushKit and CallKit on iOS), there are no pictures, and no
 call was made on a phone with a microphone.
+
+²³ Notices of the phone's own (2026-12-31, `bridge-mobile/src/bridge.rs` `Changed::Notice`): a direct or group message
+that comes while the app is behind others yet still connected (only a call or a ring keeps it so, S10) is shown as the
+system's notice, with who wrote and the words (none for an encrypted conversation), silent in the quiet hours, and a tap
+opens that conversation as a pushed notice's would. The Capacitor app showed its pushed notices this way; the native
+apps' pushes come from the system itself (S1). The core, live against a real server (`live_server.rs`): a direct message
+to a phone in a call behind other apps is told as a notice that leads to who wrote; the first message of a conversation
+new to the phone is told too, once its list is read. The Android and iOS notices are compiled in CI, not shown on a
+phone.

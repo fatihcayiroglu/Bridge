@@ -2111,6 +2111,7 @@ pub enum Msg {
     PhoneQuietFrom,
     PhoneQuietUntil,
     PhoneQuietAbout,
+    PhoneNoticeNoWords,
 }
 
 pub struct Entry {
@@ -2126,7 +2127,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2087] = [
+pub static CATALOG: [Entry; 2088] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -35372,6 +35373,22 @@ pub static CATALOG: [Entry; 2087] = [
             "Aucun son de message pendant ces heures ; une plage qui passe minuit se poursuit le lendemain. Sur cet appareil uniquement.",
         ],
     ),
+    e(
+        Msg::PhoneNoticeNoWords,
+        None,
+        [
+            "Yeni mesaj",
+            "New message",
+            "Nuevo mensaje",
+            "Новое сообщение",
+            "新しいメッセージ",
+            "새 메시지",
+            "新消息",
+            "Nova mensagem",
+            "Neue Nachricht",
+            "Nouveau message",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -35398,7 +35415,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::PhoneQuietAbout as usize + 1,
+            Msg::PhoneNoticeNoWords as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

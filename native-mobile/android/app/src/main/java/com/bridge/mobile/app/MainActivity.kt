@@ -67,7 +67,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.data?.let { (application as BridgeApplication).session.openLink(it.toString()) }
+        val session = (application as BridgeApplication).session
+        intent.data?.let { session.openLink(it.toString()) }
+        LocalNotices.ids(intent)?.let { session.openNotice(it) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -76,7 +78,10 @@ class MainActivity : ComponentActivity() {
         val app = application as BridgeApplication
         val cues = Cues(this)
         app.session.onSound = { cue, from -> cues.play(cue, from, window?.decorView) }
-        if (savedInstanceState == null) intent?.data?.let { app.session.openLink(it.toString()) }
+        if (savedInstanceState == null) {
+            intent?.data?.let { app.session.openLink(it.toString()) }
+            LocalNotices.ids(intent)?.let { app.session.openNotice(it) }
+        }
         setContent {
             val look by app.look.collectAsStateWithLifecycle()
             BridgeTheme(look) {

@@ -451,4 +451,6 @@
     <string name="picture_choose" formatted="false">Resim seç</string>
     <string name="picture_remove" formatted="false">Resmi kaldır</string>
     <string name="picture_bad" formatted="false">Bu dosya kullanılabilir bir resim değil.</string>
+    <string name="notice_no_words" formatted="false">Yeni mesaj</string>
+    <string name="notices_messages" formatted="false">Mesajlar</string>
 </resources>

@@ -449,3 +449,5 @@
 "picture_choose" = "사진 선택";
 "picture_remove" = "사진 제거";
 "picture_bad" = "사용할 수 있는 그림이 아닙니다.";
+"notice_no_words" = "새 메시지";
+"notices_messages" = "메시지";

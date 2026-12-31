@@ -455,3 +455,5 @@ quiet_about PhoneQuietAbout
 picture_choose PictureChange
 picture_remove PictureRemove
 picture_bad PictureBad
+notice_no_words PhoneNoticeNoWords
+notices_messages MessagesList

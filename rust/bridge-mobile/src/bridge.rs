@@ -154,6 +154,40 @@ impl Inner {
         self.watcher.changed(what);
     }
 
+    /// Longest the words of a notice shown behind other apps are, as a pushed one's.
+    const NOTICE_WORDS: usize = 200;
+
+    /// A message for this person while the app is behind others ([`Changed::Notice`]).
+    fn notice_behind(&self, place: &Place, message: &bridge_net::Message) {
+        let data: std::collections::HashMap<String, String> = match place {
+            Place::Direct { user_id, .. } => [("type", "dm"), ("fromUserId", user_id.as_str())]
+                .into_iter()
+                .map(|(k, v)| (k.to_owned(), v.to_owned()))
+                .collect(),
+            Place::Group { group_id } => [("type", "gdm"), ("groupId", group_id.as_str())]
+                .into_iter()
+                .map(|(k, v)| (k.to_owned(), v.to_owned()))
+                .collect(),
+            Place::Channel { .. } => return,
+        };
+        let sealed = self.state().talks.get(place.id()).is_some_and(|t| t.sealed);
+        let words = if sealed {
+            String::new()
+        } else {
+            message
+                .content
+                .trim()
+                .chars()
+                .take(Self::NOTICE_WORDS)
+                .collect()
+        };
+        self.tell(Changed::Notice {
+            from: message.author_name.clone(),
+            words,
+            data,
+        });
+    }
+
     /// A sound, when the app is in front and the last ones allow it.
     fn cue(&self, cue: crate::Cue, from: String) {
         if !*self.awake.borrow() {
@@ -604,8 +638,17 @@ impl Inner {
                 let id = message.dm_id.as_ref().or(message.group_id.as_ref());
                 let place = id.and_then(|id| self.state().place(id));
                 let Some(place) = place else {
+                    // A conversation new to this phone: the list is read again, and the message is then taken as
+                    // any other (its sound and its notice), once.
                     let this = self.clone();
-                    crate::spawn(async move { this.directs().await });
+                    let id = id.cloned();
+                    crate::spawn(async move {
+                        let _ = this.directs().await;
+                        let known = id.is_some_and(|id| this.state().place(&id).is_some());
+                        if known {
+                            this.message_event(MessagingEvent::Dm(message));
+                        }
+                    });
                     return;
                 };
                 self.arrived(&place, &message);
@@ -617,6 +660,9 @@ impl Inner {
                 if !mine && !looked_at {
                     let from = message.author_name.clone();
                     self.cue(crate::Cue::Message, from);
+                }
+                if !mine && !*self.awake.borrow() {
+                    self.notice_behind(&place, &message);
                 }
                 if looked_at
                     && !mine

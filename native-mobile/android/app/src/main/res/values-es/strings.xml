@@ -451,4 +451,6 @@
     <string name="picture_choose" formatted="false">Elegir una imagen</string>
     <string name="picture_remove" formatted="false">Quitar la imagen</string>
     <string name="picture_bad" formatted="false">Este archivo no es una imagen utilizable.</string>
+    <string name="notice_no_words" formatted="false">Nuevo mensaje</string>
+    <string name="notices_messages" formatted="false">Mensajes</string>
 </resources>

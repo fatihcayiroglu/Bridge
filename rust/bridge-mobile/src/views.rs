@@ -44,6 +44,15 @@ pub enum Changed {
         cue: crate::Cue,
         from: String,
     },
+    /// A direct or group message came while the app is behind others yet still connected (a call keeps it so): the
+    /// app shows it as a notice of the system's own, as the Capacitor app did with its local notifications. `words`
+    /// is empty for an encrypted conversation and for a message without words; `data` is shaped as a pushed
+    /// notice's, so that a tap goes where [`crate::opened_notice`] leads.
+    Notice {
+        from: String,
+        words: String,
+        data: std::collections::HashMap<String, String>,
+    },
 }
 
 /// Where messages are written.

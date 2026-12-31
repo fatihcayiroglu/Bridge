@@ -60,6 +60,7 @@ import com.bridge.core.Watcher
 import com.bridge.core.AccountPage
 import com.bridge.core.accountPage
 import com.bridge.core.openedLink
+import com.bridge.core.openedNotice
 import com.bridge.core.serverAddress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -182,6 +183,10 @@ class Session(
     /** A sound is due (the core decides when, rust/bridge-mobile/src/cues.rs); `from` names who wrote. */
     var onSound: ((Cue, String) -> Unit)? = null
 
+    /** A direct or group message came while the app is behind others yet connected (a call keeps it so): who wrote,
+     *  its words (empty when encrypted or without words) and the ids a tap leads by, as a pushed notice's. */
+    var onNotice: ((String, String, Map<String, String>) -> Unit)? = null
+
     private val watcher = object : Watcher {
         // On a thread of the core: only take note.
         override fun changed(what: Changed) {
@@ -213,6 +218,7 @@ class Session(
             is Changed.Talk -> _talks.update { it + (what.place.key to bridge.talk(what.place)) }
             is Changed.SignedOut -> signedOut(Shown(Problem.SignedOut))
             is Changed.Sound -> onSound?.invoke(what.cue, what.from)
+            is Changed.Notice -> onNotice?.invoke(what.from, what.words, what.data)
         }
     }
 
@@ -732,6 +738,11 @@ class Session(
     }
 
     /** A link the system handed over; what is not a place is dropped. */
+    /** A tapped notice: its ids lead where a link would, and nowhere else (rust/bridge-mobile/src/push.rs). */
+    fun openNotice(data: Map<String, String>) {
+        openedNotice(data)?.let { _opened.value = it }
+    }
+
     fun openLink(url: String) {
         openedLink(url)?.let { _opened.value = it }
     }
