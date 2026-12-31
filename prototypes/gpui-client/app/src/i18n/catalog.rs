@@ -1657,6 +1657,8 @@ pub enum Msg {
     PersonDeaf,
     PersonShows,
     PersonCamera,
+    PersonHeardWeak,
+    PersonHeardPoor,
     PageMedia,
     MediaTitle,
     MediaWay,
@@ -2116,7 +2118,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2079] = [
+pub static CATALOG: [Entry; 2081] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -28266,6 +28268,38 @@ pub static CATALOG: [Entry; 2079] = [
             "câmera ligada",
             "Kamera an",
             "caméra activée",
+        ],
+    ),
+    e(
+        Msg::PersonHeardWeak,
+        None,
+        [
+            "bağlantısı zayıf",
+            "weak connection",
+            "conexión débil",
+            "слабое соединение",
+            "接続が不安定",
+            "연결 약함",
+            "连接较弱",
+            "conexão fraca",
+            "schwache Verbindung",
+            "connexion faible",
+        ],
+    ),
+    e(
+        Msg::PersonHeardPoor,
+        None,
+        [
+            "bağlantısı kötü, sesi kesiliyor",
+            "poor connection, their sound breaks up",
+            "mala conexión, su sonido se corta",
+            "плохое соединение, звук прерывается",
+            "接続が悪く、音声が途切れています",
+            "연결 나쁨, 소리가 끊김",
+            "连接很差，声音断断续续",
+            "conexão ruim, o som está falhando",
+            "schlechte Verbindung, der Ton bricht ab",
+            "mauvaise connexion, le son est haché",
         ],
     ),
     e(

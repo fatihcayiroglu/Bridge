@@ -1014,6 +1014,8 @@ pub enum NetEvent {
     },
     AudioDevices(AudioDevices),
     AudioLevels(AudioLevels),
+    /// Sound packets come and lost, by person in the voice room, since their sound was taken.
+    Hearing(HashMap<String, (u64, u64)>),
     /// Who else is in the voice channel, and who of them speaks.
     VoicePeople {
         attempt: u64,
@@ -1377,6 +1379,8 @@ pub struct AppState {
     /// When the devices were last asked for during a call, so that one plugged in or out is noticed (D15-02-03).
     pub(crate) devices_asked_at: i64,
     pub audio_levels: AudioLevels,
+    /// How well each person in the voice room comes through.
+    pub hearing: crate::hearing::Hearings,
     pub capture_targets: CaptureChoices,
     pub capture_status: CaptureStatus,
     /// Controller Pass in this voice room, as the backend last published it.
@@ -1680,6 +1684,7 @@ impl AppState {
         self.clear_draw_activity_panel();
         self.clear_watch_panel();
         self.control = ControlUi::default();
+        self.hearing.clear();
         self.close_world(None);
     }
 
@@ -4181,6 +4186,12 @@ impl AppState {
                     .is_some_and(|v| v.phase == VoicePhase::Connected)
                 {
                     self.audio_levels = levels;
+                }
+                vec![]
+            }
+            NetEvent::Hearing(counts) => {
+                if self.voice_connected() {
+                    self.hearing.counted(counts);
                 }
                 vec![]
             }

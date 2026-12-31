@@ -737,6 +737,22 @@ fn people_of(stats: &VoiceStats) -> Vec<VoicePerson> {
     people
 }
 
+/// The sound packets come and lost of each person heard, by person: pictures are left out, as they are not what
+/// makes somebody hard to understand.
+fn hearing_counts(stats: &VoiceStats) -> HashMap<String, (u64, u64)> {
+    let mut counts: HashMap<String, (u64, u64)> = HashMap::new();
+    for (producer, user) in &stats.owners {
+        if stats.pictures.contains_key(producer) || *producer == stats.producer_id {
+            continue;
+        }
+        let of = |all: &HashMap<String, u64>| all.get(producer).copied().unwrap_or(0);
+        let count = counts.entry(user.clone()).or_default();
+        count.0 += of(&stats.received_rtp);
+        count.1 += of(&stats.lost_rtp);
+    }
+    counts
+}
+
 fn publish(
     ui: &mpsc::UnboundedSender<NetEvent>,
     request: &JoinVoice,
@@ -1018,6 +1034,9 @@ async fn poll_session<D: VoiceDriver>(
                         };
                     }
                 }
+                if looks % 2 == 0 {
+                    let _ = ui.send(NetEvent::Hearing(hearing_counts(&stats)));
+                }
                 let room = room_of(request, generation, &stats);
                 publish_connected(ui, control, request, generation, stats, || {});
                 driver.set_room(Some(room));
@@ -1047,6 +1066,42 @@ async fn poll_session<D: VoiceDriver>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_person_is_counted_by_their_sound_and_not_by_their_pictures_or_this_client() {
+        let mut stats = VoiceStats {
+            producer_id: "own".into(),
+            ..VoiceStats::default()
+        };
+        for (producer, user) in [
+            ("a1", "ada"),
+            ("a2", "ada"),
+            ("b1", "bob"),
+            ("bs", "bob"),
+            ("own", "ben"),
+        ] {
+            stats.owners.insert(producer.into(), user.into());
+        }
+        stats.pictures.insert("bs".into(), VideoKind::Screen);
+        for (producer, came, lost) in [
+            ("a1", 100, 1),
+            ("a2", 50, 2),
+            ("b1", 80, 0),
+            ("bs", 900, 90),
+            ("own", 5, 5),
+        ] {
+            stats.received_rtp.insert(producer.into(), came);
+            stats.lost_rtp.insert(producer.into(), lost);
+        }
+        let counts = hearing_counts(&stats);
+        assert_eq!(counts.get("ada"), Some(&(150, 3)), "both of her sounds");
+        assert_eq!(counts.get("bob"), Some(&(80, 0)), "his screen left out");
+        assert_eq!(
+            counts.get("ben"),
+            None,
+            "what this client sends is not heard here"
+        );
+    }
     use tokio::sync::oneshot;
 
     #[test]
