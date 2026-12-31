@@ -7,6 +7,31 @@ use super::*;
 /// Of the way to the server and back: up to here it is not noticed, up to there it is.
 const TRIPS: (Duration, Duration) = (Duration::from_millis(120), Duration::from_millis(300));
 
+/// Why fewer pictures or fewer lines go out than were asked for, where it is known: a slow way to the server, or the
+/// server planning less for the room than was asked. Anything else is not guessed: a still screen sends fewer
+/// pictures by itself, and a small window has fewer lines.
+fn lower_because(r: &crate::media::Running) -> Option<Msg> {
+    let real = r.real?;
+    let how = &r.share.how;
+    let asked = match r.share.target.kind() {
+        VideoKind::Camera => how.camera,
+        VideoKind::Screen => how.mine.unwrap_or(how.screen),
+    };
+    let fewer = real.fps.saturating_add(2) < asked.fps
+        || u64::from(real.size.1) * 10 < u64::from(asked.high) * 9;
+    if !fewer || r.paused {
+        return None;
+    }
+    if real.round_trip.is_some_and(|trip| trip > TRIPS.1) {
+        return Some(Msg::QualityWhyLine);
+    }
+    // Sent at what the server plans, which is less than was asked.
+    let planned = r.share.most_kbps?;
+    let wanted = asked.kbps.unwrap_or(u32::MAX);
+    (planned < wanted && u64::from(real.kbps) * 10 >= u64::from(planned) * 9)
+        .then_some(Msg::QualityWhyRoom)
+}
+
 fn line(round_trip: Option<Duration>) -> Msg {
     match round_trip {
         Some(trip) if trip > TRIPS.1 => Msg::LinePoor,
@@ -38,6 +63,10 @@ impl ClientView {
                     }
                 }
                 _ => String::new(),
+            };
+            let below = match lower_because(r) {
+                Some(why) if !below.is_empty() => format!("{below} · {}", i18n::t(why)),
+                _ => below,
             };
             let change = Press::new(key("change"), i18n::t(Msg::ShareChange));
             let change = self.icon_button(change, Icon::Settings, false, cx, |v, w, cx| {
@@ -128,6 +157,68 @@ impl ClientView {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn sending(
+        fps: u32,
+        high: u32,
+        kbps: u32,
+        trip_ms: u64,
+        most: Option<u32>,
+    ) -> crate::media::Running {
+        let how = crate::media::How {
+            camera: crate::media::size::Size {
+                kbps: None,
+                ..crate::media::size::Size::new(720, 30)
+            },
+            ..Default::default()
+        };
+        crate::media::Running {
+            share: crate::media::Share {
+                target: crate::media::CaptureTarget::AnyCamera,
+                name: "Camera".into(),
+                how,
+                part: None,
+                most_kbps: most,
+            },
+            paused: false,
+            real: Some(crate::media::Real {
+                size: (high * 16 / 9, high),
+                fps,
+                kbps,
+                codec: Default::default(),
+                round_trip: Some(Duration::from_millis(trip_ms)),
+            }),
+        }
+    }
+
+    #[test]
+    fn what_goes_out_lower_says_why_only_where_it_is_known() {
+        assert_eq!(
+            lower_because(&sending(30, 720, 2500, 40, None)),
+            None,
+            "as asked"
+        );
+        assert_eq!(
+            lower_because(&sending(15, 720, 2500, 900, None)),
+            Some(Msg::QualityWhyLine)
+        );
+        assert_eq!(
+            lower_because(&sending(15, 360, 600, 40, Some(600))),
+            Some(Msg::QualityWhyRoom)
+        );
+        assert_eq!(
+            lower_because(&sending(15, 720, 2500, 40, None)),
+            None,
+            "not guessed"
+        );
+        let mut resting = sending(1, 720, 0, 900, None);
+        resting.paused = true;
+        assert_eq!(
+            lower_because(&resting),
+            None,
+            "a share that rests sends nothing by choice"
+        );
+    }
 
     #[test]
     fn a_long_way_is_called_a_poor_one() {

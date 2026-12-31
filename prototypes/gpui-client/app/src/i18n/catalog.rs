@@ -1689,6 +1689,9 @@ pub enum Msg {
     AppLockSetting,
     AppLocked,
     AppUnlock,
+    /// Why what goes out of a share is less than was asked for, where it is known.
+    QualityWhyLine,
+    QualityWhyRoom,
     ShareAsk,
     ShareNow,
     ShareInstead,
@@ -2078,7 +2081,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2043] = [
+pub static CATALOG: [Entry; 2045] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -28699,6 +28702,38 @@ pub static CATALOG: [Entry; 2043] = [
             "Desbloquear",
             "Entsperren",
             "Déverrouiller",
+        ],
+    ),
+    e(
+        Msg::QualityWhyLine,
+        None,
+        [
+            "Bağlantı yavaş olduğu için daha düşük",
+            "Lower because the connection is slow",
+            "Más bajo porque la conexión es lenta",
+            "Ниже, потому что соединение медленное",
+            "接続が遅いため低くなっています",
+            "연결이 느려서 낮아졌습니다",
+            "因连接较慢而降低",
+            "Mais baixo porque a conexão está lenta",
+            "Niedriger, weil die Verbindung langsam ist",
+            "Plus bas, car la connexion est lente",
+        ],
+    ),
+    e(
+        Msg::QualityWhyRoom,
+        None,
+        [
+            "Sunucu bu oda için daha azını ayırdığı için daha düşük",
+            "Lower because the server plans less for this room",
+            "Más bajo porque el servidor reserva menos para esta sala",
+            "Ниже, потому что сервер выделяет этой комнате меньше",
+            "サーバーがこのルームに割り当てる量が少ないため低くなっています",
+            "서버가 이 방에 더 적게 배정해서 낮아졌습니다",
+            "因服务器为此房间分配较少而降低",
+            "Mais baixo porque o servidor reserva menos para esta sala",
+            "Niedriger, weil der Server diesem Raum weniger zuteilt",
+            "Plus bas, car le serveur prévoit moins pour ce salon",
         ],
     ),
     e(
