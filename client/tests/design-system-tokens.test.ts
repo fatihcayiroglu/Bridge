@@ -314,3 +314,57 @@ describe('tasarım sistemi — canlı yüzeyler tema-güvenli olmalı', () => {
     expect(Object.keys(DORMANT_EXCLUSIONS).length).toBeLessThanOrEqual(3);
   });
 });
+
+// ── COLOURS WRITTEN IN TYPESCRIPT (D11-08) ──────────────────────────────────
+//
+// The checks above read the styles of components and stylesheets. A colour written in a string of TypeScript, a
+// style set from code or a stylesheet made at run time, escaped them: the desktop's update notice wore Discord's
+// purple and a dark ground in every theme, and the buttons and shadows of a group call were fixed too (found
+// 2026-12-31, turned into tokens). What is left draws or names colours as data, and may only shrink.
+describe('design system — colours written in TypeScript', () => {
+  const ANY = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|hsla?\((?![^)]*var\()[^)]*\)/g;
+  const STRING = /(['"`])(?:\\.|(?!\1)[^\\])*\1/g;
+  const ALLOWED: Record<string, number> = {
+    // The accents a package's theme may choose from, by name: data the marketplace checks a package against.
+    'js/core/marketplace/look.ts': 5,
+    // Drawn into a canvas that is sent as a picture; a canvas does not read the page's tokens.
+    'js/core/studio/compositor.ts': 5,
+    'js/core/studio/scenes.ts': 4,
+    // Avatar colours are computed, and the ink on them is chosen by contrast between two fixed inks.
+    'js/core/avatar-color.ts': 4,
+  };
+  function walk(dir: string, acc: string[] = []): string[] {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full, acc);
+      else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts')) acc.push(full);
+    }
+    return acc;
+  }
+  const count = (file: string): number => {
+    const src = fs.readFileSync(file, 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '')
+      .replace(/var\(--[\w-]+,\s*(?:[^()]|\([^()]*\))*\)/g, '');
+    return (src.match(STRING) ?? []).reduce((n, s) => n + (s.match(ANY) ?? []).length, 0);
+  };
+  const files = walk(path.join(CLIENT_ROOT, 'js')).filter(f => !rel(f).startsWith('js/admin/'));
+
+  it('no string of live TypeScript writes a colour of its own', () => {
+    const found = files
+      .map(f => ({ file: rel(f), now: count(f), allowed: ALLOWED[rel(f)] ?? 0 }))
+      .filter(x => x.now > x.allowed);
+    expect(found).toEqual([]);
+  });
+
+  it('the update notice and a group call wear the theme', () => {
+    const updater = fs.readFileSync(path.join(CLIENT_ROOT, 'js/core/desktop-updater.ts'), 'utf8');
+    expect(updater).not.toMatch(/88\s*,\s*101\s*,\s*242/);
+    for (const token of ['--surface-overlay', '--text-primary', '--text-secondary', '--brand', '--shadow-lg']) {
+      expect(updater).toContain(`var(${token})`);
+    }
+    const call = fs.readFileSync(path.join(CLIENT_ROOT, 'js/core/group-dm-voice.ts'), 'utf8');
+    expect(count(path.join(CLIENT_ROOT, 'js/core/group-dm-voice.ts'))).toBe(0);
+    expect(call).toContain('var(--surface-video)');
+  });
+});
