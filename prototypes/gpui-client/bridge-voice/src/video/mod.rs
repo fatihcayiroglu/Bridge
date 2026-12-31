@@ -44,6 +44,10 @@ pub mod windows;
 /// Whether this build can encode and decode video.
 pub const VIDEO_CODEC_BUILT: bool = cfg!(vp8_codec);
 
+/// What a camera says where the system, or the person through it, does not let this program use it. Each system's
+/// own words for where it is allowed are the program's to give.
+pub const CAMERA_NOT_ALLOWED: &str = "the system does not let this program use the camera";
+
 #[cfg(vp8_codec)]
 pub use codec::{EncodedFrame, EncoderConfig, Vp8Decoder, Vp8Encoder, libvpx_version};
 pub use frame::I420Frame;

@@ -144,8 +144,17 @@ fn request(
         message?.read2().map_err(|e| err("decode response", e))?;
     match code {
         0 => Ok(results),
-        1 => Err(VoiceError::Video("cancelled by the user".into())),
+        1 => Err(VoiceError::Video(REFUSED.into())),
         n => Err(err(method, format!("response code {n}"))),
+    }
+}
+
+fn camera_refusal(error: VoiceError) -> VoiceError {
+    match error {
+        VoiceError::Video(why) if why == REFUSED => {
+            VoiceError::Video(super::CAMERA_NOT_ALLOWED.into())
+        }
+        other => other,
     }
 }
 
@@ -209,6 +218,9 @@ fn present_on(conn: &Connection) -> Option<bool> {
 }
 
 /// The camera, once the user allowed it. Blocks until they answer (up to two minutes).
+/// The portal's answer where the person said no in its dialog.
+const REFUSED: &str = "cancelled by the user";
+
 pub fn camera_until(cancelled: impl Fn() -> bool) -> Result<Target> {
     let conn = Connection::new_session().ok();
     let known = conn.and_then(|conn| Some((present_on(&conn)?, conn)));
@@ -224,6 +236,7 @@ fn camera_on(conn: &Connection, cancelled: &impl Fn() -> bool) -> Result<Target>
     let t = token();
     let options = opts(vec![("handle_token", Box::new(t.clone()))]);
     let args = (options,);
+    // A no in the camera's own dialog is the system not letting it, named as such.
     request(
         conn,
         &owner,
@@ -233,7 +246,8 @@ fn camera_on(conn: &Connection, cancelled: &impl Fn() -> bool) -> Result<Target>
         &t,
         DIALOG,
         cancelled,
-    )?;
+    )
+    .map_err(camera_refusal)?;
     let proxy = conn.with_proxy(owner, PATH, CALL);
     let (fd,): (dbus::arg::OwnedFd,) = proxy
         .method_call(CAMERA, "OpenPipeWireRemote", (PropMap::new(),))
@@ -443,6 +457,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_no_in_the_camera_dialog_is_named_as_not_allowed_and_other_faults_stay_as_they_are() {
+        assert!(camera_refusal(VoiceError::Video(REFUSED.into())).camera_not_allowed());
+        let other = camera_refusal(VoiceError::Video("response code 2".into()));
+        assert!(!other.camera_not_allowed());
+        assert_eq!(other.to_string(), "video: response code 2");
+    }
+
+    #[test]
     fn a_cancelled_request_never_connects_to_the_portal() {
         assert!(matches!(
             PortalSession::start_until(SourceTypes::Any, || true),
@@ -564,7 +586,8 @@ mod tests {
         assert!(matches!(camera, Target::Camera(Some(_))));
         let no = Desktop::start(Some(1));
         let refused = camera_on(&connect(&no.address), &|| false);
-        assert!(matches!(refused, Err(VoiceError::Video(why)) if why.contains("by the user")));
+        // A no in the camera's dialog is named as the system not letting it, for the program to say where to allow it.
+        assert!(refused.is_err_and(|e| e.camera_not_allowed()));
         // No answer: the call may be over before.
         let silent = Desktop::start(None);
         let begin = Instant::now();

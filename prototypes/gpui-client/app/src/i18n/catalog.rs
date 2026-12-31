@@ -1681,6 +1681,8 @@ pub enum Msg {
     ScreenNumber,
     ScreenNotAllowed,
     CameraNotAllowed,
+    CameraNotAllowedWindows,
+    CameraNotAllowedLinux,
     CaptureFailed,
     CaptureGone,
     ShareTitle,
@@ -2114,7 +2116,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2077] = [
+pub static CATALOG: [Entry; 2079] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -28639,6 +28641,38 @@ pub static CATALOG: [Entry; 2077] = [
             "O macOS não permite que o Bridge use a câmera. Permita-o em Configurações do Sistema › Privacidade e segurança › Câmera.",
             "macOS lässt Bridge die Kamera nicht benutzen. Erlaube es unter Systemeinstellungen › Datenschutz & Sicherheit › Kamera.",
             "macOS ne laisse pas Bridge utiliser la caméra. Autorisez-le dans Réglages Système › Confidentialité et sécurité › Caméra.",
+        ],
+    ),
+    e(
+        Msg::CameraNotAllowedWindows,
+        None,
+        [
+            "Windows, Bridge'in kamerayı kullanmasına izin vermiyor. Ayarlar › Gizlilik ve güvenlik › Kamera'dan kamera erişimini ve masaüstü uygulamalarını açın.",
+            "Windows does not let Bridge use the camera. Turn on camera access and desktop apps in Settings › Privacy & security › Camera.",
+            "Windows no permite que Bridge use la cámara. Activa el acceso a la cámara y las aplicaciones de escritorio en Configuración › Privacidad y seguridad › Cámara.",
+            "Windows не разрешает Bridge использовать камеру. Включите доступ к камере и классические приложения в разделе Параметры › Конфиденциальность и защита › Камера.",
+            "Windows が Bridge のカメラ使用を許可していません。設定 › プライバシーとセキュリティ › カメラ で、カメラへのアクセスとデスクトップ アプリを オン にしてください。",
+            "Windows에서 Bridge의 카메라 사용을 허용하지 않습니다. 설정 › 개인 정보 및 보안 › 카메라에서 카메라 액세스와 데스크톱 앱을 켜세요.",
+            "Windows 不允许 Bridge 使用摄像头。请在 设置 › 隐私和安全性 › 摄像头 中打开摄像头访问权限和桌面应用。",
+            "O Windows não permite que o Bridge use a câmera. Ative o acesso à câmera e os aplicativos da área de trabalho em Configurações › Privacidade e segurança › Câmera.",
+            "Windows erlaubt Bridge nicht, die Kamera zu verwenden. Schalte den Kamerazugriff und Desktop-Apps unter Einstellungen › Datenschutz und Sicherheit › Kamera ein.",
+            "Windows n'autorise pas Bridge à utiliser la caméra. Activez l'accès à la caméra et les applications de bureau dans Paramètres › Confidentialité et sécurité › Caméra.",
+        ],
+    ),
+    e(
+        Msg::CameraNotAllowedLinux,
+        None,
+        [
+            "Kameraya izin verilmedi. Yeniden denediğinizde açılan pencerede izin verin; daha önce kapatıldıysa sistem ayarlarındaki Gizlilik › Kamera bölümünden Bridge'e izin verin.",
+            "The camera was not allowed. Allow it in the window that opens when you try again; if it was turned off before, allow Bridge under Privacy › Camera in the system settings.",
+            "No se permitió la cámara. Permítela en la ventana que se abre al intentarlo de nuevo; si se desactivó antes, permite Bridge en Privacidad › Cámara en la configuración del sistema.",
+            "Доступ к камере не разрешён. Разрешите его в окне, которое откроется при следующей попытке; если он был выключен раньше, разрешите Bridge в разделе Конфиденциальность › Камера в настройках системы.",
+            "カメラが許可されませんでした。もう一度試したときに開くウィンドウで許可してください。以前にオフにした場合は、システム設定の プライバシー › カメラ で Bridge を許可してください。",
+            "카메라가 허용되지 않았습니다. 다시 시도할 때 열리는 창에서 허용하세요. 이전에 꺼 두었다면 시스템 설정의 개인 정보 › 카메라에서 Bridge를 허용하세요.",
+            "未允许使用摄像头。再次尝试时，请在弹出的窗口中允许；如果之前已关闭，请在系统设置的 隐私 › 摄像头 中允许 Bridge。",
+            "A câmera não foi permitida. Permita na janela que se abre ao tentar de novo; se ela foi desativada antes, permita o Bridge em Privacidade › Câmera nas configurações do sistema.",
+            "Die Kamera wurde nicht erlaubt. Erlaube sie im Fenster, das sich beim nächsten Versuch öffnet; wurde sie vorher ausgeschaltet, erlaube Bridge unter Datenschutz › Kamera in den Systemeinstellungen.",
+            "La caméra n'a pas été autorisée. Autorisez-la dans la fenêtre qui s'ouvre lors d'un nouvel essai ; si elle a été désactivée auparavant, autorisez Bridge dans Confidentialité › Caméra des paramètres du système.",
         ],
     ),
     e(

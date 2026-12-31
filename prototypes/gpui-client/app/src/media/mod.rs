@@ -539,6 +539,16 @@ pub(crate) fn open(
     }))
 }
 
+/// Where Windows does not let this program use the camera, where it is allowed.
+#[cfg(target_os = "windows")]
+fn camera_said(error: String) -> String {
+    if error == bridge_voice::video::CAMERA_NOT_ALLOWED {
+        crate::i18n::t(crate::i18n::Msg::CameraNotAllowedWindows).to_string()
+    } else {
+        error
+    }
+}
+
 fn open_as_asked(
     share: Share,
     cancelled: impl Fn() -> bool,
@@ -554,12 +564,13 @@ fn open_as_asked(
             CaptureTarget::AnyCamera => {
                 let first = list_cameras()?.into_iter().next();
                 let first = first.ok_or(crate::i18n::t(crate::i18n::Msg::NoCamera))?;
-                Ok(Box::new(MfCameraSource::open_selected(
-                    &first.selection,
-                    fps,
-                )?))
+                Ok(Box::new(
+                    MfCameraSource::open_selected(&first.selection, fps).map_err(camera_said)?,
+                ))
             }
-            CaptureTarget::Camera(id) => Ok(Box::new(MfCameraSource::open_selected(&id, fps)?)),
+            CaptureTarget::Camera(id) => Ok(Box::new(
+                MfCameraSource::open_selected(&id, fps).map_err(camera_said)?,
+            )),
             CaptureTarget::Monitor(id) => Ok(Box::new(WgcSource::monitor(&id, fps)?)),
             CaptureTarget::Window(id) => Ok(Box::new(WgcSource::window(&id, fps)?)),
         }
@@ -572,7 +583,13 @@ fn open_as_asked(
         };
         match target {
             CaptureTarget::AnyCamera => {
-                let camera = camera_until(&cancelled).map_err(|error| error.to_string())?;
+                let camera = camera_until(&cancelled).map_err(|error| {
+                    if error.camera_not_allowed() {
+                        crate::i18n::t(crate::i18n::Msg::CameraNotAllowedLinux).to_string()
+                    } else {
+                        error.to_string()
+                    }
+                })?;
                 let source = PipeWireSource::open(camera, fps, "Camera");
                 Ok(Box::new(source.map_err(|error| error.to_string())?))
             }
