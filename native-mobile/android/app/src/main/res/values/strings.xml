@@ -162,6 +162,11 @@
     <string name="world_watch_ended" formatted="false">The game you watched is closed: everybody left</string>
     <string name="game_start" formatted="false">Start the game</string>
     <string name="game_again" formatted="false">Play again</string>
+    <string name="game_course">Course: %1$s</string>
+    <string name="game_course_choose" formatted="false">Choose a course</string>
+    <string name="game_course_plain" formatted="false">The three holes of every server</string>
+    <string name="game_course_row">%1$s: %2$s holes, par %3$s</string>
+    <string name="game_courses_failed" formatted="false">The courses could not be read; try again</string>
     <string name="game_leave" formatted="false">Leave the game</string>
     <string name="game_join" formatted="false">Join and play</string>
     <string name="game_main" formatted="false">Play or jump</string>

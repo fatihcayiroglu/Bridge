@@ -140,7 +140,9 @@ impl Course {
 }
 
 fn named(v: &str) -> bool {
-    !v.trim().is_empty() && v.encode_utf16().count() <= limits::NAME && !v.chars().any(|c| c < ' ' || c == '\u{7f}')
+    !v.trim().is_empty()
+        && v.encode_utf16().count() <= limits::NAME
+        && !v.chars().any(|c| c < ' ' || c == '\u{7f}')
 }
 
 fn within(v: f64, lo: f64, hi: f64) -> bool {
@@ -237,7 +239,10 @@ pub fn check_hole(mut h: Hole) -> Result<Hole, &'static str> {
     if !h.slopes.iter().all(|s| part_fits(s.area, w, d) && pulls(s)) {
         return Err("invalid_hole");
     }
-    if h.walls.iter().any(|b| touches(h.tee, BALL_R, *b) || touches(h.cup, CUP_R, *b)) {
+    if h.walls
+        .iter()
+        .any(|b| touches(h.tee, BALL_R, *b) || touches(h.cup, CUP_R, *b))
+    {
         return Err("invalid_hole");
     }
     if !reachable(&h) {
@@ -252,8 +257,14 @@ pub fn check_course(name: &str, holes: Vec<Hole>) -> Result<Course, &'static str
     if !named(name) || holes.is_empty() || holes.len() > limits::HOLES {
         return Err("invalid_course");
     }
-    let holes = holes.into_iter().map(check_hole).collect::<Result<Vec<_>, _>>()?;
-    Ok(Course { name: name.trim().to_owned(), holes })
+    let holes = holes
+        .into_iter()
+        .map(check_hole)
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Course {
+        name: name.trim().to_owned(),
+        holes,
+    })
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -384,7 +395,12 @@ impl Golf {
         Self::start(players, rng, Cow::Owned(course.holes), Some(course.name))
     }
 
-    fn start(players: &[&str], rng: &mut Rng, holes: Cow<'static, [Hole]>, course: Option<String>) -> Self {
+    fn start(
+        players: &[&str],
+        rng: &mut Rng,
+        holes: Cow<'static, [Hole]>,
+        course: Option<String>,
+    ) -> Self {
         let mut order: Vec<String> = players.iter().map(|s| (*s).to_owned()).collect();
         rng.shuffle(&mut order);
         let tee = holes[0].tee;

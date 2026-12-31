@@ -103,13 +103,23 @@ fn point(v: &Value) -> Option<Vec2> {
 
 fn part(v: &Value, keys: &[&str]) -> Option<Box2> {
     let m = exact(v, keys)?;
-    Some(Box2 { x: m["x"].as_f64()?, z: m["z"].as_f64()?, w: m["w"].as_f64()?, d: m["d"].as_f64()? })
+    Some(Box2 {
+        x: m["x"].as_f64()?,
+        z: m["z"].as_f64()?,
+        w: m["w"].as_f64()?,
+        d: m["d"].as_f64()?,
+    })
 }
 
 /// One hole as `parseHole` in golf.ts reads it; the limits are [`golf::check_hole`]'s.
 fn hole(v: &Value) -> Option<golf::Hole> {
-    let m = exact(v, &["name", "w", "d", "par", "tee", "cup", "walls", "slopes"])?;
-    let par = m["par"].as_f64().filter(|p| p.fract() == 0.0 && (0.0..=f64::from(u32::MAX)).contains(p))?;
+    let m = exact(
+        v,
+        &["name", "w", "d", "par", "tee", "cup", "walls", "slopes"],
+    )?;
+    let par = m["par"]
+        .as_f64()
+        .filter(|p| p.fract() == 0.0 && (0.0..=f64::from(u32::MAX)).contains(p))?;
     let walls = m["walls"].as_array()?;
     let slopes = m["slopes"].as_array()?;
     if walls.len() > golf::limits::WALLS || slopes.len() > golf::limits::SLOPES {
@@ -122,12 +132,20 @@ fn hole(v: &Value) -> Option<golf::Hole> {
         par: par as u32,
         tee: point(&m["tee"])?,
         cup: point(&m["cup"])?,
-        walls: walls.iter().map(|w| part(w, &["x", "z", "w", "d"])).collect::<Option<Vec<_>>>()?.into(),
+        walls: walls
+            .iter()
+            .map(|w| part(w, &["x", "z", "w", "d"]))
+            .collect::<Option<Vec<_>>>()?
+            .into(),
         slopes: slopes
             .iter()
             .map(|s| {
                 let area = part(s, &["x", "z", "w", "d", "ax", "az"])?;
-                Some(golf::Slope { area, ax: s["ax"].as_f64()?, az: s["az"].as_f64()? })
+                Some(golf::Slope {
+                    area,
+                    ax: s["ax"].as_f64()?,
+                    az: s["az"].as_f64()?,
+                })
             })
             .collect::<Option<Vec<_>>>()?
             .into(),
@@ -174,7 +192,8 @@ pub fn wire_view(view: View) -> Value {
                 "balls": v.balls.iter().map(|b| json!({"id": b.id, "x": b.x, "z": b.z, "holed": b.holed, "strokes": b.strokes})).collect::<Vec<_>>(),
             });
             if let Some(c) = &v.course {
-                view["course"] = json!({"name": c.name, "count": c.count, "shape": wire_hole(&c.shape)});
+                view["course"] =
+                    json!({"name": c.name, "count": c.count, "shape": wire_hole(&c.shape)});
             }
             view
         }
@@ -273,10 +292,17 @@ impl Rules {
     }
 
     /// `setup` is the host's choice as `parseSetup` reads it: only mini golf has one, a community's course.
-    pub fn with_setup(id: &str, players: &[&str], seed: u32, setup: Option<&Value>) -> Result<Rules, &'static str> {
+    pub fn with_setup(
+        id: &str,
+        players: &[&str],
+        seed: u32,
+        setup: Option<&Value>,
+    ) -> Result<Rules, &'static str> {
         let game = match setup {
             None => Game::new(id, players, seed)?,
-            Some(raw) if id == "mini-golf" => Game::golf_on_course(players, seed, parse_course(raw).ok_or("invalid_setup")?)?,
+            Some(raw) if id == "mini-golf" => {
+                Game::golf_on_course(players, seed, parse_course(raw).ok_or("invalid_setup")?)?
+            }
             Some(_) => return Err("invalid_setup"),
         };
         let id = game.info().id;
@@ -339,7 +365,9 @@ mod tests {
     fn alike(a: &Value, b: &Value) -> bool {
         match (a, b) {
             (Value::Number(x), Value::Number(y)) => x.as_f64() == y.as_f64(),
-            (Value::Array(x), Value::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(x, y)| alike(x, y)),
+            (Value::Array(x), Value::Array(y)) => {
+                x.len() == y.len() && x.iter().zip(y).all(|(x, y)| alike(x, y))
+            }
             (Value::Object(x), Value::Object(y)) => {
                 x.len() == y.len() && x.iter().all(|(k, v)| y.get(k).is_some_and(|w| alike(v, w)))
             }
@@ -349,8 +377,10 @@ mod tests {
 
     #[test]
     fn courses_are_read_as_strictly_as_in_typescript() {
-        let cases: Value =
-            serde_json::from_str(include_str!("../../bridge-game-core/vectors/golf-courses.json")).expect("vectors");
+        let cases: Value = serde_json::from_str(include_str!(
+            "../../bridge-game-core/vectors/golf-courses.json"
+        ))
+        .expect("vectors");
         for (i, case) in cases.as_array().expect("cases").iter().enumerate() {
             let read = parse_course(&json!({"course": case["raw"]}));
             match (&read, &case["course"]) {
@@ -367,18 +397,35 @@ mod tests {
 
     #[test]
     fn only_mini_golf_takes_a_course_and_its_view_carries_the_hole() {
-        let cases: Value =
-            serde_json::from_str(include_str!("../../bridge-game-core/vectors/golf-courses.json")).expect("vectors");
+        let cases: Value = serde_json::from_str(include_str!(
+            "../../bridge-game-core/vectors/golf-courses.json"
+        ))
+        .expect("vectors");
         let setup = json!({"course": cases[0]["raw"]});
-        assert_eq!(Rules::with_setup("eight-ball-pool", &["a", "b"], 3, Some(&setup)).err(), Some("invalid_setup"));
-        assert_eq!(Rules::with_setup("mini-golf", &["a", "b"], 3, Some(&json!({"course": "x"}))).err(), Some("invalid_setup"));
+        assert_eq!(
+            Rules::with_setup("eight-ball-pool", &["a", "b"], 3, Some(&setup)).err(),
+            Some("invalid_setup")
+        );
+        assert_eq!(
+            Rules::with_setup("mini-golf", &["a", "b"], 3, Some(&json!({"course": "x"}))).err(),
+            Some("invalid_setup")
+        );
         let rules = Rules::with_setup("mini-golf", &["a", "b"], 3, Some(&setup)).expect("a course");
         let view = rules.view("a");
         assert_eq!(view["course"]["name"], "Harbour Nine");
         assert_eq!(view["course"]["count"], 2);
         assert_eq!(view["holeName"], "Dog Leg");
-        assert!(alike(&view["course"]["shape"], &cases[0]["course"]["holes"][0]));
-        assert!(Rules::new("mini-golf", &["a", "b"], 3).expect("golf").view("a").get("course").is_none());
+        assert!(alike(
+            &view["course"]["shape"],
+            &cases[0]["course"]["holes"][0]
+        ));
+        assert!(
+            Rules::new("mini-golf", &["a", "b"], 3)
+                .expect("golf")
+                .view("a")
+                .get("course")
+                .is_none()
+        );
     }
 
     #[test]

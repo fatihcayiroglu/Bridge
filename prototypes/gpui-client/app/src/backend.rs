@@ -3776,6 +3776,16 @@ async fn social_exec(
                 result: (api.tournaments(token, &of).await).map_err(|e| err_text(&e)),
             }
         }
+        Cmd::Courses {
+            generation,
+            server_id,
+        } => Event::Courses {
+            generation,
+            result: api
+                .game_courses(token, &server_id)
+                .await
+                .map_err(|e| err_text(&e)),
+        },
         Cmd::Games {
             generation,
             server_id,

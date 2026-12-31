@@ -72,6 +72,8 @@ pub enum Act {
     Usual,
     /// People are heard from where they stand, or all alike.
     Near,
+    /// Opens or closes the Mini Golf courses the host may choose from.
+    Courses,
 }
 
 /// One button. `slot` names its focus handle and accessibility node.
@@ -99,7 +101,11 @@ const PLACES: usize = MAP + 1;
 const CONTROLS: usize = PLACES + District::ALL.len() + PORTALS.len();
 const CHOICE: usize = CONTROLS + 1;
 const NEAR: usize = CHOICE + Ask::COUNT + 1;
-pub const SLOTS: usize = NEAR + 1;
+/// The button that opens the courses, and those shown: the three holes and so many of the community's.
+const COURSES: usize = NEAR + 1;
+const COURSES_SHOWN: usize = 8;
+const COURSE: usize = COURSES + 1;
+pub const SLOTS: usize = COURSE + 1 + COURSES_SHOWN;
 /// The map in pixels, both ways.
 const MAP_SIDE: f32 = 256.;
 /// How many of the ranking are shown.
@@ -152,6 +158,36 @@ pub fn items(l: Locale, state: &AppState) -> Vec<Item> {
             };
             let start = Act::Send(WorldCommand::GameStart);
             add(GAME + 3, tx(label), start, Tone::Plain);
+        }
+        if game.can_choose_course() {
+            let open = world.courses.as_ref();
+            let tone = if open.is_some() {
+                Tone::Chosen
+            } else {
+                Tone::Plain
+            };
+            let label = match open {
+                Some(c) if c.failed => Msg::WorldCoursesFailed,
+                _ => Msg::WorldCourseChoose,
+            };
+            add(COURSES, tx(label), Act::Courses, tone);
+            if let Some(list) = open.and_then(|c| c.list.as_ref()) {
+                let plain = Act::Send(WorldCommand::GameStartOn { course: None });
+                add(COURSE, tx(Msg::WorldCoursePlain), plain, Tone::Plain);
+                for (i, course) in list.iter().take(COURSES_SHOWN).enumerate() {
+                    let (holes, par) = (course.holes.to_string(), course.pars.to_string());
+                    let words = [
+                        ("name", course.name.as_str()),
+                        ("holes", holes.as_str()),
+                        ("par", par.as_str()),
+                    ];
+                    let label = i18n::textf(l, Msg::WorldCourseRow, &words);
+                    let on = Act::Send(WorldCommand::GameStartOn {
+                        course: Some(course.id.clone()),
+                    });
+                    add(COURSE + 1 + i, label, on, Tone::Plain);
+                }
+            }
         }
         if game.can_follow() {
             add(GAME, tx(Msg::WorldFollowNext), Act::Follow, Tone::Plain);
@@ -650,7 +686,14 @@ impl ClientView {
         let commands = match item.act {
             Act::Enter => self.state.enter_world(),
             Act::Leave => self.state.leave_world(),
-            Act::Send(command) => self.state.world_command(command),
+            Act::Send(command) => {
+                // A round started on a course closes the list it was chosen from.
+                let starts = matches!(command, WorldCommand::GameStartOn { .. });
+                if let Some(world) = self.state.world.as_mut().filter(|_| starts) {
+                    world.courses = None;
+                }
+                self.state.world_command(command)
+            }
             Act::Press(press) => {
                 if let Some(game) = self.state.world.as_mut().and_then(|w| w.game.as_mut()) {
                     game.press(press);
@@ -676,6 +719,7 @@ impl ClientView {
                 vec![]
             }
             Act::Results => self.state.toggle_game_results(),
+            Act::Courses => self.state.toggle_game_courses(),
             Act::Controls => {
                 if let Some(world) = &mut self.state.world {
                     world.controls = !world.controls;

@@ -394,6 +394,34 @@ fn messages_are_read_strictly_and_written_as_the_server_expects() {
 }
 
 #[test]
+fn a_round_of_mini_golf_starts_on_a_course_of_the_community_or_on_the_three_holes() {
+    let on = |course: Option<&str>| {
+        WorldCommand::GameStartOn {
+            course: course.map(str::to_owned),
+        }
+        .wire("c1")
+    };
+    assert_eq!(
+        on(Some("k1")),
+        (
+            "world:game-start",
+            json!({ "channelId": "c1", "course": "k1" })
+        )
+    );
+    assert_eq!(
+        on(None),
+        (
+            "world:game-start",
+            json!({ "channelId": "c1", "course": null })
+        )
+    );
+    assert_eq!(
+        WorldCommand::GameStart.wire("c1"),
+        ("world:game-start", json!({ "channelId": "c1" }))
+    );
+}
+
+#[test]
 fn a_person_who_stands_still_stays_and_costs_no_drawing() {
     let mut ui = world_with(&["bob"], at(4.0, 0.0));
     let mut beats = 0;

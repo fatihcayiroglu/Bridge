@@ -136,6 +136,8 @@ class CallAudio(private val context: Context, private val session: Session, priv
     }
 
     private fun recordWhileWanted() {
+        // Asked here too: the permission can be taken back while a call goes on.
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
         val least = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val mic = AudioRecord(
             MediaRecorder.AudioSource.VOICE_COMMUNICATION,

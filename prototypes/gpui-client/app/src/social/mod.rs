@@ -146,6 +146,11 @@ pub enum Cmd {
         generation: u64,
         server_id: String,
     },
+    /// The Mini Golf courses of a community.
+    Courses {
+        generation: u64,
+        server_id: String,
+    },
     Cups {
         generation: u64,
         server_id: String,
@@ -344,6 +349,10 @@ pub enum Event {
     Games {
         generation: u64,
         result: Result<bridge_net::GameResults, String>,
+    },
+    Courses {
+        generation: u64,
+        result: Result<Vec<bridge_net::GameCourse>, String>,
     },
     Pages {
         generation: u64,
@@ -670,6 +679,46 @@ impl AppState {
             generation,
             server_id: server_id.clone(),
         })
+    }
+
+    /// Shows or puts away the courses the host of a round of Mini Golf may choose from.
+    pub fn toggle_game_courses(&mut self) -> Vec<Command> {
+        let Some(world) = &mut self.world else {
+            return vec![];
+        };
+        if world.courses.take().is_some_and(|c| !c.failed) {
+            return vec![];
+        }
+        let mut all = self.channels.iter();
+        let home = all.find(|(_, list)| list.iter().any(|c| c.id == world.channel_id));
+        let Some((server_id, _)) = home else {
+            return vec![];
+        };
+        let generation = self.social.next();
+        world.courses = Some(crate::world::Courses {
+            generation,
+            failed: false,
+            list: None,
+        });
+        s(Cmd::Courses {
+            generation,
+            server_id: server_id.clone(),
+        })
+    }
+
+    fn apply_courses(
+        &mut self,
+        generation: u64,
+        result: Result<Vec<bridge_net::GameCourse>, String>,
+    ) {
+        let open = self.world.as_mut().and_then(|w| w.courses.as_mut());
+        let Some(open) = open.filter(|open| open.generation == generation) else {
+            return;
+        };
+        match result {
+            Ok(list) => open.list = Some(list),
+            Err(_) => open.failed = true,
+        }
     }
 
     fn apply_games(&mut self, generation: u64, result: Result<bridge_net::GameResults, String>) {
@@ -1004,6 +1053,7 @@ impl AppState {
                 result,
             } => return self.apply_forum(generation, created, refused, result),
             Event::Games { generation, result } => self.apply_games(generation, result),
+            Event::Courses { generation, result } => self.apply_courses(generation, result),
             Event::CupsChanged { server_id } => self.cups_changed(&server_id),
             Event::Cups {
                 generation,

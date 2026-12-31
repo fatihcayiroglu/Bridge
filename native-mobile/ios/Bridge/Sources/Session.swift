@@ -547,6 +547,14 @@ final class Session: ObservableObject {
 
     func tournaments(_ serverId: String) async -> [TournamentRow]? { await cupStep { try await $0.tournaments(serverId: serverId) } }
 
+    /// The Mini Golf courses the community drew; nil when they could not be read.
+    func gameCourses(_ serverId: String) async -> [CourseRow]? {
+        guard let bridge else { return nil }
+        var rows: [CourseRow]?
+        await attempt { rows = try await bridge.gameCourses(serverId: serverId) }
+        return rows
+    }
+
     func joinTournament(_ serverId: String, _ id: String) async -> [TournamentRow]? {
         await cupStep { try await $0.joinTournament(serverId: serverId, id: id) }
     }
@@ -1268,6 +1276,9 @@ final class Session: ObservableObject {
     func goToGame(_ game: String, watch: Bool) { playAction { $0.goToGame(game: game, watch: watch) } }
     func joinMatch() { playAction { $0.joinMatch() } }
     func startRound() { playAction { $0.startRound() } }
+
+    /// Mini Golf on a course of the community, or on the three holes every server has (nil).
+    func startRoundOn(_ courseId: String?) { playAction { $0.startRoundOn(courseId: courseId) } }
     func leaveGame() { playAction { $0.leaveGame() } }
     func press(_ press: GamePress) { playAction { $0.press(press: press) } }
     func followNext() { playAction { $0.followNext() } }

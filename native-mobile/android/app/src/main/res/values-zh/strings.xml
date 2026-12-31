@@ -162,6 +162,11 @@
     <string name="world_watch_ended" formatted="false">你观看的游戏已关闭：所有人都离开了</string>
     <string name="game_start" formatted="false">开始游戏</string>
     <string name="game_again" formatted="false">再玩一次</string>
+    <string name="game_course">球场：%1$s</string>
+    <string name="game_course_choose" formatted="false">选择球场</string>
+    <string name="game_course_plain" formatted="false">每个服务器都有的三个洞</string>
+    <string name="game_course_row">%1$s：%2$s 洞，标准杆 %3$s</string>
+    <string name="game_courses_failed" formatted="false">无法读取球场；请再试一次</string>
     <string name="game_leave" formatted="false">离开游戏</string>
     <string name="game_join" formatted="false">加入并开始玩</string>
     <string name="game_main" formatted="false">操作或跳跃</string>

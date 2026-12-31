@@ -163,6 +163,11 @@ world_nobody_plays WorldNobodyPlays
 world_watch_ended WorldWatchEnded
 game_start WorldGameStart
 game_again WorldGameAgain
+game_course WorldCourse
+game_course_choose WorldCourseChoose
+game_course_plain WorldCoursePlain
+game_course_row WorldCourseRow
+game_courses_failed WorldCoursesFailed
 game_leave WorldGameLeave
 game_join GamesJoin
 game_main DoesMain

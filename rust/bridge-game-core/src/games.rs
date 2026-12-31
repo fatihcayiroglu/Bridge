@@ -307,11 +307,20 @@ impl Game {
 
     /// Mini golf on a community's course, already held to its limits by [`golf::check_course`]
     /// (`module.create(roster, new Rng(seed), { course })`).
-    pub fn golf_on_course(players: &[&str], seed: u32, course: golf::Course) -> Result<Game, &'static str> {
+    pub fn golf_on_course(
+        players: &[&str],
+        seed: u32,
+        course: golf::Course,
+    ) -> Result<Game, &'static str> {
         Self::made("mini-golf", players, seed, Some(course))
     }
 
-    fn made(id: &str, players: &[&str], seed: u32, course: Option<golf::Course>) -> Result<Game, &'static str> {
+    fn made(
+        id: &str,
+        players: &[&str],
+        seed: u32,
+        course: Option<golf::Course>,
+    ) -> Result<Game, &'static str> {
         let info = lookup(id).ok_or("unknown_game")?;
         if players.len() < info.min_players || players.len() > info.max_players {
             return Err("bad_player_count");

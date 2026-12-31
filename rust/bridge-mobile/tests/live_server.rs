@@ -3607,3 +3607,125 @@ async fn two_phones_on_a_stage_raise_a_hand_speak_and_hear_the_soundboard() {
     phone_a.sign_out().await.unwrap();
     phone_b.sign_out().await.unwrap();
 }
+
+#[tokio::test]
+async fn two_phones_play_mini_golf_on_a_course_their_community_drew() {
+    let base = base();
+    let ada = person(&base, "ada").await;
+    let ben = person(&base, "ben").await;
+    let server = ada.api.create_server(&ada.token, "Parkur").await.unwrap();
+    let voice = ada
+        .api
+        .create_channel_of_kind(&ada.token, &server.id, "Yeşil", "voice")
+        .await
+        .unwrap();
+    let code = ada.api.create_invite(&ada.token, &server.id).await.unwrap();
+    ben.api.use_invite(&ben.token, &code).await.unwrap();
+    let hole = serde_json::json!({
+        "name": "Dog Leg", "w": 18, "d": 14, "par": 3, "tee": { "x": 2, "z": 2 }, "cup": { "x": 15, "z": 12 },
+        "walls": [{ "x": 0, "z": 6, "w": 12, "d": 1 }], "slopes": [],
+    });
+    // A cup walled off from its tee is refused; one that can be reached is kept, for the members to see.
+    let mut closed = hole.clone();
+    closed["walls"] = serde_json::json!([{ "x": 0, "z": 6, "w": 18, "d": 1 }]);
+    assert!(
+        ada.api
+            .create_game_course(
+                &ada.token,
+                &server.id,
+                &serde_json::json!({ "name": "Shut", "holes": [closed] })
+            )
+            .await
+            .is_err()
+    );
+    assert!(
+        ben.api
+            .create_game_course(
+                &ben.token,
+                &server.id,
+                &serde_json::json!({ "name": "Not his", "holes": [hole] })
+            )
+            .await
+            .is_err(),
+        "only who may manage the community draws courses"
+    );
+    let course = ada
+        .api
+        .create_game_course(
+            &ada.token,
+            &server.id,
+            &serde_json::json!({ "name": "Harbour", "holes": [hole] }),
+        )
+        .await
+        .unwrap();
+
+    let (phone_a, mut told_a) = phone(&base, &Arc::new(Keys::default()));
+    let (phone_b, mut told_b) = phone(&base, &Arc::new(Keys::default()));
+    phone_a
+        .sign_in(ada.name.clone(), ada.password.clone())
+        .await
+        .unwrap();
+    phone_b
+        .sign_in(ben.name.clone(), ben.password.clone())
+        .await
+        .unwrap();
+    eventually(&mut told_a, || phone_a.link() == Link::Online).await;
+    eventually(&mut told_b, || phone_b.link() == Link::Online).await;
+    let courses = phone_b.game_courses(server.id.clone()).await.unwrap();
+    assert_eq!(
+        courses,
+        [bridge_mobile::CourseRow {
+            id: course.id.clone(),
+            name: "Harbour".into(),
+            holes: 1,
+            pars: 3
+        }]
+    );
+
+    phone_a
+        .enter_world(server.id.clone(), voice.id.clone())
+        .await
+        .unwrap();
+    eventually(&mut told_a, || phone_a.play().stage == Stage::World).await;
+    phone_b
+        .enter_world(server.id.clone(), voice.id.clone())
+        .await
+        .unwrap();
+    eventually(&mut told_b, || phone_b.play().stage == Stage::World).await;
+    phone_a.go_to_game("mini-golf".into(), false);
+    after_walking(&mut told_a, || phone_a.play().stage == Stage::Game).await;
+    phone_b.go_to_game("mini-golf".into(), false);
+    after_walking(&mut told_b, || phone_b.play().stage == Stage::Game).await;
+    eventually(&mut told_a, || {
+        phone_a
+            .play()
+            .playing
+            .is_some_and(|m| m.players.len() == 2 && m.can_choose_course)
+    })
+    .await;
+    assert!(
+        !phone_b.play().playing.unwrap().can_choose_course,
+        "only the host chooses"
+    );
+
+    phone_a.start_round_on(Some(course.id.clone()));
+    eventually(&mut told_b, || {
+        phone_b.play().playing.is_some_and(|m| {
+            m.phase == RoundPhase::Playing && m.course.as_deref() == Some("Harbour")
+        })
+    })
+    .await;
+    let frame = phone_b.picture(480, 270, false).unwrap();
+    assert!(
+        frame
+            .lines
+            .iter()
+            .any(|l| l.contains("Dog Leg") && l.contains("1/1")),
+        "the hole of the course is drawn: {:?}",
+        frame.lines
+    );
+    phone_a.leave_world();
+    phone_b.leave_world();
+    phone_a.sign_out().await.unwrap();
+    phone_b.sign_out().await.unwrap();
+}

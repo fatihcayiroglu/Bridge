@@ -160,6 +160,11 @@
 "world_watch_ended" = "観戦していたゲームは全員が抜けたため終了しました";
 "game_start" = "ゲームを始める";
 "game_again" = "もう一度遊ぶ";
+"game_course" = "コース：%1$@";
+"game_course_choose" = "コースを選ぶ";
+"game_course_plain" = "どのサーバーにもある 3 ホール";
+"game_course_row" = "%1$@：%2$@ ホール、パー %3$@";
+"game_courses_failed" = "コースを読み込めませんでした。もう一度お試しください";
 "game_leave" = "ゲームをやめる";
 "game_join" = "参加して遊ぶ";
 "game_main" = "プレイまたはジャンプ";

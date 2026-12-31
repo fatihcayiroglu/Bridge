@@ -3,6 +3,7 @@ package com.bridge.mobile
 import com.bridge.core.Answer
 import com.bridge.core.Attached
 import com.bridge.core.Bridge
+import com.bridge.core.CourseRow
 import com.bridge.core.Authenticator
 import com.bridge.core.SecurityView
 import com.bridge.core.CallEnd
@@ -546,6 +547,14 @@ class Session(
     }
 
     suspend fun tournaments(serverId: String): List<TournamentRow>? = cupStep { it.tournaments(serverId) }
+
+    /** The Mini Golf courses the community drew; null when they could not be read. */
+    suspend fun gameCourses(serverId: String): List<CourseRow>? {
+        val bridge = bridge ?: return null
+        var rows: List<CourseRow>? = null
+        attempt { rows = bridge.gameCourses(serverId) }
+        return rows
+    }
 
     suspend fun joinTournament(serverId: String, id: String): List<TournamentRow>? = cupStep { it.joinTournament(serverId, id) }
 
@@ -1152,6 +1161,9 @@ class Session(
     fun joinMatch() = playAction { it.joinMatch() }
 
     fun startRound() = playAction { it.startRound() }
+
+    /** Mini Golf on a course of the community, or on the three holes every server has (null). */
+    fun startRoundOn(courseId: String?) = playAction { it.startRoundOn(courseId) }
 
     fun leaveGame() = playAction { it.leaveGame() }
 

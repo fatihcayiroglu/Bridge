@@ -160,6 +160,11 @@
 "world_watch_ended" = "La partida que mirabas se cerró: se fueron todos";
 "game_start" = "Empezar la partida";
 "game_again" = "Jugar otra vez";
+"game_course" = "Campo: %1$@";
+"game_course_choose" = "Elegir un campo";
+"game_course_plain" = "Los tres hoyos de todos los servidores";
+"game_course_row" = "%1$@: %2$@ hoyos, par %3$@";
+"game_courses_failed" = "No se pudieron leer los campos; inténtalo de nuevo";
 "game_leave" = "Salir de la partida";
 "game_join" = "Unirse y jugar";
 "game_main" = "Jugar o saltar";

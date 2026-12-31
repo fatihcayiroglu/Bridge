@@ -160,6 +160,11 @@
 "world_watch_ended" = "Das Spiel, dem du zugeschaut hast, ist zu Ende: Alle sind gegangen";
 "game_start" = "Spiel starten";
 "game_again" = "Noch einmal spielen";
+"game_course" = "Platz: %1$@";
+"game_course_choose" = "Platz wählen";
+"game_course_plain" = "Die drei Bahnen jedes Servers";
+"game_course_row" = "%1$@: %2$@ Bahnen, Par %3$@";
+"game_courses_failed" = "Die Plätze konnten nicht gelesen werden; versuche es noch einmal";
 "game_leave" = "Spiel verlassen";
 "game_join" = "Beitreten und spielen";
 "game_main" = "Spielen oder springen";

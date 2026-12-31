@@ -1,6 +1,6 @@
-//! Rankings of the ten games in a community, and what the caller has reached in them.
-//! Server source: `server/routes/serverGames.ts`, `server/routes/games.ts` and
-//! `server/routes/serverTournaments.ts`.
+//! Rankings of the ten games in a community, and what the caller has reached in them, and the Mini Golf courses the
+//! community drew. Server source: `server/routes/serverGames.ts`, `server/routes/games.ts`,
+//! `server/routes/serverTournaments.ts` and `server/routes/gameCourses.ts`.
 
 use reqwest::Method;
 use serde::Deserialize;
@@ -41,6 +41,16 @@ pub struct GameResults {
     /// The caller's own, in every community.
     pub games: Vec<GameRecord>,
     pub achievements: Vec<Achievement>,
+}
+
+/// A Mini Golf course a community drew (D10-20-02), as a host chooses one; the holes are read by the server.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct GameCourse {
+    pub id: String,
+    pub name: String,
+    /// How many holes, and the par of all of them.
+    pub holes: u32,
+    pub pars: u32,
 }
 
 /// The longest name a tournament may have.
@@ -155,6 +165,48 @@ impl Api {
     async fn changed(&self, method: Method, path: &str, token: &str) -> Result<()> {
         let _: serde_json::Value = self.mutate(method, path, token, json!({})).await?;
         Ok(())
+    }
+
+    /// The courses of a community, by name: every member may see them.
+    pub async fn game_courses(&self, token: &str, server_id: &str) -> Result<Vec<GameCourse>> {
+        #[derive(Deserialize)]
+        struct Courses {
+            courses: Vec<GameCourse>,
+        }
+        let path = format!("/servers/{}/game-courses", url_encode(server_id));
+        let answer: Courses = self.get(&path, token).await?;
+        Ok(answer.courses)
+    }
+
+    /// Draws a course for the community (whoever may manage it): `course` is `{ name, holes }` as `parseCourse` in
+    /// games/golf.ts reads it, and the server refuses one whose cups cannot all be reached.
+    pub async fn create_game_course(
+        &self,
+        token: &str,
+        server_id: &str,
+        course: &serde_json::Value,
+    ) -> Result<GameCourse> {
+        #[derive(Deserialize)]
+        struct Kept {
+            id: String,
+            name: String,
+            holes: Vec<serde_json::Value>,
+        }
+        let path = format!("/servers/{}/game-courses", url_encode(server_id));
+        let kept: Kept = self
+            .mutate(Method::POST, &path, token, course.clone())
+            .await?;
+        let pars = kept
+            .holes
+            .iter()
+            .filter_map(|h| h["par"].as_u64())
+            .sum::<u64>();
+        Ok(GameCourse {
+            id: kept.id,
+            name: kept.name,
+            holes: u32::try_from(kept.holes.len()).unwrap_or(u32::MAX),
+            pars: u32::try_from(pars).unwrap_or(u32::MAX),
+        })
     }
 
     pub async fn game_results(&self, token: &str, server_id: &str) -> Result<GameResults> {

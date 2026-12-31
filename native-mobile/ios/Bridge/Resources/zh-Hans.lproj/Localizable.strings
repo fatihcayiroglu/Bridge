@@ -160,6 +160,11 @@
 "world_watch_ended" = "你观看的游戏已关闭：所有人都离开了";
 "game_start" = "开始游戏";
 "game_again" = "再玩一次";
+"game_course" = "球场：%1$@";
+"game_course_choose" = "选择球场";
+"game_course_plain" = "每个服务器都有的三个洞";
+"game_course_row" = "%1$@：%2$@ 洞，标准杆 %3$@";
+"game_courses_failed" = "无法读取球场；请再试一次";
 "game_leave" = "离开游戏";
 "game_join" = "加入并开始玩";
 "game_main" = "操作或跳跃";

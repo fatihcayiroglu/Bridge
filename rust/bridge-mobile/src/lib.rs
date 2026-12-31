@@ -80,7 +80,7 @@ pub use security::{
 };
 pub use soundboard::{SoundHeard, SoundPlayer, SoundRow};
 pub use stage::{STAGE_TOPIC_MAX, StageAct, StagePersonView, StageRefusal, StageSaid, StageView};
-pub use standings::{OwnGame, ResultsView, Round, StandingRow, TournamentRow};
+pub use standings::{CourseRow, OwnGame, ResultsView, Round, StandingRow, TournamentRow};
 pub use threads::{PostRow, ThreadView};
 pub use trouble::Trouble;
 pub use views::{

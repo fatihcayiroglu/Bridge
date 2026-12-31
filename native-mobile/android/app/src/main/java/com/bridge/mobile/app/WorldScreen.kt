@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bridge.core.CourseRow
 import com.bridge.core.GameControl
 import com.bridge.core.GameInfo
 import com.bridge.core.GamePress
@@ -147,7 +148,7 @@ fun WorldScreen(scope: CoroutineScope, session: Session, route: Route.World, bac
                 }
                 else -> view.playing?.let { match ->
                     Picture(session)
-                    Match(session, match)
+                    Match(session, match, route.serverId)
                 }
             }
         }
@@ -415,7 +416,7 @@ private fun GameInfo.players(): String =
     }
 
 @Composable
-private fun Match(session: Session, match: MatchView) {
+private fun Match(session: Session, match: MatchView, serverId: String) {
     val game = match.game
     Text(game.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
     if (match.phase == RoundPhase.FINISHED) Text(stringResource(R.string.game_over))
@@ -428,6 +429,8 @@ private fun Match(session: Session, match: MatchView) {
         match.follows?.let { Text(stringResource(R.string.world_follows, it)) }
     }
     if (match.watchers > 0uL) Text(stringResource(R.string.world_watchers, match.watchers.toString()))
+    match.course?.let { Text(stringResource(R.string.game_course, it)) }
+    if (match.canChooseCourse) Courses(session, serverId)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (match.canStart) {
             Button(onClick = { session.startRound() }) {
@@ -441,6 +444,36 @@ private fun Match(session: Session, match: MatchView) {
         }
     }
     if (!match.watching && match.phase == RoundPhase.PLAYING) Controls(session, match)
+}
+
+/** The Mini Golf courses the community drew (D10-20-02): the host starts the round on one of them. */
+@Composable
+private fun Courses(session: Session, serverId: String) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    var courses by remember { mutableStateOf<List<CourseRow>?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    var tries by remember { mutableStateOf(0) }
+    LaunchedEffect(open, serverId, tries) {
+        if (!open) return@LaunchedEffect
+        failed = false
+        val read = session.gameCourses(serverId)
+        courses = read
+        failed = read == null
+    }
+    OutlinedButton(onClick = { if (open && failed) tries++ else open = !open }) {
+        Text(stringResource(if (failed) R.string.game_courses_failed else R.string.game_course_choose))
+    }
+    val list = courses
+    if (open && list != null) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = { open = false; session.startRoundOn(null) }) { Text(stringResource(R.string.game_course_plain)) }
+            list.forEach { course ->
+                TextButton(onClick = { open = false; session.startRoundOn(course.id) }) {
+                    Text(stringResource(R.string.game_course_row, course.name, course.holes.toString(), course.pars.toString()))
+                }
+            }
+        }
+    }
 }
 
 /** The buttons of the game being played: a stick and two buttons, aim and power, or one button. */

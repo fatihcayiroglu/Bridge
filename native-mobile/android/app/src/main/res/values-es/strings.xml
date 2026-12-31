@@ -162,6 +162,11 @@
     <string name="world_watch_ended" formatted="false">La partida que mirabas se cerró: se fueron todos</string>
     <string name="game_start" formatted="false">Empezar la partida</string>
     <string name="game_again" formatted="false">Jugar otra vez</string>
+    <string name="game_course">Campo: %1$s</string>
+    <string name="game_course_choose" formatted="false">Elegir un campo</string>
+    <string name="game_course_plain" formatted="false">Los tres hoyos de todos los servidores</string>
+    <string name="game_course_row">%1$s: %2$s hoyos, par %3$s</string>
+    <string name="game_courses_failed" formatted="false">No se pudieron leer los campos; inténtalo de nuevo</string>
     <string name="game_leave" formatted="false">Salir de la partida</string>
     <string name="game_join" formatted="false">Unirse y jugar</string>
     <string name="game_main" formatted="false">Jugar o saltar</string>

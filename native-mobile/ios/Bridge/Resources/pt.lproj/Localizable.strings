@@ -160,6 +160,11 @@
 "world_watch_ended" = "O jogo que você assistia foi encerrado: todos saíram";
 "game_start" = "Começar o jogo";
 "game_again" = "Jogar de novo";
+"game_course" = "Campo: %1$@";
+"game_course_choose" = "Escolher um campo";
+"game_course_plain" = "Os três buracos de todos os servidores";
+"game_course_row" = "%1$@: %2$@ buracos, par %3$@";
+"game_courses_failed" = "Não foi possível ler os campos; tente de novo";
 "game_leave" = "Sair do jogo";
 "game_join" = "Entrar e jogar";
 "game_main" = "Jogar ou pular";

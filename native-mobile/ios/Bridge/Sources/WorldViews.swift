@@ -113,7 +113,7 @@ struct WorldView: View {
         case .some(.game):
             if let match = view?.playing {
                 WorldPicture()
-                MatchPanel(match: match)
+                MatchPanel(match: match, serverId: serverId)
             }
         }
     }
@@ -382,8 +382,43 @@ private struct GameList: View {
     }
 }
 
+/// The Mini Golf courses the community drew (D10-20-02): the host starts the round on one of them.
+private struct CoursesPanel: View {
+    let serverId: String
+    @EnvironmentObject private var session: Session
+    @State private var open = false
+    @State private var courses: [CourseRow]?
+    @State private var failed = false
+
+    var body: some View {
+        Button(failed ? String(localized: "game_courses_failed") : String(localized: "game_course_choose")) {
+            if open && !failed { open = false; return }
+            open = true
+            Task {
+                failed = false
+                let read = await session.gameCourses(serverId)
+                courses = read
+                failed = read == nil
+            }
+        }
+        .buttonStyle(.bordered)
+        if open, let courses {
+            VStack(alignment: .leading, spacing: 4) {
+                Button(String(localized: "game_course_plain")) { open = false; session.startRoundOn(nil) }
+                ForEach(courses, id: \.id) { course in
+                    Button(String(format: String(localized: "game_course_row"), course.name, String(course.holes), String(course.pars))) {
+                        open = false
+                        session.startRoundOn(course.id)
+                    }
+                }
+            }
+        }
+    }
+}
+
 private struct MatchPanel: View {
     let match: MatchView
+    let serverId: String
     @EnvironmentObject private var session: Session
 
     var body: some View {
@@ -401,6 +436,8 @@ private struct MatchPanel: View {
             if let follows = match.follows { Text(String(format: String(localized: "world_follows"), follows)) }
         }
         if match.watchers > 0 { Text(String(format: String(localized: "world_watchers"), String(match.watchers))) }
+        if let course = match.course { Text(String(format: String(localized: "game_course"), course)) }
+        if match.canChooseCourse { CoursesPanel(serverId: serverId) }
         VStack(alignment: .leading, spacing: 8) {
             if match.canStart {
                 Button(match.phase == .finished ? String(localized: "game_again") : String(localized: "game_start")) { session.startRound() }

@@ -162,6 +162,11 @@
     <string name="world_watch_ended" formatted="false">La partie que tu regardais est fermée : tout le monde est parti</string>
     <string name="game_start" formatted="false">Lancer la partie</string>
     <string name="game_again" formatted="false">Rejouer</string>
+    <string name="game_course">Parcours : %1$s</string>
+    <string name="game_course_choose" formatted="false">Choisir un parcours</string>
+    <string name="game_course_plain" formatted="false">Les trois trous de tous les serveurs</string>
+    <string name="game_course_row">%1$s : %2$s trous, par %3$s</string>
+    <string name="game_courses_failed" formatted="false">Les parcours n’ont pas pu être lus ; réessayez</string>
     <string name="game_leave" formatted="false">Quitter la partie</string>
     <string name="game_join" formatted="false">Rejoindre et jouer</string>
     <string name="game_main" formatted="false">Jouer ou sauter</string>

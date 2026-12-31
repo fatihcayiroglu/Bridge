@@ -48,6 +48,14 @@ fn heard_from(me: Vec2, at: Vec2) -> bridge_voice::devices::Place {
     }
 }
 
+/// The Mini Golf courses of the community, while the host chooses one (D10-20-02).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Courses {
+    pub generation: u64,
+    pub failed: bool,
+    pub list: Option<Vec<bridge_net::GameCourse>>,
+}
+
 /// How the games ended, while it is looked at.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Results {
@@ -64,6 +72,7 @@ pub struct WorldUi {
     pub selected: Option<String>,
     pub editing: bool,
     pub results: Option<Results>,
+    pub courses: Option<Courses>,
     /// The map is open.
     pub map: bool,
     /// The list of keys and buttons is open.
@@ -105,6 +114,7 @@ impl WorldUi {
             selected: None,
             editing: false,
             results: None,
+            courses: None,
             map: false,
             controls: false,
             asks: None,

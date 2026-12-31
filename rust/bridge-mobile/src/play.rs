@@ -274,6 +274,10 @@ pub struct MatchView {
     pub watching: bool,
     pub watchers: u64,
     pub can_start: bool,
+    /// The host may start Mini Golf on a course of the community ([`Bridge::game_courses`]).
+    pub can_choose_course: bool,
+    /// The community's course being played; none on the three holes every server has.
+    pub course: Option<String>,
     /// Somebody who looks on can sit down now.
     pub can_join: bool,
     pub can_shoot: bool,
@@ -487,6 +491,8 @@ fn match_view(game: &GameUi) -> MatchView {
         watching: state.watching,
         watchers: state.watchers,
         can_start: game.can_start(),
+        can_choose_course: game.can_choose_course(),
+        course: game.course().map(str::to_owned),
         can_join: game.can_join(),
         can_shoot: game.can_shoot(),
         can_place: game.can_place(),
@@ -971,6 +977,20 @@ impl Bridge {
         let may = inner.state().play.game().is_some_and(GameUi::can_start);
         if may {
             inner.send_world(WorldCommand::GameStart);
+        }
+    }
+
+    /// Starts Mini Golf on a course of the community (`course_id` from [`Bridge::game_courses`]), or on the three
+    /// holes every server has (`None`); the next rounds keep it. A course the server no longer has is refused.
+    pub fn start_round_on(&self, course_id: Option<String>) {
+        let inner = self.inner_arc();
+        let may = inner
+            .state()
+            .play
+            .game()
+            .is_some_and(GameUi::can_choose_course);
+        if may {
+            inner.send_world(WorldCommand::GameStartOn { course: course_id });
         }
     }
 

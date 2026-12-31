@@ -160,6 +160,11 @@
 "world_watch_ended" = "모두 나가서 구경하던 게임이 닫혔습니다";
 "game_start" = "게임 시작";
 "game_again" = "다시 하기";
+"game_course" = "코스: %1$@";
+"game_course_choose" = "코스 고르기";
+"game_course_plain" = "모든 서버에 있는 세 홀";
+"game_course_row" = "%1$@: %2$@개 홀, 파 %3$@";
+"game_courses_failed" = "코스를 읽지 못했습니다. 다시 시도하세요";
 "game_leave" = "게임 나가기";
 "game_join" = "참가해서 플레이";
 "game_main" = "플레이 또는 점프";

@@ -162,6 +162,11 @@
     <string name="world_watch_ended" formatted="false">모두 나가서 구경하던 게임이 닫혔습니다</string>
     <string name="game_start" formatted="false">게임 시작</string>
     <string name="game_again" formatted="false">다시 하기</string>
+    <string name="game_course">코스: %1$s</string>
+    <string name="game_course_choose" formatted="false">코스 고르기</string>
+    <string name="game_course_plain" formatted="false">모든 서버에 있는 세 홀</string>
+    <string name="game_course_row">%1$s: %2$s개 홀, 파 %3$s</string>
+    <string name="game_courses_failed" formatted="false">코스를 읽지 못했습니다. 다시 시도하세요</string>
     <string name="game_leave" formatted="false">게임 나가기</string>
     <string name="game_join" formatted="false">참가해서 플레이</string>
     <string name="game_main" formatted="false">플레이 또는 점프</string>

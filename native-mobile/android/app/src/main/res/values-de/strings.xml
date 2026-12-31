@@ -162,6 +162,11 @@
     <string name="world_watch_ended" formatted="false">Das Spiel, dem du zugeschaut hast, ist zu Ende: Alle sind gegangen</string>
     <string name="game_start" formatted="false">Spiel starten</string>
     <string name="game_again" formatted="false">Noch einmal spielen</string>
+    <string name="game_course">Platz: %1$s</string>
+    <string name="game_course_choose" formatted="false">Platz wählen</string>
+    <string name="game_course_plain" formatted="false">Die drei Bahnen jedes Servers</string>
+    <string name="game_course_row">%1$s: %2$s Bahnen, Par %3$s</string>
+    <string name="game_courses_failed" formatted="false">Die Plätze konnten nicht gelesen werden; versuche es noch einmal</string>
     <string name="game_leave" formatted="false">Spiel verlassen</string>
     <string name="game_join" formatted="false">Beitreten und spielen</string>
     <string name="game_main" formatted="false">Spielen oder springen</string>

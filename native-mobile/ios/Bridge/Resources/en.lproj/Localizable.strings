@@ -160,6 +160,11 @@
 "world_watch_ended" = "The game you watched is closed: everybody left";
 "game_start" = "Start the game";
 "game_again" = "Play again";
+"game_course" = "Course: %1$@";
+"game_course_choose" = "Choose a course";
+"game_course_plain" = "The three holes of every server";
+"game_course_row" = "%1$@: %2$@ holes, par %3$@";
+"game_courses_failed" = "The courses could not be read; try again";
 "game_leave" = "Leave the game";
 "game_join" = "Join and play";
 "game_main" = "Play or jump";

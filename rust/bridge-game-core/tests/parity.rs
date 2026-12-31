@@ -1406,8 +1406,16 @@ fn mini_golf_replays_typescript_inputs_exactly() {
         if let Some(view) = run.get("view") {
             // The view a client reads carries the hole of a community's course, as TypeScript sends it.
             let read: golf::View = serde_json::from_value(view.clone()).expect("a golf view");
-            assert_eq!(read.course, game.view("p0").course, "seed {seed} course in the view");
-            assert_eq!(golf::scene(&read).prims.len(), scene.prims.len(), "seed {seed} scene from the view");
+            assert_eq!(
+                read.course,
+                game.view("p0").course,
+                "seed {seed} course in the view"
+            );
+            assert_eq!(
+                golf::scene(&read).prims.len(),
+                scene.prims.len(),
+                "seed {seed} scene from the view"
+            );
         }
     }
 }
@@ -1416,7 +1424,12 @@ fn mini_golf_replays_typescript_inputs_exactly() {
 fn drawn_course(raw: &Value) -> golf::Course {
     let num = |v: &Value| v.as_f64().expect("number");
     let point = |v: &Value| Vec2::new(num(&v["x"]), num(&v["z"]));
-    let part = |v: &Value| Box2 { x: num(&v["x"]), z: num(&v["z"]), w: num(&v["w"]), d: num(&v["d"]) };
+    let part = |v: &Value| Box2 {
+        x: num(&v["x"]),
+        z: num(&v["z"]),
+        w: num(&v["w"]),
+        d: num(&v["d"]),
+    };
     let holes = raw["holes"]
         .as_array()
         .expect("holes")
@@ -1428,17 +1441,28 @@ fn drawn_course(raw: &Value) -> golf::Course {
             par: u32::try_from(h["par"].as_u64().expect("par")).expect("u32"),
             tee: point(&h["tee"]),
             cup: point(&h["cup"]),
-            walls: h["walls"].as_array().expect("walls").iter().map(part).collect::<Vec<_>>().into(),
+            walls: h["walls"]
+                .as_array()
+                .expect("walls")
+                .iter()
+                .map(part)
+                .collect::<Vec<_>>()
+                .into(),
             slopes: h["slopes"]
                 .as_array()
                 .expect("slopes")
                 .iter()
-                .map(|s| golf::Slope { area: part(s), ax: num(&s["ax"]), az: num(&s["az"]) })
+                .map(|s| golf::Slope {
+                    area: part(s),
+                    ax: num(&s["ax"]),
+                    az: num(&s["az"]),
+                })
                 .collect::<Vec<_>>()
                 .into(),
         })
         .collect();
-    golf::check_course(raw["name"].as_str().expect("name"), holes).expect("a course that can be played")
+    golf::check_course(raw["name"].as_str().expect("name"), holes)
+        .expect("a course that can be played")
 }
 
 #[test]
@@ -1446,11 +1470,23 @@ fn a_course_is_refused_where_its_cup_cannot_be_reached() {
     let open = golf::HOLES[0].clone();
     assert!(golf::reachable(&open));
     let mut closed = open.clone();
-    closed.walls = vec![Box2 { x: 12.0, z: 0.0, w: 1.0, d: 10.0 }].into();
+    closed.walls = vec![Box2 {
+        x: 12.0,
+        z: 0.0,
+        w: 1.0,
+        d: 10.0,
+    }]
+    .into();
     assert!(!golf::reachable(&closed));
-    assert_eq!(golf::check_course("Closed", vec![closed]), Err("unreachable_cup"));
+    assert_eq!(
+        golf::check_course("Closed", vec![closed]),
+        Err("unreachable_cup")
+    );
     assert_eq!(golf::check_course("Empty", vec![]), Err("invalid_course"));
-    assert_eq!(golf::check_course("Open", vec![open; 10]).err(), Some("invalid_course"));
+    assert_eq!(
+        golf::check_course("Open", vec![open; 10]).err(),
+        Some("invalid_course")
+    );
     let course = golf::check_course("  Open  ", vec![golf::HOLES[1].clone()]).expect("open");
     assert_eq!(course.name(), "Open");
 }

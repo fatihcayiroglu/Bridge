@@ -160,6 +160,11 @@
 "world_watch_ended" = "La partie que tu regardais est fermée : tout le monde est parti";
 "game_start" = "Lancer la partie";
 "game_again" = "Rejouer";
+"game_course" = "Parcours : %1$@";
+"game_course_choose" = "Choisir un parcours";
+"game_course_plain" = "Les trois trous de tous les serveurs";
+"game_course_row" = "%1$@ : %2$@ trous, par %3$@";
+"game_courses_failed" = "Les parcours n’ont pas pu être lus ; réessayez";
 "game_leave" = "Quitter la partie";
 "game_join" = "Rejoindre et jouer";
 "game_main" = "Jouer ou sauter";

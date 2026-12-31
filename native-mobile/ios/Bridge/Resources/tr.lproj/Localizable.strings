@@ -160,6 +160,11 @@
 "world_watch_ended" = "İzlediğin oyun kapandı: herkes ayrıldı";
 "game_start" = "Oyunu başlat";
 "game_again" = "Yeniden oyna";
+"game_course" = "Parkur: %1$@";
+"game_course_choose" = "Parkur seç";
+"game_course_plain" = "Her sunucudaki üç delik";
+"game_course_row" = "%1$@: %2$@ delik, par %3$@";
+"game_courses_failed" = "Parkurlar okunamadı; yeniden dene";
 "game_leave" = "Oyundan çık";
 "game_join" = "Katıl ve oyna";
 "game_main" = "Oyna ya da zıpla";

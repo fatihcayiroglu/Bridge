@@ -58,6 +58,11 @@ pub enum WorldCommand {
     /// Looks on at the game behind a portal without playing.
     Watch(&'static str),
     GameStart,
+    /// Starts a round of Mini Golf on a course of the channel's community, or on the three holes every server has
+    /// (`None`); the next rounds keep it.
+    GameStartOn {
+        course: Option<String>,
+    },
     GameInput {
         sequence: u64,
         intent: Intent,
@@ -89,6 +94,7 @@ impl WorldCommand {
             Self::Portal(game) => ("world:portal", json!({ "game": game })),
             Self::Watch(game) => ("world:game-watch", json!({ "game": game })),
             Self::GameStart => ("world:game-start", json!({})),
+            Self::GameStartOn { course } => ("world:game-start", json!({ "course": course })),
             Self::GameInput { sequence, intent } => (
                 "world:game-input",
                 json!({ "sequence": sequence, "input": game::intent_json(intent) }),

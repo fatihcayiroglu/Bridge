@@ -33,6 +33,15 @@ pub struct ResultsView {
     pub mine: Vec<OwnGame>,
 }
 
+/// A Mini Golf course a community drew, as the host of a round chooses one.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct CourseRow {
+    pub id: String,
+    pub name: String,
+    pub holes: u32,
+    pub pars: u32,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum Round {
     Open,
@@ -83,6 +92,22 @@ fn rows(all: &Tournaments, me: &str) -> Vec<TournamentRow> {
 
 #[uniffi::export(async_runtime = "tokio")]
 impl Bridge {
+    /// The Mini Golf courses of a community, by name (D10-20-02).
+    pub async fn game_courses(&self, server_id: String) -> Result<Vec<CourseRow>, Trouble> {
+        let inner = self.inner();
+        let session = inner.session()?;
+        let all = inner.heard(inner.api.game_courses(&session, &server_id).await)?;
+        Ok(all
+            .into_iter()
+            .map(|c| CourseRow {
+                id: c.id,
+                name: c.name,
+                holes: c.holes,
+                pars: c.pars,
+            })
+            .collect())
+    }
+
     pub async fn game_results(&self, server_id: String) -> Result<ResultsView, Trouble> {
         let inner = self.inner();
         let session = inner.session()?;

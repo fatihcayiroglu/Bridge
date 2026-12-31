@@ -162,6 +162,11 @@
     <string name="world_watch_ended" formatted="false">Игра, которую вы смотрели, закрыта: все вышли</string>
     <string name="game_start" formatted="false">Начать игру</string>
     <string name="game_again" formatted="false">Сыграть ещё раз</string>
+    <string name="game_course">Поле: %1$s</string>
+    <string name="game_course_choose" formatted="false">Выбрать поле</string>
+    <string name="game_course_plain" formatted="false">Три лунки, что есть на каждом сервере</string>
+    <string name="game_course_row">%1$s: лунок %2$s, пар %3$s</string>
+    <string name="game_courses_failed" formatted="false">Не удалось прочитать поля; попробуйте ещё раз</string>
     <string name="game_leave" formatted="false">Выйти из игры</string>
     <string name="game_join" formatted="false">Войти и играть</string>
     <string name="game_main" formatted="false">Играть или прыгать</string>

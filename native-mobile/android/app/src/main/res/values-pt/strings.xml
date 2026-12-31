@@ -162,6 +162,11 @@
     <string name="world_watch_ended" formatted="false">O jogo que você assistia foi encerrado: todos saíram</string>
     <string name="game_start" formatted="false">Começar o jogo</string>
     <string name="game_again" formatted="false">Jogar de novo</string>
+    <string name="game_course">Campo: %1$s</string>
+    <string name="game_course_choose" formatted="false">Escolher um campo</string>
+    <string name="game_course_plain" formatted="false">Os três buracos de todos os servidores</string>
+    <string name="game_course_row">%1$s: %2$s buracos, par %3$s</string>
+    <string name="game_courses_failed" formatted="false">Não foi possível ler os campos; tente de novo</string>
     <string name="game_leave" formatted="false">Sair do jogo</string>
     <string name="game_join" formatted="false">Entrar e jogar</string>
     <string name="game_main" formatted="false">Jogar ou pular</string>
