@@ -13,7 +13,7 @@ Generated from `docs/acceptance/platform-matrix.json` by `scripts/acceptance/pla
 | multi monitor | 📱 | 📱 | 📱 | 📱 | — | — | — | — | — | 📱 | 📱 |
 | keyboard mouse | ✅ | ⬜ | ✅ | ✅ | 📱 | 📱 | ✅ | ✅ | ✅ | ✅ | ✅ |
 | touch | 📱 | 📱 | 📱 | — | ✅ | ✅ | ✅ | ⬜ | ⬜ | ✅ | ✅ |
-| accessibility | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ⬜ | ⬜ | — | ✅ |
+| accessibility | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ✅ | ✅ | — | ✅ |
 | os key stores | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ✅ | — | — | — | ✅ | ⬜ |
 | notifications | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
 | messaging | ⬜ | ⬜ | ◐ | ⬜ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -23,13 +23,13 @@ Generated from `docs/acceptance/platform-matrix.json` by `scripts/acceptance/pla
 | screen sharing | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ⬜ | ⬜ | ⬜ | 📱 | ⬜ |
 | games | ✅ | ⬜ | ✅ | ✅ | ⬜ | ⬜ | ◐ | ◐ | ◐ | ✅ | ✅ |
 | file transfers | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ✅ | ⬜ | ⬜ | ⬜ | ✅ |
-| recovery | ⬜ | ⬜ | ⬜ | ⬜ | ✅ | ◐ | ✅ | ✅ | ⬜ | ◐ | ✅ |
+| recovery | ⬜ | ⬜ | ⬜ | ⬜ | ✅ | ◐ | ✅ | ✅ | ✅ | ◐ | ✅ |
 | installers | 🔨 | ✅ | ✅ | 🔨 | ✅ | ✅ | — | — | — | 🔨 | ✅ |
 | updates | ◐ | ◐ | ◐ | ◐ | — | — | — | — | — | 📱 | ◐ |
 | battery | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | — | — | — | 📱 | 📱 |
 | thermal | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | — | — | — | 📱 | 📱 |
 
-Cells: automated 71, partial 13, builds 3, physical 84, gap 47, n/a 24.
+Cells: automated 74, partial 13, builds 3, physical 84, gap 44, n/a 24.
 
 ## Hardware-dependent gaps
 
@@ -52,8 +52,6 @@ Cells: automated 71, partial 13, builds 3, physical 84, gap 47, n/a 24.
 - keyboard mouse / linux-x11: No input is injected under X11 in CI.
 - touch / firefox: Touch is emulated in Chromium only.
 - touch / webkit: Touch is emulated in Chromium only.
-- accessibility / firefox: axe runs in Chromium only.
-- accessibility / webkit: axe runs in Chromium only.
 - os key stores / windows: rust/win-cred-local has no test in CI.
 - os key stores / linux-x11: No Secret Service test in CI.
 - os key stores / linux-wayland: No Secret Service test in CI.
@@ -95,7 +93,6 @@ Cells: automated 71, partial 13, builds 3, physical 84, gap 47, n/a 24.
 - recovery / linux-x11: Crash and reconnect not driven in the shell.
 - recovery / linux-wayland: Crash and reconnect not driven in the shell.
 - recovery / macos: Crash and reconnect not driven in the shell.
-- recovery / webkit: Reload persistence is checked in Firefox and Chromium.
 
 ## Evidence
 
@@ -128,3 +125,5 @@ Cells: automated 71, partial 13, builds 3, physical 84, gap 47, n/a 24.
 | web_firefox | quality-gate.yml / e2e-full | Scoped cross-browser suites in Firefox |
 | web_webkit | quality-gate.yml / e2e-full | Scoped cross-browser suites in Playwright WebKit (not Safari) |
 | web_packages | quality-gate.yml / e2e-full | Game packages agreed to and taken back in all three engines |
+| web_surfaces | quality-gate.yml / e2e-full | Every panel opened, read with axe-core (WCAG 2.2 AA) and fitted to six window sizes: ten languages in Chromium, three in Firefox and WebKit |
+| web_pages | quality-gate.yml / e2e-full | Pages and tasks written by two people; what is written outlives a reload and a lost connection, in all three engines |
