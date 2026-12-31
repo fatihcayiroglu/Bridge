@@ -1695,6 +1695,7 @@ pub enum Msg {
     /// The colour of the frame around who speaks in a call, chosen in the appearance.
     SpeakerRing,
     RingBright,
+    QualityWhyHeat,
     ShareAsk,
     ShareNow,
     ShareInstead,
@@ -2084,7 +2085,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2047] = [
+pub static CATALOG: [Entry; 2048] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -28769,6 +28770,22 @@ pub static CATALOG: [Entry; 2047] = [
             "Claro",
             "Hell",
             "Clair",
+        ],
+    ),
+    e(
+        Msg::QualityWhyHeat,
+        None,
+        [
+            "Bilgisayar çok ısındığı ya da pili bitmek üzere olduğu için daha az gönderiliyor",
+            "Less goes out because the computer is hot or its battery is nearly empty",
+            "Se envía menos porque el ordenador está muy caliente o casi sin batería",
+            "Отправляется меньше: компьютер перегрет или батарея почти разряжена",
+            "コンピューターが熱いか電池が残り少ないため、送る量を減らしています",
+            "컴퓨터가 뜨겁거나 배터리가 거의 없어 덜 보내고 있습니다",
+            "电脑过热或电量将尽，因此发送得更少",
+            "Envia-se menos porque o computador está quente ou com a bateria quase vazia",
+            "Es wird weniger gesendet, weil der Computer heiß oder der Akku fast leer ist",
+            "Moins est envoyé car l’ordinateur est chaud ou sa batterie presque vide",
         ],
     ),
     e(

@@ -7,8 +7,8 @@ use super::*;
 /// Of the way to the server and back: up to here it is not noticed, up to there it is.
 const TRIPS: (Duration, Duration) = (Duration::from_millis(120), Duration::from_millis(300));
 
-/// Why fewer pictures or fewer lines go out than were asked for, where it is known: a slow way to the server, or the
-/// server planning less for the room than was asked. Anything else is not guessed: a still screen sends fewer
+/// Why fewer pictures or fewer lines go out than were asked for, where it is known: the heat or the battery of this
+/// computer, a slow way to the server, or the server planning less for the room than was asked. Anything else is not guessed: a still screen sends fewer
 /// pictures by itself, and a small window has fewer lines.
 fn lower_because(r: &crate::media::Running) -> Option<Msg> {
     let real = r.real?;
@@ -21,6 +21,10 @@ fn lower_because(r: &crate::media::Running) -> Option<Msg> {
         || u64::from(real.size.1) * 10 < u64::from(asked.high) * 9;
     if !fewer || r.paused {
         return None;
+    }
+    // The computer asked for less: what it took away is not the line's or the room's.
+    if crate::media::strain() > 0 {
+        return Some(Msg::QualityWhyHeat);
     }
     if real.round_trip.is_some_and(|trip| trip > TRIPS.1) {
         return Some(Msg::QualityWhyLine);
