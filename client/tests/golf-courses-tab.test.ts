@@ -1,0 +1,161 @@
+// Mini Golf courses a community draws (D10-10-20, D10-20-02): every member sees the list, a manager draws a hole from
+// above, the editor reads it as the server does and names the first thing in the way, every change can be undone and
+// redone, and an earlier version can be brought back. Only the network, the dialog and the server store are mocked.
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { localeReady, setLocale } from '../js/core/i18n/index.ts';
+
+type Reply = [number, unknown] | ((body: Record<string, unknown> | undefined) => [number, unknown]);
+let replies: Record<string, Reply>;
+let sent: Array<{ what: string; body: unknown }>;
+const confirm = vi.hoisted(() => vi.fn(async () => true));
+vi.mock('../js/core/product-dialog.ts', () => ({ confirmProductAction: confirm }));
+vi.mock('../js/core/globals.ts', () => ({ getAPI: () => 'https://bridge.test' }));
+vi.mock('../js/core/server-settings/stores/serverSettingsStore.ts', () => ({ isStillCurrentServer: () => true }));
+vi.mock('../js/core/api-fetch.ts', () => ({
+  apiFetch: async (url: string, init?: RequestInit) => {
+    const what = `${init?.method ?? 'GET'} ${url.replace('https://bridge.test/api/servers/s1/game-courses', '')}`;
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    sent.push({ what, body });
+    const reply = replies[what] ?? [500, {}];
+    const [status, answer] = typeof reply === 'function' ? reply(body) : reply;
+    return { ok: status < 300, status, json: async () => answer } as Response;
+  },
+}));
+
+import GolfCoursesTab from '../js/core/server-settings/tabs/GolfCoursesTab.svelte';
+import {
+  NO_STEPS, STEPS_KEPT, boxBetween, newCourse, newHole, playable, problemOf, redo, remember, undo, type DraftHole,
+} from '../js/core/golf-course/golf-course.ts';
+
+const hole = (change: Partial<DraftHole> = {}): DraftHole => ({
+  name: 'Dog Leg', w: 18, d: 14, par: 3, tee: { x: 2, z: 2 }, cup: { x: 15, z: 12 },
+  walls: [{ x: 0, z: 6, w: 12, d: 1 }], slopes: [{ x: 12, z: 7, w: 6, d: 5, ax: -0.8, az: 1.2 }], ...change,
+});
+const KEPT = { id: 'c1', serverId: 's1', name: 'Harbour', holes: [hole(), hole({ name: 'Second', par: 2 })], version: 3, createdAt: 1, updatedAt: 2 };
+const ROW = { id: 'c1', name: 'Harbour', holes: 2, pars: 5, version: 3, updatedAt: 2 };
+const press = async (name: string | RegExp) => fireEvent.click(await screen.findByRole('button', { name }));
+const asked = (what: string) => sent.filter((s) => s.what === what);
+
+describe('what the editor sees at once', () => {
+  beforeAll(async () => { await localeReady; await setLocale('en'); }, 60_000);
+  it('names the first thing in the way, as the server would refuse it', () => {
+    expect(problemOf(hole())).toBeNull();
+    expect(problemOf(newHole(1))).toBeNull();
+    expect(problemOf(hole({ name: ' ' }))).toBe('NAME');
+    expect(problemOf(hole({ w: 41 }))).toBe('SIZE');
+    expect(problemOf(hole({ par: 2.5 }))).toBe('PAR');
+    expect(problemOf(hole({ tee: { x: 0.2, z: 2 } }))).toBe('TEE_OUTSIDE');
+    expect(problemOf(hole({ cup: { x: 17.9, z: 12 } }))).toBe('CUP_OUTSIDE');
+    expect(problemOf(hole({ cup: { x: 3, z: 3 } }))).toBe('TOO_CLOSE');
+    expect(problemOf(hole({ walls: [{ x: 10, z: 6, w: 9, d: 1 }] }))).toBe('PART_OUTSIDE');
+    expect(problemOf(hole({ slopes: [{ x: 1, z: 1, w: 2, d: 2, ax: 5, az: 0 }] }))).toBe('PULL');
+    expect(problemOf(hole({ walls: [{ x: 1.5, z: 1.5, w: 1, d: 1 }] }))).toBe('WALL_ON_TEE');
+    expect(problemOf(hole({ walls: [{ x: 14.5, z: 11.5, w: 1, d: 1 }] }))).toBe('WALL_ON_CUP');
+    expect(problemOf(hole({ walls: [{ x: 0, z: 6, w: 18, d: 1 }] }))).toBe('UNREACHABLE');
+    expect(playable({ name: 'Harbour', holes: [hole()] })).toBe(true);
+    expect(playable({ name: '', holes: [hole()] })).toBe(false);
+    expect(playable(newCourse())).toBe(false);
+    expect(boxBetween({ x: 5, z: 5 }, { x: 2.1, z: 9.3 }, hole())).toEqual({ x: 2, z: 5, w: 3, d: 4.25 });
+    expect(boxBetween({ x: 5, z: 5 }, { x: 5.1, z: 9 }, hole())).toBeNull();
+  });
+
+  it('undo and redo go over the changes, so many back (D10-20-09)', () => {
+    const one = { name: 'A', holes: [hole()] };
+    const two = { name: 'B', holes: [hole(), hole()] };
+    let steps = remember(NO_STEPS, one);
+    const back = undo(steps, two)!;
+    expect(back.course).toEqual(one);
+    const ahead = redo(back.steps, back.course)!;
+    expect(ahead.course).toEqual(two);
+    expect(undo(NO_STEPS, one)).toBeNull();
+    for (let i = 0; i < STEPS_KEPT + 5; i++) steps = remember(steps, { name: `N${i}`, holes: [hole()] });
+    expect(steps.back).toHaveLength(STEPS_KEPT);
+  });
+});
+
+describe('GolfCoursesTab', () => {
+  beforeAll(async () => { await localeReady; await setLocale('en'); }, 60_000);
+  beforeEach(() => {
+    sent = []; confirm.mockClear(); confirm.mockResolvedValue(true);
+    replies = {
+      'GET ': [200, { courses: [ROW], may: { change: true } }],
+      'GET /c1': [200, KEPT],
+      'GET /c1/versions': [200, { versions: [{ version: 2, name: 'Old', holes: 1, savedAt: 1 }] }],
+      'GET /c1/versions/2': [200, { name: 'Old', holes: [hole({ name: 'Only' })], version: 2, savedAt: 1 }],
+    };
+  });
+  afterEach(() => { cleanup(); });
+
+  it('shows a member the courses to choose from, without anything to change them with', async () => {
+    replies['GET '] = [200, { courses: [ROW], may: { change: false } }];
+    render(GolfCoursesTab, { props: { store: { serverId: 's1' } as never } });
+    expect(await screen.findByText('Harbour')).toBeTruthy();
+    expect(screen.getByText('2 holes, par 5')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'New course' })).toBeNull();
+    await press('Look');
+    await screen.findByRole('tab', { name: 'Hole 2' });
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect((screen.getByLabelText('Course name') as HTMLInputElement).disabled).toBe(true);
+  });
+
+  it('draws a new course, says what is in the way, and keeps it once every cup can be reached', async () => {
+    replies['POST '] = (body) => [201, { ...KEPT, id: 'c2', name: body!.name, holes: body!.holes, version: 1 }];
+    render(GolfCoursesTab, { props: { store: { serverId: 's1' } as never } });
+    await press('New course');
+    const save = await screen.findByRole('button', { name: 'Save' }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true); // no name yet
+    await fireEvent.change(screen.getByLabelText('Course name'), { target: { value: 'Bay' } });
+    await waitFor(() => expect(save.disabled).toBe(false));
+    // The wall of the first hole drawn down the whole hole shuts the cup off.
+    await fireEvent.change(screen.getAllByLabelText('Depth')[1] as HTMLInputElement, { target: { value: '10' } });
+    expect((await screen.findByRole('status')).textContent).toContain('cannot be reached');
+    expect(save.disabled).toBe(true);
+    // Undone, it can be played again.
+    await press('Undo');
+    await waitFor(() => expect(save.disabled).toBe(false));
+    await press('Redo');
+    await press('Undo');
+    await press('Add a hole');
+    expect(await screen.findByRole('tab', { name: 'Hole 2' })).toBeTruthy();
+    await fireEvent.click(save);
+    await waitFor(() => expect(asked('POST ')).toHaveLength(1));
+    const kept = asked('POST ')[0]!.body as { name: string; holes: DraftHole[] };
+    expect(kept.name).toBe('Bay');
+    expect(kept.holes).toHaveLength(2);
+    expect(await screen.findByText('The course is kept; hosts can choose it now.')).toBeTruthy();
+  });
+
+  it('changes a course from its version, shows what someone else kept meanwhile, and brings back an earlier one', async () => {
+    let changed = 0;
+    replies['PUT /c1'] = (body) => (changed++ === 0
+      ? [409, { code: 'CHANGED', current: { ...KEPT, name: 'Theirs', version: 4 } }]
+      : [200, { ...KEPT, name: body!.name, holes: body!.holes, version: 5 }]);
+    render(GolfCoursesTab, { props: { store: { serverId: 's1' } as never } });
+    await press('Edit');
+    await fireEvent.change(await screen.findByLabelText('Course name'), { target: { value: 'Mine' } });
+    await press('Save');
+    expect(await screen.findByText('Someone changed the course meanwhile; this is the course as it is now.')).toBeTruthy();
+    expect((screen.getByLabelText('Course name') as HTMLInputElement).value).toBe('Theirs');
+    expect(asked('PUT /c1')[0]!.body).toMatchObject({ name: 'Mine', version: 3 });
+    await press('Earlier versions');
+    await press('Edit this version');
+    expect(await screen.findByText('The course is as it was in that version; save to keep it.')).toBeTruthy();
+    expect((screen.getByLabelText('Course name') as HTMLInputElement).value).toBe('Old');
+    await press('Save');
+    await waitFor(() => expect(asked('PUT /c1')).toHaveLength(2));
+    expect(asked('PUT /c1')[1]!.body).toMatchObject({ name: 'Old', version: 4 });
+  });
+
+  it('removes a course after asking, and says why the server refused', async () => {
+    replies['DELETE /c1'] = [200, { ok: true }];
+    render(GolfCoursesTab, { props: { store: { serverId: 's1' } as never } });
+    await press('Delete');
+    await waitFor(() => expect(asked('DELETE /c1')).toHaveLength(1));
+    expect(confirm).toHaveBeenCalledOnce();
+    cleanup();
+    replies['GET '] = [403, { code: 'FORBIDDEN' }];
+    render(GolfCoursesTab, { props: { store: { serverId: 's1' } as never } });
+    expect(await screen.findByRole('alert')).toBeTruthy();
+  });
+});
