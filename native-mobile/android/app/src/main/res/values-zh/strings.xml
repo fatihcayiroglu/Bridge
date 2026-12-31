@@ -429,4 +429,16 @@
     <string name="call_alone" formatted="false">还没有人加入</string>
     <string name="call_on" formatted="false">语音已连接</string>
     <string name="call_channel" formatted="false">语音频道</string>
+    <string name="ring_start">呼叫 %1$s</string>
+    <string name="ring_incoming">%1$s 正在呼叫你…</string>
+    <string name="ring_accept" formatted="false">接听通话</string>
+    <string name="ring_decline" formatted="false">拒接通话</string>
+    <string name="ring_end" formatted="false">结束通话</string>
+    <string name="ring_calling">正在呼叫 %1$s…</string>
+    <string name="ring_active">正在与 %1$s 通话</string>
+    <string name="ring_declined" formatted="false">通话被拒绝。</string>
+    <string name="ring_no_answer" formatted="false">无人接听。</string>
+    <string name="ring_missed" formatted="false">未接来电</string>
+    <string name="ring_ended" formatted="false">通话已结束</string>
+    <string name="ring_elsewhere" formatted="false">通话已在其他设备上接听。</string>
 </resources>

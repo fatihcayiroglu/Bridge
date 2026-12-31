@@ -429,4 +429,16 @@
     <string name="call_alone" formatted="false">Noch ist niemand dabei</string>
     <string name="call_on" formatted="false">Sprache verbunden</string>
     <string name="call_channel" formatted="false">Sprachkanal</string>
+    <string name="ring_start">%1$s anrufen</string>
+    <string name="ring_incoming">%1$s ruft dich an…</string>
+    <string name="ring_accept" formatted="false">Anruf annehmen</string>
+    <string name="ring_decline" formatted="false">Anruf ablehnen</string>
+    <string name="ring_end" formatted="false">Anruf beenden</string>
+    <string name="ring_calling">%1$s wird angerufen…</string>
+    <string name="ring_active">Im Gespräch mit %1$s</string>
+    <string name="ring_declined" formatted="false">Der Anruf wurde abgelehnt.</string>
+    <string name="ring_no_answer" formatted="false">Keine Antwort.</string>
+    <string name="ring_missed" formatted="false">Verpasster Anruf</string>
+    <string name="ring_ended" formatted="false">Anruf beendet</string>
+    <string name="ring_elsewhere" formatted="false">Der Anruf wurde auf einem anderen Gerät angenommen.</string>
 </resources>

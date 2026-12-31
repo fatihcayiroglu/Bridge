@@ -172,6 +172,10 @@ final class Session: ObservableObject {
     @Published private(set) var call: CallView?
     /// How the last call ended, when it was not left.
     @Published private(set) var callEnded: CallEnd?
+    /// A call between two people, as the core last said.
+    @Published private(set) var ring: RingView?
+    /// Why the last call between two people ended, when it was not hung up here.
+    @Published var ringEnded: RingEnd?
     private var callAudio: CallAudio?
     private var callHears = false
     @Published var problem: Problem?
@@ -212,6 +216,10 @@ final class Session: ObservableObject {
             call = bridge.call()
             if let end = bridge.callEnded() { callEnded = end }
             settleCallAudio()
+        case .ring:
+            ring = bridge.ring()
+            if let end = bridge.ringEnded() { ringEnded = end }
+            settleCallAudio()
         case .talk(let place): talks[place.key] = bridge.talk(place: place)
         case .signedOut: signedOut(.signedOut)
         case .sound(let cue, let from): onSound?(cue, from)
@@ -225,6 +233,7 @@ final class Session: ObservableObject {
         talks = [:]
         people = PeopleView(loaded: false, friends: [], asking: [], blocked: [])
         call = nil
+        ring = nil
         settleCallAudio()
         devices = Devices()
         play = nil
@@ -1032,9 +1041,46 @@ final class Session: ObservableObject {
     /// Who is talking changes all the time: a call screen asks again as often as it shows it.
     func refreshCall() { call = bridge?.call() }
 
+    /// Calls somebody, with sound only; a call in a voice channel is left first.
+    func ringPerson(userId: String, name: String) async {
+        guard let bridge else { return }
+        ringEnded = nil
+        callHears = await AVAudioApplication.requestRecordPermission()
+        await attempt { try await bridge.ringPerson(userId: userId, name: name) }
+        ring = bridge.ring()
+        call = bridge.call()
+        if !callHears { bridge.setRingMuted(muted: true) }
+        settleCallAudio()
+    }
+
+    func answerRing() async {
+        guard let bridge else { return }
+        callHears = await AVAudioApplication.requestRecordPermission()
+        await bridge.answerRing()
+        ring = bridge.ring()
+        call = bridge.call()
+        if !callHears { bridge.setRingMuted(muted: true) }
+        settleCallAudio()
+    }
+
+    /// Declines the call that rings, gives up calling, or hangs up.
+    func hangUp() async {
+        guard let bridge else { return }
+        await bridge.hangUp()
+        ring = bridge.ring()
+        settleCallAudio()
+    }
+
+    func setRingMuted(_ muted: Bool) {
+        guard let bridge else { return }
+        bridge.setRingMuted(muted: muted)
+        ring = bridge.ring()
+    }
+
     /// The microphone and the speaker run while the call does.
     private func settleCallAudio() {
-        if call != nil, callAudio == nil, let bridge {
+        let talking = call != nil || ring.map { $0.phase == .connecting || $0.phase == .talking } == true
+        if talking, callAudio == nil, let bridge {
             let audio = CallAudio(bridge: bridge)
             do {
                 try audio.start(hears: callHears)
@@ -1042,7 +1088,7 @@ final class Session: ObservableObject {
             } catch {
                 audio.stop()
             }
-        } else if call == nil, let audio = callAudio {
+        } else if !talking, let audio = callAudio {
             audio.stop()
             callAudio = nil
         }

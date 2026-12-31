@@ -431,3 +431,16 @@ call_not_joined VoiceNotJoined
 call_alone GroupCallAlone
 call_on VoiceOn
 call_channel ChannelVoice
+# Calls between two people (ring.rs).
+ring_start CallStart
+ring_incoming CallIncoming
+ring_accept CallAccept
+ring_decline CallDecline
+ring_end CallEnd
+ring_calling CallRinging
+ring_active CallActive
+ring_declined CallDeclined
+ring_no_answer CallNoAnswer
+ring_missed CallMissed
+ring_ended CallEnded
+ring_elsewhere CallElsewhere

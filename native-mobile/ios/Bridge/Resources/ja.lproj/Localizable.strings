@@ -427,3 +427,15 @@
 "call_alone" = "まだ誰も参加していません";
 "call_on" = "ボイス接続中";
 "call_channel" = "ボイスチャンネル";
+"ring_start" = "%1$@さんに発信";
+"ring_incoming" = "%1$@さんから着信中…";
+"ring_accept" = "通話に応答";
+"ring_decline" = "通話を拒否";
+"ring_end" = "通話を終了";
+"ring_calling" = "%1$@さんを呼び出し中…";
+"ring_active" = "%1$@さんと通話中";
+"ring_declined" = "通話は拒否されました。";
+"ring_no_answer" = "応答がありません。";
+"ring_missed" = "不在着信";
+"ring_ended" = "通話が終了しました";
+"ring_elsewhere" = "別のデバイスで応答しました。";

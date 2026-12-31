@@ -429,4 +429,16 @@
     <string name="call_alone" formatted="false">Personne n’a encore rejoint</string>
     <string name="call_on" formatted="false">Voix connectée</string>
     <string name="call_channel" formatted="false">Canal vocal</string>
+    <string name="ring_start">Appeler %1$s</string>
+    <string name="ring_incoming">%1$s vous appelle…</string>
+    <string name="ring_accept" formatted="false">Accepter l’appel</string>
+    <string name="ring_decline" formatted="false">Refuser l’appel</string>
+    <string name="ring_end" formatted="false">Terminer l’appel</string>
+    <string name="ring_calling">Appel de %1$s en cours…</string>
+    <string name="ring_active">En appel avec %1$s</string>
+    <string name="ring_declined" formatted="false">L’appel a été refusé.</string>
+    <string name="ring_no_answer" formatted="false">Pas de réponse.</string>
+    <string name="ring_missed" formatted="false">Appel manqué</string>
+    <string name="ring_ended" formatted="false">Appel terminé</string>
+    <string name="ring_elsewhere" formatted="false">L’appel a été pris sur un autre appareil.</string>
 </resources>

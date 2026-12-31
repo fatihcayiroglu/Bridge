@@ -23,10 +23,11 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.bridge.mobile.Session
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
- * Holds a voice call while the app is behind others (a foreground service, as the system asks of anything that keeps
+ * Holds a voice call, in a channel or between two people, while the app is behind others (a foreground service, as the system asks of anything that keeps
  * the microphone): the microphone and the speaker run here, and the core keeps its connection while the call lasts.
  * It ends by itself with the call.
  */
@@ -61,7 +62,8 @@ class CallService : Service() {
         if (audio == null) audio = CallAudio(this, app.session, hears).also { it.start() }
         if (watching == null) {
             watching = app.scope.launch {
-                app.session.call.collect { call -> if (call == null) stopSelf() }
+                combine(app.session.call, app.session.ring) { call, ring -> call == null && ring == null }
+                    .collect { over -> if (over) stopSelf() }
             }
         }
         return START_NOT_STICKY

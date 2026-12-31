@@ -427,3 +427,15 @@
 "call_alone" = "Nobody has joined yet";
 "call_on" = "Voice connected";
 "call_channel" = "Voice Channel";
+"ring_start" = "Call %1$@";
+"ring_incoming" = "%1$@ is calling you…";
+"ring_accept" = "Accept call";
+"ring_decline" = "Decline call";
+"ring_end" = "End call";
+"ring_calling" = "Calling %1$@…";
+"ring_active" = "In a call with %1$@";
+"ring_declined" = "The call was declined.";
+"ring_no_answer" = "No answer.";
+"ring_missed" = "Missed call";
+"ring_ended" = "Call ended";
+"ring_elsewhere" = "The call was answered on another device.";

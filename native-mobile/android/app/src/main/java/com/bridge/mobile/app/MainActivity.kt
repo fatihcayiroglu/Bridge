@@ -126,21 +126,27 @@ fun BridgeApp(app: BridgeApplication, session: Session) {
             }
             // Back closes what is on top; at the list itself the system leaves the app (S4).
             BackHandler(enabled = stack.isNotEmpty()) { stack.removeAt(stack.lastIndex) }
-            when (val top = stack.lastOrNull()) {
-                null -> HomeScreen(app, session, s.me, open = { stack.add(it) })
-                is Route.Server -> ServerScreen(session, top.server, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
-                is Route.Talk -> TalkScreen(app.scope, session, top.place, top.title, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
-                is Route.World -> WorldScreen(app.scope, session, top, back = { stack.removeAt(stack.lastIndex) })
-                is Route.Voice -> VoiceScreen(app.scope, session, top, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
-                Route.Settings -> SettingsScreen(app, session, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
-                Route.LetIn -> LetInScreen(app.scope, session, back = { stack.removeAt(stack.lastIndex) })
-                Route.Devices -> DevicesScreen(app.scope, session, back = { stack.removeAt(stack.lastIndex) })
-                is Route.Events -> EventsScreen(session, top.serverId, top.name, back = { stack.removeAt(stack.lastIndex) })
-                Route.Inbox -> InboxScreen(session, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
-                is Route.Bots -> BotsScreen(session, top.serverId, top.name, back = { stack.removeAt(stack.lastIndex) })
-                Route.Packages -> PackagesScreen(session, back = { stack.removeAt(stack.lastIndex) })
-                is Route.Forum -> ForumScreen(session, top.channelId, top.name, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
-                is Route.Thread -> ThreadScreen(session, top, back = { stack.removeAt(stack.lastIndex) })
+            // A call between two people shows above every screen: it can ring whatever is open.
+            Column(Modifier.fillMaxSize()) {
+                RingBar(app.scope, session)
+                Box(Modifier.weight(1f)) {
+                    when (val top = stack.lastOrNull()) {
+                        null -> HomeScreen(app, session, s.me, open = { stack.add(it) })
+                        is Route.Server -> ServerScreen(session, top.server, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
+                        is Route.Talk -> TalkScreen(app.scope, session, top.place, top.title, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
+                        is Route.World -> WorldScreen(app.scope, session, top, back = { stack.removeAt(stack.lastIndex) })
+                        is Route.Voice -> VoiceScreen(app.scope, session, top, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
+                        Route.Settings -> SettingsScreen(app, session, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
+                        Route.LetIn -> LetInScreen(app.scope, session, back = { stack.removeAt(stack.lastIndex) })
+                        Route.Devices -> DevicesScreen(app.scope, session, back = { stack.removeAt(stack.lastIndex) })
+                        is Route.Events -> EventsScreen(session, top.serverId, top.name, back = { stack.removeAt(stack.lastIndex) })
+                        Route.Inbox -> InboxScreen(session, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
+                        is Route.Bots -> BotsScreen(session, top.serverId, top.name, back = { stack.removeAt(stack.lastIndex) })
+                        Route.Packages -> PackagesScreen(session, back = { stack.removeAt(stack.lastIndex) })
+                        is Route.Forum -> ForumScreen(session, top.channelId, top.name, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
+                        is Route.Thread -> ThreadScreen(session, top, back = { stack.removeAt(stack.lastIndex) })
+                    }
+                }
             }
         }
     }

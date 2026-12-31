@@ -429,4 +429,16 @@
     <string name="call_alone" formatted="false">Nobody has joined yet</string>
     <string name="call_on" formatted="false">Voice connected</string>
     <string name="call_channel" formatted="false">Voice Channel</string>
+    <string name="ring_start">Call %1$s</string>
+    <string name="ring_incoming">%1$s is calling you…</string>
+    <string name="ring_accept" formatted="false">Accept call</string>
+    <string name="ring_decline" formatted="false">Decline call</string>
+    <string name="ring_end" formatted="false">End call</string>
+    <string name="ring_calling">Calling %1$s…</string>
+    <string name="ring_active">In a call with %1$s</string>
+    <string name="ring_declined" formatted="false">The call was declined.</string>
+    <string name="ring_no_answer" formatted="false">No answer.</string>
+    <string name="ring_missed" formatted="false">Missed call</string>
+    <string name="ring_ended" formatted="false">Call ended</string>
+    <string name="ring_elsewhere" formatted="false">The call was answered on another device.</string>
 </resources>

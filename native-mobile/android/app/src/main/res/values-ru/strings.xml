@@ -429,4 +429,16 @@
     <string name="call_alone" formatted="false">Пока никто не присоединился</string>
     <string name="call_on" formatted="false">Голос подключён</string>
     <string name="call_channel" formatted="false">Голосовой канал</string>
+    <string name="ring_start">Позвонить %1$s</string>
+    <string name="ring_incoming">%1$s звонит вам…</string>
+    <string name="ring_accept" formatted="false">Принять звонок</string>
+    <string name="ring_decline" formatted="false">Отклонить звонок</string>
+    <string name="ring_end" formatted="false">Завершить звонок</string>
+    <string name="ring_calling">Вызов %1$s…</string>
+    <string name="ring_active">Разговор: %1$s</string>
+    <string name="ring_declined" formatted="false">Вызов отклонён.</string>
+    <string name="ring_no_answer" formatted="false">Нет ответа.</string>
+    <string name="ring_missed" formatted="false">Пропущенный вызов</string>
+    <string name="ring_ended" formatted="false">Вызов завершён</string>
+    <string name="ring_elsewhere" formatted="false">На вызов ответили на другом устройстве.</string>
 </resources>

@@ -427,3 +427,15 @@
 "call_alone" = "아직 아무도 참여하지 않았습니다";
 "call_on" = "음성 연결됨";
 "call_channel" = "음성 채널";
+"ring_start" = "%1$@ 님에게 전화";
+"ring_incoming" = "%1$@ 님이 전화를 걸고 있습니다…";
+"ring_accept" = "통화 수락";
+"ring_decline" = "통화 거절";
+"ring_end" = "통화 종료";
+"ring_calling" = "%1$@ 님에게 전화하는 중…";
+"ring_active" = "%1$@ 님과 통화 중";
+"ring_declined" = "통화가 거절되었습니다.";
+"ring_no_answer" = "응답이 없습니다.";
+"ring_missed" = "부재중 전화";
+"ring_ended" = "통화 종료됨";
+"ring_elsewhere" = "다른 기기에서 전화를 받았습니다.";

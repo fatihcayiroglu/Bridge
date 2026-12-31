@@ -429,4 +429,16 @@
     <string name="call_alone" formatted="false">まだ誰も参加していません</string>
     <string name="call_on" formatted="false">ボイス接続中</string>
     <string name="call_channel" formatted="false">ボイスチャンネル</string>
+    <string name="ring_start">%1$sさんに発信</string>
+    <string name="ring_incoming">%1$sさんから着信中…</string>
+    <string name="ring_accept" formatted="false">通話に応答</string>
+    <string name="ring_decline" formatted="false">通話を拒否</string>
+    <string name="ring_end" formatted="false">通話を終了</string>
+    <string name="ring_calling">%1$sさんを呼び出し中…</string>
+    <string name="ring_active">%1$sさんと通話中</string>
+    <string name="ring_declined" formatted="false">通話は拒否されました。</string>
+    <string name="ring_no_answer" formatted="false">応答がありません。</string>
+    <string name="ring_missed" formatted="false">不在着信</string>
+    <string name="ring_ended" formatted="false">通話が終了しました</string>
+    <string name="ring_elsewhere" formatted="false">別のデバイスで応答しました。</string>
 </resources>

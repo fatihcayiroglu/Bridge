@@ -77,6 +77,7 @@ struct TalkScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { lock }
         .toolbar { pins }
+        .toolbar { ringing }
         .sheet(isPresented: $showingPinned) {
             if case .channel(let serverId, let channelId) = place {
                 PinnedSheet(serverId: serverId, channelId: channelId)
@@ -111,6 +112,20 @@ struct TalkScreen: View {
     }
 
     @ToolbarContentBuilder
+    /// A call to the person of a direct conversation, with sound only (ring.rs).
+    private var ringing: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            if case .direct(_, let userId) = place, session.ring == nil {
+                Button {
+                    Task { await session.ringPerson(userId: userId, name: title) }
+                } label: {
+                    Image(systemName: "phone")
+                        .accessibilityLabel(String(format: String(localized: "ring_start"), title))
+                }
+            }
+        }
+    }
+
     private var pins: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             if isChannel {

@@ -5,6 +5,8 @@ import com.bridge.core.Attached
 import com.bridge.core.Bridge
 import com.bridge.core.CallEnd
 import com.bridge.core.CallView
+import com.bridge.core.RingEnd
+import com.bridge.core.RingView
 import com.bridge.core.Changed
 import com.bridge.core.Cue
 import com.bridge.core.ChannelSection
@@ -167,6 +169,12 @@ class Session(
     /** How the last call ended, when it was not left. */
     private val _callEnded = MutableStateFlow<CallEnd?>(null)
     val callEnded: StateFlow<CallEnd?> = _callEnded.asStateFlow()
+    /** A call between two people, as the core last said. */
+    private val _ring = MutableStateFlow<RingView?>(null)
+    val ring: StateFlow<RingView?> = _ring.asStateFlow()
+    /** Why the last call between two people ended, when it was not hung up here. */
+    private val _ringEnded = MutableStateFlow<RingEnd?>(null)
+    val ringEnded: StateFlow<RingEnd?> = _ringEnded.asStateFlow()
     /** What the last action of a conversation could not do; cleared by the next one. */
     private val _problem = MutableStateFlow<Shown?>(null)
     val problem: StateFlow<Shown?> = _problem.asStateFlow()
@@ -198,6 +206,10 @@ class Session(
                 _call.value = bridge.call()
                 bridge.callEnded()?.let { _callEnded.value = it }
             }
+            is Changed.Ring -> {
+                _ring.value = bridge.ring()
+                bridge.ringEnded()?.let { _ringEnded.value = it }
+            }
             is Changed.Talk -> _talks.update { it + (what.place.key to bridge.talk(what.place)) }
             is Changed.SignedOut -> signedOut(Shown(Problem.SignedOut))
             is Changed.Sound -> onSound?.invoke(what.cue, what.from)
@@ -213,6 +225,7 @@ class Session(
         _devices.value = Devices()
         _play.value = null
         _call.value = null
+        _ring.value = null
         _link.value = Link.RESTING
         _screen.value = Screen.SignIn(bridge?.address() ?: kept.read().orEmpty(), problem)
     }
@@ -907,6 +920,39 @@ class Session(
         val bridge = bridge ?: return
         attempt { bridge.setCallQuiet(muted, deafened) }
         _call.value = bridge.call()
+    }
+
+    /** Calls somebody, with sound only; a call in a voice channel is left first. */
+    suspend fun ringPerson(userId: String, name: String) {
+        val bridge = bridge ?: return
+        _ringEnded.value = null
+        attempt { bridge.ringPerson(userId, name) }
+        _ring.value = bridge.ring()
+        _call.value = bridge.call()
+    }
+
+    suspend fun answerRing() {
+        val bridge = bridge ?: return
+        bridge.answerRing()
+        _ring.value = bridge.ring()
+        _call.value = bridge.call()
+    }
+
+    /** Declines the call that rings, gives up calling, or hangs up. */
+    suspend fun hangUp() {
+        val bridge = bridge ?: return
+        bridge.hangUp()
+        _ring.value = bridge.ring()
+    }
+
+    fun setRingMuted(muted: Boolean) {
+        val bridge = bridge ?: return
+        bridge.setRingMuted(muted)
+        _ring.value = bridge.ring()
+    }
+
+    fun forgetRingEnded() {
+        _ringEnded.value = null
     }
 
     /** Who is talking changes all the time: a call screen asks again as often as it shows it. */

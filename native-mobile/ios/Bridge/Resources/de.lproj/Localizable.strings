@@ -427,3 +427,15 @@
 "call_alone" = "Noch ist niemand dabei";
 "call_on" = "Sprache verbunden";
 "call_channel" = "Sprachkanal";
+"ring_start" = "%1$@ anrufen";
+"ring_incoming" = "%1$@ ruft dich an…";
+"ring_accept" = "Anruf annehmen";
+"ring_decline" = "Anruf ablehnen";
+"ring_end" = "Anruf beenden";
+"ring_calling" = "%1$@ wird angerufen…";
+"ring_active" = "Im Gespräch mit %1$@";
+"ring_declined" = "Der Anruf wurde abgelehnt.";
+"ring_no_answer" = "Keine Antwort.";
+"ring_missed" = "Verpasster Anruf";
+"ring_ended" = "Anruf beendet";
+"ring_elsewhere" = "Der Anruf wurde auf einem anderen Gerät angenommen.";

@@ -427,3 +427,15 @@
 "call_alone" = "Henüz kimse katılmadı";
 "call_on" = "Sese bağlı";
 "call_channel" = "Ses Kanalı";
+"ring_start" = "%1$@ kişisini ara";
+"ring_incoming" = "%1$@ sizi arıyor…";
+"ring_accept" = "Aramayı kabul et";
+"ring_decline" = "Aramayı reddet";
+"ring_end" = "Aramayı sonlandır";
+"ring_calling" = "%1$@ aranıyor…";
+"ring_active" = "%1$@ ile görüşüyorsun";
+"ring_declined" = "Arama reddedildi.";
+"ring_no_answer" = "Yanıt yok.";
+"ring_missed" = "Cevapsız arama";
+"ring_ended" = "Çağrı sonlandı";
+"ring_elsewhere" = "Arama başka bir cihazında yanıtlandı.";

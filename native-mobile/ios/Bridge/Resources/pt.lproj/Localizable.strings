@@ -427,3 +427,15 @@
 "call_alone" = "Ainda ninguém entrou";
 "call_on" = "Voz conectada";
 "call_channel" = "Canal de voz";
+"ring_start" = "Ligar para %1$@";
+"ring_incoming" = "%1$@ está ligando para você…";
+"ring_accept" = "Aceitar chamada";
+"ring_decline" = "Recusar chamada";
+"ring_end" = "Encerrar chamada";
+"ring_calling" = "Ligando para %1$@…";
+"ring_active" = "Em chamada com %1$@";
+"ring_declined" = "A chamada foi recusada.";
+"ring_no_answer" = "Sem resposta.";
+"ring_missed" = "Chamada perdida";
+"ring_ended" = "Chamada encerrada";
+"ring_elsewhere" = "A chamada foi atendida noutro dispositivo.";

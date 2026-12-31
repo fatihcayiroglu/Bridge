@@ -98,3 +98,71 @@ private struct PersonLine: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+extension RingEnd {
+    var text: String {
+        switch self {
+        case .declined: return String(localized: "ring_declined")
+        case .noAnswer: return String(localized: "ring_no_answer")
+        case .missed: return String(localized: "ring_missed")
+        case .ended: return String(localized: "ring_ended")
+        case .elsewhere: return String(localized: "ring_elsewhere")
+        case .lost: return String(localized: "call_lost")
+        case .failed: return String(localized: "call_failed")
+        }
+    }
+}
+
+/// A call between two people (rust/bridge-mobile/src/ring.rs), above whatever is open: it rings there, is answered or
+/// declined there, and is hung up there.
+struct RingBar: View {
+    @EnvironmentObject private var session: Session
+
+    var body: some View {
+        if let ring = session.ring {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(line(ring)).font(.headline)
+                HStack(spacing: 8) {
+                    if ring.phase == .ringing {
+                        Button(String(localized: "ring_accept")) { Task { await session.answerRing() } }
+                            .buttonStyle(.borderedProminent)
+                        Button(String(localized: "ring_decline")) { Task { await session.hangUp() } }
+                            .buttonStyle(.bordered)
+                    } else {
+                        if ring.phase == .talking || ring.phase == .connecting {
+                            Button(ring.muted ? String(localized: "call_unmute") : String(localized: "call_mute")) {
+                                session.setRingMuted(!ring.muted)
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                        Button(String(localized: "ring_end"), role: .destructive) { Task { await session.hangUp() } }
+                            .buttonStyle(.borderedProminent)
+                    }
+                }
+            }
+            .padding()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.thinMaterial)
+            .onAppear { AccessibilityNotification.Announcement(line(ring)).post() }
+        } else if let end = session.ringEnded {
+            Text(end.text)
+                .padding()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.thinMaterial)
+                .task(id: end) {
+                    AccessibilityNotification.Announcement(end.text).post()
+                    try? await Task.sleep(for: .seconds(4))
+                    if session.ringEnded == end { session.ringEnded = nil }
+                }
+        }
+    }
+
+    private func line(_ ring: RingView) -> String {
+        switch ring.phase {
+        case .ringing: return String(format: String(localized: "ring_incoming"), ring.name)
+        case .calling: return String(format: String(localized: "ring_calling"), ring.name)
+        case .connecting: return String(localized: "call_connecting")
+        case .talking: return String(format: String(localized: "ring_active"), ring.name)
+        }
+    }
+}

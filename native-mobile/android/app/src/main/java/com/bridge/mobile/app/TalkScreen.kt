@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
@@ -88,6 +89,16 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
     val talks by session.talks.collectAsStateWithLifecycle()
     val problem by session.problem.collectAsStateWithLifecycle()
     val link by session.link.collectAsStateWithLifecycle()
+    val ringing by session.ring.collectAsStateWithLifecycle()
+    val callContext = LocalContext.current
+    // A call to the person of a direct conversation, with sound only (ring.rs).
+    val ask = rememberCallAsk {
+        val direct = place as? Place.Direct ?: return@rememberCallAsk
+        scope.launch {
+            session.ringPerson(direct.userId, title)
+            if (session.ring.value != null) CallService.start(callContext, title)
+        }
+    }
     val talk = talks[place.key] ?: TalkView(emptyList(), loaded = false, loading = true, sealed = false, older = false, trouble = null, standing = null)
     LaunchedEffect(place.key) {
         session.clearProblem()
@@ -147,6 +158,11 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
                         }
                         IconButton(onClick = { showNotes = true }) {
                             Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.notes_tasks))
+                        }
+                    }
+                    if (place is Place.Direct && ringing == null) {
+                        IconButton(onClick = { ask.launch(callPermissions()) }) {
+                            Icon(Icons.Filled.Call, contentDescription = stringResource(R.string.ring_start, title))
                         }
                     }
                     if (step != null) {

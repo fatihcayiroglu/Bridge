@@ -134,6 +134,8 @@ struct HomeView: View {
             NavigationStack { FriendsScreen() }
                 .tabItem { Label(String(localized: "friends"), systemImage: "person.2") }
         }
+        // A call between two people shows above every screen: it can ring whatever is open.
+        .safeAreaInset(edge: .top) { RingBar() }
         .task(id: me.id) { await session.loadHome() }
         .refreshable { await session.loadHome() }
     }

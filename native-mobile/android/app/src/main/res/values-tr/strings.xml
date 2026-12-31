@@ -429,4 +429,16 @@
     <string name="call_alone" formatted="false">Henüz kimse katılmadı</string>
     <string name="call_on" formatted="false">Sese bağlı</string>
     <string name="call_channel" formatted="false">Ses Kanalı</string>
+    <string name="ring_start">%1$s kişisini ara</string>
+    <string name="ring_incoming">%1$s sizi arıyor…</string>
+    <string name="ring_accept" formatted="false">Aramayı kabul et</string>
+    <string name="ring_decline" formatted="false">Aramayı reddet</string>
+    <string name="ring_end" formatted="false">Aramayı sonlandır</string>
+    <string name="ring_calling">%1$s aranıyor…</string>
+    <string name="ring_active">%1$s ile görüşüyorsun</string>
+    <string name="ring_declined" formatted="false">Arama reddedildi.</string>
+    <string name="ring_no_answer" formatted="false">Yanıt yok.</string>
+    <string name="ring_missed" formatted="false">Cevapsız arama</string>
+    <string name="ring_ended" formatted="false">Çağrı sonlandı</string>
+    <string name="ring_elsewhere" formatted="false">Arama başka bir cihazında yanıtlandı.</string>
 </resources>
