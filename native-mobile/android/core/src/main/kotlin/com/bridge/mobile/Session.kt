@@ -327,7 +327,11 @@ class Session(
     suspend fun sealedCode(): String? = bridge?.sealedCode()
 
     /** Lets another device of the person in by its code; `null` when it was let in. */
-    suspend fun sealedAdmit(code: String): SealedTrouble? = bridge?.sealedAdmit(code)
+    // Without a sign-in there is no device: the step is said to have failed, never to have been done.
+    suspend fun sealedAdmit(code: String): SealedTrouble? {
+        val bridge = bridge ?: return SealedTrouble.STORE
+        return bridge.sealedAdmit(code)
+    }
 
     /** Begins encryption in a conversation, after the person confirmed it; `null` when it was begun. */
     suspend fun sealedBegin(place: Place): SealedTrouble? {
@@ -337,7 +341,10 @@ class Session(
         return trouble
     }
 
-    suspend fun sealedRestart(place: Place): SealedTrouble? = bridge?.sealedRestart(place)
+    suspend fun sealedRestart(place: Place): SealedTrouble? {
+        val bridge = bridge ?: return SealedTrouble.STORE
+        return bridge.sealedRestart(place)
+    }
 
     suspend fun sealedRejoin(place: Place) { bridge?.sealedRejoin(place) }
 
@@ -346,7 +353,10 @@ class Session(
     suspend fun sealedTrust(place: Place): SealedTrust? = bridge?.sealedTrust(place)
 
     /** The codes were compared and are the same (`verified`), or the person goes on without comparing. */
-    suspend fun sealedDecide(place: Place, code: String, verified: Boolean): SealedTrouble? = bridge?.sealedDecide(place, code, verified)
+    suspend fun sealedDecide(place: Place, code: String, verified: Boolean): SealedTrouble? {
+        val bridge = bridge ?: return SealedTrouble.STORE
+        return bridge.sealedDecide(place, code, verified)
+    }
 
     /** Reads where this account is signed in. */
     suspend fun loadDevices() = devicesStep(null) { it.sessions() }
