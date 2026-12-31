@@ -231,4 +231,8 @@
     <string name="app_lock_setting" formatted="false">Блокировать отпечатком, лицом или блокировкой экрана</string>
     <string name="app_locked" formatted="false">Bridge заблокирован</string>
     <string name="app_unlock" formatted="false">Разблокировать</string>
+    <string name="notices_server" formatted="false">Уведомлять на этом сервере</string>
+    <string name="notices_every" formatted="false">Каждое сообщение</string>
+    <string name="notices_mentions" formatted="false">Только упоминания</string>
+    <string name="notices_silent" formatted="false">Без звука</string>
 </resources>

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -64,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bridge.core.Face
 import com.bridge.core.Found
+import com.bridge.core.Notices
 import com.bridge.core.Opened
 import com.bridge.core.Person
 import com.bridge.core.Place
@@ -235,6 +237,7 @@ fun ServerScreen(session: Session, server: ServerRow, open: (Route) -> Unit, bac
     // Null before a search; what the server found after it.
     var found by remember(server.id) { mutableStateOf<List<Found>?>(null) }
     var short by remember(server.id) { mutableStateOf(false) }
+    var choosingNotices by remember(server.id) { mutableStateOf(false) }
     val search: () -> Unit = {
         short = words.trim().length < 2
         if (short) {
@@ -243,7 +246,13 @@ fun ServerScreen(session: Session, server: ServerRow, open: (Route) -> Unit, bac
             scope.launch { found = session.search(server.id, words) }
         }
     }
-    Scaffold(topBar = { Bar(server.name, back, session) }) { padding ->
+    Scaffold(topBar = {
+        Bar(server.name, back, session) {
+            IconButton(onClick = { choosingNotices = true }) {
+                Icon(Icons.Filled.Notifications, contentDescription = stringResource(R.string.notices_server))
+            }
+        }
+    }) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
             item(key = "search") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -292,7 +301,45 @@ fun ServerScreen(session: Session, server: ServerRow, open: (Route) -> Unit, bac
                 }
             }
         }
-    }
+    }    if (choosingNotices) NoticesDialog(session, server.id) { choosingNotices = false }
+}
+
+/** How much this server tells the person; the server keeps it, so every device follows it. */
+@Composable
+private fun NoticesDialog(session: Session, serverId: String, close: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var chosen by remember(serverId) { mutableStateOf<Notices?>(null) }
+    LaunchedEffect(serverId) { chosen = session.serverNotices(serverId) }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(stringResource(R.string.notices_server)) },
+        text = {
+            Column {
+                listOf(
+                    Notices.EVERY to R.string.notices_every,
+                    Notices.ONLY_MENTIONS to R.string.notices_mentions,
+                    Notices.SILENT to R.string.notices_silent,
+                ).forEach { (one, words) ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .selectable(
+                                selected = chosen == one,
+                                enabled = chosen != null,
+                                onClick = { scope.launch { if (session.setServerNotices(serverId, one)) chosen = one } },
+                                role = Role.RadioButton,
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = chosen == one, onClick = null)
+                        Text(stringResource(words), modifier = Modifier.padding(start = 12.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.close)) } },
+    )
 }
 
 @Composable

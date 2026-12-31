@@ -231,4 +231,8 @@
     <string name="app_lock_setting" formatted="false">Mit Fingerabdruck, Gesicht oder Displaysperre sperren</string>
     <string name="app_locked" formatted="false">Bridge ist gesperrt</string>
     <string name="app_unlock" formatted="false">Entsperren</string>
+    <string name="notices_server" formatted="false">Auf diesem Server benachrichtigen</string>
+    <string name="notices_every" formatted="false">Jede Nachricht</string>
+    <string name="notices_mentions" formatted="false">Nur Erwähnungen</string>
+    <string name="notices_silent" formatted="false">Stumm</string>
 </resources>

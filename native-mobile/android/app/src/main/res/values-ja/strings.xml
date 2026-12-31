@@ -231,4 +231,8 @@
     <string name="app_lock_setting" formatted="false">指紋、顔、または画面ロックでロック</string>
     <string name="app_locked" formatted="false">Bridge はロックされています</string>
     <string name="app_unlock" formatted="false">ロック解除</string>
+    <string name="notices_server" formatted="false">このサーバーの通知</string>
+    <string name="notices_every" formatted="false">すべてのメッセージ</string>
+    <string name="notices_mentions" formatted="false">メンションのみ</string>
+    <string name="notices_silent" formatted="false">ミュート</string>
 </resources>

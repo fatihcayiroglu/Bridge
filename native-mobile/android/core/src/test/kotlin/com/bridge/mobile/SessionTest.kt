@@ -134,6 +134,8 @@ class SessionTest {
         assertNull(session.save(channel, "m"))
         assertNull(session.saved())
         assertTrue(!session.unsave("x"))
+        assertNull(session.serverNotices("s"))
+        assertTrue(!session.setServerNotices("s", com.bridge.core.Notices.SILENT))
         session.close()
         scope.cancel()
     }

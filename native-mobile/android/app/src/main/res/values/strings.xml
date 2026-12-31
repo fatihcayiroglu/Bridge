@@ -231,4 +231,8 @@
     <string name="app_lock_setting" formatted="false">Lock with fingerprint, face or screen lock</string>
     <string name="app_locked" formatted="false">Bridge is locked</string>
     <string name="app_unlock" formatted="false">Unlock</string>
+    <string name="notices_server" formatted="false">Notify me in this server</string>
+    <string name="notices_every" formatted="false">Every message</string>
+    <string name="notices_mentions" formatted="false">Only mentions</string>
+    <string name="notices_silent" formatted="false">Muted</string>
 </resources>

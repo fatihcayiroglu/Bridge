@@ -12,6 +12,7 @@ mod cues;
 mod devices;
 mod find;
 mod links;
+mod notices;
 mod pairing;
 mod people;
 mod play;
@@ -27,6 +28,7 @@ pub use cues::{CUE_RATE, Cue, cue_sound};
 pub use devices::{SessionRow, SessionsView};
 pub use find::{Found, SavedRow};
 pub use links::{LinkPlace, Opened, opened_link};
+pub use notices::Notices;
 pub use pairing::{PairAsk, PairOffer, Paired};
 pub use people::{AskRow, BlockedRow, FriendRow, PeopleView, Presence};
 pub use play::{

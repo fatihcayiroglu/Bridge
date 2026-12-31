@@ -229,3 +229,7 @@
 "app_lock_setting" = "指紋、顔、または画面ロックでロック";
 "app_locked" = "Bridge はロックされています";
 "app_unlock" = "ロック解除";
+"notices_server" = "このサーバーの通知";
+"notices_every" = "すべてのメッセージ";
+"notices_mentions" = "メンションのみ";
+"notices_silent" = "ミュート";

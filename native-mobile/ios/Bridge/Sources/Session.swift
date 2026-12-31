@@ -498,6 +498,20 @@ final class Session: ObservableObject {
         directs = bridge.directs()
     }
 
+    /// How much a server tells this person; nil where the server did not say, and says why.
+    func serverNotices(_ serverId: String) async -> Notices? {
+        guard let bridge else { return nil }
+        var notices: Notices?
+        await attempt { notices = try await bridge.serverNotices(serverId: serverId) }
+        return notices
+    }
+
+    @discardableResult
+    func setServerNotices(_ serverId: String, _ notices: Notices) async -> Bool {
+        guard let bridge else { return false }
+        return await attempt { try await bridge.setServerNotices(serverId: serverId, notices: notices) }
+    }
+
     /// A link the system handed over; what is not a place is dropped.
     func openLink(_ url: String) {
         if let link = openedLink(url: url) { opened = link }

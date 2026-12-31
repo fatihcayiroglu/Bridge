@@ -229,3 +229,7 @@
 "app_lock_setting" = "Bloquear com digital, rosto ou bloqueio de tela";
 "app_locked" = "O Bridge está bloqueado";
 "app_unlock" = "Desbloquear";
+"notices_server" = "Avisar neste servidor";
+"notices_every" = "Todas as mensagens";
+"notices_mentions" = "Só menções";
+"notices_silent" = "Silenciado";

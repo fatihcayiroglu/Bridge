@@ -229,3 +229,7 @@
 "app_lock_setting" = "Mit Fingerabdruck, Gesicht oder Displaysperre sperren";
 "app_locked" = "Bridge ist gesperrt";
 "app_unlock" = "Entsperren";
+"notices_server" = "Auf diesem Server benachrichtigen";
+"notices_every" = "Jede Nachricht";
+"notices_mentions" = "Nur Erwähnungen";
+"notices_silent" = "Stumm";

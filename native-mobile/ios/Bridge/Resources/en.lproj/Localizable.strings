@@ -229,3 +229,7 @@
 "app_lock_setting" = "Lock with fingerprint, face or screen lock";
 "app_locked" = "Bridge is locked";
 "app_unlock" = "Unlock";
+"notices_server" = "Notify me in this server";
+"notices_every" = "Every message";
+"notices_mentions" = "Only mentions";
+"notices_silent" = "Muted";

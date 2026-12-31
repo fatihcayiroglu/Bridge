@@ -229,3 +229,7 @@
 "app_lock_setting" = "Bloquear con huella, rostro o bloqueo de pantalla";
 "app_locked" = "Bridge está bloqueado";
 "app_unlock" = "Desbloquear";
+"notices_server" = "Avisarme en este servidor";
+"notices_every" = "Todos los mensajes";
+"notices_mentions" = "Solo menciones";
+"notices_silent" = "Silenciado";

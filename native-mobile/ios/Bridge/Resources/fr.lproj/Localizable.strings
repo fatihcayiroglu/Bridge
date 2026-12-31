@@ -229,3 +229,7 @@
 "app_lock_setting" = "Verrouiller par empreinte, visage ou verrouillage de l’écran";
 "app_locked" = "Bridge est verrouillé";
 "app_unlock" = "Déverrouiller";
+"notices_server" = "Me notifier sur ce serveur";
+"notices_every" = "Chaque message";
+"notices_mentions" = "Mentions seulement";
+"notices_silent" = "Muet";

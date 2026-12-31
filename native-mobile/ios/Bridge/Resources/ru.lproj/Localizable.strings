@@ -229,3 +229,7 @@
 "app_lock_setting" = "Блокировать отпечатком, лицом или блокировкой экрана";
 "app_locked" = "Bridge заблокирован";
 "app_unlock" = "Разблокировать";
+"notices_server" = "Уведомлять на этом сервере";
+"notices_every" = "Каждое сообщение";
+"notices_mentions" = "Только упоминания";
+"notices_silent" = "Без звука";

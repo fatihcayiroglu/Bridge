@@ -162,6 +162,8 @@ struct ServerView: View {
     /// Nil before a search; what the server found after it.
     @State private var found: [Found]?
     @State private var short = false
+    /// Nil until the server said how much it tells this person.
+    @State private var notices: Notices?
 
     var body: some View {
         List {
@@ -221,7 +223,30 @@ struct ServerView: View {
                 short = false
             }
         }
-        .task(id: server.id) { await session.loadChannels(server.id) }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                // The server keeps the choice, so every device of the person follows it.
+                Menu {
+                    Picker(String(localized: "notices_server"), selection: Binding(
+                        get: { notices ?? .every },
+                        set: { chosen in
+                            Task { if await session.setServerNotices(server.id, chosen) { notices = chosen } }
+                        }
+                    )) {
+                        Text(String(localized: "notices_every")).tag(Notices.every)
+                        Text(String(localized: "notices_mentions")).tag(Notices.onlyMentions)
+                        Text(String(localized: "notices_silent")).tag(Notices.silent)
+                    }
+                } label: {
+                    Image(systemName: "bell").accessibilityLabel(String(localized: "notices_server"))
+                }
+                .disabled(notices == nil)
+            }
+        }
+        .task(id: server.id) {
+            await session.loadChannels(server.id)
+            notices = await session.serverNotices(server.id)
+        }
     }
 }
 

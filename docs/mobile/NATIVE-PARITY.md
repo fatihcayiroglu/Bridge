@@ -84,7 +84,9 @@ keys changed, restarting or rejoining a conversation the phone cannot follow, ed
 in a folder backups leave out, its key in the Keystore or Keychain. Tested in the crate against a fake server with the
 server's rules, and between two phones against a real server (`two_phones_write_end_to_end_encrypted`: the server keeps no
 word, and a restarted phone reads its history). Reactions and replies are not carried in an encrypted conversation yet and
-are not offered there. Message requests, the profile, privacy, notification rules and quiet hours are not there yet. The
+are not offered there. How much a server tells the person (every message, only mentions, or nothing), kept by the server for every device
+(2026-12-31, `bridge-mobile/src/notices.rs`, tested against a real server). Message requests, the profile, privacy,
+the rules of a single channel and quiet hours are not there yet. The
 screens are compiled and tested only in CI.
 ¹⁰ Bridge World and the ten games (D47-01-09): entering the world of a voice channel (in its voice room muted and deaf, the
 phones have no calls yet), walking by the four held buttons or to a game's portal by itself, playing, looking on and

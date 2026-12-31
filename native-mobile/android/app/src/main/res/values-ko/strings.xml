@@ -231,4 +231,8 @@
     <string name="app_lock_setting" formatted="false">지문, 얼굴 또는 화면 잠금으로 잠그기</string>
     <string name="app_locked" formatted="false">Bridge가 잠겨 있습니다</string>
     <string name="app_unlock" formatted="false">잠금 해제</string>
+    <string name="notices_server" formatted="false">이 서버의 알림</string>
+    <string name="notices_every" formatted="false">모든 메시지</string>
+    <string name="notices_mentions" formatted="false">멘션만</string>
+    <string name="notices_silent" formatted="false">음소거</string>
 </resources>

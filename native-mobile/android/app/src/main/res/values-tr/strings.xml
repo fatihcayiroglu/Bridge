@@ -231,4 +231,8 @@
     <string name="app_lock_setting" formatted="false">Parmak izi, yüz veya ekran kilidiyle kilitle</string>
     <string name="app_locked" formatted="false">Bridge kilitli</string>
     <string name="app_unlock" formatted="false">Kilidi aç</string>
+    <string name="notices_server" formatted="false">Bu sunucuda bildir</string>
+    <string name="notices_every" formatted="false">Her mesaj</string>
+    <string name="notices_mentions" formatted="false">Yalnız bahsetmeler</string>
+    <string name="notices_silent" formatted="false">Sessiz</string>
 </resources>

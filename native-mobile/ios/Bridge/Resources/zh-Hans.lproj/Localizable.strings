@@ -229,3 +229,7 @@
 "app_lock_setting" = "使用指纹、面容或屏幕锁锁定";
 "app_locked" = "Bridge 已锁定";
 "app_unlock" = "解锁";
+"notices_server" = "此服务器的通知";
+"notices_every" = "所有消息";
+"notices_mentions" = "仅提及";
+"notices_silent" = "静音";

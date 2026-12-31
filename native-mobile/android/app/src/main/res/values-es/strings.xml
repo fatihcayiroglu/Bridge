@@ -231,4 +231,8 @@
     <string name="app_lock_setting" formatted="false">Bloquear con huella, rostro o bloqueo de pantalla</string>
     <string name="app_locked" formatted="false">Bridge está bloqueado</string>
     <string name="app_unlock" formatted="false">Desbloquear</string>
+    <string name="notices_server" formatted="false">Avisarme en este servidor</string>
+    <string name="notices_every" formatted="false">Todos los mensajes</string>
+    <string name="notices_mentions" formatted="false">Solo menciones</string>
+    <string name="notices_silent" formatted="false">Silenciado</string>
 </resources>

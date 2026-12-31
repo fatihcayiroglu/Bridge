@@ -232,3 +232,7 @@ share_out ShareOut
 app_lock_setting AppLockSetting
 app_locked AppLocked
 app_unlock AppUnlock
+notices_server NoticesServer
+notices_every NoticesEvery
+notices_mentions NoticesOnlyMe
+notices_silent NoticesSilent

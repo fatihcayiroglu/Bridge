@@ -935,6 +935,23 @@ async fn a_phone_joins_a_server_by_an_invite() {
     assert_eq!(phone_b.place_of_link(link).await, Ok(None));
     let link = bridge_mobile::opened_link(&format!("bridge://dm/{}", host.id)).unwrap();
     assert_eq!(phone_b.place_of_link(link).await, Ok(None));
+    // How much the server tells: every message until chosen otherwise, kept by the server for every device.
+    use bridge_mobile::Notices;
+    assert_eq!(
+        phone_b.server_notices(server.id.clone()).await,
+        Ok(Notices::Every)
+    );
+    for chosen in [Notices::OnlyMentions, Notices::Silent, Notices::Every] {
+        phone_b
+            .set_server_notices(server.id.clone(), chosen)
+            .await
+            .unwrap();
+        assert_eq!(phone_b.server_notices(server.id.clone()).await, Ok(chosen));
+    }
+    assert!(
+        phone_b.server_notices(elsewhere.id.clone()).await.is_err(),
+        "not a member there"
+    );
 }
 
 /// End-to-end encrypted direct messages between two phones (ADR-0016): one begins encryption, the other is let in,

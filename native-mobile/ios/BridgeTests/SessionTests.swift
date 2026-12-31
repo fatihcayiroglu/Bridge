@@ -193,6 +193,10 @@ final class SessionTests: XCTestCase {
         XCTAssertNil(list)
         let unsaved = await session.unsave("x")
         XCTAssertFalse(unsaved)
+        let notices = await session.serverNotices("s")
+        XCTAssertNil(notices)
+        let silenced = await session.setServerNotices("s", .silent)
+        XCTAssertFalse(silenced)
     }
 
     func testSigningOutEverywhereNeedsASignInFirst() async {

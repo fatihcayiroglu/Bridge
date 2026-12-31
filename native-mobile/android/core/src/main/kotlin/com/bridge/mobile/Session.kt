@@ -12,6 +12,7 @@ import com.bridge.core.Frame
 import com.bridge.core.GameInfo
 import com.bridge.core.GamePress
 import com.bridge.core.Link
+import com.bridge.core.Notices
 import com.bridge.core.LinkPlace
 import com.bridge.core.Opened
 import com.bridge.core.PairAsk
@@ -458,6 +459,19 @@ class Session(
 
     /** A link that opened the app, until the screen has followed it. */
     val opened: StateFlow<Opened?> = _opened.asStateFlow()
+
+    /** How much a server tells this person; null where the server did not say, and says why. */
+    suspend fun serverNotices(serverId: String): Notices? {
+        val bridge = bridge ?: return null
+        var notices: Notices? = null
+        attempt { notices = bridge.serverNotices(serverId) }
+        return notices
+    }
+
+    suspend fun setServerNotices(serverId: String, notices: Notices): Boolean {
+        val bridge = bridge ?: return false
+        return attempt { bridge.setServerNotices(serverId, notices) }
+    }
 
     /** A link the system handed over; what is not a place is dropped. */
     fun openLink(url: String) {

@@ -229,3 +229,7 @@
 "app_lock_setting" = "지문, 얼굴 또는 화면 잠금으로 잠그기";
 "app_locked" = "Bridge가 잠겨 있습니다";
 "app_unlock" = "잠금 해제";
+"notices_server" = "이 서버의 알림";
+"notices_every" = "모든 메시지";
+"notices_mentions" = "멘션만";
+"notices_silent" = "음소거";

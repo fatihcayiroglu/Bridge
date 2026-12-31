@@ -231,4 +231,8 @@
     <string name="app_lock_setting" formatted="false">Bloquear com digital, rosto ou bloqueio de tela</string>
     <string name="app_locked" formatted="false">O Bridge está bloqueado</string>
     <string name="app_unlock" formatted="false">Desbloquear</string>
+    <string name="notices_server" formatted="false">Avisar neste servidor</string>
+    <string name="notices_every" formatted="false">Todas as mensagens</string>
+    <string name="notices_mentions" formatted="false">Só menções</string>
+    <string name="notices_silent" formatted="false">Silenciado</string>
 </resources>

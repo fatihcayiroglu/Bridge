@@ -231,4 +231,8 @@
     <string name="app_lock_setting" formatted="false">使用指纹、面容或屏幕锁锁定</string>
     <string name="app_locked" formatted="false">Bridge 已锁定</string>
     <string name="app_unlock" formatted="false">解锁</string>
+    <string name="notices_server" formatted="false">此服务器的通知</string>
+    <string name="notices_every" formatted="false">所有消息</string>
+    <string name="notices_mentions" formatted="false">仅提及</string>
+    <string name="notices_silent" formatted="false">静音</string>
 </resources>
