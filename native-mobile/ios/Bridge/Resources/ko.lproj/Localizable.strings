@@ -303,6 +303,14 @@
 "inbox_read_all" = "모두 읽음으로 표시";
 "inbox_none" = "새 알림이 없습니다";
 "polls" = "설문";
+"poll_new" = "새 설문";
+"poll_create" = "투표 만들기";
+"poll_question" = "설문 질문";
+"poll_options_needed" = "선택지가 한 줄에 하나씩 2~10개 필요합니다.";
+"poll_changeable" = "투표 변경 가능";
+"poll_duration" = "설문 기간";
+"poll_no_end" = "기한 없음";
+"poll_load_failed" = "설문을 불러오지 못했습니다.";
 "polls_none" = "이 채널에는 아직 설문이 없습니다.";
 "poll_votes" = "%1$@표";
 "poll_closed" = "투표 종료";

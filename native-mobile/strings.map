@@ -306,6 +306,14 @@ inbox_directs NoticesPrivate
 inbox_read_all NoticesReadAll
 inbox_none NoticesNone
 polls Polls
+poll_new PollNew
+poll_create PollCreate
+poll_question PollQuestion
+poll_options_needed PollOptionsNeeded
+poll_changeable PollChangeable
+poll_duration PollDuration
+poll_no_end PollNoEnd
+poll_load_failed PollsLoadFailed
 polls_none PollsEmpty
 poll_votes PollVotes
 poll_closed PollClosed

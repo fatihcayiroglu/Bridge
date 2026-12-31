@@ -1349,7 +1349,22 @@ async fn a_phone_votes_in_a_poll() {
         panic!("no second step on this account")
     };
     until(&mut told, |c| *c == Changed::Link { link: Link::Online }).await;
+    let created = bridge
+        .create_poll(
+            channel.id.clone(),
+            " Which days? ".into(),
+            "Monday\n\nTuesday ".into(),
+            true,
+            false,
+            60,
+        )
+        .await
+        .unwrap();
+    assert_eq!(created.question, "Which days?");
+    assert_eq!(created.choices[1].words, "Tuesday");
+    assert!(created.several && !created.changeable && created.closes.is_some());
     let polls = bridge.polls(channel.id.clone()).await.unwrap();
+    assert!(polls.iter().any(|p| p.id == created.id));
     let poll = polls
         .iter()
         .find(|p| p.id == made.id)

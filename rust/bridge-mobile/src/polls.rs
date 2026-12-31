@@ -1,8 +1,7 @@
 //! The polls of a channel on the phone (A7): each question with its answers, how many chose each, this account's own
-//! choice, and voting, changing the vote where the poll allows it, or taking it back. The server counts and decides;
-//! making a poll stays on the web and the desktop.
+//! choice, and voting, changing the vote where the poll allows it, or taking it back. The server counts votes and checks permission to publish.
 
-use bridge_net::Poll;
+use bridge_net::{NewPoll, POLL_OPTION_MAX, POLL_OPTIONS, POLL_QUESTION_MAX, Poll};
 
 use crate::Trouble;
 use crate::bridge::Bridge;
@@ -66,8 +65,54 @@ fn now() -> f64 {
         .map_or(0.0, |d| d.as_millis() as f64)
 }
 
+// Match the server's JavaScript string lengths so that it never silently truncates a choice.
+fn poll_text(question: &str, answers: &str) -> Result<(String, Vec<String>), Trouble> {
+    let question = question.trim();
+    let choices: Vec<_> = answers
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_owned)
+        .collect();
+    if question.is_empty() || !POLL_OPTIONS.contains(&choices.len()) {
+        return Err(Trouble::Refused {
+            code: "INVALID_POLL".into(),
+        });
+    }
+    if question.encode_utf16().count() > POLL_QUESTION_MAX
+        || choices.iter().any(|s| s.encode_utf16().count() > POLL_OPTION_MAX)
+    {
+        return Err(Trouble::TooLong);
+    }
+    Ok((question.to_owned(), choices))
+}
+
 #[uniffi::export(async_runtime = "tokio")]
 impl Bridge {
+    /// Return the POST response directly. A failed follow-up read must not prompt another POST.
+    pub async fn create_poll(
+        &self,
+        channel_id: String,
+        question: String,
+        answers: String,
+        several: bool,
+        changeable: bool,
+        minutes: u32,
+    ) -> Result<PollRow, Trouble> {
+        let (question, options) = poll_text(&question, &answers)?;
+        let poll = NewPoll {
+            question,
+            options,
+            multi_select: several,
+            allow_vote_change: changeable,
+            minutes,
+        };
+        let inner = self.inner();
+        let session = inner.session()?;
+        let made = inner.heard(inner.api.poll_create(&session, &channel_id, &poll).await)?;
+        Ok(PollRow::of(&made, now()))
+    }
+
     /// The polls of a channel, as the server shows them to this account.
     pub async fn polls(&self, channel_id: String) -> Result<Vec<PollRow>, Trouble> {
         let inner = self.inner();
@@ -108,6 +153,23 @@ impl Bridge {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn poll_drafts_follow_server_limits_and_preserve_order() {
+        let (question, choices) = poll_text(" Ne zaman? ", " Cuma\r\n \n Cumartesi ").unwrap();
+        assert_eq!(question, "Ne zaman?");
+        assert_eq!(choices, ["Cuma", "Cumartesi"]);
+        assert!(poll_text(" ", "A\nB").is_err());
+        assert!(poll_text("?", "A\n ").is_err());
+        assert!(poll_text("?", &"A\n".repeat(11)).is_err());
+        assert!(poll_text(&"x".repeat(300), &"A\n".repeat(10)).is_ok());
+        assert_eq!(poll_text(&"x".repeat(301), "A\nB"), Err(Trouble::TooLong));
+        assert!(poll_text("?", &format!("A\n{}", "🙂".repeat(50))).is_ok());
+        assert_eq!(
+            poll_text("?", &format!("A\n{}", "🙂".repeat(51))),
+            Err(Trouble::TooLong)
+        );
+    }
 
     fn poll(value: serde_json::Value) -> Poll {
         serde_json::from_value(value).unwrap()

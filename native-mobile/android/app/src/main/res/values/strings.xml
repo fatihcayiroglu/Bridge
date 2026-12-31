@@ -305,6 +305,14 @@
     <string name="inbox_read_all" formatted="false">Mark all as read</string>
     <string name="inbox_none" formatted="false">Nothing new</string>
     <string name="polls" formatted="false">Polls</string>
+    <string name="poll_new" formatted="false">New poll</string>
+    <string name="poll_create" formatted="false">Create poll</string>
+    <string name="poll_question" formatted="false">Poll question</string>
+    <string name="poll_options_needed" formatted="false">2 to 10 options are needed, one per line.</string>
+    <string name="poll_changeable" formatted="false">Vote can be changed</string>
+    <string name="poll_duration" formatted="false">Poll duration</string>
+    <string name="poll_no_end" formatted="false">No expiry</string>
+    <string name="poll_load_failed" formatted="false">Polls could not be loaded.</string>
     <string name="polls_none" formatted="false">There are no polls in this channel yet.</string>
     <string name="poll_votes">%1$s votes</string>
     <string name="poll_closed" formatted="false">Voting has ended</string>

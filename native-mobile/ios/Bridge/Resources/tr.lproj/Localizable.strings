@@ -303,6 +303,14 @@
 "inbox_read_all" = "Tümünü okundu say";
 "inbox_none" = "Yeni bildirim yok";
 "polls" = "Anketler";
+"poll_new" = "Yeni anket";
+"poll_create" = "Anket oluştur";
+"poll_question" = "Anket sorusu";
+"poll_options_needed" = "Her satıra bir tane olmak üzere 2-10 seçenek gerekli.";
+"poll_changeable" = "Oy değiştirilebilir";
+"poll_duration" = "Anket süresi";
+"poll_no_end" = "Süresiz";
+"poll_load_failed" = "Anketler yüklenemedi.";
 "polls_none" = "Bu kanalda henüz anket yok.";
 "poll_votes" = "%1$@ oy";
 "poll_closed" = "Oylama bitti";

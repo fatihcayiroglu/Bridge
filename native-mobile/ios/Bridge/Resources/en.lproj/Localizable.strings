@@ -303,6 +303,14 @@
 "inbox_read_all" = "Mark all as read";
 "inbox_none" = "Nothing new";
 "polls" = "Polls";
+"poll_new" = "New poll";
+"poll_create" = "Create poll";
+"poll_question" = "Poll question";
+"poll_options_needed" = "2 to 10 options are needed, one per line.";
+"poll_changeable" = "Vote can be changed";
+"poll_duration" = "Poll duration";
+"poll_no_end" = "No expiry";
+"poll_load_failed" = "Polls could not be loaded.";
 "polls_none" = "There are no polls in this channel yet.";
 "poll_votes" = "%1$@ votes";
 "poll_closed" = "Voting has ended";

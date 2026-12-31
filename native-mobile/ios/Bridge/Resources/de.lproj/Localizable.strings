@@ -303,6 +303,14 @@
 "inbox_read_all" = "Alles als gelesen markieren";
 "inbox_none" = "Nichts Neues";
 "polls" = "Umfragen";
+"poll_new" = "Neue Umfrage";
+"poll_create" = "Umfrage erstellen";
+"poll_question" = "Umfragefrage";
+"poll_options_needed" = "Es werden 2 bis 10 Optionen benötigt, eine pro Zeile.";
+"poll_changeable" = "Stimme kann geändert werden";
+"poll_duration" = "Umfragedauer";
+"poll_no_end" = "Unbegrenzt";
+"poll_load_failed" = "Umfragen konnten nicht geladen werden.";
 "polls_none" = "In diesem Kanal gibt es noch keine Umfragen.";
 "poll_votes" = "%1$@ Stimmen";
 "poll_closed" = "Abstimmung beendet";

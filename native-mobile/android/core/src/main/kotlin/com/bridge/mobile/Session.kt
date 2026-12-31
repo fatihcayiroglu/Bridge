@@ -687,6 +687,16 @@ class Session(
     /** Takes this account's vote back, where the poll allows it. */
     suspend fun unvote(channelId: String, pollId: String): List<PollRow>? = pollStep { it.unvote(channelId, pollId) }
 
+    suspend fun createPoll(
+        channelId: String, question: String, answers: String,
+        several: Boolean, changeable: Boolean, minutes: UInt,
+    ): PollRow? {
+        val client = bridge ?: return null
+        var made: PollRow? = null
+        val ok = attempt { made = client.createPoll(channelId, question, answers, several, changeable, minutes) }
+        return if (ok) made else null
+    }
+
     private suspend fun pollStep(step: suspend (Bridge) -> List<PollRow>): List<PollRow>? {
         val bridge = bridge ?: return null
         var rows: List<PollRow>? = null

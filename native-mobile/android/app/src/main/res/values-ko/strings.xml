@@ -305,6 +305,14 @@
     <string name="inbox_read_all" formatted="false">모두 읽음으로 표시</string>
     <string name="inbox_none" formatted="false">새 알림이 없습니다</string>
     <string name="polls" formatted="false">설문</string>
+    <string name="poll_new" formatted="false">새 설문</string>
+    <string name="poll_create" formatted="false">투표 만들기</string>
+    <string name="poll_question" formatted="false">설문 질문</string>
+    <string name="poll_options_needed" formatted="false">선택지가 한 줄에 하나씩 2~10개 필요합니다.</string>
+    <string name="poll_changeable" formatted="false">투표 변경 가능</string>
+    <string name="poll_duration" formatted="false">설문 기간</string>
+    <string name="poll_no_end" formatted="false">기한 없음</string>
+    <string name="poll_load_failed" formatted="false">설문을 불러오지 못했습니다.</string>
     <string name="polls_none" formatted="false">이 채널에는 아직 설문이 없습니다.</string>
     <string name="poll_votes">%1$s표</string>
     <string name="poll_closed" formatted="false">투표 종료</string>

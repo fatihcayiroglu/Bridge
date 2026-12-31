@@ -743,6 +743,17 @@ final class Session: ObservableObject {
         await pollStep { try await $0.unvote(channelId: channelId, pollId: pollId) }
     }
 
+    func createPoll(_ channelId: String, question: String, answers: String,
+                    several: Bool, changeable: Bool, minutes: UInt32) async -> PollRow? {
+        guard let bridge else { return nil }
+        var made: PollRow?
+        let ok = await attempt {
+            made = try await bridge.createPoll(channelId: channelId, question: question, answers: answers,
+                                                several: several, changeable: changeable, minutes: minutes)
+        }
+        return ok ? made : nil
+    }
+
     private func pollStep(_ step: (Bridge) async throws -> [PollRow]) async -> [PollRow]? {
         guard let bridge else { return nil }
         var rows: [PollRow]?

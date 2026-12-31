@@ -129,7 +129,7 @@ against a real server); making events stays on the web and the desktop. The inbo
 that wait, with their counts, each read when it is opened and leading to where it was said, or all read at once
 (2026-12-31, `bridge-mobile/src/inbox.rs`, read against a real server). The polls of a channel: each answer with its
 count and one's own choice, a vote given, changed or taken back where the poll allows it (2026-12-31, `polls.rs`, voted
-against a real server); making a poll stays on the web and the desktop. A saved message is brought back to mind in an hour, a
+against a real server). Both apps have a channel poll form with 2–10 answers, multiple choice, vote changes and optional expiry. Native creation checks are pending. A saved message is brought back to mind in an hour, a
 day or a week, or the reminder taken away (2026-12-31, set and taken away against a real server). The pages of a channel
 are read and its tasks added and ticked off, those still to do first; a task changed by somebody else meanwhile is not
 changed over them (2026-12-31, `notes.rs`, against a real server); writing pages stays on the web and the desktop. The

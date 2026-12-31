@@ -305,6 +305,14 @@
     <string name="inbox_read_all" formatted="false">Tout marquer comme lu</string>
     <string name="inbox_none" formatted="false">Rien de nouveau</string>
     <string name="polls" formatted="false">Sondages</string>
+    <string name="poll_new" formatted="false">Nouveau sondage</string>
+    <string name="poll_create" formatted="false">Créer un sondage</string>
+    <string name="poll_question" formatted="false">Question du sondage</string>
+    <string name="poll_options_needed" formatted="false">Il faut 2 à 10 options, une par ligne.</string>
+    <string name="poll_changeable" formatted="false">Le vote peut être modifié</string>
+    <string name="poll_duration" formatted="false">Durée du sondage</string>
+    <string name="poll_no_end" formatted="false">Sans expiration</string>
+    <string name="poll_load_failed" formatted="false">Impossible de charger les sondages.</string>
     <string name="polls_none" formatted="false">Il n’y a pas encore de sondage dans ce salon.</string>
     <string name="poll_votes">%1$s votes</string>
     <string name="poll_closed" formatted="false">Vote terminé</string>

@@ -303,6 +303,14 @@
 "inbox_read_all" = "Tout marquer comme lu";
 "inbox_none" = "Rien de nouveau";
 "polls" = "Sondages";
+"poll_new" = "Nouveau sondage";
+"poll_create" = "Créer un sondage";
+"poll_question" = "Question du sondage";
+"poll_options_needed" = "Il faut 2 à 10 options, une par ligne.";
+"poll_changeable" = "Le vote peut être modifié";
+"poll_duration" = "Durée du sondage";
+"poll_no_end" = "Sans expiration";
+"poll_load_failed" = "Impossible de charger les sondages.";
 "polls_none" = "Il n’y a pas encore de sondage dans ce salon.";
 "poll_votes" = "%1$@ votes";
 "poll_closed" = "Vote terminé";

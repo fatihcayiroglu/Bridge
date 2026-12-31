@@ -305,6 +305,14 @@
     <string name="inbox_read_all" formatted="false">Отметить всё прочитанным</string>
     <string name="inbox_none" formatted="false">Ничего нового</string>
     <string name="polls" formatted="false">Опросы</string>
+    <string name="poll_new" formatted="false">Новый опрос</string>
+    <string name="poll_create" formatted="false">Создать опрос</string>
+    <string name="poll_question" formatted="false">Вопрос опроса</string>
+    <string name="poll_options_needed" formatted="false">Нужно от 2 до 10 вариантов, по одному в строке.</string>
+    <string name="poll_changeable" formatted="false">Голос можно изменить</string>
+    <string name="poll_duration" formatted="false">Длительность опроса</string>
+    <string name="poll_no_end" formatted="false">Без срока</string>
+    <string name="poll_load_failed" formatted="false">Не удалось загрузить опросы.</string>
     <string name="polls_none" formatted="false">В этом канале пока нет опросов.</string>
     <string name="poll_votes">Голосов: %1$s</string>
     <string name="poll_closed" formatted="false">Голосование завершено</string>

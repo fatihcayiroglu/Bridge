@@ -303,6 +303,14 @@
 "inbox_read_all" = "全部标为已读";
 "inbox_none" = "没有新通知";
 "polls" = "投票";
+"poll_new" = "新建投票";
+"poll_create" = "创建投票";
+"poll_question" = "投票问题";
+"poll_options_needed" = "需要 2 到 10 个选项，每行一个。";
+"poll_changeable" = "可更改投票";
+"poll_duration" = "投票时长";
+"poll_no_end" = "无期限";
+"poll_load_failed" = "无法加载投票。";
 "polls_none" = "此频道暂无投票。";
 "poll_votes" = "%1$@ 票";
 "poll_closed" = "投票已结束";

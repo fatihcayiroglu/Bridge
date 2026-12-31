@@ -303,6 +303,14 @@
 "inbox_read_all" = "Marcar todo como leído";
 "inbox_none" = "Nada nuevo";
 "polls" = "Encuestas";
+"poll_new" = "Nueva encuesta";
+"poll_create" = "Crear encuesta";
+"poll_question" = "Pregunta de la encuesta";
+"poll_options_needed" = "Se necesitan de 2 a 10 opciones, una por línea.";
+"poll_changeable" = "Se puede cambiar el voto";
+"poll_duration" = "Duración de la encuesta";
+"poll_no_end" = "Sin caducidad";
+"poll_load_failed" = "No se pudieron cargar las encuestas.";
 "polls_none" = "Aún no hay encuestas en este canal.";
 "poll_votes" = "%1$@ votos";
 "poll_closed" = "Votación cerrada";

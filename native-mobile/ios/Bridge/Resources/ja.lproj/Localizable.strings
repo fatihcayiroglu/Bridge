@@ -303,6 +303,14 @@
 "inbox_read_all" = "すべて既読にする";
 "inbox_none" = "新しい通知はありません";
 "polls" = "投票";
+"poll_new" = "新しい投票";
+"poll_create" = "アンケートを作成";
+"poll_question" = "投票の質問";
+"poll_options_needed" = "選択肢は1行に1つ、2～10個必要です。";
+"poll_changeable" = "投票を変更可能";
+"poll_duration" = "投票期間";
+"poll_no_end" = "期限なし";
+"poll_load_failed" = "投票を読み込めませんでした。";
 "polls_none" = "このチャンネルにはまだ投票がありません。";
 "poll_votes" = "%1$@ 票";
 "poll_closed" = "投票終了";

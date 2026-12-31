@@ -305,6 +305,14 @@
     <string name="inbox_read_all" formatted="false">Marcar tudo como lido</string>
     <string name="inbox_none" formatted="false">Nada de novo</string>
     <string name="polls" formatted="false">Enquetes</string>
+    <string name="poll_new" formatted="false">Nova enquete</string>
+    <string name="poll_create" formatted="false">Criar enquete</string>
+    <string name="poll_question" formatted="false">Pergunta da enquete</string>
+    <string name="poll_options_needed" formatted="false">São necessárias 2 a 10 opções, uma por linha.</string>
+    <string name="poll_changeable" formatted="false">O voto pode ser alterado</string>
+    <string name="poll_duration" formatted="false">Duração da enquete</string>
+    <string name="poll_no_end" formatted="false">Sem expiração</string>
+    <string name="poll_load_failed" formatted="false">Não foi possível carregar as enquetes.</string>
     <string name="polls_none" formatted="false">Ainda não há enquetes neste canal.</string>
     <string name="poll_votes">%1$s votos</string>
     <string name="poll_closed" formatted="false">Votação encerrada</string>
