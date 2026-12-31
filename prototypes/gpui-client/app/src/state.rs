@@ -805,6 +805,38 @@ pub struct AudioDevices {
     pub error: Option<String>,
 }
 
+const DEVICES_EVERY_MS: i64 = 10_000;
+
+/// What to say of the devices between two readings: one that went away and was chosen comes first, since the call
+/// now goes through the system's own; then one that came. Nothing when nothing changed.
+fn device_change(before: &AudioDevices, now: &AudioDevices, prefs: &VoicePrefs) -> Option<String> {
+    let both = |list: &AudioDevices| {
+        list.inputs
+            .iter()
+            .chain(&list.outputs)
+            .map(|d| (d.id.clone(), d.name.clone()))
+            .collect::<Vec<_>>()
+    };
+    let (was, is) = (both(before), both(now));
+    let chosen = [&prefs.input_device, &prefs.output_device];
+    let went = was.iter().find(|(id, _)| {
+        !is.iter().any(|(i, _)| i == id) && chosen.iter().any(|c| c.as_deref() == Some(id))
+    });
+    if let Some((_, name)) = went {
+        return Some(crate::i18n::tf(
+            crate::i18n::Msg::DeviceWent,
+            &[("name", name)],
+        ));
+    }
+    let came = is
+        .iter()
+        .find(|(id, _)| !was.iter().any(|(w, _)| w == id))?;
+    Some(crate::i18n::tf(
+        crate::i18n::Msg::DeviceCame,
+        &[("name", &came.1)],
+    ))
+}
+
 /// Live meters (0–100 peak) and whether the microphone is transmitting now.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct AudioLevels {
@@ -1340,6 +1372,8 @@ pub struct AppState {
     /// Pictures that no message brought: stickers, servers, this person.
     pub(crate) pictures: Vec<String>,
     pub audio_devices: AudioDevices,
+    /// When the devices were last asked for during a call, so that one plugged in or out is noticed (D15-02-03).
+    pub(crate) devices_asked_at: i64,
     pub audio_levels: AudioLevels,
     pub capture_targets: CaptureChoices,
     pub capture_status: CaptureStatus,
@@ -3625,6 +3659,16 @@ impl AppState {
         }
     }
 
+    /// During a call the devices are read again now and then: the system tells no program when one is plugged in or
+    /// out. Each reading runs apart from the call.
+    pub fn devices_due(&mut self, now: i64) -> Vec<Command> {
+        if self.voice.is_none() || now - self.devices_asked_at < DEVICES_EVERY_MS {
+            return vec![];
+        }
+        self.devices_asked_at = now;
+        vec![Command::ListAudioDevices]
+    }
+
     /// Next input device (default → each device → default). Applies at the next join.
     pub fn cycle_input_device(&mut self) -> Vec<Command> {
         if self.audio_devices.inputs.is_empty() {
@@ -4101,6 +4145,14 @@ impl AppState {
                 vec![]
             }
             NetEvent::AudioDevices(devices) => {
+                // In a call, a device plugged in or out is said; not on the first reading, nor outside a call.
+                if self.voice.is_some()
+                    && !self.audio_devices.inputs.is_empty()
+                    && let Some(words) =
+                        device_change(&self.audio_devices, &devices, &self.voice_prefs)
+                {
+                    self.inbox.notice = Some(words);
+                }
                 // A chosen device that disappeared falls back to the default until it is there again.
                 let keep = |id: &Option<String>, list: &[DeviceChoice]| {
                     id.clone().filter(|id| list.iter().any(|d| &d.id == id))
@@ -5149,5 +5201,61 @@ mod moderation_confirmation_tests {
         state.apply(NetEvent::Connection(ConnState::Offline));
         assert!(state.confirm_action.is_none());
         assert!(state.moderation.is_none());
+    }
+}
+
+#[cfg(test)]
+mod device_tests {
+    use super::*;
+
+    fn device(id: &str, name: &str) -> DeviceChoice {
+        DeviceChoice {
+            id: id.into(),
+            name: name.into(),
+            is_default: false,
+        }
+    }
+
+    fn devices(inputs: &[(&str, &str)], outputs: &[(&str, &str)]) -> AudioDevices {
+        AudioDevices {
+            inputs: inputs.iter().map(|(i, n)| device(i, n)).collect(),
+            outputs: outputs.iter().map(|(i, n)| device(i, n)).collect(),
+            ..AudioDevices::default()
+        }
+    }
+
+    #[test]
+    fn a_device_plugged_in_or_out_is_said_and_the_chosen_one_gone_first() {
+        let prefs = VoicePrefs {
+            input_device: Some("usb".into()),
+            ..VoicePrefs::default()
+        };
+        let before = devices(
+            &[("mic", "Built-in"), ("usb", "Headset")],
+            &[("spk", "Speakers")],
+        );
+        assert_eq!(device_change(&before, &before, &prefs), None);
+        let came = devices(
+            &[("mic", "Built-in"), ("usb", "Headset"), ("bt", "Earbuds")],
+            &[("spk", "Speakers")],
+        );
+        assert!(
+            device_change(&before, &came, &prefs)
+                .unwrap()
+                .contains("Earbuds")
+        );
+        // The chosen one went away, and another came at the same time: the one the call lost is said.
+        let swapped = devices(
+            &[("mic", "Built-in"), ("bt", "Earbuds")],
+            &[("spk", "Speakers")],
+        );
+        assert!(
+            device_change(&before, &swapped, &prefs)
+                .unwrap()
+                .contains("Headset")
+        );
+        // One that was not chosen going away changes nothing of the call.
+        let fewer = devices(&[("usb", "Headset")], &[("spk", "Speakers")]);
+        assert_eq!(device_change(&before, &fewer, &prefs), None);
     }
 }

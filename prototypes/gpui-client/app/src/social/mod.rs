@@ -930,6 +930,7 @@ impl AppState {
             due.extend(self.games_due());
             due.extend(self.cups_due());
             due.extend(self.look_due());
+            due.extend(self.devices_due(now));
             due
         } else {
             vec![]

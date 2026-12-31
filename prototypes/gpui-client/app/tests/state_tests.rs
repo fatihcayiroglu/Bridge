@@ -688,6 +688,23 @@ fn optimistic_send_ack_and_broadcast_do_not_duplicate() {
 }
 
 #[test]
+fn during_a_call_the_devices_are_read_again_now_and_then_and_never_outside_one() {
+    let mut state = ready();
+    assert!(state.devices_due(1_000_000).is_empty());
+    let attempt = voice_attempt(state.join_voice("v1"));
+    state.apply(voice_status(attempt, "v1", VoicePhase::Connected));
+    assert!(matches!(
+        state.devices_due(1_000_000)[..],
+        [Command::ListAudioDevices]
+    ));
+    assert!(state.devices_due(1_005_000).is_empty());
+    assert!(matches!(
+        state.devices_due(1_010_000)[..],
+        [Command::ListAudioDevices]
+    ));
+}
+
+#[test]
 fn the_control_center_counts_what_waits_to_go_out_until_the_server_takes_it() {
     let mut s = ready();
     assert_eq!(s.waiting_to_send(), 0);

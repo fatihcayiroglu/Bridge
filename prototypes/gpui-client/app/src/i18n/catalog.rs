@@ -1709,6 +1709,8 @@ pub enum Msg {
     RecoveryNoEmail,
     RecoveryCodes,
     RecoveryFewCodes,
+    DeviceCame,
+    DeviceWent,
     ShareAsk,
     ShareNow,
     ShareInstead,
@@ -2098,7 +2100,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2061] = [
+pub static CATALOG: [Entry; 2063] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -29007,6 +29009,38 @@ pub static CATALOG: [Entry; 2061] = [
             "Restam apenas {n} códigos de reserva: crie novos em Segurança",
             "Nur noch {n} Sicherungscodes: neue unter Sicherheit erstellen",
             "Il ne reste que {n} codes de secours : créez-en de nouveaux dans Sécurité",
+        ],
+    ),
+    e(
+        Msg::DeviceCame,
+        None,
+        [
+            "{name} bağlandı",
+            "{name} is connected",
+            "{name} está conectado",
+            "{name} подключено",
+            "{name} が接続されました",
+            "{name} 연결됨",
+            "{name} 已连接",
+            "{name} está ligado",
+            "{name} ist verbunden",
+            "{name} est connecté",
+        ],
+    ),
+    e(
+        Msg::DeviceWent,
+        None,
+        [
+            "{name} ayrıldı; sistemin kendi aygıtı kullanılıyor",
+            "{name} is gone; the system's own is used",
+            "{name} ya no está; se usa el del sistema",
+            "{name} отключено; используется системное",
+            "{name} が外れました。システムの既定を使います",
+            "{name} 연결이 끊겨 시스템 기본 장치를 씁니다",
+            "{name} 已断开；改用系统默认设备",
+            "{name} saiu; usa-se o do sistema",
+            "{name} ist weg; das des Systems wird verwendet",
+            "{name} n’est plus là ; celui du système est utilisé",
         ],
     ),
     e(
