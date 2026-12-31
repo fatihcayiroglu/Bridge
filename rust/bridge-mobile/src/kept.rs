@@ -112,6 +112,9 @@ impl Inner {
 
     /// Closes the copy; `erase`: and erases it with its key (signing out here).
     pub(crate) fn close_kept(&self, erase: bool) {
+        if erase {
+            self.forget_place();
+        }
         let store = self
             .history
             .lock()

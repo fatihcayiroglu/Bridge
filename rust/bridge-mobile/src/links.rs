@@ -39,7 +39,7 @@ pub struct LinkPlace {
 /// The servers looked through for a channel named alone, as on the desktop, so that a stray link cannot fan out.
 const SERVERS_AT_MOST: usize = 25;
 
-fn token(text: &str, max: usize) -> Option<String> {
+pub(crate) fn token(text: &str, max: usize) -> Option<String> {
     let ok = (1..=max).contains(&text.len())
         && text
             .bytes()

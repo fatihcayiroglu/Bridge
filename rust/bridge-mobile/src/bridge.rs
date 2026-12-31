@@ -912,6 +912,7 @@ impl Bridge {
         let session = self.0.session()?;
         self.0
             .heard(self.0.api.sign_out_everywhere(&session).await)?;
+        self.0.close_kept(true);
         self.0.forget();
         self.0
             .vault
@@ -1032,6 +1033,9 @@ impl Bridge {
                 talk.put_away();
             }
             state.direct_read(&place);
+            drop(state);
+            self.0.remember_place(&place);
+            let mut state = self.0.state();
             let read = match &place {
                 Place::Channel {
                     channel_id,

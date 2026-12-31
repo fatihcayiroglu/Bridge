@@ -137,8 +137,24 @@ struct HomeView: View {
         }
         // A call between two people shows above every screen: it can ring whatever is open.
         .safeAreaInset(edge: .top) { RingBar() }
-        .task(id: me.id) { await session.loadHome() }
+        .task(id: me.id) {
+            await session.loadHome()
+            await reopenLast()
+        }
         .refreshable { await session.loadHome() }
+    }
+
+    /// The app opens again where it was: the conversation open last, under its server (as the Capacitor app kept the
+    /// selection). A link or a tapped notice goes first.
+    private func reopenLast() async {
+        guard session.opened == nil, path.isEmpty, let link = session.lastPlace(),
+              let found = await session.placeOfLink(link),
+              session.opened == nil, path.isEmpty else { return }
+        if case .channel(let serverId, _) = found.place,
+           let row = session.servers.first(where: { $0.id == serverId }) {
+            path.append(.server(row))
+        }
+        path.append(.talk(found.place, found.title))
     }
 
     private func follow(_ link: Opened?) async {

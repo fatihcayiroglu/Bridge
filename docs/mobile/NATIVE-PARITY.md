@@ -23,6 +23,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | S10 | Voice goes on in the background, with a bar to mute and leave | background audio | built²¹ | built²¹ |
 | S11 | Keys of the local store in the system's vault | `mobile/plugins/local-first-crypto` | built² | built² |
 | S12 | Permissions asked for when they are needed, and life goes on without them | manifests | built¹⁸ | built¹⁸ |
+| S13 | Opens again where it was: the conversation open last, under its server | `NavigationPreferenceStore`, `navigation-selection.ts` | built | built |
 
 ## What the app does
 

@@ -124,6 +124,20 @@ fun BridgeApp(app: BridgeApplication, session: Session) {
                 }
                 session.followed()
             }
+            // The app opens again where it was: the conversation open last, under its server (as the Capacitor app
+            // kept the selection). A link or a tapped notice goes first.
+            LaunchedEffect(s.me.id) {
+                if (session.opened.value != null || stack.isNotEmpty()) return@LaunchedEffect
+                val link = session.lastPlace() ?: return@LaunchedEffect
+                val found = session.placeOfLink(link) ?: return@LaunchedEffect
+                if (session.opened.value != null || stack.isNotEmpty()) return@LaunchedEffect
+                val serverId = (found.place as? Place.Channel)?.serverId
+                if (serverId != null) {
+                    session.loadHome()
+                    session.servers.value.find { it.id == serverId }?.let { stack.add(Route.Server(it)) }
+                }
+                stack.add(Route.Talk(found.place, found.title))
+            }
             // Back closes what is on top; at the list itself the system leaves the app (S4).
             BackHandler(enabled = stack.isNotEmpty()) { stack.removeAt(stack.lastIndex) }
             // A call between two people shows above every screen: it can ring whatever is open.

@@ -835,6 +835,9 @@ final class Session: ObservableObject {
     }
 
     /// The conversation a link leads to among this person's own; nil where there is none.
+    /// The conversation open last on this phone, as a link; nil before any or after signing out.
+    func lastPlace() -> Opened? { bridge?.lastPlace() }
+
     func placeOfLink(_ link: Opened) async -> LinkPlace? {
         guard let bridge else { return nil }
         var found: LinkPlace?

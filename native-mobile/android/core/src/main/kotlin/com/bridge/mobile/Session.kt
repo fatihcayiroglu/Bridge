@@ -741,6 +741,9 @@ class Session(
     }
 
     /** The conversation a link leads to among this person's own; null where there is none. */
+    /** The conversation open last on this phone, as a link; null before any or after signing out. */
+    fun lastPlace(): Opened? = bridge?.lastPlace()
+
     suspend fun placeOfLink(link: Opened): LinkPlace? {
         val bridge = bridge ?: return null
         var found: LinkPlace? = null

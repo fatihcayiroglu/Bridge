@@ -13,7 +13,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use bridge_mobile::{
     Answer, Attached, Bridge, CallEnd, Changed, Delivery, Entered, EventRow, GamePress,
-    InboxFilter, Line, Link, PackageWhole, Paired, Picture, Place, PlayNotice, PushService,
+    InboxFilter, Line, Link, Opened, PackageWhole, Paired, Picture, Place, PlayNotice, PushService,
     RingEnd, RingPhase, RoundPhase, SealedStanding, SealedTrust, Stage, Trouble, Vault, VaultError,
     Watcher, opened_notice,
 };
@@ -3041,6 +3041,14 @@ async fn a_conversation_read_before_is_read_again_without_the_server() {
     let (phone, mut told) = phone(&relay.at, &keys);
     phone.keep_sealed_in(dir.clone());
     assert!(phone.resume().await.unwrap().is_some());
+    // The conversation open last is the one the app opens again.
+    assert_eq!(
+        phone.last_place(),
+        Some(Opened::Channel {
+            server_id: Some(server.id.clone()),
+            channel_id: channel.id.clone()
+        })
+    );
     eventually(&mut told, || phone.link() == Link::Online).await;
     relay.cut();
     eventually(&mut told, || phone.link() != Link::Online).await;
@@ -3055,6 +3063,12 @@ async fn a_conversation_read_before_is_read_again_without_the_server() {
     let file = std::path::Path::new(&dir).join(format!("{}.kept", ada.id));
     assert!(file.exists());
     let _ = phone.sign_out().await;
+    assert_eq!(phone.last_place(), None);
+    let place_file = std::path::Path::new(&dir).join(format!("{}.place", ada.id));
+    assert!(
+        !place_file.exists(),
+        "where the person was is forgotten too"
+    );
     let left = keys
         .0
         .lock()

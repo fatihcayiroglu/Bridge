@@ -1,6 +1,6 @@
 # ADR-0015: Rust + GPUI is the target production desktop architecture
 
-**Status:** Accepted by the project owner, 2026-12-10. Supersedes ADR-0014 **D2 only** (desktop shell). ADR-0014 D1, D3 and the rest stay in force.
+**Status:** Accepted by the project owner, 2026-12-10. Supersedes ADR-0014 **D2 only** (desktop shell). ADR-0014 D1, D3 and the rest stay in force. (ADR-0014 D3, the phones, was later superseded by [ADR-0018](ADR-0018-native-mobile-clients.md) on 2026-12-27; the phones share this desktop's Rust crates.)
 
 **Decision record:** owner instruction "Bridge — Official Rust + GPUI Migration Decision", 2026-12-10, quoted in [OWNER-DECISION-REPORT.md § 0](p7-p10-offline/OWNER-DECISION-REPORT.md).
 
