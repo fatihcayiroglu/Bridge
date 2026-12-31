@@ -5432,6 +5432,108 @@ mod presses {
         );
     }
 
+    /// The share picker with its advanced settings open keeps within the window from a small one to 4K: nothing past
+    /// its sides, the start and the way out always in sight, and no two buttons drawn over each other (D18-03-04,
+    /// D19-11-01, D21-01-14).
+    #[gpui::test]
+    fn the_share_picker_keeps_its_place_in_every_window(cx: &mut TestAppContext) {
+        use bridge_gpui_client::media::{CaptureChoice, CaptureChoices, CaptureTarget};
+        if !bridge_voice::video::VIDEO_CODEC_BUILT {
+            return;
+        }
+        let mut h = with_messages(cx);
+        in_room(&mut h);
+        let open = h.button("Kamera ve ekran").expect("the button");
+        h.ask(open, Action::Click);
+        let camera = CaptureChoice::new(
+            CaptureTarget::AnyCamera,
+            "Masa kamerası ve adı uzun olan bir aygıt",
+            None,
+        );
+        h.feed(NetEvent::CaptureTargets(CaptureChoices {
+            choices: vec![camera],
+            errors: vec![],
+        }));
+        let advanced = h.button("Gelişmiş ayarlar").expect("the switch");
+        h.ask(advanced, Action::Click);
+        assert!(
+            h.button("1080p").is_some(),
+            "the advanced settings are open"
+        );
+        for (wide, high) in [
+            (560., 600.),
+            (800., 600.),
+            (1280., 800.),
+            (1920., 1080.),
+            (3840., 2160.),
+        ] {
+            h.cx.simulate_resize(gpui::size(gpui::px(wide), gpui::px(high)));
+            h.cx.run_until_parked();
+            let (nodes, _) = h.nodes();
+            let (wide, high) = (f64::from(wide), f64::from(high));
+            for (id, node) in &nodes {
+                let Some(b) = node.bounds() else { continue };
+                assert!(
+                    b.x0 >= -0.5 && b.x1 <= wide + 0.5,
+                    "{wide}x{high}: {:?} ({id:?}) runs from {} to {}",
+                    node.label(),
+                    b.x0,
+                    b.x1
+                );
+            }
+            for name in ["Paylaşmaya başla", "Vazgeç"] {
+                let id = h
+                    .button(name)
+                    .unwrap_or_else(|| panic!("{name} at {wide}x{high}"));
+                let (_, node) = nodes.iter().find(|(n, _)| *n == id).unwrap();
+                let b = node.bounds().expect("drawn");
+                assert!(
+                    b.y0 >= -0.5 && b.y1 <= high + 0.5,
+                    "{name} at {wide}x{high} is out of sight: {b:?}"
+                );
+            }
+            // The picker's own buttons wholly in the window are never drawn over one another.
+            let own = [
+                "Paylaşmaya başla",
+                "Vazgeç",
+                "Gelişmiş ayarlar",
+                "1080p",
+                "4320p",
+                "Kaynak boyutu",
+                "240",
+                "Otomatik",
+                "İşlemci",
+                "Bridge seçsin",
+                "Ekran kartı",
+            ];
+            let shown: Vec<_> = nodes
+                .iter()
+                .filter(|(_, n)| {
+                    n.role() == Role::Button && n.label().is_some_and(|l| own.contains(&l))
+                })
+                .filter_map(|(_, n)| {
+                    n.bounds()
+                        .map(|b| (n.label().unwrap_or_default().to_string(), b))
+                })
+                .filter(|(_, b)| b.y0 >= 0. && b.y1 <= high && b.x1 - b.x0 > 1. && b.y1 - b.y0 > 1.)
+                .collect();
+            for (i, (a, x)) in shown.iter().enumerate() {
+                for (b, y) in &shown[i + 1..] {
+                    let over = x.x0 < y.x1 - 0.5
+                        && y.x0 < x.x1 - 0.5
+                        && x.y0 < y.y1 - 0.5
+                        && y.y0 < x.y1 - 0.5;
+                    let inside = (x.x0 <= y.x0 && x.x1 >= y.x1 && x.y0 <= y.y0 && x.y1 >= y.y1)
+                        || (y.x0 <= x.x0 && y.x1 >= x.x1 && y.y0 <= x.y0 && y.y1 >= x.y1);
+                    assert!(
+                        !over || inside,
+                        "{wide}x{high}: {a:?} {x:?} and {b:?} {y:?} overlap"
+                    );
+                }
+            }
+        }
+    }
+
     #[gpui::test]
     fn what_is_shared_is_chosen_first_and_looked_for_by_name(cx: &mut TestAppContext) {
         use bridge_gpui_client::media::{
