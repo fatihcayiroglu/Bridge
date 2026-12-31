@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -20,8 +21,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -30,9 +36,14 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bridge.core.CallEnd
 import com.bridge.core.CallPerson
+import com.bridge.core.CallView
+import android.graphics.SurfaceTexture
+import android.view.TextureView
+import kotlinx.coroutines.Dispatchers
 import com.bridge.mobile.Session
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -54,6 +65,8 @@ fun VoiceScreen(scope: CoroutineScope, session: Session, route: Route.Voice, ope
             if (session.call.value != null) CallService.start(context, route.name)
         }
     }
+    // What this phone's system reads goes with the join, so it is told first.
+    LaunchedEffect(Unit) { PhoneCodecs.tell(session) }
     LaunchedEffect(here != null) {
         while (here != null) {
             session.refreshCall()
@@ -85,6 +98,7 @@ fun VoiceScreen(scope: CoroutineScope, session: Session, route: Route.Voice, ope
                     Text(stringResource(R.string.call_on), style = MaterialTheme.typography.titleMedium)
                     if (here.people.isEmpty()) Text(stringResource(R.string.call_alone), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     here.people.forEach { Person(it) }
+                    if (!here.listening) Videos(scope, session, here)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { scope.launch { if (here.muted) session.setCallQuiet(false, false) else session.setCallQuiet(true, here.deafened) } }) {
                             Text(stringResource(if (here.muted) R.string.call_unmute else R.string.call_mute))
@@ -125,5 +139,78 @@ internal fun CallEnd.text(): String = stringResource(
         CallEnd.LOST -> R.string.call_lost
         CallEnd.FULL, CallEnd.FORBIDDEN -> R.string.call_not_joined
         CallEnd.FAILED -> R.string.call_failed
+    },
+)
+
+/** The camera of this phone and the others' pictures; the camera goes off when this screen is left. */
+@Composable
+private fun Videos(scope: CoroutineScope, session: Session, call: CallView) {
+    val context = LocalContext.current
+    val writer = remember { CameraWriter(context.applicationContext, session) }
+    val reader = remember { PictureReader(session) }
+    var trouble by remember { mutableStateOf<CameraTrouble?>(null) }
+    DisposableEffect(Unit) {
+        onDispose {
+            writer.close()
+            reader.close()
+        }
+    }
+    val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) writer.start { trouble = it } else trouble = CameraTrouble.NOT_ALLOWED
+    }
+    trouble?.let { Text(it.text(), color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+    OutlinedButton(onClick = {
+        trouble = null
+        when {
+            call.camera -> scope.launch(Dispatchers.IO) { writer.stop() }
+            writer.allowed() -> writer.start { trouble = it }
+            else -> askCamera.launch(Manifest.permission.CAMERA)
+        }
+    }) { Text(stringResource(if (call.camera) R.string.call_camera_off else R.string.call_camera_on)) }
+    if (call.camera) PictureTile(stringResource(R.string.call_kind_camera)) { writer.showOn(it) }
+    val names = call.people.associate { it.userId to it.name }
+    call.videos.forEach { video ->
+        key(video.producerId) {
+            val label = (names[video.userId] ?: "") + " · " +
+                stringResource(if (video.screen) R.string.call_kind_screen else R.string.call_kind_camera)
+            if (video.unreadable) {
+                Text(label, style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.call_video_unreadable), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                PictureTile(label) { reader.showOn(video.producerId, it) }
+            }
+        }
+    }
+}
+
+/** A picture on the screen, under its label; `show` is told its surface, and `null` once it is gone. */
+@Composable
+private fun PictureTile(label: String, show: (SurfaceTexture?) -> Unit) {
+    Text(label, style = MaterialTheme.typography.labelLarge)
+    AndroidView(
+        factory = { context ->
+            TextureView(context).apply {
+                contentDescription = label
+                surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                    override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) = show(texture)
+                    override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = Unit
+                    override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
+                        show(null)
+                        return true
+                    }
+                    override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
+                }
+            }
+        },
+        modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f),
+    )
+}
+
+@Composable
+private fun CameraTrouble.text(): String = stringResource(
+    when (this) {
+        CameraTrouble.NOT_ALLOWED -> R.string.call_camera_not_allowed
+        CameraTrouble.NONE -> R.string.call_no_camera
+        CameraTrouble.FAILED -> R.string.call_camera_failed
     },
 )

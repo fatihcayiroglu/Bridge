@@ -443,6 +443,14 @@
 "call_alone" = "아직 아무도 참여하지 않았습니다";
 "call_on" = "음성 연결됨";
 "call_channel" = "음성 채널";
+"call_camera_on" = "카메라 켜기";
+"call_camera_off" = "카메라 끄기";
+"call_no_camera" = "카메라를 찾을 수 없습니다";
+"call_camera_not_allowed" = "Bridge에 카메라 사용 권한이 없습니다";
+"call_camera_failed" = "카메라를 켜지 못했습니다";
+"call_video_unreadable" = "이 휴대폰에서는 이 영상을 표시할 수 없습니다";
+"call_kind_camera" = "카메라";
+"call_kind_screen" = "화면";
 "stage_channel" = "스테이지";
 "stage_live" = "라이브";
 "stage_leave" = "스테이지 나가기";

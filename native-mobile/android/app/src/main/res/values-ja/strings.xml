@@ -445,6 +445,14 @@
     <string name="call_alone" formatted="false">まだ誰も参加していません</string>
     <string name="call_on" formatted="false">ボイス接続中</string>
     <string name="call_channel" formatted="false">ボイスチャンネル</string>
+    <string name="call_camera_on" formatted="false">カメラをオン</string>
+    <string name="call_camera_off" formatted="false">カメラをオフ</string>
+    <string name="call_no_camera" formatted="false">カメラが見つかりません</string>
+    <string name="call_camera_not_allowed" formatted="false">Bridge にカメラの使用が許可されていません</string>
+    <string name="call_camera_failed" formatted="false">カメラをオンにできませんでした</string>
+    <string name="call_video_unreadable" formatted="false">この端末ではこの映像を表示できません</string>
+    <string name="call_kind_camera" formatted="false">カメラ</string>
+    <string name="call_kind_screen" formatted="false">画面</string>
     <string name="stage_channel" formatted="false">ステージ</string>
     <string name="stage_live" formatted="false">ライブ</string>
     <string name="stage_leave" formatted="false">ステージを退出</string>

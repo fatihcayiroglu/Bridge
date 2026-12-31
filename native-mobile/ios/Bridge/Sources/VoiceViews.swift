@@ -37,6 +37,7 @@ struct VoiceView: View {
                             PersonLine(person: person)
                         }
                     }
+                    if !call.listening { VideoSection(call: call) }
                     Section {
                         Button(call.muted ? String(localized: "call_unmute") : String(localized: "call_mute")) {
                             Task {

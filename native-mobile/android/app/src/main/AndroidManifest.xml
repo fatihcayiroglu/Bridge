@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Voice calls: the microphone, the system's call mode, and the service that keeps a call behind other apps. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- The camera in a call, only while its screen is shown; a phone without one still takes part. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />

@@ -344,6 +344,10 @@ pub enum Msg {
     WorldCoursePlain,
     WorldCourseRow,
     WorldCoursesFailed,
+    PhoneCameraOn,
+    PhoneCameraNotAllowed,
+    PhoneCameraFailed,
+    PhoneVideoUnreadable,
     WorldGameLeave,
     WorldShoot,
     WorldDrop,
@@ -2132,7 +2136,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2093] = [
+pub static CATALOG: [Entry; 2097] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -7351,6 +7355,70 @@ pub static CATALOG: [Entry; 2093] = [
             "Não foi possível ler os campos; tente de novo",
             "Die Plätze konnten nicht gelesen werden; versuche es noch einmal",
             "Les parcours n’ont pas pu être lus ; réessayez",
+        ],
+    ),
+    e(
+        Msg::PhoneCameraOn,
+        None,
+        [
+            "Kamerayı aç",
+            "Turn on camera",
+            "Activar cámara",
+            "Включить камеру",
+            "カメラをオン",
+            "카메라 켜기",
+            "打开摄像头",
+            "Ligar câmera",
+            "Kamera einschalten",
+            "Activer la caméra",
+        ],
+    ),
+    e(
+        Msg::PhoneCameraNotAllowed,
+        None,
+        [
+            "Bridge'in kamerayı kullanmasına izin verilmedi",
+            "Bridge is not allowed to use the camera",
+            "Bridge no tiene permiso para usar la cámara",
+            "Bridge не разрешено использовать камеру",
+            "Bridge にカメラの使用が許可されていません",
+            "Bridge에 카메라 사용 권한이 없습니다",
+            "Bridge 未获准使用摄像头",
+            "O Bridge não tem permissão para usar a câmera",
+            "Bridge darf die Kamera nicht verwenden",
+            "Bridge n’est pas autorisé à utiliser la caméra",
+        ],
+    ),
+    e(
+        Msg::PhoneCameraFailed,
+        None,
+        [
+            "Kamera açılamadı",
+            "The camera could not be turned on",
+            "No se pudo activar la cámara",
+            "Не удалось включить камеру",
+            "カメラをオンにできませんでした",
+            "카메라를 켜지 못했습니다",
+            "无法打开摄像头",
+            "Não foi possível ligar a câmera",
+            "Die Kamera konnte nicht eingeschaltet werden",
+            "La caméra n’a pas pu être activée",
+        ],
+    ),
+    e(
+        Msg::PhoneVideoUnreadable,
+        None,
+        [
+            "Bu telefon bu görüntüyü gösteremiyor",
+            "This phone cannot show this picture",
+            "Este teléfono no puede mostrar esta imagen",
+            "Этот телефон не может показать это изображение",
+            "この端末ではこの映像を表示できません",
+            "이 휴대폰에서는 이 영상을 표시할 수 없습니다",
+            "此手机无法显示该画面",
+            "Este telefone não consegue mostrar esta imagem",
+            "Dieses Telefon kann dieses Bild nicht anzeigen",
+            "Ce téléphone ne peut pas afficher cette image",
         ],
     ),
     e(

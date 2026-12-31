@@ -229,6 +229,8 @@ final class Session: ObservableObject {
             lookAtStage(bridge)
             if let heard = bridge.soundHeard() { soundHeard = heard }
             settleCallAudio()
+        // The pictures themselves are taken by the call screen's reader as often as it shows them.
+        case .callPicture: break
         case .ring:
             ring = bridge.ring()
             if let end = bridge.ringEnded() { ringEnded = end }
@@ -1119,6 +1121,8 @@ final class Session: ObservableObject {
         guard let bridge else { return }
         callEnded = nil
         callHears = await AVAudioApplication.requestRecordPermission()
+        // What this iPhone reads goes with the join.
+        PhoneCodecs.tell(bridge)
         await attempt { try await bridge.joinCall(serverId: serverId, channelId: channelId) }
         call = bridge.call()
         lookAtStage(bridge)
@@ -1142,6 +1146,28 @@ final class Session: ObservableObject {
         await attempt { try await bridge.setCallQuiet(muted: muted, deafened: deafened) }
         call = bridge.call()
     }
+
+    /// Turns the camera on in the call: the codec to begin writing in; `nil` with no call, or when it could not. What
+    /// this iPhone reads and writes is told first.
+    func startCamera(width: UInt32, height: UInt32) async -> VideoCodec? {
+        guard let bridge else { return nil }
+        var codec: VideoCodec?
+        await attempt { codec = try await bridge.startCamera(width: width, height: height) }
+        call = bridge.call()
+        return codec
+    }
+
+    func stopCamera() async {
+        guard let bridge else { return }
+        await bridge.stopCamera()
+        call = bridge.call()
+    }
+
+    /// The camera's writer, which hands what VideoToolbox wrote to the core from its own queue.
+    func cameraWriter() -> CameraWriter? { bridge.map { CameraWriter(bridge: $0) } }
+
+    /// The reader of the others' pictures, from its own queue.
+    func pictureReader() -> PictureReader? { bridge.map { PictureReader(bridge: $0) } }
 
     /// Who is talking changes all the time: a call screen asks again as often as it shows it.
     func refreshCall() {

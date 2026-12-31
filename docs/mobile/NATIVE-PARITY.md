@@ -37,7 +37,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | A5 | Messages: read, older ones, write, edit, delete, reply, react, attachments, voice messages, stickers | built⁵ | built⁵ |
 | A6 | Direct messages with end-to-end encryption, group messages, requests, blocked people | built⁹ | built⁹ |
 | A7 | Threads, forum, pinned, saved, polls, events, pages and tasks, inbox, search | built¹² | built¹² |
-| A8 | Voice, video, stage, looking at a shared screen, sharing one's own, soundboard, spatial voice, captions | built²¹ (voice, stage, soundboard) | built²¹ (voice, stage, soundboard) |
+| A8 | Voice, video, stage, looking at a shared screen, sharing one's own, soundboard, spatial voice, captions | built²¹ (voice, stage, soundboard, camera, others' cameras and screens) | built²¹ (voice, stage, soundboard, camera, others' cameras and screens in H.264) |
 | A9 | One-to-one calls | built²² (sound only) | built²² (sound only) |
 | A10 | Friends, profile, presence, privacy, notification rules, quiet hours | built⁹ | built⁹ |
 | A10b | Sounds of messages, mentions, calls and the connection, with the line said to the screen reader (web `core/cues`, desktop `cues.rs`; the notes are in `cue-tones.ts`) | built⁸ | built⁸ |
@@ -162,7 +162,8 @@ state of the network and the lock of the app (granted with the app), and for pic
 picker, which ask for themselves. iOS asks for the camera only when a picture is taken, and for Face ID only when the
 lock is turned on; the photos picker reads no library. Said no to, a picture is not taken and everything else goes on.
 The microphone is asked for when a call is joined (²¹), and on Android 13 and later the notice of the call with it; said
-no to, the call is only heard.
+no to, the call is only heard. The camera is asked for when it is turned on in a call; said no to, the call goes on
+without it.
 
 ¹⁹ The bots of the catalog for a community (2026-12-31, `bridge-mobile/src/market.rs`): found by their words, with what
 each asks to be allowed in words; adding one names the bot and what it asks, and agrees to exactly that; one the
@@ -209,8 +210,19 @@ phones' cores, live against a real server (`two_phones_on_a_stage_raise_a_hand_s
 raised and seen, a promotion, a 300 Hz tone said by the new speaker and heard at 270–330 Hz, the topic and live
 reaching the other, a built-in sound heard and then hushed, stepping down and leaving. The Android and iOS screens
 (`StageScreen.kt`, `StageViews.swift`, the soundboard in both calls) are compiled in CI; none was tried on a phone.
-Video, screens, spatial voice and captions are not there, nor a bar of the system's own for the call (Android's call
-style, iOS's CallKit).
+Pictures in a call (2027-01-01, `bridge-mobile/src/video.rs`, `bridge-voice` feature `outside-codec`): the phone's own
+system writes and reads them, MediaCodec on Android and VideoToolbox on iOS, and the core only carries them, over the
+desktop's media session. The camera is written in a codec everybody in the room shows and the system writes, a chip's
+H.264 first; when somebody comes who cannot show it, it goes on in another. The others' cameras and shared screens are
+read by the system onto their tiles (Android's TextureView, iOS's AVSampleBufferDisplayLayer). Two phones' cores, live
+against a real server (`the_camera_of_one_phone_is_seen_on_another_as_its_system_wrote_it`): written VP8 pictures come
+back byte for byte and H.264 ones unit for unit, the first one that stands for itself, then 45 in a row; turned off,
+the other sees the camera go. iOS has no VP8 reader in VideoToolbox: a picture the web or the desktop writes in VP8 is
+listed on an iPhone with words that it cannot be shown there (libvpx built for iOS would change that, and needs a change
+of the CI's build). The camera runs only while the call's screen is shown, as both systems give it to no app behind
+others. The Android and iOS screens (`VideoCall.kt`, `VideoCall.swift`) are compiled in CI; no camera of a phone was
+tried, and the synthetic pictures of the live test are not a phone's. Sharing the phone's own screen, spatial voice and
+captions are not there, nor a bar of the system's own for the call (Android's call style, iOS's CallKit).
 
 ²² Calls between two people (2026-12-31, `bridge-mobile/src/ring.rs`): the server's `dm:call` protocol as the web and the
 desktop speak it, with sound only: call from a direct conversation, be rung above whatever screen is open, answer,

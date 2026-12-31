@@ -445,6 +445,14 @@
     <string name="call_alone" formatted="false">Noch ist niemand dabei</string>
     <string name="call_on" formatted="false">Sprache verbunden</string>
     <string name="call_channel" formatted="false">Sprachkanal</string>
+    <string name="call_camera_on" formatted="false">Kamera einschalten</string>
+    <string name="call_camera_off" formatted="false">Kamera ausschalten</string>
+    <string name="call_no_camera" formatted="false">Keine Kamera gefunden</string>
+    <string name="call_camera_not_allowed" formatted="false">Bridge darf die Kamera nicht verwenden</string>
+    <string name="call_camera_failed" formatted="false">Die Kamera konnte nicht eingeschaltet werden</string>
+    <string name="call_video_unreadable" formatted="false">Dieses Telefon kann dieses Bild nicht anzeigen</string>
+    <string name="call_kind_camera" formatted="false">Kamera</string>
+    <string name="call_kind_screen" formatted="false">Bildschirm</string>
     <string name="stage_channel" formatted="false">Bühne</string>
     <string name="stage_live" formatted="false">Live</string>
     <string name="stage_leave" formatted="false">Bühne verlassen</string>

@@ -8,6 +8,9 @@ import com.bridge.core.Authenticator
 import com.bridge.core.SecurityView
 import com.bridge.core.CallEnd
 import com.bridge.core.CallView
+import com.bridge.core.CallPicture
+import com.bridge.core.CameraAsk
+import com.bridge.core.VideoCodec
 import com.bridge.core.SoundHeard
 import com.bridge.core.SoundPlayer
 import com.bridge.core.SoundRow
@@ -231,6 +234,8 @@ class Session(
                 lookAtStage(bridge)
                 bridge.soundHeard()?.let { _soundHeard.value = it }
             }
+            // The pictures themselves are taken by the call screen's reader as often as it shows them.
+            is Changed.CallPicture -> {}
             is Changed.Ring -> {
                 _ring.value = bridge.ring()
                 bridge.ringEnded()?.let { _ringEnded.value = it }
@@ -1077,6 +1082,41 @@ class Session(
         val bridge = bridge ?: return
         _call.value = bridge.call()
         lookAtStage(bridge)
+    }
+
+    /** Which codecs this phone's system reads and writes, the one it would rather write first. Told before a call. */
+    fun setVideoCodecs(read: List<VideoCodec>, write: List<VideoCodec>) {
+        bridge?.setVideoCodecs(read, write)
+    }
+
+    /** Turns the camera on in the call: the codec to begin writing in; `null` with no call, or when it could not. */
+    suspend fun startCamera(width: Int, height: Int): VideoCodec? {
+        val bridge = bridge ?: return null
+        var codec: VideoCodec? = null
+        attempt { codec = bridge.startCamera(width.toUInt(), height.toUInt()) }
+        _call.value = bridge.call()
+        return codec
+    }
+
+    suspend fun stopCamera() {
+        val bridge = bridge ?: return
+        bridge.stopCamera()
+        _call.value = bridge.call()
+    }
+
+    /** What the camera's writer is asked for now; `null` when the camera is off. */
+    fun cameraAsk(): CameraAsk? = bridge?.cameraAsk()
+
+    /** A picture the camera's writer wrote; `false`: not taken. */
+    fun cameraWritten(codec: VideoCodec, data: ByteArray, whole: Boolean, lastsMs: Int): Boolean =
+        bridge?.cameraWritten(codec, data, whole, lastsMs.coerceAtLeast(0).toUInt()) ?: false
+
+    /** The others' pictures that came since this was last asked, oldest first. */
+    fun callPictures(): List<CallPicture> = bridge?.callPictures().orEmpty()
+
+    /** The reader lost its way: a picture that stands for itself is asked of the sender. */
+    fun askWholePicture(producerId: String) {
+        bridge?.askWholePicture(producerId)
     }
 
     private fun lookAtStage(bridge: Bridge) {

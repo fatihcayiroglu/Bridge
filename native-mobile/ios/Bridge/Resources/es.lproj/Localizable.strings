@@ -443,6 +443,14 @@
 "call_alone" = "Nadie se ha unido todavía";
 "call_on" = "Voz conectada";
 "call_channel" = "Canal de voz";
+"call_camera_on" = "Activar cámara";
+"call_camera_off" = "Apagar la cámara";
+"call_no_camera" = "No se encontró ninguna cámara";
+"call_camera_not_allowed" = "Bridge no tiene permiso para usar la cámara";
+"call_camera_failed" = "No se pudo activar la cámara";
+"call_video_unreadable" = "Este teléfono no puede mostrar esta imagen";
+"call_kind_camera" = "Cámara";
+"call_kind_screen" = "Pantalla";
 "stage_channel" = "Escenario";
 "stage_live" = "En vivo";
 "stage_leave" = "Salir del escenario";

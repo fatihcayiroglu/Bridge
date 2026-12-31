@@ -445,6 +445,14 @@
     <string name="call_alone" formatted="false">还没有人加入</string>
     <string name="call_on" formatted="false">语音已连接</string>
     <string name="call_channel" formatted="false">语音频道</string>
+    <string name="call_camera_on" formatted="false">打开摄像头</string>
+    <string name="call_camera_off" formatted="false">关闭摄像头</string>
+    <string name="call_no_camera" formatted="false">未找到摄像头</string>
+    <string name="call_camera_not_allowed" formatted="false">Bridge 未获准使用摄像头</string>
+    <string name="call_camera_failed" formatted="false">无法打开摄像头</string>
+    <string name="call_video_unreadable" formatted="false">此手机无法显示该画面</string>
+    <string name="call_kind_camera" formatted="false">摄像头</string>
+    <string name="call_kind_screen" formatted="false">屏幕</string>
     <string name="stage_channel" formatted="false">舞台</string>
     <string name="stage_live" formatted="false">直播中</string>
     <string name="stage_leave" formatted="false">离开舞台</string>
