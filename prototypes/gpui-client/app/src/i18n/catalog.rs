@@ -413,6 +413,8 @@ pub enum Msg {
     WorldPlayAlong,
     WorldNobodyPlays,
     WorldWatchEnded,
+    WorldEventNow,
+    WorldEventSoon,
     SignIn,
     SignInUser,
     SignInPassword,
@@ -2107,7 +2109,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2070] = [
+pub static CATALOG: [Entry; 2072] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -8446,6 +8448,38 @@ pub static CATALOG: [Entry; 2070] = [
             "O jogo que você assistia foi encerrado: todos saíram",
             "Das Spiel, dem du zugeschaut hast, ist zu Ende: Alle sind gegangen",
             "La partie que tu regardais est fermée : tout le monde est parti",
+        ],
+    ),
+    e(
+        Msg::WorldEventNow,
+        None,
+        [
+            "Şimdi burada: {title}",
+            "Now here: {title}",
+            "Ahora aquí: {title}",
+            "Сейчас здесь: {title}",
+            "いまここで: {title}",
+            "지금 여기서: {title}",
+            "现在在这里：{title}",
+            "Agora aqui: {title}",
+            "Jetzt hier: {title}",
+            "En ce moment ici : {title}",
+        ],
+    ),
+    e(
+        Msg::WorldEventSoon,
+        None,
+        [
+            "Burada {time}: {title}",
+            "Here at {time}: {title}",
+            "Aquí a las {time}: {title}",
+            "Здесь в {time}: {title}",
+            "ここで {time} から: {title}",
+            "여기서 {time}: {title}",
+            "{time} 在这里：{title}",
+            "Aqui às {time}: {title}",
+            "Hier um {time}: {title}",
+            "Ici à {time} : {title}",
         ],
     ),
     e(

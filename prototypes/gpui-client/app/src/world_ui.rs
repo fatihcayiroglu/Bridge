@@ -356,6 +356,10 @@ pub fn lines(l: Locale, state: &AppState) -> Vec<String> {
     } else if state.world_joining {
         lines.push(tx(Msg::WorldEntering));
     }
+    // The event of this voice channel is held here (D10-09-08).
+    if let Some(event) = state.event_here(crate::ui::now_ms() as i64) {
+        lines.push(event_line(l, &event));
+    }
     let notice = state.world.as_ref().and_then(|w| w.notice);
     if let Some(notice) = notice.or(state.world_notice) {
         lines.push(tx(match notice {
@@ -374,6 +378,19 @@ pub fn lines(l: Locale, state: &AppState) -> Vec<String> {
         }));
     }
     lines
+}
+
+/// The event of the channel whose world is open: under way, or when it begins.
+pub fn event_line(l: Locale, event: &crate::social::EventHere) -> String {
+    if event.now {
+        return i18n::textf(l, Msg::WorldEventNow, &[("title", &event.title)]);
+    }
+    let time = crate::ui::date_of(event.starts);
+    i18n::textf(
+        l,
+        Msg::WorldEventSoon,
+        &[("time", &time), ("title", &event.title)],
+    )
 }
 
 /// How the games ended, as far as it is looked at.

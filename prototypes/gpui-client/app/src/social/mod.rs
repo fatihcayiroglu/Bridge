@@ -44,7 +44,7 @@ pub use bots::{BotChange, BotPage, BotScope, BotWriting, Bots};
 pub use channels::{BITRATES, CategoryChange, Rules, heading_above};
 pub(crate) use cups::refusal as cup_refused;
 pub use cups::{CupAsk, CupChange, Cups, opponent};
-pub use events::{EventChange, EventPage, EventRef, EventWriting, Events, event_ref};
+pub use events::{EventChange, EventHere, EventPage, EventRef, EventWriting, Events, event_ref};
 pub use forum::{Forum, ForumChange};
 pub use games::{Found, Games, How, SeekEvent};
 pub use groups::{GROUP_MOST, GroupAsk, GroupChange, GroupWriting, Groups};
