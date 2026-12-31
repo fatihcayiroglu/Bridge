@@ -14,7 +14,7 @@ Generated from `docs/acceptance/platform-matrix.json` by `scripts/acceptance/pla
 | keyboard mouse | ✅ | ⬜ | ✅ | ✅ | 📱 | 📱 | ✅ | ✅ | ✅ | ✅ | ✅ |
 | touch | 📱 | 📱 | 📱 | — | ✅ | ✅ | ✅ | ⬜ | ⬜ | ✅ | ✅ |
 | accessibility | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ✅ | ✅ | — | ✅ |
-| os key stores | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ✅ | — | — | — | ✅ | ⬜ |
+| os key stores | ⬜ | ⬜ | ⬜ | ✅ | ⬜ | ✅ | — | — | — | ✅ | ⬜ |
 | notifications | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
 | messaging | ◐ | ⬜ | ◐ | ◐ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | e2ee | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ | ⬜ | ⬜ | ⬜ | ✅ | ✅ |
@@ -29,7 +29,7 @@ Generated from `docs/acceptance/platform-matrix.json` by `scripts/acceptance/pla
 | battery | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | — | — | — | 📱 | 📱 |
 | thermal | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | — | — | — | 📱 | 📱 |
 
-Cells: automated 79, partial 20, builds 3, physical 83, gap 33, n/a 24.
+Cells: automated 80, partial 20, builds 3, physical 83, gap 32, n/a 24.
 
 ## Hardware-dependent gaps
 
@@ -55,7 +55,6 @@ Cells: automated 79, partial 20, builds 3, physical 83, gap 33, n/a 24.
 - os key stores / windows: rust/win-cred-local has no test in CI.
 - os key stores / linux-x11: No Secret Service test in CI.
 - os key stores / linux-wayland: No Secret Service test in CI.
-- os key stores / macos: No macOS Keychain test in CI.
 - os key stores / android: No Android Keystore test located.
 - os key stores / x86-64: No desktop key store test.
 - notifications / firefox: Push tested in Chromium only.
@@ -117,3 +116,4 @@ Cells: automated 79, partial 20, builds 3, physical 83, gap 33, n/a 24.
 | web_surfaces | quality-gate.yml / e2e-full | Every panel opened, read with axe-core (WCAG 2.2 AA) and fitted to six window sizes: ten languages in Chromium, three in Firefox and WebKit |
 | web_pages | quality-gate.yml / e2e-full | Pages and tasks written by two people; what is written outlives a reload and a lost connection, in all three engines |
 | gpui_win_mac | rust-gpui.yml / gpui-client-native | The native client's own tests on a Windows (x86-64) and a macOS (Apple silicon) runner: its encrypted conversations through the MLS core between members, and its screens driven through their accessibility tree against a link double |
+| mac_keychain | rust-gpui.yml / installers | The shared core's keys in a keychain made for the run on a macOS (Apple silicon) runner: written by one process, read by the next |

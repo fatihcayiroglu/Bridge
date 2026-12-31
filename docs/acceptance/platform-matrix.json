@@ -490,6 +490,21 @@
    "jobs": [
     "gpui-client-native"
    ]
+  },
+  "mac_keychain": {
+   "workflow": "rust-gpui.yml",
+   "kind": "runs",
+   "platforms": [
+    "macos",
+    "arm64"
+   ],
+   "tests": [
+    "rust/bridge-core/tests/os_keystore.rs"
+   ],
+   "what": "The shared core's keys in a keychain made for the run on a macOS (Apple silicon) runner: written by one process, read by the next",
+   "jobs": [
+    "installers"
+   ]
   }
  },
  "capabilities": {
@@ -1010,9 +1025,10 @@
     "note": "No Secret Service test in CI."
    },
    "macos": {
-    "state": "gap",
-    "evidence": [],
-    "note": "No macOS Keychain test in CI."
+    "state": "automated",
+    "evidence": [
+     "mac_keychain"
+    ]
    },
    "android": {
     "state": "gap",
