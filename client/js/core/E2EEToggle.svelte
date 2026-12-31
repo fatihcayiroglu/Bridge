@@ -87,12 +87,12 @@
   display: inline-flex; align-items: center; gap: 6px;
   background: var(--bridge-surface2, #232636); border: none; cursor: pointer;
   padding: 5px 10px; border-radius: 6px; transition: background .12s;
-  color: var(--bridge-muted, #8a91ad); font-size: .8rem;
+  color: var(--bridge-muted, #8a91ad); font-size: calc(12.8px * var(--font-scale, 1));
 }
 .e2ee-btn:hover:not(:disabled) { background: var(--bridge-surface3, #2c3048); }
 .e2ee-btn:disabled { opacity: .5; cursor: default; }
 .enabled .e2ee-btn { color: var(--bridge-green, #2ecc9a); }
-.e2ee-icon { font-size: .9rem; }
+.e2ee-icon { font-size: calc(14.4px * var(--font-scale, 1)); }
 .e2ee-switch {
   width: 28px; height: 14px; border-radius: 7px;
   background: var(--bridge-surface4, #363b54); position: relative; transition: background .2s;
@@ -104,7 +104,7 @@
 }
 .e2ee-switch.on { background: var(--bridge-green, #2ecc9a); }
 .e2ee-switch.on::after { left: 16px; }
-.e2ee-error { font-size: .75rem; color: var(--bridge-danger, #e05260); }
+.e2ee-error { font-size: var(--text-sm); color: var(--bridge-danger, #e05260); }
 .e2ee-spinner {
   width: 12px; height: 12px; border-radius: 50%;
   border: 2px solid color-mix(in srgb, var(--text-primary) 30%, transparent); border-top-color: var(--text-primary);

@@ -1115,7 +1115,7 @@
     onclick={(e) => e.target === e.currentTarget && (activeModal = null)}>
     <div class="modal-card" style="max-width:360px;width:95%">
       <h2>{currentGroup.icon ?? '👥'} {currentGroup.name}</h2>
-      <p class="muted" style="font-size:13px">
+      <p class="muted" style="font-size:var(--text-sm-p)">
         {t("ui_group_member_count_suffix", undefined, { count: currentGroup.members?.length ?? 0 })}
         {currentGroup.ownerId === me()?.id ? t('gdm_you_own') : t("surface_uyesin_ce8f81")}
       </p>

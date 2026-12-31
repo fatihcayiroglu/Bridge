@@ -93,7 +93,7 @@
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 18px; height: 18px; border-radius: 9px;
   background: var(--bridge-surface3, #2c3048);
-  color: var(--text-on-solid); font-size: .7rem; font-weight: 700;
+  color: var(--text-on-solid); font-size: calc(11.2px * var(--font-scale, 1)); font-weight: 700;
   padding: 0 5px;
 }
 .unread-badge.mention { background: var(--bridge-danger, #e05260); }

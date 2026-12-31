@@ -68,7 +68,7 @@
   svg { width: 100%; max-width: 520px; justify-self: center; }
   .lg-edge { stroke: var(--border-strong); stroke-width: 1.5; }
   .lg-node circle { fill: var(--brand-bg); stroke: var(--brand-ink); stroke-width: 1.5; }
-  .lg-node text { fill: var(--text-secondary); font-size: 11px; }
+  .lg-node text { fill: var(--text-secondary); font-size: var(--text-xs); }
   .lg-node { cursor: pointer; outline: none; }
   .lg-node:focus-visible circle, .lg-node:hover circle { stroke-width: 3; }
   .lg-list { margin: 0; padding-inline-start: 18px; color: var(--text-secondary); font-size: var(--text-sm); display: grid; gap: 2px; }

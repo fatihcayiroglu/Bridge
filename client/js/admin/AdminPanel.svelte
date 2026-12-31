@@ -818,7 +818,7 @@
             aria-label={t('attr_duyuru_metni_de48e9d', "Duyuru metni")}
           ></textarea>
           <div style="display:flex;gap:10px;margin-top:14px;align-items:center;flex-wrap:wrap">
-            <label class="muted" style="font-size:12px;display:flex;gap:6px;align-items:center">
+            <label class="muted" style="font-size:var(--text-sm);display:flex;gap:6px;align-items:center">
               {t('adm_broadcast_type', 'Tür')}
               <select bind:value={broadcastType} data-testid="broadcast-type">
                 <option value="info">{t('sts_announce_info')}</option>
@@ -827,7 +827,7 @@
               </select>
             </label>
             <button class="btn-primary" onclick={sendBroadcast}>{t('adm_send', '📢 Gönder')}</button>
-            <span class="muted" style="font-size:12px">{t('adm_char_count', '{count} karakter', { count: broadcastMsg.length })}</span>
+            <span class="muted" style="font-size:var(--text-sm)">{t('adm_char_count', '{count} karakter', { count: broadcastMsg.length })}</span>
           </div>
         </div>
 

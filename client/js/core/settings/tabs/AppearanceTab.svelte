@@ -304,10 +304,10 @@
   .reading-preview { display: grid; place-items: center; font-weight: 600; color: var(--text-primary); }
   .reading-preview[data-reading-preview="easy"] { font-family: var(--font-reading); letter-spacing: 0.12em; word-spacing: 0.16em; }
   .text-size-preview { display: grid; place-items: center; font-weight: 700; color: var(--text-primary); }
-  .text-size-preview[data-size="classic"] { font-size: 14px; }
-  .text-size-preview[data-size="standard"] { font-size: 15px; }
-  .text-size-preview[data-size="large"] { font-size: 17px; }
-  .text-size-preview[data-size="larger"] { font-size: 19px; }
+  .text-size-preview[data-size="classic"] { font-size: var(--text-base); }
+  .text-size-preview[data-size="standard"] { font-size: var(--text-md); }
+  .text-size-preview[data-size="large"] { font-size: calc(17px * var(--font-scale, 1)); }
+  .text-size-preview[data-size="larger"] { font-size: calc(19px * var(--font-scale, 1)); }
   .look-btn { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 8px 8px 10px; color: var(--text-secondary); font-size: var(--text-sm); text-align: start; cursor: pointer; background: var(--bg-3); border: 1px solid var(--border-strong); border-radius: var(--radius-surface); transition: border-color var(--duration-fast), background var(--duration-fast), color var(--duration-fast); }
   .theme-btn { text-align: center; }
   /* Three looks that are not taken for one another: the mouse changes the ground only, what is chosen wears the accent and its

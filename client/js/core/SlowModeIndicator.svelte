@@ -81,7 +81,7 @@
   display: flex; align-items: center; gap: 5px;
   padding: 2px 8px; border-radius: 4px;
   background: var(--bridge-surface2, #232636);
-  font-size: .75rem; color: var(--bridge-muted, #8a91ad);
+  font-size: var(--text-sm); color: var(--bridge-muted, #8a91ad);
 }
 .slow-mode.active { color: var(--bridge-yellow, #faa61a); }
 .sm-bar {
@@ -93,5 +93,5 @@
   background: var(--bridge-yellow, #faa61a);
   transition: width 1s linear;
 }
-.sm-icon { font-size: .8rem; }
+.sm-icon { font-size: calc(12.8px * var(--font-scale, 1)); }
 </style>
