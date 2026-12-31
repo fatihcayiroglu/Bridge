@@ -1506,9 +1506,11 @@
     "note": "The shared core sends pictures to a channel of a real server and opens what came (live_server.rs); the Android screens are not driven."
    },
    "ios": {
-    "state": "gap",
-    "evidence": [],
-    "note": "No upload test on iOS."
+    "state": "partial",
+    "evidence": [
+     "ios_core"
+    ],
+    "note": "The Swift session sends a picture to a channel of a real server on the simulator and opens what came back (SessionTests.swift); the iOS screens are not driven."
    },
    "chromium": {
     "state": "automated",

@@ -22,14 +22,14 @@ Generated from `docs/acceptance/platform-matrix.json` by `scripts/acceptance/pla
 | video | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
 | screen sharing | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
 | games | ✅ | ⬜ | ✅ | ✅ | ◐ | ⬜ | ◐ | ◐ | ◐ | ✅ | ✅ |
-| file transfers | ⬜ | ⬜ | ⬜ | ⬜ | ◐ | ⬜ | ✅ | ⬜ | ⬜ | ⬜ | ✅ |
+| file transfers | ⬜ | ⬜ | ⬜ | ⬜ | ◐ | ◐ | ✅ | ⬜ | ⬜ | ⬜ | ✅ |
 | recovery | ⬜ | ⬜ | ⬜ | ⬜ | ✅ | ◐ | ✅ | ✅ | ✅ | ◐ | ✅ |
 | installers | 🔨 | ✅ | ✅ | 🔨 | ✅ | ✅ | — | — | — | 🔨 | ✅ |
 | updates | ◐ | ◐ | ◐ | ◐ | — | — | — | — | — | 📱 | ◐ |
 | battery | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | — | — | — | 📱 | 📱 |
 | thermal | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | — | — | — | 📱 | 📱 |
 
-Cells: automated 76, partial 16, builds 3, physical 83, gap 40, n/a 24.
+Cells: automated 76, partial 17, builds 3, physical 83, gap 39, n/a 24.
 
 ## Hardware-dependent gaps
 
@@ -81,7 +81,6 @@ Cells: automated 76, partial 16, builds 3, physical 83, gap 40, n/a 24.
 - file transfers / linux-x11: Not driven inside the desktop shell.
 - file transfers / linux-wayland: Not driven inside the desktop shell.
 - file transfers / macos: Not driven inside the desktop shell.
-- file transfers / ios: No upload test on iOS.
 - file transfers / firefox: Uploads tested in Chromium only.
 - file transfers / webkit: Uploads tested in Chromium only.
 - file transfers / arm64: No upload test on arm64.

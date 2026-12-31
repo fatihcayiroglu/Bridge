@@ -378,6 +378,38 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(opened?.picture, true)
         XCTAssertFalse(opened?.bytes.isEmpty ?? true)
         await first.leaveTalk()
+
+        // The profile's picture, from this phone's photos, shown at the server's place and taken away again.
+        let withPicture = await first.setProfilePicture(Picture(name: "IMG_0002.png", kind: "image/png", bytes: png))
+        let shown = try XCTUnwrap(withPicture?.picture, "the server keeps the profile's picture")
+        XCTAssertTrue(shown.hasPrefix("/uploads/avatars/"), shown)
+        let withoutPicture = await first.setProfilePicture(nil)
+        XCTAssertNotNil(withoutPicture)
+        XCTAssertNil(withoutPicture?.picture)
+
+        // The world of the voice channel, walked into on this simulator, and the tower's portal walked to: the match
+        // waits there with this phone as its host.
+        let voice = try XCTUnwrap(first.channels[server.id]?.flatMap(\.channels).first(where: { $0.kind == "voice" }),
+                                  "the fixture made a voice channel")
+        await first.enterWorld(serverId: server.id, channelId: voice.id)
+        for _ in 0..<300 {
+            if first.play?.stage == .world { break }
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        XCTAssertEqual(first.play?.stage, .world, "in the world: \(String(describing: first.play?.notice))")
+        let frame = try XCTUnwrap(first.picture(width: 320, height: 180, calm: true), "the world is drawn")
+        XCTAssertEqual(frame.rgba.count, 320 * 180 * 4)
+        first.goToGame("tower-chaos", watch: false)
+        for _ in 0..<900 {
+            if first.play?.stage == .game, first.play?.playing != nil { break }
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        XCTAssertEqual(first.play?.stage, .game, "walked to the tower's portal")
+        XCTAssertEqual(first.play?.playing?.phase, .lobby)
+        XCTAssertEqual(first.play?.playing?.players.first(where: \.you)?.host, true)
+        first.leaveGame()
+        first.leaveWorld()
+        XCTAssertEqual(first.play?.stage, .out)
         let cookie = vault.all.values.first
         first.close()
 
