@@ -2132,7 +2132,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2088] = [
+pub static CATALOG: [Entry; 2093] = [
     e(
         Msg::AppWindowTitle,
         None,
