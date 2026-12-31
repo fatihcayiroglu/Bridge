@@ -288,4 +288,5 @@
     <string name="file_open" formatted="false">Dosyayı aç</string>
     <string name="file_no_app" formatted="false">Bu telefonda bu dosyayı açacak bir uygulama yok</string>
     <string name="file_unavailable" formatted="false">Dosya açılamadı</string>
+    <string name="channel_unread" formatted="false">Yeni mesajlar var</string>
 </resources>

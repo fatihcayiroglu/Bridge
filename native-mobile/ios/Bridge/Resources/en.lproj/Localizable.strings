@@ -286,3 +286,4 @@
 "file_open" = "Open the file";
 "file_no_app" = "No app on this phone opens this file";
 "file_unavailable" = "The file could not be opened";
+"channel_unread" = "New messages";

@@ -1716,6 +1716,7 @@ pub enum Msg {
     PhoneOpenFile,
     PhoneNoAppForFile,
     PhoneFileUnavailable,
+    PhoneChannelUnread,
     ShareAsk,
     ShareNow,
     ShareInstead,
@@ -2105,7 +2106,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2068] = [
+pub static CATALOG: [Entry; 2069] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -29126,6 +29127,22 @@ pub static CATALOG: [Entry; 2068] = [
             "Não foi possível abrir o arquivo",
             "Die Datei konnte nicht geöffnet werden",
             "Impossible d'ouvrir le fichier",
+        ],
+    ),
+    e(
+        Msg::PhoneChannelUnread,
+        None,
+        [
+            "Yeni mesajlar var",
+            "New messages",
+            "Mensajes nuevos",
+            "Есть новые сообщения",
+            "新しいメッセージがあります",
+            "새 메시지가 있습니다",
+            "有新消息",
+            "Há mensagens novas",
+            "Neue Nachrichten",
+            "Nouveaux messages",
         ],
     ),
     e(

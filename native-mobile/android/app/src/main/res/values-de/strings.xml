@@ -288,4 +288,5 @@
     <string name="file_open" formatted="false">Datei öffnen</string>
     <string name="file_no_app" formatted="false">Keine App auf diesem Telefon öffnet diese Datei</string>
     <string name="file_unavailable" formatted="false">Die Datei konnte nicht geöffnet werden</string>
+    <string name="channel_unread" formatted="false">Neue Nachrichten</string>
 </resources>

@@ -64,7 +64,8 @@ pub use forum::{
 };
 pub use g7::{
     ChannelPref, InboxCounts, InboxDestination, InboxItem, InboxPlace, InboxResponse, InboxSender,
-    NotificationPrefs, SearchChannel, SearchMessage, SearchQuery, SearchResults,
+    MutedPlaces, NotificationPrefs, SearchChannel, SearchMessage, SearchQuery, SearchResults,
+    UnreadChannel, UnreadChannels,
 };
 pub use kept::Keeper;
 pub use messaging::{

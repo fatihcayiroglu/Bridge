@@ -148,6 +148,8 @@ pub struct ChannelRow {
     pub topic: Option<String>,
     /// Messages can be read and written in it here.
     pub writes: bool,
+    /// It has messages from others that this account has not read; never for a silenced channel or server.
+    pub unread: bool,
 }
 
 /// Channels under one heading; the first may have none.

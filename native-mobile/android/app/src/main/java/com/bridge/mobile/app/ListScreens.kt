@@ -56,6 +56,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -94,7 +96,7 @@ fun FaceView(face: Face, size: Int = 40) {
 }
 
 @Composable
-private fun ListRow(title: String, face: Face?, detail: String? = null, unread: ULong = 0uL, onClick: () -> Unit) {
+private fun ListRow(title: String, face: Face?, detail: String? = null, unread: ULong = 0uL, marked: Boolean = false, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -106,12 +108,22 @@ private fun ListRow(title: String, face: Face?, detail: String? = null, unread: 
     ) {
         if (face != null) FaceView(face)
         Column(Modifier.weight(1f)) {
-            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (marked) FontWeight.Bold else null,
+            )
             if (detail != null) {
                 Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if (unread > 0uL) Badge { Text(if (unread > 99uL) "99+" else unread.toString()) }
+        else if (marked) {
+            val said = stringResource(R.string.channel_unread)
+            Badge(Modifier.semantics { contentDescription = said })
+        }
     }
 }
 
@@ -327,7 +339,7 @@ fun ServerScreen(session: Session, server: ServerRow, open: (Route) -> Unit, bac
                             open(Route.World(server.id, channel.id, channel.name))
                         }
                     } else {
-                        ListRow("# " + channel.name, face = null, detail = channel.topic) {
+                        ListRow("# " + channel.name, face = null, detail = channel.topic, marked = channel.unread) {
                             if (channel.writes) open(Route.Talk(Place.Channel(server.id, channel.id), "# " + channel.name))
                         }
                     }

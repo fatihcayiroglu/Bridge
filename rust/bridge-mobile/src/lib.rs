@@ -25,6 +25,7 @@ mod servers;
 mod standings;
 mod talk;
 mod trouble;
+mod unread;
 mod views;
 
 pub use address::{AccountPage, account_page, server_address};

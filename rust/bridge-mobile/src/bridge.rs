@@ -74,7 +74,7 @@ pub(crate) struct State {
     groups: Vec<GroupDm>,
     pub(crate) talks: HashMap<String, Talk>,
     /// Which conversation is looked at.
-    open: Option<Place>,
+    pub(crate) open: Option<Place>,
     line: Option<JoinHandle<()>>,
     /// The code this device shows to be let in by another (`pairing.rs`).
     pub(crate) pairing: Option<bridge_net::PairingOffer>,
@@ -84,6 +84,8 @@ pub(crate) struct State {
     pub(crate) people: crate::people::People,
     /// The world of a voice channel and its games (`play.rs`).
     pub(crate) play: crate::play::Play,
+    /// Channels with something not read (`unread.rs`).
+    pub(crate) unread: crate::unread::Unread,
 }
 
 pub(crate) struct Inner {
@@ -318,6 +320,11 @@ impl Inner {
         self.tell(Changed::Channels {
             server_id: server_id.into(),
         });
+        // What is new in these channels is heard from now on, and what came before is read from the server.
+        if let Ok(rt) = self.live() {
+            let _ = rt.watch_server(server_id).await;
+        }
+        let _ = self.unread_snapshot().await;
         Ok(())
     }
 
@@ -440,7 +447,7 @@ impl Inner {
 
     /// The connection is there (again): what was missed, and what waited for it.
     async fn caught_up(self: Arc<Self>) {
-        let _ = tokio::join!(self.servers(), self.directs());
+        let _ = tokio::join!(self.servers(), self.directs(), self.unread_snapshot());
         let open = self.state().open.clone();
         if let Some(place) = open {
             if let Ok(rt) = self.live() {
@@ -522,6 +529,8 @@ impl Inner {
                 } else if event.starts_with("server:") || event == "me:changed" {
                     let this = self.clone();
                     tokio::spawn(async move { this.servers().await });
+                } else if event == "channel:activity" {
+                    self.channel_activity(&payload);
                 } else if event.starts_with("channel:") {
                     let server = payload.get("serverId").and_then(|id| id.as_str());
                     let known = |id: &&str| self.state().channels.contains_key(*id);
@@ -651,6 +660,11 @@ impl State {
             g.last_message_at = at;
             g.unread_count += more;
         }
+    }
+
+    /// Servers whose channels were listed, to be told when what is unread changes.
+    pub(crate) fn listed_servers(&self) -> Vec<String> {
+        self.channels.keys().cloned().collect()
     }
 
     fn direct_read(&mut self, place: &Place) {
@@ -927,6 +941,7 @@ impl Bridge {
                 kind: channel.kind.clone(),
                 topic: channel.topic.clone().filter(|topic| !topic.is_empty()),
                 writes: channel.is_text() && !channel.is_forum(),
+                unread: state.unread.has(&channel.id),
             };
             if let Some(section) = sections.last_mut() {
                 section.channels.push(row);
@@ -962,8 +977,19 @@ impl Bridge {
                 talk.put_away();
             }
             state.direct_read(&place);
-            old
+            let read = match &place {
+                Place::Channel {
+                    channel_id,
+                    server_id,
+                } => state.unread.read(channel_id).then(|| server_id.clone()),
+                _ => None,
+            };
+            (old, read)
         };
+        let (old, read) = old;
+        if let Some(server_id) = read {
+            self.0.tell(Changed::Channels { server_id });
+        }
         self.0.tell(Changed::Directs);
         if let Ok(rt) = self.0.live() {
             if let Some(Place::Channel { channel_id, .. }) = &old {

@@ -905,6 +905,114 @@ async fn a_phone_sends_pictures_to_a_channel() {
     );
 }
 
+/// A phone marks the channels where somebody else wrote while it looked elsewhere: live, from the server's watch, and
+/// from the server's snapshot on another phone; the channel looked at stays read, and opening one reads it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phone_marks_the_channels_with_something_not_read() {
+    let base = base();
+    let owner = person(&base, "unread").await;
+    let other = person(&base, "writer").await;
+    let server = owner
+        .api
+        .create_server(&owner.token, "Okunmamis")
+        .await
+        .unwrap();
+    let general = owner
+        .api
+        .create_channel(&owner.token, &server.id, "genel")
+        .await
+        .unwrap();
+    let side = owner
+        .api
+        .create_channel(&owner.token, &server.id, "yan")
+        .await
+        .unwrap();
+    let code = owner
+        .api
+        .create_invite(&owner.token, &server.id)
+        .await
+        .unwrap();
+    other.api.use_invite(&other.token, &code).await.unwrap();
+    let (writer, _events) = Realtime::connect(&base, &other.token, T).await.unwrap();
+
+    let keys = Arc::new(Keys::default());
+    let (bridge, mut told) = phone(&base, &keys);
+    let Entered::In { .. } = bridge
+        .sign_in(owner.name.clone(), owner.password.clone())
+        .await
+        .unwrap()
+    else {
+        panic!("no second step on this account")
+    };
+    until(&mut told, |c| *c == Changed::Link { link: Link::Online }).await;
+    let unread = |bridge: &Bridge, id: &str| {
+        bridge
+            .channels(server.id.clone())
+            .into_iter()
+            .flat_map(|s| s.channels)
+            .find(|c| c.id == id)
+            .is_some_and(|c| c.unread)
+    };
+    bridge.load_channels(server.id.clone()).await.unwrap();
+    let in_general = Place::Channel {
+        server_id: server.id.clone(),
+        channel_id: general.id.clone(),
+    };
+    bridge.open(in_general.clone()).await.unwrap();
+    assert!(!unread(&bridge, &side.id));
+
+    // Somebody writes in the channel not looked at: it is marked, live.
+    writer
+        .send_message(&server.id, &side.id, "yandan selam", None, T)
+        .await
+        .unwrap();
+    eventually(&mut told, || unread(&bridge, &side.id)).await;
+    // In the channel looked at, nothing is marked.
+    writer
+        .send_message(&server.id, &general.id, "buradayim", None, T)
+        .await
+        .unwrap();
+    eventually(&mut told, || {
+        bridge
+            .talk(in_general.clone())
+            .messages
+            .iter()
+            .any(|m| m.words == "buradayim")
+    })
+    .await;
+    assert!(!unread(&bridge, &general.id));
+
+    // Opened, so read.
+    let in_side = Place::Channel {
+        server_id: server.id.clone(),
+        channel_id: side.id.clone(),
+    };
+    bridge.open(in_side).await.unwrap();
+    assert!(!unread(&bridge, &side.id));
+
+    // What comes while the phone is elsewhere is in the server's snapshot, which another phone reads.
+    bridge.open(in_general).await.unwrap();
+    writer
+        .send_message(&server.id, &side.id, "sonra geldi", None, T)
+        .await
+        .unwrap();
+    let other_keys = Arc::new(Keys::default());
+    let (second, mut second_told) = phone(&base, &other_keys);
+    let Entered::In { .. } = second
+        .sign_in(owner.name.clone(), owner.password.clone())
+        .await
+        .unwrap()
+    else {
+        panic!("no second step on this account")
+    };
+    until(&mut second_told, |c| {
+        *c == Changed::Link { link: Link::Online }
+    })
+    .await;
+    second.load_channels(server.id.clone()).await.unwrap();
+    assert!(unread(&second, &side.id));
+}
+
 /// A phone pins a message of a channel and finds it in the pinned list, finds it again by its words in the
 /// server, takes the pin away, and saves the message for later.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

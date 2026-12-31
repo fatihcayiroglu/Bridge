@@ -205,7 +205,7 @@ struct ServerView: View {
                             }
                         } else if channel.writes {
                             NavigationLink(value: Route.talk(.channel(serverId: server.id, channelId: channel.id), "# " + channel.name)) {
-                                ChannelLine(name: channel.name, topic: channel.topic)
+                                ChannelLine(name: channel.name, topic: channel.topic, unread: channel.unread)
                             }
                         } else {
                             ChannelLine(name: channel.name, topic: channel.topic).foregroundStyle(.secondary)
@@ -303,12 +303,24 @@ struct ServerView: View {
 private struct ChannelLine: View {
     let name: String
     let topic: String?
+    /// Somebody else wrote in it since it was last read; the name is bold and a dot says so, also to VoiceOver.
+    var unread = false
 
     var body: some View {
-        VStack(alignment: .leading) {
-            Text("# " + name)
-            if let topic, !topic.isEmpty { Text(topic).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+        HStack {
+            VStack(alignment: .leading) {
+                Text("# " + name).fontWeight(unread ? .bold : nil)
+                if let topic, !topic.isEmpty { Text(topic).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+            }
+            if unread {
+                Spacer()
+                Circle()
+                    .fill(Color.accentColor)
+                    .frame(width: 8, height: 8)
+                    .accessibilityLabel(String(localized: "channel_unread"))
+            }
         }
+        .accessibilityElement(children: .combine)
     }
 }
 

@@ -288,4 +288,5 @@
     <string name="file_open" formatted="false">Открыть файл</string>
     <string name="file_no_app" formatted="false">На этом телефоне нет приложения для этого файла</string>
     <string name="file_unavailable" formatted="false">Не удалось открыть файл</string>
+    <string name="channel_unread" formatted="false">Есть новые сообщения</string>
 </resources>

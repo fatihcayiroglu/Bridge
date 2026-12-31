@@ -286,3 +286,4 @@
 "file_open" = "Dosyayı aç";
 "file_no_app" = "Bu telefonda bu dosyayı açacak bir uygulama yok";
 "file_unavailable" = "Dosya açılamadı";
+"channel_unread" = "Yeni mesajlar var";

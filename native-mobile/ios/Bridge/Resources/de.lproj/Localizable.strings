@@ -286,3 +286,4 @@
 "file_open" = "Datei öffnen";
 "file_no_app" = "Keine App auf diesem Telefon öffnet diese Datei";
 "file_unavailable" = "Die Datei konnte nicht geöffnet werden";
+"channel_unread" = "Neue Nachrichten";

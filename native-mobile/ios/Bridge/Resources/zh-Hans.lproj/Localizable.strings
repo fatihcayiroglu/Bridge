@@ -286,3 +286,4 @@
 "file_open" = "打开文件";
 "file_no_app" = "此手机上没有能打开此文件的应用";
 "file_unavailable" = "无法打开文件";
+"channel_unread" = "有新消息";

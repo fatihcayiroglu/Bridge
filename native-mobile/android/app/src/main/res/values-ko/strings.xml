@@ -288,4 +288,5 @@
     <string name="file_open" formatted="false">파일 열기</string>
     <string name="file_no_app" formatted="false">이 휴대폰에는 이 파일을 열 앱이 없습니다</string>
     <string name="file_unavailable" formatted="false">파일을 열 수 없습니다</string>
+    <string name="channel_unread" formatted="false">새 메시지가 있습니다</string>
 </resources>

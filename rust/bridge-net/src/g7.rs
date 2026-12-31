@@ -173,7 +173,40 @@ pub struct NotificationPrefs {
     pub watch_words: Vec<String>,
 }
 
+/// One channel with messages from others that this account has not seen.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct UnreadChannel {
+    #[serde(rename = "channelId")]
+    pub channel_id: String,
+    #[serde(rename = "serverId")]
+    pub server_id: String,
+}
+
+/// Channels and servers this account has silenced, so that their live activity is passed over too.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize)]
+pub struct MutedPlaces {
+    #[serde(default)]
+    pub channels: Vec<String>,
+    #[serde(default)]
+    pub servers: Vec<String>,
+}
+
+/// `GET /notification-prefs/unread-channels` answer: a snapshot that replaces what was known.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize)]
+pub struct UnreadChannels {
+    #[serde(default)]
+    pub channels: Vec<UnreadChannel>,
+    #[serde(default)]
+    pub muted: MutedPlaces,
+}
+
 impl Api {
+    /// `GET /api/v1/notification-prefs/unread-channels` — only channels the caller can view, none of a silenced
+    /// channel or server; an empty answer when the server could not tell.
+    pub async fn unread_channels(&self, token: &str) -> Result<UnreadChannels> {
+        self.get("/notification-prefs/unread-channels", token).await
+    }
+
     /// `GET /api/v1/search` — channel message search (membership + channel-visibility
     /// allowlists are enforced server-side before ranking).
     pub async fn search(
@@ -321,6 +354,26 @@ impl Api {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn the_unread_snapshot_decodes_and_an_empty_one_is_nothing() {
+        let unread: UnreadChannels = serde_json::from_value(json!({
+            "channels": [{"channelId": "c1", "serverId": "s1"}],
+            "muted": {"channels": ["c2"], "servers": ["s3"]}
+        }))
+        .unwrap();
+        assert_eq!(
+            unread.channels,
+            vec![UnreadChannel {
+                channel_id: "c1".into(),
+                server_id: "s1".into()
+            }]
+        );
+        assert_eq!(unread.muted.channels, vec!["c2".to_string()]);
+        assert_eq!(unread.muted.servers, vec!["s3".to_string()]);
+        let nothing: UnreadChannels = serde_json::from_value(json!({})).unwrap();
+        assert_eq!(nothing, UnreadChannels::default());
+    }
 
     #[test]
     fn inbox_and_search_shapes_decode() {
