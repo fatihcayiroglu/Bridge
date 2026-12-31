@@ -13485,7 +13485,7 @@ pub static CATALOG: [Entry; 2097] = [
         Msg::PollOptionsNeeded,
         None,
         [
-            "Her satıra bir tane olmak üzere 2-10 seçenek gerekli.",
+            "Her satıra bir tane olmak üzere 2–10 seçenek gerekli.",
             "2 to 10 options are needed, one per line.",
             "Se necesitan de 2 a 10 opciones, una por línea.",
             "Нужно от 2 до 10 вариантов, по одному в строке.",

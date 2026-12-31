@@ -313,7 +313,7 @@
     <string name="poll_new" formatted="false">Yeni anket</string>
     <string name="poll_create" formatted="false">Anket oluştur</string>
     <string name="poll_question" formatted="false">Anket sorusu</string>
-    <string name="poll_options_needed" formatted="false">Her satıra bir tane olmak üzere 2-10 seçenek gerekli.</string>
+    <string name="poll_options_needed" formatted="false">Her satıra bir tane olmak üzere 2–10 seçenek gerekli.</string>
     <string name="poll_changeable" formatted="false">Oy değiştirilebilir</string>
     <string name="poll_duration" formatted="false">Anket süresi</string>
     <string name="poll_no_end" formatted="false">Süresiz</string>

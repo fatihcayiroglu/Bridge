@@ -311,7 +311,7 @@
 "poll_new" = "Yeni anket";
 "poll_create" = "Anket oluştur";
 "poll_question" = "Anket sorusu";
-"poll_options_needed" = "Her satıra bir tane olmak üzere 2-10 seçenek gerekli.";
+"poll_options_needed" = "Her satıra bir tane olmak üzere 2–10 seçenek gerekli.";
 "poll_changeable" = "Oy değiştirilebilir";
 "poll_duration" = "Anket süresi";
 "poll_no_end" = "Süresiz";

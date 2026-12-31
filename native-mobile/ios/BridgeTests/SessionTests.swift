@@ -330,6 +330,18 @@ final class SessionTests: XCTestCase {
         XCTAssertTrue(played.contains("Ada") && played.contains("Pop"), played)
     }
 
+    /// Waits, up to two minutes, until the server answers within two seconds. While the simulator starts, the runner's
+    /// computer can be so busy that a sign-in waits longer than the core does and reads as offline (main, run of
+    /// d9c5db6d), which is no answer of the server's to what is tested here.
+    private func settled(_ url: String) async {
+        for _ in 0..<40 {
+            let began = Date()
+            let seen = reach(url)
+            if seen.contains(" 200 "), Date().timeIntervalSince(began) < 2 { return }
+            try? await Task.sleep(for: .seconds(3))
+        }
+    }
+
     func testAgainstARealServer() async throws {
         let env = ProcessInfo.processInfo.environment
         guard let url = env["BRIDGE_DEV_URL"], !url.isEmpty,
@@ -341,6 +353,7 @@ final class SessionTests: XCTestCase {
         let d = defaults()
         let first = Session(vault: vault, defaults: d)
         await first.start()
+        await settled(url)
         await first.signIn(typed: url, name: user, password: "not the password")
         XCTAssertEqual(first.screen, .signIn(address: url, problem: .wrongPassword, busy: false))
         XCTAssertTrue(vault.all.isEmpty)
