@@ -247,4 +247,16 @@
     <string name="invite_people" formatted="false">사람 초대</string>
     <string name="server_name" formatted="false">서버 이름</string>
     <string name="server_leave" formatted="false">서버 나가기</string>
+    <string name="world_wave" formatted="false">손 흔들기</string>
+    <string name="world_cheer" formatted="false">환호하기</string>
+    <string name="world_dance" formatted="false">춤추기</string>
+    <string name="world_sit" formatted="false">앉기</string>
+    <string name="world_stand" formatted="false">일어서기</string>
+    <string name="world_remove">%1$s님을 월드에서 내보내기</string>
+    <string name="world_report_harassment" formatted="false">신고: 괴롭힘</string>
+    <string name="world_report_name" formatted="false">신고: 불쾌한 이름</string>
+    <string name="world_report_disruption" formatted="false">신고: 방해 행위</string>
+    <string name="world_report_other" formatted="false">신고: 기타</string>
+    <string name="world_reported" formatted="false">신고가 관리자에게 전달되었습니다</string>
+    <string name="world_err_report" formatted="false">신고를 보내지 못했습니다</string>
 </resources>

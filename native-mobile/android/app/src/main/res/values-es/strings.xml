@@ -247,4 +247,16 @@
     <string name="invite_people" formatted="false">Invitar personas</string>
     <string name="server_name" formatted="false">Nombre del servidor</string>
     <string name="server_leave" formatted="false">Salir del servidor</string>
+    <string name="world_wave" formatted="false">Saludar</string>
+    <string name="world_cheer" formatted="false">Celebrar</string>
+    <string name="world_dance" formatted="false">Bailar</string>
+    <string name="world_sit" formatted="false">Sentarse</string>
+    <string name="world_stand" formatted="false">Levantarse</string>
+    <string name="world_remove">Expulsar a %1$s del mundo</string>
+    <string name="world_report_harassment" formatted="false">Denunciar: acoso</string>
+    <string name="world_report_name" formatted="false">Denunciar: nombre ofensivo</string>
+    <string name="world_report_disruption" formatted="false">Denunciar: molestias</string>
+    <string name="world_report_other" formatted="false">Denunciar: otro</string>
+    <string name="world_reported" formatted="false">La denuncia se envió a los moderadores</string>
+    <string name="world_err_report" formatted="false">No se pudo enviar la denuncia</string>
 </resources>

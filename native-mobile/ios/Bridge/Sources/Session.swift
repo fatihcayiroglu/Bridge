@@ -739,6 +739,11 @@ final class Session: ObservableObject {
     }
 
     func leaveWorld() { playAction { $0.leaveWorld() } }
+    /// For the others to see; nobody sees it at a game.
+    func gesture(_ gesture: Gesture) { playAction { $0.gesture(gesture: gesture) } }
+    func reportInWorld(_ userId: String, _ why: ReportWhy) { playAction { $0.reportInWorld(userId: userId, why: why) } }
+    /// The server decides whether this person may.
+    func removeFromWorld(_ userId: String) { playAction { $0.removeFromWorld(userId: userId) } }
     func goToGame(_ game: String, watch: Bool) { playAction { $0.goToGame(game: game, watch: watch) } }
     func joinMatch() { playAction { $0.joinMatch() } }
     func startRound() { playAction { $0.startRound() } }

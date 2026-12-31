@@ -22,7 +22,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -57,11 +59,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bridge.core.GameControl
 import com.bridge.core.GameInfo
 import com.bridge.core.GamePress
+import com.bridge.core.Gesture
 import com.bridge.core.MatchView
 import com.bridge.core.NameTag
 import com.bridge.core.PlayNotice
+import com.bridge.core.PlayView
+import com.bridge.core.ReportWhy
 import com.bridge.core.RoundPhase
 import com.bridge.core.Stage
+import com.bridge.core.WorldPerson
 import com.bridge.mobile.Session
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -109,7 +115,7 @@ fun WorldScreen(scope: CoroutineScope, session: Session, route: Route.World, bac
             view?.notice?.let { notice ->
                 Text(
                     notice.text(),
-                    color = MaterialTheme.colorScheme.error,
+                    color = if (notice == PlayNotice.REPORTED) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
@@ -126,6 +132,8 @@ fun WorldScreen(scope: CoroutineScope, session: Session, route: Route.World, bac
                     Text(stringResource(R.string.world_people, view.people.toString()))
                     view.heading?.let { Text(stringResource(R.string.world_play, it.title)) }
                     Pad(session)
+                    Gestures(session, view)
+                    Others(session, view)
                     Games(session)
                     OutlinedButton(onClick = { session.leaveWorld(); back() }) { Text(stringResource(R.string.world_leave)) }
                 }
@@ -135,6 +143,53 @@ fun WorldScreen(scope: CoroutineScope, session: Session, route: Route.World, bac
                 }
             }
         }
+    }
+}
+
+/** What the avatar does for the others to see, as on the desktop; sitting down is stood up from. */
+@Composable
+private fun Gestures(session: Session, view: PlayView) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(Gesture.WAVE to R.string.world_wave, Gesture.CHEER to R.string.world_cheer, Gesture.DANCE to R.string.world_dance)
+            .forEach { (one, words) -> OutlinedButton(onClick = { session.gesture(one) }) { Text(stringResource(words)) } }
+        if (view.gesture == Gesture.SIT) {
+            OutlinedButton(onClick = { session.gesture(Gesture.NONE) }) { Text(stringResource(R.string.world_stand)) }
+        } else {
+            OutlinedButton(onClick = { session.gesture(Gesture.SIT) }) { Text(stringResource(R.string.world_sit)) }
+        }
+    }
+}
+
+/** The others here: each can be reported to the moderators, and taken out for a while by whoever may. */
+@Composable
+private fun Others(session: Session, view: PlayView) {
+    var chosen by remember { mutableStateOf<WorldPerson?>(null) }
+    view.others.forEach { one ->
+        TextButton(onClick = { chosen = one }) { Text(one.name) }
+    }
+    chosen?.let { one ->
+        AlertDialog(
+            onDismissRequest = { chosen = null },
+            title = { Text(one.name) },
+            text = {
+                Column {
+                    listOf(
+                        ReportWhy.HARASSMENT to R.string.world_report_harassment,
+                        ReportWhy.NAME to R.string.world_report_name,
+                        ReportWhy.DISRUPTION to R.string.world_report_disruption,
+                        ReportWhy.OTHER to R.string.world_report_other,
+                    ).forEach { (why, words) ->
+                        TextButton(onClick = { session.reportInWorld(one.userId, why); chosen = null }) { Text(stringResource(words)) }
+                    }
+                    if (view.canRemove) {
+                        TextButton(onClick = { session.removeFromWorld(one.userId); chosen = null }) {
+                            Text(stringResource(R.string.world_remove, one.name), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { chosen = null }) { Text(stringResource(R.string.close)) } },
+        )
     }
 }
 
@@ -347,5 +402,7 @@ private fun PlayNotice.text(): String = stringResource(
         PlayNotice.NOBODY_PLAYS -> R.string.world_nobody_plays
         PlayNotice.WATCH_ENDED -> R.string.world_watch_ended
         PlayNotice.TOO_FAR -> R.string.world_too_far
+        PlayNotice.REPORTED -> R.string.world_reported
+        PlayNotice.REPORT_FAILED -> R.string.world_err_report
     },
 )

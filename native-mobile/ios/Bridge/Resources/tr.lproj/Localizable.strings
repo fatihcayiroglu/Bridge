@@ -245,3 +245,15 @@
 "invite_people" = "Kişileri Davet Et";
 "server_name" = "Sunucu adı";
 "server_leave" = "Sunucudan ayrıl";
+"world_wave" = "El salla";
+"world_cheer" = "Sevin";
+"world_dance" = "Dans et";
+"world_sit" = "Otur";
+"world_stand" = "Ayağa kalk";
+"world_remove" = "%1$@ adlı kişiyi dünyadan çıkar";
+"world_report_harassment" = "Bildir: taciz";
+"world_report_name" = "Bildir: rahatsız edici ad";
+"world_report_disruption" = "Bildir: rahatsızlık verme";
+"world_report_other" = "Bildir: diğer";
+"world_reported" = "Bildirim moderatörlere iletildi";
+"world_err_report" = "Bildirim gönderilemedi";

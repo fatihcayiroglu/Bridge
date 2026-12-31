@@ -247,4 +247,16 @@
     <string name="invite_people" formatted="false">メンバーを招待</string>
     <string name="server_name" formatted="false">サーバー名</string>
     <string name="server_leave" formatted="false">サーバーから退出</string>
+    <string name="world_wave" formatted="false">手を振る</string>
+    <string name="world_cheer" formatted="false">喜ぶ</string>
+    <string name="world_dance" formatted="false">踊る</string>
+    <string name="world_sit" formatted="false">座る</string>
+    <string name="world_stand" formatted="false">立つ</string>
+    <string name="world_remove">%1$sさんをワールドから退出させる</string>
+    <string name="world_report_harassment" formatted="false">報告: 嫌がらせ</string>
+    <string name="world_report_name" formatted="false">報告: 不快な名前</string>
+    <string name="world_report_disruption" formatted="false">報告: 妨害行為</string>
+    <string name="world_report_other" formatted="false">報告: その他</string>
+    <string name="world_reported" formatted="false">報告をモデレーターに送信しました</string>
+    <string name="world_err_report" formatted="false">報告を送信できませんでした</string>
 </resources>

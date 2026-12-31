@@ -245,3 +245,15 @@
 "invite_people" = "Invite People";
 "server_name" = "Server name";
 "server_leave" = "Leave server";
+"world_wave" = "Wave";
+"world_cheer" = "Cheer";
+"world_dance" = "Dance";
+"world_sit" = "Sit down";
+"world_stand" = "Stand up";
+"world_remove" = "Remove %1$@ from the world";
+"world_report_harassment" = "Report: harassment";
+"world_report_name" = "Report: offensive name";
+"world_report_disruption" = "Report: disruption";
+"world_report_other" = "Report: other";
+"world_reported" = "The report was sent to the moderators";
+"world_err_report" = "The report could not be sent";

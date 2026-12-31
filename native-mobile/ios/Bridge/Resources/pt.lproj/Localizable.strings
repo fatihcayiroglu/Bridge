@@ -245,3 +245,15 @@
 "invite_people" = "Convidar pessoas";
 "server_name" = "Nome do servidor";
 "server_leave" = "Sair do servidor";
+"world_wave" = "Acenar";
+"world_cheer" = "Comemorar";
+"world_dance" = "Dançar";
+"world_sit" = "Sentar";
+"world_stand" = "Levantar";
+"world_remove" = "Remover %1$@ do mundo";
+"world_report_harassment" = "Denunciar: assédio";
+"world_report_name" = "Denunciar: nome ofensivo";
+"world_report_disruption" = "Denunciar: perturbação";
+"world_report_other" = "Denunciar: outro";
+"world_reported" = "A denúncia foi enviada aos moderadores";
+"world_err_report" = "Não foi possível enviar a denúncia";

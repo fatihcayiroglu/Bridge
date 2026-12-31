@@ -12,7 +12,9 @@ import com.bridge.core.Frame
 import com.bridge.core.GameInfo
 import com.bridge.core.GamePress
 import com.bridge.core.DmFrom
+import com.bridge.core.Gesture
 import com.bridge.core.Link
+import com.bridge.core.ReportWhy
 import com.bridge.core.Profile
 import com.bridge.core.Notices
 import com.bridge.core.LinkPlace
@@ -680,6 +682,14 @@ class Session(
     }
 
     fun leaveWorld() = playAction { it.leaveWorld() }
+
+    /** For the others to see; nobody sees it at a game. */
+    fun gesture(gesture: Gesture) = playAction { it.gesture(gesture) }
+
+    fun reportInWorld(userId: String, why: ReportWhy) = playAction { it.reportInWorld(userId, why) }
+
+    /** The server decides whether this person may. */
+    fun removeFromWorld(userId: String) = playAction { it.removeFromWorld(userId) }
 
     fun goToGame(game: String, watch: Boolean) = playAction { it.goToGame(game, watch) }
 

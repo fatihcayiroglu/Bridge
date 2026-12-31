@@ -245,3 +245,15 @@
 "invite_people" = "Пригласить людей";
 "server_name" = "Название сервера";
 "server_leave" = "Выйти с сервера";
+"world_wave" = "Помахать";
+"world_cheer" = "Радоваться";
+"world_dance" = "Танцевать";
+"world_sit" = "Сесть";
+"world_stand" = "Встать";
+"world_remove" = "Удалить %1$@ из мира";
+"world_report_harassment" = "Пожаловаться: травля";
+"world_report_name" = "Пожаловаться: оскорбительное имя";
+"world_report_disruption" = "Пожаловаться: помехи другим";
+"world_report_other" = "Пожаловаться: другое";
+"world_reported" = "Жалоба отправлена модераторам";
+"world_err_report" = "Не удалось отправить жалобу";

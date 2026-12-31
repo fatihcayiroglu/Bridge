@@ -245,3 +245,15 @@
 "invite_people" = "メンバーを招待";
 "server_name" = "サーバー名";
 "server_leave" = "サーバーから退出";
+"world_wave" = "手を振る";
+"world_cheer" = "喜ぶ";
+"world_dance" = "踊る";
+"world_sit" = "座る";
+"world_stand" = "立つ";
+"world_remove" = "%1$@さんをワールドから退出させる";
+"world_report_harassment" = "報告: 嫌がらせ";
+"world_report_name" = "報告: 不快な名前";
+"world_report_disruption" = "報告: 妨害行為";
+"world_report_other" = "報告: その他";
+"world_reported" = "報告をモデレーターに送信しました";
+"world_err_report" = "報告を送信できませんでした";

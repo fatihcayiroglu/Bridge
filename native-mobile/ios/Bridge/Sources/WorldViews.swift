@@ -32,6 +32,8 @@ extension PlayNotice {
         case .nobodyPlays: return String(localized: "world_nobody_plays")
         case .watchEnded: return String(localized: "world_watch_ended")
         case .tooFar: return String(localized: "world_too_far")
+        case .reported: return String(localized: "world_reported")
+        case .reportFailed: return String(localized: "world_err_report")
         }
     }
 }
@@ -96,6 +98,10 @@ struct WorldView: View {
                 Text(String(format: String(localized: "world_play"), heading.title))
             }
             Pad()
+            if let view {
+                Gestures(sitting: view.gesture == .sit)
+                Others(people: view.others, canRemove: view.canRemove)
+            }
             GameList()
             Button(String(localized: "world_leave")) {
                 session.leaveWorld()
@@ -107,6 +113,53 @@ struct WorldView: View {
                 WorldPicture()
                 MatchPanel(match: match)
             }
+        }
+    }
+}
+
+/// What the avatar does for the others to see, as on the desktop; sitting down is stood up from.
+private struct Gestures: View {
+    @EnvironmentObject private var session: Session
+    let sitting: Bool
+
+    var body: some View {
+        HStack {
+            Button(String(localized: "world_wave")) { session.gesture(.wave) }
+            Button(String(localized: "world_cheer")) { session.gesture(.cheer) }
+            Button(String(localized: "world_dance")) { session.gesture(.dance) }
+            if sitting {
+                Button(String(localized: "world_stand")) { session.gesture(.none) }
+            } else {
+                Button(String(localized: "world_sit")) { session.gesture(.sit) }
+            }
+        }
+        .buttonStyle(.bordered)
+    }
+}
+
+/// The others here: each can be reported to the moderators, and taken out for a while by whoever may.
+private struct Others: View {
+    @EnvironmentObject private var session: Session
+    let people: [WorldPerson]
+    let canRemove: Bool
+    @State private var chosen: WorldPerson?
+
+    var body: some View {
+        ForEach(people, id: \.userId) { one in
+            Button(one.name) { chosen = one }
+        }
+        .confirmationDialog(chosen?.name ?? "", isPresented: Binding(get: { chosen != nil }, set: { if !$0 { chosen = nil } }),
+                            titleVisibility: .visible, presenting: chosen) { one in
+            Button(String(localized: "world_report_harassment")) { session.reportInWorld(one.userId, .harassment) }
+            Button(String(localized: "world_report_name")) { session.reportInWorld(one.userId, .name) }
+            Button(String(localized: "world_report_disruption")) { session.reportInWorld(one.userId, .disruption) }
+            Button(String(localized: "world_report_other")) { session.reportInWorld(one.userId, .other) }
+            if canRemove {
+                Button(String(format: String(localized: "world_remove"), one.name), role: .destructive) {
+                    session.removeFromWorld(one.userId)
+                }
+            }
+            Button(String(localized: "cancel"), role: .cancel) {}
         }
     }
 }

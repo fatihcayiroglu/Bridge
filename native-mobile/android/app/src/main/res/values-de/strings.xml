@@ -247,4 +247,16 @@
     <string name="invite_people" formatted="false">Personen einladen</string>
     <string name="server_name" formatted="false">Servername</string>
     <string name="server_leave" formatted="false">Server verlassen</string>
+    <string name="world_wave" formatted="false">Winken</string>
+    <string name="world_cheer" formatted="false">Jubeln</string>
+    <string name="world_dance" formatted="false">Tanzen</string>
+    <string name="world_sit" formatted="false">Hinsetzen</string>
+    <string name="world_stand" formatted="false">Aufstehen</string>
+    <string name="world_remove">%1$s aus der Welt entfernen</string>
+    <string name="world_report_harassment" formatted="false">Melden: Belästigung</string>
+    <string name="world_report_name" formatted="false">Melden: anstößiger Name</string>
+    <string name="world_report_disruption" formatted="false">Melden: Störung</string>
+    <string name="world_report_other" formatted="false">Melden: Sonstiges</string>
+    <string name="world_reported" formatted="false">Die Meldung wurde an die Moderatoren gesendet</string>
+    <string name="world_err_report" formatted="false">Die Meldung konnte nicht gesendet werden</string>
 </resources>

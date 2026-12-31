@@ -248,3 +248,15 @@ profile_hidden ProfileHidden
 invite_people InvitePeople
 server_name ServerName
 server_leave ServerLeave
+world_wave WorldWave
+world_cheer WorldCheer
+world_dance WorldDance
+world_sit WorldSit
+world_stand WorldStand
+world_remove WorldRemove
+world_report_harassment WorldReportHarassment
+world_report_name WorldReportName
+world_report_disruption WorldReportDisruption
+world_report_other WorldReportOther
+world_reported WorldReported
+world_err_report WorldErrReport

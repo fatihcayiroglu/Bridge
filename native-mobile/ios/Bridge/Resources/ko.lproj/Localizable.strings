@@ -245,3 +245,15 @@
 "invite_people" = "사람 초대";
 "server_name" = "서버 이름";
 "server_leave" = "서버 나가기";
+"world_wave" = "손 흔들기";
+"world_cheer" = "환호하기";
+"world_dance" = "춤추기";
+"world_sit" = "앉기";
+"world_stand" = "일어서기";
+"world_remove" = "%1$@님을 월드에서 내보내기";
+"world_report_harassment" = "신고: 괴롭힘";
+"world_report_name" = "신고: 불쾌한 이름";
+"world_report_disruption" = "신고: 방해 행위";
+"world_report_other" = "신고: 기타";
+"world_reported" = "신고가 관리자에게 전달되었습니다";
+"world_err_report" = "신고를 보내지 못했습니다";

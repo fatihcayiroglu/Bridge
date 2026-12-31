@@ -247,4 +247,16 @@
     <string name="invite_people" formatted="false">Kişileri Davet Et</string>
     <string name="server_name" formatted="false">Sunucu adı</string>
     <string name="server_leave" formatted="false">Sunucudan ayrıl</string>
+    <string name="world_wave" formatted="false">El salla</string>
+    <string name="world_cheer" formatted="false">Sevin</string>
+    <string name="world_dance" formatted="false">Dans et</string>
+    <string name="world_sit" formatted="false">Otur</string>
+    <string name="world_stand" formatted="false">Ayağa kalk</string>
+    <string name="world_remove">%1$s adlı kişiyi dünyadan çıkar</string>
+    <string name="world_report_harassment" formatted="false">Bildir: taciz</string>
+    <string name="world_report_name" formatted="false">Bildir: rahatsız edici ad</string>
+    <string name="world_report_disruption" formatted="false">Bildir: rahatsızlık verme</string>
+    <string name="world_report_other" formatted="false">Bildir: diğer</string>
+    <string name="world_reported" formatted="false">Bildirim moderatörlere iletildi</string>
+    <string name="world_err_report" formatted="false">Bildirim gönderilemedi</string>
 </resources>

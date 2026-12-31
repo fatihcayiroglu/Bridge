@@ -247,4 +247,16 @@
     <string name="invite_people" formatted="false">邀请成员</string>
     <string name="server_name" formatted="false">服务器名称</string>
     <string name="server_leave" formatted="false">离开服务器</string>
+    <string name="world_wave" formatted="false">挥手</string>
+    <string name="world_cheer" formatted="false">欢呼</string>
+    <string name="world_dance" formatted="false">跳舞</string>
+    <string name="world_sit" formatted="false">坐下</string>
+    <string name="world_stand" formatted="false">站起来</string>
+    <string name="world_remove">将 %1$s 移出世界</string>
+    <string name="world_report_harassment" formatted="false">举报：骚扰</string>
+    <string name="world_report_name" formatted="false">举报：冒犯性名称</string>
+    <string name="world_report_disruption" formatted="false">举报：扰乱秩序</string>
+    <string name="world_report_other" formatted="false">举报：其他</string>
+    <string name="world_reported" formatted="false">举报已发送给管理员</string>
+    <string name="world_err_report" formatted="false">无法发送举报</string>
 </resources>

@@ -34,8 +34,8 @@ pub use notices::Notices;
 pub use pairing::{PairAsk, PairOffer, Paired};
 pub use people::{AskRow, BlockedRow, FriendRow, PeopleView, Presence};
 pub use play::{
-    Frame, GameControl, GameInfo, GamePress, MatchView, NameTag, PlayNotice, PlayView, PlayerRow,
-    RoundPhase, Stage,
+    Frame, GameControl, GameInfo, GamePress, Gesture, MatchView, NameTag, PlayNotice, PlayView,
+    PlayerRow, ReportWhy, RoundPhase, Stage, WorldPerson,
 };
 pub use profile::{DmFrom, Profile};
 pub use sealed::{SealedStanding, SealedTrouble};

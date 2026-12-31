@@ -1371,6 +1371,36 @@ async fn two_phones_walk_into_the_world_and_play_a_round_of_tower_chaos() {
     assert_eq!(frame.rgba.len(), 640 * 360 * 4);
     assert!(frame.lines.is_empty(), "the world has no game lines");
 
+    // Each sees the other by name; a gesture is seen as made, and a report reaches the moderators.
+    use bridge_mobile::{Gesture, ReportWhy};
+    assert_eq!(
+        phone_a
+            .play()
+            .others
+            .iter()
+            .map(|p| p.user_id.as_str())
+            .collect::<Vec<_>>(),
+        [ben.id.as_str()]
+    );
+    assert!(phone_a.play().can_remove, "the owner may take somebody out");
+    assert!(!phone_b.play().can_remove);
+    phone_b.gesture(Gesture::Wave);
+    eventually(&mut told_b, || phone_b.play().gesture == Gesture::Wave).await;
+    phone_b.gesture(Gesture::None);
+    eventually(&mut told_b, || phone_b.play().gesture == Gesture::None).await;
+    phone_b.report_in_world(ada.id.clone(), ReportWhy::Other);
+    eventually(&mut told_b, || {
+        phone_b.play().notice == Some(PlayNotice::Reported)
+    })
+    .await;
+    phone_b.remove_from_world(ada.id.clone());
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(
+        phone_a.play().stage,
+        Stage::World,
+        "only who may, takes somebody out"
+    );
+
     // Both walk to the tower's portal; the first one there opens the match and is its host.
     phone_a.go_to_game("tower-chaos".into(), false);
     assert_eq!(

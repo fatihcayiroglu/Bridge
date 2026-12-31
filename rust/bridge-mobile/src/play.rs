@@ -16,14 +16,14 @@ use std::{
 };
 
 use bridge_game_core::{
-    avatar::Appearance,
+    avatar::{Appearance, Emote},
     games::{self, CATALOG, Control, Info},
     world::{PORTALS, portal_near},
 };
 use bridge_net::ApiError;
 use bridge_play::{
     GameUi, Held, Locale, Phase, Press, WorldCommand, WorldEvent, WorldNotice, WorldUi,
-    world::Outcome,
+    world::{Outcome, Reason},
 };
 use bridge_soft3d::{Camera, Framebuffer, Meshes, view_projection};
 use serde_json::{Value, json};
@@ -117,6 +117,73 @@ pub enum PlayNotice {
     WatchEnded,
     /// The way to the portal was blocked.
     TooFar,
+    /// A report reached the moderators.
+    Reported,
+    ReportFailed,
+}
+
+/// As many others as the desktop lists in its world panel.
+const OTHERS_LISTED: usize = 15;
+
+/// What an avatar does for the others to see; nobody sees it at a game.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum Gesture {
+    None,
+    Wave,
+    Cheer,
+    Dance,
+    Sit,
+}
+
+impl From<Gesture> for Emote {
+    fn from(g: Gesture) -> Self {
+        match g {
+            Gesture::None => Emote::None,
+            Gesture::Wave => Emote::Wave,
+            Gesture::Cheer => Emote::Cheer,
+            Gesture::Dance => Emote::Dance,
+            Gesture::Sit => Emote::Sit,
+        }
+    }
+}
+
+impl From<Emote> for Gesture {
+    fn from(e: Emote) -> Self {
+        match e {
+            Emote::None => Gesture::None,
+            Emote::Wave => Gesture::Wave,
+            Emote::Cheer => Gesture::Cheer,
+            Emote::Dance => Gesture::Dance,
+            Emote::Sit => Gesture::Sit,
+        }
+    }
+}
+
+/// Why somebody in the world is reported, as the desktop offers it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum ReportWhy {
+    Harassment,
+    Name,
+    Disruption,
+    Other,
+}
+
+impl From<ReportWhy> for Reason {
+    fn from(why: ReportWhy) -> Self {
+        match why {
+            ReportWhy::Harassment => Reason::Harassment,
+            ReportWhy::Name => Reason::Name,
+            ReportWhy::Disruption => Reason::Disruption,
+            ReportWhy::Other => Reason::Other,
+        }
+    }
+}
+
+/// Somebody else in the world.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct WorldPerson {
+    pub user_id: String,
+    pub name: String,
 }
 
 impl From<WorldNotice> for PlayNotice {
@@ -127,7 +194,9 @@ impl From<WorldNotice> for PlayNotice {
             WorldNotice::Forbidden => Self::Forbidden,
             WorldNotice::Replaced => Self::Replaced,
             WorldNotice::Lost => Self::Lost,
-            WorldNotice::Failed | WorldNotice::Reported | WorldNotice::ReportFailed => Self::Failed,
+            WorldNotice::Failed => Self::Failed,
+            WorldNotice::Reported => Self::Reported,
+            WorldNotice::ReportFailed => Self::ReportFailed,
             WorldNotice::GameFull => Self::GameFull,
             WorldNotice::GameFailed => Self::GameFailed,
             WorldNotice::NobodyPlays => Self::NobodyPlays,
@@ -194,6 +263,12 @@ pub struct PlayView {
     pub heading: Option<GameInfo>,
     pub watching_on_arrival: bool,
     pub playing: Option<MatchView>,
+    /// What this person's avatar does now.
+    pub gesture: Gesture,
+    /// The others in the world, at most as many as the desktop lists.
+    pub others: Vec<WorldPerson>,
+    /// This person may take somebody out of the world for a while.
+    pub can_remove: bool,
 }
 
 /// A press on a game's buttons.
@@ -298,6 +373,21 @@ impl Play {
                 .map(GameInfo::from),
             watching_on_arrival: self.heading.is_some_and(|(_, watch, _)| watch),
             playing: self.game().map(match_view),
+            gesture: world
+                .and_then(WorldUi::own)
+                .map_or(Gesture::None, |me| me.emote.into()),
+            others: world
+                .map(|w| {
+                    w.others()
+                        .take(OTHERS_LISTED)
+                        .map(|a| WorldPerson {
+                            user_id: a.user_id.clone(),
+                            name: a.name.clone(),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+            can_remove: world.is_some_and(|w| w.can_remove),
         }
     }
 
@@ -759,6 +849,45 @@ impl Bridge {
         play.heading = Some((info.id, watch && info.watchable(), 0));
         drop(state);
         inner.tell_play();
+    }
+
+    /// For the others to see; nobody sees it at a game, so it is not sent there.
+    pub fn gesture(&self, gesture: Gesture) {
+        let inner = self.inner_arc();
+        let in_world = inner
+            .state()
+            .play
+            .world
+            .as_ref()
+            .is_some_and(|w| w.game.is_none());
+        if in_world {
+            inner.send_world(WorldCommand::Emote(gesture.into()));
+        }
+    }
+
+    /// Tells the moderators about somebody here; the answer comes as a notice.
+    pub fn report_in_world(&self, user_id: String, why: ReportWhy) {
+        let inner = self.inner_arc();
+        if inner.state().play.world.is_some() {
+            inner.send_world(WorldCommand::Report {
+                user_id,
+                reason: why.into(),
+            });
+        }
+    }
+
+    /// Takes somebody out of the world for a while; the server decides whether this person may.
+    pub fn remove_from_world(&self, user_id: String) {
+        let inner = self.inner_arc();
+        let may = inner
+            .state()
+            .play
+            .world
+            .as_ref()
+            .is_some_and(|w| w.can_remove);
+        if may {
+            inner.send_world(WorldCommand::Remove { user_id });
+        }
     }
 
     /// Somebody who looks on sits down.

@@ -245,3 +245,15 @@
 "invite_people" = "邀请成员";
 "server_name" = "服务器名称";
 "server_leave" = "离开服务器";
+"world_wave" = "挥手";
+"world_cheer" = "欢呼";
+"world_dance" = "跳舞";
+"world_sit" = "坐下";
+"world_stand" = "站起来";
+"world_remove" = "将 %1$@ 移出世界";
+"world_report_harassment" = "举报：骚扰";
+"world_report_name" = "举报：冒犯性名称";
+"world_report_disruption" = "举报：扰乱秩序";
+"world_report_other" = "举报：其他";
+"world_reported" = "举报已发送给管理员";
+"world_err_report" = "无法发送举报";

@@ -247,4 +247,16 @@
     <string name="invite_people" formatted="false">Пригласить людей</string>
     <string name="server_name" formatted="false">Название сервера</string>
     <string name="server_leave" formatted="false">Выйти с сервера</string>
+    <string name="world_wave" formatted="false">Помахать</string>
+    <string name="world_cheer" formatted="false">Радоваться</string>
+    <string name="world_dance" formatted="false">Танцевать</string>
+    <string name="world_sit" formatted="false">Сесть</string>
+    <string name="world_stand" formatted="false">Встать</string>
+    <string name="world_remove">Удалить %1$s из мира</string>
+    <string name="world_report_harassment" formatted="false">Пожаловаться: травля</string>
+    <string name="world_report_name" formatted="false">Пожаловаться: оскорбительное имя</string>
+    <string name="world_report_disruption" formatted="false">Пожаловаться: помехи другим</string>
+    <string name="world_report_other" formatted="false">Пожаловаться: другое</string>
+    <string name="world_reported" formatted="false">Жалоба отправлена модераторам</string>
+    <string name="world_err_report" formatted="false">Не удалось отправить жалобу</string>
 </resources>
