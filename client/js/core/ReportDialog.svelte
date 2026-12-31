@@ -75,7 +75,7 @@
 
 <style>
   .edit-history-overlay { position: fixed; inset: 0; z-index: var(--layer-modal); display: grid; place-items: center; padding: 20px; background: color-mix(in srgb, var(--bg-0) 78%, transparent); backdrop-filter: blur(6px); }
-  .edit-history-dialog { width: min(560px, 100%); max-height: min(680px, calc(var(--bridge-visual-viewport-height, 100dvh) - 40px)); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-modal); background: var(--bg-2); box-shadow: var(--shadow-xl); }
+  .edit-history-dialog { width: min(560px, 100%); max-height: min(680px, calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - 40px)); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-modal); background: var(--bg-2); box-shadow: var(--shadow-xl); }
   .edit-history-dialog > header { display: flex; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--border-subtle); }
   .edit-history-dialog > header div { display: grid; gap: 3px; }
   .edit-history-dialog > header span { font-size: var(--text-xs); color: var(--text-muted); }

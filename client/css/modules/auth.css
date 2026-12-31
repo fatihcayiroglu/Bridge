@@ -4,7 +4,7 @@
 .auth-screen {
   position: fixed; inset: 0;
   display: flex; flex-direction: column; align-items: center; gap: 16px;
-  min-height: var(--bridge-visual-viewport-height, 100dvh);
+  min-height: min(var(--bridge-visual-viewport-height, 100dvh), 100dvh);
   padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
   overflow-y: auto;
   background: var(--bg-1); z-index: 999;

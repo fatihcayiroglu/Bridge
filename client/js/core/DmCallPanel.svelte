@@ -760,7 +760,7 @@
 .dm-call-box {
   background: var(--bridge-surface, #1e2124);
   width: min(520px, 100%);
-  max-height: calc(var(--bridge-visual-viewport-height, 100dvh) - (var(--space-4) * 2));
+  max-height: calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - (var(--space-4) * 2));
   overflow-y: auto;
   border-radius: var(--radius-modal);
   padding: 24px;

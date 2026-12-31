@@ -1950,7 +1950,7 @@
     bottom: max(12px, env(safe-area-inset-bottom));
     width: min(320px, calc(100vw - 24px));
     height: auto;
-    max-height: calc(var(--bridge-visual-viewport-height, 100dvh) - 24px);
+    max-height: calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - 24px);
     aspect-ratio: 4 / 3;
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-surface);
@@ -2100,11 +2100,11 @@
   @media (max-width: 720px) {
     .screen-share-view.ss-mini {
       bottom: calc(12px + env(safe-area-inset-bottom) + 60px);
-      max-height: calc(var(--bridge-visual-viewport-height, 100dvh) - 84px - env(safe-area-inset-bottom));
+      max-height: calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - 84px - env(safe-area-inset-bottom));
     }
     :global(html.bridge-keyboard-open) .screen-share-view.ss-mini {
       bottom: max(12px, env(safe-area-inset-bottom));
-      max-height: calc(var(--bridge-visual-viewport-height, 100dvh) - 24px);
+      max-height: calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - 24px);
     }
     .voice-stage-header { min-height: 58px; padding: 8px 12px; }
     .voice-stage-mark { width: 34px; height: 34px; flex-basis: 34px; }

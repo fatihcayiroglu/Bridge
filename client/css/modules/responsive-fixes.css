@@ -227,7 +227,7 @@
    viewport; CSS only adapts presentation. The bottom navigation yields while
    the keyboard is open so the composer keeps maximum usable space. */
 @media (max-width: 600px) {
-  .app { height: var(--bridge-visual-viewport-height, 100dvh); }
+  .app { height: min(var(--bridge-visual-viewport-height, 100dvh), 100dvh); }
   html.bridge-keyboard-open .mobile-nav { display: none; }
   html.bridge-keyboard-open .app { padding-bottom: env(safe-area-inset-bottom); }
 }

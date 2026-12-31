@@ -752,7 +752,7 @@
 .dm-call-btn:hover,.dm-call-btn:focus-visible{background:var(--surface-hover);color:var(--text-primary)}
 .dm-call-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 @media(max-width:700px){
-  .dm-panel{grid-template-columns:1fr;height:var(--bridge-visual-viewport-height,100dvh)}
+  .dm-panel{grid-template-columns:1fr;height:min(var(--bridge-visual-viewport-height,100dvh),100dvh)}
   .dm-sidebar{width:100%;max-height:none;border-right:0;border-bottom:0;padding:12px;}
   .dm-chat{display:none;min-height:0}
   .dm-panel.conversation-open .dm-sidebar{display:none}

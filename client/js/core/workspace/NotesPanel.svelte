@@ -243,7 +243,7 @@
 
 <style>
 .nt-overlay{position:fixed;inset:0;z-index:var(--layer-modal);display:grid;place-items:center;padding:24px;background:color-mix(in srgb,var(--bg-0) 82%,transparent)}
-.nt-panel{width:min(760px,100%);height:min(720px,calc(var(--bridge-visual-viewport-height,100dvh) - 48px));display:flex;flex-direction:column;overflow:hidden;color:var(--text-primary);background:var(--bg-2);border:1px solid var(--border-strong);border-radius:var(--radius-modal);box-shadow:var(--shadow-xl)}
+.nt-panel{width:min(760px,100%);height:min(720px,calc(min(var(--bridge-visual-viewport-height,100dvh),100dvh) - 48px));display:flex;flex-direction:column;overflow:hidden;color:var(--text-primary);background:var(--bg-2);border:1px solid var(--border-strong);border-radius:var(--radius-modal);box-shadow:var(--shadow-xl)}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--border)}
 h2{margin:0;font-size:var(--text-lg)}
 h2 span,small,.nt-muted{color:var(--text-muted);font-size:var(--text-sm);font-weight:400}
@@ -271,5 +271,5 @@ li small{display:block}
 .nt-tags button{min-height:26px;padding:2px 8px;font-size:var(--text-sm)}
 pre{margin:6px 0;padding:10px;white-space:pre-wrap;background:var(--bg-1);border-radius:var(--radius-control);max-height:200px;overflow:auto}
 .nt-error{margin:0 0 12px;padding:9px 11px;color:var(--danger-text);background:var(--danger-bg);border-radius:var(--radius-control)}
-@media(max-width:620px){.nt-overlay{padding:0}.nt-panel{height:var(--bridge-visual-viewport-height,100dvh);border:0;border-radius:0}button{min-height:44px}}
+@media(max-width:620px){.nt-overlay{padding:0}.nt-panel{height:min(var(--bridge-visual-viewport-height,100dvh),100dvh);border:0;border-radius:0}button{min-height:44px}}
 </style>

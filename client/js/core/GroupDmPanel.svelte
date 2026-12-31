@@ -1323,7 +1323,7 @@
   .gdm-mobile-back { display: none; }
 
   @media (max-width: 700px) {
-    .gdm-panel { height: var(--bridge-visual-viewport-height, 100dvh); }
+    .gdm-panel { height: min(var(--bridge-visual-viewport-height, 100dvh), 100dvh); }
     .gdm-sidebar { width: 100%; border-right: 0; }
     .gdm-chat { display: none; min-height: 0; }
     .gdm-panel.conversation-open .gdm-sidebar { display: none; }

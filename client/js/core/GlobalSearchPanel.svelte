@@ -829,7 +829,7 @@
   display: flex;
   flex-direction: column;
   width: min(680px, 100%);
-  max-height: min(620px, calc(var(--bridge-visual-viewport-height, 100dvh) - 96px));
+  max-height: min(620px, calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - 96px));
   overflow: hidden;
   color: var(--text-primary);
   background: var(--bg-2);
@@ -1238,7 +1238,7 @@
   .gs-panel {
     width: 100%;
     max-height: none;
-    height: var(--bridge-visual-viewport-height, 100dvh);
+    height: min(var(--bridge-visual-viewport-height, 100dvh), 100dvh);
     border: 0;
     border-radius: 0;
     box-shadow: none;

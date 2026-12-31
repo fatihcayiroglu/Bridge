@@ -18,7 +18,7 @@
 
 .modal-card {
   width: min(420px, 100%);
-  max-height: min(88vh, calc(var(--bridge-visual-viewport-height, 100dvh) - 32px));
+  max-height: min(88vh, calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - 32px));
   padding: clamp(20px, 4vw, 28px);
   overflow-y: auto;
   color: var(--text-primary);
@@ -209,7 +209,7 @@
   align-items: flex-end;
   gap: 8px;
   max-width: calc(100vw - 32px);
-  max-height: calc(var(--bridge-visual-viewport-height, 100dvh) * .6);
+  max-height: calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) * .6);
   overflow: hidden auto;
   scrollbar-width: none;
   pointer-events: none;
@@ -356,7 +356,7 @@
 
   .modal-card {
     width: 100%;
-    max-height: min(90dvh, calc(var(--bridge-visual-viewport-height, 100dvh) - 20px));
+    max-height: min(90dvh, calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - 20px));
     border-right: 0;
     border-bottom: 0;
     border-left: 0;
@@ -446,10 +446,10 @@ select.input-field { appearance: auto; }
 .bridge-product-dialog-actions .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .bridge-product-dialog-message { line-height: 1.5; overflow-wrap: anywhere; }
 .bridge-product-dialog-warning { margin-top: 14px; white-space: pre-line; overflow-wrap: anywhere; }
-.modal-card.bridge-product-dialog { zoom: var(--large-window); max-height: min(88vh / var(--large-window), (var(--bridge-visual-viewport-height, 100dvh) - 32px) / var(--large-window)); }
+.modal-card.bridge-product-dialog { zoom: var(--large-window); max-height: min(88vh / var(--large-window), (min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - 32px) / var(--large-window)); }
 /* Lying phones: wider and closer together, so that the warning and both answers are seen at once. */
 @media (max-height: 420px) {
-  .modal-card.bridge-product-dialog { width: min(600px, 100%); max-height: calc(var(--bridge-visual-viewport-height, 100dvh) - 8px); padding: 14px 20px; }
+  .modal-card.bridge-product-dialog { width: min(600px, 100%); max-height: calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - 8px); padding: 14px 20px; }
   .bridge-product-dialog h2 { margin-bottom: 8px; }
   .bridge-product-dialog-warning { margin-top: 8px; }
   .modal-footer.bridge-product-dialog-actions { margin-top: 12px; }

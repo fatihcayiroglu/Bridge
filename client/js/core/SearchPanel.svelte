@@ -407,7 +407,7 @@
   background: var(--bridge-surface, #1e2124);
   border-radius: var(--radius-modal);
   width: 100%; max-width: 660px;
-  max-height: min(680px, calc(var(--bridge-visual-viewport-height, 100dvh) - 104px));
+  max-height: min(680px, calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - 104px));
   display: flex; flex-direction: column;
   box-shadow: var(--shadow-xl);
   overflow: hidden;
@@ -477,7 +477,7 @@
 @media (max-width: 600px) {
   .search-overlay { padding: 0; align-items: stretch; background: var(--bridge-surface, var(--bg-2)); backdrop-filter: none; }
   /* min-width 0: the tab row scrolls inside the panel instead of making the panel wider than the window. */
-  .search-panel { width: 100%; min-width: 0; max-width: none; max-height: none; height: var(--bridge-visual-viewport-height, 100dvh); border-radius: 0; box-shadow: none; }
+  .search-panel { width: 100%; min-width: 0; max-width: none; max-height: none; height: min(var(--bridge-visual-viewport-height, 100dvh), 100dvh); border-radius: 0; box-shadow: none; }
   .search-header { padding: max(10px, env(safe-area-inset-top)) 12px 8px; min-height: 56px; }
   .search-close, .search-clear { min-width: 40px; min-height: 40px; }
   .search-tabs { scrollbar-width: none; }

@@ -526,7 +526,7 @@
   .mp-card {
     position: relative;
     width: min(320px, 100%);
-    max-height: calc(var(--bridge-visual-viewport-height, 100dvh) - (var(--space-4) * 2));
+    max-height: calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - (var(--space-4) * 2));
     overflow-y: auto;
     background: var(--surface-1);
     color: var(--text-primary);

@@ -564,7 +564,7 @@
 <style>
   .studio-overlay { position: fixed; inset: 0; z-index: var(--z-modal, 1000); display: grid; place-items: center; padding: var(--space-4, 16px); background: color-mix(in srgb, var(--bg-0) 80%, transparent); }
   .studio-overlay[hidden] { display: none; }
-  .studio { width: min(1180px, 100%); max-height: calc(var(--bridge-visual-viewport-height, 100dvh) - 32px); overflow: auto; background: var(--bg-1); border: 1px solid var(--border); border-radius: var(--radius-modal, 14px); box-shadow: var(--shadow-xl); color: var(--text-primary); }
+  .studio { width: min(1180px, 100%); max-height: calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - 32px); overflow: auto; background: var(--bg-1); border: 1px solid var(--border); border-radius: var(--radius-modal, 14px); box-shadow: var(--shadow-xl); color: var(--text-primary); }
   .studio-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
   .studio-head h2 { margin: 0; font: 750 var(--text-lg, 18px)/1.2 var(--font-display, inherit); }
   .studio-close { margin-inline-start: auto; min-width: 40px; min-height: 40px; }

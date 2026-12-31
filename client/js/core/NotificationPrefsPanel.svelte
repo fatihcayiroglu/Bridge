@@ -445,7 +445,7 @@
   display: flex;
   flex-direction: column;
   width: min(620px, 100%);
-  max-height: min(660px, calc(var(--bridge-visual-viewport-height, 100dvh) - 96px));
+  max-height: min(660px, calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - 96px));
   overflow: hidden;
   color: var(--text-primary);
   background: var(--bg-2);
@@ -641,7 +641,7 @@
   .np-overlay { align-items: flex-end; padding: 0; }
   .np-panel {
     width: 100%;
-    max-height: min(var(--bridge-visual-viewport-height, 100dvh), 100dvh);
+    max-height: min(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh), 100dvh);
     border-right: 0;
     border-bottom: 0;
     border-left: 0;
