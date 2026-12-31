@@ -1700,6 +1700,10 @@ pub enum Msg {
     PhoneChoosePictures,
     PhonePictureUnreadable,
     PhonePicturesSending,
+    VideoGround,
+    GroundBlack,
+    GroundGrey,
+    GroundTheme,
     ShareAsk,
     ShareNow,
     ShareInstead,
@@ -2089,7 +2093,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2052] = [
+pub static CATALOG: [Entry; 2056] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -28854,6 +28858,70 @@ pub static CATALOG: [Entry; 2052] = [
             "Enviando as fotos…",
             "Fotos werden gesendet…",
             "Envoi des photos…",
+        ],
+    ),
+    e(
+        Msg::VideoGround,
+        None,
+        [
+            "Görüntülerin arkası",
+            "Behind the pictures",
+            "Detrás de las imágenes",
+            "Фон изображений",
+            "映像の背景",
+            "영상 뒤 배경",
+            "画面背景",
+            "Atrás das imagens",
+            "Hinter den Bildern",
+            "Derrière les images",
+        ],
+    ),
+    e(
+        Msg::GroundBlack,
+        None,
+        [
+            "Siyah",
+            "Black",
+            "Negro",
+            "Чёрный",
+            "黒",
+            "검정",
+            "黑色",
+            "Preto",
+            "Schwarz",
+            "Noir",
+        ],
+    ),
+    e(
+        Msg::GroundGrey,
+        None,
+        [
+            "Gri",
+            "Grey",
+            "Gris",
+            "Серый",
+            "グレー",
+            "회색",
+            "灰色",
+            "Cinza",
+            "Grau",
+            "Gris",
+        ],
+    ),
+    e(
+        Msg::GroundTheme,
+        None,
+        [
+            "Temanın zemini",
+            "The theme's ground",
+            "El fondo del tema",
+            "Фон темы",
+            "テーマの背景",
+            "테마 배경",
+            "主题背景",
+            "O fundo do tema",
+            "Grund des Themas",
+            "Le fond du thème",
         ],
     ),
     e(

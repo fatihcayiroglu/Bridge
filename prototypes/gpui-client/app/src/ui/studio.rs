@@ -1274,6 +1274,7 @@ impl ClientView {
             .child(self.pick_view(Pick::WATCH, cx))
             .child(self.pick_view(Pick::VIDEO_NAMES, cx))
             .child(self.pick_view(Pick::RING, cx))
+            .child(self.pick_view(Pick::VIDEO_GROUND, cx))
             .child(self.dial_view(Dial::VIDEO_ROOM, cx))
             .child(self.dial_view(Dial::VIDEO_GAP, cx))
             .child(self.dial_view(Dial::VIDEO_CORNER, cx));

@@ -390,7 +390,7 @@ impl ClientView {
             .gap(px(gap))
             .p(px(gap))
             .map(|d| match full {
-                true => d.flex_1().min_h_0().bg(gpui::rgb(0x000000)),
+                true => d.flex_1().min_h_0().bg(video_ground()),
                 false => d.flex_none(),
             })
             .when_some(self.watching.focus.clone().filter(|_| full), |d, focus| {
@@ -581,7 +581,7 @@ impl ClientView {
             .when(held, |d| d.opacity(0.4))
             .rounded(round)
             .overflow_hidden()
-            .bg(gpui::rgb(0x000000))
+            .bg(video_ground())
             .child(picture_in(
                 shown.image.clone(),
                 appearance::dial(Dial::VIDEO_CORNER),
@@ -1185,7 +1185,7 @@ impl Render for OnTop {
         div()
             .relative()
             .size_full()
-            .bg(gpui::rgb(0x000000))
+            .bg(video_ground())
             .children(shown.into_iter().next().map(|s| picture(s.image, 0.)))
             .children(name.map(|name| {
                 div()
@@ -1198,6 +1198,20 @@ impl Render for OnTop {
                     .text_size(kit::text(kit::LABEL))
                     .child(name)
             }))
+    }
+}
+
+/// What is seen around and behind pictures, as the appearance chose it (D13-10-06): black as before, a grey that
+/// shows where a picture ends, or the ground of the theme.
+fn video_ground() -> gpui::Rgba {
+    ground_of(appearance::picked(Pick::VIDEO_GROUND))
+}
+
+fn ground_of(picked: &str) -> gpui::Rgba {
+    match picked {
+        "grey" => gpui::rgb(0x202225),
+        "theme" => theme::rgb(theme::GROUND),
+        _ => gpui::rgb(0x000000),
     }
 }
 
@@ -1242,6 +1256,15 @@ mod tests {
             paused,
             real: None,
         }
+    }
+
+    #[test]
+    fn behind_the_pictures_is_black_unless_another_ground_was_chosen() {
+        assert_eq!(ground_of("black"), gpui::rgb(0x000000));
+        assert_eq!(ground_of("anything else"), gpui::rgb(0x000000));
+        assert_eq!(ground_of("grey"), gpui::rgb(0x202225));
+        assert_eq!(ground_of("theme"), theme::rgb(theme::GROUND));
+        assert_eq!(Pick::VIDEO_GROUND.info().options[0].0, "black");
     }
 
     #[test]

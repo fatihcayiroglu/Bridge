@@ -120,6 +120,7 @@ picks! {
     WATCH "watch" WatchMode ["grid" WatchGrid, "focus" WatchFocus, "theater" WatchTheater, "float" WatchFloat, "compact" WatchCompact];
     VIDEO_NAMES "videoNames" VideoNames ["bottom" SideBottom, "top" SideTop, "hover" OnHover];
     RING "speakerRing" SpeakerRing ["green" ColourGreen, "amber" AccentAmber, "bright" RingBright];
+    VIDEO_GROUND "videoGround" VideoGround ["black" GroundBlack, "grey" GroundGrey, "theme" GroundTheme];
     FIT "pictureFit" PictureFit ["cover" FitCover, "whole" FitWhole];
     MOTION "motion" MotionLabel ["usual" MotionUsual, "calm" ReduceMotion];
     PACE "pace" PaceLabel ["auto" PaceAuto, "performance" PacePerformance, "balanced" PaceBalanced, "saver" PaceSaver, "custom" PaceCustom];
@@ -617,6 +618,7 @@ impl Look {
             Pick::WATCH,
             Pick::VIDEO_NAMES,
             Pick::RING,
+            Pick::VIDEO_GROUND,
         ];
         for pick in Pick::all().filter(|p| !kept.contains(p)) {
             self.choose(pick, usual.pick(pick));
