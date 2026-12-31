@@ -105,7 +105,6 @@ device_mine DeviceMine
 device_name DeviceNameField
 device_name_bad DeviceNameTooLong
 step_up_title StepUpTitle
-step_up_continue StepUpContinue
 cue_message CueMessage
 cue_connect_lost CueConnectLost
 cue_connect_back CueConnectBack

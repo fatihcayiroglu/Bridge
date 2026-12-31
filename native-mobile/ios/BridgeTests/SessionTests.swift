@@ -12,6 +12,35 @@ private final class MemoryVault: Vault, @unchecked Sendable {
 
 @MainActor
 final class SessionTests: XCTestCase {
+    /// Whether this simulator reaches the server at all, and how fast: told with a failed sign-in, so a slow or
+    /// cut connection is not taken for a fault of the app. A plain socket, as the core's own requests are.
+    private func reach(_ url: String) -> String {
+        guard let parts = URLComponents(string: url), let host = parts.host, let port = parts.port else { return "no address" }
+        let began = Date()
+        let since = { "\(Int(Date().timeIntervalSince(began) * 1000)) ms" }
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        guard fd >= 0 else { return "no socket" }
+        defer { close(fd) }
+        var wait = timeval(tv_sec: 10, tv_usec: 0)
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &wait, socklen_t(MemoryLayout<timeval>.size))
+        setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &wait, socklen_t(MemoryLayout<timeval>.size))
+        var to = sockaddr_in()
+        to.sin_family = sa_family_t(AF_INET)
+        to.sin_port = in_port_t(UInt16(port).bigEndian)
+        guard inet_pton(AF_INET, host, &to.sin_addr) == 1 else { return "not an IPv4 address: \(host)" }
+        let joined = withUnsafePointer(to: &to) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+        }
+        guard joined == 0 else { return "connect failed after \(since()): errno \(errno)" }
+        let ask = Array("GET /api/health HTTP/1.0\r\nHost: \(host)\r\n\r\n".utf8)
+        guard send(fd, ask, ask.count, 0) == ask.count else { return "send failed after \(since()): errno \(errno)" }
+        var answer = [UInt8](repeating: 0, count: 64)
+        let read = recv(fd, &answer, answer.count, 0)
+        guard read > 0 else { return "no answer after \(since()): errno \(errno)" }
+        let first = String(decoding: answer[..<read], as: UTF8.self).split(separator: "\r\n").first ?? ""
+        return "\(first) in \(since())"
+    }
+
     private func defaults() -> UserDefaults {
         let name = "bridge.tests.\(UUID().uuidString)"
         let d = UserDefaults(suiteName: name)!
@@ -200,7 +229,10 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(first.screen, .signIn(address: url, problem: .wrongPassword, busy: false))
         XCTAssertTrue(vault.all.isEmpty)
         await first.signIn(typed: url, name: user, password: password)
-        guard case .inside(let me) = first.screen else { return XCTFail("not signed in: \(first.screen)") }
+        guard case .inside(let me) = first.screen else {
+            let seen = reach(url)
+            return XCTFail("not signed in: \(first.screen); from this simulator now: \(seen)")
+        }
         XCTAssertEqual(me.username, user)
         XCTAssertEqual(vault.all.count, 1, "the sign-in is in the vault")
         // Where this account is signed in: this phone first.

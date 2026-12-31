@@ -56,6 +56,9 @@ struct SealedFoot<Composer: View>: View {
             case .active, .plain:
                 if trust == .changed {
                     Text(String(localized: "sealed_keys_changed")).foregroundStyle(palette.bad)
+                } else if standing == .active {
+                    Label(String(localized: "sealed_on"), systemImage: "lock.fill")
+                        .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 16)
                 }
                 composer()
             }

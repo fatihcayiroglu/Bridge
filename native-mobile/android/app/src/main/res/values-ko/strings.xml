@@ -105,7 +105,6 @@
     <string name="device_name" formatted="false">이 기기의 이름(선택)</string>
     <string name="device_name_bad" formatted="false">이름은 40자 이하의 한 줄이어야 합니다.</string>
     <string name="step_up_title" formatted="false">본인 확인</string>
-    <string name="step_up_continue" formatted="false">계속</string>
     <string name="cue_message">%1$s님의 메시지</string>
     <string name="cue_connect_lost" formatted="false">연결이 끊겼습니다. 다시 시도하는 중…</string>
     <string name="cue_connect_back" formatted="false">다시 연결되었습니다</string>

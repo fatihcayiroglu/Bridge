@@ -105,7 +105,6 @@
     <string name="device_name" formatted="false">Nome deste dispositivo (opcional)</string>
     <string name="device_name_bad" formatted="false">Um nome pode ter uma linha de no máximo 40 caracteres.</string>
     <string name="step_up_title" formatted="false">Confirme que é você</string>
-    <string name="step_up_continue" formatted="false">Continuar</string>
     <string name="cue_message">Mensagem de %1$s</string>
     <string name="cue_connect_lost" formatted="false">Conexão perdida. Tentando de novo…</string>
     <string name="cue_connect_back" formatted="false">Conectado de novo</string>

@@ -103,7 +103,6 @@
 "device_name" = "Bu cihazın adı (isteğe bağlı)";
 "device_name_bad" = "Ad en fazla 40 karakterlik tek bir satır olabilir.";
 "step_up_title" = "Siz olduğunuzu doğrulayın";
-"step_up_continue" = "Devam et";
 "cue_message" = "%1$@ kişisinden mesaj";
 "cue_connect_lost" = "Bağlantı koptu. Yeniden deneniyor…";
 "cue_connect_back" = "Yeniden bağlandı";

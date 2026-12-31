@@ -103,7 +103,6 @@
 "device_name" = "Nome deste dispositivo (opcional)";
 "device_name_bad" = "Um nome pode ter uma linha de no máximo 40 caracteres.";
 "step_up_title" = "Confirme que é você";
-"step_up_continue" = "Continuar";
 "cue_message" = "Mensagem de %1$@";
 "cue_connect_lost" = "Conexão perdida. Tentando de novo…";
 "cue_connect_back" = "Conectado de novo";

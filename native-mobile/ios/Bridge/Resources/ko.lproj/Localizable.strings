@@ -103,7 +103,6 @@
 "device_name" = "이 기기의 이름(선택)";
 "device_name_bad" = "이름은 40자 이하의 한 줄이어야 합니다.";
 "step_up_title" = "본인 확인";
-"step_up_continue" = "계속";
 "cue_message" = "%1$@님의 메시지";
 "cue_connect_lost" = "연결이 끊겼습니다. 다시 시도하는 중…";
 "cue_connect_back" = "다시 연결되었습니다";

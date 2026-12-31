@@ -114,6 +114,15 @@ impl AppState {
     }
 }
 
+/// The choice of who writes the pictures is one for the whole program, so tests that set it, or plan by
+/// it, take turns.
+#[cfg(test)]
+pub(crate) fn hold_processing() -> std::sync::MutexGuard<'static, ()> {
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    TURN.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -206,6 +215,7 @@ mod tests {
 
     #[test]
     fn choices_outlive_the_program_and_an_unplugged_device() {
+        let _turn = super::hold_processing();
         let dir = std::env::temp_dir().join(format!("bridge-sound-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("sound.json");
@@ -263,6 +273,7 @@ mod tests {
 
     #[test]
     fn who_writes_the_pictures_outlives_the_program() {
+        let _turn = super::hold_processing();
         use bridge_voice::video::{Codec, Processing};
         let dir = std::env::temp_dir().join(format!("bridge-processing-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();

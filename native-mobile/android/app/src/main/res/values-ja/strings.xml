@@ -105,7 +105,6 @@
     <string name="device_name" formatted="false">このデバイスの名前（任意）</string>
     <string name="device_name_bad" formatted="false">名前は40文字以内の1行にしてください。</string>
     <string name="step_up_title" formatted="false">本人確認</string>
-    <string name="step_up_continue" formatted="false">続行</string>
     <string name="cue_message">%1$s からのメッセージ</string>
     <string name="cue_connect_lost" formatted="false">接続が切れました。再接続しています…</string>
     <string name="cue_connect_back" formatted="false">再接続しました</string>

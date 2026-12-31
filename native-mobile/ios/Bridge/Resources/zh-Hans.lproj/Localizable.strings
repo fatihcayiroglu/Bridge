@@ -103,7 +103,6 @@
 "device_name" = "此设备的名称（可选）";
 "device_name_bad" = "名称须为一行，最多 40 个字符。";
 "step_up_title" = "确认是你本人";
-"step_up_continue" = "继续";
 "cue_message" = "来自 %1$@ 的消息";
 "cue_connect_lost" = "连接已断开，正在重试…";
 "cue_connect_back" = "已重新连接";

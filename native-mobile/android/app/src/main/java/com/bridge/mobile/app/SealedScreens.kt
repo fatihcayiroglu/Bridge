@@ -85,6 +85,8 @@ fun SealedFoot(scope: CoroutineScope, session: Session, place: Place, talk: Talk
             SealedStanding.ACTIVE, SealedStanding.PLAIN -> {
                 if (trust == SealedTrust.CHANGED) {
                     Text(stringResource(R.string.sealed_keys_changed), color = MaterialTheme.colorScheme.error)
+                } else if (standing == SealedStanding.ACTIVE) {
+                    Text(stringResource(R.string.sealed_on), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 composer()
             }

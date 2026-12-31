@@ -103,7 +103,6 @@
 "device_name" = "このデバイスの名前（任意）";
 "device_name_bad" = "名前は40文字以内の1行にしてください。";
 "step_up_title" = "本人確認";
-"step_up_continue" = "続行";
 "cue_message" = "%1$@ からのメッセージ";
 "cue_connect_lost" = "接続が切れました。再接続しています…";
 "cue_connect_back" = "再接続しました";

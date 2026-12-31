@@ -105,7 +105,6 @@
     <string name="device_name" formatted="false">Bu cihazın adı (isteğe bağlı)</string>
     <string name="device_name_bad" formatted="false">Ad en fazla 40 karakterlik tek bir satır olabilir.</string>
     <string name="step_up_title" formatted="false">Siz olduğunuzu doğrulayın</string>
-    <string name="step_up_continue" formatted="false">Devam et</string>
     <string name="cue_message">%1$s kişisinden mesaj</string>
     <string name="cue_connect_lost" formatted="false">Bağlantı koptu. Yeniden deneniyor…</string>
     <string name="cue_connect_back" formatted="false">Yeniden bağlandı</string>
