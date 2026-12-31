@@ -23,9 +23,9 @@ mod frames;
 #[cfg(all(vp8_codec, target_os = "macos"))]
 pub mod macos;
 pub mod pattern;
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "linux-capture"))]
 pub mod pipewire;
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "linux-capture"))]
 pub mod portal;
 pub mod processing;
 #[cfg(vp8_codec)]

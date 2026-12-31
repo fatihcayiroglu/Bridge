@@ -91,7 +91,7 @@ pub(crate) struct State {
 pub(crate) struct Inner {
     pub(crate) api: Api,
     pub(crate) vault: Arc<dyn Vault>,
-    watcher: Arc<dyn Watcher>,
+    pub(crate) watcher: Arc<dyn Watcher>,
     /// The name of the sign-in in the vault.
     kept: String,
     state: Mutex<State>,
@@ -104,6 +104,8 @@ pub(crate) struct Inner {
     pub(crate) painter: Mutex<crate::play::Painter>,
     /// Encrypted conversations (`sealed_phone.rs`); apart from the state, which their steps outlast.
     pub(crate) sealed: Mutex<crate::sealed_phone::Home>,
+    /// The voice call (`call.rs`); apart from the state, since the microphone and the speaker reach it all the time.
+    pub(crate) calls: Mutex<crate::call::Calls>,
 }
 
 /// One server, and whoever is signed in there.
@@ -165,7 +167,7 @@ impl Inner {
     /// The connection is gone: a sound once it stays away, and another when it is back.
     fn cue_lost(self: &Arc<Self>) {
         let this = self.clone();
-        tokio::spawn(async move {
+        crate::spawn(async move {
             tokio::time::sleep(crate::cues::LOST_AFTER).await;
             if this.state().link != Some(Link::Offline) {
                 return;
@@ -263,13 +265,14 @@ impl Inner {
     fn forget(&self) -> bool {
         // The device's file stays sealed on the phone; only the courier of this sign-in goes.
         self.home().courier = None;
+        self.call_gone();
         let old = std::mem::take(&mut *self.state());
         let live = self.live.send_replace(None);
         if let Some(line) = old.line {
             line.abort();
         }
         if let Some(live) = live {
-            tokio::spawn(async move { live.disconnect().await });
+            crate::spawn(async move { live.disconnect().await });
         }
         old.session.is_some()
     }
@@ -281,7 +284,7 @@ impl Inner {
             let mut state = self.state();
             state.me = Some(session.user);
             state.session = Some(session.token.clone());
-            state.line = Some(tokio::spawn(hold(Arc::downgrade(self), session.token)));
+            state.line = Some(crate::spawn(hold(Arc::downgrade(self), session.token)));
         }
         self.open_sealed();
         person
@@ -490,13 +493,15 @@ impl Inner {
                 self.cue_back();
                 if generation > 1 {
                     // The server forgot the voice room and the world with the old socket.
+                    self.call_lost();
                     self.play_lost();
-                    tokio::spawn(self.clone().caught_up());
+                    crate::spawn(self.clone().caught_up());
                 }
             }
             RealtimeEvent::Disconnected { .. } => {
                 self.link(Link::Offline);
                 self.cue_lost();
+                self.call_lost();
                 self.play_lost();
             }
             RealtimeEvent::SessionEnded => self.over(),
@@ -511,6 +516,7 @@ impl Inner {
                 }
             }
             RealtimeEvent::Other { event, payload } => {
+                self.call_event(&event, &payload);
                 if event.starts_with("world:") {
                     self.world_event(&event, &payload);
                 } else if let Some(event) = messaging::classify(&event, &payload) {
@@ -524,11 +530,11 @@ impl Inner {
                     if let Some(place) = self.place_of(id) {
                         self.state().talks.entry(id.into()).or_default().sealed = true;
                         let this = self.clone();
-                        tokio::spawn(async move { this.settle_sealed(&place, true).await });
+                        crate::spawn(async move { this.settle_sealed(&place, true).await });
                     }
                 } else if event.starts_with("server:") || event == "me:changed" {
                     let this = self.clone();
-                    tokio::spawn(async move { this.servers().await });
+                    crate::spawn(async move { this.servers().await });
                 } else if event == "channel:activity" {
                     self.channel_activity(&payload);
                 } else if event.starts_with("channel:") {
@@ -536,7 +542,7 @@ impl Inner {
                     let known = |id: &&str| self.state().channels.contains_key(*id);
                     if let Some(server) = server.filter(known).map(str::to_string) {
                         let this = self.clone();
-                        tokio::spawn(async move { this.channels(&server).await });
+                        crate::spawn(async move { this.channels(&server).await });
                     }
                 }
             }
@@ -563,7 +569,7 @@ impl Inner {
                 let place = id.and_then(|id| self.state().place(id));
                 let Some(place) = place else {
                     let this = self.clone();
-                    tokio::spawn(async move { this.directs().await });
+                    crate::spawn(async move { this.directs().await });
                     return;
                 };
                 self.arrived(&place, &message);
@@ -580,7 +586,7 @@ impl Inner {
                     && !mine
                     && let Ok(rt) = self.live()
                 {
-                    tokio::spawn(async move {
+                    crate::spawn(async move {
                         let _ = match &place {
                             Place::Direct { dm_id, .. } => rt.dm_read(dm_id).await,
                             Place::Group { group_id } => rt.gdm_read(group_id).await,
@@ -606,7 +612,7 @@ impl Inner {
             | MessagingEvent::GroupUpdated(_)
             | MessagingEvent::GroupRemoved { .. } => {
                 let this = self.clone();
-                tokio::spawn(async move { this.directs().await });
+                crate::spawn(async move { this.directs().await });
             }
             _ => {}
         }
@@ -696,7 +702,7 @@ async fn hold(inner: Weak<Inner>, session: String) {
                 let rt = Arc::new(rt);
                 this.live.send_replace(Some(rt.clone()));
                 this.link(Link::Online);
-                tokio::spawn(this.clone().caught_up());
+                crate::spawn(this.clone().caught_up());
                 drop(this);
                 follow(&inner, &rt, events, &mut awake, &session).await;
                 rt.disconnect().await;
@@ -791,6 +797,7 @@ impl Bridge {
             cues: Mutex::default(),
             painter: Mutex::default(),
             sealed: Mutex::default(),
+            calls: Mutex::default(),
         }))))
     }
 

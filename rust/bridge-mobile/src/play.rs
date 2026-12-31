@@ -368,7 +368,7 @@ pub struct Frame {
 #[derive(Debug, Default)]
 pub(crate) struct Play {
     /// Server and channel, from the moment the way in was asked for.
-    place: Option<(String, String)>,
+    pub(crate) place: Option<(String, String)>,
     entering: bool,
     world: Option<WorldUi>,
     held: Option<Held>,
@@ -669,8 +669,12 @@ impl Inner {
     }
 
     fn leave_voice(self: &Arc<Self>, (server_id, channel_id): (String, String)) {
+        if self.call_channel().as_deref() == Some(channel_id.as_str()) {
+            // The call is in this room still (`call.rs`).
+            return;
+        }
         let Ok(rt) = self.live() else { return };
-        tokio::spawn(async move {
+        crate::spawn(async move {
             let payload = json!({ "channelId": channel_id, "serverId": server_id });
             let _ = rt.emit("voice:leave", payload).await;
         });
@@ -687,7 +691,7 @@ impl Inner {
             return;
         };
         let (event, payload) = command.wire(&channel);
-        tokio::spawn(async move {
+        crate::spawn(async move {
             let _ = rt.emit(event, payload).await;
         });
     }
@@ -807,6 +811,10 @@ impl Bridge {
         let inner = self.inner_arc().clone();
         let rt = inner.live()?;
         self.leave_world();
+        if inner.call_channel().is_some_and(|call| call != channel_id) {
+            // One room at a time: the call of another channel ends.
+            inner.end_call(None);
+        }
         let generation = {
             let mut state = inner.state();
             let play = &mut state.play;
@@ -861,8 +869,8 @@ impl Bridge {
             inner.tell_play();
             return Err(inner.heard::<()>(Err(error)).unwrap_err());
         }
-        tokio::spawn(run(Arc::downgrade(&inner), generation));
-        tokio::spawn(give_up(Arc::downgrade(&inner), generation));
+        crate::spawn(run(Arc::downgrade(&inner), generation));
+        crate::spawn(give_up(Arc::downgrade(&inner), generation));
         Ok(())
     }
 
@@ -876,7 +884,7 @@ impl Bridge {
         drop(state);
         if let (true, Some(channel), Ok(rt)) = (in_world, channel, inner.live()) {
             let (event, payload) = WorldCommand::Leave.wire(&channel);
-            tokio::spawn(async move {
+            crate::spawn(async move {
                 let _ = rt.emit(event, payload).await;
             });
         }

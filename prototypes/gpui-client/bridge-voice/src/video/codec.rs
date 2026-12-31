@@ -8,8 +8,10 @@ use std::{ffi::c_void, mem::MaybeUninit, ptr, time::Instant};
 
 #[cfg(target_os = "windows")]
 use super::vpx_ffi_windows as vpx;
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(target_os = "linux")]
 use vpx_sys as vpx; // crate env-libvpx-sys
+#[cfg(target_os = "macos")]
+use vpx_mac as vpx; // crate env-libvpx-sys, named apart from Linux's
 
 use super::frame::{I420Frame, fits};
 use crate::{Result, VoiceError};

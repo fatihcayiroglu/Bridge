@@ -12,9 +12,10 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use bridge_mobile::{
-    Answer, Attached, Bridge, Changed, Delivery, Entered, EventRow, GamePress, InboxFilter, Line,
-    Link, PackageWhole, Paired, Picture, Place, PlayNotice, PushService, RoundPhase,
-    SealedStanding, SealedTrust, Stage, Trouble, Vault, VaultError, Watcher, opened_notice,
+    Answer, Attached, Bridge, CallEnd, Changed, Delivery, Entered, EventRow, GamePress,
+    InboxFilter, Line, Link, PackageWhole, Paired, Picture, Place, PlayNotice, PushService,
+    RoundPhase, SealedStanding, SealedTrust, Stage, Trouble, Vault, VaultError, Watcher,
+    opened_notice,
 };
 use bridge_net::{Api, Proof, Realtime, random_id};
 use tokio::sync::mpsc;
@@ -2541,7 +2542,11 @@ async fn two_phones_walk_into_the_world_and_play_a_round_of_tower_chaos() {
 
     phone_b.leave_game();
     eventually(&mut told_b, || phone_b.play().stage == Stage::World).await;
-    phone_b.leave_world();
+    // From a thread of the app's own, as the apps call it: no runtime is there.
+    let leaving = phone_b.clone();
+    std::thread::spawn(move || leaving.leave_world())
+        .join()
+        .expect("the world is left from the app's own thread");
     assert_eq!(phone_b.play().stage, Stage::Out);
     assert_eq!(phone_b.play().notice, None, "leaving is no trouble");
     eventually(&mut told_a, || {
@@ -2553,5 +2558,166 @@ async fn two_phones_walk_into_the_world_and_play_a_round_of_tower_chaos() {
     .await;
     phone_a.leave_world();
     phone_a.sign_out().await.unwrap();
+    phone_b.sign_out().await.unwrap();
+}
+
+/// How high a tone is, from how often it crosses zero.
+fn pitch(pcm: &[i16]) -> f64 {
+    let crossings = pcm.windows(2).filter(|w| (w[0] < 0) != (w[1] < 0)).count();
+    crossings as f64 / 2.0 / (pcm.len() as f64 / 48_000.0)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn two_phones_talk_in_the_call_of_a_voice_channel() {
+    let base = base();
+    let ada = person(&base, "ada").await;
+    let ben = person(&base, "ben").await;
+    let server = ada.api.create_server(&ada.token, "Sohbet").await.unwrap();
+    let voice = ada
+        .api
+        .create_channel_of_kind(&ada.token, &server.id, "Ses", "voice")
+        .await
+        .unwrap();
+    let code = ada.api.create_invite(&ada.token, &server.id).await.unwrap();
+    ben.api.use_invite(&ben.token, &code).await.unwrap();
+    let (phone_a, mut told_a) = phone(&base, &Arc::new(Keys::default()));
+    let (phone_b, mut told_b) = phone(&base, &Arc::new(Keys::default()));
+    phone_a
+        .sign_in(ada.name.clone(), ada.password.clone())
+        .await
+        .unwrap();
+    phone_b
+        .sign_in(ben.name.clone(), ben.password.clone())
+        .await
+        .unwrap();
+    eventually(&mut told_a, || phone_a.link() == Link::Online).await;
+    eventually(&mut told_b, || phone_b.link() == Link::Online).await;
+    assert!(phone_a.call().is_none());
+    assert_eq!(
+        phone_a.speaker(960),
+        vec![0; 960],
+        "out of a call the speaker is silent"
+    );
+
+    // A channel of a community this person is not in stays closed.
+    let other = ben.api.create_server(&ben.token, "Başka").await.unwrap();
+    let closed = ben
+        .api
+        .create_channel_of_kind(&ben.token, &other.id, "Ses", "voice")
+        .await
+        .unwrap();
+    phone_a
+        .join_call(other.id.clone(), closed.id.clone())
+        .await
+        .unwrap();
+    assert!(phone_a.call().is_none());
+    assert_eq!(phone_a.call_ended(), Some(CallEnd::Forbidden));
+    assert_eq!(phone_a.call_ended(), None, "read once");
+
+    phone_a
+        .join_call(server.id.clone(), voice.id.clone())
+        .await
+        .unwrap();
+    phone_b
+        .join_call(server.id.clone(), voice.id.clone())
+        .await
+        .unwrap();
+    let joined = |phone: &Bridge, other: &str| {
+        phone
+            .call()
+            .is_some_and(|call| !call.joining && call.people.iter().any(|p| p.user_id == other))
+    };
+    eventually(&mut told_a, || joined(&phone_a, &ben.id)).await;
+    eventually(&mut told_b, || joined(&phone_b, &ada.id)).await;
+
+    // The app's microphone thread hands over 20 ms at a time; the speaker's asks for 20 ms at a time.
+    let speaking = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let mouth = {
+        let (phone, speaking) = (phone_a.clone(), speaking.clone());
+        std::thread::spawn(move || {
+            let mut at = 0u64;
+            while speaking.load(std::sync::atomic::Ordering::Relaxed) {
+                let frame: Vec<i16> = (0..960)
+                    .map(|i| {
+                        let t = (at + i) as f64 / 48_000.0;
+                        (8_000.0 * (2.0 * std::f64::consts::PI * 440.0 * t).sin()) as i16
+                    })
+                    .collect();
+                at += 960;
+                phone.microphone(frame);
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        })
+    };
+    let ear = {
+        let phone = phone_b.clone();
+        std::thread::spawn(move || {
+            let mut heard = Vec::new();
+            let until = std::time::Instant::now() + Duration::from_secs(20);
+            while std::time::Instant::now() < until {
+                let pcm = phone.speaker(960);
+                if pcm.iter().any(|&s| s.unsigned_abs() > 1_000) {
+                    heard.extend(pcm);
+                    if heard.len() >= 48_000 {
+                        break;
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            heard
+        })
+    };
+    let heard = tokio::task::spawn_blocking(move || ear.join().unwrap())
+        .await
+        .unwrap();
+    assert!(
+        heard.len() >= 48_000,
+        "a second of the other's voice came: {} samples",
+        heard.len()
+    );
+    let hz = pitch(&heard);
+    assert!(
+        (400.0..480.0).contains(&hz),
+        "what came is the 440 Hz said: {hz:.0} Hz"
+    );
+    eventually(&mut told_b, || {
+        phone_b
+            .call()
+            .is_some_and(|call| call.people.iter().any(|p| p.user_id == ada.id && p.talking))
+    })
+    .await;
+
+    // Muted, nothing more of the voice comes, and the other sees the microphone off.
+    phone_a.set_call_quiet(true, false).await.unwrap();
+    assert!(phone_a.call().is_some_and(|c| c.muted && !c.deafened));
+    eventually(&mut told_b, || {
+        phone_b
+            .call()
+            .is_some_and(|call| call.people.iter().any(|p| p.user_id == ada.id && p.muted))
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    let _ = phone_b.speaker(4_800);
+    let mut later = Vec::new();
+    for _ in 0..25 {
+        later.extend(phone_b.speaker(960));
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(
+        later.iter().all(|&s| s.unsigned_abs() < 1_000),
+        "a muted microphone sends silence"
+    );
+    speaking.store(false, std::sync::atomic::Ordering::Relaxed);
+    mouth.join().unwrap();
+
+    phone_b.leave_call().await;
+    assert!(phone_b.call().is_none());
+    assert_eq!(phone_b.call_ended(), None, "leaving is no trouble");
+    eventually(&mut told_a, || {
+        phone_a.call().is_some_and(|call| call.people.is_empty())
+    })
+    .await;
+    phone_a.sign_out().await.unwrap();
+    assert!(phone_a.call().is_none(), "signing out ends the call");
     phone_b.sign_out().await.unwrap();
 }

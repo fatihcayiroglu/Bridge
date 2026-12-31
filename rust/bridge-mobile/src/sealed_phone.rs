@@ -178,7 +178,7 @@ impl Events for Told {
             talk.letter(nonce)
         });
         if let Some(letter) = letter {
-            tokio::spawn(async move {
+            crate::spawn(async move {
                 let _ = inner.deliver(&place, letter).await;
             });
         }
@@ -320,7 +320,7 @@ impl Inner {
             now,
         ));
         self.home().courier = Some(courier.clone());
-        tokio::spawn(async move { courier.register().await });
+        crate::spawn(async move { courier.register().await });
     }
 
     fn device_for(&self, dir: &std::path::Path, user: &str) -> Result<Device, Trouble> {

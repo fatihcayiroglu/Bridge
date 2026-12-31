@@ -1,6 +1,7 @@
 //! Decides whether this build has the VP8 codec (`cfg(vp8_codec)`).
 //!
-//! - Linux: always. libvpx comes from the system through `env-libvpx-sys` (pkg-config, bindgen).
+//! - Linux: with the `linux-vp8` feature (a default). libvpx comes from the system through `env-libvpx-sys`
+//!   (pkg-config, bindgen).
 //! - Windows: only with the `windows-vp8` feature, against a static libvpx built by vcpkg
 //!   (`libvpx:x64-windows-static-md`). Set `VPX_LIB_DIR` to its `lib` directory and `VPX_VERSION`
 //!   to the version the checked-in bindings were generated from (`video/vpx_ffi_windows.rs`). A
@@ -19,7 +20,9 @@ fn main() {
     let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     let windows_vp8 = std::env::var_os("CARGO_FEATURE_WINDOWS_VP8").is_some();
     match os.as_str() {
-        "linux" => println!("cargo::rustc-cfg=vp8_codec"),
+        "linux" if std::env::var_os("CARGO_FEATURE_LINUX_VP8").is_some() => {
+            println!("cargo::rustc-cfg=vp8_codec")
+        }
         "macos" if std::env::var_os("CARGO_FEATURE_MACOS_VP8").is_some() => {
             println!("cargo::rerun-if-env-changed=VPX_STATIC");
             if std::env::var("VPX_STATIC").as_deref() != Ok("1") {

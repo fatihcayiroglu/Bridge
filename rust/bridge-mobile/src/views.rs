@@ -29,6 +29,9 @@ pub enum Changed {
     /// The world of a voice channel or its match (`play.rs`): read [`crate::Bridge::play`] again. The picture
     /// itself changes all the time; a screen asks for it as often as it draws.
     Play,
+    /// The voice call (`call.rs`): read [`crate::Bridge::call`] again. Who is talking changes all the time; a screen
+    /// asks again as often as it shows it.
+    Call,
     Talk {
         place: Place,
     },

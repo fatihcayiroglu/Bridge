@@ -1,0 +1,528 @@
+//! Voice calls on the phones: the desktop's media session (`bridge-voice`: mediasoup signalling over the same socket,
+//! webrtc-rs, Opus) with the phone's own microphone and speaker.
+//!
+//! The app records 48 kHz mono 16-bit samples with the system's voice processing on (Android's
+//! `VOICE_COMMUNICATION`, iOS's voice chat mode: the echo of the speaker is taken out there) and hands them over in
+//! [`crate::Bridge::microphone`]; its speaker asks for what to play with [`crate::Bridge::speaker`], the others' sound
+//! mixed. Both sides keep only a little, so that a stalled app does not make the call late.
+//!
+//! The call is in a voice channel's room, as on the web and the desktop; the world of that channel can be open at the
+//! same time (`play.rs`), whose room it then shares.
+
+use std::{
+    collections::{HashMap, VecDeque},
+    sync::{
+        Arc, Mutex, PoisonError,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::{Duration, Instant},
+};
+
+use bridge_voice::{AudioSink, AudioSource, VoiceError, VoiceSession, audio::FRAME};
+use serde_json::Value;
+
+use crate::{Bridge, Changed, Trouble, bridge::Inner};
+
+/// The most of the microphone kept for sending: 100 ms. What is older goes.
+const MIC_KEPT: usize = 4_800;
+/// The most kept of each person's sound: 200 ms.
+const SOUND_KEPT: usize = 9_600;
+/// A person's sound starts to play once this much is there (40 ms), so that a late packet does not break it up.
+const SOUND_PRIMED: usize = 1_920;
+/// The most a speaker asks for at once: 100 ms.
+const SPEAKER_AT_MOST: usize = 4_800;
+/// How long after their last sound somebody still counts as talking.
+const TALKING_FOR: Duration = Duration::from_millis(400);
+
+/// The microphone's samples, until the sender takes them.
+#[derive(Debug, Default)]
+pub(crate) struct Microphone {
+    kept: Mutex<VecDeque<i16>>,
+    muted: AtomicBool,
+}
+
+impl Microphone {
+    pub(crate) fn hear(&self, pcm: &[i16]) {
+        let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        kept.extend(pcm.iter().copied());
+        let over = kept.len().saturating_sub(MIC_KEPT);
+        kept.drain(..over);
+    }
+
+    /// One frame of what was heard; silence where there is not enough, or while muted.
+    fn frame(&self, pcm: &mut [i16; FRAME]) {
+        let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        let have = kept.len().min(FRAME);
+        let muted = self.muted.load(Ordering::Relaxed);
+        for (at, sample) in kept.drain(..have).enumerate() {
+            pcm[at] = if muted { 0 } else { sample };
+        }
+        pcm[have..].fill(0);
+    }
+}
+
+struct Source(Arc<Microphone>);
+
+impl AudioSource for Source {
+    fn next_frame(&mut self, pcm: &mut [i16; FRAME]) {
+        self.0.frame(pcm);
+    }
+}
+
+#[derive(Debug, Default)]
+struct Voice {
+    kept: VecDeque<i16>,
+    playing: bool,
+}
+
+/// The others' sound, one queue each, mixed when the speaker asks for it.
+#[derive(Debug, Default)]
+pub(crate) struct Speaker {
+    voices: Mutex<HashMap<String, Voice>>,
+    deaf: AtomicBool,
+}
+
+impl Speaker {
+    pub(crate) fn mixed(&self, count: usize) -> Vec<i16> {
+        let count = count.min(SPEAKER_AT_MOST);
+        let mut sum = vec![0i32; count];
+        let mut voices = self.voices.lock().unwrap_or_else(PoisonError::into_inner);
+        let deaf = self.deaf.load(Ordering::Relaxed);
+        for voice in voices.values_mut() {
+            if !voice.playing && voice.kept.len() >= SOUND_PRIMED {
+                voice.playing = true;
+            }
+            if !voice.playing {
+                continue;
+            }
+            let have = voice.kept.len().min(count);
+            for (at, sample) in voice.kept.drain(..have).enumerate() {
+                sum[at] += i32::from(sample);
+            }
+            if voice.kept.is_empty() {
+                voice.playing = false;
+            }
+        }
+        if deaf {
+            return vec![0; count];
+        }
+        sum.into_iter()
+            .map(|s| s.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16)
+            .collect()
+    }
+}
+
+struct Sink(Arc<Speaker>);
+
+impl AudioSink for Sink {
+    fn on_frame(&self, producer: &str, pcm: &[i16]) {
+        let mut voices = self.0.voices.lock().unwrap_or_else(PoisonError::into_inner);
+        let voice = voices.entry(producer.to_owned()).or_default();
+        voice.kept.extend(pcm.iter().copied());
+        let over = voice.kept.len().saturating_sub(SOUND_KEPT);
+        voice.kept.drain(..over);
+    }
+}
+
+/// Somebody else in the call.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct CallPerson {
+    pub user_id: String,
+    pub name: String,
+    pub muted: bool,
+    pub deafened: bool,
+    /// Something of them could be heard just now.
+    pub talking: bool,
+}
+
+/// The call this phone is in.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct CallView {
+    pub server_id: String,
+    pub channel_id: String,
+    /// Still being let in; nothing is sent or heard yet.
+    pub joining: bool,
+    pub muted: bool,
+    pub deafened: bool,
+    /// The others, by name.
+    pub people: Vec<CallPerson>,
+}
+
+/// Why a call ended without being left.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum CallEnd {
+    /// The connection went; the server forgot the room with it.
+    Lost,
+    /// The room is full.
+    Full,
+    /// Not allowed in this channel.
+    Forbidden,
+    /// The call could not be set up.
+    Failed,
+}
+
+pub(crate) struct Call {
+    pub(crate) server_id: String,
+    pub(crate) channel_id: String,
+    pub(crate) microphone: Arc<Microphone>,
+    pub(crate) speaker: Arc<Speaker>,
+    session: Option<Arc<VoiceSession>>,
+    /// Which call this is, so that a join that comes back late does not take a newer one's place.
+    turn: u64,
+}
+
+impl std::fmt::Debug for Call {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Call")
+            .field("channel_id", &self.channel_id)
+            .field("joined", &self.session.is_some())
+            .finish_non_exhaustive()
+    }
+}
+
+/// The call, and how the last one ended.
+#[derive(Debug, Default)]
+pub(crate) struct Calls {
+    pub(crate) now: Option<Call>,
+    pub(crate) ended: Option<CallEnd>,
+    turns: u64,
+}
+
+impl Inner {
+    fn calls(&self) -> std::sync::MutexGuard<'_, Calls> {
+        self.calls.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The channel of the call, if there is one.
+    pub(crate) fn call_channel(&self) -> Option<String> {
+        self.calls()
+            .now
+            .as_ref()
+            .map(|call| call.channel_id.clone())
+    }
+
+    /// Passes what the server says about the room to the call.
+    pub(crate) fn call_event(&self, event: &str, payload: &Value) {
+        if !(event.starts_with("sfu:") || event.starts_with("voice:")) {
+            return;
+        }
+        let session = self
+            .calls()
+            .now
+            .as_ref()
+            .and_then(|call| call.session.clone());
+        if let Some(session) = session {
+            let (event, payload) = (event.to_owned(), payload.clone());
+            let watcher = self.watcher.clone();
+            crate::spawn(async move {
+                let _ = session.handle_event(&event, &payload).await;
+                watcher.changed(Changed::Call);
+            });
+        }
+    }
+
+    /// The connection went: the server forgot the room, so the call is over here too.
+    pub(crate) fn call_lost(&self) {
+        self.end_call(Some(CallEnd::Lost));
+    }
+
+    /// Signed out: the call goes without a word to the server, whose socket goes too.
+    pub(crate) fn call_gone(&self) {
+        let call = self.calls().now.take();
+        if let Some(session) = call.and_then(|call| call.session) {
+            crate::spawn(async move { session.close_local().await });
+        }
+    }
+
+    /// Ends the call here; `why` is kept for the screen when it was not left on purpose.
+    pub(crate) fn end_call(&self, why: Option<CallEnd>) -> Option<(String, String)> {
+        let mut calls = self.calls();
+        let call = calls.now.take()?;
+        if why.is_some() {
+            calls.ended = why;
+        }
+        drop(calls);
+        if let Some(session) = call.session {
+            crate::spawn(async move {
+                if why.is_some() {
+                    session.close_local().await;
+                } else {
+                    session.leave().await;
+                }
+            });
+        }
+        self.tell(Changed::Call);
+        Some((call.server_id, call.channel_id))
+    }
+}
+
+fn end_of(error: &VoiceError) -> CallEnd {
+    let VoiceError::Api(bridge_net::ApiError::Refused { payload, .. }) = error else {
+        return CallEnd::Failed;
+    };
+    match payload.get("code").and_then(Value::as_str) {
+        Some("FULL") => CallEnd::Full,
+        Some("FORBIDDEN" | "NOT_ALLOWED" | "NO_ACCESS") => CallEnd::Forbidden,
+        _ => CallEnd::Failed,
+    }
+}
+
+#[uniffi::export(async_runtime = "tokio")]
+impl Bridge {
+    /// Goes into the call of a voice channel, with the microphone on. A call in another channel is left first, and so
+    /// is the world of another channel; the world of this one stays.
+    pub async fn join_call(&self, server_id: String, channel_id: String) -> Result<(), Trouble> {
+        let inner = self.inner_arc().clone();
+        let rt = inner.live()?;
+        inner.end_call(None);
+        let world = inner.state().play.place.clone();
+        if world.is_some_and(|(_, channel)| channel != channel_id) {
+            self.leave_world();
+        }
+        let microphone = Arc::new(Microphone::default());
+        let speaker = Arc::new(Speaker::default());
+        let turn = {
+            let mut calls = inner.calls();
+            calls.turns += 1;
+            calls.ended = None;
+            calls.now = Some(Call {
+                server_id: server_id.clone(),
+                channel_id: channel_id.clone(),
+                microphone: microphone.clone(),
+                speaker: speaker.clone(),
+                session: None,
+                turn: calls.turns,
+            });
+            calls.turns
+        };
+        inner.tell(Changed::Call);
+        let source = Box::new(Source(microphone));
+        let sink = Arc::new(Sink(speaker));
+        let joined = VoiceSession::join(rt, &channel_id, Some(&server_id), source, sink).await;
+        let late = {
+            let mut calls = inner.calls();
+            let ours = calls.now.as_ref().is_some_and(|call| call.turn == turn);
+            match joined {
+                Ok(session) if ours => {
+                    if let Some(call) = calls.now.as_mut() {
+                        call.session = Some(session);
+                    }
+                    Ok(None)
+                }
+                // Left, or another call begun, while this one was being set up.
+                Ok(session) => Ok(Some(session)),
+                Err(error) => {
+                    if ours {
+                        calls.now = None;
+                        calls.ended = Some(end_of(&error));
+                    }
+                    Err(error)
+                }
+            }
+        };
+        inner.tell(Changed::Call);
+        match late {
+            Ok(Some(session)) => {
+                session.leave().await;
+                Ok(())
+            }
+            Ok(None) | Err(VoiceError::Api(bridge_net::ApiError::Refused { .. })) => Ok(()),
+            Err(VoiceError::Api(error)) => Err(inner.heard::<()>(Err(error)).unwrap_err()),
+            // The screen reads why from `call_ended`.
+            Err(_) => Ok(()),
+        }
+    }
+
+    /// Leaves the call; the world of its channel, if open, is left too, since the room goes with it.
+    pub async fn leave_call(&self) {
+        let inner = self.inner_arc();
+        let Some((_, channel_id)) = inner.end_call(None) else {
+            return;
+        };
+        let world = inner.state().play.place.clone();
+        if world.is_some_and(|(_, channel)| channel == channel_id) {
+            self.leave_world();
+        }
+    }
+
+    /// The call, if this phone is in one.
+    pub fn call(&self) -> Option<CallView> {
+        let inner = self.inner_arc();
+        let calls = inner.calls();
+        let call = calls.now.as_ref()?;
+        let muted = call.microphone.muted.load(Ordering::Relaxed);
+        let deafened = call.speaker.deaf.load(Ordering::Relaxed);
+        let Some(session) = &call.session else {
+            return Some(CallView {
+                server_id: call.server_id.clone(),
+                channel_id: call.channel_id.clone(),
+                joining: true,
+                muted,
+                deafened,
+                people: vec![],
+            });
+        };
+        let stats = session.stats();
+        let now = Instant::now();
+        let talking: Vec<&String> = stats
+            .heard
+            .iter()
+            .filter(|(_, at)| now.saturating_duration_since(**at) < TALKING_FOR)
+            .filter_map(|(producer, _)| stats.owners.get(producer))
+            .collect();
+        let mut people: Vec<CallPerson> = stats
+            .people
+            .iter()
+            .map(|(user_id, name)| {
+                let about = stats.about.get(user_id).cloned().unwrap_or_default();
+                CallPerson {
+                    user_id: user_id.clone(),
+                    name: name.clone(),
+                    muted: about.muted,
+                    deafened: about.deafened,
+                    talking: talking.contains(&user_id),
+                }
+            })
+            .collect();
+        people.sort_by_key(|a| a.name.to_lowercase());
+        Some(CallView {
+            server_id: call.server_id.clone(),
+            channel_id: call.channel_id.clone(),
+            joining: false,
+            muted,
+            deafened,
+            people,
+        })
+    }
+
+    /// How the last call ended, if it was not left; read once.
+    pub fn call_ended(&self) -> Option<CallEnd> {
+        self.inner_arc().calls().ended.take()
+    }
+
+    /// Mutes the microphone or the speaker, and tells the others. Deaf is muted too, as on the web.
+    pub async fn set_call_quiet(&self, muted: bool, deafened: bool) -> Result<(), Trouble> {
+        let inner = self.inner_arc().clone();
+        let muted = muted || deafened;
+        let session = {
+            let calls = inner.calls();
+            let Some(call) = calls.now.as_ref() else {
+                return Ok(());
+            };
+            call.microphone.muted.store(muted, Ordering::Relaxed);
+            call.speaker.deaf.store(deafened, Ordering::Relaxed);
+            call.session.clone()
+        };
+        inner.tell(Changed::Call);
+        if let Some(session) = session {
+            session
+                .tell_state(muted, deafened)
+                .await
+                .map_err(|error| match error {
+                    VoiceError::Api(error) => inner.heard::<()>(Err(error)).unwrap_err(),
+                    _ => Trouble::Unexpected,
+                })?;
+        }
+        Ok(())
+    }
+
+    /// What the microphone heard: 48 kHz, mono, 16 bits, any length.
+    pub fn microphone(&self, pcm: Vec<i16>) {
+        let calls = self.inner_arc().calls();
+        if let Some(call) = calls.now.as_ref() {
+            call.microphone.hear(&pcm);
+        }
+    }
+
+    /// What the speaker plays next: `count` samples (48 kHz, mono, 16 bits), silence where nothing came. At most 100
+    /// ms at once.
+    pub fn speaker(&self, count: u32) -> Vec<i16> {
+        let speaker = self
+            .inner_arc()
+            .calls()
+            .now
+            .as_ref()
+            .map(|call| call.speaker.clone());
+        match speaker {
+            Some(speaker) => speaker.mixed(count as usize),
+            None => vec![0; (count as usize).min(SPEAKER_AT_MOST)],
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_microphone_keeps_only_the_latest_and_sends_silence_when_muted() {
+        let mic = Microphone::default();
+        let old: Vec<i16> = vec![1; MIC_KEPT];
+        mic.hear(&old);
+        mic.hear(&[7; FRAME]);
+        let mut pcm = [0; FRAME];
+        mic.frame(&mut pcm);
+        assert!(pcm.iter().all(|&s| s == 1), "the oldest frame went first");
+        let left = mic.kept.lock().unwrap().len();
+        assert_eq!(left, MIC_KEPT - FRAME, "no more than 100 ms is ever kept");
+        mic.muted.store(true, Ordering::Relaxed);
+        mic.frame(&mut pcm);
+        assert!(
+            pcm.iter().all(|&s| s == 0),
+            "muted is silence, and what was heard is still used up"
+        );
+        assert_eq!(mic.kept.lock().unwrap().len(), MIC_KEPT - 2 * FRAME);
+        let empty = Microphone::default();
+        empty.hear(&[5; 10]);
+        empty.frame(&mut pcm);
+        assert_eq!(&pcm[..10], &[5; 10]);
+        assert!(
+            pcm[10..].iter().all(|&s| s == 0),
+            "too little is padded with silence"
+        );
+    }
+
+    #[test]
+    fn the_speaker_mixes_the_others_and_waits_for_a_little_of_each_before_it_plays() {
+        let speaker = Arc::new(Speaker::default());
+        let sink = Sink(speaker.clone());
+        sink.on_frame("a", &[20_000; 960]);
+        assert_eq!(
+            speaker.mixed(960),
+            vec![0; 960],
+            "20 ms is not yet enough to start"
+        );
+        sink.on_frame("a", &[20_000; 960]);
+        sink.on_frame("b", &[20_000; 1920]);
+        let mixed = speaker.mixed(960);
+        assert!(
+            mixed.iter().all(|&s| s == i16::MAX),
+            "two loud voices are clipped, not wrapped round"
+        );
+        sink.on_frame("b", &[-100; 4_000]);
+        let mixed = speaker.mixed(2_000);
+        assert!(mixed[..960].iter().all(|&s| s == i16::MAX));
+        assert!(
+            mixed[960..].iter().all(|&s| s == -100),
+            "a voice that ran out stops, the other goes on"
+        );
+        assert_eq!(
+            speaker.mixed(100_000).len(),
+            SPEAKER_AT_MOST,
+            "no more than 100 ms at once"
+        );
+        speaker.deaf.store(true, Ordering::Relaxed);
+        sink.on_frame("a", &[9; 4_000]);
+        assert!(
+            speaker.mixed(960).iter().all(|&s| s == 0),
+            "deaf hears nothing"
+        );
+        let sink = Sink(Arc::new(Speaker::default()));
+        sink.on_frame("c", &vec![1; SOUND_KEPT * 2]);
+        assert_eq!(
+            sink.0.voices.lock().unwrap()["c"].kept.len(),
+            SOUND_KEPT,
+            "no more than 200 ms of anybody"
+        );
+    }
+}

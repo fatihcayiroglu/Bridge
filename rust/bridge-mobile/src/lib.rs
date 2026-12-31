@@ -9,6 +9,7 @@
 mod address;
 mod attachments;
 mod bridge;
+mod call;
 mod cues;
 mod devices;
 mod events;
@@ -39,6 +40,7 @@ mod views;
 pub use address::{AccountPage, account_page, server_address};
 pub use attachments::{FileBytes, OPENED_AT_MOST};
 pub use bridge::{Bridge, Entered, Vault, VaultError, Watcher, invite_code};
+pub use call::{CallEnd, CallPerson, CallView};
 pub use cues::{CUE_RATE, Cue, cue_sound};
 pub use devices::{SessionRow, SessionsView};
 pub use events::{Answer, EventRow};
@@ -72,3 +74,33 @@ pub use views::{
 };
 
 uniffi::setup_scaffolding!();
+
+/// The runtime the core's work runs on: the one the apps' async calls run in (uniffi's), kept from the first of them.
+static RUNTIME: std::sync::OnceLock<tokio::runtime::Handle> = std::sync::OnceLock::new();
+
+/// Starts work in the background, also from a call of the apps that is not async: those come on the apps' own
+/// threads, where no runtime is (a bare `tokio::spawn` panics there).
+pub(crate) fn spawn<F>(work: F) -> tokio::task::JoinHandle<F::Output>
+where
+    F: std::future::Future + Send + 'static,
+    F::Output: Send + 'static,
+{
+    if let Ok(here) = tokio::runtime::Handle::try_current() {
+        let _ = RUNTIME.set(here.clone());
+        return here.spawn(work);
+    }
+    let runtime = RUNTIME.get_or_init(|| {
+        // Nothing async was called yet: a runtime of the core's own, kept for good.
+        let own = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("a runtime");
+        let handle = own.handle().clone();
+        std::thread::Builder::new()
+            .name("bridge-core".into())
+            .spawn(move || own.block_on(std::future::pending::<()>()))
+            .expect("a thread");
+        handle
+    });
+    runtime.spawn(work)
+}
