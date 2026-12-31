@@ -1718,6 +1718,92 @@ mod forms {
         }
     }
 
+    /// Text made as small or as large as the look allows, 80 to 160 %, keeps every panel within the window's
+    /// sides (D29-10-07), in a small window and a common one.
+    #[gpui::test]
+    fn text_from_80_to_160_percent_keeps_every_panel_within_the_window(cx: &mut TestAppContext) {
+        use bridge_gpui_client::appearance::{Dial, dial};
+        let mut h = setup(cx);
+        let panels = [
+            Panel::Appearance,
+            Panel::Security,
+            Panel::Profile,
+            Panel::NotificationPrefs,
+            Panel::Portability,
+            Panel::Center,
+            Panel::Friends,
+            Panel::Servers,
+            Panel::Search,
+            Panel::Notifications,
+            Panel::Moderation,
+            Panel::Roles,
+            Panel::AutoMod,
+            Panel::Community,
+            Panel::Pins,
+            Panel::Saved,
+            Panel::Games,
+            Panel::Pages,
+            Panel::Polls,
+            Panel::Later,
+            Panel::Events,
+            Panel::Groups,
+            Panel::Stickers,
+            Panel::Sounds,
+            Panel::Bots,
+            Panel::Marketplace,
+            Panel::Appeals,
+            Panel::Members,
+            Panel::Sealed,
+        ];
+        for size in [80., 160.] {
+            h.view.update(h.cx, |v, cx| {
+                v.state.change_look(|l| l.turn(Dial::TEXT, size));
+                cx.notify();
+            });
+            h.cx.run_until_parked();
+            assert_eq!(dial(Dial::TEXT), size, "the text is at {size} %");
+            for panel in panels {
+                h.view.update(h.cx, |v, cx| v.toggle_panel(panel, cx));
+                h.cx.run_until_parked();
+                for (wide, high) in [(640., 480.), (1280., 800.)] {
+                    h.cx.simulate_resize(gpui::size(gpui::px(wide), gpui::px(high)));
+                    h.cx.run_until_parked();
+                    let tree = h.tree();
+                    let at: std::collections::HashMap<_, _> =
+                        tree.nodes.iter().map(|(id, n)| (*id, n)).collect();
+                    for (id, node) in &tree.nodes {
+                        let Some(b) = node.bounds() else { continue };
+                        // Nor past the sides of what holds it: a word is not cut off at its box's edge.
+                        for child in node.children() {
+                            let Some(c) = at.get(child).and_then(|n| n.bounds()) else {
+                                continue;
+                            };
+                            assert!(
+                                c.x0 >= b.x0 - 0.5 && c.x1 <= b.x1 + 0.5,
+                                "{panel:?} at {size} % in {wide}x{high}: {:?} runs from {} to {}, out of {:?} from {} to {}",
+                                at[child].label(),
+                                c.x0,
+                                c.x1,
+                                node.label(),
+                                b.x0,
+                                b.x1
+                            );
+                        }
+                        assert!(
+                            b.x0 >= -0.5 && b.x1 <= f64::from(wide) + 0.5,
+                            "{panel:?} at {size} % in {wide}x{high}: {:?} ({id:?}) runs from {} to {}",
+                            node.label(),
+                            b.x0,
+                            b.x1
+                        );
+                    }
+                }
+                h.view.update(h.cx, |v, cx| v.toggle_panel(panel, cx));
+                h.cx.run_until_parked();
+            }
+        }
+    }
+
     #[gpui::test]
     fn a_password_asked_again_is_part_of_the_tree(cx: &mut TestAppContext) {
         let mut h = setup(cx);
