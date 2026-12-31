@@ -37,6 +37,32 @@ impl CenterPage {
 }
 
 /// Something that is so, and whether that is good.
+/// Below this many backup codes, more are asked for before the last ones are used up.
+const FEW_CODES: u32 = 2;
+
+/// The ways back into the account (D12-06-14): a confirmed address for a forgotten password, and while the second
+/// step is on, the backup codes for when it cannot be done. Each with whether it is enough.
+fn recovery(
+    email: Option<(&str, bool)>,
+    second_step: Option<(bool, u32)>,
+) -> Vec<(Option<bool>, String)> {
+    let mut found = vec![match email {
+        Some((email, true)) => (
+            Some(true),
+            i18n::tf(Msg::RecoveryByEmail, &[("email", email)]),
+        ),
+        _ => (Some(false), i18n::t(Msg::RecoveryNoEmail).into()),
+    }];
+    if let Some((true, left)) = second_step {
+        let n = left.to_string();
+        found.push(match left <= FEW_CODES {
+            true => (Some(false), i18n::tf(Msg::RecoveryFewCodes, &[("n", &n)])),
+            false => (Some(true), i18n::tf(Msg::RecoveryCodes, &[("n", &n)])),
+        });
+    }
+    found
+}
+
 fn fact(good: Option<bool>, words: impl Into<String>) -> gpui::Div {
     let (sign, paint) = match good {
         Some(true) => (Icon::Check, theme::GOOD),
@@ -209,6 +235,17 @@ impl ClientView {
             };
             found.push((words, "email", CenterPage::Security));
         }
+        let second_step = security.items.as_ref().map(|p| &p.two_factor);
+        if let Some(two) =
+            second_step.filter(|two| two.enabled && two.backup_remaining <= FEW_CODES)
+        {
+            let n = two.backup_remaining.to_string();
+            found.push((
+                i18n::tf(Msg::RecoveryFewCodes, &[("n", &n)]),
+                "codes",
+                CenterPage::Security,
+            ));
+        }
         if let Some(unkept) = self.unkept {
             let words = t(unkept.why.words()).into();
             found.push((words, "drafts", CenterPage::Storage));
@@ -304,7 +341,19 @@ impl ClientView {
             .children(sessions)
             .child(own_keys)
             .children(self.backup_part("center-keys", cx))
+            .child(kit::overline(t(Msg::CenterRecovery)))
+            .children(self.recovery_facts())
             .child(row().child(self.lead(Panel::Security, Msg::Security, cx)))
+    }
+
+    fn recovery_facts(&self) -> Vec<gpui::Div> {
+        let second = self.state.social.security.list.items.as_ref();
+        let second = second.map(|p| (p.two_factor.enabled, p.two_factor.backup_remaining));
+        let found = recovery(self.state.own_email(), second);
+        found
+            .into_iter()
+            .map(|(good, words)| fact(good, words))
+            .collect()
     }
 
     fn privacy_part(&self, cx: &Context<Self>) -> gpui::Div {
@@ -389,6 +438,32 @@ mod tests {
             assert!(v.press_named(key, window, cx), "{key} is not on screen");
         });
         cx.run_until_parked();
+    }
+
+    #[test]
+    fn the_ways_back_in_say_what_is_missing_and_ask_for_codes_before_the_last() {
+        // In whatever language another test left: the address and the count are in every one.
+        let found = recovery(Some(("ben@example.org", true)), Some((true, 8)));
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0].0, Some(true));
+        assert!(found[0].1.contains("ben@example.org"), "{}", found[0].1);
+        assert_eq!(found[1].0, Some(true));
+        assert!(found[1].1.contains('8'), "{}", found[1].1);
+        let found = recovery(Some(("ben@example.org", false)), Some((true, FEW_CODES)));
+        assert_eq!(found[0].0, Some(false));
+        assert!(!found[0].1.contains("ben@example.org"));
+        assert_eq!(found[1].0, Some(false));
+        assert!(
+            found[1].1.contains(&FEW_CODES.to_string()),
+            "{}",
+            found[1].1
+        );
+        // Without the second step there are no codes to speak of.
+        assert_eq!(recovery(None, Some((false, 0))).len(), 1);
+        assert_eq!(
+            recovery(None, None),
+            vec![(Some(false), recovery(None, None)[0].1.clone())]
+        );
     }
 
     #[gpui::test]
