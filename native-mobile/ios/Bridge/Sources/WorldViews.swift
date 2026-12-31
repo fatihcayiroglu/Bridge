@@ -174,10 +174,10 @@ private struct ResultsPanel: View {
                     }
                 }
             }
-            if let cups {
+            if let shown = cups {
                 Text(String(localized: "cups_title")).font(.headline).accessibilityAddTraits(.isHeader)
-                if cups.isEmpty { Text(String(localized: "cup_none")) }
-                ForEach(cups, id: \.id) { cup in
+                if shown.isEmpty { Text(String(localized: "cup_none")) }
+                ForEach(shown, id: \.id) { cup in
                     HStack {
                         Text("\(cup.name) · \(cup.game) · \(state(cup))")
                         Spacer()
