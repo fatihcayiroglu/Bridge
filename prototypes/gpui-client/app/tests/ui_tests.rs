@@ -1570,6 +1570,154 @@ mod forms {
         assert!(matches!(&h.drain()[..], [Command::SignIn { username, .. }] if username == "ben"));
     }
 
+    /// Whatever the window and the theme, nothing of the sign-in screen is drawn past the window's sides, and the
+    /// fields and the button to sign in are in it from top to bottom (D21-01-14, D22-02-01, D22-02-04, D23-01-02,
+    /// D23-03-02, D23-07-02, D29-03-02): from a small window to one of 8K, in each of the nine themes, chosen as a
+    /// person chooses them, by name, on the screen itself. The test window draws at a scale of 2, as a HiDPI screen.
+    #[gpui::test]
+    fn the_sign_in_screen_fits_every_window_in_every_theme(cx: &mut TestAppContext) {
+        use bridge_gpui_client::{
+            i18n::{self, Msg},
+            theme::Theme,
+        };
+        let mut h = signed_out(cx);
+        h.feed(NetEvent::SignInNeeded);
+        let sizes = [
+            (420., 560.),
+            (800., 600.),
+            (1280., 800.),
+            (600., 1000.),
+            (3440., 1440.),
+            (3840., 2160.),
+            (7680., 4320.),
+        ];
+        let press = |h: &mut Harness, label: &str| {
+            let tree = h.tree();
+            let found = tree.nodes.iter().find(|(_, n)| {
+                n.role() == Role::Button && n.label().is_some_and(|l| l.starts_with(label))
+            });
+            let id = found.map(|(id, _)| *id);
+            let id = id.unwrap_or_else(|| panic!("no button {label:?}"));
+            let request = ActionRequest {
+                action: Action::Click,
+                target_tree: TreeId::ROOT,
+                target_node: id,
+                data: None,
+            };
+            let view = h.view.clone();
+            h.cx.update(|window, cx| view.update(cx, |v, cx| v.handle_a11y(request, window, cx)));
+            h.cx.run_until_parked();
+        };
+        for (theme, _, name) in Theme::ALL {
+            press(&mut h, &format!("{}: ", i18n::t(Msg::Theme)));
+            press(&mut h, i18n::t(name));
+            let worn = h.view.read_with(h.cx, |v, _| v.state.looks.edited().theme);
+            assert_eq!(worn, Some(theme), "{name:?} is worn");
+            // The list of themes is closed again, as a person leaves it.
+            press(&mut h, &format!("{}: ", i18n::t(Msg::Theme)));
+            for (wide, high) in sizes {
+                h.cx.simulate_resize(gpui::size(gpui::px(wide), gpui::px(high)));
+                h.cx.run_until_parked();
+                let tree = h.tree();
+                let mut drawn = 0;
+                for (id, node) in &tree.nodes {
+                    let Some(b) = node.bounds() else { continue };
+                    drawn += 1;
+                    assert!(
+                        b.x0 >= -0.5 && b.x1 <= f64::from(wide) + 0.5,
+                        "{theme:?} at {wide}x{high}: {:?} ({id:?}) runs from {} to {}",
+                        node.label(),
+                        b.x0,
+                        b.x1
+                    );
+                }
+                assert!(drawn > 3, "{theme:?} at {wide}x{high}: the screen is drawn");
+                for id in [Field::User.id(), Field::Password.id(), Button::SignIn.id()] {
+                    let b = h.form_node(id).bounds().expect("drawn");
+                    assert!(
+                        b.y0 >= -0.5 && b.y1 <= f64::from(high) + 0.5 && b.x1 - b.x0 > 40.,
+                        "{theme:?} at {wide}x{high}: {id:?} at {b:?} is not wholly in the window"
+                    );
+                }
+            }
+        }
+    }
+
+    /// Signed in, every panel, those of the settings and of the account first, keeps within the window's sides,
+    /// from a small window, a tall one and an ultrawide one to one of 8K (D22-02-01, D22-02-04, D23-03-03, D23-03-07, D23-03-08, D24-05-03, D29-03-02).
+    #[gpui::test]
+    fn every_panel_fits_every_window(cx: &mut TestAppContext) {
+        let mut h = setup(cx);
+        let sizes = [
+            (640., 480.),
+            (900., 640.),
+            (1280., 800.),
+            (600., 1000.),
+            (3440., 1440.),
+            (3840., 2160.),
+            (7680., 4320.),
+        ];
+        let panels = [
+            Panel::Appearance,
+            Panel::Security,
+            Panel::Profile,
+            Panel::NotificationPrefs,
+            Panel::Portability,
+            Panel::Center,
+            Panel::Friends,
+            Panel::Servers,
+            Panel::Search,
+            Panel::Notifications,
+            Panel::Moderation,
+            Panel::Roles,
+            Panel::AutoMod,
+            Panel::Community,
+            Panel::Pins,
+            Panel::Saved,
+            Panel::Games,
+            Panel::Pages,
+            Panel::Polls,
+            Panel::Later,
+            Panel::Events,
+            Panel::Groups,
+            Panel::Stickers,
+            Panel::Sounds,
+            Panel::Bots,
+            Panel::Marketplace,
+            Panel::Appeals,
+            Panel::Members,
+            Panel::Sealed,
+        ];
+        for panel in panels {
+            h.view.update(h.cx, |v, cx| v.toggle_panel(panel, cx));
+            h.cx.run_until_parked();
+            assert_eq!(
+                h.view.read_with(h.cx, |v, _| v.state.active_panel),
+                Some(panel)
+            );
+            for (wide, high) in sizes {
+                h.cx.simulate_resize(gpui::size(gpui::px(wide), gpui::px(high)));
+                h.cx.run_until_parked();
+                let tree = h.tree();
+                let mut drawn = 0;
+                for (id, node) in &tree.nodes {
+                    let Some(b) = node.bounds() else { continue };
+                    drawn += 1;
+                    assert!(
+                        b.x0 >= -0.5 && b.x1 <= f64::from(wide) + 0.5,
+                        "{panel:?} at {wide}x{high}: {:?} ({id:?}) runs from {} to {}",
+                        node.label(),
+                        b.x0,
+                        b.x1
+                    );
+                }
+                assert!(drawn > 3, "{panel:?} at {wide}x{high}: drawn");
+            }
+            h.view.update(h.cx, |v, cx| v.toggle_panel(panel, cx));
+            h.cx.run_until_parked();
+        }
+    }
+
     #[gpui::test]
     fn a_password_asked_again_is_part_of_the_tree(cx: &mut TestAppContext) {
         let mut h = setup(cx);
@@ -6300,8 +6448,9 @@ mod presses {
 fn the_navigation_folds_away_and_comes_back_by_its_keys(cx: &mut TestAppContext) {
     let mut h = setup(cx);
     let folded = |h: &mut Harness| {
-        h.view
-            .read_with(h.cx, |v, _| (v.state.layout.sidebar_hidden, v.state.layout.rail_hidden))
+        h.view.read_with(h.cx, |v, _| {
+            (v.state.layout.sidebar_hidden, v.state.layout.rail_hidden)
+        })
     };
     assert_eq!(folded(&mut h), (false, false));
     h.cx.simulate_keystrokes("secondary-b");
@@ -6333,5 +6482,8 @@ fn the_number_keys_open_the_modules_from_anywhere(cx: &mut TestAppContext) {
     h.view.update(h.cx, |v, _| v.state.inbox.notice = None);
     h.cx.simulate_keystrokes("secondary-3");
     let notice = h.view.read_with(h.cx, |v, _| v.state.inbox.notice.clone());
-    assert!(notice.is_some(), "Play needs a voice room first, and says so");
+    assert!(
+        notice.is_some(),
+        "Play needs a voice room first, and says so"
+    );
 }
