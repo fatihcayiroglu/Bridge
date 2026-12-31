@@ -301,3 +301,12 @@
 "inbox_directs" = "Private Nachrichten";
 "inbox_read_all" = "Alles als gelesen markieren";
 "inbox_none" = "Nichts Neues";
+"polls" = "Umfragen";
+"polls_none" = "In diesem Kanal gibt es noch keine Umfragen.";
+"poll_votes" = "%1$@ Stimmen";
+"poll_closed" = "Abstimmung beendet";
+"poll_ends" = "Ende: %1$@";
+"poll_several" = "Mehrfachauswahl";
+"poll_fixed" = "Stimmenänderungen sind für diese Umfrage deaktiviert.";
+"poll_mine" = "deine Stimme";
+"poll_take_back" = "Meine Stimme zurücknehmen";

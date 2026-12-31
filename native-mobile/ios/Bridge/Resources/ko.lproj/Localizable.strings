@@ -301,3 +301,12 @@
 "inbox_directs" = "개인 메시지";
 "inbox_read_all" = "모두 읽음으로 표시";
 "inbox_none" = "새 알림이 없습니다";
+"polls" = "설문";
+"polls_none" = "이 채널에는 아직 설문이 없습니다.";
+"poll_votes" = "%1$@표";
+"poll_closed" = "투표 종료";
+"poll_ends" = "종료: %1$@";
+"poll_several" = "복수 선택";
+"poll_fixed" = "이 설문에서는 투표 변경이 비활성화되어 있습니다.";
+"poll_mine" = "내 투표";
+"poll_take_back" = "내 투표 취소";

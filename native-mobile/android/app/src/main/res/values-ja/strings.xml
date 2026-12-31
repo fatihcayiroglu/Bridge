@@ -303,4 +303,13 @@
     <string name="inbox_directs" formatted="false">プライベートメッセージ</string>
     <string name="inbox_read_all" formatted="false">すべて既読にする</string>
     <string name="inbox_none" formatted="false">新しい通知はありません</string>
+    <string name="polls" formatted="false">投票</string>
+    <string name="polls_none" formatted="false">このチャンネルにはまだ投票がありません。</string>
+    <string name="poll_votes">%1$s 票</string>
+    <string name="poll_closed" formatted="false">投票終了</string>
+    <string name="poll_ends">終了：%1$s</string>
+    <string name="poll_several" formatted="false">複数選択</string>
+    <string name="poll_fixed" formatted="false">この投票では投票の変更は無効です。</string>
+    <string name="poll_mine" formatted="false">あなたの投票</string>
+    <string name="poll_take_back" formatted="false">投票を取り消す</string>
 </resources>

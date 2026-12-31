@@ -303,4 +303,13 @@
     <string name="inbox_directs" formatted="false">Özel mesajlar</string>
     <string name="inbox_read_all" formatted="false">Tümünü okundu say</string>
     <string name="inbox_none" formatted="false">Yeni bildirim yok</string>
+    <string name="polls" formatted="false">Anketler</string>
+    <string name="polls_none" formatted="false">Bu kanalda henüz anket yok.</string>
+    <string name="poll_votes">%1$s oy</string>
+    <string name="poll_closed" formatted="false">Oylama bitti</string>
+    <string name="poll_ends">Bitiş: %1$s</string>
+    <string name="poll_several" formatted="false">Çoklu seçim</string>
+    <string name="poll_fixed" formatted="false">Bu ankette oy değişikliği kapalı.</string>
+    <string name="poll_mine" formatted="false">senin oyun</string>
+    <string name="poll_take_back" formatted="false">Oyumu geri al</string>
 </resources>

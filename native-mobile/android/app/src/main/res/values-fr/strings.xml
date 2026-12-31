@@ -303,4 +303,13 @@
     <string name="inbox_directs" formatted="false">Messages privés</string>
     <string name="inbox_read_all" formatted="false">Tout marquer comme lu</string>
     <string name="inbox_none" formatted="false">Rien de nouveau</string>
+    <string name="polls" formatted="false">Sondages</string>
+    <string name="polls_none" formatted="false">Il n’y a pas encore de sondage dans ce salon.</string>
+    <string name="poll_votes">%1$s votes</string>
+    <string name="poll_closed" formatted="false">Vote terminé</string>
+    <string name="poll_ends">Fin : %1$s</string>
+    <string name="poll_several" formatted="false">Choix multiple</string>
+    <string name="poll_fixed" formatted="false">La modification du vote est désactivée pour ce sondage.</string>
+    <string name="poll_mine" formatted="false">votre vote</string>
+    <string name="poll_take_back" formatted="false">Retirer mon vote</string>
 </resources>

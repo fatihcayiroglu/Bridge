@@ -301,3 +301,12 @@
 "inbox_directs" = "プライベートメッセージ";
 "inbox_read_all" = "すべて既読にする";
 "inbox_none" = "新しい通知はありません";
+"polls" = "投票";
+"polls_none" = "このチャンネルにはまだ投票がありません。";
+"poll_votes" = "%1$@ 票";
+"poll_closed" = "投票終了";
+"poll_ends" = "終了：%1$@";
+"poll_several" = "複数選択";
+"poll_fixed" = "この投票では投票の変更は無効です。";
+"poll_mine" = "あなたの投票";
+"poll_take_back" = "投票を取り消す";

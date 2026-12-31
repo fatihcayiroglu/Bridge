@@ -303,4 +303,13 @@
     <string name="inbox_directs" formatted="false">Private Nachrichten</string>
     <string name="inbox_read_all" formatted="false">Alles als gelesen markieren</string>
     <string name="inbox_none" formatted="false">Nichts Neues</string>
+    <string name="polls" formatted="false">Umfragen</string>
+    <string name="polls_none" formatted="false">In diesem Kanal gibt es noch keine Umfragen.</string>
+    <string name="poll_votes">%1$s Stimmen</string>
+    <string name="poll_closed" formatted="false">Abstimmung beendet</string>
+    <string name="poll_ends">Ende: %1$s</string>
+    <string name="poll_several" formatted="false">Mehrfachauswahl</string>
+    <string name="poll_fixed" formatted="false">Stimmenänderungen sind für diese Umfrage deaktiviert.</string>
+    <string name="poll_mine" formatted="false">deine Stimme</string>
+    <string name="poll_take_back" formatted="false">Meine Stimme zurücknehmen</string>
 </resources>

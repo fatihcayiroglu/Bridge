@@ -301,3 +301,12 @@
 "inbox_directs" = "Özel mesajlar";
 "inbox_read_all" = "Tümünü okundu say";
 "inbox_none" = "Yeni bildirim yok";
+"polls" = "Anketler";
+"polls_none" = "Bu kanalda henüz anket yok.";
+"poll_votes" = "%1$@ oy";
+"poll_closed" = "Oylama bitti";
+"poll_ends" = "Bitiş: %1$@";
+"poll_several" = "Çoklu seçim";
+"poll_fixed" = "Bu ankette oy değişikliği kapalı.";
+"poll_mine" = "senin oyun";
+"poll_take_back" = "Oyumu geri al";

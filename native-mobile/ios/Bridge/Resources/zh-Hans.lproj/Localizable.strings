@@ -301,3 +301,12 @@
 "inbox_directs" = "私信";
 "inbox_read_all" = "全部标为已读";
 "inbox_none" = "没有新通知";
+"polls" = "投票";
+"polls_none" = "此频道暂无投票。";
+"poll_votes" = "%1$@ 票";
+"poll_closed" = "投票已结束";
+"poll_ends" = "结束时间：%1$@";
+"poll_several" = "多选";
+"poll_fixed" = "此投票不允许更改投票。";
+"poll_mine" = "你的投票";
+"poll_take_back" = "撤回我的投票";

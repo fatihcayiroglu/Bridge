@@ -304,3 +304,12 @@ inbox_replies NoticesReplies
 inbox_directs NoticesPrivate
 inbox_read_all NoticesReadAll
 inbox_none NoticesNone
+polls Polls
+polls_none PollsEmpty
+poll_votes PollVotes
+poll_closed PollClosed
+poll_ends PollEnds
+poll_several PollMultiple
+poll_fixed PollVoteFixed
+poll_mine PollOwnVote
+poll_take_back PhonePollTakeBack

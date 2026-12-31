@@ -20,6 +20,7 @@ mod pairing;
 mod people;
 mod pictures;
 mod play;
+mod polls;
 mod profile;
 mod sealed;
 mod sealed_phone;
@@ -47,6 +48,7 @@ pub use play::{
     Frame, GameControl, GameInfo, GamePress, Gesture, LookChoice, LookPart, MatchView, NameTag,
     PlayNotice, PlayView, PlayerRow, ReportWhy, RoundPhase, Stage, WorldPerson,
 };
+pub use polls::{PollChoice, PollRow};
 pub use profile::{DmFrom, Profile};
 pub use sealed::{SealedStanding, SealedTrouble};
 pub use sealed_phone::SealedTrust;

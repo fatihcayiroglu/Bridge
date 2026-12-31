@@ -303,4 +303,13 @@
     <string name="inbox_directs" formatted="false">Private messages</string>
     <string name="inbox_read_all" formatted="false">Mark all as read</string>
     <string name="inbox_none" formatted="false">Nothing new</string>
+    <string name="polls" formatted="false">Polls</string>
+    <string name="polls_none" formatted="false">There are no polls in this channel yet.</string>
+    <string name="poll_votes">%1$s votes</string>
+    <string name="poll_closed" formatted="false">Voting has ended</string>
+    <string name="poll_ends">Ends: %1$s</string>
+    <string name="poll_several" formatted="false">Multiple choice</string>
+    <string name="poll_fixed" formatted="false">Vote changes are disabled for this poll.</string>
+    <string name="poll_mine" formatted="false">your vote</string>
+    <string name="poll_take_back" formatted="false">Take my vote back</string>
 </resources>

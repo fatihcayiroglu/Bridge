@@ -35,6 +35,7 @@ import com.bridge.core.PeopleView
 import com.bridge.core.Person
 import com.bridge.core.Picture
 import com.bridge.core.Place
+import com.bridge.core.PollRow
 import com.bridge.core.PlayView
 import com.bridge.core.SavedRow
 import com.bridge.core.SealedTrouble
@@ -515,6 +516,22 @@ class Session(
     }
 
     /** A link that lets someone into the server; null where the server did not make one, and says why. */
+    /** The polls of a channel; null where they could not be read (the problem says why). */
+    suspend fun polls(channelId: String): List<PollRow>? = pollStep { it.polls(channelId) }
+
+    /** Chooses an answer, or turns it over where several may be chosen; the polls as they are then. */
+    suspend fun vote(channelId: String, pollId: String, choiceId: String): List<PollRow>? =
+        pollStep { it.vote(channelId, pollId, choiceId) }
+
+    /** Takes this account's vote back, where the poll allows it. */
+    suspend fun unvote(channelId: String, pollId: String): List<PollRow>? = pollStep { it.unvote(channelId, pollId) }
+
+    private suspend fun pollStep(step: suspend (Bridge) -> List<PollRow>): List<PollRow>? {
+        val bridge = bridge ?: return null
+        var rows: List<PollRow>? = null
+        return if (attempt { rows = step(bridge) }) rows else null
+    }
+
     /** Mentions, replies and direct messages that wait for this account; null where it could not be read. */
     suspend fun inbox(filter: InboxFilter): InboxView? {
         val bridge = bridge ?: return null

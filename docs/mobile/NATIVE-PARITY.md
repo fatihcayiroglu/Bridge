@@ -119,8 +119,10 @@ found, unpinned and saved a message against a real server in `live_server.rs`). 
 where, how many come, and one's own answer given, changed or taken back (2026-12-31, `bridge-mobile/src/events.rs`, answered
 against a real server); making events stays on the web and the desktop. The inbox: mentions, replies and direct messages
 that wait, with their counts, each read when it is opened and leading to where it was said, or all read at once
-(2026-12-31, `bridge-mobile/src/inbox.rs`, read against a real server). Not there: threads, forum, reminders on saved
-messages, polls, pages and tasks.
+(2026-12-31, `bridge-mobile/src/inbox.rs`, read against a real server). The polls of a channel: each answer with its
+count and one's own choice, a vote given, changed or taken back where the poll allows it (2026-12-31, `polls.rs`, voted
+against a real server); making a poll stays on the web and the desktop. Not there: threads, forum, reminders on saved
+messages, pages and tasks.
 ¹³ Sharing a message's words on to another app through the system's own list, and a touch of the phone when a message is
 held for its menu (2026-12-31). Not there: opening links of a message in the browser, the number on the icon.
 ¹⁴ The lock of the app (2026-12-31): off unless the person turns it on in the settings, and turned on only once the system

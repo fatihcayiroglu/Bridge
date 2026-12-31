@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -99,6 +100,7 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
     var chosen by remember(place.key) { mutableStateOf<MessageRow?>(null) }
     var sealedStep by remember(place.key) { mutableStateOf<String?>(null) }
     var showPinned by remember(place.key) { mutableStateOf(false) }
+    var showPolls by remember(place.key) { mutableStateOf(false) }
     var notice by remember(place.key) { mutableStateOf<Int?>(null) }
     val sealedHere = talk.sealed && talk.standing == SealedStanding.ACTIVE
     val list = rememberLazyListState()
@@ -137,6 +139,9 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
                     if (place is Place.Channel) {
                         IconButton(onClick = { showPinned = true }) {
                             Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.pinned_messages))
+                        }
+                        IconButton(onClick = { showPolls = true }) {
+                            Icon(Icons.Filled.CheckCircle, contentDescription = stringResource(R.string.polls))
                         }
                     }
                     if (step != null) {
@@ -219,6 +224,7 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
     }
 
     if (showPinned && place is Place.Channel) PinnedDialog(scope, session, place) { showPinned = false }
+    if (showPolls && place is Place.Channel) PollsDialog(scope, session, place.channelId) { showPolls = false }
 
     when (sealedStep) {
         "begin" -> BeginSealedDialog(scope, session, place) { sealedStep = null }

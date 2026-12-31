@@ -1720,6 +1720,7 @@ pub enum Msg {
     PhoneNoAppForFile,
     PhoneFileUnavailable,
     PhoneChannelUnread,
+    PhonePollTakeBack,
     ShareAsk,
     ShareNow,
     ShareInstead,
@@ -2109,7 +2110,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2072] = [
+pub static CATALOG: [Entry; 2073] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -29194,6 +29195,22 @@ pub static CATALOG: [Entry; 2072] = [
             "Há mensagens novas",
             "Neue Nachrichten",
             "Nouveaux messages",
+        ],
+    ),
+    e(
+        Msg::PhonePollTakeBack,
+        None,
+        [
+            "Oyumu geri al",
+            "Take my vote back",
+            "Retirar mi voto",
+            "Отозвать мой голос",
+            "投票を取り消す",
+            "내 투표 취소",
+            "撤回我的投票",
+            "Retirar meu voto",
+            "Meine Stimme zurücknehmen",
+            "Retirer mon vote",
         ],
     ),
     e(

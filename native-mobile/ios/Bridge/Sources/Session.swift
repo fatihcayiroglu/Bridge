@@ -545,6 +545,28 @@ final class Session: ObservableObject {
     }
 
     /// A link that lets someone into the server; nil where the server did not make one, and says why.
+    /// The polls of a channel; nil where they could not be read (the problem says why).
+    func polls(_ channelId: String) async -> [PollRow]? {
+        await pollStep { try await $0.polls(channelId: channelId) }
+    }
+
+    /// Chooses an answer, or turns it over where several may be chosen; the polls as they are then.
+    func vote(_ channelId: String, _ pollId: String, _ choiceId: String) async -> [PollRow]? {
+        await pollStep { try await $0.vote(channelId: channelId, pollId: pollId, choiceId: choiceId) }
+    }
+
+    /// Takes this account's vote back, where the poll allows it.
+    func unvote(_ channelId: String, _ pollId: String) async -> [PollRow]? {
+        await pollStep { try await $0.unvote(channelId: channelId, pollId: pollId) }
+    }
+
+    private func pollStep(_ step: (Bridge) async throws -> [PollRow]) async -> [PollRow]? {
+        guard let bridge else { return nil }
+        var rows: [PollRow]?
+        let ok = await attempt { rows = try await step(bridge) }
+        return ok ? rows : nil
+    }
+
     /// Mentions, replies and direct messages that wait for this account; nil where it could not be read.
     func inbox(_ filter: InboxFilter) async -> InboxView? {
         guard let bridge else { return nil }

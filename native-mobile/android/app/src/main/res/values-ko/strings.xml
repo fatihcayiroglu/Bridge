@@ -303,4 +303,13 @@
     <string name="inbox_directs" formatted="false">개인 메시지</string>
     <string name="inbox_read_all" formatted="false">모두 읽음으로 표시</string>
     <string name="inbox_none" formatted="false">새 알림이 없습니다</string>
+    <string name="polls" formatted="false">설문</string>
+    <string name="polls_none" formatted="false">이 채널에는 아직 설문이 없습니다.</string>
+    <string name="poll_votes">%1$s표</string>
+    <string name="poll_closed" formatted="false">투표 종료</string>
+    <string name="poll_ends">종료: %1$s</string>
+    <string name="poll_several" formatted="false">복수 선택</string>
+    <string name="poll_fixed" formatted="false">이 설문에서는 투표 변경이 비활성화되어 있습니다.</string>
+    <string name="poll_mine" formatted="false">내 투표</string>
+    <string name="poll_take_back" formatted="false">내 투표 취소</string>
 </resources>

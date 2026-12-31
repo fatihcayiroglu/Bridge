@@ -905,6 +905,73 @@ async fn a_phone_sends_pictures_to_a_channel() {
     );
 }
 
+/// A phone votes in a channel's poll, sees the count, and takes the vote back where the poll allows it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phone_votes_in_a_poll() {
+    let base = base();
+    let owner = person(&base, "polls").await;
+    let server = owner
+        .api
+        .create_server(&owner.token, "Anket")
+        .await
+        .unwrap();
+    let channel = owner
+        .api
+        .create_channel(&owner.token, &server.id, "oylama")
+        .await
+        .unwrap();
+    let made = owner
+        .api
+        .poll_create(
+            &owner.token,
+            &channel.id,
+            &bridge_net::NewPoll {
+                question: "Ne zaman buluşalım?".into(),
+                options: vec!["Cuma".into(), "Cumartesi".into()],
+                multi_select: false,
+                allow_vote_change: true,
+                minutes: 0,
+            },
+        )
+        .await
+        .unwrap();
+
+    let keys = Arc::new(Keys::default());
+    let (bridge, mut told) = phone(&base, &keys);
+    let Entered::In { .. } = bridge
+        .sign_in(owner.name.clone(), owner.password.clone())
+        .await
+        .unwrap()
+    else {
+        panic!("no second step on this account")
+    };
+    until(&mut told, |c| *c == Changed::Link { link: Link::Online }).await;
+    let polls = bridge.polls(channel.id.clone()).await.unwrap();
+    let poll = polls
+        .iter()
+        .find(|p| p.id == made.id)
+        .expect("the poll is listed");
+    assert!(poll.may_vote && !poll.closed && poll.votes == 0);
+    let saturday = poll.choices[1].id.clone();
+
+    let polls = bridge
+        .vote(channel.id.clone(), made.id.clone(), saturday.clone())
+        .await
+        .unwrap();
+    let poll = polls.iter().find(|p| p.id == made.id).unwrap();
+    let chosen = poll.choices.iter().find(|c| c.id == saturday).unwrap();
+    assert!(chosen.mine && chosen.votes == 1, "{poll:?}");
+    assert!(poll.may_vote, "the vote can still change");
+
+    let polls = bridge
+        .unvote(channel.id.clone(), made.id.clone())
+        .await
+        .unwrap();
+    let poll = polls.iter().find(|p| p.id == made.id).unwrap();
+    assert_eq!(poll.votes, 0, "taken back");
+    assert!(poll.choices.iter().all(|c| !c.mine));
+}
+
 /// A phone reads the inbox: a mention leads to its channel and leaves the inbox once it is read.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_phone_reads_its_inbox() {

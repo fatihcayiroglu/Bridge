@@ -303,4 +303,13 @@
     <string name="inbox_directs" formatted="false">Личные сообщения</string>
     <string name="inbox_read_all" formatted="false">Отметить всё прочитанным</string>
     <string name="inbox_none" formatted="false">Ничего нового</string>
+    <string name="polls" formatted="false">Опросы</string>
+    <string name="polls_none" formatted="false">В этом канале пока нет опросов.</string>
+    <string name="poll_votes">Голосов: %1$s</string>
+    <string name="poll_closed" formatted="false">Голосование завершено</string>
+    <string name="poll_ends">Окончание: %1$s</string>
+    <string name="poll_several" formatted="false">Множественный выбор</string>
+    <string name="poll_fixed" formatted="false">Изменение голоса в этом опросе отключено.</string>
+    <string name="poll_mine" formatted="false">ваш голос</string>
+    <string name="poll_take_back" formatted="false">Отозвать мой голос</string>
 </resources>

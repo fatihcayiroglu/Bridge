@@ -303,4 +303,13 @@
     <string name="inbox_directs" formatted="false">Mensagens privadas</string>
     <string name="inbox_read_all" formatted="false">Marcar tudo como lido</string>
     <string name="inbox_none" formatted="false">Nada de novo</string>
+    <string name="polls" formatted="false">Enquetes</string>
+    <string name="polls_none" formatted="false">Ainda não há enquetes neste canal.</string>
+    <string name="poll_votes">%1$s votos</string>
+    <string name="poll_closed" formatted="false">Votação encerrada</string>
+    <string name="poll_ends">Termina: %1$s</string>
+    <string name="poll_several" formatted="false">Escolha múltipla</string>
+    <string name="poll_fixed" formatted="false">A alteração de voto está desativada nesta enquete.</string>
+    <string name="poll_mine" formatted="false">o seu voto</string>
+    <string name="poll_take_back" formatted="false">Retirar meu voto</string>
 </resources>

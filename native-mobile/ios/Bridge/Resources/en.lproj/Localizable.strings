@@ -301,3 +301,12 @@
 "inbox_directs" = "Private messages";
 "inbox_read_all" = "Mark all as read";
 "inbox_none" = "Nothing new";
+"polls" = "Polls";
+"polls_none" = "There are no polls in this channel yet.";
+"poll_votes" = "%1$@ votes";
+"poll_closed" = "Voting has ended";
+"poll_ends" = "Ends: %1$@";
+"poll_several" = "Multiple choice";
+"poll_fixed" = "Vote changes are disabled for this poll.";
+"poll_mine" = "your vote";
+"poll_take_back" = "Take my vote back";

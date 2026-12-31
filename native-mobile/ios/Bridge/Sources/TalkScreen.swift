@@ -16,6 +16,7 @@ struct TalkScreen: View {
     @State private var beginning = false
     @State private var comparing = false
     @State private var showingPinned = false
+    @State private var showingPolls = false
     @State private var notice: String?
 
     private var talk: TalkView? { session.talks[place.key] }
@@ -110,6 +111,14 @@ struct TalkScreen: View {
                 Button { showingPinned = true } label: {
                     Image(systemName: "pin").accessibilityLabel(String(localized: "pinned_messages"))
                 }
+            }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            if case .channel(_, let channelId) = place {
+                Button { showingPolls = true } label: {
+                    Image(systemName: "chart.bar").accessibilityLabel(String(localized: "polls"))
+                }
+                .sheet(isPresented: $showingPolls) { PollsSheet(channelId: channelId) }
             }
         }
     }

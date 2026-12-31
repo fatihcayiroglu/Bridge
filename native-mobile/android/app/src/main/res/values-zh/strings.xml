@@ -303,4 +303,13 @@
     <string name="inbox_directs" formatted="false">私信</string>
     <string name="inbox_read_all" formatted="false">全部标为已读</string>
     <string name="inbox_none" formatted="false">没有新通知</string>
+    <string name="polls" formatted="false">投票</string>
+    <string name="polls_none" formatted="false">此频道暂无投票。</string>
+    <string name="poll_votes">%1$s 票</string>
+    <string name="poll_closed" formatted="false">投票已结束</string>
+    <string name="poll_ends">结束时间：%1$s</string>
+    <string name="poll_several" formatted="false">多选</string>
+    <string name="poll_fixed" formatted="false">此投票不允许更改投票。</string>
+    <string name="poll_mine" formatted="false">你的投票</string>
+    <string name="poll_take_back" formatted="false">撤回我的投票</string>
 </resources>
