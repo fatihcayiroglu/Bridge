@@ -1374,9 +1374,11 @@
     "note": "Needs the real device."
    },
    "chromium": {
-    "state": "gap",
-    "evidence": [],
-    "note": "No screen sharing test."
+    "state": "automated",
+    "evidence": [
+     "web_media"
+    ],
+    "note": "An entire screen of Chromium's fake capture source is shared in a voice channel, its video bytes reach the other side, and stopping clears the remote view (voice-media.spec.ts)."
    },
    "firefox": {
     "state": "gap",
@@ -1394,9 +1396,11 @@
     "note": "Needs the real device."
    },
    "x86-64": {
-    "state": "gap",
-    "evidence": [],
-    "note": "No screen sharing test."
+    "state": "automated",
+    "evidence": [
+     "web_media"
+    ],
+    "note": "The web's share in Chromium on x86-64; the native captures need real displays."
    }
   },
   "games": {

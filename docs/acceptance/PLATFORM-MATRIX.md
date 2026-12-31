@@ -20,7 +20,7 @@ Generated from `docs/acceptance/platform-matrix.json` by `scripts/acceptance/pla
 | e2ee | ⬜ | ✅ | ✅ | ⬜ | ✅ | ◐ | ⬜ | ⬜ | ⬜ | ⬜ | ✅ |
 | voice | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
 | video | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
-| screen sharing | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ⬜ | ⬜ | ⬜ | 📱 | ⬜ |
+| screen sharing | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
 | games | ✅ | ⬜ | ✅ | ✅ | ◐ | ⬜ | ◐ | ◐ | ◐ | ✅ | ✅ |
 | file transfers | ⬜ | ⬜ | ⬜ | ⬜ | ◐ | ⬜ | ✅ | ⬜ | ⬜ | ⬜ | ✅ |
 | recovery | ⬜ | ⬜ | ⬜ | ⬜ | ✅ | ◐ | ✅ | ✅ | ✅ | ◐ | ✅ |
@@ -29,7 +29,7 @@ Generated from `docs/acceptance/platform-matrix.json` by `scripts/acceptance/pla
 | battery | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | — | — | — | 📱 | 📱 |
 | thermal | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | — | — | — | 📱 | 📱 |
 
-Cells: automated 74, partial 15, builds 3, physical 84, gap 42, n/a 24.
+Cells: automated 76, partial 15, builds 3, physical 84, gap 40, n/a 24.
 
 ## Hardware-dependent gaps
 
@@ -73,10 +73,8 @@ Cells: automated 74, partial 15, builds 3, physical 84, gap 42, n/a 24.
 - voice / webkit: Media tested in Chromium only.
 - video / firefox: Media tested in Chromium only.
 - video / webkit: Media tested in Chromium only.
-- screen sharing / chromium: No screen sharing test.
 - screen sharing / firefox: No screen sharing test.
 - screen sharing / webkit: No screen sharing test.
-- screen sharing / x86-64: No screen sharing test.
 - games / linux-x11: Games are not driven under X11.
 - games / ios: No game test on iOS.
 - file transfers / windows: Not driven inside the desktop shell.
