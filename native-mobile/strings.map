@@ -452,6 +452,10 @@ call_camera_off CameraStop
 call_no_camera NoCamera
 call_camera_not_allowed PhoneCameraNotAllowed
 call_camera_failed PhoneCameraFailed
+call_screen_on PhoneScreenOn
+call_screen_off ShareStop
+call_screen_sharing PhoneScreenSharing
+call_screen_failed PhoneScreenFailed
 call_video_unreadable PhoneVideoUnreadable
 call_kind_camera KindCamera
 call_kind_screen KindScreen

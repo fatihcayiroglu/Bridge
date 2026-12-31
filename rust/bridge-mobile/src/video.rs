@@ -118,6 +118,7 @@ impl Camera {
 
     fn ask(&self) -> Option<CameraAsk> {
         let state = self.state();
+        if state.ended { return None; }
         Some(CameraAsk {
             codec: state.codec?.into(),
             whole: state
@@ -130,8 +131,13 @@ impl Camera {
 
     /// A picture the app wrote. `false`: not in the codec asked for, or the camera ended; it goes.
     fn written(&self, codec: Codec, data: Vec<u8>, whole: bool, lasts: Duration) -> bool {
+        self.written_at(None, codec, data, whole, lasts)
+    }
+
+    fn written_at(&self, turn: Option<u32>, codec: Codec, data: Vec<u8>, whole: bool, lasts: Duration) -> bool {
         let mut state = self.state();
         if state.ended
+            || turn.is_some_and(|turn| turn != state.turn)
             || state.codec != Some(codec)
             || data.is_empty()
             || data.len() > PICTURE_AT_MOST
@@ -159,7 +165,10 @@ impl Camera {
     }
 
     pub(crate) fn end(&self) {
-        self.state().ended = true;
+        let mut state = self.state();
+        state.ended = true;
+        state.kept.clear();
+        drop(state);
         self.came.notify_all();
     }
 }
@@ -363,8 +372,141 @@ impl Inner {
     }
 }
 
+/// A single-use screen sharing capability, bound to the exact voice session in which the person
+/// requested the system's capture permission. The platform must ask for permission before starting it.
+#[derive(uniffi::Object)]
+pub struct ScreenShare {
+    inner: std::sync::Weak<Inner>,
+    session: Arc<bridge_voice::VoiceSession>,
+    feed: Arc<Camera>,
+    lifecycle: tokio::sync::Mutex<()>,
+    used: AtomicBool,
+}
+
+impl ScreenShare {
+    fn current(&self, inner: &Inner) -> bool {
+        inner.calls().now.as_ref().is_some_and(|call| {
+            !call.listening && call.session.as_ref().is_some_and(|s| Arc::ptr_eq(s, &self.session))
+                && call.screen.as_ref().is_some_and(|s| Arc::ptr_eq(s, &self.feed))
+        })
+    }
+
+    // The slot stays occupied until the transport has stopped, so late cleanup cannot stop a newer share.
+    async fn clear(inner: Arc<Inner>, session: Arc<bridge_voice::VoiceSession>, feed: Arc<Camera>) {
+        let owns = |call: &crate::call::Call| {
+            call.session.as_ref().is_some_and(|s| Arc::ptr_eq(s, &session))
+                && call.screen.as_ref().is_some_and(|s| Arc::ptr_eq(s, &feed))
+        };
+        if !inner.calls().now.as_ref().is_some_and(|call| owns(call)) { return; }
+        let _ = session.stop_video(VideoKind::Screen).await;
+        {
+            let mut calls = inner.calls();
+            if let Some(call) = calls.now.as_mut().filter(|c| owns(c)) {
+                call.screen = None;
+            }
+        }
+        inner.tell(Changed::Call);
+    }
+}
+
+#[uniffi::export(async_runtime = "tokio")]
+impl ScreenShare {
+    /// Start only after the system returned capture consent. No source can be moved to a different call.
+    pub async fn start(&self, width: u32, height: u32) -> Result<bool, Trouble> {
+        let _serial = self.lifecycle.lock().await;
+        if self.used.swap(true, Ordering::AcqRel) || self.feed.state().ended
+            || !(16..=1920).contains(&width) || !(16..=1920).contains(&height) {
+            return Ok(false);
+        }
+        let Some(inner) = self.inner.upgrade() else { return Ok(false); };
+        self.feed.state().size = (width, height);
+        {
+            let mut calls = inner.calls();
+            let Some(call) = calls.now.as_mut() else { return Ok(false); };
+            if call.listening || call.screen.is_some()
+                || !call.session.as_ref().is_some_and(|s| Arc::ptr_eq(s, &self.session)) {
+                return Ok(false);
+            }
+            call.screen = Some(self.feed.clone());
+        }
+        let started = self.session.start_written_video_until(
+            VideoKind::Screen,
+            Box::new(CameraFeed(self.feed.clone())),
+            || self.feed.state().ended || !self.current(&inner),
+        ).await;
+        if matches!(&started, Ok(Some(_))) {
+            let until = std::time::Instant::now() + Duration::from_secs(2);
+            while std::time::Instant::now() < until && self.current(&inner) && !self.feed.state().ended {
+                if self.feed.ask().is_some() {
+                    inner.tell(Changed::Call);
+                    return Ok(true);
+                }
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        }
+        self.feed.end();
+        Self::clear(inner, self.session.clone(), self.feed.clone()).await;
+        if started.is_err() { Err(Trouble::Unexpected) } else { Ok(false) }
+    }
+
+    /// The codec and keyframe requested, or None once this share has ended.
+    pub fn ask(&self) -> Option<CameraAsk> {
+        let inner = self.inner.upgrade()?;
+        if !self.current(&inner) || self.session.stats().video_sources_ended.iter().any(|key| key == "screen") {
+            return None;
+        }
+        self.feed.ask()
+    }
+
+    /// Reject pictures from a stopped share, a previous codec, or a different call.
+    pub fn written(&self, codec: VideoCodec, turn: u32, data: Vec<u8>, whole: bool, lasts_ms: u32) -> bool {
+        let Some(inner) = self.inner.upgrade() else { return false; };
+        if !self.current(&inner) { return false; }
+        self.feed.written_at(Some(turn), codec.into(), data, whole, Duration::from_millis(u64::from(lasts_ms)))
+    }
+
+    /// Revoking capture immediately rejects any later frames, even if transport cleanup takes longer.
+    pub fn revoke(&self) { self.feed.end(); }
+
+    /// Release the transport after revocation.
+    pub async fn stop(&self) {
+        self.revoke();
+        let _serial = self.lifecycle.lock().await;
+        if let Some(inner) = self.inner.upgrade() {
+            Self::clear(inner, self.session.clone(), self.feed.clone()).await;
+        }
+    }
+}
+
+impl Drop for ScreenShare {
+    fn drop(&mut self) {
+        self.feed.end();
+        if let Some(inner) = self.inner.upgrade() {
+            let session = self.session.clone();
+            let feed = self.feed.clone();
+            crate::spawn(Self::clear(inner, session, feed));
+        }
+    }
+}
+
 #[uniffi::export(async_runtime = "tokio")]
 impl Bridge {
+    /// Prepare for the system's capture dialog, without publishing anything. A later consent result
+    /// is useless if the call changed while the dialog was open.
+    pub fn prepare_screen(&self) -> Option<Arc<ScreenShare>> {
+        let inner = self.inner_arc();
+        let calls = inner.calls();
+        let call = calls.now.as_ref()?;
+        if call.listening || call.screen.is_some() { return None; }
+        Some(Arc::new(ScreenShare {
+            inner: Arc::downgrade(inner),
+            session: call.session.clone()?,
+            feed: Arc::new(Camera::default()),
+            lifecycle: tokio::sync::Mutex::new(()),
+            used: AtomicBool::new(false),
+        }))
+    }
+
     /// Which codecs this phone's system reads and writes; `write` in the order it would rather write them, a chip's
     /// H.264 first where it has one. Told once, before a call; until it is, the phone neither shows nor sends
     /// pictures.
@@ -557,7 +699,10 @@ mod tests {
         );
         assert!(feed.begin(Codec::Vp8, whole));
         assert_eq!(camera.ask().unwrap().turn, 2);
+        assert!(!camera.written_at(Some(1), Codec::Vp8, vec![2], true, Duration::ZERO));
+        assert!(camera.written_at(Some(2), Codec::Vp8, vec![3], true, Duration::ZERO));
         camera.end();
+        assert!(camera.ask().is_none());
         assert!(
             feed.next_written().is_none(),
             "what was kept in H.264 is of no use, and it ended"

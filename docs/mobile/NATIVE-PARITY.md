@@ -37,7 +37,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | A5 | Messages: read, older ones, write, edit, delete, reply, react, attachments, voice messages, stickers | built⁵ | built⁵ |
 | A6 | Direct messages with end-to-end encryption, group messages, requests, blocked people | built⁹ | built⁹ |
 | A7 | Threads, forum, pinned, saved, polls, events, pages and tasks, inbox, search | built¹² | built¹² |
-| A8 | Voice, video, stage, looking at a shared screen, sharing one's own, soundboard, spatial voice, captions | built²¹ (voice, stage, soundboard, camera, others' cameras and screens, spatial voice in the world) | built²¹ (voice, stage, soundboard, camera, others' cameras and screens in H.264, spatial voice in the world) |
+| A8 | Voice, video, stage, looking at a shared screen, sharing one's own, soundboard, spatial voice, captions | built²¹ (voice, stage, soundboard, camera, others' cameras and screens, spatial voice in the world; screen sender added, build pending) | built²¹ (voice, stage, soundboard, camera, others' cameras and screens in H.264, spatial voice in the world) |
 | A9 | One-to-one calls | built²² (sound only) | built²² (sound only) |
 | A10 | Friends, profile, presence, privacy, notification rules, quiet hours | built⁹ | built⁹ |
 | A10b | Sounds of messages, mentions, calls and the connection, with the line said to the screen reader (web `core/cues`, desktop `cues.rs`; the notes are in `cue-tones.ts`) | built⁸ | built⁸ |
@@ -228,8 +228,13 @@ stereo AudioTrack, iOS's two-channel source node), and the world's list of peopl
 phones' cores, live against a real server (`in_the_world_a_voice_is_heard_as_near_as_its_speaker_stands`): a 440 Hz
 voice heard from the side the view gives, then, once its speaker walked to a portal, quieter by as much as the view says
 (within 35 percent). Places are worked out while the world is drawn; with only the call's screen open they stay where
-they were last drawn. No phone with headphones was tried. Sharing the phone's own screen and captions are not there,
-nor a bar of the system's own for the call (Android's call style, iOS's CallKit).
+they were last drawn. No phone with headphones was tried. Android screen sharing (2027-01-01): a call-bound, single-use sender in `bridge-mobile/src/video.rs`, with MediaProjection
+consent and a separate foreground service (`ScreenShareService.kt`). Revocation clears queued pictures and stops the
+producer; the camera can remain on. The service exposes a stop action and releases the virtual display and encoder.
+The sender uses the negotiated system codec with a bounded capture size. A live two-core test for separate screen and
+camera producers and stale consent has been added, but it and the Android assembly/lint and actual device capture
+have not yet run. iOS still needs ReplayKit capture and delivery from its broadcast extension; captions and a system
+call bar (Android's call style, iOS's CallKit) remain open.
 
 ²² Calls between two people (2026-12-31, `bridge-mobile/src/ring.rs`): the server's `dm:call` protocol as the web and the
 desktop speak it, with sound only: call from a direct conversation, be rung above whatever screen is open, answer,

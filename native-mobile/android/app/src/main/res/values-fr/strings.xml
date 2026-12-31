@@ -450,6 +450,10 @@
     <string name="call_no_camera" formatted="false">Aucune caméra trouvée</string>
     <string name="call_camera_not_allowed" formatted="false">Bridge n’est pas autorisé à utiliser la caméra</string>
     <string name="call_camera_failed" formatted="false">La caméra n’a pas pu être activée</string>
+    <string name="call_screen_on" formatted="false">Partager l’écran</string>
+    <string name="call_screen_off" formatted="false">Arrêter le partage</string>
+    <string name="call_screen_sharing" formatted="false">Partage de l’écran</string>
+    <string name="call_screen_failed" formatted="false">Le partage d’écran a échoué ou a été interrompu</string>
     <string name="call_video_unreadable" formatted="false">Ce téléphone ne peut pas afficher cette image</string>
     <string name="call_kind_camera" formatted="false">Caméra</string>
     <string name="call_kind_screen" formatted="false">Écran</string>

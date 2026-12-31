@@ -448,6 +448,10 @@
 "call_no_camera" = "カメラが見つかりません";
 "call_camera_not_allowed" = "Bridge にカメラの使用が許可されていません";
 "call_camera_failed" = "カメラをオンにできませんでした";
+"call_screen_on" = "画面を共有";
+"call_screen_off" = "共有を停止";
+"call_screen_sharing" = "画面を共有中";
+"call_screen_failed" = "画面共有に失敗したか中断されました";
 "call_video_unreadable" = "この端末ではこの映像を表示できません";
 "call_kind_camera" = "カメラ";
 "call_kind_screen" = "画面";

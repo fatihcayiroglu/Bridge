@@ -448,6 +448,10 @@
 "call_no_camera" = "未找到摄像头";
 "call_camera_not_allowed" = "Bridge 未获准使用摄像头";
 "call_camera_failed" = "无法打开摄像头";
+"call_screen_on" = "共享屏幕";
+"call_screen_off" = "停止共享";
+"call_screen_sharing" = "正在共享屏幕";
+"call_screen_failed" = "屏幕共享失败或中断";
 "call_video_unreadable" = "此手机无法显示该画面";
 "call_kind_camera" = "摄像头";
 "call_kind_screen" = "屏幕";

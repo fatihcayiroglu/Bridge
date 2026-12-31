@@ -450,6 +450,10 @@
     <string name="call_no_camera" formatted="false">Kamera bulunamadı</string>
     <string name="call_camera_not_allowed" formatted="false">Bridge\'in kamerayı kullanmasına izin verilmedi</string>
     <string name="call_camera_failed" formatted="false">Kamera açılamadı</string>
+    <string name="call_screen_on" formatted="false">Ekranı paylaş</string>
+    <string name="call_screen_off" formatted="false">Paylaşmayı durdur</string>
+    <string name="call_screen_sharing" formatted="false">Ekran paylaşılıyor</string>
+    <string name="call_screen_failed" formatted="false">Ekran paylaşımı başlatılamadı veya kesildi</string>
     <string name="call_video_unreadable" formatted="false">Bu telefon bu görüntüyü gösteremiyor</string>
     <string name="call_kind_camera" formatted="false">Kamera</string>
     <string name="call_kind_screen" formatted="false">Ekran</string>

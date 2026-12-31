@@ -450,6 +450,10 @@
     <string name="call_no_camera" formatted="false">未找到摄像头</string>
     <string name="call_camera_not_allowed" formatted="false">Bridge 未获准使用摄像头</string>
     <string name="call_camera_failed" formatted="false">无法打开摄像头</string>
+    <string name="call_screen_on" formatted="false">共享屏幕</string>
+    <string name="call_screen_off" formatted="false">停止共享</string>
+    <string name="call_screen_sharing" formatted="false">正在共享屏幕</string>
+    <string name="call_screen_failed" formatted="false">屏幕共享失败或中断</string>
     <string name="call_video_unreadable" formatted="false">此手机无法显示该画面</string>
     <string name="call_kind_camera" formatted="false">摄像头</string>
     <string name="call_kind_screen" formatted="false">屏幕</string>

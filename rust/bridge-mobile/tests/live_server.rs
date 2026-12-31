@@ -3905,6 +3905,7 @@ async fn the_camera_of_one_phone_is_seen_on_another_as_its_system_wrote_it() {
         "no camera out of a call"
     );
     assert!(phone_a.camera_ask().is_none());
+    assert!(phone_a.prepare_screen().is_none());
     assert!(!phone_a.camera_written(VideoCodec::Vp8, vec![1], true, 33));
 
     phone_a
@@ -4045,6 +4046,50 @@ async fn the_camera_of_one_phone_is_seen_on_another_as_its_system_wrote_it() {
         eventually(&mut told_b, || seen(&phone_b).is_none()).await;
     }
 
+    // The screen is a distinct producer and the consent handle is bound to this exact call.
+    let share = phone_a.prepare_screen().expect("joined call");
+    assert!(share.ask().is_none(), "preparing must not publish");
+    let unused = phone_a.prepare_screen().expect("unused consent");
+    assert!(phone_a.start_camera(320, 240).await.unwrap().is_some());
+    assert!(share.start(320, 240).await.unwrap());
+    assert!(!unused.start(320, 240).await.unwrap(), "cannot replace an active share");
+    assert!(phone_a.call().is_some_and(|call| call.screen && call.camera));
+    let ask = share.ask().unwrap();
+    let data = |n| match ask.codec {
+        VideoCodec::Vp8 => vp8_picture(n, true),
+        VideoCodec::H264 => h264_picture(n, true),
+    };
+    assert!(!share.written(ask.codec, ask.turn.wrapping_add(1), data(0), true, 33));
+    let found = |phone: &Bridge| phone.call().and_then(|call|
+        call.videos.into_iter().find(|v| v.user_id == ada.id && v.screen));
+    let until = std::time::Instant::now() + Duration::from_secs(20);
+    let mut n = 0;
+    let mut received = false;
+    while std::time::Instant::now() < until {
+        assert!(share.written(ask.codec, ask.turn, data(n), true, 33));
+        n += 1;
+        if let Some(video) = found(&phone_b) {
+            if phone_b.call_pictures().iter().any(|p| p.producer_id == video.producer_id && p.whole
+                && p.codec == ask.codec && picture_number(p.codec, &p.data).is_some()) {
+                received = true;
+                break;
+            }
+        }
+        tokio::time::sleep(Duration::from_millis(33)).await;
+    }
+    assert!(received, "the other phone receives screen pictures");
+    share.stop().await;
+    assert!(share.ask().is_none());
+    assert!(!share.written(ask.codec, ask.turn, data(0), true, 33));
+    assert!(phone_a.call().is_some_and(|call| !call.screen && call.camera));
+    eventually(&mut told_b, || found(&phone_b).is_none()).await;
+    phone_a.stop_camera().await;
+    let stale = phone_a.prepare_screen().expect("consent requested before leaving");
+    phone_a.leave_call().await;
+    phone_a.join_call(server.id.clone(), voice.id.clone()).await.unwrap();
+    eventually(&mut told_a, || joined(&phone_a, &ben.id)).await;
+    assert!(!stale.start(320, 240).await.unwrap(), "old consent must not cross calls");
+    assert!(phone_a.call().is_some_and(|call| !call.screen));
     phone_a.leave_call().await;
     phone_b.leave_call().await;
     phone_a.set_video_codecs(vec![], vec![]);

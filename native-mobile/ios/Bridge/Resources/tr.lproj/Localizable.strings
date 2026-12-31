@@ -448,6 +448,10 @@
 "call_no_camera" = "Kamera bulunamadı";
 "call_camera_not_allowed" = "Bridge'in kamerayı kullanmasına izin verilmedi";
 "call_camera_failed" = "Kamera açılamadı";
+"call_screen_on" = "Ekranı paylaş";
+"call_screen_off" = "Paylaşmayı durdur";
+"call_screen_sharing" = "Ekran paylaşılıyor";
+"call_screen_failed" = "Ekran paylaşımı başlatılamadı veya kesildi";
 "call_video_unreadable" = "Bu telefon bu görüntüyü gösteremiyor";
 "call_kind_camera" = "Kamera";
 "call_kind_screen" = "Ekran";

@@ -1,6 +1,8 @@
 package com.bridge.mobile.app
 
 import android.Manifest
+import android.app.Activity
+import android.media.projection.MediaProjectionManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -41,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bridge.core.CallEnd
 import com.bridge.core.CallPerson
 import com.bridge.core.CallView
+import com.bridge.core.ScreenShare
 import android.graphics.SurfaceTexture
 import android.view.TextureView
 import kotlinx.coroutines.Dispatchers
@@ -98,7 +101,10 @@ fun VoiceScreen(scope: CoroutineScope, session: Session, route: Route.Voice, ope
                     Text(stringResource(R.string.call_on), style = MaterialTheme.typography.titleMedium)
                     if (here.people.isEmpty()) Text(stringResource(R.string.call_alone), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     here.people.forEach { Person(it) }
-                    if (!here.listening) Videos(scope, session, here)
+                    if (!here.listening) {
+                        Videos(scope, session, here)
+                        ScreenSharing(session)
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { scope.launch { if (here.muted) session.setCallQuiet(false, false) else session.setCallQuiet(true, here.deafened) } }) {
                             Text(stringResource(if (here.muted) R.string.call_unmute else R.string.call_mute))
@@ -214,3 +220,44 @@ private fun CameraTrouble.text(): String = stringResource(
         CameraTrouble.FAILED -> R.string.call_camera_failed
     },
 )
+
+/** The consent result is never reused, and the prepared source cannot cross calls while the system dialog is open. */
+@Composable
+private fun ScreenSharing(session: Session) {
+    val context = LocalContext.current
+    val status by ScreenShareService.status.collectAsStateWithLifecycle()
+    var pending by remember { mutableStateOf<ScreenShare?>(null) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val source = pending
+        pending = null
+        val consent = result.data
+        if (result.resultCode == Activity.RESULT_OK && consent != null && source != null) {
+            ScreenShareService.start(context.applicationContext, consent, source)
+        } else source?.revoke()
+    }
+    when (status) {
+        ScreenShareService.Status.SHARING -> {
+            Text(stringResource(R.string.call_screen_sharing), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            OutlinedButton(onClick = { ScreenShareService.stop(context) }) { Text(stringResource(R.string.call_screen_off)) }
+        }
+        ScreenShareService.Status.STARTING, ScreenShareService.Status.STOPPING ->
+            CircularProgressIndicator(Modifier.size(24.dp))
+        else -> {
+            if (status == ScreenShareService.Status.FAILED) {
+                Text(stringResource(R.string.call_screen_failed), color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            }
+            OutlinedButton(enabled = pending == null, onClick = {
+                val source = session.prepareScreen() ?: return@OutlinedButton
+                pending = source
+                val manager = context.getSystemService(MediaProjectionManager::class.java)
+                try {
+                    ask.launch(manager.createScreenCaptureIntent())
+                } catch (_: Exception) {
+                    pending = null
+                    source.revoke()
+                }
+            }) { Text(stringResource(R.string.call_screen_on)) }
+        }
+    }
+}

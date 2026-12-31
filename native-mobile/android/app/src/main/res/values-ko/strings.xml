@@ -450,6 +450,10 @@
     <string name="call_no_camera" formatted="false">카메라를 찾을 수 없습니다</string>
     <string name="call_camera_not_allowed" formatted="false">Bridge에 카메라 사용 권한이 없습니다</string>
     <string name="call_camera_failed" formatted="false">카메라를 켜지 못했습니다</string>
+    <string name="call_screen_on" formatted="false">화면 공유</string>
+    <string name="call_screen_off" formatted="false">공유 중지</string>
+    <string name="call_screen_sharing" formatted="false">화면 공유 중</string>
+    <string name="call_screen_failed" formatted="false">화면 공유에 실패했거나 중단되었습니다</string>
     <string name="call_video_unreadable" formatted="false">이 휴대폰에서는 이 영상을 표시할 수 없습니다</string>
     <string name="call_kind_camera" formatted="false">카메라</string>
     <string name="call_kind_screen" formatted="false">화면</string>

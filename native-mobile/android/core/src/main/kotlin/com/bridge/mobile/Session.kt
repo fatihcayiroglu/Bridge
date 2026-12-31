@@ -10,6 +10,7 @@ import com.bridge.core.CallEnd
 import com.bridge.core.CallView
 import com.bridge.core.CallPicture
 import com.bridge.core.CameraAsk
+import com.bridge.core.ScreenShare
 import com.bridge.core.VideoCodec
 import com.bridge.core.SoundHeard
 import com.bridge.core.SoundPlayer
@@ -1103,6 +1104,9 @@ class Session(
         bridge.stopCamera()
         _call.value = bridge.call()
     }
+
+    /** Bound to the present call before the system's capture dialog is opened. */
+    fun prepareScreen(): ScreenShare? = bridge?.prepareScreen()
 
     /** What the camera's writer is asked for now; `null` when the camera is off. */
     fun cameraAsk(): CameraAsk? = bridge?.cameraAsk()

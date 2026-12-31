@@ -253,6 +253,8 @@ pub struct CallView {
     pub videos: Vec<crate::CallVideo>,
     /// The camera is on.
     pub camera: bool,
+    /// The screen is being shared (separate from the camera).
+    pub screen: bool,
 }
 
 /// Why a call ended without being left.
@@ -280,6 +282,7 @@ pub(crate) struct Call {
     pub(crate) pictures: Arc<crate::video::Pictures>,
     /// The camera, while it is on.
     pub(crate) camera: Option<Arc<crate::video::Camera>>,
+    pub(crate) screen: Option<Arc<crate::video::Camera>>,
     /// Which call this is, so that a join that comes back late does not take a newer one's place.
     turn: u64,
 }
@@ -359,8 +362,9 @@ impl Inner {
             calls.now.take()
         };
         self.kept_up();
-        if let Some(camera) = call.as_ref().and_then(|call| call.camera.as_ref()) {
-            camera.end();
+        if let Some(call) = &call {
+            if let Some(camera) = &call.camera { camera.end(); }
+            if let Some(screen) = &call.screen { screen.end(); }
         }
         if let Some(session) = call.and_then(|call| call.session) {
             crate::spawn(async move { session.close_local().await });
@@ -407,6 +411,9 @@ impl Inner {
         drop(calls);
         if let Some(camera) = &call.camera {
             camera.end();
+        }
+        if let Some(screen) = &call.screen {
+            screen.end();
         }
         self.kept_up();
         if let Some(session) = call.session {
@@ -467,6 +474,7 @@ impl Inner {
                 session: None,
                 pictures: Arc::default(),
                 camera: None,
+                screen: None,
                 turn: calls.turns,
             });
             calls.turns
@@ -576,6 +584,7 @@ impl Bridge {
                 people: vec![],
                 videos: vec![],
                 camera: call.camera.is_some(),
+                screen: call.screen.is_some(),
             });
         };
         let stats = session.stats();
@@ -611,6 +620,7 @@ impl Bridge {
             people,
             videos: inner.call_videos(&stats, &call.pictures),
             camera: call.camera.is_some(),
+                screen: call.screen.is_some(),
         })
     }
 
