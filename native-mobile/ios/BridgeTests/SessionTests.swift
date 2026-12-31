@@ -244,7 +244,7 @@ final class SessionTests: XCTestCase {
         session.openNotice(["type": "dm", "fromUserId": "../x"])
         XCTAssertNil(session.opened, "what is not an id is not followed")
         let info: [AnyHashable: Any] = ["type": "dm", "fromUserId": "u1", "aps": ["badge": 1], 7: "seven"]
-        XCTAssertEqual(Notices.ids(info), ["type": "dm", "fromUserId": "u1"])
+        XCTAssertEqual(PushedNotices.ids(info), ["type": "dm", "fromUserId": "u1"])
     }
 
     func testWithoutAKeptServerTheFirstScreenAsksForOne() async {

@@ -5,7 +5,7 @@ import UserNotifications
 /// only the first time and keeps the answer. The token goes to the server with this sign-in, which drops it when that
 /// sign-in ends. A tapped notice opens the conversation its ids name, as a link would; its words are never read here.
 @MainActor
-final class Notices: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+final class PushedNotices: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     /// The app's session, given once it is there.
     weak var session: Session?
 

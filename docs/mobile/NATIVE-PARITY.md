@@ -174,6 +174,6 @@ tapped notice leads from its ids only: a direct message to the conversation with
 mention to its channel, an event's reminder to its server; it leads only into the person's own places, as a link does.
 Run against a real server (`live_server.rs`). iOS asks once signed in, gives the APNs token, lists a notice that comes
 while the app is in front without a banner (the conversation has its own sound), opens the place of a tapped one and
-clears the number when the app comes to the front (`Notices.swift`). A notice that reaches a phone needs the owner's
+clears the number when the app comes to the front (`PushedNotices.swift`). A notice that reaches a phone needs the owner's
 APNs key on the server and a build signed with the push service: not tried on a device. Android has no token yet: that
 needs Firebase Cloud Messaging, a new dependency and a Firebase project of the owner's.

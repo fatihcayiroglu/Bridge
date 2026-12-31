@@ -71,7 +71,7 @@ private func sealedFolder() -> String? {
 struct BridgeApp: App {
     @StateObject private var session = Session(vault: KeychainVault(), sealedDir: sealedFolder())
     @StateObject private var lock = AppLock()
-    @UIApplicationDelegateAdaptor(Notices.self) private var notices
+    @UIApplicationDelegateAdaptor(PushedNotices.self) private var notices
     @AppStorage("bridge.look") private var look: Look = .system
     @Environment(\.scenePhase) private var phase
 
