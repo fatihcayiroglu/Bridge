@@ -4895,7 +4895,8 @@ impl AppState {
     }
 
     /// Messages that have not got through yet, and are still tried.
-    pub(crate) fn waiting_to_send(&self) -> usize {
+    /// How many messages wait for the connection to go out, as the control center shows them (D29-06-09).
+    pub fn waiting_to_send(&self) -> usize {
         let logs = self.logs.values().chain(self.inbox.logs.values());
         let rows = logs.flat_map(|log| &log.rows);
         rows.filter(|r| matches!(r.delivery, Delivery::Sending { .. }))

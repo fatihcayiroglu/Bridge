@@ -688,6 +688,31 @@ fn optimistic_send_ack_and_broadcast_do_not_duplicate() {
 }
 
 #[test]
+fn the_control_center_counts_what_waits_to_go_out_until_the_server_takes_it() {
+    let mut s = ready();
+    assert_eq!(s.waiting_to_send(), 0);
+    let first = s.submit("bir", 100.0);
+    let second = s.submit("iki", 101.0);
+    assert_eq!(s.waiting_to_send(), 2);
+    let Command::Send { ack_id, .. } = &first[0] else {
+        panic!()
+    };
+    s.apply(NetEvent::SendAcked {
+        ack_id: ack_id.clone(),
+        message_id: "m1".into(),
+    });
+    assert_eq!(s.waiting_to_send(), 1);
+    let Command::Send { ack_id, .. } = &second[0] else {
+        panic!()
+    };
+    s.apply(NetEvent::SendAcked {
+        ack_id: ack_id.clone(),
+        message_id: "m2".into(),
+    });
+    assert_eq!(s.waiting_to_send(), 0);
+}
+
+#[test]
 fn broadcast_before_ack_drops_the_local_echo() {
     let mut s = ready();
     let Command::Send { ack_id, .. } = s.submit("hızlı", 100.0).remove(0) else {
