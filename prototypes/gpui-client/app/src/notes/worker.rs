@@ -10,7 +10,7 @@ use bridge_voice::{
 };
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
-use super::{Cmd, Event, To};
+use super::{Cmd, Event, TRIAL, To, Trial};
 use crate::backend::err_text;
 use crate::i18n::{Msg, t};
 use crate::messaging::UploadSource;
@@ -63,6 +63,9 @@ struct Bench {
     hushed: u32,
     /// Those that were heard, the last used last.
     sounds: Vec<(String, Sound)>,
+    /// A test of the devices: listening, then playing back what it heard.
+    trying: Option<Recorder>,
+    trial: Option<Player>,
 }
 
 /// At once; the oldest ends for another one.
@@ -92,7 +95,10 @@ impl Worker {
         let mut tick = tokio::time::interval(TICK);
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
-            let busy = bench.recorder.is_some() || bench.player.is_some();
+            let busy = bench.recorder.is_some()
+                || bench.player.is_some()
+                || bench.trying.is_some()
+                || bench.trial.is_some();
             tokio::select! {
                 cmd = commands.recv() => {
                     let Some(cmd) = cmd else { break };
@@ -100,10 +106,55 @@ impl Worker {
                 }
                 Some(done) = finished.recv() => self.done(done, &mut bench).await,
                 Some(_) = tasks.join_next() => {}
-                _ = tick.tick(), if busy => self.tell(&mut bench),
+                _ = tick.tick(), if busy => {
+                    self.tell(&mut bench);
+                    self.trial_tick(&mut bench).await;
+                }
             }
         }
         tasks.shutdown().await;
+    }
+
+    /// A test listens until [`TRIAL`] or the recorder is full, then plays back; once played back, it is over.
+    async fn trial_tick(&self, bench: &mut Bench) {
+        if let Some(recorder) = &bench.trying {
+            if recorder.length() >= TRIAL || recorder.full() {
+                return self.play_back(bench).await;
+            }
+            let (length, level) = (recorder.length(), recorder.level());
+            self.say(Event::Trial(Trial::Listening { length, level }));
+        }
+        if bench.trial.as_ref().is_some_and(Player::ended) {
+            bench.trial = None;
+            self.say(Event::TrialOver(None));
+        }
+    }
+
+    /// What the test heard, on the chosen speaker; a silent microphone is named as such.
+    async fn play_back(&self, bench: &mut Bench) {
+        let Some(recorder) = bench.trying.take() else {
+            return;
+        };
+        let heard = match blocking(move || recorder.finish()).await {
+            Ok(heard) => heard,
+            Err(e) => return self.say(Event::TrialOver(Some(e))),
+        };
+        if heard.bars.iter().all(|bar| *bar == 0) {
+            return self.say(Event::TrialOver(Some(t(Msg::NoteSilent).into())));
+        }
+        let device = self.devices.lock().unwrap().output.clone();
+        let open = move || {
+            let sound = Arc::new(decode(heard.file)?);
+            let speaker = SpeakerSink::open(device.as_deref(), VoiceControls::new())?;
+            Player::start(sound, Duration::ZERO, speaker)
+        };
+        match blocking(open).await {
+            Ok(player) => {
+                bench.trial = Some(player);
+                self.say(Event::Trial(Trial::Hearing));
+            }
+            Err(e) => self.say(Event::TrialOver(Some(e))),
+        }
     }
 
     fn tell(&self, bench: &mut Bench) {
@@ -259,6 +310,26 @@ impl Worker {
                         sound: sound.map(Arc::new),
                     });
                 });
+            }
+            Cmd::TryDevices => {
+                (bench.trying, bench.trial) = (None, None);
+                let device = self.devices.lock().unwrap().input.clone();
+                let open = move || {
+                    let mic = MicSource::open(device.as_deref(), VoiceControls::new())?;
+                    Recorder::start(mic)
+                };
+                match blocking(open).await {
+                    Ok(recorder) => bench.trying = Some(recorder),
+                    Err(e) => self.say(Event::TrialOver(Some(e))),
+                }
+            }
+            Cmd::StopTrying => {
+                if bench.trying.is_some() {
+                    self.play_back(bench).await;
+                } else {
+                    bench.trial = None;
+                    self.say(Event::TrialOver(None));
+                }
             }
             Cmd::Ask(messages) => {
                 let (api, token, ev) = (self.api.clone(), self.token.clone(), self.ev.clone());

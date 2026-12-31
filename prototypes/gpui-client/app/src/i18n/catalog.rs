@@ -72,6 +72,10 @@ pub enum Msg {
     VoiceEchoCancellation,
     VoiceNoiseSuppression,
     VoiceAutoGain,
+    DeviceTestMic,
+    DeviceStopTest,
+    DeviceTestSpeak,
+    DeviceTestHearing,
     VoiceFiltersAbout,
     PushToTalkHint,
     OpenMicrophone,
@@ -2110,7 +2114,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2073] = [
+pub static CATALOG: [Entry; 2077] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -3067,6 +3071,70 @@ pub static CATALOG: [Entry; 2073] = [
             "Ganho automático",
             "Automatische Verstärkung",
             "Gain automatique",
+        ],
+    ),
+    e(
+        Msg::DeviceTestMic,
+        Some("device_test_mic"),
+        [
+            "Mikrofonu test et",
+            "Test microphone",
+            "Probar micrófono",
+            "Проверить микрофон",
+            "マイクをテスト",
+            "마이크 테스트",
+            "测试麦克风",
+            "Testar microfone",
+            "Mikrofon testen",
+            "Tester le microphone",
+        ],
+    ),
+    e(
+        Msg::DeviceStopTest,
+        Some("device_stop_test"),
+        [
+            "Testi durdur",
+            "Stop test",
+            "Detener prueba",
+            "Остановить тест",
+            "テストを停止",
+            "테스트 중지",
+            "停止测试",
+            "Parar teste",
+            "Test stoppen",
+            "Arrêter le test",
+        ],
+    ),
+    e(
+        Msg::DeviceTestSpeak,
+        None,
+        [
+            "Konuş: söylediğin birazdan hoparlörden sana çalınacak.",
+            "Speak: what you say is played back to you on the speaker in a moment.",
+            "Habla: lo que digas se reproducirá en el altavoz en un momento.",
+            "Говорите: сказанное вскоре прозвучит в динамике.",
+            "話してください。話した内容はまもなくスピーカーで再生されます。",
+            "말해 보세요. 말한 내용이 잠시 후 스피커로 재생됩니다.",
+            "请说话：你说的话稍后会从扬声器播放给你听。",
+            "Fale: o que você disser será reproduzido no alto-falante em instantes.",
+            "Sprich: Was du sagst, wird dir gleich über den Lautsprecher vorgespielt.",
+            "Parlez : ce que vous dites vous sera rejoué sur le haut-parleur dans un instant.",
+        ],
+    ),
+    e(
+        Msg::DeviceTestHearing,
+        None,
+        [
+            "Söylediğin çalınıyor.",
+            "What you said is being played.",
+            "Se está reproduciendo lo que dijiste.",
+            "Воспроизводится то, что вы сказали.",
+            "話した内容を再生しています。",
+            "말한 내용을 재생하고 있습니다.",
+            "正在播放你说的话。",
+            "Reproduzindo o que você disse.",
+            "Was du gesagt hast, wird abgespielt.",
+            "Lecture de ce que vous avez dit.",
         ],
     ),
     e(

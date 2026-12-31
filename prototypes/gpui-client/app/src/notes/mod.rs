@@ -58,9 +58,26 @@ pub struct Playing {
     pub paused: bool,
 }
 
+/// A test of the microphone and the speaker: what is said is heard for a few seconds, then played back.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Trial {
+    Listening {
+        length: Duration,
+        level: f32,
+    },
+    /// What was said is played back.
+    Hearing,
+}
+
+/// The longest a test listens before it plays back what it heard.
+pub const TRIAL: Duration = Duration::from_secs(5);
+
 #[derive(Debug, Default)]
 pub struct Notes {
     pub draft: Option<Draft>,
+    pub trial: Option<Trial>,
+    /// Why the last test said nothing.
+    pub trial_problem: Option<String>,
     pub playing: Option<Playing>,
     /// Why a message could not be played.
     pub unplayable: Option<(String, String)>,
@@ -91,6 +108,10 @@ pub enum Cmd {
     Hush,
     /// Length and waveform of these messages.
     Ask(Vec<String>),
+    /// Hears the chosen microphone for up to [`TRIAL`], then plays it back on the chosen speaker.
+    TryDevices,
+    /// Listening ends and what was heard is played back; being played back, it ends.
+    StopTrying,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -128,6 +149,9 @@ pub enum Event {
     },
     /// A sound of the soundboard could not be heard.
     Silent(String),
+    Trial(Trial),
+    /// The test is over; with why, where nothing could be heard or played.
+    TrialOver(Option<String>),
 }
 
 fn note(cmd: Cmd) -> Command {
@@ -340,6 +364,79 @@ impl AppState {
             Event::Info { message, info } => {
                 notes.known.insert(message, info);
             }
+            // Only while a test is wanted: one stopped meanwhile is not begun again by its last news.
+            Event::Trial(trial) => {
+                if notes.trial.is_some() {
+                    notes.trial = Some(trial);
+                }
+            }
+            Event::TrialOver(problem) => {
+                notes.trial = None;
+                notes.trial_problem = problem;
+            }
         }
+    }
+
+    /// Begins a test of the microphone and the speaker, or moves the one under way on: from listening to playing
+    /// back, from playing back to its end.
+    pub(crate) fn try_devices(&mut self) -> Vec<Command> {
+        self.notes.trial_problem = None;
+        if self.notes.trial.is_some() {
+            return vec![note(Cmd::StopTrying)];
+        }
+        self.notes.trial = Some(Trial::Listening {
+            length: Duration::ZERO,
+            level: 0.,
+        });
+        vec![note(Cmd::TryDevices)]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn asked(commands: &[Command]) -> Vec<&Cmd> {
+        commands
+            .iter()
+            .filter_map(|c| match c {
+                Command::Note(cmd) => Some(cmd),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_device_test_listens_then_plays_back_and_a_press_moves_it_on() {
+        let mut s = AppState::default();
+        assert!(matches!(asked(&s.try_devices())[..], [Cmd::TryDevices]));
+        assert!(matches!(s.notes.trial, Some(Trial::Listening { .. })));
+        let heard = Trial::Listening {
+            length: Duration::from_secs(2),
+            level: 0.4,
+        };
+        s.apply_note(Event::Trial(heard));
+        assert_eq!(s.notes.trial, Some(heard));
+        // A second press: what was heard is played back now, not after the whole five seconds.
+        assert!(matches!(asked(&s.try_devices())[..], [Cmd::StopTrying]));
+        s.apply_note(Event::Trial(Trial::Hearing));
+        assert_eq!(s.notes.trial, Some(Trial::Hearing));
+        s.apply_note(Event::TrialOver(None));
+        assert_eq!(
+            (s.notes.trial, s.notes.trial_problem.as_deref()),
+            (None, None)
+        );
+    }
+
+    #[test]
+    fn a_test_that_heard_nothing_says_so_and_late_news_does_not_begin_it_again() {
+        let mut s = AppState::default();
+        s.try_devices();
+        s.apply_note(Event::TrialOver(Some("sessiz".into())));
+        assert_eq!(s.notes.trial_problem.as_deref(), Some("sessiz"));
+        s.apply_note(Event::Trial(Trial::Hearing));
+        assert_eq!(s.notes.trial, None, "over is over");
+        s.try_devices();
+        assert_eq!(s.notes.trial_problem, None, "a new test begins clean");
     }
 }

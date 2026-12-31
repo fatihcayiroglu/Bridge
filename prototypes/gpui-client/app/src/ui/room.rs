@@ -444,6 +444,42 @@ impl ClientView {
                 .child(icon(sign, 13., theme::rgb(theme::MUTED)))
                 .child(bar)
         };
+        // A test of the chosen microphone and speaker, beside a call or without one: what is said is played back.
+        let trial = self.state.notes.trial;
+        let (sign, words) = match trial {
+            None => (Icon::Mic, Msg::DeviceTestMic),
+            Some(_) => (Icon::Pause, Msg::DeviceStopTest),
+        };
+        let test = self.press(
+            choice(sign, i18n::t(words), trial.is_some()),
+            Press::new("voice-device-test", i18n::t(words)).on(trial.is_some()),
+            cx,
+            |v, _, cx| v.act(AppState::try_devices, cx),
+        );
+        let trial_line = match trial {
+            Some(crate::notes::Trial::Listening { level, .. }) => Some(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(quiet(i18n::t(Msg::DeviceTestSpeak)).px_2())
+                    .child(meter(Icon::Mic, (level * 100.).round() as u8)),
+            ),
+            Some(crate::notes::Trial::Hearing) => Some(
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(quiet(i18n::t(Msg::DeviceTestHearing)).px_2()),
+            ),
+            None => self.state.notes.trial_problem.as_ref().map(|why| {
+                div().child(
+                    quiet(format!("{}: {why}", i18n::t(Msg::DeviceTestMic)))
+                        .px_2()
+                        .text_color(theme::rgb(theme::BAD)),
+                )
+            }),
+        };
+        let trial_line = trial_line.map(|line| line.text_size(kit::text(kit::CAPTION)));
         let levels = self.state.audio_levels;
         let meter = div()
             .flex()
@@ -491,6 +527,8 @@ impl ClientView {
             .child(gain)
             .child(filters_about)
             .child(meter)
+            .child(test)
+            .children(trial_line)
             .child(list(Msg::InputDevice, true))
             .child(list(Msg::OutputDevice, false))
             .child(again)
