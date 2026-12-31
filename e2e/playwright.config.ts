@@ -120,6 +120,9 @@ export default defineConfig({
     // NOT: Playwright WebKit GERCEK Safari donanimi DEGILDIR.
     {
       name: 'firefox',
+      // DIAGNOSTIC BRANCH ONLY, never merged: the test that failed in WebKit in Quality Gate 52993517027, three times.
+      grep: /is whole in every theme and size/,
+      repeatEach: 3,
       use: {
         ...devices['Desktop Firefox'],
         locale: 'tr-TR',
@@ -134,6 +137,9 @@ export default defineConfig({
     },
     {
       name: 'webkit',
+      // DIAGNOSTIC BRANCH ONLY, never merged: the test that failed in WebKit in Quality Gate 52993517027, three times.
+      grep: /is whole in every theme and size/,
+      repeatEach: 3,
       use: {
         ...devices['Desktop Safari'],
         locale: 'tr-TR',
@@ -146,6 +152,8 @@ export default defineConfig({
     // Ana testler (Chromium)
     {
       name: 'chromium',
+      // DIAGNOSTIC BRANCH ONLY, never merged: the same test, for the heights Chromium sees.
+      grep: /is whole in every theme and size/,
       use: {
         ...devices['Desktop Chrome'],
         // Auth state'i globalSetup'tan al (login akışı)

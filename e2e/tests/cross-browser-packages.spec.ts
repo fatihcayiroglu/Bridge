@@ -277,6 +277,29 @@ for (const [n, locale] of Object.keys(TEXTS).entries()) test(`is whole in every 
         // The last thing on the page can be brought into view, however little height there is.
         const last = page.locator('.packages').locator('button, .facts dd').last();
         await last.scrollIntoViewIfNeeded();
+        // DIAGNOSTIC BRANCH ONLY, never merged: every height the page knows, at each size and step.
+        const probe = await page.evaluate(() => {
+          const one = document.createElement('div');
+          one.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:100dvh;visibility:hidden';
+          document.body.appendChild(one);
+          const dvh = one.getBoundingClientRect().height;
+          one.style.height = '100vh'; const vh = one.getBoundingClientRect().height;
+          one.style.height = '100%'; const pct = one.getBoundingClientRect().height;
+          one.remove();
+          const rect = (sel: string) => { const r = document.querySelector(sel)?.getBoundingClientRect(); return r ? [Math.round(r.top), Math.round(r.bottom)] : null; };
+          const wrap = document.querySelector('.mp-grid-wrap') as HTMLElement | null;
+          const items = [...document.querySelectorAll('.packages button, .packages .facts dd')];
+          const lastOne = items[items.length - 1]?.getBoundingClientRect();
+          return {
+            inner: innerHeight, client: document.documentElement.clientHeight, visual: visualViewport?.height,
+            published: getComputedStyle(document.documentElement).getPropertyValue('--bridge-visual-viewport-height'),
+            dvh, vh, pct, panel: rect('.mp-panel'), wrap: rect('.mp-grid-wrap'),
+            wrapScroll: wrap ? [wrap.scrollTop, wrap.scrollHeight, wrap.clientHeight] : null,
+            panelScroll: (() => { const p = document.querySelector('.mp-panel') as HTMLElement | null; return p ? [p.scrollTop, p.scrollHeight, p.clientHeight] : null; })(),
+            last: lastOne ? [Math.round(lastOne.top), Math.round(lastOne.bottom)] : null,
+          };
+        });
+        console.log(`SIZE-PROBE ${locale} ${theme} ${size.width}x${size.height} ${step} ${JSON.stringify(probe)}`);
         await expect(last).toBeInViewport({ ratio: 0.9 });
         await page.locator('.mp-close').scrollIntoViewIfNeeded();
         await expect(page.locator('.mp-close')).toBeInViewport({ ratio: 0.9 });
