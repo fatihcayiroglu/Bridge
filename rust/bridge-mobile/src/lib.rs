@@ -19,6 +19,7 @@ mod play;
 mod profile;
 mod sealed;
 mod sealed_phone;
+mod servers;
 mod talk;
 mod trouble;
 mod views;

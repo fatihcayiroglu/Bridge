@@ -245,3 +245,6 @@ dm_everyone DmEveryone
 dm_friends DmFriends
 dm_nobody DmNobody
 profile_hidden ProfileHidden
+invite_people InvitePeople
+server_name ServerName
+server_leave ServerLeave

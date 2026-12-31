@@ -40,7 +40,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | A10 | Friends, profile, presence, privacy, notification rules, quiet hours | built⁹ | built⁹ |
 | A10b | Sounds of messages, mentions, calls and the connection, with the line said to the screen reader (web `core/cues`, desktop `cues.rs`; the notes are in `cue-tones.ts`) | built⁸ | built⁸ |
 | A11 | Discover, invitations, joining, onboarding | built¹¹ | built¹¹ |
-| A12 | Server settings: general, roles, members, moderation, automation, emoji, media, plugins, portable copy, SSO, webhooks, audit log, analytics, boost, health | none | none |
+| A12 | Server settings: general, roles, members, moderation, automation, emoji, media, plugins, portable copy, SSO, webhooks, audit log, analytics, boost, health | built¹⁶ | built¹⁶ |
 | A13 | Marketplace: packages and bots, installing with the permissions shown | none | none |
 | A14 | Activities, the ten games, Bridge World (off by default, as everywhere) | built¹⁰ | built¹⁰ |
 | A15 | Themes, text size, density, reduced motion, ten languages, right words for a screen reader | built⁶ | built⁶ |
@@ -98,7 +98,9 @@ played a round of Tower Chaos against a real server through the core (`live_serv
 in CI only. Not there: Activities, choosing one's look, emotes, reporting and removing people, results and tournaments.
 ¹¹ Joining a server by an invite (2026-12-31): its code typed, or its link pasted whole, read by the same rule as the
 desktop's (`invite_code` and `Bridge::join_by_invite` in `bridge-mobile/src/bridge.rs`; a phone joined a server by another
-person's invite against a real server in `live_server.rs`). Discover, making invitations and onboarding are not there.
+person's invite against a real server in `live_server.rs`). Making an invite and passing its link on through the system's
+own list, and leaving a server after asking (`bridge-mobile/src/servers.rs`, tested against a real server). Discover and
+onboarding are not there.
 ¹² Pinned messages and search (2026-12-31): the pinned messages of a channel, pinning from a message's menu and taking a
 pin away from the list; searching the messages of a server by its words and opening the channel of what was found
 and saving a message for later, with the list of saved ones in the settings (`bridge-mobile/src/find.rs`; a phone pinned,
@@ -115,3 +117,5 @@ or without its server (looked for among the person's own, at most 25 servers, as
 the person already has; a link never starts one, and never carries a sign-in (`bridge-mobile/src/links.rs`, a phone followed
 links against a real server in `live_server.rs`). Not there: `https://*.bridge.app`, which needs the site's own files for
 app links and associated domains.
+¹⁶ Only renaming a server, by its owner (2026-12-31, `bridge-mobile/src/servers.rs`, tested against a real server); the
+rest of a server's settings is on the desktop and the web only.

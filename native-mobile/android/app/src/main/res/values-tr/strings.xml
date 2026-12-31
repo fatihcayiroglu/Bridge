@@ -244,4 +244,7 @@
     <string name="dm_friends" formatted="false">Yalnızca arkadaşlar</string>
     <string name="dm_nobody" formatted="false">Kimse</string>
     <string name="profile_hidden" formatted="false">Çevrimiçi olduğumu gizle</string>
+    <string name="invite_people" formatted="false">Kişileri Davet Et</string>
+    <string name="server_name" formatted="false">Sunucu adı</string>
+    <string name="server_leave" formatted="false">Sunucudan ayrıl</string>
 </resources>

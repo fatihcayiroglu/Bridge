@@ -199,6 +199,10 @@ final class SessionTests: XCTestCase {
         XCTAssertFalse(silenced)
         let profile = await session.profile()
         XCTAssertNil(profile)
+        let invite = await session.makeInvite("s")
+        XCTAssertNil(invite)
+        let left = await session.leaveServer("s")
+        XCTAssertFalse(left)
         let hidden = await session.setHidden(true)
         XCTAssertNil(hidden)
     }

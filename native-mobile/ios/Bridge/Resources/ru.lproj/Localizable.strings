@@ -242,3 +242,6 @@
 "dm_friends" = "Только друзья";
 "dm_nobody" = "Никто";
 "profile_hidden" = "Скрывать, что я в сети";
+"invite_people" = "Пригласить людей";
+"server_name" = "Название сервера";
+"server_leave" = "Выйти с сервера";

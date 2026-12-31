@@ -242,3 +242,6 @@
 "dm_friends" = "友達のみ";
 "dm_nobody" = "誰も許可しない";
 "profile_hidden" = "オンラインであることを隠す";
+"invite_people" = "メンバーを招待";
+"server_name" = "サーバー名";
+"server_leave" = "サーバーから退出";

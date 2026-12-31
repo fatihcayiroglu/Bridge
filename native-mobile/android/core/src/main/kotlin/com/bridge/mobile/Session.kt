@@ -481,6 +481,30 @@ class Session(
         return profile
     }
 
+    /** A link that lets someone into the server; null where the server did not make one, and says why. */
+    suspend fun makeInvite(serverId: String): String? {
+        val bridge = bridge ?: return null
+        var link: String? = null
+        attempt { link = bridge.makeInvite(serverId) }
+        return link
+    }
+
+    /** The owner cannot leave, and is told so by the server. */
+    suspend fun leaveServer(serverId: String): Boolean {
+        val bridge = bridge ?: return false
+        val left = attempt { bridge.leaveServer(serverId) }
+        _servers.value = bridge.servers()
+        return left
+    }
+
+    /** Only its owner may. */
+    suspend fun renameServer(serverId: String, name: String): Boolean {
+        val bridge = bridge ?: return false
+        val renamed = attempt { bridge.renameServer(serverId, name) }
+        _servers.value = bridge.servers()
+        return renamed
+    }
+
     /** How much a server tells this person; null where the server did not say, and says why. */
     suspend fun serverNotices(serverId: String): Notices? {
         val bridge = bridge ?: return null

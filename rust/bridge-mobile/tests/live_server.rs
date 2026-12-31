@@ -911,6 +911,76 @@ async fn a_phone_changes_its_profile_and_privacy() {
     assert!(!bridge.set_hidden(false).await.unwrap().hidden);
 }
 
+/// A phone makes an invite that another phone joins by; the owner renames the server, the other leaves it, and the
+/// owner cannot leave.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phone_invites_renames_and_leaves() {
+    let base = base();
+    let host = person(&base, "host").await;
+    let guest = person(&base, "guest").await;
+    let server = host
+        .api
+        .create_server(&host.token, "Eski Ad")
+        .await
+        .unwrap();
+    let keys_a = Arc::new(Keys::default());
+    let (phone_a, _a) = phone(&base, &keys_a);
+    let keys_b = Arc::new(Keys::default());
+    let (phone_b, _b) = phone(&base, &keys_b);
+    for (bridge, who) in [(&phone_a, &host), (&phone_b, &guest)] {
+        let Entered::In { .. } = bridge
+            .sign_in(who.name.clone(), who.password.clone())
+            .await
+            .unwrap()
+        else {
+            panic!("no second step on this account")
+        };
+    }
+    let link = phone_a.make_invite(server.id.clone()).await.unwrap();
+    assert!(link.starts_with(&format!("{base}/invite/")), "{link}");
+    assert_eq!(phone_b.join_by_invite(link).await.unwrap(), server.id);
+
+    assert_eq!(
+        phone_b
+            .rename_server(server.id.clone(), "Başkası".into())
+            .await
+            .map_err(|_| ()),
+        Err(()),
+        "only its owner may"
+    );
+    assert_eq!(
+        phone_a
+            .rename_server(server.id.clone(), "x".repeat(51))
+            .await,
+        Err(Trouble::TooLong)
+    );
+    phone_a
+        .rename_server(server.id.clone(), " Yeni Ad ".into())
+        .await
+        .unwrap();
+    assert!(
+        phone_a
+            .servers()
+            .iter()
+            .any(|s| s.id == server.id && s.name == "Yeni Ad")
+    );
+    phone_b.load_servers().await.unwrap();
+    assert!(
+        phone_b
+            .servers()
+            .iter()
+            .any(|s| s.id == server.id && s.name == "Yeni Ad")
+    );
+
+    phone_b.leave_server(server.id.clone()).await.unwrap();
+    assert!(!phone_b.servers().iter().any(|s| s.id == server.id));
+    assert!(
+        phone_a.leave_server(server.id.clone()).await.is_err(),
+        "the owner cannot leave"
+    );
+    assert!(phone_a.servers().iter().any(|s| s.id == server.id));
+}
+
 /// A phone joins a server by the link of an invite that someone else made, and finds it among its servers;
 /// a code nobody made is no invite.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -1,5 +1,6 @@
 package com.bridge.mobile.app
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,12 +22,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -240,6 +244,13 @@ fun ServerScreen(session: Session, server: ServerRow, open: (Route) -> Unit, bac
     var found by remember(server.id) { mutableStateOf<List<Found>?>(null) }
     var short by remember(server.id) { mutableStateOf(false) }
     var choosingNotices by remember(server.id) { mutableStateOf(false) }
+    var menu by remember(server.id) { mutableStateOf(false) }
+    var renaming by remember(server.id) { mutableStateOf(false) }
+    var leaving by remember(server.id) { mutableStateOf(false) }
+    val servers by session.servers.collectAsStateWithLifecycle()
+    // The name as it is now, also after a rename here.
+    val title = servers.find { it.id == server.id }?.name ?: server.name
+    val context = LocalContext.current
     val search: () -> Unit = {
         short = words.trim().length < 2
         if (short) {
@@ -249,9 +260,29 @@ fun ServerScreen(session: Session, server: ServerRow, open: (Route) -> Unit, bac
         }
     }
     Scaffold(topBar = {
-        Bar(server.name, back, session) {
+        Bar(title, back, session) {
             IconButton(onClick = { choosingNotices = true }) {
                 Icon(Icons.Filled.Notifications, contentDescription = stringResource(R.string.notices_server))
+            }
+            IconButton(onClick = { menu = true }) {
+                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.settings))
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                // The link goes on only where the person picks it in the system's own list.
+                DropdownMenuItem(text = { Text(stringResource(R.string.invite_people)) }, onClick = {
+                    menu = false
+                    scope.launch {
+                        session.makeInvite(server.id)?.let { link ->
+                            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)
+                            context.startActivity(Intent.createChooser(send, null))
+                        }
+                    }
+                })
+                if (server.mine) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.server_name)) }, onClick = { menu = false; renaming = true })
+                } else {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.server_leave)) }, onClick = { menu = false; leaving = true })
+                }
             }
         }
     }) { padding ->
@@ -304,6 +335,33 @@ fun ServerScreen(session: Session, server: ServerRow, open: (Route) -> Unit, bac
             }
         }
     }    if (choosingNotices) NoticesDialog(session, server.id) { choosingNotices = false }
+    if (renaming) {
+        var name by rememberSaveable(server.id) { mutableStateOf(title) }
+        AlertDialog(
+            onDismissRequest = { renaming = false },
+            title = { Text(stringResource(R.string.server_name)) },
+            text = { OutlinedTextField(name, { name = it.take(50) }, singleLine = true) },
+            confirmButton = {
+                Button(onClick = { scope.launch { if (session.renameServer(server.id, name)) renaming = false } }, enabled = name.isNotBlank()) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = { TextButton(onClick = { renaming = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    if (leaving) {
+        AlertDialog(
+            onDismissRequest = { leaving = false },
+            text = { Text("${stringResource(R.string.server_leave)}: $title?") },
+            confirmButton = {
+                Button(onClick = {
+                    leaving = false
+                    scope.launch { if (session.leaveServer(server.id)) back() }
+                }) { Text(stringResource(R.string.server_leave)) }
+            },
+            dismissButton = { TextButton(onClick = { leaving = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
 }
 
 /** How much this server tells the person; the server keeps it, so every device follows it. */

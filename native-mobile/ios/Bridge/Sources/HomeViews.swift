@@ -164,6 +164,14 @@ struct ServerView: View {
     @State private var short = false
     /// Nil until the server said how much it tells this person.
     @State private var notices: Notices?
+    @State private var inviteLink: String?
+    @State private var renaming = false
+    @State private var newName = ""
+    @State private var leaving = false
+    @Environment(\.dismiss) private var dismiss
+
+    /// The name as it is now, also after a rename here.
+    private var title: String { session.servers.first { $0.id == server.id }?.name ?? server.name }
 
     var body: some View {
         List {
@@ -206,7 +214,7 @@ struct ServerView: View {
                 }
             }
         }
-        .navigationTitle(server.name)
+        .navigationTitle(title)
         .searchable(text: $words, prompt: String(localized: "search_field"))
         .onSubmit(of: .search) {
             short = words.trimmingCharacters(in: .whitespaces).count < 2
@@ -242,6 +250,48 @@ struct ServerView: View {
                 }
                 .disabled(notices == nil)
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button(String(localized: "invite_people")) {
+                        Task { inviteLink = await session.makeInvite(server.id) }
+                    }
+                    if server.mine {
+                        Button(String(localized: "server_name")) {
+                            newName = title
+                            renaming = true
+                        }
+                    } else {
+                        Button(String(localized: "server_leave"), role: .destructive) { leaving = true }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle").accessibilityLabel(String(localized: "settings"))
+                }
+            }
+        }
+        // The link goes on only where the person picks it in the system's own sheet.
+        .sheet(isPresented: Binding(get: { inviteLink != nil }, set: { if !$0 { inviteLink = nil } })) {
+            if let inviteLink {
+                VStack(spacing: 16) {
+                    Text(inviteLink).textSelection(.enabled).font(.body.monospaced())
+                    ShareLink(item: inviteLink) { Label(String(localized: "share_out"), systemImage: "square.and.arrow.up") }
+                }
+                .padding()
+                .presentationDetents([.medium])
+            }
+        }
+        .alert(String(localized: "server_name"), isPresented: $renaming) {
+            TextField(String(localized: "server_name"), text: $newName)
+            Button(String(localized: "save")) {
+                let name = newName
+                Task { _ = await session.renameServer(server.id, name) }
+            }
+            Button(String(localized: "cancel"), role: .cancel) {}
+        }
+        .confirmationDialog("\(String(localized: "server_leave")): \(title)?", isPresented: $leaving, titleVisibility: .visible) {
+            Button(String(localized: "server_leave"), role: .destructive) {
+                Task { if await session.leaveServer(server.id) { dismiss() } }
+            }
+            Button(String(localized: "cancel"), role: .cancel) {}
         }
         .task(id: server.id) {
             await session.loadChannels(server.id)

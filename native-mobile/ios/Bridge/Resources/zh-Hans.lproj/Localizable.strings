@@ -242,3 +242,6 @@
 "dm_friends" = "仅好友";
 "dm_nobody" = "没有人";
 "profile_hidden" = "隐藏我的在线状态";
+"invite_people" = "邀请成员";
+"server_name" = "服务器名称";
+"server_leave" = "离开服务器";

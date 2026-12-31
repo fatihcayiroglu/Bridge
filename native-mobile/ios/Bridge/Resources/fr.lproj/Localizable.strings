@@ -242,3 +242,6 @@
 "dm_friends" = "Amis uniquement";
 "dm_nobody" = "Personne";
 "profile_hidden" = "Masquer ma présence en ligne";
+"invite_people" = "Inviter des personnes";
+"server_name" = "Nom du serveur";
+"server_leave" = "Quitter le serveur";

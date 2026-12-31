@@ -242,3 +242,6 @@
 "dm_friends" = "Yalnızca arkadaşlar";
 "dm_nobody" = "Kimse";
 "profile_hidden" = "Çevrimiçi olduğumu gizle";
+"invite_people" = "Kişileri Davet Et";
+"server_name" = "Sunucu adı";
+"server_leave" = "Sunucudan ayrıl";

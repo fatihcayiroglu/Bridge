@@ -244,4 +244,7 @@
     <string name="dm_friends" formatted="false">仅好友</string>
     <string name="dm_nobody" formatted="false">没有人</string>
     <string name="profile_hidden" formatted="false">隐藏我的在线状态</string>
+    <string name="invite_people" formatted="false">邀请成员</string>
+    <string name="server_name" formatted="false">服务器名称</string>
+    <string name="server_leave" formatted="false">离开服务器</string>
 </resources>

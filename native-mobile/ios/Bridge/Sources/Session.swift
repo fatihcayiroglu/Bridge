@@ -519,6 +519,30 @@ final class Session: ObservableObject {
         return profile
     }
 
+    /// A link that lets someone into the server; nil where the server did not make one, and says why.
+    func makeInvite(_ serverId: String) async -> String? {
+        guard let bridge else { return nil }
+        var link: String?
+        await attempt { link = try await bridge.makeInvite(serverId: serverId) }
+        return link
+    }
+
+    /// The owner cannot leave, and is told so by the server.
+    func leaveServer(_ serverId: String) async -> Bool {
+        guard let bridge else { return false }
+        let left = await attempt { try await bridge.leaveServer(serverId: serverId) }
+        servers = bridge.servers()
+        return left
+    }
+
+    /// Only its owner may.
+    func renameServer(_ serverId: String, _ name: String) async -> Bool {
+        guard let bridge else { return false }
+        let renamed = await attempt { try await bridge.renameServer(serverId: serverId, name: name) }
+        servers = bridge.servers()
+        return renamed
+    }
+
     /// How much a server tells this person; nil where the server did not say, and says why.
     func serverNotices(_ serverId: String) async -> Notices? {
         guard let bridge else { return nil }

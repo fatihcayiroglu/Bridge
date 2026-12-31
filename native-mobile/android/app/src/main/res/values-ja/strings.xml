@@ -244,4 +244,7 @@
     <string name="dm_friends" formatted="false">友達のみ</string>
     <string name="dm_nobody" formatted="false">誰も許可しない</string>
     <string name="profile_hidden" formatted="false">オンラインであることを隠す</string>
+    <string name="invite_people" formatted="false">メンバーを招待</string>
+    <string name="server_name" formatted="false">サーバー名</string>
+    <string name="server_leave" formatted="false">サーバーから退出</string>
 </resources>

@@ -244,4 +244,7 @@
     <string name="dm_friends" formatted="false">Friends only</string>
     <string name="dm_nobody" formatted="false">Nobody</string>
     <string name="profile_hidden" formatted="false">Hide that I am online</string>
+    <string name="invite_people" formatted="false">Invite People</string>
+    <string name="server_name" formatted="false">Server name</string>
+    <string name="server_leave" formatted="false">Leave server</string>
 </resources>

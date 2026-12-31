@@ -244,4 +244,7 @@
     <string name="dm_friends" formatted="false">Только друзья</string>
     <string name="dm_nobody" formatted="false">Никто</string>
     <string name="profile_hidden" formatted="false">Скрывать, что я в сети</string>
+    <string name="invite_people" formatted="false">Пригласить людей</string>
+    <string name="server_name" formatted="false">Название сервера</string>
+    <string name="server_leave" formatted="false">Выйти с сервера</string>
 </resources>
