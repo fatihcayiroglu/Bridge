@@ -204,6 +204,38 @@ mod tests {
         assert!(!is_key(Codec::H264, &[]));
     }
 
+    /// A share whose quality changes keeps its encoder, and so its stream, for another rate of pictures or of bits;
+    /// only another size needs an encoder anew (D17-04-08): what `rtc.rs` asks before it replaces one.
+    #[test]
+    fn another_quality_keeps_the_vp8_encoder_and_another_size_does_not() {
+        let config = EncoderConfig {
+            width: 640,
+            height: 360,
+            fps: 30,
+            bitrate_kbps: 1500,
+        };
+        let out: Told = Box::new(|_| {});
+        let mut coder = Coder::new(Codec::Vp8, config, out).unwrap();
+        let slower = EncoderConfig {
+            fps: 15,
+            bitrate_kbps: 600,
+            ..config
+        };
+        assert!(coder.retune(slower), "a lower quality is the same encoder");
+        assert_eq!(coder.config(), slower);
+        let larger = EncoderConfig {
+            width: 1280,
+            height: 720,
+            ..slower
+        };
+        assert!(!coder.retune(larger), "another size begins anew");
+        assert_eq!(
+            coder.config(),
+            slower,
+            "and the one there is left as it was"
+        );
+    }
+
     /// Through the packets of the network and back, by the chip.
     #[test]
     fn h264_survives_the_packets() {
