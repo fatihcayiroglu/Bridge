@@ -154,6 +154,19 @@ final class SessionTests: XCTestCase {
         XCTAssertNil(joined, "signed in nowhere: no server is joined")
     }
 
+    func testTheLockIsOffUntilItIsTurnedOnAndCoversNothingThen() async {
+        let kept = defaults()
+        let lock = AppLock(defaults: kept)
+        XCTAssertFalse(lock.on)
+        XCTAssertFalse(lock.locked)
+        lock.leave()
+        XCTAssertFalse(lock.locked, "off: going behind other apps covers nothing")
+        await lock.choose(false)
+        XCTAssertFalse(kept.bool(forKey: "bridge.lock"))
+        kept.set(true, forKey: "bridge.lock")
+        XCTAssertTrue(AppLock(defaults: kept).locked, "on: a new start is covered")
+    }
+
     func testPinsAndASearchNeedASignInFirst() async {
         let session = Session(vault: MemoryVault(), defaults: defaults())
         let pinned = await session.pinned(serverId: "s", channelId: "c")

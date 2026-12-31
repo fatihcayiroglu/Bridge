@@ -226,3 +226,6 @@
 "saved_added" = "Message added to your Saved list.";
 "saved_already" = "This message is already in your Saved list.";
 "share_out" = "Share";
+"app_lock_setting" = "Lock with fingerprint, face or screen lock";
+"app_locked" = "Bridge is locked";
+"app_unlock" = "Unlock";

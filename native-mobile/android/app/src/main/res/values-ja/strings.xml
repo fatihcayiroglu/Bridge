@@ -228,4 +228,7 @@
     <string name="saved_added" formatted="false">メッセージを保存済み一覧に追加しました。</string>
     <string name="saved_already" formatted="false">このメッセージはすでに保存済み一覧にあります。</string>
     <string name="share_out" formatted="false">共有</string>
+    <string name="app_lock_setting" formatted="false">指紋、顔、または画面ロックでロック</string>
+    <string name="app_locked" formatted="false">Bridge はロックされています</string>
+    <string name="app_unlock" formatted="false">ロック解除</string>
 </resources>

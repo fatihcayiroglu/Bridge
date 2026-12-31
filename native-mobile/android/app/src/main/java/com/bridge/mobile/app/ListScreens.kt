@@ -36,6 +36,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -52,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -286,6 +288,9 @@ fun ServerScreen(session: Session, server: ServerRow, open: (Route) -> Unit, bac
 fun SettingsScreen(app: BridgeApplication, session: Session, open: (Route) -> Unit, back: () -> Unit) {
     val look by app.look.collectAsStateWithLifecycle()
     var showSaved by rememberSaveable { mutableStateOf(false) }
+    val locking by app.lock.on.collectAsStateWithLifecycle()
+    val activity = LocalContext.current as android.app.Activity
+    val lockTitle = stringResource(R.string.app_lock_setting)
     Scaffold(topBar = { Bar(stringResource(R.string.settings), back, session) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.theme), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
@@ -310,6 +315,19 @@ fun SettingsScreen(app: BridgeApplication, session: Session, open: (Route) -> Un
             }
             OutlinedButton(onClick = { showSaved = true }, modifier = Modifier.padding(top = 12.dp)) {
                 Text(stringResource(R.string.saved))
+            }
+            if (app.lock.offered(activity)) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .padding(top = 12.dp)
+                        .selectable(selected = locking, onClick = { app.lock.choose(activity, !locking, lockTitle) }, role = Role.Switch),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(lockTitle, modifier = Modifier.weight(1f))
+                    Switch(checked = locking, onCheckedChange = null)
+                }
             }
             Button(onClick = { app.scope.launch { session.signOut() } }, modifier = Modifier.padding(top = 12.dp)) {
                 Text(stringResource(R.string.sign_out))

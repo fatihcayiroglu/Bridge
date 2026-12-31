@@ -38,6 +38,8 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Bridge
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        # The lock of the app, only where the person turns it on (S7).
+        INFOPLIST_KEY_NSFaceIDUsageDescription: Bridge opens again only for you, when you have turned its lock on.
         # client/brand, rendered by scripts/brand/render-icons.mjs (docs/BRAND.md).
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight

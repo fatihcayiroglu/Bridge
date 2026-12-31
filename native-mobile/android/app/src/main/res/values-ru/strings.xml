@@ -228,4 +228,7 @@
     <string name="saved_added" formatted="false">Сообщение добавлено в список сохранённых.</string>
     <string name="saved_already" formatted="false">Это сообщение уже в списке сохранённых.</string>
     <string name="share_out" formatted="false">Поделиться</string>
+    <string name="app_lock_setting" formatted="false">Блокировать отпечатком, лицом или блокировкой экрана</string>
+    <string name="app_locked" formatted="false">Bridge заблокирован</string>
+    <string name="app_unlock" formatted="false">Разблокировать</string>
 </resources>

@@ -229,3 +229,6 @@ save_for_later SaveForLater
 saved_added SavedAdded
 saved_already SavedAlready
 share_out ShareOut
+app_lock_setting AppLockSetting
+app_locked AppLocked
+app_unlock AppUnlock

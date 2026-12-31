@@ -228,4 +228,7 @@
     <string name="saved_added" formatted="false">Mensaje añadido a tu lista de Guardados.</string>
     <string name="saved_already" formatted="false">Este mensaje ya está en tu lista de Guardados.</string>
     <string name="share_out" formatted="false">Compartir</string>
+    <string name="app_lock_setting" formatted="false">Bloquear con huella, rostro o bloqueo de pantalla</string>
+    <string name="app_locked" formatted="false">Bridge está bloqueado</string>
+    <string name="app_unlock" formatted="false">Desbloquear</string>
 </resources>

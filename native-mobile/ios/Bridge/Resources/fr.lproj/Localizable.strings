@@ -226,3 +226,6 @@
 "saved_added" = "Message ajouté à votre liste Enregistrés.";
 "saved_already" = "Ce message figure déjà dans votre liste Enregistrés.";
 "share_out" = "Partager";
+"app_lock_setting" = "Verrouiller par empreinte, visage ou verrouillage de l’écran";
+"app_locked" = "Bridge est verrouillé";
+"app_unlock" = "Déverrouiller";

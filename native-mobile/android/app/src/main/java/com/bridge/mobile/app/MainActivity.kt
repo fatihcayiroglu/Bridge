@@ -5,16 +5,25 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bridge.core.Place
 import com.bridge.core.ServerRow
@@ -69,6 +78,11 @@ fun BridgeApp(app: BridgeApplication, session: Session) {
             PairScreen(session, s)
         }
         is Screen.In -> {
+            val locked by app.lock.locked.collectAsStateWithLifecycle()
+            if (locked) {
+                Locked(app)
+                return
+            }
             val stack = remember(s.me.id) { mutableStateListOf<Route>() }
             // Back closes what is on top; at the list itself the system leaves the app (S4).
             BackHandler(enabled = stack.isNotEmpty()) { stack.removeAt(stack.lastIndex) }
@@ -82,5 +96,21 @@ fun BridgeApp(app: BridgeApplication, session: Session) {
                 Route.Devices -> DevicesScreen(app.scope, session, back = { stack.removeAt(stack.lastIndex) })
             }
         }
+    }
+}
+
+/** What is shown while the lock is on: nothing of the conversations, and the way to be seen again. */
+@Composable
+private fun Locked(app: BridgeApplication) {
+    val activity = LocalContext.current as android.app.Activity
+    val title = stringResource(R.string.app_unlock)
+    LaunchedEffect(Unit) { app.lock.unlock(activity, title) }
+    Column(
+        Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(stringResource(R.string.app_locked), style = MaterialTheme.typography.titleLarge)
+        Button(onClick = { app.lock.unlock(activity, title) }) { Text(stringResource(R.string.app_unlock)) }
     }
 }

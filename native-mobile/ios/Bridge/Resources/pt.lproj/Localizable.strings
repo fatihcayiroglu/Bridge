@@ -226,3 +226,6 @@
 "saved_added" = "Mensagem adicionada à sua lista de Salvos.";
 "saved_already" = "Esta mensagem já está na sua lista de Salvos.";
 "share_out" = "Compartilhar";
+"app_lock_setting" = "Bloquear com digital, rosto ou bloqueio de tela";
+"app_locked" = "O Bridge está bloqueado";
+"app_unlock" = "Desbloquear";

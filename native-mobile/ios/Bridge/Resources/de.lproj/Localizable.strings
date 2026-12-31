@@ -226,3 +226,6 @@
 "saved_added" = "Nachricht zu deiner Liste „Gespeichert“ hinzugefügt.";
 "saved_already" = "Diese Nachricht ist bereits in deiner Liste „Gespeichert“.";
 "share_out" = "Teilen";
+"app_lock_setting" = "Mit Fingerabdruck, Gesicht oder Displaysperre sperren";
+"app_locked" = "Bridge ist gesperrt";
+"app_unlock" = "Entsperren";

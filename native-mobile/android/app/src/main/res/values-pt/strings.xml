@@ -228,4 +228,7 @@
     <string name="saved_added" formatted="false">Mensagem adicionada à sua lista de Salvos.</string>
     <string name="saved_already" formatted="false">Esta mensagem já está na sua lista de Salvos.</string>
     <string name="share_out" formatted="false">Compartilhar</string>
+    <string name="app_lock_setting" formatted="false">Bloquear com digital, rosto ou bloqueio de tela</string>
+    <string name="app_locked" formatted="false">O Bridge está bloqueado</string>
+    <string name="app_unlock" formatted="false">Desbloquear</string>
 </resources>

@@ -228,4 +228,7 @@
     <string name="saved_added" formatted="false">Mesaj kaydedilenlere eklendi.</string>
     <string name="saved_already" formatted="false">Bu mesaj zaten kaydedilenlerde.</string>
     <string name="share_out" formatted="false">Paylaş</string>
+    <string name="app_lock_setting" formatted="false">Parmak izi, yüz veya ekran kilidiyle kilitle</string>
+    <string name="app_locked" formatted="false">Bridge kilitli</string>
+    <string name="app_unlock" formatted="false">Kilidi aç</string>
 </resources>

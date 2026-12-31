@@ -226,3 +226,6 @@
 "saved_added" = "Mesaj kaydedilenlere eklendi.";
 "saved_already" = "Bu mesaj zaten kaydedilenlerde.";
 "share_out" = "Paylaş";
+"app_lock_setting" = "Parmak izi, yüz veya ekran kilidiyle kilitle";
+"app_locked" = "Bridge kilitli";
+"app_unlock" = "Kilidi aç";

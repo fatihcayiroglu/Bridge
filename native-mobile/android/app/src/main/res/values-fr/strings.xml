@@ -228,4 +228,7 @@
     <string name="saved_added" formatted="false">Message ajouté à votre liste Enregistrés.</string>
     <string name="saved_already" formatted="false">Ce message figure déjà dans votre liste Enregistrés.</string>
     <string name="share_out" formatted="false">Partager</string>
+    <string name="app_lock_setting" formatted="false">Verrouiller par empreinte, visage ou verrouillage de l’écran</string>
+    <string name="app_locked" formatted="false">Bridge est verrouillé</string>
+    <string name="app_unlock" formatted="false">Déverrouiller</string>
 </resources>

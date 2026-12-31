@@ -222,6 +222,7 @@ private struct ChannelLine: View {
 struct SettingsView: View {
     @Binding var look: Look
     @EnvironmentObject private var session: Session
+    @EnvironmentObject private var lock: AppLock
     @State private var showingSaved = false
 
     var body: some View {
@@ -233,6 +234,12 @@ struct SettingsView: View {
             NavigationLink(String(localized: "pair_enter"), value: Route.letIn)
             NavigationLink(String(localized: "sessions"), value: Route.devices)
             Button(String(localized: "saved")) { showingSaved = true }
+            if lock.offered {
+                Toggle(String(localized: "app_lock_setting"), isOn: Binding(
+                    get: { lock.on },
+                    set: { wanted in Task { await lock.choose(wanted) } }
+                ))
+            }
             Button(String(localized: "sign_out"), role: .destructive) { Task { await session.signOut() } }
         }
         .navigationTitle(String(localized: "settings"))

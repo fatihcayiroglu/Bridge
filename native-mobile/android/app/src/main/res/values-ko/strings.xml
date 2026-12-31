@@ -228,4 +228,7 @@
     <string name="saved_added" formatted="false">메시지가 저장 목록에 추가되었습니다.</string>
     <string name="saved_already" formatted="false">이 메시지는 이미 저장 목록에 있습니다.</string>
     <string name="share_out" formatted="false">공유</string>
+    <string name="app_lock_setting" formatted="false">지문, 얼굴 또는 화면 잠금으로 잠그기</string>
+    <string name="app_locked" formatted="false">Bridge가 잠겨 있습니다</string>
+    <string name="app_unlock" formatted="false">잠금 해제</string>
 </resources>

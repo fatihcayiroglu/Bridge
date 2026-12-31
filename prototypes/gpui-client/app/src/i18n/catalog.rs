@@ -1685,6 +1685,10 @@ pub enum Msg {
     ShareNothing,
     /// Sending a message's words on to another app of the phone.
     ShareOut,
+    /// The phones' lock of the app by the system's own proof of the person: fingerprint, face or screen lock.
+    AppLockSetting,
+    AppLocked,
+    AppUnlock,
     ShareAsk,
     ShareNow,
     ShareInstead,
@@ -2074,7 +2078,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2040] = [
+pub static CATALOG: [Entry; 2043] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -28647,6 +28651,54 @@ pub static CATALOG: [Entry; 2040] = [
             "Compartilhar",
             "Teilen",
             "Partager",
+        ],
+    ),
+    e(
+        Msg::AppLockSetting,
+        None,
+        [
+            "Parmak izi, yüz veya ekran kilidiyle kilitle",
+            "Lock with fingerprint, face or screen lock",
+            "Bloquear con huella, rostro o bloqueo de pantalla",
+            "Блокировать отпечатком, лицом или блокировкой экрана",
+            "指紋、顔、または画面ロックでロック",
+            "지문, 얼굴 또는 화면 잠금으로 잠그기",
+            "使用指纹、面容或屏幕锁锁定",
+            "Bloquear com digital, rosto ou bloqueio de tela",
+            "Mit Fingerabdruck, Gesicht oder Displaysperre sperren",
+            "Verrouiller par empreinte, visage ou verrouillage de l’écran",
+        ],
+    ),
+    e(
+        Msg::AppLocked,
+        None,
+        [
+            "Bridge kilitli",
+            "Bridge is locked",
+            "Bridge está bloqueado",
+            "Bridge заблокирован",
+            "Bridge はロックされています",
+            "Bridge가 잠겨 있습니다",
+            "Bridge 已锁定",
+            "O Bridge está bloqueado",
+            "Bridge ist gesperrt",
+            "Bridge est verrouillé",
+        ],
+    ),
+    e(
+        Msg::AppUnlock,
+        None,
+        [
+            "Kilidi aç",
+            "Unlock",
+            "Desbloquear",
+            "Разблокировать",
+            "ロック解除",
+            "잠금 해제",
+            "解锁",
+            "Desbloquear",
+            "Entsperren",
+            "Déverrouiller",
         ],
     ),
     e(

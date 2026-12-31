@@ -68,6 +68,7 @@ private func sealedFolder() -> String? {
 @main
 struct BridgeApp: App {
     @StateObject private var session = Session(vault: KeychainVault(), sealedDir: sealedFolder())
+    @StateObject private var lock = AppLock()
     @AppStorage("bridge.look") private var look: Look = .system
     @Environment(\.scenePhase) private var phase
 
@@ -75,19 +76,24 @@ struct BridgeApp: App {
         WindowGroup {
             Root(look: $look)
                 .environmentObject(session)
+                .environmentObject(lock)
                 .task {
                     let cues = Cues()
                     session.onSound = { cue, from in cues.play(cue, from: from) }
                     await session.start()
                 }
         }
-        .onChange(of: phase) { _, now in session.awake(now == .active) }
+        .onChange(of: phase) { _, now in
+            session.awake(now == .active)
+            if now == .background { lock.leave() }
+        }
     }
 }
 
 private struct Root: View {
     @Binding var look: Look
     @EnvironmentObject private var session: Session
+    @EnvironmentObject private var lock: AppLock
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -101,7 +107,11 @@ private struct Root: View {
             case .code(let problem, let busy):
                 CodeView(problem: problem, busy: busy)
             case .inside(let me):
-                HomeView(me: me, look: $look)
+                if lock.locked {
+                    LockedView()
+                } else {
+                    HomeView(me: me, look: $look)
+                }
             case .pair(let address, let offer, let read, let ended, let problem):
                 PairView(address: address, offer: offer, read: read, ended: ended, problem: problem)
             }

@@ -228,4 +228,7 @@
     <string name="saved_added" formatted="false">消息已添加到你的已保存列表。</string>
     <string name="saved_already" formatted="false">此消息已在你的已保存列表中。</string>
     <string name="share_out" formatted="false">分享</string>
+    <string name="app_lock_setting" formatted="false">使用指纹、面容或屏幕锁锁定</string>
+    <string name="app_locked" formatted="false">Bridge 已锁定</string>
+    <string name="app_unlock" formatted="false">解锁</string>
 </resources>

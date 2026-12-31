@@ -226,3 +226,6 @@
 "saved_added" = "Mensaje añadido a tu lista de Guardados.";
 "saved_already" = "Este mensaje ya está en tu lista de Guardados.";
 "share_out" = "Compartir";
+"app_lock_setting" = "Bloquear con huella, rostro o bloqueo de pantalla";
+"app_locked" = "Bridge está bloqueado";
+"app_unlock" = "Desbloquear";

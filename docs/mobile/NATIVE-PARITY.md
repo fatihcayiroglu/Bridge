@@ -17,7 +17,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | S4 | Back button: closes what is on top, then leaves the app in the background | `mobile/` shell | built | – |
 | S5 | Status bar, safe areas, keyboard: nothing under them | `StatusBar`, `Keyboard` | built | built |
 | S6 | No network: say so, keep what was read, send what was written once it is back | `Network`, offline queue | built¹ | built¹ |
-| S7 | Unlock with fingerprint or face | biometric plugin | none | none |
+| S7 | Unlock with fingerprint or face | biometric plugin | built¹⁴ | built¹⁴ |
 | S8 | Camera, one picture, up to ten pictures | `Camera` | none | none |
 | S9 | Share out, open a link in the browser, haptics, number on the icon | plugins | built¹³ | built¹³ |
 | S10 | Voice goes on in the background, with a bar to mute and leave | background audio | none | none |
@@ -102,3 +102,7 @@ found, unpinned and saved a message against a real server in `live_server.rs`). 
 saved messages, polls, events, pages and tasks, the inbox.
 ¹³ Sharing a message's words on to another app through the system's own list, and a touch of the phone when a message is
 held for its menu (2026-12-31). Not there: opening links of a message in the browser, the number on the icon.
+¹⁴ The lock of the app (2026-12-31): off unless the person turns it on in the settings, and turned on only once the system
+has seen the person; then Bridge is covered whenever it goes behind other apps, until the system sees the person again by
+fingerprint or face, or else by the screen lock or passcode, so that nobody is locked out by a sensor. Android 11 and later
+(`AppLock.kt`, the system's own prompt), iOS (`AppLock.swift`, Face ID or Touch ID). Not tried on a real phone.
