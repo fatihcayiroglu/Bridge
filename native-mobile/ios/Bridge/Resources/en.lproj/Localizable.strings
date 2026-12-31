@@ -11,6 +11,8 @@
 "verify" = "Verify";
 "back" = "Back";
 "sign_out" = "Sign out";
+"sign_out_everywhere" = "Sign out everywhere";
+"sign_out_everywhere_hint" = "Sessions on all devices end, this one too.";
 "sign_in_missing" = "User name and password are needed.";
 "wrong_credentials" = "The username or password is incorrect.";
 "wrong_code" = "That code is not right.";

@@ -13,6 +13,8 @@
     <string name="verify" formatted="false">Vérifier</string>
     <string name="back" formatted="false">Retour</string>
     <string name="sign_out" formatted="false">Se déconnecter</string>
+    <string name="sign_out_everywhere" formatted="false">Se déconnecter partout</string>
+    <string name="sign_out_everywhere_hint" formatted="false">Les sessions sur tous les appareils se ferment, celle-ci aussi.</string>
     <string name="sign_in_missing" formatted="false">Le nom d\'utilisateur et le mot de passe sont requis.</string>
     <string name="wrong_credentials" formatted="false">Le nom d’utilisateur ou le mot de passe est incorrect.</string>
     <string name="wrong_code" formatted="false">Ce code n’est pas le bon.</string>

@@ -11,6 +11,8 @@
 "verify" = "Bestätigen";
 "back" = "Zurück";
 "sign_out" = "Abmelden";
+"sign_out_everywhere" = "Überall abmelden";
+"sign_out_everywhere_hint" = "Sitzungen auf allen Geräten enden, auch diese.";
 "sign_in_missing" = "Benutzername und Passwort werden benötigt.";
 "wrong_credentials" = "Benutzername oder Passwort ist falsch.";
 "wrong_code" = "Dieser Code stimmt nicht.";

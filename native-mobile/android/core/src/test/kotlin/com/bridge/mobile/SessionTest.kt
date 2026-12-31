@@ -95,6 +95,15 @@ class SessionTest {
     }
 
     @Test
+    fun `signing out everywhere needs a sign-in first`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val session = Session(scope, MemoryVault(), MemoryAddress())
+        assertTrue(!session.signOutEverywhere(), "signed in nowhere: nothing ends")
+        session.close()
+        scope.cancel()
+    }
+
+    @Test
     fun `a code for another device needs a server first`() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val session = Session(scope, MemoryVault(), MemoryAddress())

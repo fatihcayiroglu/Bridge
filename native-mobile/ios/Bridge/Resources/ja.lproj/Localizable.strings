@@ -11,6 +11,8 @@
 "verify" = "確認";
 "back" = "戻る";
 "sign_out" = "サインアウト";
+"sign_out_everywhere" = "すべての場所でサインアウト";
+"sign_out_everywhere_hint" = "このデバイスを含むすべてのデバイスのセッションが終了します。";
 "sign_in_missing" = "ユーザー名とパスワードが必要です。";
 "wrong_credentials" = "ユーザー名またはパスワードが正しくありません。";
 "wrong_code" = "そのコードは正しくありません。";

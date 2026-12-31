@@ -845,6 +845,19 @@ impl Bridge {
         Ok(told?)
     }
 
+    /// Here and on every other device of the account. The server ends every session first; without an
+    /// answer from it nothing has ended, and this phone stays signed in so that it can be tried again.
+    pub async fn sign_out_everywhere(&self) -> Result<(), Trouble> {
+        let session = self.0.session()?;
+        self.0
+            .heard(self.0.api.sign_out_everywhere(&session).await)?;
+        self.0.forget();
+        self.0
+            .vault
+            .erase(self.0.kept.clone())
+            .map_err(|_| Trouble::VaultClosed)
+    }
+
     pub fn me(&self) -> Option<Person> {
         self.0.state().me.as_ref().map(Person::from)
     }

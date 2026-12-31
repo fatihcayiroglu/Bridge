@@ -13,6 +13,8 @@
     <string name="verify" formatted="false">Проверить</string>
     <string name="back" formatted="false">Назад</string>
     <string name="sign_out" formatted="false">Выйти</string>
+    <string name="sign_out_everywhere" formatted="false">Выйти везде</string>
+    <string name="sign_out_everywhere_hint" formatted="false">Завершатся сеансы на всех устройствах, включая этот.</string>
     <string name="sign_in_missing" formatted="false">Нужны имя пользователя и пароль.</string>
     <string name="wrong_credentials" formatted="false">Неверное имя пользователя или пароль.</string>
     <string name="wrong_code" formatted="false">Этот код неверный.</string>

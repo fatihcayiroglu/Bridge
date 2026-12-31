@@ -13,6 +13,8 @@ two_factor_code TwoFactorCode
 verify TwoFactorVerify
 back TwoFactorBack
 sign_out SignOut
+sign_out_everywhere SignOutEverywhere
+sign_out_everywhere_hint SignOutEverywhereHint
 sign_in_missing SignInMissing
 wrong_credentials WrongCredentials
 wrong_code PhoneWrongCode

@@ -59,8 +59,9 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
    letters, or lets another in by its typed code after the password or an app's code). The list of devices (2026-12-30):
    where the account is signed in, marking a session as one's own device under a name (the password or an app's code
    again), taking the mark off, ending one session, every other one or only the unmarked ones; the core's steps are
-   tested against a real server (`rust/bridge-mobile/tests/live_server.rs`). Reading the squares with the camera, several
-   accounts and signing out everywhere are not there.
+   tested against a real server (`rust/bridge-mobile/tests/live_server.rs`). 2026-12-31: signing out everywhere, after asking, from the
+   list of devices (`Bridge::sign_out_everywhere`, tested against a real server). Reading the squares with the camera and
+   several accounts are not there.
 6. Five themes from `theme.rs`, ten languages from `i18n/catalog.rs`, the system's text size, screen-reader labels and live problems; no density or reduced-motion setting.
 
 CI (`.github/workflows/native-mobile.yml`) builds both apps and runs their session tests against a real server, on an emulator image's

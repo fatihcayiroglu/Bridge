@@ -145,6 +145,12 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(Place.group(groupId: "3").key, "g:3")
     }
 
+    func testSigningOutEverywhereNeedsASignInFirst() async {
+        let session = Session(vault: MemoryVault(), defaults: defaults())
+        let ended = await session.signOutEverywhere()
+        XCTAssertFalse(ended, "signed in nowhere: nothing ends")
+    }
+
     func testAnAccountIsMadeAndAPasswordSetAnewOnTheServersOwnPage() {
         let session = Session(vault: MemoryVault(), defaults: defaults())
         XCTAssertEqual(session.accountPageOf(typed: "Bridge.Example", page: .register)?.absoluteString,

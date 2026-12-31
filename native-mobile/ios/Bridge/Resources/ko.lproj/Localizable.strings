@@ -11,6 +11,8 @@
 "verify" = "확인";
 "back" = "뒤로";
 "sign_out" = "로그아웃";
+"sign_out_everywhere" = "모든 곳에서 로그아웃";
+"sign_out_everywhere_hint" = "이 기기를 포함한 모든 기기의 세션이 종료됩니다.";
 "sign_in_missing" = "사용자 이름과 비밀번호가 필요합니다.";
 "wrong_credentials" = "사용자 이름 또는 비밀번호가 올바르지 않습니다.";
 "wrong_code" = "코드가 올바르지 않습니다.";

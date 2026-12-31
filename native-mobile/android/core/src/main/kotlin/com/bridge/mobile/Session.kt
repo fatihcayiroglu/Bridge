@@ -577,6 +577,22 @@ class Session(
         bridge?.awake(awake)
     }
 
+    /** Here and on every other device of the account; where the server did not answer, this phone stays signed in and says so. */
+    suspend fun signOutEverywhere(): Boolean {
+        val bridge = bridge ?: return false
+        _devices.update { it.copy(busy = true, problem = null, done = null) }
+        return try {
+            bridge.signOutEverywhere()
+            signedOut(null)
+            true
+        } catch (e: Throwable) {
+            val shown = e.shown()
+            _devices.update { it.copy(busy = false, problem = shown) }
+            if (shown.problem == Problem.SignedOut) signedOut(shown)
+            false
+        }
+    }
+
     suspend fun signOut() {
         val bridge = bridge ?: return
         try {

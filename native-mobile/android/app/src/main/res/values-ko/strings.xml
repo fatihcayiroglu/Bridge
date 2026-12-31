@@ -13,6 +13,8 @@
     <string name="verify" formatted="false">확인</string>
     <string name="back" formatted="false">뒤로</string>
     <string name="sign_out" formatted="false">로그아웃</string>
+    <string name="sign_out_everywhere" formatted="false">모든 곳에서 로그아웃</string>
+    <string name="sign_out_everywhere_hint" formatted="false">이 기기를 포함한 모든 기기의 세션이 종료됩니다.</string>
     <string name="sign_in_missing" formatted="false">사용자 이름과 비밀번호가 필요합니다.</string>
     <string name="wrong_credentials" formatted="false">사용자 이름 또는 비밀번호가 올바르지 않습니다.</string>
     <string name="wrong_code" formatted="false">코드가 올바르지 않습니다.</string>

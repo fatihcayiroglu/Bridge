@@ -12,7 +12,7 @@ struct DevicesView: View {
     @State private var sealedCode: String?
 
     private enum Ending {
-        case one(SessionRow), others, unmarked
+        case one(SessionRow), others, unmarked, everywhere
     }
 
     private func ask(_ what: Ending) {
@@ -41,6 +41,8 @@ struct DevicesView: View {
                         Button(String(localized: "sessions_end_unmarked"), role: .destructive) { ask(.unmarked) }
                             .disabled(state.busy)
                     }
+                    Button(String(localized: "sign_out_everywhere"), role: .destructive) { ask(.everywhere) }
+                        .disabled(state.busy)
                 }
                 Section {
                     ForEach(view.sessions, id: \.id) { row in
@@ -79,12 +81,13 @@ struct DevicesView: View {
                     case .one(let row): await session.endDevice(row.id)
                     case .others: await session.endOtherDevices(unmarkedOnly: false)
                     case .unmarked: await session.endOtherDevices(unmarkedOnly: true)
+                    case .everywhere: await session.signOutEverywhere()
                     }
                 }
             }
             Button(String(localized: "cancel"), role: .cancel) {}
-        } message: { _ in
-            Text(String(localized: "sessions_unsure"))
+        } message: { what in
+            Text(message(what))
         }
         .onChange(of: session.devices.marking) { marking = session.devices.marking != nil }
         .sheet(isPresented: $marking, onDismiss: { session.cancelMark() }) {
@@ -92,11 +95,17 @@ struct DevicesView: View {
         }
     }
 
+    private func message(_ what: Ending) -> String {
+        if case .everywhere = what { return String(localized: "sign_out_everywhere_hint") }
+        return String(localized: "sessions_unsure")
+    }
+
     private func title(_ what: Ending) -> String {
         switch what {
         case .one(let row): return row.name.isEmpty ? row.label : row.name
         case .others: return String(localized: "sessions_end_others")
         case .unmarked: return String(localized: "sessions_end_unmarked")
+        case .everywhere: return String(localized: "sign_out_everywhere")
         }
     }
 }

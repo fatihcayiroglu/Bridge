@@ -13,6 +13,8 @@
     <string name="verify" formatted="false">確認</string>
     <string name="back" formatted="false">戻る</string>
     <string name="sign_out" formatted="false">サインアウト</string>
+    <string name="sign_out_everywhere" formatted="false">すべての場所でサインアウト</string>
+    <string name="sign_out_everywhere_hint" formatted="false">このデバイスを含むすべてのデバイスのセッションが終了します。</string>
     <string name="sign_in_missing" formatted="false">ユーザー名とパスワードが必要です。</string>
     <string name="wrong_credentials" formatted="false">ユーザー名またはパスワードが正しくありません。</string>
     <string name="wrong_code" formatted="false">そのコードは正しくありません。</string>

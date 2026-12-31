@@ -88,6 +88,9 @@ fun DevicesScreen(scope: CoroutineScope, session: Session, back: () -> Unit) {
                         Text(stringResource(R.string.sessions_end_unmarked))
                     }
                 }
+                OutlinedButton(onClick = { ending = Ending.Everywhere }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.sign_out_everywhere))
+                }
                 Text(stringResource(R.string.device_mark_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 view.sessions.forEach { row ->
                     SessionCard(
@@ -120,6 +123,7 @@ fun DevicesScreen(scope: CoroutineScope, session: Session, back: () -> Unit) {
                         is Ending.One -> "${what.row.label()}\n${stringResource(R.string.sessions_unsure)}"
                         Ending.Others -> stringResource(R.string.sessions_end_others)
                         Ending.Unmarked -> stringResource(R.string.sessions_end_unmarked)
+                        Ending.Everywhere -> stringResource(R.string.sign_out_everywhere_hint)
                     },
                 )
             },
@@ -131,6 +135,7 @@ fun DevicesScreen(scope: CoroutineScope, session: Session, back: () -> Unit) {
                             is Ending.One -> session.endDevice(what.row.id)
                             Ending.Others -> session.endOtherDevices(unmarkedOnly = false)
                             Ending.Unmarked -> session.endOtherDevices(unmarkedOnly = true)
+                            Ending.Everywhere -> session.signOutEverywhere()
                         }
                     }
                 }) { Text(stringResource(R.string.session_end)) }
@@ -146,6 +151,7 @@ private sealed interface Ending {
     data class One(val row: SessionRow) : Ending
     data object Others : Ending
     data object Unmarked : Ending
+    data object Everywhere : Ending
 }
 
 @Composable

@@ -629,6 +629,27 @@ final class Session: ObservableObject {
     /// In front of a person or not: behind other apps the core keeps no live connection.
     func awake(_ awake: Bool) { bridge?.awake(awake: awake) }
 
+    /// Here and on every other device of the account; where the server did not answer, this phone stays signed in
+    /// and says so.
+    @discardableResult
+    func signOutEverywhere() async -> Bool {
+        guard let bridge else { return false }
+        devices.busy = true
+        devices.problem = nil
+        devices.done = nil
+        do {
+            try await bridge.signOutEverywhere()
+            signedOut(nil)
+            return true
+        } catch {
+            let problem = Problem(error)
+            devices.busy = false
+            devices.problem = problem
+            if problem == .signedOut { signedOut(problem) }
+            return false
+        }
+    }
+
     func signOut() async {
         guard let bridge else { return }
         // Here it is over in any case: the core forgot the sign-in before it asked the server.

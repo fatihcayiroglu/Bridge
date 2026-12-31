@@ -11,6 +11,8 @@
 "verify" = "Verificar";
 "back" = "Atrás";
 "sign_out" = "Cerrar sesión";
+"sign_out_everywhere" = "Cerrar sesión en todas partes";
+"sign_out_everywhere_hint" = "Se cierran las sesiones en todos los dispositivos, también esta.";
 "sign_in_missing" = "Se necesitan el nombre de usuario y la contraseña.";
 "wrong_credentials" = "El nombre de usuario o la contraseña son incorrectos.";
 "wrong_code" = "Ese código no es correcto.";

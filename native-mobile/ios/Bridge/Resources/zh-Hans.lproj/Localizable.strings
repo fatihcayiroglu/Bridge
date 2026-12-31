@@ -11,6 +11,8 @@
 "verify" = "验证";
 "back" = "返回";
 "sign_out" = "退出登录";
+"sign_out_everywhere" = "在所有设备上退出";
+"sign_out_everywhere_hint" = "所有设备上的会话都会结束，包括本设备。";
 "sign_in_missing" = "需要用户名和密码。";
 "wrong_credentials" = "用户名或密码不正确。";
 "wrong_code" = "该代码不正确。";

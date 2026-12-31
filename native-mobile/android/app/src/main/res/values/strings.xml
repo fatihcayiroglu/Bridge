@@ -13,6 +13,8 @@
     <string name="verify" formatted="false">Verify</string>
     <string name="back" formatted="false">Back</string>
     <string name="sign_out" formatted="false">Sign out</string>
+    <string name="sign_out_everywhere" formatted="false">Sign out everywhere</string>
+    <string name="sign_out_everywhere_hint" formatted="false">Sessions on all devices end, this one too.</string>
     <string name="sign_in_missing" formatted="false">User name and password are needed.</string>
     <string name="wrong_credentials" formatted="false">The username or password is incorrect.</string>
     <string name="wrong_code" formatted="false">That code is not right.</string>

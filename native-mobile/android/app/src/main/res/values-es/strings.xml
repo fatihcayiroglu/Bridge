@@ -13,6 +13,8 @@
     <string name="verify" formatted="false">Verificar</string>
     <string name="back" formatted="false">Atrás</string>
     <string name="sign_out" formatted="false">Cerrar sesión</string>
+    <string name="sign_out_everywhere" formatted="false">Cerrar sesión en todas partes</string>
+    <string name="sign_out_everywhere_hint" formatted="false">Se cierran las sesiones en todos los dispositivos, también esta.</string>
     <string name="sign_in_missing" formatted="false">Se necesitan el nombre de usuario y la contraseña.</string>
     <string name="wrong_credentials" formatted="false">El nombre de usuario o la contraseña son incorrectos.</string>
     <string name="wrong_code" formatted="false">Ese código no es correcto.</string>

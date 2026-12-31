@@ -11,6 +11,8 @@
 "verify" = "Doğrula";
 "back" = "Geri";
 "sign_out" = "Çıkış yap";
+"sign_out_everywhere" = "Her yerden çıkış yap";
+"sign_out_everywhere_hint" = "Bütün cihazlardaki oturumlar kapanır, bu da kapanır.";
 "sign_in_missing" = "Kullanıcı adı ve şifre gerekli.";
 "wrong_credentials" = "Kullanıcı adı veya şifre hatalı.";
 "wrong_code" = "Bu kod doğru değil.";

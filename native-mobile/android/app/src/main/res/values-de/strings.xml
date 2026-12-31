@@ -13,6 +13,8 @@
     <string name="verify" formatted="false">Bestätigen</string>
     <string name="back" formatted="false">Zurück</string>
     <string name="sign_out" formatted="false">Abmelden</string>
+    <string name="sign_out_everywhere" formatted="false">Überall abmelden</string>
+    <string name="sign_out_everywhere_hint" formatted="false">Sitzungen auf allen Geräten enden, auch diese.</string>
     <string name="sign_in_missing" formatted="false">Benutzername und Passwort werden benötigt.</string>
     <string name="wrong_credentials" formatted="false">Benutzername oder Passwort ist falsch.</string>
     <string name="wrong_code" formatted="false">Dieser Code stimmt nicht.</string>

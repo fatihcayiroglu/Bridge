@@ -701,6 +701,39 @@ async fn a_phone_lists_the_sessions_and_ends_the_others() {
     assert_eq!(phone_a.sessions().await, Err(Trouble::SignedOut));
 }
 
+/// Signing out everywhere ends this phone's sign-in and every other one of the account, and keeps nothing.
+#[tokio::test]
+async fn a_phone_signs_out_everywhere() {
+    let base = base();
+    let owner = person(&base, "everywhere").await;
+    let other = Api::new(&base).expect("the address");
+    let Ok(bridge_net::LoginOutcome::Authenticated(laptop)) =
+        other.login(&owner.name, &owner.password).await
+    else {
+        panic!("the other device signs in");
+    };
+    let keys = Arc::new(Keys::default());
+    let (phone_a, _told) = phone(&base, &keys);
+    let Entered::In { .. } = phone_a
+        .sign_in(owner.name.clone(), owner.password.clone())
+        .await
+        .unwrap()
+    else {
+        panic!("no second step on this account")
+    };
+    assert!(phone_a.sessions().await.unwrap().sessions.len() >= 2);
+    phone_a.sign_out_everywhere().await.unwrap();
+    assert_eq!(phone_a.sessions().await, Err(Trouble::SignedOut));
+    assert!(
+        keys.0.lock().unwrap().is_empty(),
+        "nothing of it is kept on the phone"
+    );
+    assert!(
+        other.account_sessions(&laptop.token).await.is_err(),
+        "the other device is signed out too"
+    );
+}
+
 /// End-to-end encrypted direct messages between two phones (ADR-0016): one begins encryption, the other is let in,
 /// both write and read, the safety codes are the same on both sides, and a phone that starts again reads what it had.
 /// The server keeps none of the words.
