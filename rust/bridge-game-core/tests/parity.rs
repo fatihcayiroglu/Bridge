@@ -1521,7 +1521,10 @@ fn parkour_replays_typescript_inputs_exactly() {
         let ticks = run["ticks"].as_u64().expect("ticks");
         let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
         let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-        let mut game = Parkour::new(&refs, &mut Rng::new(seed));
+        let mut game = match run.get("course") {
+            None => Parkour::new(&refs, &mut Rng::new(seed)),
+            Some(raw) => Parkour::on_course(&refs, &mut Rng::new(seed), built_course(raw)),
+        };
         let log = run["log"].as_array().expect("log");
         let frames = run["frames"].as_array().expect("frames");
         let (mut next_input, mut next_frame) = (0, 0);
@@ -1531,8 +1534,8 @@ fn parkour_replays_typescript_inputs_exactly() {
                 let id = entry[1].as_str().expect("id");
                 if entry[2].as_str() == Some("lift") {
                     // The same state change the generator made: onto the finish platform.
-                    let fin = COURSE.len() - 1;
-                    let p = COURSE[fin];
+                    let fin = game.platforms.len() - 1;
+                    let p = game.platforms[fin];
                     let r = game
                         .runners
                         .iter_mut()
@@ -1652,7 +1655,105 @@ fn parkour_replays_typescript_inputs_exactly() {
             );
         }
         assert_eq!(scene.hud, ids(&want_scene["hud"]), "seed {seed} hud");
+        if let Some(view) = run.get("view") {
+            // The course goes with the view, as TypeScript sends it.
+            let course = game
+                .view("p0")
+                .course
+                .expect("a built course goes with the view");
+            assert_eq!(course.name, view["course"]["name"].as_str().expect("name"));
+            let want: Vec<&Value> = view["course"]["platforms"]
+                .as_array()
+                .expect("platforms")
+                .iter()
+                .collect();
+            assert_eq!(course.platforms.len(), want.len());
+            for (got, want) in course.platforms.iter().zip(want) {
+                assert_eq!(got.kind, want["kind"].as_str().expect("kind"));
+                assert_eq!(
+                    (got.x, got.z, got.w, got.d, got.top),
+                    (
+                        f(&want["x"]),
+                        f(&want["z"]),
+                        f(&want["w"]),
+                        f(&want["d"]),
+                        f(&want["top"])
+                    )
+                );
+                assert_eq!(
+                    got.motion
+                        .as_ref()
+                        .map(|m| (m.axis.as_str(), m.amp, m.period)),
+                    want["move"].as_object().map(|m| (
+                        m["axis"].as_str().expect("axis"),
+                        f(&m["amp"]),
+                        f(&m["period"])
+                    ))
+                );
+            }
+        } else {
+            assert!(
+                game.view("p0").course.is_none(),
+                "the usual course goes with no view"
+            );
+        }
     }
+}
+
+/// A course of the vectors as the server's door reads it, held to the same limits.
+fn built_course(raw: &Value) -> parkour::Course {
+    let platforms = raw["platforms"]
+        .as_array()
+        .expect("platforms")
+        .iter()
+        .map(|p| {
+            let wire = parkour::WirePlatform {
+                x: f(&p["x"]),
+                z: f(&p["z"]),
+                w: f(&p["w"]),
+                d: f(&p["d"]),
+                top: f(&p["top"]),
+                motion: p["move"].as_object().map(|m| parkour::WireMotion {
+                    axis: m["axis"].as_str().expect("axis").to_owned(),
+                    amp: f(&m["amp"]),
+                    period: f(&m["period"]),
+                }),
+                kind: p["kind"].as_str().expect("kind").to_owned(),
+            };
+            wire.platform().expect("a known kind")
+        })
+        .collect();
+    parkour::check_course(raw["name"].as_str().expect("name"), platforms)
+        .expect("a course that can be run")
+}
+
+#[test]
+fn a_parkour_course_is_refused_where_its_finish_cannot_be_reached() {
+    let usual: Vec<parkour::Platform> = COURSE.to_vec();
+    assert!(parkour::check_course("Usual", usual.clone()).is_ok());
+    let mut far = usual.clone();
+    let last = far.len() - 1;
+    far[last].x += 20.0;
+    assert_eq!(
+        parkour::check_course("Far", far).err(),
+        Some("unreachable_finish")
+    );
+    let mut high = usual.clone();
+    high[last].top += 3.0;
+    assert_eq!(
+        parkour::check_course("High", high).err(),
+        Some("unreachable_finish")
+    );
+    let mut moving_start = usual;
+    moving_start[0].motion = Some(parkour::Motion {
+        axis: parkour::Axis::X,
+        amp: 1.0,
+        period: 3.0,
+    });
+    assert_eq!(
+        parkour::check_course("Moving", moving_start).err(),
+        Some("invalid_course")
+    );
 }
 
 #[test]

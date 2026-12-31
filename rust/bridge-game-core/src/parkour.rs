@@ -9,6 +9,7 @@ use crate::kit::{
 };
 use crate::protocol::Intent;
 use crate::scene::{Prim, Rgb, Scene, avatar, color_for, cube};
+use std::borrow::Cow;
 use std::f64::consts::PI;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,6 +84,227 @@ pub const COURSE: [Platform; 14] = [
     },
 ];
 
+/// What a course built by a community may hold (`COURSE_LIMITS` in TypeScript).
+pub mod limits {
+    pub const PLATFORMS: usize = 40;
+    pub const NAME: usize = 40;
+    pub const MIN_X: f64 = -40.0;
+    pub const MAX_X: f64 = 240.0;
+    pub const MIN_Z: f64 = -80.0;
+    pub const MAX_Z: f64 = 80.0;
+    pub const MIN_SIDE: f64 = 1.0;
+    pub const MAX_SIDE: f64 = 24.0;
+    pub const MIN_TOP: f64 = -4.0;
+    pub const MAX_TOP: f64 = 24.0;
+    pub const MIN_AMP: f64 = 0.5;
+    pub const MAX_AMP: f64 = 6.0;
+    pub const MIN_PERIOD: f64 = 2.0;
+    pub const MAX_PERIOD: f64 = 12.0;
+    /// The highest a runner can climb in one jump from standing on a platform, with room to spare.
+    pub const RISE: f64 = 1.6;
+    /// Of the farthest a jump carries at full run, what is counted on.
+    pub const CARRY: f64 = 0.85;
+}
+
+/// A course a community built: its first platform is the start.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Course {
+    name: String,
+    platforms: Vec<Platform>,
+}
+
+impl Course {
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn platforms(&self) -> &[Platform] {
+        &self.platforms
+    }
+}
+
+/// The nearest two platforms come over the floor, wherever a moving one is on its way: squared, as in TypeScript.
+fn gap_squared(a: &Platform, b: &Platform) -> f64 {
+    let span = |p: &Platform, axis: Axis| {
+        let (lo, side) = match axis {
+            Axis::X => (p.x, p.w),
+            Axis::Z => (p.z, p.d),
+        };
+        let amp = p.motion.filter(|m| m.axis == axis).map_or(0.0, |m| m.amp);
+        (lo - amp, lo + side + amp)
+    };
+    let ((ax0, ax1), (az0, az1)) = (span(a, Axis::X), span(a, Axis::Z));
+    let ((bx0, bx1), (bz0, bz1)) = (span(b, Axis::X), span(b, Axis::Z));
+    let dx = 0f64.max(bx0 - ax1).max(ax0 - bx1);
+    let dz = 0f64.max(bz0 - az1).max(az0 - bz1);
+    dx * dx + dz * dz
+}
+
+/// Whether a runner standing on `a` can land on `b` with one jump.
+pub fn jumpable(a: &Platform, b: &Platform) -> bool {
+    let dh = b.top - a.top;
+    if dh > limits::RISE {
+        return false;
+    }
+    let t = (JUMP_V + (JUMP_V * JUMP_V - 2.0 * GRAVITY * dh).sqrt()) / GRAVITY;
+    let carry = RUN_SPEED * t * limits::CARRY;
+    gap_squared(a, b) <= carry * carry
+}
+
+/// Which platforms can be reached from the first one, jump after jump.
+pub fn reached(platforms: &[Platform]) -> Vec<bool> {
+    let mut seen: Vec<bool> = (0..platforms.len()).map(|i| i == 0).collect();
+    let mut queue = vec![0];
+    let mut at = 0;
+    while let Some(&from) = queue.get(at) {
+        at += 1;
+        for (i, to) in platforms.iter().enumerate() {
+            if !seen[i] && jumpable(&platforms[from], to) {
+                seen[i] = true;
+                queue.push(i);
+            }
+        }
+    }
+    seen
+}
+
+fn in_range(v: f64, lo: f64, hi: f64) -> bool {
+    v.is_finite() && v >= lo && v <= hi
+}
+
+/// The limits of one platform, as `parsePlatform` in TypeScript checks them.
+pub fn check_platform(p: &Platform) -> bool {
+    use limits::*;
+    let sides = in_range(p.w, MIN_SIDE, MAX_SIDE) && in_range(p.d, MIN_SIDE, MAX_SIDE);
+    let place = sides && in_range(p.x, MIN_X, MAX_X - p.w) && in_range(p.z, MIN_Z, MAX_Z - p.d);
+    let motion = p.motion.is_none_or(|m| {
+        in_range(m.amp, MIN_AMP, MAX_AMP) && in_range(m.period, MIN_PERIOD, MAX_PERIOD)
+    });
+    place && in_range(p.top, MIN_TOP, MAX_TOP) && motion && !(p.checkpoint && p.finish)
+}
+
+/// A course as `parseParkourCourse` reads it: a name, two to forty platforms, the first a checkpoint that stays still,
+/// a finish, and every checkpoint and finish within jumps of the start.
+pub fn check_course(name: &str, platforms: Vec<Platform>) -> Result<Course, &'static str> {
+    let trimmed = name.trim();
+    let named = !trimmed.is_empty()
+        && name.encode_utf16().count() <= limits::NAME
+        && !name.chars().any(|c| c <= '\u{1f}' || c == '\u{7f}');
+    if !named || platforms.len() < 2 || platforms.len() > limits::PLATFORMS {
+        return Err("invalid_course");
+    }
+    if !platforms.iter().all(check_platform) {
+        return Err("invalid_platform");
+    }
+    let start = &platforms[0];
+    if !start.checkpoint || start.motion.is_some() || !platforms.iter().any(|p| p.finish) {
+        return Err("invalid_course");
+    }
+    let seen = reached(&platforms);
+    let unreachable = platforms
+        .iter()
+        .zip(&seen)
+        .any(|(p, seen)| (p.checkpoint || p.finish) && !seen);
+    if unreachable {
+        return Err("unreachable_finish");
+    }
+    Ok(Course {
+        name: trimmed.to_owned(),
+        platforms,
+    })
+}
+
+/// A platform as it goes with a view (`wirePlatform` in TypeScript).
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "wire", derive(serde::Deserialize))]
+pub struct WirePlatform {
+    pub x: f64,
+    pub z: f64,
+    pub w: f64,
+    pub d: f64,
+    pub top: f64,
+    #[cfg_attr(feature = "wire", serde(rename = "move"))]
+    pub motion: Option<WireMotion>,
+    pub kind: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "wire", derive(serde::Deserialize))]
+pub struct WireMotion {
+    pub axis: String,
+    pub amp: f64,
+    pub period: f64,
+}
+
+impl WirePlatform {
+    pub fn of(p: &Platform) -> Self {
+        Self {
+            x: p.x,
+            z: p.z,
+            w: p.w,
+            d: p.d,
+            top: p.top,
+            motion: p.motion.map(|m| WireMotion {
+                axis: match m.axis {
+                    Axis::X => "x",
+                    Axis::Z => "z",
+                }
+                .to_owned(),
+                amp: m.amp,
+                period: m.period,
+            }),
+            kind: if p.finish {
+                "finish"
+            } else if p.checkpoint {
+                "checkpoint"
+            } else {
+                "plain"
+            }
+            .to_owned(),
+        }
+    }
+
+    /// The platform it says; `None` where its kind or axis is no known one.
+    pub fn platform(&self) -> Option<Platform> {
+        let motion = match &self.motion {
+            None => None,
+            Some(m) => Some(Motion {
+                axis: match m.axis.as_str() {
+                    "x" => Axis::X,
+                    "z" => Axis::Z,
+                    _ => return None,
+                },
+                amp: m.amp,
+                period: m.period,
+            }),
+        };
+        let (checkpoint, finish) = match self.kind.as_str() {
+            "plain" => (false, false),
+            "checkpoint" => (true, false),
+            "finish" => (false, true),
+            _ => return None,
+        };
+        Some(Platform {
+            x: self.x,
+            z: self.z,
+            w: self.w,
+            d: self.d,
+            top: self.top,
+            motion,
+            checkpoint,
+            finish,
+        })
+    }
+}
+
+/// A course of a community's own, as it goes with every view.
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "wire", derive(serde::Deserialize))]
+pub struct ViewCourse {
+    pub name: String,
+    pub platforms: Vec<WirePlatform>,
+}
+
 const GRAVITY: f64 = 26.0;
 const JUMP_V: f64 = 10.0;
 const RUN_SPEED: f64 = 7.5;
@@ -133,8 +355,8 @@ pub struct Runner {
 }
 
 /// Puts the runner in the middle of platform `idx`.
-pub fn spawn(r: &mut Runner, idx: usize, t: f64) {
-    let p = &COURSE[idx];
+pub fn spawn(r: &mut Runner, course: &[Platform], idx: usize, t: f64) {
+    let p = &course[idx];
     let o = platform_offset(p, t);
     r.pos = Vec2::new(p.x + o.x + p.w / 2.0, p.z + o.z + p.d / 2.0);
     r.y = p.top;
@@ -144,13 +366,13 @@ pub fn spawn(r: &mut Runner, idx: usize, t: f64) {
 }
 
 /// `stepRunner` in TypeScript; `t` is the time after this step.
-pub fn step_runner(r: &mut Runner, t: f64, dt: f64) {
+pub fn step_runner(r: &mut Runner, course: &[Platform], t: f64, dt: f64) {
     if r.finished.is_some() {
         return;
     }
     // Moving platforms carry a grounded runner.
     if let Some(g) = r.ground {
-        let p = &COURSE[g];
+        let p = &course[g];
         let (before, after) = (platform_offset(p, t - dt), platform_offset(p, t));
         r.pos.x += after.x - before.x;
         r.pos.z += after.z - before.z;
@@ -171,27 +393,27 @@ pub fn step_runner(r: &mut Runner, t: f64, dt: f64) {
     r.vy -= GRAVITY * dt;
     r.y += r.vy * dt;
     if r.ground
-        .is_some_and(|g| !on_platform(r.pos, &COURSE[g], t, R * 0.5))
+        .is_some_and(|g| !on_platform(r.pos, &course[g], t, R * 0.5))
     {
         r.ground = None;
     }
     if let Some(g) = r.ground {
-        r.y = COURSE[g].top;
+        r.y = course[g].top;
         r.vy = 0.0;
     } else if r.vy <= 0.0 {
         // Land on the highest platform whose top was crossed this step.
         let mut best: Option<usize> = None;
-        for (i, p) in COURSE.iter().enumerate() {
+        for (i, p) in course.iter().enumerate() {
             if on_platform(r.pos, p, t, R * 0.5)
                 && prev_y >= p.top - 0.05
                 && r.y <= p.top
-                && best.is_none_or(|b| p.top > COURSE[b].top)
+                && best.is_none_or(|b| p.top > course[b].top)
             {
                 best = Some(i);
             }
         }
         if let Some(b) = best {
-            let p = &COURSE[b];
+            let p = &course[b];
             r.y = p.top;
             r.vy = 0.0;
             r.ground = Some(b);
@@ -201,7 +423,7 @@ pub fn step_runner(r: &mut Runner, t: f64, dt: f64) {
         }
     }
     // Platform side walls: running into a higher platform's side stops you.
-    for p in &COURSE {
+    for p in course {
         if p.top > r.y + 0.3 && on_platform(r.pos, p, t, 0.0) && r.y > p.top - 3.0 {
             let o = platform_offset(p, t);
             let (cx, cz) = (p.x + o.x + p.w / 2.0, p.z + o.z + p.d / 2.0);
@@ -218,7 +440,7 @@ pub fn step_runner(r: &mut Runner, t: f64, dt: f64) {
     if r.y < FALL_Y {
         r.falls += 1;
         let at = r.checkpoint;
-        spawn(r, at, t);
+        spawn(r, course, at, t);
     }
 }
 
@@ -229,6 +451,10 @@ pub struct Parkour {
     pub podium: Vec<String>,
     pub first_finish: Option<f64>,
     pub done: bool,
+    /// The course: the one every server has, or a community's own.
+    pub platforms: Cow<'static, [Platform]>,
+    /// The name of a community's course.
+    pub course: Option<String>,
 }
 
 /// Same shape as `GameResult` in `match.ts`; scores in ranking order.
@@ -262,10 +488,32 @@ pub struct View {
     pub time: f64,
     pub podium: Vec<String>,
     pub runners: Vec<ViewRunner>,
+    /// Only a course of a community's own; the one every server has is known to every client.
+    #[cfg_attr(feature = "wire", serde(default))]
+    pub course: Option<ViewCourse>,
 }
 
 impl Parkour {
     pub fn new(players: &[&str], rng: &mut Rng) -> Self {
+        Self::made(players, rng, Cow::Borrowed(&COURSE[..]), None)
+    }
+
+    /// A round on a course a community built.
+    pub fn on_course(players: &[&str], rng: &mut Rng, course: Course) -> Self {
+        Self::made(
+            players,
+            rng,
+            Cow::Owned(course.platforms),
+            Some(course.name),
+        )
+    }
+
+    fn made(
+        players: &[&str],
+        rng: &mut Rng,
+        platforms: Cow<'static, [Platform]>,
+        course: Option<String>,
+    ) -> Self {
         let mut order: Vec<String> = players.iter().map(|s| (*s).to_owned()).collect();
         rng.shuffle(&mut order);
         let runners = order
@@ -287,7 +535,7 @@ impl Parkour {
                     falls: 0,
                     jump_held: false,
                 };
-                spawn(&mut r, 0, 0.0);
+                spawn(&mut r, &platforms, 0, 0.0);
                 r.pos.x += f64::from(i % 4) * 1.2 - 1.8;
                 r.pos.z += f64::from(i / 4) * 1.2 - 1.2;
                 r
@@ -299,6 +547,8 @@ impl Parkour {
             podium: Vec::new(),
             first_finish: None,
             done: false,
+            platforms,
+            course,
         }
     }
 
@@ -323,7 +573,7 @@ impl Parkour {
         }
         self.time += dt;
         for r in &mut self.runners {
-            step_runner(r, self.time, dt);
+            step_runner(r, &self.platforms, self.time, dt);
         }
         let n = self.runners.len();
         for i in 0..n {
@@ -338,7 +588,7 @@ impl Parkour {
             }
         }
         for r in &mut self.runners {
-            if r.finished.is_none() && r.ground.is_some_and(|g| COURSE[g].finish) {
+            if r.finished.is_none() && r.ground.is_some_and(|g| self.platforms[g].finish) {
                 r.finished = Some(round4(self.time));
                 self.podium.push(r.id.clone());
                 self.first_finish.get_or_insert(self.time);
@@ -431,6 +681,10 @@ impl Parkour {
                     finished: r.finished,
                 })
                 .collect(),
+            course: self.course.as_ref().map(|name| ViewCourse {
+                name: name.clone(),
+                platforms: self.platforms.iter().map(WirePlatform::of).collect(),
+            }),
         }
     }
 }
@@ -443,8 +697,51 @@ const STONE: Rgb = [0.75, 0.75, 0.8];
 
 /// Same scene as `parkourScene` in TypeScript.
 pub fn scene(v: &View) -> Scene {
+    let course: Cow<'_, [Platform]> = match &v.course {
+        Some(c) => c
+            .platforms
+            .iter()
+            .filter_map(WirePlatform::platform)
+            .filter(check_platform)
+            .collect(),
+        None => Cow::Borrowed(&COURSE[..]),
+    };
     let mut prims: Vec<Prim> = vec![cube(40.0, -10.5, 0.0, 140.0, 0.4, 60.0, WATER)];
-    for p in &COURSE {
+    if v.course.is_some() {
+        // The water under a course of its own, as wide as the course.
+        let along =
+            |p: &Platform, axis: Axis| p.motion.filter(|m| m.axis == axis).map_or(0.0, |m| m.amp);
+        let x0 = course
+            .iter()
+            .map(|p| p.x - along(p, Axis::X))
+            .fold(f64::INFINITY, f64::min)
+            - 10.0;
+        let x1 = course
+            .iter()
+            .map(|p| p.x + p.w + along(p, Axis::X))
+            .fold(f64::NEG_INFINITY, f64::max)
+            + 10.0;
+        let z0 = course
+            .iter()
+            .map(|p| p.z - along(p, Axis::Z))
+            .fold(f64::INFINITY, f64::min)
+            - 10.0;
+        let z1 = course
+            .iter()
+            .map(|p| p.z + p.d + along(p, Axis::Z))
+            .fold(f64::NEG_INFINITY, f64::max)
+            + 10.0;
+        prims[0] = cube(
+            (x0 + x1) / 2.0,
+            -10.5,
+            (z0 + z1) / 2.0,
+            x1 - x0,
+            0.4,
+            z1 - z0,
+            WATER,
+        );
+    }
+    for p in course.iter() {
         let o = platform_offset(p, v.time);
         let colour = if p.finish {
             FINISH
@@ -481,7 +778,7 @@ pub fn scene(v: &View) -> Scene {
             finished: Some(t), ..
         }) => format!("Finished in {} s", js_to_fixed(*t, 1)),
         Some(me) => {
-            let reached = COURSE[..=me.cp.min(COURSE.len() - 1)]
+            let reached = course[..=me.cp.min(course.len().saturating_sub(1))]
                 .iter()
                 .filter(|p| p.checkpoint)
                 .count();

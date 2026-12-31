@@ -18,7 +18,7 @@ import { footballGame, footballScene } from '../football.ts';
 import { dodgeballGame, dodgeScene } from '../dodgeball.ts';
 import { escapeGame, escapeScene, nearestInteractable, INTERACTABLES } from '../escape.ts';
 import { golfGame, golfScene, HOLES, parseCourse } from '../golf.ts';
-import { parkourGame, parkourScene, COURSE, platformOffset } from '../parkour.ts';
+import { parkourGame, parkourScene, COURSE, platformOffset, parseParkourCourse } from '../parkour.ts';
 import { poolGame, poolScene, TABLE } from '../pool.ts';
 import { GAME_MODULES, CONTROLS, SCENES } from '../index.ts';
 import { WORLD_DISTRICTS, WORLD_PORTALS, isWalkableWorldSegment, nearbyWorldPortal, visibleWorldDistricts, worldDistrictAt } from '../../world-map.ts';
@@ -388,9 +388,12 @@ write('golf-courses.json', courses.map(raw => ({ raw, course: parseCourse(raw) }
 // all happen; aim is coarse (quarter steps) to keep the log short. Nobody this simple reaches
 // the finish, so one round puts a runner on the finish platform (a logged state change that
 // Rust applies too) to cover the podium, the grace period and the ranking.
-function parkourRun(seed, n, ticks, lift = null) {
+function parkourRun(seed, n, ticks, lift = null, built = null) {
   const players = Array.from({ length: n }, (_, i) => `p${i}`);
-  const s = parkourGame.create(players, new Rng(seed));
+  const setup = built === null ? null : parkourGame.parseSetup({ course: built });
+  if (built !== null && setup === null) throw new Error('the course of the vectors must be one that can be run');
+  const s = setup === null ? parkourGame.create(players, new Rng(seed)) : parkourGame.create(players, new Rng(seed), setup);
+  const COURSE = s.platforms;
   const noise = new Rng((seed ^ 0x6a09e667) >>> 0);
   // `+ 0` turns -0 into 0: JSON cannot carry -0, and its sign reaches atan2 (facing).
   const q = v => Math.round(v * 4) / 4 + 0;
@@ -429,9 +432,43 @@ function parkourRun(seed, n, ticks, lift = null) {
     if (finished) break;
   }
   const scene = parkourScene(parkourGame.view(s, 'p0'));
-  return { seed, n, ticks, log, frames, result: parkourGame.result(s), scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
+  return { seed, n, ticks, log, frames, result: parkourGame.result(s), scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud },
+    ...(built === null ? {} : { course: built, view: parkourGame.view(s, 'p0') }) };
 }
-write('parkour.json', [parkourRun(3, 2, 5000), parkourRun(19, 5, 2000), parkourRun(44, 9, 5000, { t: 600, id: 'p3' })]);
+// A community's course (D10-20-02): stairs, a platform that slides across a gap, a drop and a finish up a step.
+const plat = (x, z, w, d, top, kind = 'plain', move = null) => ({ x, z, w, d, top, move, kind });
+const BUILT = {
+  name: ' Rooftops ',
+  platforms: [
+    plat(-4, -4, 8, 8, 0, 'checkpoint'),
+    plat(6, -2, 3, 4, 1), plat(11, -2, 3, 4, 2.2),
+    plat(17, -1.5, 3, 3, 2.2, 'plain', { axis: 'x', amp: 2, period: 5 }),
+    plat(26, -3, 6, 6, 1.5, 'checkpoint'),
+    plat(34, -1, 3, 3, 0.5, 'plain', { axis: 'z', amp: 3, period: 3.5 }),
+    plat(40, -4, 8, 8, 1.8, 'finish'),
+  ],
+};
+write('parkour.json', [parkourRun(3, 2, 5000), parkourRun(19, 5, 2000), parkourRun(44, 9, 5000, { t: 600, id: 'p3' }), parkourRun(8, 4, 4000, { t: 900, id: 'p1' }, BUILT)]);
+// What `parseParkourCourse` takes and refuses, for the Rust door's reading of the same setups.
+const built = (change, at = 1) => { const c = structuredClone(BUILT); c.platforms[at] = { ...c.platforms[at], ...change }; return c; };
+const parkourCourses = [
+  BUILT, built({}),
+  { name: 'Usual', platforms: COURSE.map(p => plat(p.x, p.z, p.w, p.d, p.top, p.finish ? 'finish' : p.checkpoint ? 'checkpoint' : 'plain', p.move ? { ...p.move } : null)) },
+  { ...structuredClone(BUILT), name: '' }, { ...structuredClone(BUILT), name: 'x'.repeat(40) }, { ...structuredClone(BUILT), name: 'x'.repeat(41) },
+  { ...structuredClone(BUILT), name: 'Bell\u0007' }, { ...structuredClone(BUILT), author: 'x' },
+  { name: 'Short', platforms: [plat(-4, -4, 8, 8, 0, 'checkpoint')] },
+  { name: 'Forty', platforms: [plat(-4, -4, 8, 8, 0, 'checkpoint'), ...Array.from({ length: 38 }, (_, i) => plat(5 + i * 5, -2, 3, 4, 0)), plat(195, -2, 3, 4, 0, 'finish')] },
+  { name: 'Many', platforms: [plat(-4, -4, 8, 8, 0, 'checkpoint'), ...Array.from({ length: 39 }, (_, i) => plat(5 + i * 5, -2, 3, 4, 0)), plat(200, -2, 3, 4, 0, 'finish')] },
+  built({ kind: 'plain' }, 0), built({ move: { axis: 'x', amp: 1, period: 3 } }, 0), built({ kind: 'plain' }, 6),
+  built({ x: 60 }, 6), built({ top: 4 }, 6), built({ top: 3.8 }, 2), built({ top: 3.9 }, 2),
+  built({ w: 0.9 }), built({ w: 24 }), built({ d: 24.1 }), built({ x: -40.1 }), built({ x: 237 }), built({ x: 238 }), built({ z: 80 }),
+  built({ top: -4 }), built({ top: -4.1 }), built({ top: 24.1 }), built({ kind: 'lava' }), built({ kind: 'Plain' }),
+  built({ move: { axis: 'y', amp: 1, period: 3 } }), built({ move: { axis: 'x', amp: 0.4, period: 3 } }), built({ move: { axis: 'x', amp: 6.1, period: 3 } }),
+  built({ move: { axis: 'x', amp: 1, period: 1.9 } }), built({ move: { axis: 'x', amp: 1, period: 12.1 } }), built({ move: { axis: 'x', amp: 1 } }),
+  built({ move: { axis: 'x', amp: 1, period: 3, phase: 1 } }), built({ move: 'x' }), built({ colour: 'red' }), built({ top: '1' }),
+  'Rooftops', null, [], { platforms: [] },
+];
+write('parkour-courses.json', parkourCourses.map(raw => ({ raw, course: parseParkourCourse(raw) })));
 
 // 13. 8-Ball Pool, replayed from TypeScript's input log. When the balls are still, the shooter
 // (with ball in hand, after a placement attempt that may be illegal) aims at a live ball of its

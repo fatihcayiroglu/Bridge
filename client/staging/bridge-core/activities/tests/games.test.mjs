@@ -7,7 +7,7 @@ import { golfGame, golfScene, HOLES, parseCourse, reachable, COURSE_LIMITS } fro
 import { poolGame, resolveShot, rack } from '../games/pool.ts';
 import { towerGame, landBlock } from '../games/tower.ts';
 import { kartGame, TRACK, trackDistance } from '../games/kart.ts';
-import { parkourGame, COURSE } from '../games/parkour.ts';
+import { parkourGame, parkourScene, COURSE, parseParkourCourse, wirePlatform, jumpable, COURSE_LIMITS as PARKOUR_LIMITS } from '../games/parkour.ts';
 import { footballGame, PITCH } from '../games/football.ts';
 import { hideSeekGame } from '../games/hideseek.ts';
 import { dodgeballGame } from '../games/dodgeball.ts';
@@ -275,6 +275,65 @@ test('parkour: gravity, landing, jump, fall respawn at checkpoint, finish podium
   r.input = idle; r.pos = { x: COURSE[fin].x + 2, z: COURSE[fin].z + 2 }; r.y = COURSE[fin].top + 0.5; r.vy = 0; r.ground = null;
   run(parkourGame, s, 1);
   assert.deepEqual(s.podium, [r.id]);
+});
+
+const plat = (over = {}) => ({ x: 0, z: 0, w: 4, d: 4, top: 0, move: null, kind: 'plain', ...over });
+const builtCourse = (over = {}) => ({ name: 'Rooftops', platforms: [
+  plat({ x: -4, z: -4, w: 8, d: 8, kind: 'checkpoint' }),
+  plat({ x: 6, z: -2, top: 1 }),
+  plat({ x: 12, z: -2, top: 1.5, move: { axis: 'z', amp: 2, period: 4 } }),
+  plat({ x: 18, z: -4, w: 8, d: 8, top: 2, kind: 'finish' }),
+], ...over });
+
+test('parkour courses: the course every server has can be built, and a built one is read strictly', () => {
+  const official = { name: 'Original', platforms: COURSE.map(wirePlatform) };
+  assert.ok(parseParkourCourse(official), 'every checkpoint and the finish of the usual course can be reached');
+  const read = parseParkourCourse({ ...builtCourse(), name: '  Rooftops  ' });
+  assert.equal(read.name, 'Rooftops');
+  assert.equal(read.platforms.length, 4);
+  assert.deepEqual(read.platforms[2].move, { axis: 'z', amp: 2, period: 4 });
+  assert.equal(read.platforms[3].finish, true);
+  const swap = (i, p) => { const c = builtCourse(); c.platforms[i] = p; return c; };
+  for (const bad of [
+    null, [], {}, { name: 'x' }, { ...builtCourse(), extra: 1 }, builtCourse({ name: '' }), builtCourse({ name: 'a'.repeat(41) }),
+    builtCourse({ name: 'a\u0007' }), builtCourse({ platforms: [] }), builtCourse({ platforms: [plat({ kind: 'checkpoint' })] }),
+    builtCourse({ platforms: Array.from({ length: PARKOUR_LIMITS.platforms + 1 }, (_, i) => plat({ x: i * 5, kind: i ? 'plain' : 'checkpoint' })) }),
+    swap(0, plat({ x: -4, z: -4, w: 8, d: 8 })),                                  // the start is not a checkpoint
+    swap(0, plat({ x: -4, z: -4, w: 8, d: 8, kind: 'checkpoint', move: { axis: 'x', amp: 1, period: 3 } })), // a moving start
+    swap(3, plat({ x: 18, z: -4, w: 8, d: 8, top: 2 })),                           // no finish
+    swap(3, plat({ x: 40, z: -4, w: 8, d: 8, top: 2, kind: 'finish' })),           // too far to jump to
+    swap(3, plat({ x: 18, z: -4, w: 8, d: 8, top: 4, kind: 'finish' })),           // too high to climb
+    swap(1, { ...plat({ x: 6 }), colour: 'red' }), swap(1, { x: 6, z: 0, w: 4, d: 4, top: 0, kind: 'plain' }),
+    swap(1, plat({ x: 6, w: 0.5 })), swap(1, plat({ x: 6, top: 30 })), swap(1, plat({ x: 6, kind: 'lava' })),
+    swap(1, plat({ x: 6, move: { axis: 'y', amp: 1, period: 3 } })), swap(1, plat({ x: 6, move: { axis: 'x', amp: 9, period: 3 } })),
+    swap(1, plat({ x: 6, move: { axis: 'x', amp: 1, period: 3, speed: 2 } })), swap(1, plat({ x: 6, top: NaN })),
+  ]) assert.equal(parseParkourCourse(bad), null, JSON.stringify(bad)?.slice(0, 90));
+  // A gap that a moving platform closes on its way can be jumped.
+  const far = { x: 10, z: 0, w: 3, d: 3, top: 0 };
+  assert.equal(jumpable({ x: 0, z: 0, w: 3, d: 3, top: 0 }, far), false);
+  assert.equal(jumpable({ x: 0, z: 0, w: 3, d: 3, top: 0 }, { ...far, move: { axis: 'x', amp: 4, period: 4 } }), true);
+});
+
+test('parkour courses: the host chooses one, everybody runs and sees it, and a runner finishes on it', () => {
+  const c = clock();
+  const m = new GameMatch(parkourGame, 'roof1', c.now, () => 4);
+  const ga = m.join('alice');
+  m.join('bob');
+  assert.throws(() => m.start('alice', ga, { course: builtCourse({ platforms: [] }) }), /invalid_setup/);
+  m.start('alice', ga, { course: builtCourse() });
+  const view = m.snapshot('bob').view;
+  assert.equal(view.course.name, 'Rooftops');
+  assert.equal(view.course.platforms.length, 4);
+  assert.deepEqual(view.course.platforms[3], plat({ x: 18, z: -4, w: 8, d: 8, top: 2, kind: 'finish' }));
+  assert.ok(parkourScene(view).prims.length > 4);
+  const plain = parkourGame.view(parkourGame.create(['a', 'b'], new Rng(1)), 'a');
+  assert.equal(plain.course, undefined, 'the usual course goes with no view');
+  const s = parkourGame.create(['a', 'b'], new Rng(3), { course: parseParkourCourse(builtCourse()) });
+  const r = s.runners[0];
+  assert.ok(r.pos.x > -4 && r.pos.x < 4, 'everybody starts on the first platform');
+  r.input = idle; r.pos = { x: 22, z: 0 }; r.y = 2.5; r.vy = 0; r.ground = null;
+  run(parkourGame, s, 1);
+  assert.deepEqual(s.podium, [r.id], 'its finish is the finish');
 });
 
 test('football: kick reach, goals score and reset kickoff, clock ends the match', () => {

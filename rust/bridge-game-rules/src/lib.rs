@@ -12,7 +12,7 @@ use bridge_game_core::games::{Game, View, lookup};
 use bridge_game_core::kit::{Box2, Vec2, round4};
 use bridge_game_core::protocol::{Intent, Outcome};
 use bridge_game_core::tower_physics::TowerPhysics;
-use bridge_game_core::{dodgeball, escape, football, golf, hideseek, kart, lastone, pool};
+use bridge_game_core::{dodgeball, escape, football, golf, hideseek, kart, lastone, parkour, pool};
 use serde_json::{Map, Value, json};
 
 /// `exactKeys` in kit.ts: an object (not an array) with exactly these keys.
@@ -165,6 +165,52 @@ pub fn parse_course(raw: &Value) -> Option<golf::Course> {
     golf::check_course(c["name"].as_str()?, holes).ok()
 }
 
+/// One platform as `parsePlatform` in parkour.ts reads it: every key there, `move` null or how it goes.
+fn platform(v: &Value) -> Option<parkour::Platform> {
+    let m = exact(v, &["x", "z", "w", "d", "top", "move", "kind"])?;
+    let motion = match &m["move"] {
+        Value::Null => None,
+        raw => {
+            let mv = exact(raw, &["axis", "amp", "period"])?;
+            Some(parkour::WireMotion {
+                axis: mv["axis"].as_str()?.to_owned(),
+                amp: mv["amp"].as_f64()?,
+                period: mv["period"].as_f64()?,
+            })
+        }
+    };
+    parkour::WirePlatform {
+        x: m["x"].as_f64()?,
+        z: m["z"].as_f64()?,
+        w: m["w"].as_f64()?,
+        d: m["d"].as_f64()?,
+        top: m["top"].as_f64()?,
+        motion,
+        kind: m["kind"].as_str()?.to_owned(),
+    }
+    .platform()
+}
+
+/// `parseSetup` of Parkour Party, as strictly as `parseParkourCourse` in parkour.ts reads a course.
+pub fn parse_parkour_course(raw: &Value) -> Option<parkour::Course> {
+    let m = exact(raw, &["course"])?;
+    let c = exact(&m["course"], &["name", "platforms"])?;
+    let platforms = c["platforms"].as_array()?;
+    if platforms.len() < 2 || platforms.len() > parkour::limits::PLATFORMS {
+        return None;
+    }
+    let platforms = platforms.iter().map(platform).collect::<Option<Vec<_>>>()?;
+    parkour::check_course(c["name"].as_str()?, platforms).ok()
+}
+
+fn wire_platform(p: &parkour::WirePlatform) -> Value {
+    json!({
+        "x": p.x, "z": p.z, "w": p.w, "d": p.d, "top": p.top,
+        "move": p.motion.as_ref().map(|m| json!({"axis": m.axis, "amp": m.amp, "period": m.period})),
+        "kind": p.kind,
+    })
+}
+
 fn wire_hole(h: &golf::Hole) -> Value {
     json!({
         "name": h.name, "w": h.w, "d": h.d, "par": h.par,
@@ -228,10 +274,16 @@ pub fn wire_view(view: View) -> Value {
             "viewer": v.viewer, "time": v.time, "laps": kart::LAPS, "ranking": v.ranking,
             "karts": v.karts.iter().map(|k| json!({"id": k.id, "x": k.x, "z": k.z, "h": k.h, "lap": k.lap, "finished": k.finished, "speed": k.speed})).collect::<Vec<_>>(),
         }),
-        View::Parkour(v) => json!({
-            "viewer": v.viewer, "time": v.time, "podium": v.podium,
-            "runners": v.runners.iter().map(|r| json!({"id": r.id, "x": r.x, "y": r.y, "z": r.z, "f": r.f, "cp": r.cp, "falls": r.falls, "finished": r.finished})).collect::<Vec<_>>(),
-        }),
+        View::Parkour(v) => {
+            let mut view = json!({
+                "viewer": v.viewer, "time": v.time, "podium": v.podium,
+                "runners": v.runners.iter().map(|r| json!({"id": r.id, "x": r.x, "y": r.y, "z": r.z, "f": r.f, "cp": r.cp, "falls": r.falls, "finished": r.finished})).collect::<Vec<_>>(),
+            });
+            if let Some(c) = &v.course {
+                view["course"] = json!({"name": c.name, "platforms": c.platforms.iter().map(wire_platform).collect::<Vec<_>>()});
+            }
+            view
+        }
         View::Football(v) => json!({
             "viewer": v.viewer, "score": v.score, "clock": v.clock, "limit": football::MATCH_SECONDS, "event": v.event,
             "pause": v.pause, "ball": {"x": v.ball.x, "z": v.ball.z},
@@ -291,7 +343,7 @@ impl Rules {
         Self::with_setup(id, players, seed, None)
     }
 
-    /// `setup` is the host's choice as `parseSetup` reads it: only mini golf has one, a community's course.
+    /// `setup` is the host's choice as `parseSetup` reads it: a community's course, for mini golf and Parkour Party.
     pub fn with_setup(
         id: &str,
         players: &[&str],
@@ -303,6 +355,11 @@ impl Rules {
             Some(raw) if id == "mini-golf" => {
                 Game::golf_on_course(players, seed, parse_course(raw).ok_or("invalid_setup")?)?
             }
+            Some(raw) if id == "parkour-party" => Game::parkour_on_course(
+                players,
+                seed,
+                parse_parkour_course(raw).ok_or("invalid_setup")?,
+            )?,
             Some(_) => return Err("invalid_setup"),
         };
         let id = game.info().id;
@@ -393,6 +450,64 @@ mod tests {
             }
         }
         assert!(parse_course(&json!({"course": cases[0]["raw"], "more": 1})).is_none());
+    }
+
+    #[test]
+    fn parkour_courses_are_read_as_strictly_as_in_typescript() {
+        let cases: Value = serde_json::from_str(include_str!(
+            "../../bridge-game-core/vectors/parkour-courses.json"
+        ))
+        .expect("vectors");
+        for (i, case) in cases.as_array().expect("cases").iter().enumerate() {
+            let read = parse_parkour_course(&json!({"course": case["raw"]}));
+            match (&read, &case["course"]) {
+                (None, Value::Null) => {}
+                (Some(course), want) => {
+                    let platforms: Vec<Value> = course
+                        .platforms()
+                        .iter()
+                        .map(|p| wire_platform(&parkour::WirePlatform::of(p)))
+                        .collect();
+                    let got = json!({"name": course.name(), "platforms": platforms});
+                    assert!(alike(&got, want), "case {i}: {got} is not {want}");
+                }
+                (None, want) => panic!("case {i}: refused, but TypeScript reads {want}"),
+            }
+        }
+    }
+
+    #[test]
+    fn parkour_party_takes_a_course_and_its_view_carries_it() {
+        let cases: Value = serde_json::from_str(include_str!(
+            "../../bridge-game-core/vectors/parkour-courses.json"
+        ))
+        .expect("vectors");
+        let setup = json!({"course": cases[0]["raw"]});
+        let rules =
+            Rules::with_setup("parkour-party", &["a", "b"], 3, Some(&setup)).expect("a course");
+        let view = rules.view("a");
+        assert_eq!(view["course"]["name"], "Rooftops");
+        assert!(alike(
+            &view["course"]["platforms"],
+            &cases[0]["raw"]["platforms"]
+        ));
+        assert_eq!(
+            Rules::with_setup(
+                "parkour-party",
+                &["a", "b"],
+                3,
+                Some(&json!({"course": cases[3]["raw"]}))
+            )
+            .err(),
+            Some("invalid_setup")
+        );
+        assert!(
+            Rules::new("parkour-party", &["a", "b"], 3)
+                .expect("parkour")
+                .view("a")
+                .get("course")
+                .is_none()
+        );
     }
 
     #[test]

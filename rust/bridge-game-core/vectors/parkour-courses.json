@@ -1,0 +1,4612 @@
+[
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": {
+   "name": "Rooftops",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  }
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": {
+   "name": "Rooftops",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  }
+ },
+ {
+  "raw": {
+   "name": "Usual",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0.6,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1.4,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 16,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 4
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 22,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 2.2,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 30,
+     "z": -1,
+     "w": 2,
+     "d": 2,
+     "top": 3,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 34,
+     "z": 1,
+     "w": 2,
+     "d": 2,
+     "top": 3.8,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 38,
+     "z": -1,
+     "w": 2,
+     "d": 2,
+     "top": 4.6,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 42,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 4.6,
+     "move": {
+      "axis": "x",
+      "amp": 2.5,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 50,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 4,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 58,
+     "z": -6,
+     "w": 10,
+     "d": 1.5,
+     "top": 4,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 58,
+     "z": 4.5,
+     "w": 10,
+     "d": 1.5,
+     "top": 4,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 70,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 5,
+     "move": {
+      "axis": "z",
+      "amp": 4,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 76,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 5.5,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": {
+   "name": "Usual",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0.6,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1.4,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 16,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 4
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 22,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 2.2,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 30,
+     "z": -1,
+     "w": 2,
+     "d": 2,
+     "top": 3,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 34,
+     "z": 1,
+     "w": 2,
+     "d": 2,
+     "top": 3.8,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 38,
+     "z": -1,
+     "w": 2,
+     "d": 2,
+     "top": 4.6,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 42,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 4.6,
+     "move": {
+      "axis": "x",
+      "amp": 2.5,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 50,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 4,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 58,
+     "z": -6,
+     "w": 10,
+     "d": 1.5,
+     "top": 4,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 58,
+     "z": 4.5,
+     "w": 10,
+     "d": 1.5,
+     "top": 4,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 70,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 5,
+     "move": {
+      "axis": "z",
+      "amp": 4,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 76,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 5.5,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  }
+ },
+ {
+  "raw": {
+   "name": "",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": {
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  }
+ },
+ {
+  "raw": {
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": "Bell\u0007",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ],
+   "author": "x"
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": "Short",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": "Forty",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 5,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 10,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 15,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 20,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 25,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 30,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 35,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 45,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 50,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 55,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 60,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 65,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 70,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 75,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 80,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 85,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 90,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 95,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 100,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 105,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 110,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 115,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 120,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 125,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 130,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 135,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 140,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 145,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 150,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 155,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 160,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 165,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 170,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 175,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 180,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 185,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 190,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 195,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": {
+   "name": "Forty",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 5,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 10,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 15,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 20,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 25,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 30,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 35,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 45,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 50,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 55,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 60,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 65,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 70,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 75,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 80,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 85,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 90,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 95,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 100,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 105,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 110,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 115,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 120,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 125,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 130,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 135,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 140,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 145,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 150,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 155,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 160,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 165,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 170,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 175,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 180,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 185,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 190,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 195,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  }
+ },
+ {
+  "raw": {
+   "name": "Many",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 5,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 10,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 15,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 20,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 25,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 30,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 35,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 45,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 50,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 55,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 60,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 65,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 70,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 75,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 80,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 85,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 90,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 95,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 100,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 105,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 110,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 115,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 120,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 125,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 130,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 135,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 140,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 145,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 150,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 155,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 160,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 165,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 170,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 175,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 180,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 185,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 190,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 195,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 200,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 0,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": {
+      "axis": "x",
+      "amp": 1,
+      "period": 3
+     },
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "plain"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 60,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 4,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 3.8,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 3.9,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 0.9,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 24,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": {
+   "name": "Rooftops",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 24,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  }
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 24.1,
+     "top": 1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": -40.1,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 237,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 238,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": 80,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": -4,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": -4.1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 24.1,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "lava"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "Plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": {
+      "axis": "y",
+      "amp": 1,
+      "period": 3
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": {
+      "axis": "x",
+      "amp": 0.4,
+      "period": 3
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": {
+      "axis": "x",
+      "amp": 6.1,
+      "period": 3
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": {
+      "axis": "x",
+      "amp": 1,
+      "period": 1.9
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": {
+      "axis": "x",
+      "amp": 1,
+      "period": 12.1
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": {
+      "axis": "x",
+      "amp": 1
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": {
+      "axis": "x",
+      "amp": 1,
+      "period": 3,
+      "phase": 1
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": "x",
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 1,
+     "move": null,
+     "kind": "plain",
+     "colour": "red"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": " Rooftops ",
+   "platforms": [
+    {
+     "x": -4,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 0,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 6,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": "1",
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 11,
+     "z": -2,
+     "w": 3,
+     "d": 4,
+     "top": 2.2,
+     "move": null,
+     "kind": "plain"
+    },
+    {
+     "x": 17,
+     "z": -1.5,
+     "w": 3,
+     "d": 3,
+     "top": 2.2,
+     "move": {
+      "axis": "x",
+      "amp": 2,
+      "period": 5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 26,
+     "z": -3,
+     "w": 6,
+     "d": 6,
+     "top": 1.5,
+     "move": null,
+     "kind": "checkpoint"
+    },
+    {
+     "x": 34,
+     "z": -1,
+     "w": 3,
+     "d": 3,
+     "top": 0.5,
+     "move": {
+      "axis": "z",
+      "amp": 3,
+      "period": 3.5
+     },
+     "kind": "plain"
+    },
+    {
+     "x": 40,
+     "z": -4,
+     "w": 8,
+     "d": 8,
+     "top": 1.8,
+     "move": null,
+     "kind": "finish"
+    }
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": "Rooftops",
+  "course": null
+ },
+ {
+  "raw": null,
+  "course": null
+ },
+ {
+  "raw": [],
+  "course": null
+ },
+ {
+  "raw": {
+   "platforms": []
+  },
+  "course": null
+ }
+]

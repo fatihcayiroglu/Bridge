@@ -297,6 +297,12 @@ pub enum Game {
     LastOne(LastOne),
 }
 
+/// A course a community built, for the game it was built for.
+enum Built {
+    Golf(golf::Course),
+    Parkour(parkour::Course),
+}
+
 impl Game {
     /// Starts `id` for `players` from `seed`, as the match host does
     /// (`module.create(roster, new Rng(seed))`). Rejects an unknown id and a
@@ -312,22 +318,38 @@ impl Game {
         seed: u32,
         course: golf::Course,
     ) -> Result<Game, &'static str> {
-        Self::made("mini-golf", players, seed, Some(course))
+        Self::made("mini-golf", players, seed, Some(Built::Golf(course)))
+    }
+
+    /// Parkour Party on a community's course, already held to its limits by
+    /// [`parkour::check_course`].
+    pub fn parkour_on_course(
+        players: &[&str],
+        seed: u32,
+        course: parkour::Course,
+    ) -> Result<Game, &'static str> {
+        Self::made("parkour-party", players, seed, Some(Built::Parkour(course)))
     }
 
     fn made(
         id: &str,
         players: &[&str],
         seed: u32,
-        course: Option<golf::Course>,
+        course: Option<Built>,
     ) -> Result<Game, &'static str> {
         let info = lookup(id).ok_or("unknown_game")?;
         if players.len() < info.min_players || players.len() > info.max_players {
             return Err("bad_player_count");
         }
         let mut rng = Rng::new(seed);
-        if let Some(course) = course {
-            return Ok(Game::Golf(Golf::on_course(players, &mut rng, course)));
+        match course {
+            Some(Built::Golf(course)) => {
+                return Ok(Game::Golf(Golf::on_course(players, &mut rng, course)));
+            }
+            Some(Built::Parkour(course)) => {
+                return Ok(Game::Parkour(Parkour::on_course(players, &mut rng, course)));
+            }
+            None => {}
         }
         Ok(match info.id {
             "mini-golf" => Game::Golf(Golf::new(players, &mut rng)),
