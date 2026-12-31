@@ -27,6 +27,15 @@
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
+  /* What lies under a window or a picture shown over the app: the same dark veil in every theme, so the page behind
+     reads as set aside. Soft under a control on a picture, strong under a picture viewed alone. */
+  --scrim-soft: rgba(0, 0, 0, 0.3);
+  --scrim: rgba(0, 0, 0, 0.65);
+  --scrim-strong: rgba(0, 0, 0, 0.85);
+  /* The initials on a coloured avatar: every colour of avatar-color.ts is picked so that white reads on it (AA). */
+  --text-on-avatar: #ffffff;
+  /* The thumb of a switch stays white on its track in every theme, as the systems' own switches do. */
+  --control-knob: #ffffff;
 }
 /* The look of a voice channel's world (D10-09-03): the ground of each theme of the square and the things put in it.
    They paint a place, not the interface, so they stay the same in every theme of the app. */

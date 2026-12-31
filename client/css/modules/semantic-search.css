@@ -19,7 +19,7 @@
   z-index: 200;
   transition: transform 0.2s var(--ease-spring), box-shadow 0.2s;
   border: none;
-  color: #fff;
+  color: var(--text-on-solid);
   user-select: none;
 }
 #bridge-search-fab:hover {
@@ -54,7 +54,7 @@
   align-items: flex-start;
   justify-content: center;
   padding: 60px 16px 16px;
-  background: rgba(0,0,0,0.65);
+  background: var(--scrim);
   backdrop-filter: blur(4px);
   animation: searchFadeIn 0.18s ease;
 }

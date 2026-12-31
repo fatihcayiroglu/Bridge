@@ -11,7 +11,7 @@
   padding: 16px;
   overflow: auto;
   overscroll-behavior: contain;
-  background: rgba(4, 7, 14, .72);
+  background: var(--scrim);
   backdrop-filter: blur(8px) saturate(110%);
   animation: bridge-overlay-in var(--duration-fast) var(--ease-out);
 }

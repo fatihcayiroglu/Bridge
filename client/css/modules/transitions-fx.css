@@ -25,7 +25,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: rgba(255,255,255,0.12);
+  background: color-mix(in srgb, currentColor 12%, transparent);
   opacity: 0;
   border-radius: inherit;
   transition: opacity 150ms;
@@ -78,7 +78,7 @@
 }
 .reaction:hover {
   transform: scale(1.15) translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  box-shadow: var(--shadow-md);
 }
 .reaction:active { transform: scale(1.05); }
 
@@ -101,7 +101,7 @@
 .typing-indicator { display: flex; align-items: center; gap: 3px; padding: 4px 8px; }
 
 /* ── UNREAD BADGE PULSE ──────────────────────────────── */
-@keyframes badgePulse { 0%,100%{ box-shadow: 0 0 0 0 rgba(237,66,69,0.4); } 50%{ box-shadow: 0 0 0 5px rgba(237,66,69,0); } }
+@keyframes badgePulse { 0%,100%{ box-shadow: 0 0 0 0 color-mix(in srgb, var(--danger) 40%, transparent); } 50%{ box-shadow: 0 0 0 5px color-mix(in srgb, var(--danger) 0%, transparent); } }
 .mention-badge { animation: badgePulse 2s ease-in-out infinite; }
 
 /* ── KANAL SEÇİMİ ACTIVE INDICATOR ──────────────────── */
@@ -142,7 +142,7 @@
 /* ── SCROLL TO BOTTOM BUTONU ────────────────────────── */
 @keyframes scrollBtnIn { from { opacity:0; transform: translateY(10px) scale(0.9); } to { opacity:1; transform: translateY(0) scale(1); } }
 .scroll-to-bottom { animation: scrollBtnIn 200ms var(--ease-out, cubic-bezier(0.16,1,0.3,1)) forwards; }
-.scroll-to-bottom:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.4); }
+.scroll-to-bottom:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 
 /* ── DRAG & DROP ────────────────────────────────────── */
 .drop-zone-active {
@@ -160,7 +160,7 @@
   padding: 5px 10px; border-radius: var(--r-md, 8px); white-space: nowrap;
   opacity: 0; pointer-events: none; z-index: var(--z-tooltip, 500);
   transition: opacity 150ms, transform 150ms;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  box-shadow: var(--shadow-md);
 }
 [data-tooltip]:hover::before { opacity: 1; transform: translateX(-50%) translateY(0); }
 

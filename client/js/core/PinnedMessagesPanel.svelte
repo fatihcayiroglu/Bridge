@@ -221,7 +221,7 @@
     display: flex; flex-direction: column;
     background: var(--bg-1, #2b2d31); color: var(--text-1, #f2f3f5);
     border: 1px solid var(--border); border-radius: 14px;
-    box-shadow: 0 12px 40px -12px rgba(0,0,0,.5); overflow: hidden;
+    box-shadow: var(--shadow-xl); overflow: hidden;
   }
   .pin-head {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;

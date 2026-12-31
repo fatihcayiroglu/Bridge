@@ -888,7 +888,7 @@
 
   /* Hero */
   .discover-hero {
-    background: linear-gradient(135deg, var(--brand), #1bc8a8);
+    background: linear-gradient(135deg, var(--brand), var(--teal));
     border-radius: 16px;
     padding: 32px;
     margin-bottom: 28px;
@@ -964,7 +964,7 @@
     background: var(--bg-primary);
     color: var(--text-1);
     font-weight: 700;
-    box-shadow: 0 1px 4px rgba(0,0,0,.2);
+    box-shadow: var(--shadow-sm);
   }
 
   .discover-search-options {
@@ -1046,7 +1046,7 @@
     background-position: center;
   }
   .featured-banner--placeholder {
-    background: linear-gradient(135deg, var(--accent), #1bc8a8);
+    background: linear-gradient(135deg, var(--accent), var(--teal));
     height: 4px;
   }
   .featured-card-body {
@@ -1066,7 +1066,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(135deg, var(--accent), #1bc8a8);
+    background: linear-gradient(135deg, var(--accent), var(--teal));
     color: var(--text-on-solid);
     font-weight: 800;
     font-size: var(--text-lg-p);
@@ -1095,7 +1095,7 @@
   }
   .discover-card:hover {
     transform: translateY(-2px);
-    box-shadow: 0 6px 24px rgba(0,0,0,.2);
+    box-shadow: var(--shadow-lg);
   }
   .discover-card-banner {
     height: 72px;
@@ -1104,7 +1104,7 @@
   }
   .discover-card-banner-accent {
     height: 4px;
-    background: linear-gradient(90deg, var(--accent), #1bc8a8);
+    background: linear-gradient(90deg, var(--accent), var(--teal));
   }
   .discover-card-body { padding: 14px 16px; }
   .discover-card-header { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
@@ -1191,7 +1191,7 @@
   /* Skeleton */
   .discover-skeleton-hero {
     height: 160px;
-    background: linear-gradient(135deg, var(--brand), #1bc8a8);
+    background: linear-gradient(135deg, var(--brand), var(--teal));
     border-radius: 16px;
     margin-bottom: 24px;
     animation: pulse 1.5s ease-in-out infinite;

@@ -5,7 +5,7 @@
 .recording-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); animation: recPulse 1s infinite; }
 
 /* ── VOICE SPEAKING INDICATOR ────────────────────────────────── */
-@keyframes speakPulse { 0%,100%{box-shadow:0 0 0 2px rgba(59,165,92,.4)} 50%{box-shadow:0 0 0 6px rgba(59,165,92,.15)} }
+@keyframes speakPulse { 0%,100%{box-shadow:0 0 0 2px color-mix(in srgb, var(--green) 40%, transparent)} 50%{box-shadow:0 0 0 6px color-mix(in srgb, var(--green) 15%, transparent)} }
 .voice-peer.speaking .peer-avatar { animation: speakPulse 0.8s ease-in-out infinite; box-shadow: 0 0 0 3px var(--green); }
 
 /* ── RICH STATUS PICKER ──────────────────────────────────────── */
@@ -118,7 +118,7 @@
   width: 32px; height: 32px;
   border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
-  font-size: var(--text-sm); font-weight: 700; color: #fff;
+  font-size: var(--text-sm); font-weight: 700; color: var(--text-on-avatar);
   flex-shrink: 0;
 }
 .tmsg-body { flex: 1; min-width: 0; }
@@ -160,5 +160,5 @@
   flex-shrink: 0;
   transition: background .15s, transform .1s;
 }
-.thread-send-btn:hover { background: #1a6b8a; transform: scale(1.05); }
+.thread-send-btn:hover { background: var(--brand-dark); transform: scale(1.05); }
 

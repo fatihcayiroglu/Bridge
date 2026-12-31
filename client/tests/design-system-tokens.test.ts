@@ -165,29 +165,20 @@ describe('tasarım sistemi — canlı yüzeyler tema-güvenli olmalı', () => {
   //
   // Kalanlar dürüstçe kayıt altındadır ve YALNIZCA küçülebilir.
   const CSS_RATCHET: Record<string, number> = {
-    'css/modules/stage-onboarding.css':   19,
-    'css/modules/profile-settings.css':   17,
-    'css/modules/community-features.css': 11,
-    'css/modules/threads-badges.css':      5,
-    'css/modules/dm-music.css':            7,
-    'css/modules/reactions-micro.css':     5,
-    'css/modules/bridge-features.css':     4,
+    // The four swatches of the theme picker show each theme's ground whichever theme is worn: absolute by design.
+    'css/modules/stage-onboarding.css':    4,
+    // Spotify's own green on its logo, as its brand asks.
+    'css/modules/community-features.css':  1,
     // sprint91/sprint92: style.css tarafından ARTIK import EDİLMİYOR
     // (community-features.css ile değiştirildi). Ölü dosyalar; sevk edilmez.
     'css/modules/sprint92.css':            4,
-    'css/modules/animations.css':          3,
+    'css/modules/sprint91.css':            1,
     // high-contrast: erişilebilirlik override'ı. Mutlak kontrast değerleri
     // KASITLIDIR — tema token'ına bağlanırsa yüksek kontrast garantisi kaybolur.
     'css/modules/high-contrast.css':       3,
     // colour-vision (D29-02-06): the palettes ARE the absolute colours (Okabe–Ito), with their light-theme shades and the
     // swatches that show each one whichever is worn; tests/colour-vision.test.ts holds their contrast.
     'css/modules/colour-vision.css':      47,
-    'css/modules/transitions-fx.css':      3,
-    'css/modules/schedule-gifs.css':       2,
-    'css/modules/semantic-search.css':     2,
-    'css/modules/uploads-media.css':       2,
-    'css/modules/modals.css':              1,
-    'css/modules/sprint91.css':            1,
   };
 
   function cssRawCount(rel: string): number {
@@ -215,6 +206,52 @@ describe('tasarım sistemi — canlı yüzeyler tema-güvenli olmalı', () => {
       .filter(x => x.now > x.izin);
 
     expect(grown).toEqual([]);
+  });
+
+  // ── COLOURS ANYWHERE IN A DECLARATION (D11-08) ───────────────────────────
+  //
+  // `RAW_COLOR` sees a colour only right after the colon, so a shadow, a gradient or a border (`0 8px 24px rgba(...)`,
+  // `linear-gradient(..., #a78bfa)`, `1px solid rgba(...)`) escaped it, and the light theme wore the dark theme's heavy
+  // shadows. Measured 2026-12-31: 94 such colours in live styles, turned into the shadow, hue and veil tokens. What is
+  // left is listed here with its reason and may only shrink. A colour made of tokens (`hsl(var(--brand-h) ...)`,
+  // `color-mix(... var(--x) ...)`) and the fallback inside `var(--x, ...)` are not raw.
+  const ANY_RAW = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|hsla?\((?![^)]*var\()[^)]*\)/g;
+  const withoutAllowed = (css: string): string => css
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/var\(--[\w-]+,\s*(?:[^()]|\([^()]*\))*\)/g, '');
+  const ANY_RATCHET: Record<string, number> = {
+    // The auth card's soft two-layer shadow and its parts mask (black in a mask is coverage, not a colour).
+    'css/modules/auth.css': 3,
+    // The idle and do-not-disturb dots are cut by a mask; the colours there are coverage.
+    'css/modules/components.css': 2,
+    // The composer's barely-there lift, lighter than any shadow token.
+    'css/modules/messages.css': 2,
+    // The theme picker's swatches show each theme whichever is worn.
+    'css/modules/stage-onboarding.css': 10,
+    'css/modules/community-features.css': 1,
+    'css/modules/high-contrast.css': 3,
+    'css/modules/colour-vision.css': 49,
+    'css/modules/sprint91.css': 4,
+    'css/modules/sprint92.css': 5,
+    'js/core/ErrorBoundary.svelte': 8,
+    // Two faint light circles on the Discover banner, which is always the brand-to-teal fill.
+    'js/core/DiscoverPanel.svelte': 2,
+  };
+  const anyRaw = (file: string): number => {
+    const src = fs.readFileSync(path.join(CLIENT_ROOT, file), 'utf8');
+    const css = file.endsWith('.svelte') ? (/<style[^>]*>([\s\S]*?)<\/style>/.exec(src)?.[1] ?? '') : src;
+    return (withoutAllowed(css).match(ANY_RAW) ?? []).length;
+  };
+
+  it('no colour is written by hand in a shadow, a gradient or a border either, beyond what is listed', () => {
+    const styles = [
+      ...fs.readdirSync(path.join(CLIENT_ROOT, 'css/modules')).filter(f => f.endsWith('.css')).map(f => `css/modules/${f}`),
+      ...LIVE.map(rel),
+    ];
+    const over = styles
+      .map(file => ({ file, now: anyRaw(file), izin: ANY_RATCHET[file] ?? 0 }))
+      .filter(x => x.now > x.izin);
+    expect(over).toEqual([]);
   });
 
   // ── FAZ E — SAHTE TOKENİZASYON BOŞLUĞU ──────────────────────────────────
