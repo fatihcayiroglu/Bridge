@@ -24,27 +24,12 @@ pub use bridge_play::world::{
 
 /// Where people are heard from, by their id.
 pub type Voices = BTreeMap<String, bridge_voice::devices::Place>;
-/// As in the voice rooms of the browser (`proximity-audio.ts`): as sent up to here, in metres …
-const NEAR: f64 = 2.0;
-/// … and not at all from here on.
-const OUT_OF_EARSHOT: f64 = 40.0;
-/// A voice from the side is still heard a little on the other one.
-const MOST_PAN: f64 = 0.8;
-
+/// The model is the phones' too (`bridge_play::world::heard_from`).
 fn heard_from(me: Vec2, at: Vec2) -> bridge_voice::devices::Place {
-    let (dx, dz) = (at.x - me.x, at.z - me.z);
-    let far = dx.hypot(dz);
-    let gain = if far >= OUT_OF_EARSHOT {
-        0.0
-    } else {
-        NEAR / far.max(NEAR)
-    };
-    // The camera looks towards -z: what is right in the picture is heard on the right. Close by
-    // there is no side, or stepping past somebody would throw their voice across.
-    let pan = dx / far.max(NEAR) * MOST_PAN;
+    let heard = bridge_play::world::heard_from(me, at);
     bridge_voice::devices::Place {
-        gain: gain as f32,
-        pan: pan as f32,
+        gain: heard.gain,
+        pan: heard.pan,
     }
 }
 

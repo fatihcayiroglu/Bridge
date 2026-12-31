@@ -1,7 +1,7 @@
 import AVFoundation
 
-/// The phone's microphone and speaker for a voice call (rust/bridge-mobile/src/call.rs): 48 kHz mono 16-bit samples to
-/// and from the core. The system's voice processing is on (the voice chat mode), so the speaker's echo is taken out
+/// The phone's microphone and speaker for a voice call (rust/bridge-mobile/src/call.rs): 48 kHz 16-bit samples to and
+/// from the core, the microphone's mono and the speaker's for both ears. The system's voice processing is on (the voice chat mode), so the speaker's echo is taken out
 /// before anything is sent. The audio background mode keeps the call going behind other apps.
 final class CallAudio: @unchecked Sendable {
     private let engine = AVAudioEngine()
@@ -36,15 +36,20 @@ final class CallAudio: @unchecked Sendable {
                 listening = true
             }
         }
-        guard let played = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1) else { return }
+        // Both ears: in the world, voices come from where people stand.
+        guard let played = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2) else { return }
         let source = AVAudioSourceNode(format: played) { _, _, frames, list in
-            let pcm = bridge.speaker(count: UInt32(frames))
+            let pcm = bridge.speakerStereo(count: UInt32(frames))
             let out = UnsafeMutableAudioBufferListPointer(list)
-            guard let samples = out.first?.mData?.assumingMemoryBound(to: Float.self) else { return noErr }
+            guard out.count >= 2,
+                  let left = out[0].mData?.assumingMemoryBound(to: Float.self),
+                  let right = out[1].mData?.assumingMemoryBound(to: Float.self) else { return noErr }
             pcm.withUnsafeBytes { raw in
                 let given = raw.bindMemory(to: Int16.self)
                 for at in 0..<Int(frames) {
-                    samples[at] = at < given.count ? Float(Int16(littleEndian: given[at])) / 32_768 : 0
+                    let l = 2 * at, r = 2 * at + 1
+                    left[at] = r < given.count ? Float(Int16(littleEndian: given[l])) / 32_768 : 0
+                    right[at] = r < given.count ? Float(Int16(littleEndian: given[r])) / 32_768 : 0
                 }
             }
             return noErr

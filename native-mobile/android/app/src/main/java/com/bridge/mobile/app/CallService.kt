@@ -96,8 +96,9 @@ class CallService : Service() {
 }
 
 /**
- * The phone's microphone and speaker for the core: 48 kHz mono 16-bit, 20 ms at a time, with the system's voice
- * processing (VOICE_COMMUNICATION takes the speaker's echo and the noise out, as the web's getUserMedia does).
+ * The phone's microphone and speaker for the core: 48 kHz 16-bit, 20 ms at a time, the microphone mono and the speaker
+ * for both ears (in the world, voices come from where people stand), with the system's voice processing
+ * (VOICE_COMMUNICATION takes the speaker's echo and the noise out, as the web's getUserMedia does).
  */
 class CallAudio(private val context: Context, private val session: Session, private val hears: Boolean) {
     private companion object {
@@ -164,7 +165,7 @@ class CallAudio(private val context: Context, private val session: Session, priv
     }
 
     private fun play() {
-        val least = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+        val least = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
         val speaker = AudioTrack.Builder()
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -175,18 +176,18 @@ class CallAudio(private val context: Context, private val session: Session, priv
             .setAudioFormat(
                 AudioFormat.Builder()
                     .setSampleRate(RATE)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
                     .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                     .build(),
             )
             .setTransferMode(AudioTrack.MODE_STREAM)
-            .setBufferSizeInBytes(maxOf(least, FRAME * 2 * 3))
+            .setBufferSizeInBytes(maxOf(least, FRAME * 4 * 3))
             .build()
         speaker.play()
         try {
             while (going) {
                 // Blocks while the system's buffer is full: that keeps the pace of 20 ms.
-                val next = session.speaker(FRAME)
+                val next = session.speakerStereo(FRAME)
                 speaker.write(next, 0, next.size)
             }
         } finally {

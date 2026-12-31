@@ -225,6 +225,10 @@ const LOOK_PARTS: [LookPart; 6] = [
 pub struct WorldPerson {
     pub user_id: String,
     pub name: String,
+    /// How loud their voice is heard here, in percent: 100 close by, 0 out of earshot.
+    pub heard: u8,
+    /// Where it is heard from, in percent: -100 left, 100 right.
+    pub side: i8,
 }
 
 impl From<WorldNotice> for PlayNotice {
@@ -425,11 +429,22 @@ impl Play {
                 .map_or(Gesture::None, |me| me.emote.into()),
             others: world
                 .map(|w| {
+                    let me = w.position();
+                    let at: std::collections::HashMap<&str, bridge_game_core::kit::Vec2> =
+                        w.drawn_others().collect();
                     w.others()
                         .take(OTHERS_LISTED)
-                        .map(|a| WorldPerson {
-                            user_id: a.user_id.clone(),
-                            name: a.name.clone(),
+                        .map(|a| {
+                            let heard = at
+                                .get(a.user_id.as_str())
+                                .map(|at| bridge_play::world::heard_from(me, *at));
+                            let percent = |v: f32| (v.clamp(-1., 1.) * 100.).round() as i16;
+                            WorldPerson {
+                                user_id: a.user_id.clone(),
+                                name: a.name.clone(),
+                                heard: heard.map_or(100, |h| percent(h.gain) as u8),
+                                side: heard.map_or(0, |h| percent(h.pan) as i8),
+                            }
                         })
                         .collect()
                 })
@@ -1077,6 +1092,23 @@ impl Bridge {
 }
 
 impl Inner {
+    /// Where the others in the world of `channel` are heard from, by user; `None` when this phone is not in it.
+    pub(crate) fn heard_in_world(
+        &self,
+        channel: &str,
+    ) -> Option<std::collections::HashMap<String, bridge_play::world::Heard>> {
+        let state = self.state();
+        if state.play.place.as_ref()?.1 != channel {
+            return None;
+        }
+        let world = state.play.world.as_ref()?;
+        let me = world.position();
+        let heard = world
+            .drawn_others()
+            .map(|(id, at)| (id.to_owned(), bridge_play::world::heard_from(me, at)));
+        Some(heard.collect())
+    }
+
     /// Leaves the world and its voice room.
     pub(crate) fn leave_world(self: &Arc<Self>) {
         let inner = self;

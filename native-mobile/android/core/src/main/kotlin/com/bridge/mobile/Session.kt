@@ -1185,6 +1185,9 @@ class Session(
     /** The next [count] samples for the speaker, the same way; on the playing thread. */
     fun speaker(count: Int): ByteArray = bridge?.speaker(count.toUInt()) ?: ByteArray(count * 2)
 
+    /** The same for both ears, left then right: in the world of the call's channel, voices come from where people stand. */
+    fun speakerStereo(count: Int): ByteArray = bridge?.speakerStereo(count.toUInt()) ?: ByteArray(count * 4)
+
     /** For the others to see; nobody sees it at a game. */
     fun gesture(gesture: Gesture) = playAction { it.gesture(gesture) }
 

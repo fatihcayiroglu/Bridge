@@ -1469,6 +1469,12 @@ impl VoiceSession {
         self.audio_bitrate.store(bits, Ordering::Relaxed);
     }
 
+    /// Whose each producer is: producer id → user id. Cheaper than [`VoiceSession::stats`], for
+    /// what asks often.
+    pub fn owners(&self) -> HashMap<String, String> {
+        self.stats.lock().unwrap().owners.clone()
+    }
+
     pub fn stats(&self) -> VoiceStats {
         self.stats.lock().unwrap().clone()
     }

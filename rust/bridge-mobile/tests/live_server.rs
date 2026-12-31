@@ -3965,3 +3965,158 @@ async fn the_camera_of_one_phone_is_seen_on_another_as_its_system_wrote_it() {
     phone_a.sign_out().await.unwrap();
     phone_b.sign_out().await.unwrap();
 }
+
+/// How loud each ear is, as the root of the mean square.
+fn ears_of(stereo: &[i16]) -> (f64, f64) {
+    let (mut left, mut right, mut n) = (0.0, 0.0, 0.0);
+    for pair in stereo.chunks_exact(2) {
+        left += f64::from(pair[0]).powi(2);
+        right += f64::from(pair[1]).powi(2);
+        n += 1.0;
+    }
+    ((left / n).sqrt(), (right / n).sqrt())
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn in_the_world_a_voice_is_heard_as_near_as_its_speaker_stands() {
+    let base = base();
+    let ada = person(&base, "ada").await;
+    let ben = person(&base, "ben").await;
+    let server = ada.api.create_server(&ada.token, "Meydan").await.unwrap();
+    let voice = ada
+        .api
+        .create_channel_of_kind(&ada.token, &server.id, "Ses", "voice")
+        .await
+        .unwrap();
+    let code = ada.api.create_invite(&ada.token, &server.id).await.unwrap();
+    ben.api.use_invite(&ben.token, &code).await.unwrap();
+    let (phone_a, mut told_a) = phone(&base, &Arc::new(Keys::default()));
+    let (phone_b, mut told_b) = phone(&base, &Arc::new(Keys::default()));
+    phone_a
+        .sign_in(ada.name.clone(), ada.password.clone())
+        .await
+        .unwrap();
+    phone_b
+        .sign_in(ben.name.clone(), ben.password.clone())
+        .await
+        .unwrap();
+    eventually(&mut told_a, || phone_a.link() == Link::Online).await;
+    eventually(&mut told_b, || phone_b.link() == Link::Online).await;
+    for phone in [&phone_a, &phone_b] {
+        phone
+            .enter_world(server.id.clone(), voice.id.clone())
+            .await
+            .unwrap();
+        phone
+            .join_call(server.id.clone(), voice.id.clone())
+            .await
+            .unwrap();
+    }
+    eventually(&mut told_a, || phone_a.play().people == 2).await;
+    eventually(&mut told_b, || {
+        phone_b.play().stage == Stage::World
+            && phone_b.call().is_some_and(|call| {
+                !call.joining && call.people.iter().any(|p| p.user_id == ada.id)
+            })
+    })
+    .await;
+
+    // Ada says 440 Hz the whole time.
+    let speaking = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let mouth = {
+        let (phone, speaking) = (phone_a.clone(), speaking.clone());
+        std::thread::spawn(move || {
+            let mut at = 0u64;
+            while speaking.load(std::sync::atomic::Ordering::Relaxed) {
+                let frame: Vec<i16> = (0..960)
+                    .map(|i| {
+                        let t = (at + i) as f64 / 48_000.0;
+                        (8_000.0 * (2.0 * std::f64::consts::PI * 440.0 * t).sin()) as i16
+                    })
+                    .collect();
+                at += 960;
+                phone.microphone(frame.iter().flat_map(|s| s.to_le_bytes()).collect());
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        })
+    };
+    // Ben's screen draws the world, which moves the others along, and his speaker plays both ears.
+    let listen = |phone: Arc<Bridge>| async move {
+        let mut heard = Vec::new();
+        let until = std::time::Instant::now() + Duration::from_secs(20);
+        while std::time::Instant::now() < until && heard.len() < 2 * 48_000 {
+            let _ = phone.picture(320, 180, true);
+            let pcm = samples(&phone.speaker_stereo(960));
+            if pcm.iter().any(|&s| s.unsigned_abs() > 200) {
+                heard.extend(pcm);
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        heard
+    };
+    let ada_seen = |phone: &Bridge| {
+        phone
+            .play()
+            .others
+            .into_iter()
+            .find(|p| p.user_id == ada.id)
+    };
+    let close = listen(phone_b.clone()).await;
+    let near = ada_seen(&phone_b).expect("Ada is seen");
+    assert!(
+        close.len() >= 2 * 48_000,
+        "a second of Ada came: {}",
+        close.len() / 2
+    );
+    let (left, right) = ears_of(&close);
+    assert!(left + right > 1_500.0, "she is heard: {left:.0} {right:.0}");
+    if near.side.abs() >= 30 {
+        assert_eq!(
+            right > left,
+            near.side > 0,
+            "heard from her side: {left:.0} {right:.0}, {near:?}"
+        );
+    }
+
+    // She walks to a portal; Ben's view says how near she is, and his ears agree.
+    phone_a.go_to_game("tower-chaos".into(), true);
+    after_walking(&mut told_b, || {
+        let _ = phone_b.picture(320, 180, true);
+        ada_seen(&phone_b).is_some_and(|p| p.heard + 30 <= near.heard)
+    })
+    .await;
+    after_walking(&mut told_a, || phone_a.play().heading.is_none()).await;
+    let far = ada_seen(&phone_b).expect("Ada is still seen");
+    let away = listen(phone_b.clone()).await;
+    let after = ada_seen(&phone_b).expect("Ada is still seen");
+    speaking.store(false, std::sync::atomic::Ordering::Relaxed);
+    mouth.join().unwrap();
+    assert!(
+        far.heard.abs_diff(after.heard) <= 2,
+        "she stood about still while Ben listened: {far:?} {after:?}"
+    );
+    let (far_left, far_right) = ears_of(&away);
+    let louder = (left + right) / (far_left + far_right);
+    // What the view says, from 10 percent steps; the sides of a stereo pair count both ears.
+    let expected = |p: &bridge_mobile::WorldPerson| {
+        let (gain, pan) = (f64::from(p.heard) / 100.0, f64::from(p.side) / 100.0);
+        gain * ((1.0 - pan).min(1.0) + (1.0 + pan).min(1.0))
+    };
+    let said = expected(&near) / ((expected(&far) + expected(&after)) / 2.0);
+    assert!(
+        (louder / said - 1.0).abs() < 0.35,
+        "as much louder near as the view says: heard {louder:.2}, said {said:.2} ({near:?} → {far:?})"
+    );
+    if far.side.abs() >= 30 {
+        assert_eq!(
+            far_right > far_left,
+            far.side > 0,
+            "heard from her side: {far_left:.0} {far_right:.0}, {far:?}"
+        );
+    }
+
+    phone_a.leave_call().await;
+    phone_b.leave_call().await;
+    phone_a.sign_out().await.unwrap();
+    phone_b.sign_out().await.unwrap();
+}

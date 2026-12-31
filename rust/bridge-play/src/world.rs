@@ -787,6 +787,42 @@ impl WorldUi {
     }
 }
 
+/// Where somebody's voice is heard from in the world (the voice rooms of the browser do the same,
+/// `proximity-audio.ts`): as loud as sent up to [`NEAR`] metres, quieter with distance, not at all
+/// from [`OUT_OF_EARSHOT`] on, and to the side where they stand.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Heard {
+    /// 1 is close by, 0 is out of earshot.
+    pub gain: f32,
+    /// -1 is left, 1 is right.
+    pub pan: f32,
+}
+
+/// Heard as sent up to here, in metres …
+pub const NEAR: f64 = 2.0;
+/// … and not at all from here on.
+pub const OUT_OF_EARSHOT: f64 = 40.0;
+/// A voice from the side is still heard a little on the other one.
+const MOST_PAN: f64 = 0.8;
+
+/// How somebody standing `at` is heard by whoever stands at `me`.
+pub fn heard_from(me: Vec2, at: Vec2) -> Heard {
+    let (dx, dz) = (at.x - me.x, at.z - me.z);
+    let far = dx.hypot(dz);
+    let gain = if far >= OUT_OF_EARSHOT {
+        0.0
+    } else {
+        NEAR / far.max(NEAR)
+    };
+    // The camera looks towards -z: what is right in the picture is heard on the right. Close by
+    // there is no side, or stepping past somebody would throw their voice across.
+    let pan = dx / far.max(NEAR) * MOST_PAN;
+    Heard {
+        gain: gain as f32,
+        pan: pan as f32,
+    }
+}
+
 /// The next drawn position of someone walking to `to`.
 fn follow(from: Vec2, to: Vec2, dt: f64) -> Vec2 {
     let (dx, dz) = (to.x - from.x, to.z - from.z);

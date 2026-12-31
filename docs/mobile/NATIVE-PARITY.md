@@ -37,7 +37,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | A5 | Messages: read, older ones, write, edit, delete, reply, react, attachments, voice messages, stickers | built⁵ | built⁵ |
 | A6 | Direct messages with end-to-end encryption, group messages, requests, blocked people | built⁹ | built⁹ |
 | A7 | Threads, forum, pinned, saved, polls, events, pages and tasks, inbox, search | built¹² | built¹² |
-| A8 | Voice, video, stage, looking at a shared screen, sharing one's own, soundboard, spatial voice, captions | built²¹ (voice, stage, soundboard, camera, others' cameras and screens) | built²¹ (voice, stage, soundboard, camera, others' cameras and screens in H.264) |
+| A8 | Voice, video, stage, looking at a shared screen, sharing one's own, soundboard, spatial voice, captions | built²¹ (voice, stage, soundboard, camera, others' cameras and screens, spatial voice in the world) | built²¹ (voice, stage, soundboard, camera, others' cameras and screens in H.264, spatial voice in the world) |
 | A9 | One-to-one calls | built²² (sound only) | built²² (sound only) |
 | A10 | Friends, profile, presence, privacy, notification rules, quiet hours | built⁹ | built⁹ |
 | A10b | Sounds of messages, mentions, calls and the connection, with the line said to the screen reader (web `core/cues`, desktop `cues.rs`; the notes are in `cue-tones.ts`) | built⁸ | built⁸ |
@@ -221,8 +221,15 @@ the other sees the camera go. iOS has no VP8 reader in VideoToolbox: a picture t
 listed on an iPhone with words that it cannot be shown there (libvpx built for iOS would change that, and needs a change
 of the CI's build). The camera runs only while the call's screen is shown, as both systems give it to no app behind
 others. The Android and iOS screens (`VideoCall.kt`, `VideoCall.swift`) are compiled in CI; no camera of a phone was
-tried, and the synthetic pictures of the live test are not a phone's. Sharing the phone's own screen, spatial voice and
-captions are not there, nor a bar of the system's own for the call (Android's call style, iOS's CallKit).
+tried, and the synthetic pictures of the live test are not a phone's. Spatial voice (2027-01-01): in the world of the
+call's channel, each voice is as loud as its speaker is near and comes from their side, by the desktop's model
+(`bridge_play::world::heard_from`, now shared); the speaker plays both ears (`Bridge::speaker_stereo`, Android's
+stereo AudioTrack, iOS's two-channel source node), and the world's list of people says how near each is heard. Two
+phones' cores, live against a real server (`in_the_world_a_voice_is_heard_as_near_as_its_speaker_stands`): a 440 Hz
+voice heard from the side the view gives, then, once its speaker walked to a portal, quieter by as much as the view says
+(within 35 percent). Places are worked out while the world is drawn; with only the call's screen open they stay where
+they were last drawn. No phone with headphones was tried. Sharing the phone's own screen and captions are not there,
+nor a bar of the system's own for the call (Android's call style, iOS's CallKit).
 
 ²² Calls between two people (2026-12-31, `bridge-mobile/src/ring.rs`): the server's `dm:call` protocol as the web and the
 desktop speak it, with sound only: call from a direct conversation, be rung above whatever screen is open, answer,

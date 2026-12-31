@@ -94,7 +94,15 @@ pub(crate) struct Speaker {
     voices: Mutex<HashMap<String, Voice>>,
     effects: Mutex<Vec<Effect>>,
     pub(crate) deaf: AtomicBool,
+    /// Where the voices are heard from in the world of the call's channel, by producer: how loud in each ear. A
+    /// voice not in it is heard as sent, in both.
+    places: Mutex<HashMap<String, [f32; 2]>>,
+    /// When the places were last worked out.
+    placed_at: Mutex<Option<Instant>>,
 }
+
+/// How often the places of the voices are worked out again: people walk.
+const PLACES_EVERY: Duration = Duration::from_millis(100);
 
 impl Speaker {
     /// A sound of the soundboard, played from its start at `percent` of its loudness. Deaf hears none.
@@ -113,21 +121,44 @@ impl Speaker {
         });
     }
 
-    pub(crate) fn mixed(&self, count: usize) -> Vec<i16> {
+    /// Where the voices are heard from now, by producer.
+    pub(crate) fn place(&self, places: HashMap<String, [f32; 2]>) {
+        *self.places.lock().unwrap_or_else(PoisonError::into_inner) = places;
+    }
+
+    /// Whether the places are due to be worked out again; marks them as being.
+    fn places_due(&self) -> bool {
+        let mut at = self
+            .placed_at
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let due = at.is_none_or(|at| at.elapsed() >= PLACES_EVERY);
+        if due {
+            *at = Some(Instant::now());
+        }
+        due
+    }
+
+    /// For one ear and the other.
+    fn mix(&self, count: usize) -> [Vec<i32>; 2] {
         let count = count.min(SPEAKER_AT_MOST);
-        let mut sum = vec![0i32; count];
+        let mut sum = [vec![0i32; count], vec![0i32; count]];
         let mut voices = self.voices.lock().unwrap_or_else(PoisonError::into_inner);
+        let places = self.places.lock().unwrap_or_else(PoisonError::into_inner);
         let deaf = self.deaf.load(Ordering::Relaxed);
-        for voice in voices.values_mut() {
+        for (producer, voice) in voices.iter_mut() {
             if !voice.playing && voice.kept.len() >= SOUND_PRIMED {
                 voice.playing = true;
             }
             if !voice.playing {
                 continue;
             }
+            let ears = places.get(producer).copied().unwrap_or([1.0, 1.0]);
             let have = voice.kept.len().min(count);
             for (at, sample) in voice.kept.drain(..have).enumerate() {
-                sum[at] += i32::from(sample);
+                for (ear, sum) in sum.iter_mut().enumerate() {
+                    sum[at] += (f32::from(sample) * ears[ear]) as i32;
+                }
             }
             if voice.kept.is_empty() {
                 voice.playing = false;
@@ -138,19 +169,48 @@ impl Speaker {
             let left = &effect.sound[effect.at.min(effect.sound.len())..];
             let have = left.len().min(count);
             for (at, sample) in left[..have].iter().enumerate() {
-                sum[at] += i32::from(*sample) * i32::from(effect.percent) / 100;
+                let sample = i32::from(*sample) * i32::from(effect.percent) / 100;
+                sum[0][at] += sample;
+                sum[1][at] += sample;
             }
             effect.at += have;
         }
         effects.retain(|effect| effect.at < effect.sound.len());
         if deaf {
             effects.clear();
-            return vec![0; count];
+            return [vec![0; count], vec![0; count]];
         }
-        sum.into_iter()
-            .map(|s| s.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16)
+        sum
+    }
+
+    /// Both ears in one, as a phone's single speaker plays it.
+    pub(crate) fn mixed(&self, count: usize) -> Vec<i16> {
+        let [left, right] = self.mix(count);
+        left.into_iter()
+            .zip(right)
+            .map(|(l, r)| loud((l + r) / 2))
             .collect()
     }
+
+    /// Left and right, one after the other.
+    pub(crate) fn mixed_stereo(&self, count: usize) -> Vec<i16> {
+        let [left, right] = self.mix(count);
+        left.into_iter()
+            .zip(right)
+            .flat_map(|(l, r)| [loud(l), loud(r)])
+            .collect()
+    }
+}
+
+fn loud(sum: i32) -> i16 {
+    sum.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16
+}
+
+/// How loud in each ear: straight ahead is as loud as without a place; to a side only the other ear hears less (as
+/// the desktop's `bridge_voice::devices::Place`).
+fn ears(heard: bridge_play::world::Heard) -> [f32; 2] {
+    let (gain, pan) = (heard.gain.clamp(0., 1.), heard.pan.clamp(-1., 1.));
+    [gain * (1. - pan).min(1.), gain * (1. + pan).min(1.)]
 }
 
 pub(crate) struct Sink(pub(crate) Arc<Speaker>);
@@ -305,6 +365,36 @@ impl Inner {
         if let Some(session) = call.and_then(|call| call.session) {
             crate::spawn(async move { session.close_local().await });
         }
+    }
+
+    /// The speaker of the call between two people or of the call, its voices placed where their people stand in the
+    /// world of the call's channel.
+    fn speaker_now(&self) -> Option<Arc<Speaker>> {
+        if let Some((_, speaker)) = self.ring_audio() {
+            return Some(speaker);
+        }
+        let (speaker, session, channel) = {
+            let calls = self.calls();
+            let call = calls.now.as_ref()?;
+            (
+                call.speaker.clone(),
+                call.session.clone(),
+                call.channel_id.clone(),
+            )
+        };
+        if speaker.places_due() {
+            let heard = self.heard_in_world(&channel);
+            let places = match (heard, session) {
+                (Some(heard), Some(session)) => session
+                    .owners()
+                    .into_iter()
+                    .filter_map(|(producer, user)| Some((producer, ears(*heard.get(&user)?))))
+                    .collect(),
+                _ => HashMap::new(),
+            };
+            speaker.place(places);
+        }
+        Some(speaker)
     }
 
     /// Ends the call here; `why` is kept for the screen when it was not left on purpose.
@@ -583,14 +673,21 @@ impl Bridge {
     }
 
     /// What the speaker plays next: `count` samples (48 kHz, mono, 16 bits, little-endian), silence where nothing
-    /// came. At most 100 ms at once.
+    /// came. At most 100 ms at once. In the world of the call's channel, the others are as loud as they are near.
     pub fn speaker(&self, count: u32) -> Vec<u8> {
-        let inner = self.inner_arc();
-        let ring = inner.ring_audio().map(|(_, speaker)| speaker);
-        let speaker = ring.or_else(|| inner.calls().now.as_ref().map(|call| call.speaker.clone()));
-        let samples = match speaker {
+        let samples = match self.inner_arc().speaker_now() {
             Some(speaker) => speaker.mixed(count as usize),
             None => vec![0; (count as usize).min(SPEAKER_AT_MOST)],
+        };
+        samples.iter().flat_map(|s| s.to_le_bytes()).collect()
+    }
+
+    /// As [`Bridge::speaker`], for both ears: `count` pairs of samples, left then right. In the world of the call's
+    /// channel, the others are heard from where they stand.
+    pub fn speaker_stereo(&self, count: u32) -> Vec<u8> {
+        let samples = match self.inner_arc().speaker_now() {
+            Some(speaker) => speaker.mixed_stereo(count as usize),
+            None => vec![0; 2 * (count as usize).min(SPEAKER_AT_MOST)],
         };
         samples.iter().flat_map(|s| s.to_le_bytes()).collect()
     }
@@ -599,6 +696,45 @@ impl Bridge {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn voices_are_heard_from_where_their_people_stand() {
+        let speaker = Speaker::default();
+        let voice = |speaker: &Speaker, producer: &str| {
+            let mut voices = speaker.voices.lock().unwrap();
+            let one = voices.entry(producer.to_owned()).or_default();
+            one.kept.extend(std::iter::repeat_n(1_000, SOUND_PRIMED));
+        };
+        voice(&speaker, "near");
+        voice(&speaker, "right");
+        let right = ears(bridge_play::world::Heard {
+            gain: 0.5,
+            pan: 1.0,
+        });
+        assert_eq!(
+            right,
+            [0.0, 0.5],
+            "far off to the right: only the right ear, half as loud"
+        );
+        speaker.place(HashMap::from([("right".to_owned(), right)]));
+        let both = speaker.mixed_stereo(2);
+        assert_eq!(both, vec![1_000, 1_500, 1_000, 1_500], "left then right");
+        assert_eq!(
+            speaker.mixed(2),
+            vec![1_250, 1_250],
+            "one speaker plays both ears in one"
+        );
+        assert_eq!(
+            ears(bridge_play::world::Heard {
+                gain: 1.0,
+                pan: 0.0
+            }),
+            [1.0, 1.0],
+            "straight ahead is as sent"
+        );
+        assert!(speaker.places_due());
+        assert!(!speaker.places_due(), "not again at once");
+    }
 
     #[test]
     fn the_microphone_keeps_only_the_latest_and_sends_silence_when_muted() {
