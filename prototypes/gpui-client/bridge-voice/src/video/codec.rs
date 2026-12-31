@@ -404,6 +404,47 @@ mod tests {
         assert_eq!(keyframes, 2, "first frame plus the forced one");
     }
 
+    /// A new rate is taken without beginning anew: no keyframe, every picture still decoded in order, and
+    /// fewer bits a picture once the encoder has followed (D13-06-04).
+    #[test]
+    fn a_new_rate_is_followed_without_beginning_anew() {
+        let (w, h) = (640, 360);
+        let mut src = PatternSource::new(w, h, 30);
+        let mut enc = Vp8Encoder::new(EncoderConfig {
+            width: w,
+            height: h,
+            fps: 30,
+            bitrate_kbps: 2000,
+        })
+        .unwrap();
+        let mut dec = Vp8Decoder::new().unwrap();
+        let (mut seen, mut keyframes, mut sizes) = (vec![], 0, vec![]);
+        for i in 0..120u32 {
+            if i == 60 {
+                enc.retune(15, 200).unwrap();
+                assert_eq!((enc.config().fps, enc.config().bitrate_kbps), (15, 200));
+            }
+            let frame = src.next_frame().expect("pattern frame");
+            let mut bytes = 0;
+            for pkt in enc.encode(&frame, false).unwrap() {
+                keyframes += pkt.keyframe as u32;
+                bytes += pkt.data.len();
+                for pic in dec.decode(&pkt.data, pkt.captured).unwrap() {
+                    seen.push(read_marker(&pic).expect("marker readable after VP8"));
+                }
+            }
+            sizes.push(bytes);
+        }
+        assert_eq!(seen, (0..120).collect::<Vec<u32>>());
+        assert_eq!(keyframes, 1, "only the first picture is a keyframe");
+        let mean = |part: &[usize]| part.iter().sum::<usize>() as f64 / part.len() as f64;
+        let (before, after) = (mean(&sizes[30..60]), mean(&sizes[90..120]));
+        assert!(
+            after < before * 0.5,
+            "{before:.0} bytes a picture before, {after:.0} after"
+        );
+    }
+
     #[test]
     fn garbage_is_a_decode_error_not_a_picture() {
         let mut dec = Vp8Decoder::new().unwrap();
