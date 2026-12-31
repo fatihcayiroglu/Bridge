@@ -1804,6 +1804,78 @@ mod forms {
         }
     }
 
+    /// What a panel only says, its headings and lines, is in the tree too, where it is drawn, and words that a button
+    /// already holds are not said twice (D10-34-03): the games panel, which has nothing to press when games are off,
+    /// says so, and the encryption panel, opened in a channel, says under its heading that the server can read it.
+    #[gpui::test]
+    fn what_a_panel_only_says_is_read_too(cx: &mut TestAppContext) {
+        let mut h = setup(cx);
+        let read = |h: &mut Harness, panel: Panel| {
+            h.view.update(h.cx, |v, cx| v.toggle_panel(panel, cx));
+            h.cx.run_until_parked();
+            let tree = h.tree();
+            let said: Vec<(Role, String)> = tree
+                .nodes
+                .iter()
+                .filter(|(_, n)| matches!(n.role(), Role::Label | Role::Heading))
+                .map(|(_, n)| (n.role(), n.label().unwrap_or_default().to_string()))
+                .collect();
+            let root = tree
+                .nodes
+                .iter()
+                .find(|(id, _)| *id == a11y::ROOT)
+                .unwrap()
+                .1
+                .clone();
+            for (id, node) in &tree.nodes {
+                if matches!(node.role(), Role::Label | Role::Heading) {
+                    assert!(
+                        root.children().contains(id),
+                        "{:?} is reachable",
+                        node.label()
+                    );
+                    assert!(node.bounds().is_some(), "{:?} has a place", node.label());
+                }
+            }
+            let buttons: Vec<_> = tree
+                .nodes
+                .iter()
+                .filter(|(_, n)| n.role() == Role::Button)
+                .filter_map(|(_, n)| n.bounds())
+                .collect();
+            for (_, node) in &tree.nodes {
+                let Some(b) = node.bounds().filter(|_| node.role() == Role::Label) else {
+                    continue;
+                };
+                let inside = buttons
+                    .iter()
+                    .any(|o| b.x0 >= o.x0 && b.x1 <= o.x1 && b.y0 >= o.y0 && b.y1 <= o.y1);
+                assert!(!inside, "{:?} is said by its button already", node.label());
+            }
+            h.view.update(h.cx, |v, cx| v.toggle_panel(panel, cx));
+            h.cx.run_until_parked();
+            said
+        };
+        let games = read(&mut h, Panel::Games);
+        assert!(!games.is_empty(), "the games panel says nothing: {games:?}");
+        let sealed = read(&mut h, Panel::Sealed);
+        assert!(
+            !sealed.is_empty(),
+            "the encryption panel says nothing: {sealed:?}"
+        );
+        let roles =
+            |said: &[(Role, String)], role: Role| said.iter().filter(|(r, _)| *r == role).count();
+        assert!(
+            roles(&sealed, Role::Heading) >= 1 && roles(&sealed, Role::Label) >= 1,
+            "{sealed:?}"
+        );
+        assert!(
+            sealed.iter().any(|(_, w)| w
+                == bridge_gpui_client::i18n::t(bridge_gpui_client::i18n::Msg::SealedPlain)),
+            "a channel is said not to be encrypted end to end: {sealed:?}"
+        );
+    }
+
     #[gpui::test]
     fn a_password_asked_again_is_part_of_the_tree(cx: &mut TestAppContext) {
         let mut h = setup(cx);

@@ -129,6 +129,10 @@ impl ClientView {
                 now = now.child(line(t(Msg::SealedMeta), GREY));
             }
             view = view.child(now);
+        } else {
+            // A channel, not a conversation: what is written there the server can read.
+            let plain = part(Icon::Lock, theme::MUTED, Msg::SealedTitle);
+            view = view.child(plain.child(line(t(Msg::SealedPlain), paint_of(theme::MUTED))));
         }
         if let Some((_, Some(shown))) = self.state.sealed_view() {
             view = view.children(shown.people.iter().map(|p| self.person_part(p, cx)));

@@ -63,12 +63,22 @@ pub(crate) fn panel(id: &'static str) -> gpui::Stateful<gpui::Div> {
         .text_size(kit::text(kit::NOTE))
 }
 
+/// A line a panel says, which assistive technology reads too.
 pub(crate) fn line(text: impl Into<String>, color: Paint) -> gpui::Div {
-    div().text_color(theme::rgb(color)).child(text.into())
+    let text = text.into();
+    let said = crate::a11y::said(false, &text);
+    div()
+        .relative()
+        .text_color(theme::rgb(color))
+        .child(text)
+        .child(said)
 }
 
+/// A panel's heading, which assistive technology reads as one.
 pub(crate) fn heading(text: impl Into<String>) -> gpui::Div {
-    kit::overline(text.into()).pt_3().pb_0p5()
+    let text = text.into();
+    let said = crate::a11y::said(true, &text);
+    kit::overline(text).relative().pt_3().pb_0p5().child(said)
 }
 
 /// One concern of a panel.
@@ -77,8 +87,10 @@ pub(crate) fn part(sign: Icon, paint: Paint, title: Msg) -> gpui::Div {
         .flex()
         .items_center()
         .gap_2()
+        .relative()
         .child(icon(sign, 18., theme::rgb(paint)))
-        .child(kit::strong(t(title)));
+        .child(kit::strong(t(title)))
+        .child(crate::a11y::said(true, t(title)));
     kit::card().child(head)
 }
 
