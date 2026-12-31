@@ -486,6 +486,55 @@ mod tests {
     }
 
     #[test]
+    fn only_this_person_sees_their_own_camera_as_in_a_mirror() {
+        struct Half(I420Frame);
+        impl VideoSource for Half {
+            fn next_frame(&mut self) -> Option<I420Frame> {
+                Some(self.0.clone())
+            }
+            fn fps(&self) -> u32 {
+                30
+            }
+            fn size(&self) -> (u32, u32) {
+                (self.0.width, self.0.height)
+            }
+        }
+        // Dark on the left, light on the right.
+        let mut picture = I420Frame::blank(64, 32);
+        let luma = (picture.width * picture.height) as usize;
+        for row in picture.data[..luma].chunks_exact_mut(64) {
+            row[32..].fill(235);
+        }
+        for (kind, mirror, seen_light_on_the_left) in [
+            (VideoKind::Camera, true, true),
+            (VideoKind::Camera, false, false),
+            (VideoKind::Screen, true, false),
+        ] {
+            let (tiles, _wake) = VideoTiles::new();
+            let sink = Arc::new(tiles.start_session());
+            let mut preview =
+                Preview::new(Box::new(Half(picture.clone())), sink, kind, move || mirror);
+            let sent = preview.next_frame().expect("a picture");
+            assert_eq!(
+                sent.data, picture.data,
+                "what goes to the others is never turned"
+            );
+            let shown = tiles.shown();
+            let own = shown
+                .iter()
+                .find(|s| s.own)
+                .expect("the own picture is shown");
+            let bgra = own.image.as_bytes(0).unwrap();
+            let (left, right) = (bgra[1], bgra[(64 - 1) * 4 + 1]);
+            assert_eq!(
+                left > right,
+                seen_light_on_the_left,
+                "{kind:?} mirror {mirror}"
+            );
+        }
+    }
+
+    #[test]
     fn a_large_picture_in_a_small_place_is_kept_small() {
         let (tiles, _wake) = VideoTiles::new();
         let sink = tiles.start_session();
