@@ -108,6 +108,8 @@ pub(crate) struct Inner {
     pub(crate) sealed: Mutex<crate::sealed_phone::Home>,
     /// The voice call (`call.rs`); apart from the state, since the microphone and the speaker reach it all the time.
     pub(crate) calls: Mutex<crate::call::Calls>,
+    /// A call between two people (`ring.rs`).
+    pub(crate) rings: Mutex<crate::ring::Rings>,
 }
 
 /// One server, and whoever is signed in there.
@@ -193,7 +195,7 @@ impl Inner {
 
     /// Whether the connection is wanted, after the app went in front or behind, or a call began or ended.
     pub(crate) fn kept_up(&self) {
-        let keep = *self.awake.borrow() || self.call_channel().is_some();
+        let keep = *self.awake.borrow() || self.call_channel().is_some() || self.ringing();
         self.keep
             .send_if_modified(|now| std::mem::replace(now, keep) != keep);
     }
@@ -275,6 +277,7 @@ impl Inner {
         // The device's file stays sealed on the phone; only the courier of this sign-in goes.
         self.home().courier = None;
         self.call_gone();
+        self.ring_gone();
         let old = std::mem::take(&mut *self.state());
         let live = self.live.send_replace(None);
         if let Some(line) = old.line {
@@ -503,6 +506,7 @@ impl Inner {
                 if generation > 1 {
                     // The server forgot the voice room and the world with the old socket.
                     self.call_lost();
+                    self.ring_lost();
                     self.play_lost();
                     crate::spawn(self.clone().caught_up());
                 }
@@ -511,6 +515,7 @@ impl Inner {
                 self.link(Link::Offline);
                 self.cue_lost();
                 self.call_lost();
+                self.ring_lost();
                 self.play_lost();
             }
             RealtimeEvent::SessionEnded => self.over(),
@@ -526,6 +531,7 @@ impl Inner {
             }
             RealtimeEvent::Other { event, payload } => {
                 self.call_event(&event, &payload);
+                self.ring_event(&event, &payload);
                 if event.starts_with("world:") {
                     self.world_event(&event, &payload);
                 } else if let Some(event) = messaging::classify(&event, &payload) {
@@ -808,6 +814,7 @@ impl Bridge {
             painter: Mutex::default(),
             sealed: Mutex::default(),
             calls: Mutex::default(),
+            rings: Mutex::default(),
         }))))
     }
 

@@ -14,8 +14,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use bridge_mobile::{
     Answer, Attached, Bridge, CallEnd, Changed, Delivery, Entered, EventRow, GamePress,
     InboxFilter, Line, Link, PackageWhole, Paired, Picture, Place, PlayNotice, PushService,
-    RoundPhase, SealedStanding, SealedTrust, Stage, Trouble, Vault, VaultError, Watcher,
-    opened_notice,
+    RingEnd, RingPhase, RoundPhase, SealedStanding, SealedTrust, Stage, Trouble, Vault, VaultError,
+    Watcher, opened_notice,
 };
 use bridge_net::{Api, Proof, Realtime, random_id};
 use tokio::sync::mpsc;
@@ -2736,5 +2736,137 @@ async fn two_phones_talk_in_the_call_of_a_voice_channel() {
     .await;
     phone_a.sign_out().await.unwrap();
     assert!(phone_a.call().is_none(), "signing out ends the call");
+    phone_b.sign_out().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn one_phone_calls_another_and_they_talk_until_one_hangs_up() {
+    let base = base();
+    let ada = person(&base, "ada").await;
+    let ben = person(&base, "ben").await;
+    // A community in common: whoever is in one may call the others.
+    let server = ada
+        .api
+        .create_server(&ada.token, "Arkadaşlar")
+        .await
+        .unwrap();
+    let code = ada.api.create_invite(&ada.token, &server.id).await.unwrap();
+    ben.api.use_invite(&ben.token, &code).await.unwrap();
+    let (phone_a, mut told_a) = phone(&base, &Arc::new(Keys::default()));
+    let (phone_b, mut told_b) = phone(&base, &Arc::new(Keys::default()));
+    phone_a
+        .sign_in(ada.name.clone(), ada.password.clone())
+        .await
+        .unwrap();
+    phone_b
+        .sign_in(ben.name.clone(), ben.password.clone())
+        .await
+        .unwrap();
+    eventually(&mut told_a, || phone_a.link() == Link::Online).await;
+    eventually(&mut told_b, || phone_b.link() == Link::Online).await;
+
+    // Declined: the caller is told.
+    phone_a
+        .ring_person(ben.id.clone(), ben.name.clone())
+        .await
+        .unwrap();
+    assert_eq!(phone_a.ring().map(|r| r.phase), Some(RingPhase::Calling));
+    eventually(&mut told_b, || {
+        phone_b
+            .ring()
+            .is_some_and(|r| r.phase == RingPhase::Ringing)
+    })
+    .await;
+    let rang = phone_b.ring().unwrap();
+    assert!(rang.incoming);
+    assert_eq!(rang.user_id, ada.id);
+    phone_b.hang_up().await;
+    assert!(phone_b.ring().is_none());
+    assert_eq!(
+        phone_b.ring_ended(),
+        None,
+        "declining here is no trouble here"
+    );
+    eventually(&mut told_a, || phone_a.ring().is_none()).await;
+    assert_eq!(phone_a.ring_ended(), Some(RingEnd::Declined));
+
+    // Answered: the two find each other and hear each other.
+    phone_a
+        .ring_person(ben.id.clone(), ben.name.clone())
+        .await
+        .unwrap();
+    eventually(&mut told_b, || {
+        phone_b
+            .ring()
+            .is_some_and(|r| r.phase == RingPhase::Ringing)
+    })
+    .await;
+    phone_b.answer_ring().await;
+    let talking = |phone: &Bridge| phone.ring().is_some_and(|r| r.phase == RingPhase::Talking);
+    eventually(&mut told_a, || talking(&phone_a)).await;
+    eventually(&mut told_b, || talking(&phone_b)).await;
+    // Behind other apps the call keeps the connection.
+    phone_b.awake(false);
+    let speaking = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let mouth = {
+        let (phone, speaking) = (phone_a.clone(), speaking.clone());
+        std::thread::spawn(move || {
+            let mut at = 0u64;
+            while speaking.load(std::sync::atomic::Ordering::Relaxed) {
+                let frame: Vec<i16> = (0..960)
+                    .map(|i| {
+                        let t = (at + i) as f64 / 48_000.0;
+                        (8_000.0 * (2.0 * std::f64::consts::PI * 330.0 * t).sin()) as i16
+                    })
+                    .collect();
+                at += 960;
+                phone.microphone(frame.iter().flat_map(|s| s.to_le_bytes()).collect());
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        })
+    };
+    let ear = {
+        let phone = phone_b.clone();
+        std::thread::spawn(move || {
+            let mut heard = Vec::new();
+            let until = std::time::Instant::now() + Duration::from_secs(20);
+            while std::time::Instant::now() < until && heard.len() < 48_000 {
+                let pcm = samples(&phone.speaker(960));
+                if pcm.iter().any(|&s| s.unsigned_abs() > 1_000) {
+                    heard.extend(pcm);
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            heard
+        })
+    };
+    let heard = tokio::task::spawn_blocking(move || ear.join().unwrap())
+        .await
+        .unwrap();
+    speaking.store(false, std::sync::atomic::Ordering::Relaxed);
+    mouth.join().unwrap();
+    assert!(
+        heard.len() >= 48_000,
+        "a second of the caller came: {} samples",
+        heard.len()
+    );
+    let hz = pitch(&heard);
+    assert!(
+        (300.0..360.0).contains(&hz),
+        "what came is the 330 Hz said: {hz:.0} Hz"
+    );
+    assert_eq!(
+        phone_b.link(),
+        Link::Online,
+        "a call keeps the connection behind other apps"
+    );
+
+    phone_a.hang_up().await;
+    assert!(phone_a.ring().is_none());
+    eventually(&mut told_b, || phone_b.ring().is_none()).await;
+    assert_eq!(phone_b.ring_ended(), Some(RingEnd::Ended));
+    eventually(&mut told_b, || phone_b.link() == Link::Resting).await;
+    phone_a.sign_out().await.unwrap();
+    phone_b.awake(true);
     phone_b.sign_out().await.unwrap();
 }

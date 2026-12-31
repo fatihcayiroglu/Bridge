@@ -40,7 +40,7 @@ const TALKING_FOR: Duration = Duration::from_millis(400);
 #[derive(Debug, Default)]
 pub(crate) struct Microphone {
     kept: Mutex<VecDeque<i16>>,
-    muted: AtomicBool,
+    pub(crate) muted: AtomicBool,
 }
 
 impl Microphone {
@@ -63,7 +63,7 @@ impl Microphone {
     }
 }
 
-struct Source(Arc<Microphone>);
+pub(crate) struct Source(pub(crate) Arc<Microphone>);
 
 impl AudioSource for Source {
     fn next_frame(&mut self, pcm: &mut [i16; FRAME]) {
@@ -81,7 +81,7 @@ struct Voice {
 #[derive(Debug, Default)]
 pub(crate) struct Speaker {
     voices: Mutex<HashMap<String, Voice>>,
-    deaf: AtomicBool,
+    pub(crate) deaf: AtomicBool,
 }
 
 impl Speaker {
@@ -114,7 +114,7 @@ impl Speaker {
     }
 }
 
-struct Sink(Arc<Speaker>);
+pub(crate) struct Sink(pub(crate) Arc<Speaker>);
 
 impl AudioSink for Sink {
     fn on_frame(&self, producer: &str, pcm: &[i16]) {
@@ -432,12 +432,16 @@ impl Bridge {
         Ok(())
     }
 
-    /// What the microphone heard: 48 kHz, mono, 16-bit samples, little-endian (as Android's `AudioRecord` and iOS's
+    /// What the microphone heard, for a call in a channel or between two people (`ring.rs`): 48 kHz, mono, 16-bit samples, little-endian (as Android's `AudioRecord` and iOS's
     /// buffers give them), any length.
     pub fn microphone(&self, pcm: Vec<u8>) {
         let (pairs, _) = pcm.as_chunks::<2>();
         let samples: Vec<i16> = pairs.iter().map(|b| i16::from_le_bytes(*b)).collect();
-        let calls = self.inner_arc().calls();
+        let inner = self.inner_arc();
+        if let Some((microphone, _)) = inner.ring_audio() {
+            microphone.hear(&samples);
+        }
+        let calls = inner.calls();
         if let Some(call) = calls.now.as_ref() {
             call.microphone.hear(&samples);
         }
@@ -446,12 +450,9 @@ impl Bridge {
     /// What the speaker plays next: `count` samples (48 kHz, mono, 16 bits, little-endian), silence where nothing
     /// came. At most 100 ms at once.
     pub fn speaker(&self, count: u32) -> Vec<u8> {
-        let speaker = self
-            .inner_arc()
-            .calls()
-            .now
-            .as_ref()
-            .map(|call| call.speaker.clone());
+        let inner = self.inner_arc();
+        let ring = inner.ring_audio().map(|(_, speaker)| speaker);
+        let speaker = ring.or_else(|| inner.calls().now.as_ref().map(|call| call.speaker.clone()));
         let samples = match speaker {
             Some(speaker) => speaker.mixed(count as usize),
             None => vec![0; (count as usize).min(SPEAKER_AT_MOST)],

@@ -27,6 +27,7 @@ mod play;
 mod polls;
 mod profile;
 mod push;
+mod ring;
 mod sealed;
 mod sealed_phone;
 mod servers;
@@ -63,6 +64,7 @@ pub use play::{
 pub use polls::{PollChoice, PollRow};
 pub use profile::{DmFrom, Profile};
 pub use push::{PUSH_TOKEN_AT_MOST, PushService, opened_notice};
+pub use ring::{RingEnd, RingPhase, RingView};
 pub use sealed::{SealedStanding, SealedTrouble};
 pub use sealed_phone::SealedTrust;
 pub use standings::{OwnGame, ResultsView, Round, StandingRow, TournamentRow};
