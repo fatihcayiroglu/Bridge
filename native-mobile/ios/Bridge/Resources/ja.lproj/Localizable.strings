@@ -233,3 +233,12 @@
 "notices_every" = "すべてのメッセージ";
 "notices_mentions" = "メンションのみ";
 "notices_silent" = "ミュート";
+"profile" = "プロフィール";
+"profile_name" = "表示名";
+"profile_bio" = "自己紹介";
+"profile_pronouns" = "代名詞";
+"dm_from" = "DM を受け取れる相手";
+"dm_everyone" = "全員";
+"dm_friends" = "友達のみ";
+"dm_nobody" = "誰も許可しない";
+"profile_hidden" = "オンラインであることを隠す";

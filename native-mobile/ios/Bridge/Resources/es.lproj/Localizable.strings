@@ -233,3 +233,12 @@
 "notices_every" = "Todos los mensajes";
 "notices_mentions" = "Solo menciones";
 "notices_silent" = "Silenciado";
+"profile" = "Perfil";
+"profile_name" = "Nombre visible";
+"profile_bio" = "Sobre mí";
+"profile_pronouns" = "Pronombres";
+"dm_from" = "Quién puede enviarme MD";
+"dm_everyone" = "Todos";
+"dm_friends" = "Solo amigos";
+"dm_nobody" = "Nadie";
+"profile_hidden" = "Ocultar que estoy en línea";

@@ -498,6 +498,27 @@ final class Session: ObservableObject {
         directs = bridge.directs()
     }
 
+    /// This person's profile as the server has it; nil where it did not say, and says why.
+    func profile() async -> Profile? { await profileStep { try await $0.profile() } }
+
+    /// The server decides; the profile as it is after it, or nil and why not.
+    func saveProfile(name: String, bio: String, pronouns: String) async -> Profile? {
+        await profileStep { try await $0.saveProfile(name: name, bio: bio, pronouns: pronouns) }
+    }
+
+    func setDmFrom(_ who: DmFrom) async -> Profile? { await profileStep { try await $0.setDmFrom(who: who) } }
+
+    func setHidden(_ hidden: Bool) async -> Profile? { await profileStep { try await $0.setHidden(hidden: hidden) } }
+
+    private func profileStep(_ step: (Bridge) async throws -> Profile) async -> Profile? {
+        guard let bridge else { return nil }
+        var profile: Profile?
+        await attempt { profile = try await step(bridge) }
+        // The name shown at the top follows the one just saved.
+        if profile != nil, case .inside = screen, let me = bridge.me() { screen = .inside(me: me) }
+        return profile
+    }
+
     /// How much a server tells this person; nil where the server did not say, and says why.
     func serverNotices(_ serverId: String) async -> Notices? {
         guard let bridge else { return nil }

@@ -233,3 +233,12 @@
 "notices_every" = "Her mesaj";
 "notices_mentions" = "Yalnız bahsetmeler";
 "notices_silent" = "Sessiz";
+"profile" = "Profil";
+"profile_name" = "Görünen Ad";
+"profile_bio" = "Hakkımda";
+"profile_pronouns" = "Zamirler";
+"dm_from" = "Kimden DM alabilirim";
+"dm_everyone" = "Herkes";
+"dm_friends" = "Yalnızca arkadaşlar";
+"dm_nobody" = "Kimse";
+"profile_hidden" = "Çevrimiçi olduğumu gizle";

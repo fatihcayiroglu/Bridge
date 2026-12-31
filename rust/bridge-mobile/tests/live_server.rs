@@ -852,6 +852,65 @@ async fn a_phone_pins_and_finds_a_message() {
     );
 }
 
+/// A phone changes its own profile and privacy, and the server keeps them: another sign-in reads the same.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phone_changes_its_profile_and_privacy() {
+    use bridge_mobile::DmFrom;
+    let base = base();
+    let owner = person(&base, "profile").await;
+    let keys = Arc::new(Keys::default());
+    let (bridge, _told) = phone(&base, &keys);
+    let Entered::In { .. } = bridge
+        .sign_in(owner.name.clone(), owner.password.clone())
+        .await
+        .unwrap()
+    else {
+        panic!("no second step on this account")
+    };
+    let first = bridge.profile().await.unwrap();
+    assert_eq!(first.dm_from, DmFrom::Everyone);
+    assert!(!first.hidden);
+    assert_eq!(
+        bridge
+            .save_profile("Yeni Ad".into(), "x".repeat(181), String::new())
+            .await,
+        Err(Trouble::TooLong),
+        "refused here rather than cut by the server"
+    );
+    let saved = bridge
+        .save_profile(
+            " Yeni Ad ".into(),
+            "Köprüden selam".into(),
+            "o/onlar".into(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        (
+            saved.name.as_str(),
+            saved.bio.as_str(),
+            saved.pronouns.as_str()
+        ),
+        ("Yeni Ad", "Köprüden selam", "o/onlar")
+    );
+    assert_eq!(
+        bridge.set_dm_from(DmFrom::Friends).await.unwrap().dm_from,
+        DmFrom::Friends
+    );
+    assert!(bridge.set_hidden(true).await.unwrap().hidden);
+    let again = bridge.profile().await.unwrap();
+    assert_eq!(again.name, "Yeni Ad");
+    assert_eq!(again.bio, "Köprüden selam");
+    assert_eq!(again.dm_from, DmFrom::Friends);
+    assert!(again.hidden);
+    assert_eq!(bridge.me().map(|me| me.name), Some("Yeni Ad".into()));
+    assert_eq!(
+        bridge.set_dm_from(DmFrom::Nobody).await.unwrap().dm_from,
+        DmFrom::Nobody
+    );
+    assert!(!bridge.set_hidden(false).await.unwrap().hidden);
+}
+
 /// A phone joins a server by the link of an invite that someone else made, and finds it among its servers;
 /// a code nobody made is no invite.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

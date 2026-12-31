@@ -233,3 +233,12 @@
 "notices_every" = "Todas as mensagens";
 "notices_mentions" = "Só menções";
 "notices_silent" = "Silenciado";
+"profile" = "Perfil";
+"profile_name" = "Nome de exibição";
+"profile_bio" = "Sobre mim";
+"profile_pronouns" = "Pronomes";
+"dm_from" = "Quem pode me enviar DMs";
+"dm_everyone" = "Todos";
+"dm_friends" = "Apenas amigos";
+"dm_nobody" = "Ninguém";
+"profile_hidden" = "Ocultar que estou online";

@@ -235,4 +235,13 @@
     <string name="notices_every" formatted="false">所有消息</string>
     <string name="notices_mentions" formatted="false">仅提及</string>
     <string name="notices_silent" formatted="false">静音</string>
+    <string name="profile" formatted="false">个人资料</string>
+    <string name="profile_name" formatted="false">显示名称</string>
+    <string name="profile_bio" formatted="false">关于我</string>
+    <string name="profile_pronouns" formatted="false">人称代词</string>
+    <string name="dm_from" formatted="false">谁可以给我发私信</string>
+    <string name="dm_everyone" formatted="false">所有人</string>
+    <string name="dm_friends" formatted="false">仅好友</string>
+    <string name="dm_nobody" formatted="false">没有人</string>
+    <string name="profile_hidden" formatted="false">隐藏我的在线状态</string>
 </resources>

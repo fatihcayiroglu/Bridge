@@ -235,4 +235,13 @@
     <string name="notices_every" formatted="false">Каждое сообщение</string>
     <string name="notices_mentions" formatted="false">Только упоминания</string>
     <string name="notices_silent" formatted="false">Без звука</string>
+    <string name="profile" formatted="false">Профиль</string>
+    <string name="profile_name" formatted="false">Отображаемое имя</string>
+    <string name="profile_bio" formatted="false">О себе</string>
+    <string name="profile_pronouns" formatted="false">Местоимения</string>
+    <string name="dm_from" formatted="false">Кто может отправлять мне личные сообщения</string>
+    <string name="dm_everyone" formatted="false">Все</string>
+    <string name="dm_friends" formatted="false">Только друзья</string>
+    <string name="dm_nobody" formatted="false">Никто</string>
+    <string name="profile_hidden" formatted="false">Скрывать, что я в сети</string>
 </resources>

@@ -11,7 +11,9 @@ import com.bridge.core.MessageRow
 import com.bridge.core.Frame
 import com.bridge.core.GameInfo
 import com.bridge.core.GamePress
+import com.bridge.core.DmFrom
 import com.bridge.core.Link
+import com.bridge.core.Profile
 import com.bridge.core.Notices
 import com.bridge.core.LinkPlace
 import com.bridge.core.Opened
@@ -459,6 +461,25 @@ class Session(
 
     /** A link that opened the app, until the screen has followed it. */
     val opened: StateFlow<Opened?> = _opened.asStateFlow()
+
+    /** This person's profile as the server has it; null where it did not say, and says why. */
+    suspend fun profile(): Profile? = profileStep { it.profile() }
+
+    /** The server decides; the profile as it is after it, or null and why not. */
+    suspend fun saveProfile(name: String, bio: String, pronouns: String): Profile? = profileStep { it.saveProfile(name, bio, pronouns) }
+
+    suspend fun setDmFrom(who: DmFrom): Profile? = profileStep { it.setDmFrom(who) }
+
+    suspend fun setHidden(hidden: Boolean): Profile? = profileStep { it.setHidden(hidden) }
+
+    private suspend fun profileStep(step: suspend (Bridge) -> Profile): Profile? {
+        val bridge = bridge ?: return null
+        var profile: Profile? = null
+        attempt { profile = step(bridge) }
+        // The name shown at the top follows the one just saved.
+        if (profile != null) bridge.me()?.let { me -> if (_screen.value is Screen.In) _screen.value = Screen.In(me) }
+        return profile
+    }
 
     /** How much a server tells this person; null where the server did not say, and says why. */
     suspend fun serverNotices(serverId: String): Notices? {

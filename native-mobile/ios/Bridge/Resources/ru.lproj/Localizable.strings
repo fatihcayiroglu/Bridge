@@ -233,3 +233,12 @@
 "notices_every" = "Каждое сообщение";
 "notices_mentions" = "Только упоминания";
 "notices_silent" = "Без звука";
+"profile" = "Профиль";
+"profile_name" = "Отображаемое имя";
+"profile_bio" = "О себе";
+"profile_pronouns" = "Местоимения";
+"dm_from" = "Кто может отправлять мне личные сообщения";
+"dm_everyone" = "Все";
+"dm_friends" = "Только друзья";
+"dm_nobody" = "Никто";
+"profile_hidden" = "Скрывать, что я в сети";

@@ -64,7 +64,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bridge.core.Face
+import com.bridge.core.DmFrom
 import com.bridge.core.Found
+import com.bridge.core.Profile
 import com.bridge.core.Notices
 import com.bridge.core.Opened
 import com.bridge.core.Person
@@ -346,6 +348,7 @@ private fun NoticesDialog(session: Session, serverId: String, close: () -> Unit)
 fun SettingsScreen(app: BridgeApplication, session: Session, open: (Route) -> Unit, back: () -> Unit) {
     val look by app.look.collectAsStateWithLifecycle()
     var showSaved by rememberSaveable { mutableStateOf(false) }
+    var showProfile by rememberSaveable { mutableStateOf(false) }
     val locking by app.lock.on.collectAsStateWithLifecycle()
     val activity = LocalContext.current as android.app.Activity
     val lockTitle = stringResource(R.string.app_lock_setting)
@@ -371,6 +374,9 @@ fun SettingsScreen(app: BridgeApplication, session: Session, open: (Route) -> Un
             OutlinedButton(onClick = { open(Route.Devices) }, modifier = Modifier.padding(top = 12.dp)) {
                 Text(stringResource(R.string.sessions))
             }
+            OutlinedButton(onClick = { showProfile = true }, modifier = Modifier.padding(top = 24.dp)) {
+                Text(stringResource(R.string.profile))
+            }
             OutlinedButton(onClick = { showSaved = true }, modifier = Modifier.padding(top = 12.dp)) {
                 Text(stringResource(R.string.saved))
             }
@@ -393,6 +399,84 @@ fun SettingsScreen(app: BridgeApplication, session: Session, open: (Route) -> Un
         }
     }
     if (showSaved) SavedDialog(session) { showSaved = false }
+    if (showProfile) ProfileDialog(session) { showProfile = false }
+}
+
+/** This person's own profile and privacy; each change is the server's to take, and what it kept is shown. */
+@Composable
+private fun ProfileDialog(session: Session, close: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var kept by remember { mutableStateOf<Profile?>(null) }
+    var name by rememberSaveable { mutableStateOf("") }
+    var bio by rememberSaveable { mutableStateOf("") }
+    var pronouns by rememberSaveable { mutableStateOf("") }
+    val problem by session.problem.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) {
+        session.profile()?.let { kept = it; name = it.name; bio = it.bio; pronouns = it.pronouns }
+    }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(stringResource(R.string.profile)) },
+        text = {
+            val now = kept
+            if (now == null) {
+                Text(stringResource(R.string.loading))
+            } else {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item {
+                        OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.profile_name)) }, singleLine = true)
+                    }
+                    item {
+                        OutlinedTextField(bio, { bio = it.take(180) }, label = { Text(stringResource(R.string.profile_bio)) }, minLines = 2)
+                    }
+                    item {
+                        OutlinedTextField(pronouns, { pronouns = it.take(40) }, label = { Text(stringResource(R.string.profile_pronouns)) }, singleLine = true)
+                    }
+                    item {
+                        Button(
+                            onClick = { scope.launch { session.saveProfile(name, bio, pronouns)?.let { kept = it } } },
+                            enabled = name.isNotBlank() && (name != now.name || bio != now.bio || pronouns != now.pronouns),
+                        ) { Text(stringResource(R.string.save)) }
+                    }
+                    problem?.let { item { Text(it.text(), color = MaterialTheme.colorScheme.error) } }
+                    item { Text(stringResource(R.string.dm_from), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() }) }
+                    items(listOf(DmFrom.EVERYONE to R.string.dm_everyone, DmFrom.FRIENDS to R.string.dm_friends, DmFrom.NOBODY to R.string.dm_nobody)) { (who, words) ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .selectable(
+                                    selected = now.dmFrom == who,
+                                    onClick = { scope.launch { session.setDmFrom(who)?.let { kept = it } } },
+                                    role = Role.RadioButton,
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = now.dmFrom == who, onClick = null)
+                            Text(stringResource(words), modifier = Modifier.padding(start = 12.dp))
+                        }
+                    }
+                    item {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .selectable(
+                                    selected = now.hidden,
+                                    onClick = { scope.launch { session.setHidden(!now.hidden)?.let { kept = it } } },
+                                    role = Role.Switch,
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(stringResource(R.string.profile_hidden), modifier = Modifier.weight(1f))
+                            Switch(checked = now.hidden, onCheckedChange = null)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.close)) } },
+    )
 }
 
 /** The saved messages, newest first; each can be taken away from the list. */

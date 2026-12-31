@@ -235,4 +235,13 @@
     <string name="notices_every" formatted="false">すべてのメッセージ</string>
     <string name="notices_mentions" formatted="false">メンションのみ</string>
     <string name="notices_silent" formatted="false">ミュート</string>
+    <string name="profile" formatted="false">プロフィール</string>
+    <string name="profile_name" formatted="false">表示名</string>
+    <string name="profile_bio" formatted="false">自己紹介</string>
+    <string name="profile_pronouns" formatted="false">代名詞</string>
+    <string name="dm_from" formatted="false">DM を受け取れる相手</string>
+    <string name="dm_everyone" formatted="false">全員</string>
+    <string name="dm_friends" formatted="false">友達のみ</string>
+    <string name="dm_nobody" formatted="false">誰も許可しない</string>
+    <string name="profile_hidden" formatted="false">オンラインであることを隠す</string>
 </resources>

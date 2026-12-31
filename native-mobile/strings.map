@@ -236,3 +236,12 @@ notices_server NoticesServer
 notices_every NoticesEvery
 notices_mentions NoticesOnlyMe
 notices_silent NoticesSilent
+profile Profile
+profile_name DisplayName
+profile_bio ProfileBio
+profile_pronouns ProfilePronouns
+dm_from DmFrom
+dm_everyone DmEveryone
+dm_friends DmFriends
+dm_nobody DmNobody
+profile_hidden ProfileHidden

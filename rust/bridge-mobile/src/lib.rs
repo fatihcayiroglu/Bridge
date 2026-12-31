@@ -16,6 +16,7 @@ mod notices;
 mod pairing;
 mod people;
 mod play;
+mod profile;
 mod sealed;
 mod sealed_phone;
 mod talk;
@@ -35,6 +36,7 @@ pub use play::{
     Frame, GameControl, GameInfo, GamePress, MatchView, NameTag, PlayNotice, PlayView, PlayerRow,
     RoundPhase, Stage,
 };
+pub use profile::{DmFrom, Profile};
 pub use sealed::{SealedStanding, SealedTrouble};
 pub use sealed_phone::SealedTrust;
 pub use trouble::Trouble;

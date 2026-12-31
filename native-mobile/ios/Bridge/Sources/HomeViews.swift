@@ -267,6 +267,7 @@ struct SettingsView: View {
     @EnvironmentObject private var session: Session
     @EnvironmentObject private var lock: AppLock
     @State private var showingSaved = false
+    @State private var showingProfile = false
 
     var body: some View {
         Form {
@@ -276,6 +277,7 @@ struct SettingsView: View {
             .pickerStyle(.inline)
             NavigationLink(String(localized: "pair_enter"), value: Route.letIn)
             NavigationLink(String(localized: "sessions"), value: Route.devices)
+            Button(String(localized: "profile")) { showingProfile = true }
             Button(String(localized: "saved")) { showingSaved = true }
             if lock.offered {
                 Toggle(String(localized: "app_lock_setting"), isOn: Binding(
@@ -287,6 +289,77 @@ struct SettingsView: View {
         }
         .navigationTitle(String(localized: "settings"))
         .sheet(isPresented: $showingSaved) { SavedSheet() }
+        .sheet(isPresented: $showingProfile) { ProfileSheet() }
+    }
+}
+
+/// This person's own profile and privacy; each change is the server's to take, and what it kept is shown.
+private struct ProfileSheet: View {
+    @EnvironmentObject private var session: Session
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.palette) private var palette
+    @State private var kept: Profile?
+    @State private var name = ""
+    @State private var bio = ""
+    @State private var pronouns = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let now = kept {
+                    Section {
+                        TextField(String(localized: "profile_name"), text: $name)
+                        TextField(String(localized: "profile_bio"), text: $bio, axis: .vertical)
+                            .lineLimit(2...5)
+                            .onChange(of: bio) { if bio.count > 180 { bio = String(bio.prefix(180)) } }
+                        TextField(String(localized: "profile_pronouns"), text: $pronouns)
+                            .onChange(of: pronouns) { if pronouns.count > 40 { pronouns = String(pronouns.prefix(40)) } }
+                        Button(String(localized: "save")) {
+                            Task {
+                                if let saved = await session.saveProfile(name: name, bio: bio, pronouns: pronouns) { kept = saved }
+                            }
+                        }
+                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty
+                            || (name == now.name && bio == now.bio && pronouns == now.pronouns))
+                        if let problem = session.problem {
+                            Text(problem.text).foregroundStyle(palette.bad)
+                        }
+                    }
+                    Section(String(localized: "dm_from")) {
+                        Picker(String(localized: "dm_from"), selection: Binding(
+                            get: { now.dmFrom },
+                            set: { who in Task { if let changed = await session.setDmFrom(who) { kept = changed } } }
+                        )) {
+                            Text(String(localized: "dm_everyone")).tag(DmFrom.everyone)
+                            Text(String(localized: "dm_friends")).tag(DmFrom.friends)
+                            Text(String(localized: "dm_nobody")).tag(DmFrom.nobody)
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                    }
+                    Toggle(String(localized: "profile_hidden"), isOn: Binding(
+                        get: { now.hidden },
+                        set: { hidden in Task { if let changed = await session.setHidden(hidden) { kept = changed } } }
+                    ))
+                } else {
+                    Text(String(localized: "loading")).foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle(String(localized: "profile"))
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(String(localized: "close")) { dismiss() }
+                }
+            }
+            .task {
+                if let now = await session.profile() {
+                    kept = now
+                    name = now.name
+                    bio = now.bio
+                    pronouns = now.pronouns
+                }
+            }
+        }
     }
 }
 

@@ -235,4 +235,13 @@
     <string name="notices_every" formatted="false">Her mesaj</string>
     <string name="notices_mentions" formatted="false">Yalnız bahsetmeler</string>
     <string name="notices_silent" formatted="false">Sessiz</string>
+    <string name="profile" formatted="false">Profil</string>
+    <string name="profile_name" formatted="false">Görünen Ad</string>
+    <string name="profile_bio" formatted="false">Hakkımda</string>
+    <string name="profile_pronouns" formatted="false">Zamirler</string>
+    <string name="dm_from" formatted="false">Kimden DM alabilirim</string>
+    <string name="dm_everyone" formatted="false">Herkes</string>
+    <string name="dm_friends" formatted="false">Yalnızca arkadaşlar</string>
+    <string name="dm_nobody" formatted="false">Kimse</string>
+    <string name="profile_hidden" formatted="false">Çevrimiçi olduğumu gizle</string>
 </resources>

@@ -235,4 +235,13 @@
     <string name="notices_every" formatted="false">Jede Nachricht</string>
     <string name="notices_mentions" formatted="false">Nur Erwähnungen</string>
     <string name="notices_silent" formatted="false">Stumm</string>
+    <string name="profile" formatted="false">Profil</string>
+    <string name="profile_name" formatted="false">Anzeigename</string>
+    <string name="profile_bio" formatted="false">Über mich</string>
+    <string name="profile_pronouns" formatted="false">Pronomen</string>
+    <string name="dm_from" formatted="false">Wer mir DMs senden kann</string>
+    <string name="dm_everyone" formatted="false">Alle</string>
+    <string name="dm_friends" formatted="false">Nur Freunde</string>
+    <string name="dm_nobody" formatted="false">Niemand</string>
+    <string name="profile_hidden" formatted="false">Verbergen, dass ich online bin</string>
 </resources>

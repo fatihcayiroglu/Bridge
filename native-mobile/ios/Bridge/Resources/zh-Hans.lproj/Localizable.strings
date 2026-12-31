@@ -233,3 +233,12 @@
 "notices_every" = "所有消息";
 "notices_mentions" = "仅提及";
 "notices_silent" = "静音";
+"profile" = "个人资料";
+"profile_name" = "显示名称";
+"profile_bio" = "关于我";
+"profile_pronouns" = "人称代词";
+"dm_from" = "谁可以给我发私信";
+"dm_everyone" = "所有人";
+"dm_friends" = "仅好友";
+"dm_nobody" = "没有人";
+"profile_hidden" = "隐藏我的在线状态";

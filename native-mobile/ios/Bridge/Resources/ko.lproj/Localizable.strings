@@ -233,3 +233,12 @@
 "notices_every" = "모든 메시지";
 "notices_mentions" = "멘션만";
 "notices_silent" = "음소거";
+"profile" = "프로필";
+"profile_name" = "표시 이름";
+"profile_bio" = "자기소개";
+"profile_pronouns" = "인칭대명사";
+"dm_from" = "나에게 DM을 보낼 수 있는 사람";
+"dm_everyone" = "모두";
+"dm_friends" = "친구만";
+"dm_nobody" = "아무도 허용 안 함";
+"profile_hidden" = "온라인 상태 숨기기";
