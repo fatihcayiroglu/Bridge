@@ -55,7 +55,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
    (`account_page` in `bridge-mobile/src/address.rs`, 2026-12-31).
 4. Servers, categories as headings, channels. 2026-12-31: a channel where somebody else wrote since it was read is marked, from
    the server's snapshot and its live watch of the listed server, never a silenced one (`bridge-mobile/src/unread.rs`, tested
-   against a real server); direct messages show how many. Servers themselves carry no mark yet.
+   against a real server); a server with such a channel is marked too, known before its channels are listed; direct messages show how many.
 5. Read, older pages, write, reply, edit, delete, react, copy, send again or discard what failed. 2026-12-31: a picture or a sticker
    is drawn in the conversation, and any other file opens in the system's viewer (Android) or preview (iOS), fetched with the
    sign-in only from the server's own uploads (`bridge-mobile/src/attachments.rs`, tested against a real server); pictures go

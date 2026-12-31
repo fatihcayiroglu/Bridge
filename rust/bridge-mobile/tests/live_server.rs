@@ -967,6 +967,16 @@ async fn a_phone_marks_the_channels_with_something_not_read() {
         .await
         .unwrap();
     eventually(&mut told, || unread(&bridge, &side.id)).await;
+    let server_marked = |bridge: &Bridge| {
+        bridge
+            .servers()
+            .iter()
+            .any(|s| s.id == server.id && s.unread)
+    };
+    assert!(
+        server_marked(&bridge),
+        "the server of a marked channel is marked"
+    );
     // In the channel looked at, nothing is marked.
     writer
         .send_message(&server.id, &general.id, "buradayim", None, T)
@@ -989,6 +999,7 @@ async fn a_phone_marks_the_channels_with_something_not_read() {
     };
     bridge.open(in_side).await.unwrap();
     assert!(!unread(&bridge, &side.id));
+    assert!(!server_marked(&bridge));
 
     // What comes while the phone is elsewhere is in the server's snapshot, which another phone reads.
     bridge.open(in_general).await.unwrap();
@@ -1009,6 +1020,8 @@ async fn a_phone_marks_the_channels_with_something_not_read() {
         *c == Changed::Link { link: Link::Online }
     })
     .await;
+    second.load_servers().await.unwrap();
+    assert!(server_marked(&second), "known before any channel is listed");
     second.load_channels(server.id.clone()).await.unwrap();
     assert!(unread(&second, &side.id));
 }

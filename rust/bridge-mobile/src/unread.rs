@@ -3,7 +3,7 @@
 //! snapshots a content-free `channel:activity` of the server whose channels are listed marks one more. A channel
 //! that is opened is read; a silenced channel or server is never marked.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use bridge_net::UnreadChannels;
 use serde_json::Value;
@@ -14,14 +14,20 @@ use crate::views::{Changed, Place};
 
 #[derive(Debug, Default)]
 pub(crate) struct Unread {
-    channels: HashSet<String>,
+    /// Channel, and the server it is in.
+    channels: HashMap<String, String>,
     muted_channels: HashSet<String>,
     muted_servers: HashSet<String>,
 }
 
 impl Unread {
     pub(crate) fn has(&self, channel_id: &str) -> bool {
-        self.channels.contains(channel_id)
+        self.channels.contains_key(channel_id)
+    }
+
+    /// One of the server's channels is marked.
+    pub(crate) fn server_has(&self, server_id: &str) -> bool {
+        self.channels.values().any(|s| s == server_id)
     }
 
     /// What the server says now replaces what was known; the channel looked at is read whatever it says.
@@ -29,8 +35,8 @@ impl Unread {
         self.channels = snapshot
             .channels
             .into_iter()
-            .map(|c| c.channel_id)
-            .filter(|id| Some(id.as_str()) != open)
+            .filter(|c| Some(c.channel_id.as_str()) != open)
+            .map(|c| (c.channel_id, c.server_id))
             .collect();
         self.muted_channels = snapshot.muted.channels.into_iter().collect();
         self.muted_servers = snapshot.muted.servers.into_iter().collect();
@@ -54,12 +60,14 @@ impl Unread {
         {
             return false;
         }
-        self.channels.insert(channel_id.to_string())
+        self.channels
+            .insert(channel_id.to_string(), server_id.to_string())
+            .is_none()
     }
 
     /// Opened, so read. Says whether it was marked.
     pub(crate) fn read(&mut self, channel_id: &str) -> bool {
-        self.channels.remove(channel_id)
+        self.channels.remove(channel_id).is_some()
     }
 }
 
@@ -84,6 +92,7 @@ impl Inner {
         for server_id in servers {
             self.tell(Changed::Channels { server_id });
         }
+        self.tell(Changed::Servers);
         Ok(())
     }
 
@@ -116,6 +125,7 @@ impl Inner {
         };
         if marked {
             self.tell(Changed::Channels { server_id });
+            self.tell(Changed::Servers);
         }
     }
 }
@@ -191,14 +201,21 @@ mod tests {
             "a message without an author, such as a webhook's"
         );
         assert!(unread.has("c1") && unread.has("c5"));
+        assert!(unread.server_has("s1"));
+        assert!(!unread.server_has("hushed"));
     }
 
     #[test]
     fn opening_a_channel_reads_it() {
         let mut unread = Unread::default();
         unread.replace(snapshot(&[("c1", "s1")], &[], &[]), None);
+        assert!(unread.server_has("s1"));
         assert!(unread.read("c1"));
         assert!(!unread.has("c1"));
+        assert!(
+            !unread.server_has("s1"),
+            "a server is read with its last channel"
+        );
         assert!(!unread.read("c1"));
     }
 }

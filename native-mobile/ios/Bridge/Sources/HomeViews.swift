@@ -63,7 +63,17 @@ struct HomeView: View {
                     }
                     ForEach(session.servers, id: \.id) { server in
                         NavigationLink(value: Route.server(server)) {
-                            Label { Text(server.name) } icon: { FaceView(face: server.face, size: 32) }
+                            HStack {
+                                Label { Text(server.name).fontWeight(server.unread ? .bold : nil) } icon: { FaceView(face: server.face, size: 32) }
+                                if server.unread {
+                                    Spacer()
+                                    Circle()
+                                        .fill(Color.accentColor)
+                                        .frame(width: 8, height: 8)
+                                        .accessibilityLabel(String(localized: "channel_unread"))
+                                }
+                            }
+                            .accessibilityElement(children: .combine)
                         }
                     }
                 }

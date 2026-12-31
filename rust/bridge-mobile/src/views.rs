@@ -126,15 +126,18 @@ pub struct ServerRow {
     pub name: String,
     pub face: Face,
     pub mine: bool,
+    /// One of its channels has messages from others that this account has not read.
+    pub unread: bool,
 }
 
 impl ServerRow {
-    pub(crate) fn of(s: &Server, me: Option<&str>) -> Self {
+    pub(crate) fn of(s: &Server, me: Option<&str>, unread: bool) -> Self {
         ServerRow {
             id: s.id.clone(),
             name: s.name.clone(),
             face: Face::new(&s.name, None, s.icon_url.as_deref()),
             mine: me.is_some() && s.owner_id.as_deref() == me,
+            unread,
         }
     }
 }

@@ -207,7 +207,7 @@ fun HomeScreen(app: BridgeApplication, session: Session, me: Person, open: (Rout
                     }
                 }
                 items(servers, key = { it.id }) { server ->
-                    ListRow(server.name, server.face) { open(Route.Server(server)) }
+                    ListRow(server.name, server.face, marked = server.unread) { open(Route.Server(server)) }
                 }
             } else {
                 items(directs, key = { it.place.toString() }) { direct ->

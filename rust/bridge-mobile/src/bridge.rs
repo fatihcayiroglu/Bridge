@@ -889,7 +889,10 @@ impl Bridge {
     }
 
     pub async fn load_servers(&self) -> Result<(), Trouble> {
-        self.0.servers().await
+        self.0.servers().await?;
+        // Which of them have something not read; a server that cannot tell leaves none marked.
+        let _ = self.0.unread_snapshot().await;
+        Ok(())
     }
 
     /// Joins the server of an invite, typed as its code or pasted as its link, as the desktop does;
@@ -913,7 +916,11 @@ impl Bridge {
     pub fn servers(&self) -> Vec<ServerRow> {
         let state = self.0.state();
         let me = state.me.as_ref().map(|me| me.id.as_str());
-        state.servers.iter().map(|s| ServerRow::of(s, me)).collect()
+        state
+            .servers
+            .iter()
+            .map(|s| ServerRow::of(s, me, state.unread.server_has(&s.id)))
+            .collect()
     }
 
     pub async fn load_channels(&self, server_id: String) -> Result<(), Trouble> {
