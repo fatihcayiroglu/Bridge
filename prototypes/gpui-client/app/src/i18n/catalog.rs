@@ -1629,6 +1629,7 @@ pub enum Msg {
     WatchFull,
     WatchFullLeave,
     WatchOnTop,
+    WatchNextScreen,
     WatchFollow,
     WatchNext,
     WatchEnlarge,
@@ -2071,7 +2072,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2038] = [
+pub static CATALOG: [Entry; 2039] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -27773,6 +27774,22 @@ pub static CATALOG: [Entry; 2038] = [
             "Janela própria sempre visível",
             "Eigenes Fenster über allem",
             "Fenêtre séparée au premier plan",
+        ],
+    ),
+    e(
+        Msg::WatchNextScreen,
+        None,
+        [
+            "Sonraki ekrana taşı",
+            "Move to the next screen",
+            "Mover a la siguiente pantalla",
+            "Переместить на следующий экран",
+            "次の画面へ移動",
+            "다음 화면으로 이동",
+            "移到下一个屏幕",
+            "Mover para a próxima tela",
+            "Auf den nächsten Bildschirm verschieben",
+            "Déplacer vers l’écran suivant",
         ],
     ),
     e(
