@@ -133,7 +133,7 @@
     "temp": "file:../vendor/temp"
   },
   "overrides": {
-    "js-yaml": "4.3.2",
+    "js-yaml": "4.3.3",
     "browserslist": "4.28.9",
     "baseline-browser-mapping": "2.11.21",
     "fast-uri": "3.1.9",
