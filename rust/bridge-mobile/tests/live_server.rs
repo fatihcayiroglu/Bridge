@@ -905,6 +905,65 @@ async fn a_phone_sends_pictures_to_a_channel() {
     );
 }
 
+/// A phone reads the catalog's bots for its community with what each asks to be allowed. One that only describes a
+/// bot is not added, by the phone or, asked anyway, by the server; nor by a member who may not change the community.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phone_reads_the_bots_of_the_catalog_and_adds_none_that_cannot_be() {
+    let base = base();
+    let owner = person(&base, "bots").await;
+    let server = owner
+        .api
+        .create_server(&owner.token, "Botlar")
+        .await
+        .unwrap();
+
+    let keys = Arc::new(Keys::default());
+    let (bridge, mut told) = phone(&base, &keys);
+    let Entered::In { .. } = bridge
+        .sign_in(owner.name.clone(), owner.password.clone())
+        .await
+        .unwrap()
+    else {
+        panic!("no second step on this account")
+    };
+    until(&mut told, |c| *c == Changed::Link { link: Link::Online }).await;
+    let bots = bridge
+        .bots_for(server.id.clone(), String::new())
+        .await
+        .unwrap();
+    // The server's own examples describe a bot; none is bound to one that runs.
+    let Some(example) = bots.iter().find(|b| !b.may_add).cloned() else {
+        panic!("the catalog has its examples: {bots:?}")
+    };
+    assert!(example.asks.iter().any(|a| a == "commands"), "{example:?}");
+    assert!(!example.here);
+    let found = bridge
+        .bots_for(server.id.clone(), example.name.clone())
+        .await
+        .unwrap();
+    assert!(
+        found.iter().any(|b| b.id == example.id),
+        "found by its name"
+    );
+    assert_eq!(
+        bridge.add_bot(server.id.clone(), example.clone()).await,
+        Err(Trouble::Refused {
+            code: "BOT_NOT_INSTALLABLE".into()
+        })
+    );
+    let mut forced = example.clone();
+    forced.may_add = true;
+    assert!(
+        bridge.add_bot(server.id.clone(), forced).await.is_err(),
+        "the server does not add it either"
+    );
+    let bots = bridge
+        .bots_for(server.id.clone(), String::new())
+        .await
+        .unwrap();
+    assert!(bots.iter().all(|b| !b.here));
+}
+
 /// A phone answers a message in its thread, and begins and answers a forum post; a locked post is not written in.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_phone_answers_in_threads_and_the_forum() {

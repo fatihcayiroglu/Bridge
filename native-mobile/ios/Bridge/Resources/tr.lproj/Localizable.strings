@@ -335,3 +335,10 @@
 "forum_empty" = "Bu forumda henüz ileti yok.";
 "forum_pinned" = "Sabitlenmiş";
 "forum_locked" = "Kilitli";
+"bots_listed" = "Bot kataloğu";
+"bots_none" = "Katalogda bot yok.";
+"bot_add" = "Sunucuya ekle";
+"bot_add_ask" = "%1$@ eklensin mi? İstediği izinler: %2$@";
+"bot_remove" = "Sunucudan kaldır";
+"bot_scope_commands" = "komutlarını almak";
+"bot_scope_reply" = "komutları yanıtlamak";

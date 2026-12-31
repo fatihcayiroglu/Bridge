@@ -335,3 +335,10 @@
 "forum_empty" = "There are no posts in this forum yet.";
 "forum_pinned" = "Pinned";
 "forum_locked" = "Locked";
+"bots_listed" = "Bot catalog";
+"bots_none" = "There are no bots in the catalog.";
+"bot_add" = "Add to the server";
+"bot_add_ask" = "Add %1$@? It asks to be allowed: %2$@";
+"bot_remove" = "Remove from the server";
+"bot_scope_commands" = "receive its commands";
+"bot_scope_reply" = "answer commands";

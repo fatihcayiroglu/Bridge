@@ -335,3 +335,10 @@
 "forum_empty" = "このフォーラムにはまだ投稿がありません。";
 "forum_pinned" = "固定済み";
 "forum_locked" = "ロック済み";
+"bots_listed" = "ボットカタログ";
+"bots_none" = "カタログにボットはありません。";
+"bot_add" = "サーバーに追加";
+"bot_add_ask" = "%1$@ を追加しますか？求める権限: %2$@";
+"bot_remove" = "サーバーから削除";
+"bot_scope_commands" = "自分のコマンドの受信";
+"bot_scope_reply" = "コマンドへの返信";

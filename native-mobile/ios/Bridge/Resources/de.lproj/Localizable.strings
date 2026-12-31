@@ -335,3 +335,10 @@
 "forum_empty" = "In diesem Forum gibt es noch keine Beiträge.";
 "forum_pinned" = "Angeheftet";
 "forum_locked" = "Gesperrt";
+"bots_listed" = "Bot-Katalog";
+"bots_none" = "Im Katalog sind keine Bots.";
+"bot_add" = "Zum Server hinzufügen";
+"bot_add_ask" = "%1$@ hinzufügen? Verlangte Rechte: %2$@";
+"bot_remove" = "Vom Server entfernen";
+"bot_scope_commands" = "seine Befehle erhalten";
+"bot_scope_reply" = "auf Befehle antworten";

@@ -337,4 +337,11 @@
     <string name="forum_empty" formatted="false">このフォーラムにはまだ投稿がありません。</string>
     <string name="forum_pinned" formatted="false">固定済み</string>
     <string name="forum_locked" formatted="false">ロック済み</string>
+    <string name="bots_listed" formatted="false">ボットカタログ</string>
+    <string name="bots_none" formatted="false">カタログにボットはありません。</string>
+    <string name="bot_add" formatted="false">サーバーに追加</string>
+    <string name="bot_add_ask">%1$s を追加しますか？求める権限: %2$s</string>
+    <string name="bot_remove" formatted="false">サーバーから削除</string>
+    <string name="bot_scope_commands" formatted="false">自分のコマンドの受信</string>
+    <string name="bot_scope_reply" formatted="false">コマンドへの返信</string>
 </resources>

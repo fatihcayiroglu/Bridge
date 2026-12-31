@@ -26,6 +26,7 @@ import com.bridge.core.LookPart
 import com.bridge.core.ReportWhy
 import com.bridge.core.Profile
 import com.bridge.core.Notices
+import com.bridge.core.BotRow
 import com.bridge.core.NotesView
 import com.bridge.core.PostRow
 import com.bridge.core.ThreadView
@@ -521,6 +522,20 @@ class Session(
     }
 
     /** A link that lets someone into the server; null where the server did not make one, and says why. */
+    /** The catalog's bots for a community; null where they could not be read. */
+    suspend fun bots(serverId: String, words: String): List<BotRow>? = botStep { it.botsFor(serverId, words) }
+
+    /** Adds a bot, agreeing to what it asks as it was shown. */
+    suspend fun addBot(serverId: String, bot: BotRow): List<BotRow>? = botStep { it.addBot(serverId, bot) }
+
+    suspend fun removeBot(serverId: String, botId: String): List<BotRow>? = botStep { it.removeBot(serverId, botId) }
+
+    private suspend fun botStep(step: suspend (Bridge) -> List<BotRow>): List<BotRow>? {
+        val bridge = bridge ?: return null
+        var rows: List<BotRow>? = null
+        return if (attempt { rows = step(bridge) }) rows else null
+    }
+
     /** The answers to a message of a channel, begun on first use; null where they could not be read. */
     suspend fun answersTo(messageId: String): ThreadView? = threadStep { it.answersTo(messageId) }
 

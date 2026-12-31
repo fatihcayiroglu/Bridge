@@ -189,6 +189,7 @@ struct ServerView: View {
     @State private var inviteLink: String?
     @State private var renaming = false
     @State private var showingEvents = false
+    @State private var showingBots = false
     @State private var newName = ""
     @State private var leaving = false
     @Environment(\.dismiss) private var dismiss
@@ -283,6 +284,7 @@ struct ServerView: View {
                         Task { inviteLink = await session.makeInvite(server.id) }
                     }
                     Button(String(localized: "events")) { showingEvents = true }
+                    Button(String(localized: "bots_listed")) { showingBots = true }
                     if server.mine {
                         Button(String(localized: "server_name")) {
                             newName = title
@@ -308,6 +310,7 @@ struct ServerView: View {
             }
         }
         .navigationDestination(isPresented: $showingEvents) { EventsView(serverId: server.id, name: title) }
+        .navigationDestination(isPresented: $showingBots) { BotsView(serverId: server.id, name: title) }
         .alert(String(localized: "server_name"), isPresented: $renaming) {
             TextField(String(localized: "server_name"), text: $newName)
             Button(String(localized: "save")) {

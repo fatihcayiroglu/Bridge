@@ -41,7 +41,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | A10b | Sounds of messages, mentions, calls and the connection, with the line said to the screen reader (web `core/cues`, desktop `cues.rs`; the notes are in `cue-tones.ts`) | built⁸ | built⁸ |
 | A11 | Discover, invitations, joining, onboarding | built¹¹ | built¹¹ |
 | A12 | Server settings: general, roles, members, moderation, automation, emoji, media, plugins, portable copy, SSO, webhooks, audit log, analytics, boost, health | built¹⁶ | built¹⁶ |
-| A13 | Marketplace: packages and bots, installing with the permissions shown | none | none |
+| A13 | Marketplace: packages and bots, installing with the permissions shown | part¹⁹ | part¹⁹ |
 | A14 | Activities, the ten games, Bridge World (off by default, as everywhere) | built¹⁰ | built¹⁰ |
 | A15 | Themes, text size, density, reduced motion, ten languages, right words for a screen reader | built⁶ | built⁶ |
 | A16 | Moving over: signed-in account, drafts and local store of the Capacitor app | none | none |
@@ -153,3 +153,10 @@ state of the network and the lock of the app (granted with the app), and for pic
 picker, which ask for themselves. iOS asks for the camera only when a picture is taken, and for Face ID only when the
 lock is turned on; the photos picker reads no library. Said no to, a picture is not taken and everything else goes on.
 When the phones have calls, the microphone will be asked for when one is joined.
+
+¹⁹ The bots of the catalog for a community (2026-12-31, `bridge-mobile/src/market.rs`): found by their words, with what
+each asks to be allowed in words; adding one names the bot and what it asks, and agrees to exactly that; one the
+community has is removed. An entry that only describes a bot is not added, by the phone or by the server. Read and
+refused against a real server; adding a bot that runs was not, as no part of the product makes a catalog entry
+installable (an operator binds it). Not there: the packages of the marketplace (themes, plugins, games, templates),
+which run on the web and the desktop.

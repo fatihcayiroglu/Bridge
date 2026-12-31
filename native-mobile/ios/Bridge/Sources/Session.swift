@@ -545,6 +545,27 @@ final class Session: ObservableObject {
     }
 
     /// A link that lets someone into the server; nil where the server did not make one, and says why.
+    /// The catalog's bots for a community; nil where they could not be read.
+    func bots(_ serverId: String, _ words: String) async -> [BotRow]? {
+        await botStep { try await $0.botsFor(serverId: serverId, words: words) }
+    }
+
+    /// Adds a bot, agreeing to what it asks as it was shown.
+    func addBot(_ serverId: String, _ bot: BotRow) async -> [BotRow]? {
+        await botStep { try await $0.addBot(serverId: serverId, bot: bot) }
+    }
+
+    func removeBot(_ serverId: String, _ botId: String) async -> [BotRow]? {
+        await botStep { try await $0.removeBot(serverId: serverId, botId: botId) }
+    }
+
+    private func botStep(_ step: (Bridge) async throws -> [BotRow]) async -> [BotRow]? {
+        guard let bridge else { return nil }
+        var rows: [BotRow]?
+        let ok = await attempt { rows = try await step(bridge) }
+        return ok ? rows : nil
+    }
+
     /// The answers to a message of a channel, begun on first use; nil where they could not be read.
     func answersTo(_ messageId: String) async -> ThreadView? {
         await threadStep { try await $0.answersTo(messageId: messageId) }

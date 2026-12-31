@@ -335,3 +335,10 @@
 "forum_empty" = "이 포럼에는 아직 게시물이 없습니다.";
 "forum_pinned" = "고정됨";
 "forum_locked" = "잠김";
+"bots_listed" = "봇 카탈로그";
+"bots_none" = "카탈로그에 봇이 없습니다.";
+"bot_add" = "서버에 추가";
+"bot_add_ask" = "%1$@을(를) 추가할까요? 요청 권한: %2$@";
+"bot_remove" = "서버에서 제거";
+"bot_scope_commands" = "자신의 명령어 받기";
+"bot_scope_reply" = "명령어에 답하기";

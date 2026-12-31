@@ -338,3 +338,10 @@ forum_first_message ForumFirstMessage
 forum_empty ForumEmpty
 forum_pinned ForumPinned
 forum_locked ForumLocked
+bots_listed BotsListed
+bots_none BotsNone
+bot_add BotAdd
+bot_add_ask BotAddAsk
+bot_remove BotRemove
+bot_scope_commands BotScopeCommands
+bot_scope_reply BotScopeReply

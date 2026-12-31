@@ -337,4 +337,11 @@
     <string name="forum_empty" formatted="false">In diesem Forum gibt es noch keine Beiträge.</string>
     <string name="forum_pinned" formatted="false">Angeheftet</string>
     <string name="forum_locked" formatted="false">Gesperrt</string>
+    <string name="bots_listed" formatted="false">Bot-Katalog</string>
+    <string name="bots_none" formatted="false">Im Katalog sind keine Bots.</string>
+    <string name="bot_add" formatted="false">Zum Server hinzufügen</string>
+    <string name="bot_add_ask">%1$s hinzufügen? Verlangte Rechte: %2$s</string>
+    <string name="bot_remove" formatted="false">Vom Server entfernen</string>
+    <string name="bot_scope_commands" formatted="false">seine Befehle erhalten</string>
+    <string name="bot_scope_reply" formatted="false">auf Befehle antworten</string>
 </resources>

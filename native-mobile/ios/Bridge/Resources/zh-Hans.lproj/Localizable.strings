@@ -335,3 +335,10 @@
 "forum_empty" = "此论坛暂无帖子。";
 "forum_pinned" = "已置顶";
 "forum_locked" = "已锁定";
+"bots_listed" = "机器人目录";
+"bots_none" = "目录中没有机器人。";
+"bot_add" = "添加到服务器";
+"bot_add_ask" = "添加 %1$@？它请求的权限：%2$@";
+"bot_remove" = "从服务器移除";
+"bot_scope_commands" = "接收其命令";
+"bot_scope_reply" = "回复命令";

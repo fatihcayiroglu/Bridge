@@ -337,4 +337,11 @@
     <string name="forum_empty" formatted="false">이 포럼에는 아직 게시물이 없습니다.</string>
     <string name="forum_pinned" formatted="false">고정됨</string>
     <string name="forum_locked" formatted="false">잠김</string>
+    <string name="bots_listed" formatted="false">봇 카탈로그</string>
+    <string name="bots_none" formatted="false">카탈로그에 봇이 없습니다.</string>
+    <string name="bot_add" formatted="false">서버에 추가</string>
+    <string name="bot_add_ask">%1$s을(를) 추가할까요? 요청 권한: %2$s</string>
+    <string name="bot_remove" formatted="false">서버에서 제거</string>
+    <string name="bot_scope_commands" formatted="false">자신의 명령어 받기</string>
+    <string name="bot_scope_reply" formatted="false">명령어에 답하기</string>
 </resources>

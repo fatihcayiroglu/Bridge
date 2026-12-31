@@ -337,4 +337,11 @@
     <string name="forum_empty" formatted="false">В этом форуме пока нет сообщений.</string>
     <string name="forum_pinned" formatted="false">Закреплено</string>
     <string name="forum_locked" formatted="false">Заблокировано</string>
+    <string name="bots_listed" formatted="false">Каталог ботов</string>
+    <string name="bots_none" formatted="false">В каталоге нет ботов.</string>
+    <string name="bot_add" formatted="false">Добавить на сервер</string>
+    <string name="bot_add_ask">Добавить %1$s? Запрашиваемые права: %2$s</string>
+    <string name="bot_remove" formatted="false">Убрать с сервера</string>
+    <string name="bot_scope_commands" formatted="false">получать свои команды</string>
+    <string name="bot_scope_reply" formatted="false">отвечать на команды</string>
 </resources>

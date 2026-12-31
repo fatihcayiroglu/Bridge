@@ -337,4 +337,11 @@
     <string name="forum_empty" formatted="false">Ainda não há publicações neste fórum.</string>
     <string name="forum_pinned" formatted="false">Fixado</string>
     <string name="forum_locked" formatted="false">Bloqueado</string>
+    <string name="bots_listed" formatted="false">Catálogo de bots</string>
+    <string name="bots_none" formatted="false">Não há bots no catálogo.</string>
+    <string name="bot_add" formatted="false">Adicionar ao servidor</string>
+    <string name="bot_add_ask">Adicionar %1$s? Permissões pedidas: %2$s</string>
+    <string name="bot_remove" formatted="false">Remover do servidor</string>
+    <string name="bot_scope_commands" formatted="false">receber seus comandos</string>
+    <string name="bot_scope_reply" formatted="false">responder a comandos</string>
 </resources>
