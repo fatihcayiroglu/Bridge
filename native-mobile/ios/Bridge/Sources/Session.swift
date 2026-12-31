@@ -557,6 +557,11 @@ final class Session: ObservableObject {
 
     func setHidden(_ hidden: Bool) async -> Profile? { await profileStep { try await $0.setHidden(hidden: hidden) } }
 
+    /// The profile's picture; nil takes it away.
+    func setProfilePicture(_ picture: Picture?) async -> Profile? {
+        await profileStep { try await $0.setProfilePicture(picture: picture) }
+    }
+
     private func profileStep(_ step: (Bridge) async throws -> Profile) async -> Profile? {
         guard let bridge else { return nil }
         var profile: Profile?

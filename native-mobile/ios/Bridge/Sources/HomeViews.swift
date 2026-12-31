@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 
 /// Initials on a colour; the name beside it is what VoiceOver reads.
@@ -406,11 +407,41 @@ private struct ProfileSheet: View {
     @State private var name = ""
     @State private var bio = ""
     @State private var pronouns = ""
+    @State private var choosing = false
+    @State private var chosen: PhotosPickerItem?
+    @State private var unreadable = false
 
     var body: some View {
         NavigationStack {
             Form {
                 if let now = kept {
+                    Section {
+                        // The profile's picture, from the phone's photos; the server checks it as any picture.
+                        Button(String(localized: "picture_choose")) { choosing = true }
+                            .photosPicker(isPresented: $choosing, selection: $chosen, matching: .images)
+                            .onChange(of: chosen) { _, item in
+                                guard let item else { return }
+                                chosen = nil
+                                Task {
+                                    guard let data = try? await item.loadTransferable(type: Data.self),
+                                          let picture = pictureToSend(data, name: "profile")
+                                    else {
+                                        unreadable = true
+                                        return
+                                    }
+                                    unreadable = false
+                                    if let changed = await session.setProfilePicture(picture) { kept = changed }
+                                }
+                            }
+                        if now.picture != nil {
+                            Button(String(localized: "picture_remove"), role: .destructive) {
+                                Task { if let changed = await session.setProfilePicture(nil) { kept = changed } }
+                            }
+                        }
+                        if unreadable {
+                            Text(String(localized: "picture_bad")).foregroundStyle(palette.bad)
+                        }
+                    }
                     Section {
                         TextField(String(localized: "profile_name"), text: $name)
                         TextField(String(localized: "profile_bio"), text: $bio, axis: .vertical)

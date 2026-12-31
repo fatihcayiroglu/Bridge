@@ -446,3 +446,6 @@
 "quiet_from" = "De %1$@";
 "quiet_until" = "Jusqu'à %1$@";
 "quiet_about" = "Aucun son de message pendant ces heures ; une plage qui passe minuit se poursuit le lendemain. Sur cet appareil uniquement.";
+"picture_choose" = "Choisir une image";
+"picture_remove" = "Retirer l’image";
+"picture_bad" = "Ce fichier n’est pas une image utilisable.";

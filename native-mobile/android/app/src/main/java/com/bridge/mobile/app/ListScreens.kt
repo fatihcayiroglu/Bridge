@@ -1,5 +1,10 @@
 package com.bridge.mobile.app
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -493,6 +498,7 @@ private fun ProfileDialog(session: Session, close: () -> Unit) {
     var kept by remember { mutableStateOf<Profile?>(null) }
     var name by rememberSaveable { mutableStateOf("") }
     var bio by rememberSaveable { mutableStateOf("") }
+    var unreadable by remember { mutableStateOf(false) }
     var pronouns by rememberSaveable { mutableStateOf("") }
     val problem by session.problem.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
@@ -507,6 +513,33 @@ private fun ProfileDialog(session: Session, close: () -> Unit) {
                 Text(stringResource(R.string.loading))
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item {
+                        // The profile's picture, from the phone's photos; the server checks it as any picture.
+                        val context = LocalContext.current
+                        val choose = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+                            if (uri == null) return@rememberLauncherForActivityResult
+                            scope.launch {
+                                val picture = withContext(Dispatchers.IO) { Pictures.read(context, uri) }
+                                if (picture == null) {
+                                    unreadable = true
+                                } else {
+                                    unreadable = false
+                                    session.setProfilePicture(picture)?.let { kept = it }
+                                }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = {
+                                choose.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            }) { Text(stringResource(R.string.picture_choose)) }
+                            if (now.picture != null) {
+                                OutlinedButton(onClick = { scope.launch { session.setProfilePicture(null)?.let { kept = it } } }) {
+                                    Text(stringResource(R.string.picture_remove))
+                                }
+                            }
+                        }
+                        if (unreadable) Text(stringResource(R.string.picture_bad), color = MaterialTheme.colorScheme.error)
+                    }
                     item {
                         OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.profile_name)) }, singleLine = true)
                     }

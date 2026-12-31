@@ -448,4 +448,7 @@
     <string name="quiet_from">開始 %1$s</string>
     <string name="quiet_until">終了 %1$s</string>
     <string name="quiet_about" formatted="false">この時間はメッセージの音を鳴らしません。午前0時をまたぐ範囲は翌日まで続きます。このデバイスのみ。</string>
+    <string name="picture_choose" formatted="false">画像を選択</string>
+    <string name="picture_remove" formatted="false">画像を削除</string>
+    <string name="picture_bad" formatted="false">このファイルは画像として使えません。</string>
 </resources>

@@ -446,3 +446,6 @@
 "quiet_from" = "Başlangıç: %1$@";
 "quiet_until" = "Bitiş: %1$@";
 "quiet_about" = "Bu saatlerde mesaj sesleri çalmaz; gece yarısını geçen bir aralık ertesi güne sürer. Yalnız bu cihazda.";
+"picture_choose" = "Resim seç";
+"picture_remove" = "Resmi kaldır";
+"picture_bad" = "Bu dosya kullanılabilir bir resim değil.";

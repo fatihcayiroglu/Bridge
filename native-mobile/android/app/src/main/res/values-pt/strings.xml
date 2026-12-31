@@ -448,4 +448,7 @@
     <string name="quiet_from">Das %1$s</string>
     <string name="quiet_until">Até %1$s</string>
     <string name="quiet_about" formatted="false">Sem sons de mensagens nestas horas; um intervalo que passa da meia-noite continua no dia seguinte. Só neste dispositivo.</string>
+    <string name="picture_choose" formatted="false">Escolher uma imagem</string>
+    <string name="picture_remove" formatted="false">Remover a imagem</string>
+    <string name="picture_bad" formatted="false">Este arquivo não é uma imagem utilizável.</string>
 </resources>

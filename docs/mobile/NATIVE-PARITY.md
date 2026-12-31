@@ -100,8 +100,9 @@ are not offered there. How much a server tells the person (every message, only m
 `bridge-mobile/src/profile.rs`, tested against a real server): the name, a few words, pronouns, who may write first and
 hiding that one is online. A channel's own rule (every message, only mentions, nothing, or as its server), kept by the server too (2026-12-31,
 tested against a real server). Quiet hours on the phone itself, as the web keeps its own: no message sounds in them, past midnight too, the words
-still said to the screen reader (2026-12-31, the rule shared in the core, `cues.rs`, tested there). Message requests and
-the profile's picture are not there yet. The
+still said to the screen reader (2026-12-31, the rule shared in the core, `cues.rs`, tested there). The profile's picture,
+chosen from the phone's photos and taken away again, checked by the server as the web's is (2026-12-31, `profile.rs`, tested
+against a real server). Message requests are not in Bridge: neither the server nor the web has them. The
 screens are compiled and tested only in CI.
 ¹⁰ Bridge World and the ten games (D47-01-09): entering the world of a voice channel (in its voice room muted and deaf, or in the call of that channel, ²¹), walking by the four held buttons or to a game's portal by itself, playing, looking on and
 following players, the keypad of the Escape Room. What a client decides is shared with the desktop (`rust/bridge-play`), the

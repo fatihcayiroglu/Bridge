@@ -448,4 +448,7 @@
     <string name="quiet_from">开始 %1$s</string>
     <string name="quiet_until">结束 %1$s</string>
     <string name="quiet_about" formatted="false">此时段内不播放消息提示音；跨越午夜的时段会延续到次日。仅限此设备。</string>
+    <string name="picture_choose" formatted="false">选择图片</string>
+    <string name="picture_remove" formatted="false">移除图片</string>
+    <string name="picture_bad" formatted="false">此文件不是可用的图片。</string>
 </resources>

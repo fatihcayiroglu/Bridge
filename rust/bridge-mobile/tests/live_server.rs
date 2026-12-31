@@ -1923,6 +1923,33 @@ async fn a_phone_changes_its_profile_and_privacy() {
         DmFrom::Nobody
     );
     assert!(!bridge.set_hidden(false).await.unwrap().hidden);
+
+    // The profile's picture: given from the phone's photos, shown at the server's place, and taken away.
+    assert_eq!(bridge.profile().await.unwrap().picture, None);
+    let refused = bridge
+        .set_profile_picture(Some(Picture {
+            name: "not.txt".into(),
+            kind: "text/plain".into(),
+            bytes: b"hello".to_vec(),
+        }))
+        .await;
+    assert!(refused.is_err(), "only a picture");
+    let given = bridge
+        .set_profile_picture(Some(Picture {
+            name: "IMG_0001.PNG".into(),
+            kind: "image/png".into(),
+            bytes: one_point_png(),
+        }))
+        .await
+        .unwrap();
+    let at = given.picture.expect("the server keeps it");
+    assert!(at.starts_with("/uploads/avatars/"), "{at}");
+    assert_eq!(
+        bridge.profile().await.unwrap().picture.as_deref(),
+        Some(at.as_str())
+    );
+    let gone = bridge.set_profile_picture(None).await.unwrap();
+    assert_eq!(gone.picture, None);
 }
 
 /// A phone makes an invite that another phone joins by; the owner renames the server, the other leaves it, and the

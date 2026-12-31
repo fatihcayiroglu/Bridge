@@ -446,3 +446,6 @@
 "quiet_from" = "Das %1$@";
 "quiet_until" = "Até %1$@";
 "quiet_about" = "Sem sons de mensagens nestas horas; um intervalo que passa da meia-noite continua no dia seguinte. Só neste dispositivo.";
+"picture_choose" = "Escolher uma imagem";
+"picture_remove" = "Remover a imagem";
+"picture_bad" = "Este arquivo não é uma imagem utilizável.";

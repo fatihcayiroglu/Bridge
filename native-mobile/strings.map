@@ -452,3 +452,6 @@ quiet_hours PhoneQuietHours
 quiet_from PhoneQuietFrom
 quiet_until PhoneQuietUntil
 quiet_about PhoneQuietAbout
+picture_choose PictureChange
+picture_remove PictureRemove
+picture_bad PictureBad

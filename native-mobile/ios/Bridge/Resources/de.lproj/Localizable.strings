@@ -446,3 +446,6 @@
 "quiet_from" = "Ab %1$@";
 "quiet_until" = "Bis %1$@";
 "quiet_about" = "In diesen Stunden keine Nachrichtentöne; ein Zeitraum über Mitternacht geht bis in den nächsten Tag. Nur auf diesem Gerät.";
+"picture_choose" = "Bild wählen";
+"picture_remove" = "Bild entfernen";
+"picture_bad" = "Diese Datei ist kein brauchbares Bild.";

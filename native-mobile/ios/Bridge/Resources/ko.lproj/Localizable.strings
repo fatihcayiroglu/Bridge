@@ -446,3 +446,6 @@
 "quiet_from" = "시작 %1$@";
 "quiet_until" = "종료 %1$@";
 "quiet_about" = "이 시간에는 메시지 소리가 나지 않습니다. 자정을 넘는 범위는 다음 날까지 이어집니다. 이 기기에서만.";
+"picture_choose" = "사진 선택";
+"picture_remove" = "사진 제거";
+"picture_bad" = "사용할 수 있는 그림이 아닙니다.";

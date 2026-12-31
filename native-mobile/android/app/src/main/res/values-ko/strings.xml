@@ -448,4 +448,7 @@
     <string name="quiet_from">시작 %1$s</string>
     <string name="quiet_until">종료 %1$s</string>
     <string name="quiet_about" formatted="false">이 시간에는 메시지 소리가 나지 않습니다. 자정을 넘는 범위는 다음 날까지 이어집니다. 이 기기에서만.</string>
+    <string name="picture_choose" formatted="false">사진 선택</string>
+    <string name="picture_remove" formatted="false">사진 제거</string>
+    <string name="picture_bad" formatted="false">사용할 수 있는 그림이 아닙니다.</string>
 </resources>

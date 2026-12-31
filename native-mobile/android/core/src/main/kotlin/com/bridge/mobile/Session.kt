@@ -540,6 +540,9 @@ class Session(
 
     suspend fun setHidden(hidden: Boolean): Profile? = profileStep { it.setHidden(hidden) }
 
+    /** The profile's picture; null takes it away. */
+    suspend fun setProfilePicture(picture: Picture?): Profile? = profileStep { it.setProfilePicture(picture) }
+
     private suspend fun profileStep(step: suspend (Bridge) -> Profile): Profile? {
         val bridge = bridge ?: return null
         var profile: Profile? = null

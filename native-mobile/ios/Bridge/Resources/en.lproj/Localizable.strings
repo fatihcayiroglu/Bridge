@@ -446,3 +446,6 @@
 "quiet_from" = "From %1$@";
 "quiet_until" = "Until %1$@";
 "quiet_about" = "No message sounds in these hours; a range past midnight goes on into the next day. On this device only.";
+"picture_choose" = "Choose a picture";
+"picture_remove" = "Remove the picture";
+"picture_bad" = "This file is not a picture that can be used.";

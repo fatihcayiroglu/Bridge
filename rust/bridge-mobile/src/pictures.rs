@@ -12,7 +12,7 @@ const T: Duration = Duration::from_secs(10);
 /// As the web lets a message carry.
 pub const PICTURES_AT_MOST: usize = 10;
 /// Of the kinds the server takes, those a phone's camera and photos give.
-const KINDS: [&str; 4] = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+pub(crate) const KINDS: [&str; 4] = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 /// One picture as the phone has it.
 #[derive(Debug, Clone, uniffi::Record)]
@@ -43,7 +43,7 @@ fn refused(picture: &Picture) -> Option<Trouble> {
 }
 
 /// A name the server takes: the last part of what the phone calls it, and the ending of its kind where it has none.
-fn file_name(name: &str, kind: &str) -> String {
+pub(crate) fn file_name(name: &str, kind: &str) -> String {
     let last = name.rsplit(['/', '\\']).next().unwrap_or_default();
     let clean: String = last
         .chars()

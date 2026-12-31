@@ -448,4 +448,7 @@
     <string name="quiet_from">From %1$s</string>
     <string name="quiet_until">Until %1$s</string>
     <string name="quiet_about" formatted="false">No message sounds in these hours; a range past midnight goes on into the next day. On this device only.</string>
+    <string name="picture_choose" formatted="false">Choose a picture</string>
+    <string name="picture_remove" formatted="false">Remove the picture</string>
+    <string name="picture_bad" formatted="false">This file is not a picture that can be used.</string>
 </resources>

@@ -448,4 +448,7 @@
     <string name="quiet_from">Ab %1$s</string>
     <string name="quiet_until">Bis %1$s</string>
     <string name="quiet_about" formatted="false">In diesen Stunden keine Nachrichtentöne; ein Zeitraum über Mitternacht geht bis in den nächsten Tag. Nur auf diesem Gerät.</string>
+    <string name="picture_choose" formatted="false">Bild wählen</string>
+    <string name="picture_remove" formatted="false">Bild entfernen</string>
+    <string name="picture_bad" formatted="false">Diese Datei ist kein brauchbares Bild.</string>
 </resources>

@@ -446,3 +446,6 @@
 "quiet_from" = "开始 %1$@";
 "quiet_until" = "结束 %1$@";
 "quiet_about" = "此时段内不播放消息提示音；跨越午夜的时段会延续到次日。仅限此设备。";
+"picture_choose" = "选择图片";
+"picture_remove" = "移除图片";
+"picture_bad" = "此文件不是可用的图片。";

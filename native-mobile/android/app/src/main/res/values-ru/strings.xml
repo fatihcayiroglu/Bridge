@@ -448,4 +448,7 @@
     <string name="quiet_from">С %1$s</string>
     <string name="quiet_until">До %1$s</string>
     <string name="quiet_about" formatted="false">В эти часы звуки сообщений не воспроизводятся; промежуток через полночь продолжается на следующий день. Только на этом устройстве.</string>
+    <string name="picture_choose" formatted="false">Выбрать картинку</string>
+    <string name="picture_remove" formatted="false">Убрать картинку</string>
+    <string name="picture_bad" formatted="false">Этот файл не подходит как картинка.</string>
 </resources>
