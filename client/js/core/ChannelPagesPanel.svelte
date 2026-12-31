@@ -13,6 +13,7 @@
   import { confirmProductAction } from './product-dialog.ts';
   import { dropPageDraft, keepPageDraft, readPageDraft, type PageDraft } from './local-first/page-drafts.ts';
   import { dropChannelPages, keepPage, keepPageList, readCachedPage, readPageList } from './local-first/page-cache.ts';
+  import { alreadyChanged, dropChannelTasks, dropWaitingTask, keepWaitingTask, madeMeanwhile, readWaitingTasks, sameTitled, withWaiting, type TaskChange, type WaitingStep } from './local-first/task-wait.ts';
   import LinkGraph from './workspace/LinkGraph.svelte';
   import { parseTags, showTags } from './workspace/tags.ts';
   import { pageFromFile, pageToMarkdown } from './workspace/page-files.ts';
@@ -46,6 +47,11 @@
   let draft = $state<PageDraft | null>(null);
   let theirs = $state<Page | null>(null);
   let tasks = $state<Task[]>([]);
+  /** What was added or changed here without a connection, oldest first; it is sent once there is one. */
+  let waitingSteps = $state<WaitingStep[]>([]);
+  const shownTasks = $derived(withWaiting(tasks, waitingSteps));
+  const waitingAdds = $derived(waitingSteps.filter((s): s is Extract<WaitingStep, { kind: 'add' }> => s.kind === 'add'));
+  let flushing = false;
   let people = $state<Person[]>([]);
   let newTask = $state('');
   // D10-11, D10-12: search, tags, backlinks, the link graph, the board and the files of the community.
@@ -137,13 +143,18 @@
       if (ok(f)) files = f.body.files as SharedFile[]; else error = why(f, true);
       return;
     }
+    if (what === 'tasks') {
+      const channel = channelId;
+      const steps = await readWaitingTasks(owner, channel);
+      if (channel === channelId) waitingSteps = steps;
+    }
     const a = await ask('GET', what);
     if (asked !== loads || !visible) return;
     loading = false;
     if (!ok(a)) {
       error = why(a, true);
       // Nothing is left on the screen of what one may no longer see, nor on this device. One's own words stay.
-      if (a.status === 403 || a.status === 404) { shut(); void dropChannelPages(owner, channelId); }
+      if (a.status === 403 || a.status === 404) { shut(); void dropChannelPages(owner, channelId); void dropChannelTasks(owner, channelId); waitingSteps = []; }
       // Without a connection the list is the one read last here, and says so.
       if (a.status === 0 && what === 'pages') {
         const channel = channelId;
@@ -154,7 +165,10 @@
     }
     may = a.body.may as typeof may;
     if (what === 'pages') { pages = a.body.pages as Head[]; keptAt = null; void keepPageList(owner, serverId, channelId, pages); }
-    else tasks = a.body.tasks as Task[];
+    else {
+      tasks = a.body.tasks as Task[];
+      void sendWaitingTasks();
+    }
   }
   async function show(id: string, again = false): Promise<void> {
     if (!await leaveDraft()) return;
@@ -412,22 +426,76 @@
     if (draft) { draft.title = String(a.body.title); draft.body = String(a.body.body); keep(); }
   }
 
+  /** A step that could not reach the server waits on this device; false where it cannot be kept here. */
+  async function wait(step: WaitingStep): Promise<boolean> {
+    if (!await keepWaitingTask(owner, serverId, channelId, step)) return false;
+    waitingSteps = [...waitingSteps, step];
+    error = t('ui_offline_waiting');
+    return true;
+  }
+  const keyOf = (): string => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+
   async function addTask(): Promise<void> {
     const title = newTask.trim();
     if (!title || busy) return;
     busy = true;
     const a = await ask('POST', 'tasks', { title });
-    busy = false; error = ok(a) ? '' : why(a);
+    busy = false;
+    if (a.status === 0 && await wait({ kind: 'add', key: keyOf(), title, seen: sameTitled(tasks, me(), title) })) { newTask = ''; return; }
+    error = ok(a) ? '' : why(a);
     if (ok(a)) newTask = '';
     void load();
   }
   async function changeTask(task: Task, change: Partial<Task>, back: () => void): Promise<void> {
     const a = await ask('PATCH', `tasks/${encodeURIComponent(task.id)}`, { ...change, version: task.version });
+    // It is shown as it will be, and goes once there is a connection.
+    if (a.status === 0 && await wait({ kind: 'change', key: keyOf(), id: task.id, version: task.version, change: change as TaskChange })) return;
     error = ok(a) ? '' : a.body.code === 'CHANGED' ? t('pg_task_changed') : why(a);
     // A field that shows what was refused goes back to what is true.
     if (ok(a)) tasks = tasks.map((one) => (one.id === task.id ? a.body as unknown as Task : one));
     else back();
     void load();
+  }
+
+  /**
+   * What waits here goes, in the order it was made, each step decided by the server as if it came now. Without a
+   * connection it waits on; a task somebody changed meanwhile is not overwritten, and the person is told.
+   */
+  async function sendWaitingTasks(): Promise<void> {
+    if (flushing || !owner || !channelId) return;
+    flushing = true;
+    const channel = channelId;
+    let sent = false;
+    try {
+      const steps = await readWaitingTasks(owner, channel);
+      if (!steps.length) return;
+      // The tasks as they are now, whichever tab is open: an added task an earlier answer made is not made again.
+      const list = await ask('GET', 'tasks');
+      if (!ok(list) || channel !== channelId) return;
+      let there = list.body.tasks as Task[];
+      for (const step of steps) {
+        if (channel !== channelId || me() !== owner) return;
+        if (step.kind === 'add' && madeMeanwhile(step, there, me())) { await dropWaitingTask(owner, channel, step.key); continue; }
+        const a = step.kind === 'add'
+          ? await ask('POST', 'tasks', { title: step.title })
+          : await ask('PATCH', `tasks/${encodeURIComponent(step.id)}`, { ...step.change, version: step.version });
+        if (a.status === 0) return;
+        await dropWaitingTask(owner, channel, step.key);
+        sent = true;
+        if (ok(a)) {
+          if (step.kind === 'add') there = [...there, a.body as unknown as Task];
+          continue;
+        }
+        const now = a.body.code === 'CHANGED' ? a.body.current as Task | undefined : undefined;
+        if (step.kind === 'change' && now && alreadyChanged(step.change, now)) continue;
+        error = a.body.code === 'CHANGED' ? t('pg_task_changed') : why(a);
+      }
+      if (channel === channelId && error === t('ui_offline_waiting')) error = '';
+    } finally {
+      flushing = false;
+      if (channel === channelId) waitingSteps = await readWaitingTasks(owner, channel);
+      if (sent && channel === channelId && tab === 'tasks') void load();
+    }
   }
 
   async function turn(to: typeof tab): Promise<void> {
@@ -470,7 +538,7 @@
     // A task that was half typed is still there after a look at the settings.
     if (channel._id !== channelId || me() !== owner) newTask = '';
     channelId = channel._id; channelName = channel.name ?? '';
-    pages = []; tasks = []; page = null; draft = null; theirs = null; versions = null; error = ''; waiting = false; loading = false; may = { write: false, moderate: false };
+    pages = []; tasks = []; waitingSteps = []; page = null; draft = null; theirs = null; versions = null; error = ''; waiting = false; loading = false; may = { write: false, moderate: false };
     hits = null; graph = null; backlinks = []; files = null; query = '';
     if (tab === 'files') tab = 'pages';
     const members = BridgeRegistry.has('getCurrentServerMembers') ? BridgeRegistry.call<Array<Record<string, unknown>>>('getCurrentServerMembers') ?? [] : [];
@@ -517,6 +585,7 @@
   function onConnected(): void {
     if (!visible) return;
     if (live) { void live.flush(); void live.heard(live.seq + 1); }
+    void sendWaitingTasks();
     if (waiting) { void save(); return; }
     if (!draft) error = '';
     void load();
@@ -652,13 +721,18 @@
         {/if}
         <div class="pg-row"><button type="button" aria-pressed={board} onclick={() => { board = !board; }}>{t('ws_board', 'Pano')}</button></div>
         {#if loading && !tasks.length}<p class="pg-muted" role="status">{t('loading')}</p>
-        {:else if !tasks.length && !error}<p class="pg-muted">{t('pg_no_tasks')}</p>{/if}
+        {:else if !tasks.length && !waitingAdds.length && !error}<p class="pg-muted">{t('pg_no_tasks')}</p>{/if}
+        {#if waitingAdds.length}
+          <ul class="pg-waiting" aria-label={t('ui_offline_waiting')}>{#each waitingAdds as step (step.key)}
+            <li class="pg-task"><span class="pg-task-title">{step.title}</span><small class="pg-muted">{t('ui_offline_waiting')}</small></li>
+          {/each}</ul>
+        {/if}
         {#if board}
           <div class="pg-board">
             {#each COLUMNS as column, ci (column)}
               <section class="pg-col" aria-label={columnName(column)}>
-                <h4>{columnName(column)} <small>{tasks.filter((x) => statusOf(x) === column).length}</small></h4>
-                <ul>{#each tasks.filter((x) => statusOf(x) === column) as task (task.id)}
+                <h4>{columnName(column)} <small>{shownTasks.filter((x) => statusOf(x) === column).length}</small></h4>
+                <ul>{#each shownTasks.filter((x) => statusOf(x) === column) as task (task.id)}
                   <li class="pg-card"><span>{task.title}</span>
                     {#if may.write}<span class="pg-moves">
                       <button type="button" disabled={ci === 0} aria-label={ci > 0 ? `${task.title}: ${columnName(COLUMNS[ci - 1]!)}` : task.title} onclick={() => void moveTask(task, -1)}>←</button>
@@ -671,7 +745,7 @@
           </div>
         {:else}
         <ul>
-          {#each tasks as task (task.id)}
+          {#each shownTasks as task (task.id)}
             <li class="pg-task" class:done={task.done}>
               <input type="checkbox" checked={task.done} disabled={!may.write} aria-label={task.title} onchange={(e) => { const el = e.currentTarget; void changeTask(task, { done: el.checked }, () => { el.checked = task.done; }); }} />
               <textarea class="pg-task-title" rows={Math.min(5, Math.ceil(task.title.length / 34) || 1)} value={task.title} maxlength="300" readonly={!may.write} aria-label={t('pg_task')} onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} onchange={(e) => { const el = e.currentTarget; const back = () => { el.value = task.title; }; if (el.value.trim()) void changeTask(task, { title: el.value }, back); else back(); }}></textarea>

@@ -6,6 +6,7 @@ import ChannelPagesPanel from '../js/core/ChannelPagesPanel.svelte';
 import { BridgeRegistry } from '../js/core/bridge-registry.ts';
 import { dropPageDraft, readPageDraft } from '../js/core/local-first/page-drafts.ts';
 import { dropChannelPages } from '../js/core/local-first/page-cache.ts';
+import { dropChannelTasks } from '../js/core/local-first/task-wait.ts';
 import { localeReady, setLocale } from '../js/core/i18n/index.ts';
 import { applyOp, docFromText, encodeDoc, localInsert, textOf, type CrdtOp } from '../js/core/workspace/page-crdt.ts';
 
@@ -67,6 +68,7 @@ describe('ChannelPagesPanel', () => {
     cleanup();
     await dropPageDraft('me', 'c/1');
     await dropChannelPages('me', 'c/1');
+    await dropChannelTasks('me', 'c/1');
     for (const key of ['getMe', 'getCurrentChannel', 'getCurrentServerMembers', 'toast', 'socket', 'apiFetch']) BridgeRegistry.unregister(key);
   });
 
@@ -513,13 +515,55 @@ describe('ChannelPagesPanel', () => {
     expect(screen.getByRole('button', { name: /^Rules/ })).toBeTruthy();
   });
 
-  it('does not promise that a task is sent later, because it is not', async () => {
+  it('a task added without a connection waits here and goes once there is one, once', async () => {
     replies['POST tasks'] = [503, { error: 'offline' }];
     await open(); await press('Tasks');
-    await fireEvent.input(await screen.findByPlaceholderText('What is to be done?'), { target: { value: 'sweep' } });
+    await fireEvent.input(await screen.findByPlaceholderText('What is to be done?'), { target: { value: 'mop' } });
     await press('Add');
-    expect((await screen.findByRole('alert')).textContent).toBe('That did not work. Try again in a moment.');
-    expect((screen.getByPlaceholderText('What is to be done?') as HTMLTextAreaElement).value).toBe('sweep');
+    expect((await screen.findByRole('alert')).textContent).toBe('No internet connection. We’ll continue when the connection returns.');
+    expect((screen.getByPlaceholderText('What is to be done?') as HTMLTextAreaElement).value).toBe('');
+    const waitingList = () => screen.queryByRole('list', { name: 'No internet connection. We’ll continue when the connection returns.' });
+    await waitFor(() => expect(waitingList()?.textContent).toContain('mop'));
+    const made = { id: 't2', title: 'mop', done: false, assigneeId: null, dueAt: null, version: 1, createdBy: 'me' };
+    replies['POST tasks'] = [201, made];
+    sent = [];
+    heard['connect']!();
+    await waitFor(() => expect(waitingList()).toBeNull());
+    expect(sent.filter((s) => s.what === 'POST tasks')).toEqual([{ what: 'POST tasks', body: { title: 'mop' } }]);
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    sent = [];
+    heard['connect']!();
+    await tick(); await tick();
+    expect(sent.some((s) => s.what === 'POST tasks')).toBe(false);
+  });
+
+  it('a task an answer that never arrived already made is not made again', async () => {
+    replies['POST tasks'] = [503, { error: 'offline' }];
+    await open(); await press('Tasks');
+    await fireEvent.input(await screen.findByPlaceholderText('What is to be done?'), { target: { value: 'mop' } });
+    await press('Add');
+    await screen.findByRole('alert');
+    replies['GET tasks'] = [200, { tasks: [TASK, { ...TASK, id: 't9', title: 'mop', createdBy: 'me' }], may: MAY }];
+    replies['POST tasks'] = [201, { ...TASK, id: 't10', title: 'mop', createdBy: 'me' }];
+    sent = [];
+    heard['connect']!();
+    await waitFor(() => expect(sent.some((s) => s.what === 'GET tasks')).toBe(true));
+    await tick(); await tick(); await tick();
+    expect(sent.some((s) => s.what === 'POST tasks')).toBe(false);
+  });
+
+  it('a change made without a connection shows at once, and never overwrites a task changed meanwhile', async () => {
+    replies['PATCH tasks/t1'] = [503, { error: 'offline' }];
+    await open(); await press('Tasks');
+    const box = await screen.findByRole('checkbox', { name: 'sweep' }) as HTMLInputElement;
+    await fireEvent.click(box);
+    expect((await screen.findByRole('alert')).textContent).toBe('No internet connection. We’ll continue when the connection returns.');
+    await waitFor(() => expect((screen.getByRole('checkbox', { name: 'sweep' }) as HTMLInputElement).checked).toBe(true));
+    replies['PATCH tasks/t1'] = [409, { code: 'CHANGED', current: { ...TASK, title: 'sweep', version: 2, done: false } }];
+    sent = [];
+    heard['connect']!();
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('This task was changed in the meantime. You see how it is now.'));
+    expect(sent.filter((s) => s.what === 'PATCH tasks/t1')).toEqual([{ what: 'PATCH tasks/t1', body: { done: true, version: 1 } }]);
   });
 
   it('another language changes the words around, not what is being written', async () => {

@@ -25,7 +25,8 @@ export type LocalFirstNamespace =
   | 'session'
   | 'navigation'
   | 'page-draft'
-  | 'page-cache';
+  | 'page-cache'
+  | 'task-wait';
 
 export interface EncryptedLocalRecord {
   id: string;
