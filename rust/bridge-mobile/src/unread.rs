@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use crate::Trouble;
 use crate::bridge::Inner;
+use crate::talk::Talk;
 use crate::views::{Changed, Place};
 
 #[derive(Debug, Default)]
@@ -71,6 +72,15 @@ impl Unread {
     }
 }
 
+/// The message was shown in its channel while that was looked at: it is read, also where the signal of it comes
+/// late, after another channel was opened.
+fn seen_here(talks: &HashMap<String, Talk>, channel_id: &str, message_id: &str) -> bool {
+    !message_id.is_empty()
+        && talks
+            .get(channel_id)
+            .is_some_and(|talk| talk.has(message_id))
+}
+
 fn open_channel(open: Option<&Place>) -> Option<String> {
     match open {
         Some(Place::Channel { channel_id, .. }) => Some(channel_id.clone()),
@@ -107,6 +117,7 @@ impl Inner {
                 .to_string()
         };
         let (channel_id, server_id) = (text("channelId"), text("serverId"));
+        let message_id = text("messageId");
         let author = payload
             .get("userId")
             .and_then(Value::as_str)
@@ -114,6 +125,9 @@ impl Inner {
         let me = self.me();
         let marked = {
             let mut state = self.state();
+            if seen_here(&state.talks, &channel_id, &message_id) {
+                return;
+            }
             let open = open_channel(state.open.as_ref());
             state.unread.activity(
                 &channel_id,
@@ -153,6 +167,24 @@ mod tests {
                 servers: muted_servers.iter().map(|s| (*s).into()).collect(),
             },
         }
+    }
+
+    #[test]
+    fn a_message_already_shown_in_its_channel_does_not_mark_it_when_its_signal_comes_late() {
+        let shown: bridge_net::Message = serde_json::from_value(serde_json::json!({
+            "_id": "m1", "channelId": "c1", "userId": "u2", "content": "buradayım", "createdAt": 1
+        }))
+        .unwrap();
+        let mut talk = Talk::default();
+        talk.arrived(&shown, "me");
+        let talks = HashMap::from([("c1".to_string(), talk)]);
+        assert!(seen_here(&talks, "c1", "m1"));
+        assert!(!seen_here(&talks, "c1", "m2"), "a newer one is not");
+        assert!(!seen_here(&talks, "c2", "m1"));
+        assert!(
+            !seen_here(&talks, "c1", ""),
+            "a signal without its message is not"
+        );
     }
 
     #[test]

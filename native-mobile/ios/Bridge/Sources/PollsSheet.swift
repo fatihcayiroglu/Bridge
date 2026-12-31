@@ -14,8 +14,8 @@ struct PollsSheet: View {
             List {
                 if !loaded {
                     Text(String(localized: "loading"))
-                } else if let rows, !rows.isEmpty {
-                    ForEach(rows, id: \.id) { poll in
+                } else if let shown = rows, !shown.isEmpty {
+                    ForEach(shown, id: \.id) { poll in
                         PollSection(poll: poll) { choice in
                             Task { if let next = await session.vote(channelId, poll.id, choice) { rows = next } }
                         } takeBack: {
