@@ -13,7 +13,7 @@ crate-type = ["lib", "cdylib", "staticlib"]
 bridge-net = { path = "../bridge-net" }
 # The same MLS device as the desktop, its rows in a SQLite file of the app (ADR-0016).
 bridge-e2ee = { path = "../bridge-e2ee" }
-bridge-core = { path = "../bridge-core" }
+bridge-core = { path = "../bridge-core", features = ["sqlite"] }
 # The key of the device is made from the system's randomness and wiped from memory after use.
 rand = "0.9"
 zeroize = "1"

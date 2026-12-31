@@ -27,7 +27,7 @@ fn key_name(server: &str, user: &str) -> String {
 /// Where this phone keeps its encrypted conversations, and the courier while somebody is signed in.
 #[derive(Default)]
 pub(crate) struct Home {
-    dir: Option<PathBuf>,
+    pub(crate) dir: Option<PathBuf>,
     pub(crate) courier: Option<Arc<Courier<ApiPost>>>,
     /// The last trouble the courier told, for the step that is waiting for it.
     trouble: Option<SealedTrouble>,
@@ -391,7 +391,7 @@ fn now() -> i64 {
 
 const SIGNS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-fn b64(bytes: &[u8]) -> String {
+pub(crate) fn b64(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for part in bytes.chunks(3) {
         let bits =
@@ -407,7 +407,7 @@ fn b64(bytes: &[u8]) -> String {
     out
 }
 
-fn unb64(text: &str) -> Option<Vec<u8>> {
+pub(crate) fn unb64(text: &str) -> Option<Vec<u8>> {
     let mut bits = 0u32;
     let mut have = 0;
     let mut out = vec![];
@@ -431,6 +431,11 @@ impl Bridge {
         self.inner().home().dir = Some(PathBuf::from(dir));
         if self.inner().state().me.is_some() && self.inner().courier().is_none() {
             self.inner_arc().open_sealed();
+        }
+        // What the phone keeps of its other conversations lives in the same folder (`kept.rs`).
+        let signed_in = self.inner().state().me.is_some();
+        if signed_in && !self.inner().has_history() {
+            self.inner().open_kept();
         }
     }
 

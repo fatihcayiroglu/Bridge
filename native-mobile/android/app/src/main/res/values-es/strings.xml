@@ -441,4 +441,5 @@
     <string name="ring_missed" formatted="false">Llamada perdida</string>
     <string name="ring_ended" formatted="false">Llamada finalizada</string>
     <string name="ring_elsewhere" formatted="false">La llamada se respondió en otro dispositivo.</string>
+    <string name="talk_kept" formatted="false">No se puede contactar con el servidor; esta conversación se muestra como estaba la última vez que se leyó en este dispositivo.</string>
 </resources>

@@ -15,6 +15,7 @@ mod devices;
 mod events;
 mod find;
 mod inbox;
+mod kept;
 mod links;
 mod market;
 mod notes;

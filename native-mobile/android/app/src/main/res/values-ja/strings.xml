@@ -441,4 +441,5 @@
     <string name="ring_missed" formatted="false">不在着信</string>
     <string name="ring_ended" formatted="false">通話が終了しました</string>
     <string name="ring_elsewhere" formatted="false">別のデバイスで応答しました。</string>
+    <string name="talk_kept" formatted="false">サーバーに接続できません。この会話は、このデバイスで最後に読んだときの状態で表示されています。</string>
 </resources>

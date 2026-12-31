@@ -2870,3 +2870,143 @@ async fn one_phone_calls_another_and_they_talk_until_one_hangs_up() {
     phone_b.awake(true);
     phone_b.sign_out().await.unwrap();
 }
+
+/// A relay in front of the server, which can be cut as a lost network is: the phone's connections end and no new one
+/// gets through.
+struct Relay {
+    at: String,
+    cut: Arc<std::sync::atomic::AtomicBool>,
+    open: Arc<std::sync::Mutex<Vec<std::net::TcpStream>>>,
+}
+
+impl Relay {
+    fn start(to: &str) -> Relay {
+        let target = to
+            .trim_start_matches("http://")
+            .trim_end_matches('/')
+            .to_string();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = format!("http://{}", listener.local_addr().unwrap());
+        listener.set_nonblocking(true).unwrap();
+        let cut = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let open = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let (gone, kept) = (cut.clone(), open.clone());
+        std::thread::spawn(move || {
+            while !gone.load(std::sync::atomic::Ordering::Relaxed) {
+                let Ok((client, _)) = listener.accept() else {
+                    std::thread::sleep(Duration::from_millis(10));
+                    continue;
+                };
+                client.set_nonblocking(false).unwrap();
+                let Ok(server) = std::net::TcpStream::connect(&target) else {
+                    continue;
+                };
+                let pairs = [
+                    (client.try_clone().unwrap(), server.try_clone().unwrap()),
+                    (server.try_clone().unwrap(), client.try_clone().unwrap()),
+                ];
+                kept.lock().unwrap().extend([client, server]);
+                for (mut from, mut to) in pairs {
+                    std::thread::spawn(move || {
+                        let _ = std::io::copy(&mut from, &mut to);
+                        let _ = to.shutdown(std::net::Shutdown::Both);
+                    });
+                }
+            }
+        });
+        Relay { at, cut, open }
+    }
+
+    fn cut(&self) {
+        self.cut.store(true, std::sync::atomic::Ordering::Relaxed);
+        for stream in self.open.lock().unwrap().drain(..) {
+            let _ = stream.shutdown(std::net::Shutdown::Both);
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_conversation_read_before_is_read_again_without_the_server() {
+    let base = base();
+    let ada = person(&base, "ada").await;
+    let ben = person(&base, "ben").await;
+    let server = ada.api.create_server(&ada.token, "Yolda").await.unwrap();
+    let channel = ada
+        .api
+        .create_channel(&ada.token, &server.id, "genel")
+        .await
+        .unwrap();
+    let code = ada.api.create_invite(&ada.token, &server.id).await.unwrap();
+    ben.api.use_invite(&ben.token, &code).await.unwrap();
+    let (rt, _events) = Realtime::connect(&base, &ben.token, T).await.unwrap();
+    rt.join_channel(&channel.id).await.unwrap();
+    rt.send_message(&server.id, &channel.id, "Tren 8'de kalkıyor", None, T)
+        .await
+        .unwrap();
+
+    let relay = Relay::start(&base);
+    let dir = std::env::temp_dir()
+        .join(format!("bridge-kept-{}", &random_id("d")[2..14]))
+        .to_string_lossy()
+        .to_string();
+    let keys = Arc::new(Keys::default());
+    let place = Place::Channel {
+        server_id: server.id.clone(),
+        channel_id: channel.id.clone(),
+    };
+    {
+        // Read once, the day before.
+        let (phone, mut told) = phone(&relay.at, &keys);
+        phone.keep_sealed_in(dir.clone());
+        phone
+            .sign_in(ada.name.clone(), ada.password.clone())
+            .await
+            .unwrap();
+        eventually(&mut told, || phone.link() == Link::Online).await;
+        phone.open(place.clone()).await.unwrap();
+        assert!(
+            !phone.talk(place.clone()).kept,
+            "from the server, not the copy"
+        );
+        // What comes while it is open is kept too.
+        rt.send_message(&server.id, &channel.id, "Peron 3", None, T)
+            .await
+            .unwrap();
+        eventually(&mut told, || {
+            phone
+                .talk(place.clone())
+                .messages
+                .iter()
+                .any(|m| m.words == "Peron 3")
+        })
+        .await;
+        phone.leave().await;
+    }
+
+    // The next day the app starts again, signs in by itself, and then the network goes.
+    let (phone, mut told) = phone(&relay.at, &keys);
+    phone.keep_sealed_in(dir.clone());
+    assert!(phone.resume().await.unwrap().is_some());
+    eventually(&mut told, || phone.link() == Link::Online).await;
+    relay.cut();
+    eventually(&mut told, || phone.link() != Link::Online).await;
+    let failed = phone.open(place.clone()).await;
+    assert!(failed.is_err(), "the server cannot be reached");
+    let talk = phone.talk(place.clone());
+    assert!(talk.kept, "said to be as it was when last read here");
+    let words: Vec<_> = talk.messages.iter().map(|m| m.words.as_str()).collect();
+    assert_eq!(words, ["Tren 8'de kalkıyor", "Peron 3"]);
+
+    // Signing out here erases the copy and its key.
+    let file = std::path::Path::new(&dir).join(format!("{}.kept", ada.id));
+    assert!(file.exists());
+    let _ = phone.sign_out().await;
+    let left = keys
+        .0
+        .lock()
+        .unwrap()
+        .keys()
+        .any(|name| name.starts_with("bridge-kept:"));
+    assert!(!left, "the key of the copy is gone");
+    let _ = std::fs::remove_dir_all(&dir);
+}

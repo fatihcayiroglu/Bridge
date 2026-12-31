@@ -441,4 +441,5 @@
     <string name="ring_missed" formatted="false">Cevapsız arama</string>
     <string name="ring_ended" formatted="false">Çağrı sonlandı</string>
     <string name="ring_elsewhere" formatted="false">Arama başka bir cihazında yanıtlandı.</string>
+    <string name="talk_kept" formatted="false">Sunucuya ulaşılamadı; bu sohbet bu cihazda en son okunduğu hâliyle gösteriliyor.</string>
 </resources>

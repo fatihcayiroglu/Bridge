@@ -99,7 +99,7 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
             if (session.ring.value != null) CallService.start(callContext, title)
         }
     }
-    val talk = talks[place.key] ?: TalkView(emptyList(), loaded = false, loading = true, sealed = false, older = false, trouble = null, standing = null)
+    val talk = talks[place.key] ?: TalkView(emptyList(), loaded = false, loading = true, sealed = false, older = false, trouble = null, standing = null, kept = false)
     LaunchedEffect(place.key) {
         session.clearProblem()
         session.openTalk(place)
@@ -202,8 +202,13 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
             notice?.let {
                 Text(stringResource(it), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite })
             }
-            (problem ?: talk.trouble?.shown())?.let {
-                Text(it.text(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite })
+            if (talk.kept) {
+                // The server cannot be reached: this phone's own copy, as it was when last read here (kept.rs).
+                Text(stringResource(R.string.talk_kept), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite })
+            } else {
+                (problem ?: talk.trouble?.shown())?.let {
+                    Text(it.text(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite })
+                }
             }
             val composer: @Composable () -> Unit = {
                 val context = LocalContext.current

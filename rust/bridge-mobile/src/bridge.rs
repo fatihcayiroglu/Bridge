@@ -110,6 +110,8 @@ pub(crate) struct Inner {
     pub(crate) calls: Mutex<crate::call::Calls>,
     /// A call between two people (`ring.rs`).
     pub(crate) rings: Mutex<crate::ring::Rings>,
+    /// What the phone keeps of its conversations (`kept.rs`).
+    pub(crate) history: Mutex<Option<Arc<bridge_core::store::EncryptedLocalStore>>>,
 }
 
 /// One server, and whoever is signed in there.
@@ -267,6 +269,7 @@ impl Inner {
     /// The server took the sign-in back.
     fn over(&self) {
         let _ = self.vault.erase(self.kept.clone());
+        self.close_kept(true);
         if self.forget() {
             self.tell(Changed::SignedOut);
         }
@@ -278,6 +281,7 @@ impl Inner {
         self.home().courier = None;
         self.call_gone();
         self.ring_gone();
+        self.close_kept(false);
         let old = std::mem::take(&mut *self.state());
         let live = self.live.send_replace(None);
         if let Some(line) = old.line {
@@ -299,6 +303,7 @@ impl Inner {
             state.line = Some(crate::spawn(hold(Arc::downgrade(self), session.token)));
         }
         self.open_sealed();
+        self.open_kept();
         person
     }
 
@@ -389,11 +394,23 @@ impl Inner {
         let got = self.heard(got);
         let me = self.me();
         let answer = got.as_ref().map(drop).map_err(Clone::clone);
+        match &got {
+            Ok(page) if !older => self.keep_page(place, &page.messages),
+            _ => {}
+        }
+        // Nothing from the server: what this phone kept of it, said to be as it was then.
+        let kept = match &got {
+            Err(_) if !older => self.kept_messages(place),
+            _ => vec![],
+        };
         self.talk(place, |talk| {
             talk.loading = false;
             match got {
                 Ok(page) => talk.page(page, older, &me),
-                Err(trouble) => talk.trouble = Some(trouble),
+                Err(trouble) => {
+                    talk.show_kept(&kept, &me);
+                    talk.trouble = Some(trouble);
+                }
             }
             true
         });
@@ -566,14 +583,18 @@ impl Inner {
 
     fn arrived(&self, place: &Place, message: &Message) {
         let me = self.me();
+        let mut here = false;
         self.talk(place, |talk| {
             // One that was never opened is loaded whole when it is.
-            let here = talk.loaded || talk.loading;
+            here = talk.loaded || talk.loading;
             if here {
                 talk.arrived(message, &me);
             }
             here
         });
+        if here {
+            self.keep_message(place, message);
+        }
     }
 
     fn message_event(self: &Arc<Self>, event: MessagingEvent) {
@@ -815,6 +836,7 @@ impl Bridge {
             sealed: Mutex::default(),
             calls: Mutex::default(),
             rings: Mutex::default(),
+            history: Mutex::default(),
         }))))
     }
 
@@ -876,6 +898,7 @@ impl Bridge {
     /// refresh cookie runs out; nothing of it is left on this device.
     pub async fn sign_out(&self) -> Result<(), Trouble> {
         let session = self.0.session()?;
+        self.0.close_kept(true);
         self.0.forget();
         let erased = self.0.vault.erase(self.0.kept.clone());
         let told = self.0.api.sign_out(&session).await;

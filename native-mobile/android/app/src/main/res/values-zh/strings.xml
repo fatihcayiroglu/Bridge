@@ -441,4 +441,5 @@
     <string name="ring_missed" formatted="false">未接来电</string>
     <string name="ring_ended" formatted="false">通话已结束</string>
     <string name="ring_elsewhere" formatted="false">通话已在其他设备上接听。</string>
+    <string name="talk_kept" formatted="false">无法连接服务器；此对话显示的是在此设备上最后一次阅读时的样子。</string>
 </resources>

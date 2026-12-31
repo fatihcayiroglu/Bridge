@@ -358,4 +358,6 @@ pub struct TalkView {
     pub older: bool,
     /// The last page could not be loaded.
     pub trouble: Option<crate::Trouble>,
+    /// What is shown is as it was when last read on this phone: the server could not be reached (`kept.rs`).
+    pub kept: bool,
 }

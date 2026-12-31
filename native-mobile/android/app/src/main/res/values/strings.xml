@@ -441,4 +441,5 @@
     <string name="ring_missed" formatted="false">Missed call</string>
     <string name="ring_ended" formatted="false">Call ended</string>
     <string name="ring_elsewhere" formatted="false">The call was answered on another device.</string>
+    <string name="talk_kept" formatted="false">The server cannot be reached; this conversation is shown as it was when last read on this device.</string>
 </resources>

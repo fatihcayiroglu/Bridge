@@ -48,7 +48,11 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 
 ### Where a row is only partly there (2026-12-27, `native-mobile/`)
 
-1. The line's state is shown and what was written waits and goes once the line is back (core, tested against a server); what was read is kept only while the app runs.
+1. The line's state is shown and what was written waits and goes once the line is back (core, tested against a server). 2026-12-31: what
+   was read is kept on the phone, encrypted with a key in the system's vault, in the same bounded history as the web and the desktop
+   (`bridge-mobile/src/kept.rs`, 200 messages a conversation, 30 days), and shown, said to be as it was, when a conversation is
+   opened while the server cannot be reached; end-to-end encrypted conversations keep their own store; signing out erases it
+   (tested against a real server behind a relay that is cut). Starting the app with no network at all still asks for it.
 2. The sign-in, in Android Keystore (AES-256-GCM) and the iOS Keychain (this device only); there is no local store yet.
 3. Sign-in and the second step with an app's or a recovery code. Making an account and setting a forgotten password anew open the
    server's own page in the browser, as the desktop does, since the server may ask for proof that somebody is no machine

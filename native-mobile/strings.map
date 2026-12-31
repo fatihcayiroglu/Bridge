@@ -444,3 +444,4 @@ ring_no_answer CallNoAnswer
 ring_missed CallMissed
 ring_ended CallEnded
 ring_elsewhere CallElsewhere
+talk_kept PhoneKeptHistory

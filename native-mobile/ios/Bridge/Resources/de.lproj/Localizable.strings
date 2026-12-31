@@ -439,3 +439,4 @@
 "ring_missed" = "Verpasster Anruf";
 "ring_ended" = "Anruf beendet";
 "ring_elsewhere" = "Der Anruf wurde auf einem anderen Gerät angenommen.";
+"talk_kept" = "Der Server ist nicht erreichbar; dieses Gespräch wird so gezeigt, wie es zuletzt auf diesem Gerät gelesen wurde.";

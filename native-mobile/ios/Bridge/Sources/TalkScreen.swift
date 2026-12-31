@@ -61,7 +61,10 @@ struct TalkScreen: View {
                 Text(notice).foregroundStyle(.secondary).font(.footnote).padding(.horizontal)
                     .accessibilityAddTraits(.updatesFrequently)
             }
-            if let problem = session.problem ?? talk?.trouble.map(Problem.init) {
+            if talk?.kept == true {
+                // The server cannot be reached: this phone's own copy, as it was when last read here (kept.rs).
+                Text(String(localized: "talk_kept")).foregroundStyle(.secondary).font(.footnote).padding(.horizontal)
+            } else if let problem = session.problem ?? talk?.trouble.map(Problem.init) {
                 Text(problem.text).foregroundStyle(palette.bad).font(.footnote).padding(.horizontal)
             }
             if sealed {

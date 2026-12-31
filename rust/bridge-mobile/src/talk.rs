@@ -68,6 +68,8 @@ pub(crate) struct Talk {
     pub(crate) opened: std::collections::BTreeMap<i64, MessageRow>,
     /// How the encrypted conversation stands here; `None` while it is not known.
     pub(crate) standing: Option<crate::SealedStanding>,
+    /// What is shown came from this phone's own copy (`kept.rs`): the server could not be reached.
+    pub(crate) kept: bool,
 }
 
 impl Talk {
@@ -88,6 +90,18 @@ impl Talk {
         self.loaded = true;
         self.loading = false;
         self.trouble = None;
+        self.kept = false;
+    }
+
+    /// What this phone kept of the conversation, while the server cannot be reached and nothing else is here.
+    pub fn show_kept(&mut self, messages: &[Message], me: &str) {
+        if !self.rows.is_empty() || messages.is_empty() {
+            return;
+        }
+        for message in messages {
+            self.arrived(message, me);
+        }
+        self.kept = true;
     }
 
     /// Puts a message of the server where it belongs, in the place of the one it is an echo of.
@@ -314,6 +328,7 @@ impl Talk {
             standing: self.standing,
             older: self.older,
             trouble: self.trouble.clone(),
+            kept: self.kept,
         }
     }
 }

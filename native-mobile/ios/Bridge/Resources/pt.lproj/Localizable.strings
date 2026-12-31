@@ -439,3 +439,4 @@
 "ring_missed" = "Chamada perdida";
 "ring_ended" = "Chamada encerrada";
 "ring_elsewhere" = "A chamada foi atendida noutro dispositivo.";
+"talk_kept" = "Não é possível alcançar o servidor; esta conversa aparece como estava da última vez que foi lida neste dispositivo.";

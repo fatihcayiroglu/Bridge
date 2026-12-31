@@ -2104,6 +2104,8 @@ pub enum Msg {
     ActivitySessionTrusted,
     ActivitySessionUntrusted,
     PlayTooFar,
+    /// A phone shows a conversation as it was when last read there: the server could not be reached.
+    PhoneKeptHistory,
 }
 
 pub struct Entry {
@@ -2119,7 +2121,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2082] = [
+pub static CATALOG: [Entry; 2083] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -35285,6 +35287,22 @@ pub static CATALOG: [Entry; 2082] = [
             "Impossible d'atteindre l'entrée du jeu. Réessaie.",
         ],
     ),
+    e(
+        Msg::PhoneKeptHistory,
+        None,
+        [
+            "Sunucuya ulaşılamadı; bu sohbet bu cihazda en son okunduğu hâliyle gösteriliyor.",
+            "The server cannot be reached; this conversation is shown as it was when last read on this device.",
+            "No se puede contactar con el servidor; esta conversación se muestra como estaba la última vez que se leyó en este dispositivo.",
+            "Сервер недоступен; беседа показана такой, какой была при последнем чтении на этом устройстве.",
+            "サーバーに接続できません。この会話は、このデバイスで最後に読んだときの状態で表示されています。",
+            "서버에 연결할 수 없습니다. 이 대화는 이 기기에서 마지막으로 읽었을 때의 모습으로 표시됩니다.",
+            "无法连接服务器；此对话显示的是在此设备上最后一次阅读时的样子。",
+            "Não é possível alcançar o servidor; esta conversa aparece como estava da última vez que foi lida neste dispositivo.",
+            "Der Server ist nicht erreichbar; dieses Gespräch wird so gezeigt, wie es zuletzt auf diesem Gerät gelesen wurde.",
+            "Le serveur est injoignable ; cette conversation s'affiche telle qu'elle était lors de sa dernière lecture sur cet appareil.",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -35311,7 +35329,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::PlayTooFar as usize + 1,
+            Msg::PhoneKeptHistory as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

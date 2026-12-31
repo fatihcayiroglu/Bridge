@@ -439,3 +439,4 @@
 "ring_missed" = "Cevapsız arama";
 "ring_ended" = "Çağrı sonlandı";
 "ring_elsewhere" = "Arama başka bir cihazında yanıtlandı.";
+"talk_kept" = "Sunucuya ulaşılamadı; bu sohbet bu cihazda en son okunduğu hâliyle gösteriliyor.";
