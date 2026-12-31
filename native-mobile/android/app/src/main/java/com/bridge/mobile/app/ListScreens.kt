@@ -342,6 +342,10 @@ fun ServerScreen(session: Session, server: ServerRow, open: (Route) -> Unit, bac
                         ListRow("🔊 " + channel.name, face = null, detail = stringResource(R.string.world_title)) {
                             open(Route.World(server.id, channel.id, channel.name))
                         }
+                    } else if (channel.kind == "forum") {
+                        ListRow("💬 " + channel.name, face = null, detail = channel.topic, marked = channel.unread) {
+                            open(Route.Forum(channel.id, channel.name))
+                        }
                     } else {
                         ListRow("# " + channel.name, face = null, detail = channel.topic, marked = channel.unread) {
                             if (channel.writes) open(Route.Talk(Place.Channel(server.id, channel.id), "# " + channel.name))

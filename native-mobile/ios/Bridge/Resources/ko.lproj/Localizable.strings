@@ -325,3 +325,13 @@
 "task_title" = "무엇을 해야 하나요?";
 "task_add" = "추가";
 "due_date" = "기한";
+"thread_title" = "스레드";
+"reply_in_thread" = "스레드에서 답장";
+"reply_count" = "답장 %1$@개";
+"forum_new_post" = "새 게시물";
+"forum_create_post" = "게시물 만들기";
+"forum_post_title" = "게시물 제목";
+"forum_first_message" = "첫 메시지(선택 사항)";
+"forum_empty" = "이 포럼에는 아직 게시물이 없습니다.";
+"forum_pinned" = "고정됨";
+"forum_locked" = "잠김";

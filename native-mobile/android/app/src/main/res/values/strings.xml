@@ -327,4 +327,14 @@
     <string name="task_title" formatted="false">What is to be done?</string>
     <string name="task_add" formatted="false">Add</string>
     <string name="due_date" formatted="false">Due date</string>
+    <string name="thread_title" formatted="false">Thread</string>
+    <string name="reply_in_thread" formatted="false">Reply in Thread</string>
+    <string name="reply_count">Replies: %1$s</string>
+    <string name="forum_new_post" formatted="false">New post</string>
+    <string name="forum_create_post" formatted="false">Create post</string>
+    <string name="forum_post_title" formatted="false">Post title</string>
+    <string name="forum_first_message" formatted="false">First message (optional)</string>
+    <string name="forum_empty" formatted="false">There are no posts in this forum yet.</string>
+    <string name="forum_pinned" formatted="false">Pinned</string>
+    <string name="forum_locked" formatted="false">Locked</string>
 </resources>

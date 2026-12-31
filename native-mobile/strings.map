@@ -328,3 +328,13 @@ no_tasks NoTasks
 task_title TaskTitle
 task_add TaskAdd
 due_date DueDate
+thread_title ThreadTitle
+reply_in_thread ReplyInThread
+reply_count ReplyCount
+forum_new_post ForumNewPost
+forum_create_post ForumCreatePost
+forum_post_title ForumPostTitle
+forum_first_message ForumFirstMessage
+forum_empty ForumEmpty
+forum_pinned ForumPinned
+forum_locked ForumLocked

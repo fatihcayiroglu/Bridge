@@ -45,6 +45,10 @@ enum Route: Hashable {
     case devices
     /// Mentions, replies and direct messages that wait for this account.
     case inbox
+    /// The posts of a forum channel.
+    case forum(channelId: String, name: String)
+    /// A forum post, opened as a thread.
+    case post(threadId: String, name: String)
 }
 
 struct HomeView: View {
@@ -167,6 +171,8 @@ struct HomeView: View {
         case .letIn: LetInView()
         case .devices: DevicesView()
         case .inbox: InboxScreen(open: { route in path.append(route) })
+        case .forum(let channelId, let name): ForumScreen(channelId: channelId, name: name, open: { route in path.append(route) })
+        case .post(let threadId, let name): ThreadScreen(threadId: threadId, messageId: nil, name: name)
         }
     }
 }
@@ -219,6 +225,10 @@ struct ServerView: View {
                                     Text("🔊 " + channel.name)
                                     Text(String(localized: "world_title")).font(.caption).foregroundStyle(.secondary)
                                 }
+                            }
+                        } else if channel.kind == "forum" {
+                            NavigationLink(value: Route.forum(channelId: channel.id, name: channel.name)) {
+                                ChannelLine(name: "💬 " + channel.name, topic: channel.topic, unread: channel.unread)
                             }
                         } else if channel.writes {
                             NavigationLink(value: Route.talk(.channel(serverId: server.id, channelId: channel.id), "# " + channel.name)) {

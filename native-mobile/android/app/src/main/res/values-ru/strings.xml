@@ -327,4 +327,14 @@
     <string name="task_title" formatted="false">Что нужно сделать?</string>
     <string name="task_add" formatted="false">Добавить</string>
     <string name="due_date" formatted="false">Срок</string>
+    <string name="thread_title" formatted="false">Ветка</string>
+    <string name="reply_in_thread" formatted="false">Ответить в ветке</string>
+    <string name="reply_count">Ответы: %1$s</string>
+    <string name="forum_new_post" formatted="false">Новая публикация</string>
+    <string name="forum_create_post" formatted="false">Создать публикацию</string>
+    <string name="forum_post_title" formatted="false">Заголовок публикации</string>
+    <string name="forum_first_message" formatted="false">Первое сообщение (необязательно)</string>
+    <string name="forum_empty" formatted="false">В этом форуме пока нет сообщений.</string>
+    <string name="forum_pinned" formatted="false">Закреплено</string>
+    <string name="forum_locked" formatted="false">Заблокировано</string>
 </resources>

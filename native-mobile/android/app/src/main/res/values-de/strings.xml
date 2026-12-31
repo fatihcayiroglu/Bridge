@@ -327,4 +327,14 @@
     <string name="task_title" formatted="false">Was ist zu tun?</string>
     <string name="task_add" formatted="false">Hinzufügen</string>
     <string name="due_date" formatted="false">Fällig am</string>
+    <string name="thread_title" formatted="false">Thread</string>
+    <string name="reply_in_thread" formatted="false">Im Thread antworten</string>
+    <string name="reply_count">Antworten: %1$s</string>
+    <string name="forum_new_post" formatted="false">Neuer Beitrag</string>
+    <string name="forum_create_post" formatted="false">Beitrag erstellen</string>
+    <string name="forum_post_title" formatted="false">Beitragstitel</string>
+    <string name="forum_first_message" formatted="false">Erste Nachricht (optional)</string>
+    <string name="forum_empty" formatted="false">In diesem Forum gibt es noch keine Beiträge.</string>
+    <string name="forum_pinned" formatted="false">Angeheftet</string>
+    <string name="forum_locked" formatted="false">Gesperrt</string>
 </resources>

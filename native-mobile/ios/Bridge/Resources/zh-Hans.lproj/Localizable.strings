@@ -325,3 +325,13 @@
 "task_title" = "要做什么？";
 "task_add" = "添加";
 "due_date" = "截止日期";
+"thread_title" = "话题";
+"reply_in_thread" = "在话题中回复";
+"reply_count" = "%1$@ 条回复";
+"forum_new_post" = "新帖子";
+"forum_create_post" = "创建帖子";
+"forum_post_title" = "帖子标题";
+"forum_first_message" = "首条消息（可选）";
+"forum_empty" = "此论坛暂无帖子。";
+"forum_pinned" = "已置顶";
+"forum_locked" = "已锁定";

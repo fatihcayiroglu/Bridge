@@ -325,3 +325,13 @@
 "task_title" = "Was ist zu tun?";
 "task_add" = "Hinzufügen";
 "due_date" = "Fällig am";
+"thread_title" = "Thread";
+"reply_in_thread" = "Im Thread antworten";
+"reply_count" = "Antworten: %1$@";
+"forum_new_post" = "Neuer Beitrag";
+"forum_create_post" = "Beitrag erstellen";
+"forum_post_title" = "Beitragstitel";
+"forum_first_message" = "Erste Nachricht (optional)";
+"forum_empty" = "In diesem Forum gibt es noch keine Beiträge.";
+"forum_pinned" = "Angeheftet";
+"forum_locked" = "Gesperrt";

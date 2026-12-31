@@ -327,4 +327,14 @@
     <string name="task_title" formatted="false">무엇을 해야 하나요?</string>
     <string name="task_add" formatted="false">추가</string>
     <string name="due_date" formatted="false">기한</string>
+    <string name="thread_title" formatted="false">스레드</string>
+    <string name="reply_in_thread" formatted="false">스레드에서 답장</string>
+    <string name="reply_count">답장 %1$s개</string>
+    <string name="forum_new_post" formatted="false">새 게시물</string>
+    <string name="forum_create_post" formatted="false">게시물 만들기</string>
+    <string name="forum_post_title" formatted="false">게시물 제목</string>
+    <string name="forum_first_message" formatted="false">첫 메시지(선택 사항)</string>
+    <string name="forum_empty" formatted="false">이 포럼에는 아직 게시물이 없습니다.</string>
+    <string name="forum_pinned" formatted="false">고정됨</string>
+    <string name="forum_locked" formatted="false">잠김</string>
 </resources>

@@ -327,4 +327,14 @@
     <string name="task_title" formatted="false">要做什么？</string>
     <string name="task_add" formatted="false">添加</string>
     <string name="due_date" formatted="false">截止日期</string>
+    <string name="thread_title" formatted="false">话题</string>
+    <string name="reply_in_thread" formatted="false">在话题中回复</string>
+    <string name="reply_count">%1$s 条回复</string>
+    <string name="forum_new_post" formatted="false">新帖子</string>
+    <string name="forum_create_post" formatted="false">创建帖子</string>
+    <string name="forum_post_title" formatted="false">帖子标题</string>
+    <string name="forum_first_message" formatted="false">首条消息（可选）</string>
+    <string name="forum_empty" formatted="false">此论坛暂无帖子。</string>
+    <string name="forum_pinned" formatted="false">已置顶</string>
+    <string name="forum_locked" formatted="false">已锁定</string>
 </resources>

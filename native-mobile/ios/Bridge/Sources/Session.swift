@@ -545,6 +545,39 @@ final class Session: ObservableObject {
     }
 
     /// A link that lets someone into the server; nil where the server did not make one, and says why.
+    /// The answers to a message of a channel, begun on first use; nil where they could not be read.
+    func answersTo(_ messageId: String) async -> ThreadView? {
+        await threadStep { try await $0.answersTo(messageId: messageId) }
+    }
+
+    func thread(_ threadId: String) async -> ThreadView? {
+        await threadStep { try await $0.threadOf(threadId: threadId) }
+    }
+
+    /// Answers in a thread; the thread as it is then, or nil where the server did not take it.
+    func answerIn(_ threadId: String, _ words: String) async -> ThreadView? {
+        await threadStep { try await $0.answerIn(threadId: threadId, words: words, nonce: nil) }
+    }
+
+    /// The posts of a forum channel; nil where they could not be read.
+    func forum(_ channelId: String) async -> [PostRow]? {
+        guard let bridge else { return nil }
+        var posts: [PostRow]?
+        let ok = await attempt { posts = try await bridge.forum(channelId: channelId) }
+        return ok ? posts : nil
+    }
+
+    func newPost(_ channelId: String, _ title: String, _ text: String) async -> ThreadView? {
+        await threadStep { try await $0.newPost(channelId: channelId, title: title, text: text) }
+    }
+
+    private func threadStep(_ step: (Bridge) async throws -> ThreadView) async -> ThreadView? {
+        guard let bridge else { return nil }
+        var view: ThreadView?
+        let ok = await attempt { view = try await step(bridge) }
+        return ok ? view : nil
+    }
+
     /// The pages and tasks of a channel; nil where they could not be read (the problem says why).
     func notes(_ channelId: String) async -> NotesView? {
         await notesStep { try await $0.notes(channelId: channelId) }

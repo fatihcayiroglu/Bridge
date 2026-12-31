@@ -325,3 +325,13 @@
 "task_title" = "何をしますか？";
 "task_add" = "追加";
 "due_date" = "期限";
+"thread_title" = "スレッド";
+"reply_in_thread" = "スレッドで返信";
+"reply_count" = "返信 %1$@ 件";
+"forum_new_post" = "新規投稿";
+"forum_create_post" = "投稿を作成";
+"forum_post_title" = "投稿タイトル";
+"forum_first_message" = "最初のメッセージ（任意）";
+"forum_empty" = "このフォーラムにはまだ投稿がありません。";
+"forum_pinned" = "固定済み";
+"forum_locked" = "ロック済み";

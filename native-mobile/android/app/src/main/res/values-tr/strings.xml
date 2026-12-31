@@ -327,4 +327,14 @@
     <string name="task_title" formatted="false">Ne yapılacak?</string>
     <string name="task_add" formatted="false">Ekle</string>
     <string name="due_date" formatted="false">Son gün</string>
+    <string name="thread_title" formatted="false">İş parçacığı</string>
+    <string name="reply_in_thread" formatted="false">İş Parçacığında Yanıtla</string>
+    <string name="reply_count">%1$s yanıt</string>
+    <string name="forum_new_post" formatted="false">Yeni ileti</string>
+    <string name="forum_create_post" formatted="false">İletiyi oluştur</string>
+    <string name="forum_post_title" formatted="false">İleti başlığı</string>
+    <string name="forum_first_message" formatted="false">İlk mesaj (isteğe bağlı)</string>
+    <string name="forum_empty" formatted="false">Bu forumda henüz ileti yok.</string>
+    <string name="forum_pinned" formatted="false">Sabitlenmiş</string>
+    <string name="forum_locked" formatted="false">Kilitli</string>
 </resources>

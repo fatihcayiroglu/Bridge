@@ -325,3 +325,13 @@
 "task_title" = "O que precisa ser feito?";
 "task_add" = "Adicionar";
 "due_date" = "Prazo";
+"thread_title" = "Tópico";
+"reply_in_thread" = "Responder no tópico";
+"reply_count" = "Respostas: %1$@";
+"forum_new_post" = "Nova publicação";
+"forum_create_post" = "Criar publicação";
+"forum_post_title" = "Título da publicação";
+"forum_first_message" = "Primeira mensagem (opcional)";
+"forum_empty" = "Ainda não há publicações neste fórum.";
+"forum_pinned" = "Fixado";
+"forum_locked" = "Bloqueado";

@@ -325,3 +325,13 @@
 "task_title" = "Ne yapılacak?";
 "task_add" = "Ekle";
 "due_date" = "Son gün";
+"thread_title" = "İş parçacığı";
+"reply_in_thread" = "İş Parçacığında Yanıtla";
+"reply_count" = "%1$@ yanıt";
+"forum_new_post" = "Yeni ileti";
+"forum_create_post" = "İletiyi oluştur";
+"forum_post_title" = "İleti başlığı";
+"forum_first_message" = "İlk mesaj (isteğe bağlı)";
+"forum_empty" = "Bu forumda henüz ileti yok.";
+"forum_pinned" = "Sabitlenmiş";
+"forum_locked" = "Kilitli";

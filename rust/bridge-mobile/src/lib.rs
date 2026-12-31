@@ -28,6 +28,7 @@ mod sealed_phone;
 mod servers;
 mod standings;
 mod talk;
+mod threads;
 mod trouble;
 mod unread;
 mod views;
@@ -55,6 +56,7 @@ pub use profile::{DmFrom, Profile};
 pub use sealed::{SealedStanding, SealedTrouble};
 pub use sealed_phone::SealedTrust;
 pub use standings::{OwnGame, ResultsView, Round, StandingRow, TournamentRow};
+pub use threads::{PostRow, ThreadView};
 pub use trouble::Trouble;
 pub use views::{
     Attached, Changed, ChannelRow, ChannelSection, Delivery, DirectRow, Face, Line, Link,

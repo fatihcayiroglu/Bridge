@@ -325,3 +325,13 @@
 "task_title" = "Что нужно сделать?";
 "task_add" = "Добавить";
 "due_date" = "Срок";
+"thread_title" = "Ветка";
+"reply_in_thread" = "Ответить в ветке";
+"reply_count" = "Ответы: %1$@";
+"forum_new_post" = "Новая публикация";
+"forum_create_post" = "Создать публикацию";
+"forum_post_title" = "Заголовок публикации";
+"forum_first_message" = "Первое сообщение (необязательно)";
+"forum_empty" = "В этом форуме пока нет сообщений.";
+"forum_pinned" = "Закреплено";
+"forum_locked" = "Заблокировано";

@@ -84,7 +84,7 @@ private val QUICK = listOf("👍", "❤️", "😂", "🎉", "😮", "😢")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: String, back: () -> Unit) {
+fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: String, open: (Route) -> Unit, back: () -> Unit) {
     val talks by session.talks.collectAsStateWithLifecycle()
     val problem by session.problem.collectAsStateWithLifecycle()
     val link by session.link.collectAsStateWithLifecycle()
@@ -166,8 +166,10 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp),
             ) {
                 items(newestFirst, key = { it.id }) { m ->
+                    // The answers to a message are a thread of its own; only a channel's messages have them.
+                    val answers = if (place is Place.Channel && m.answers > 0u) { { open(Route.Thread(null, m.id, title)) } } else null
                     Message(m, session, onLong = { chosen = m }, onReact = { emoji -> scope.launch { session.react(place, m.id, emoji) } },
-                        onRetry = { scope.launch { session.sendAgain(place, m.id) } }, onDiscard = { session.discard(place, m.id) })
+                        onRetry = { scope.launch { session.sendAgain(place, m.id) } }, onDiscard = { session.discard(place, m.id) }, onAnswers = answers)
                 }
                 if (talk.older) {
                     item(key = "older") {
@@ -271,6 +273,9 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
                         }
                     }) { Text(stringResource(R.string.save_for_later)) }
                 }
+                if (place is Place.Channel && m.delivery is Delivery.Sent && m.line == Line.MESSAGE) {
+                    TextButton(onClick = { chosen = null; open(Route.Thread(null, m.id, title)) }) { Text(stringResource(R.string.reply_in_thread)) }
+                }
                 if (place is Place.Channel && m.delivery is Delivery.Sent) {
                     TextButton(onClick = { chosen = null; scope.launch { session.pin(place, m.id, pinned = true) } }) { Text(stringResource(R.string.pin)) }
                 }
@@ -317,7 +322,7 @@ private fun PinnedDialog(scope: CoroutineScope, session: Session, place: Place.C
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Message(m: MessageRow, session: Session, onLong: () -> Unit, onReact: (String) -> Unit, onRetry: () -> Unit, onDiscard: () -> Unit) {
+private fun Message(m: MessageRow, session: Session, onLong: () -> Unit, onReact: (String) -> Unit, onRetry: () -> Unit, onDiscard: () -> Unit, onAnswers: (() -> Unit)?) {
     val p = LocalPalette.current
     val haptic = LocalHapticFeedback.current
     val time = remember(m.at) { DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(m.at.toLong())) }
@@ -365,6 +370,7 @@ private fun Message(m: MessageRow, session: Session, onLong: () -> Unit, onReact
                     }
                 }
             }
+            onAnswers?.let { TextButton(onClick = it) { Text(stringResource(R.string.reply_count, m.answers.toString())) } }
         }
     }
 }

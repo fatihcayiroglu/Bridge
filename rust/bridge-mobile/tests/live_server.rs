@@ -905,6 +905,127 @@ async fn a_phone_sends_pictures_to_a_channel() {
     );
 }
 
+/// A phone answers a message in its thread, and begins and answers a forum post; a locked post is not written in.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phone_answers_in_threads_and_the_forum() {
+    let base = base();
+    let owner = person(&base, "threads").await;
+    let server = owner
+        .api
+        .create_server(&owner.token, "Konular")
+        .await
+        .unwrap();
+    let channel = owner
+        .api
+        .create_channel(&owner.token, &server.id, "genel")
+        .await
+        .unwrap();
+    let forum = owner
+        .api
+        .create_channel_of_kind(&owner.token, &server.id, "sorular", "forum")
+        .await
+        .unwrap();
+    let (writer, _events) = Realtime::connect(&base, &owner.token, T).await.unwrap();
+    writer.join_channel(&channel.id).await.unwrap();
+    let parent = writer
+        .send_message(&server.id, &channel.id, "Cuma kim geliyor?", None, T)
+        .await
+        .unwrap();
+
+    let keys = Arc::new(Keys::default());
+    let (bridge, mut told) = phone(&base, &keys);
+    let Entered::In { .. } = bridge
+        .sign_in(owner.name.clone(), owner.password.clone())
+        .await
+        .unwrap()
+    else {
+        panic!("no second step on this account")
+    };
+    until(&mut told, |c| *c == Changed::Link { link: Link::Online }).await;
+
+    let answers = bridge.answers_to(parent.message_id.clone()).await.unwrap();
+    assert!(answers.rows.is_empty() && !answers.locked);
+    let nonce = Some("phone-thread-answer-1".to_string());
+    let answered = bridge
+        .answer_in(answers.thread_id.clone(), " Ben ".into(), nonce.clone())
+        .await
+        .unwrap();
+    assert_eq!(
+        answered
+            .rows
+            .iter()
+            .map(|r| r.words.as_str())
+            .collect::<Vec<_>>(),
+        ["Ben"]
+    );
+    assert!(answered.rows[0].mine);
+    let again = bridge
+        .answer_in(answers.thread_id.clone(), "Ben".into(), nonce)
+        .await
+        .unwrap();
+    assert_eq!(again.rows.len(), 1, "the same answer is not written twice");
+    let opened_again = bridge.answers_to(parent.message_id.clone()).await.unwrap();
+    assert_eq!(
+        opened_again.thread_id, answers.thread_id,
+        "the answers are one thread"
+    );
+
+    let post = bridge
+        .new_post(
+            forum.id.clone(),
+            "Sunucu kuralları".into(),
+            "Nereden okunur?".into(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(post.title, "Sunucu kuralları");
+    assert!(post.rows.iter().any(|r| r.words == "Nereden okunur?"));
+    let posts = bridge.forum(forum.id.clone()).await.unwrap();
+    let listed = posts
+        .iter()
+        .find(|p| p.thread_id == post.thread_id)
+        .expect("the post is listed");
+    assert_eq!(listed.start, "Nereden okunur?");
+    let answered = bridge
+        .answer_in(post.thread_id.clone(), "#kurallar kanalında".into(), None)
+        .await
+        .unwrap();
+    assert!(
+        answered
+            .rows
+            .iter()
+            .any(|r| r.words == "#kurallar kanalında")
+    );
+
+    owner
+        .api
+        .forum_flag(
+            &owner.token,
+            &post.thread_id,
+            bridge_net::PostFlag::Locked,
+            true,
+        )
+        .await
+        .unwrap();
+    assert!(
+        bridge
+            .thread_of(post.thread_id.clone())
+            .await
+            .unwrap()
+            .locked
+    );
+    let refused = bridge
+        .answer_in(post.thread_id.clone(), "bir şey daha".into(), None)
+        .await;
+    assert_eq!(
+        refused,
+        Err(Trouble::Refused {
+            code: "THREAD_LOCKED".into()
+        })
+    );
+    writer.close().await;
+}
+
 /// A phone reads a channel's page, adds a task and ticks it off; a tick on a task changed meanwhile changes nothing
 /// over the other change.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

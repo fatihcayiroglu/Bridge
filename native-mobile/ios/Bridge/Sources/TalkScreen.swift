@@ -18,6 +18,8 @@ struct TalkScreen: View {
     @State private var showingPinned = false
     @State private var showingPolls = false
     @State private var showingNotes = false
+    /// The message whose answers are open.
+    @State private var answersOf: String?
     @State private var notice: String?
 
     private var talk: TalkView? { session.talks[place.key] }
@@ -38,7 +40,7 @@ struct TalkScreen: View {
                         Text(String(localized: "no_messages")).foregroundStyle(.secondary)
                     }
                     ForEach(talk?.messages ?? [], id: \.id) { m in
-                        MessageLine(m: m, place: place)
+                        MessageLine(m: m, place: place, openAnswers: isChannel && m.answers > 0 ? { answersOf = m.id } : nil)
                             .listRowSeparator(.hidden)
                             .contextMenu { menu(m) }
                             .id(m.id)
@@ -69,6 +71,9 @@ struct TalkScreen: View {
             }
         }
         .navigationTitle(title)
+        .navigationDestination(item: $answersOf) { id in
+            ThreadScreen(threadId: nil, messageId: id, name: title)
+        }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { lock }
         .toolbar { pins }
@@ -165,6 +170,9 @@ struct TalkScreen: View {
                 }
             }
         }
+        if isChannel, m.delivery == .sent, m.line == .message {
+            Button(String(localized: "reply_in_thread")) { answersOf = m.id }
+        }
         if case .channel(let serverId, let channelId) = place, m.delivery == .sent {
             Button(String(localized: "pin")) {
                 Task { await session.pin(serverId: serverId, channelId: channelId, id: m.id, pinned: true) }
@@ -243,50 +251,60 @@ struct TalkScreen: View {
 private struct MessageLine: View {
     let m: MessageRow
     let place: Place
+    /// Opens the answers to this message, where it has some.
+    var openAnswers: (() -> Void)?
     @EnvironmentObject private var session: Session
     @Environment(\.palette) private var palette
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            if m.first { FaceView(face: m.face, size: 36) } else { Color.clear.frame(width: 36, height: 1) }
-            VStack(alignment: .leading, spacing: 2) {
-                if m.first {
-                    HStack {
-                        Text(m.author).font(.subheadline.bold()).foregroundStyle(palette.strong)
-                        Text(Date(timeIntervalSince1970: m.at / 1000), style: .time).font(.caption).foregroundStyle(palette.muted)
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .top, spacing: 10) {
+                if m.first { FaceView(face: m.face, size: 36) } else { Color.clear.frame(width: 36, height: 1) }
+                VStack(alignment: .leading, spacing: 2) {
+                    if m.first {
+                        HStack {
+                            Text(m.author).font(.subheadline.bold()).foregroundStyle(palette.strong)
+                            Text(Date(timeIntervalSince1970: m.at / 1000), style: .time).font(.caption).foregroundStyle(palette.muted)
+                        }
                     }
-                }
-                if let q = m.quote {
-                    Text("\(q.name): \(q.words)")
-                        .font(.caption)
-                        .lineLimit(2)
-                        .foregroundStyle(palette.muted)
-                        .padding(6)
-                        .background(palette.raised, in: RoundedRectangle(cornerRadius: 6))
-                }
-                switch m.line {
-                case .deleted:
-                    Text(String(localized: "message_deleted")).font(.footnote).foregroundStyle(palette.muted)
-                case .unreadable:
-                    Text(String(localized: "sealed_unreadable")).font(.footnote).foregroundStyle(palette.warn)
-                case .message:
-                    if !m.words.isEmpty { Text(m.words).foregroundStyle(palette.text).textSelection(.enabled) }
-                }
-                if let a = m.attached { AttachmentView(a: a) }
-                if m.edited { Text(String(localized: "edited")).font(.caption2).foregroundStyle(palette.muted) }
-                delivery
-                if !m.reactions.isEmpty {
-                    HStack {
-                        ForEach(m.reactions, id: \.emoji) { r in
-                            Button("\(r.emoji) \(r.count)") { Task { await session.react(place, m.id, r.emoji) } }
-                                .buttonStyle(.bordered)
-                                .tint(r.mine ? palette.chosenEdge : palette.muted)
-                                .font(.caption)
+                    if let q = m.quote {
+                        Text("\(q.name): \(q.words)")
+                            .font(.caption)
+                            .lineLimit(2)
+                            .foregroundStyle(palette.muted)
+                            .padding(6)
+                            .background(palette.raised, in: RoundedRectangle(cornerRadius: 6))
+                    }
+                    switch m.line {
+                    case .deleted:
+                        Text(String(localized: "message_deleted")).font(.footnote).foregroundStyle(palette.muted)
+                    case .unreadable:
+                        Text(String(localized: "sealed_unreadable")).font(.footnote).foregroundStyle(palette.warn)
+                    case .message:
+                        if !m.words.isEmpty { Text(m.words).foregroundStyle(palette.text).textSelection(.enabled) }
+                    }
+                    if let a = m.attached { AttachmentView(a: a) }
+                    if m.edited { Text(String(localized: "edited")).font(.caption2).foregroundStyle(palette.muted) }
+                    delivery
+                    if !m.reactions.isEmpty {
+                        HStack {
+                            ForEach(m.reactions, id: \.emoji) { r in
+                                Button("\(r.emoji) \(r.count)") { Task { await session.react(place, m.id, r.emoji) } }
+                                    .buttonStyle(.bordered)
+                                    .tint(r.mine ? palette.chosenEdge : palette.muted)
+                                    .font(.caption)
+                            }
                         }
                     }
                 }
+                .accessibilityElement(children: .combine)
             }
-            .accessibilityElement(children: .combine)
+            if let openAnswers {
+                Button(String(format: String(localized: "reply_count"), String(m.answers)), action: openAnswers)
+                    .font(.caption)
+                    .buttonStyle(.borderless)
+                    .padding(.leading, 46)
+            }
         }
     }
 

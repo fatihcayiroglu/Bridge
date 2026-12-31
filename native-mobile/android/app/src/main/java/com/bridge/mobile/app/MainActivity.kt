@@ -46,6 +46,10 @@ sealed interface Route {
     data class Events(val serverId: String, val name: String) : Route
     /** Mentions, replies and direct messages that wait for this account. */
     data object Inbox : Route
+    /** The posts of a forum channel. */
+    data class Forum(val channelId: String, val name: String) : Route
+    /** A thread: the answers to a message ([messageId]) or a forum post ([threadId]). */
+    data class Thread(val threadId: String?, val messageId: String?, val name: String) : Route
 }
 
 class MainActivity : ComponentActivity() {
@@ -119,13 +123,15 @@ fun BridgeApp(app: BridgeApplication, session: Session) {
             when (val top = stack.lastOrNull()) {
                 null -> HomeScreen(app, session, s.me, open = { stack.add(it) })
                 is Route.Server -> ServerScreen(session, top.server, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
-                is Route.Talk -> TalkScreen(app.scope, session, top.place, top.title, back = { stack.removeAt(stack.lastIndex) })
+                is Route.Talk -> TalkScreen(app.scope, session, top.place, top.title, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
                 is Route.World -> WorldScreen(app.scope, session, top, back = { stack.removeAt(stack.lastIndex) })
                 Route.Settings -> SettingsScreen(app, session, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
                 Route.LetIn -> LetInScreen(app.scope, session, back = { stack.removeAt(stack.lastIndex) })
                 Route.Devices -> DevicesScreen(app.scope, session, back = { stack.removeAt(stack.lastIndex) })
                 is Route.Events -> EventsScreen(session, top.serverId, top.name, back = { stack.removeAt(stack.lastIndex) })
                 Route.Inbox -> InboxScreen(session, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
+                is Route.Forum -> ForumScreen(session, top.channelId, top.name, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
+                is Route.Thread -> ThreadScreen(session, top, back = { stack.removeAt(stack.lastIndex) })
             }
         }
     }

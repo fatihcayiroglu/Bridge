@@ -325,3 +325,13 @@
 "task_title" = "What is to be done?";
 "task_add" = "Add";
 "due_date" = "Due date";
+"thread_title" = "Thread";
+"reply_in_thread" = "Reply in Thread";
+"reply_count" = "Replies: %1$@";
+"forum_new_post" = "New post";
+"forum_create_post" = "Create post";
+"forum_post_title" = "Post title";
+"forum_first_message" = "First message (optional)";
+"forum_empty" = "There are no posts in this forum yet.";
+"forum_pinned" = "Pinned";
+"forum_locked" = "Locked";

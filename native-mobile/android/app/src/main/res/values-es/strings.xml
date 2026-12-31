@@ -327,4 +327,14 @@
     <string name="task_title" formatted="false">¿Qué hay que hacer?</string>
     <string name="task_add" formatted="false">Añadir</string>
     <string name="due_date" formatted="false">Fecha límite</string>
+    <string name="thread_title" formatted="false">Hilo</string>
+    <string name="reply_in_thread" formatted="false">Responder en hilo</string>
+    <string name="reply_count">Respuestas: %1$s</string>
+    <string name="forum_new_post" formatted="false">Nueva publicación</string>
+    <string name="forum_create_post" formatted="false">Crear publicación</string>
+    <string name="forum_post_title" formatted="false">Título de la publicación</string>
+    <string name="forum_first_message" formatted="false">Primer mensaje (opcional)</string>
+    <string name="forum_empty" formatted="false">Aún no hay publicaciones en este foro.</string>
+    <string name="forum_pinned" formatted="false">Fijado</string>
+    <string name="forum_locked" formatted="false">Bloqueado</string>
 </resources>

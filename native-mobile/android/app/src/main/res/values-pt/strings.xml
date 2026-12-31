@@ -327,4 +327,14 @@
     <string name="task_title" formatted="false">O que precisa ser feito?</string>
     <string name="task_add" formatted="false">Adicionar</string>
     <string name="due_date" formatted="false">Prazo</string>
+    <string name="thread_title" formatted="false">Tópico</string>
+    <string name="reply_in_thread" formatted="false">Responder no tópico</string>
+    <string name="reply_count">Respostas: %1$s</string>
+    <string name="forum_new_post" formatted="false">Nova publicação</string>
+    <string name="forum_create_post" formatted="false">Criar publicação</string>
+    <string name="forum_post_title" formatted="false">Título da publicação</string>
+    <string name="forum_first_message" formatted="false">Primeira mensagem (opcional)</string>
+    <string name="forum_empty" formatted="false">Ainda não há publicações neste fórum.</string>
+    <string name="forum_pinned" formatted="false">Fixado</string>
+    <string name="forum_locked" formatted="false">Bloqueado</string>
 </resources>

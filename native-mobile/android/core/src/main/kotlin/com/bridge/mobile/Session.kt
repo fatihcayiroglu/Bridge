@@ -27,6 +27,8 @@ import com.bridge.core.ReportWhy
 import com.bridge.core.Profile
 import com.bridge.core.Notices
 import com.bridge.core.NotesView
+import com.bridge.core.PostRow
+import com.bridge.core.ThreadView
 import com.bridge.core.PageView
 import com.bridge.core.TaskRow
 import com.bridge.core.LinkPlace
@@ -519,6 +521,30 @@ class Session(
     }
 
     /** A link that lets someone into the server; null where the server did not make one, and says why. */
+    /** The answers to a message of a channel, begun on first use; null where they could not be read. */
+    suspend fun answersTo(messageId: String): ThreadView? = threadStep { it.answersTo(messageId) }
+
+    suspend fun thread(threadId: String): ThreadView? = threadStep { it.threadOf(threadId) }
+
+    /** Answers in a thread; the thread as it is then, or null where the server did not take it. */
+    suspend fun answerIn(threadId: String, words: String): ThreadView? = threadStep { it.answerIn(threadId, words, null) }
+
+    /** The posts of a forum channel; null where they could not be read. */
+    suspend fun forum(channelId: String): List<PostRow>? {
+        val bridge = bridge ?: return null
+        var posts: List<PostRow>? = null
+        return if (attempt { posts = bridge.forum(channelId) }) posts else null
+    }
+
+    suspend fun newPost(channelId: String, title: String, text: String): ThreadView? =
+        threadStep { it.newPost(channelId, title, text) }
+
+    private suspend fun threadStep(step: suspend (Bridge) -> ThreadView): ThreadView? {
+        val bridge = bridge ?: return null
+        var view: ThreadView? = null
+        return if (attempt { view = step(bridge) }) view else null
+    }
+
     /** The pages and tasks of a channel; null where they could not be read (the problem says why). */
     suspend fun notes(channelId: String): NotesView? = notesStep { it.notes(channelId) }
 
