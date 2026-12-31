@@ -7278,6 +7278,22 @@ pub static CATALOG: [Entry; 2097] = [
         ],
     ),
     e(
+        Msg::WorldGameAgain,
+        None,
+        [
+            "Yeniden oyna",
+            "Play again",
+            "Jugar otra vez",
+            "Сыграть ещё раз",
+            "もう一度遊ぶ",
+            "다시 하기",
+            "再玩一次",
+            "Jogar de novo",
+            "Noch einmal spielen",
+            "Rejouer",
+        ],
+    ),
+    e(
         Msg::WorldCourse,
         None,
         [
@@ -7419,22 +7435,6 @@ pub static CATALOG: [Entry; 2097] = [
             "Este telefone não consegue mostrar esta imagem",
             "Dieses Telefon kann dieses Bild nicht anzeigen",
             "Ce téléphone ne peut pas afficher cette image",
-        ],
-    ),
-    e(
-        Msg::WorldGameAgain,
-        None,
-        [
-            "Yeniden oyna",
-            "Play again",
-            "Jugar otra vez",
-            "Сыграть ещё раз",
-            "もう一度遊ぶ",
-            "다시 하기",
-            "再玩一次",
-            "Jogar de novo",
-            "Noch einmal spielen",
-            "Rejouer",
         ],
     ),
     e(
