@@ -70,6 +70,7 @@ struct AttachmentView: View {
     }
 }
 
+@MainActor
 enum OpenedFiles {
     /// The longest side a picture is decoded to for the conversation; it is shown at most 280 points wide.
     private static let side: CGFloat = 1024

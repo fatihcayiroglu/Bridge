@@ -120,11 +120,18 @@ internal object Opened {
      */
     suspend fun show(context: Context, file: FileBytes) {
         val uri = withContext(Dispatchers.IO) {
-            val dir = File(context.cacheDir, "opened").apply { mkdirs() }
-            dir.listFiles()?.forEach { it.delete() }
-            val kept = File(dir, file.name)
-            kept.writeBytes(file.bytes)
-            FileProvider.getUriForFile(context, "${context.packageName}.pictures", kept)
+            runCatching {
+                val dir = File(context.cacheDir, "opened").apply { mkdirs() }
+                dir.listFiles()?.forEach { it.delete() }
+                val kept = File(dir, file.name)
+                kept.writeBytes(file.bytes)
+                FileProvider.getUriForFile(context, "${context.packageName}.pictures", kept)
+            }.getOrNull()
+        }
+        if (uri == null) {
+            // A full phone, or a name the file system would not take after all.
+            Toast.makeText(context, R.string.file_unavailable, Toast.LENGTH_LONG).show()
+            return
         }
         val view = Intent(Intent.ACTION_VIEW)
             .setDataAndType(uri, file.kind.ifBlank { "application/octet-stream" })
