@@ -733,7 +733,7 @@
         </div>
       {:else if pagedServers.length === 0}
         <div class="discover-empty">
-          <span style="font-size:48px">😕</span>
+          <span style="font-size:calc(48px * var(--font-scale, 1))">😕</span>
           <p>{t('disc_none_found', 'Topluluk bulunamadı')}</p>
           {#if searching || category}
             <button class="btn btn-secondary btn-sm" onclick={() => { query = ''; category = ''; updateSearch(); }}>
@@ -847,7 +847,7 @@
 
 <style>
   .discover-sections { display: flex; gap: 6px; padding: 14px 24px 4px; flex-wrap: wrap; }
-  .discover-section-btn { border: 1px solid var(--border-subtle, rgba(255,255,255,0.12)); background: transparent; color: var(--text-secondary, #b5bac1); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 14px; cursor: pointer; }
+  .discover-section-btn { border: 1px solid var(--border-subtle, rgba(255,255,255,0.12)); background: transparent; color: var(--text-secondary, #b5bac1); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: var(--text-base); cursor: pointer; }
   .discover-section-btn.active { background: var(--brand, #2d9cdb); border-color: transparent; color: var(--text-on-solid, white); }
   .discover-section-btn:focus-visible { outline: 2px solid var(--focus-ring, #00a8fc); outline-offset: 2px; }
   @media (max-width: 600px) { .discover-sections { padding: 10px 12px 2px; } }
@@ -859,7 +859,7 @@
     z-index: var(--layer-modal);
     overflow-y: auto;
     max-width: none;
-    min-height: var(--bridge-visual-viewport-height, 100dvh);
+    min-height: min(var(--bridge-visual-viewport-height, 100dvh), 100dvh);
     margin: 0;
     padding: max(24px, var(--safe-top)) max(20px, var(--safe-right)) calc(48px + var(--safe-bottom)) max(20px, var(--safe-left));
     background: var(--bg-1, #0f1117);
@@ -1222,7 +1222,7 @@
 
   @media (max-width: 700px) {
     .discover-root {
-      height: var(--bridge-visual-viewport-height, 100dvh);
+      height: min(var(--bridge-visual-viewport-height, 100dvh), 100dvh);
       min-height: 0;
       padding: max(14px, env(safe-area-inset-top)) 12px calc(28px + env(safe-area-inset-bottom));
       overscroll-behavior: contain;

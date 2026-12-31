@@ -3,7 +3,7 @@
 // state remains with each canonical Svelte owner.
 
 import { BridgeRegistry } from './core/bridge-registry.ts';
-import { fitDialog } from './core/dialog-room.ts';
+import { fitDialog, seenWhileBehind } from './core/dialog-room.ts';
 
 const BREAKPOINT_NARROW = 600;
 const BREAKPOINT_TABLET = 768;
@@ -13,12 +13,24 @@ type MemberToggle = () => void;
 
 let memberOwner: MemberToggle | null = null;
 
-function updateVisualViewport(): void {
+/** The window's height and what the engine said of the visible part, as last read. */
+let lastPage = 0;
+let lastSeen = 0;
+
+function updateVisualViewport(windowResized = false): void {
   const viewport = window.visualViewport;
   const pageHeight = Math.round(window.innerHeight);
+  const seen = Math.round(viewport?.height ?? window.innerHeight);
+  // A window that has just grown, while the engine still reports the visible part of the smaller one: nothing covers
+  // its foot, the engine has only not caught up (WebKit until it draws again). Taken for a keyboard, it pushed a dialog
+  // off the top of the window. The viewport's own resize comes once it has caught up, and that one is believed.
+  const behind = windowResized && viewport != null && pageHeight > lastPage && seen === lastSeen && seen < pageHeight;
+  lastPage = pageHeight;
+  lastSeen = seen;
+  seenWhileBehind(behind ? pageHeight : null);
   // The visible part is never taller than the window; a slow engine still reports the old, larger one when the window has just become smaller.
-  const height = Math.min(pageHeight, Math.round(viewport?.height ?? window.innerHeight));
-  const keyboardInset = Math.max(0, pageHeight - height - Math.round(viewport?.offsetTop ?? 0));
+  const height = behind ? pageHeight : Math.min(pageHeight, seen);
+  const keyboardInset = behind ? 0 : Math.max(0, pageHeight - height - Math.round(viewport?.offsetTop ?? 0));
   document.documentElement.style.setProperty('--bridge-visual-viewport-height', `${height}px`);
   document.documentElement.style.setProperty('--bridge-keyboard-inset', `${keyboardInset}px`);
   document.documentElement.classList.toggle('bridge-keyboard-open', isNarrow() && keyboardInset >= 120);
@@ -225,9 +237,9 @@ function onResize(): void {
   updateMobileNav(isNarrow() ? 'chat' : null);
 }
 
-window.addEventListener('resize', () => { onResize(); updateVisualViewport(); }, { passive: true });
-window.visualViewport?.addEventListener('resize', updateVisualViewport, { passive: true });
-window.visualViewport?.addEventListener('scroll', updateVisualViewport, { passive: true });
+window.addEventListener('resize', () => { onResize(); updateVisualViewport(true); }, { passive: true });
+window.visualViewport?.addEventListener('resize', () => updateVisualViewport(), { passive: true });
+window.visualViewport?.addEventListener('scroll', () => updateVisualViewport(), { passive: true });
 updateVisualViewport();
 updateMobileNav(isNarrow() ? 'chat' : null);
 // A dialog that opens while the keyboard is there: it takes the focus.

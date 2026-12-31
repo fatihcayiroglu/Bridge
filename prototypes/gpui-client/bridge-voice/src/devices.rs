@@ -6,8 +6,9 @@
 //! Opus) runs on ordinary threads:
 //!
 //! ```text
-//! mic callback ──ring──▶ MicSource::next_frame (sender thread: resample → 48 kHz mono, gate)
+//! mic callback ──ring──▶ MicSource::next_frame (sender thread: resample → 48 kHz mono, echo and noise, gate)
 //! decoder threads ─▶ Mixer queues ─▶ mixer thread (20 ms: sum peers, resample) ──ring──▶ speaker callback
+//!                                          └──ring (what is played, 48 kHz mono)──▶ MicSource's echo canceller
 //! ```
 //!
 //! cpal's default host is used: on Linux the PulseAudio protocol (PipeWire's pipewire-pulse,
@@ -33,6 +34,7 @@ use crate::{
     Result, VoiceError,
     audio::{AudioSink, AudioSource, FRAME, RATE},
     keep_time::keep_time,
+    processing::{Filters, Processing},
 };
 
 /// Ring capacity: 500 ms at the device rate (and channel count) is plenty of slack while the
@@ -362,6 +364,18 @@ pub struct VoiceControls {
     pub inject_playback_stall_every: AtomicU64,
     /// Device threads that got real-time scheduling (Linux PulseAudio-protocol streams).
     pub realtime_threads: AtomicU32,
+    /// The filters the person turned off (both are on by default, as in browsers).
+    echo_off: AtomicBool,
+    noise_off: AtomicBool,
+    /// What the speaker plays, for the microphone's echo canceller: left here by the speaker, taken by the microphone.
+    played: Mutex<Option<Consumer<f32>>>,
+    /// D15-04-12: what the echo canceller and noise suppressor cost on the sender thread. Frames processed, the time
+    /// they took together and the longest one, in nanoseconds.
+    pub processed_frames: AtomicU64,
+    pub processing_ns: AtomicU64,
+    pub max_processing_ns: AtomicU64,
+    /// f32 bits: how many dB of echo the canceller takes away (NaN until it has measured it).
+    echo_reduction: AtomicU32,
     callback_trace: Option<DeviceCallbackTrace>,
 }
 
@@ -539,6 +553,7 @@ impl VoiceControls {
         LazyLock::force(&CALLBACK_EPOCH);
         Arc::new(Self {
             playback_callback_min_frames: AtomicU64::new(u64::MAX),
+            echo_reduction: AtomicU32::new(f32::NAN.to_bits()),
             ..Self::default()
         })
     }
@@ -548,6 +563,7 @@ impl VoiceControls {
         LazyLock::force(&CALLBACK_EPOCH);
         Arc::new(Self {
             playback_callback_min_frames: AtomicU64::new(u64::MAX),
+            echo_reduction: AtomicU32::new(f32::NAN.to_bits()),
             callback_trace: Some(DeviceCallbackTrace::default()),
             ..Self::default()
         })
@@ -610,6 +626,28 @@ impl VoiceControls {
         !self.muted()
             && !self.deafened()
             && (!self.push_to_talk() || self.talk_key_down.load(Ordering::Relaxed))
+    }
+    /// The echo canceller and the noise suppressor of the microphone; a change applies from the next frame.
+    pub fn set_filters(&self, filters: Filters) {
+        self.echo_off.store(!filters.echo, Ordering::Relaxed);
+        self.noise_off.store(!filters.noise, Ordering::Relaxed);
+    }
+    pub fn filters(&self) -> Filters {
+        Filters {
+            echo: !self.echo_off.load(Ordering::Relaxed),
+            noise: !self.noise_off.load(Ordering::Relaxed),
+        }
+    }
+    /// How many dB of echo the canceller takes away now, once it has measured it.
+    pub fn echo_reduction_db(&self) -> Option<f32> {
+        let db = f32::from_bits(self.echo_reduction.load(Ordering::Relaxed));
+        db.is_finite().then_some(db)
+    }
+    /// The average time the filters took for a 20 ms frame, once a frame was processed.
+    pub fn processing_per_frame(&self) -> Option<Duration> {
+        let frames = self.processed_frames.load(Ordering::Relaxed);
+        (frames > 0)
+            .then(|| Duration::from_nanos(self.processing_ns.load(Ordering::Relaxed) / frames))
     }
     pub fn input_level(&self) -> f32 {
         f32::from_bits(self.input_level.load(Ordering::Relaxed))
@@ -718,6 +756,10 @@ pub struct MicSource {
     resampler: Resampler,
     pending: VecDeque<f32>,
     scratch: Vec<f32>,
+    processing: Processing,
+    /// What the speaker played, from [`VoiceControls`]; the newest speaker's.
+    played: Option<Consumer<f32>>,
+    frame: [f32; FRAME],
     controls: Arc<VoiceControls>,
     max_queued: usize,
     preroll: usize,
@@ -820,6 +862,9 @@ impl MicSource {
             resampler: Resampler::new(device_rate, RATE),
             pending: VecDeque::with_capacity(FRAME * 8),
             scratch: Vec::with_capacity(FRAME * 8),
+            processing: Processing::new(controls.filters()),
+            played: None,
+            frame: [0.0; FRAME],
             controls,
             max_queued: RATE as usize * MAX_QUEUED_MS / 1000,
             preroll: RATE as usize * PREROLL_MS / 1000,
@@ -829,8 +874,63 @@ impl MicSource {
     }
 }
 
+impl MicSource {
+    /// Tells the echo canceller what the speaker played since the last frame. A new speaker (another device) leaves a
+    /// new ring; the old one is dropped with its speaker.
+    fn hear_speaker(&mut self) {
+        if let Ok(mut left) = self.controls.played.try_lock()
+            && let Some(mut newest) = left.take()
+        {
+            // What it played before this microphone listened is too old to be the echo of anything now.
+            if let Ok(old) = newest.read_chunk(newest.slots()) {
+                old.commit_all();
+            }
+            self.played = Some(newest);
+        }
+        let Some(played) = &mut self.played else {
+            return;
+        };
+        let waiting = played.slots();
+        if let Ok(chunk) = played.read_chunk(waiting) {
+            let (first, second) = chunk.as_slices();
+            self.processing.render(first);
+            self.processing.render(second);
+            chunk.commit_all();
+        }
+    }
+
+    /// The echo canceller and noise suppressor on one frame, with what they cost.
+    fn clean(&mut self) {
+        if !self.processing.filters().any() {
+            return;
+        }
+        let started = Instant::now();
+        self.processing.capture(&mut self.frame);
+        let ns = started.elapsed().as_nanos().min(u64::MAX as u128) as u64;
+        let c = &self.controls;
+        c.processed_frames.fetch_add(1, Ordering::Relaxed);
+        c.processing_ns.fetch_add(ns, Ordering::Relaxed);
+        c.max_processing_ns.fetch_max(ns, Ordering::Relaxed);
+        let reduction = self
+            .processing
+            .echo_reduction_db()
+            .map_or(f32::NAN, |db| db as f32);
+        c.echo_reduction
+            .store(reduction.to_bits(), Ordering::Relaxed);
+    }
+}
+
 impl AudioSource for MicSource {
     fn next_frame(&mut self, pcm: &mut [i16; FRAME]) {
+        // The filters change between frames; what the speaker played is taken in every frame, so the echo canceller
+        // keeps the room's echo path while the pre-roll fills.
+        let started = Instant::now();
+        self.processing.set(self.controls.filters());
+        self.hear_speaker();
+        let render_ns = started.elapsed().as_nanos().min(u64::MAX as u128) as u64;
+        self.controls
+            .processing_ns
+            .fetch_add(render_ns, Ordering::Relaxed);
         let mut raw = Vec::with_capacity(self.ring.slots());
         while let Ok(s) = self.ring.pop() {
             raw.push(s);
@@ -858,9 +958,13 @@ impl AudioSource for MicSource {
                 .fetch_add((FRAME - self.pending.len()) as u64, Ordering::Relaxed);
             self.primed = false;
         }
+        for s in self.frame.iter_mut() {
+            *s = self.pending.pop_front().unwrap_or(0.0);
+        }
+        // Cleaned even while muted, so the echo canceller has the room when the person speaks again.
+        self.clean();
         let transmit = self.controls.transmitting();
-        for out in pcm.iter_mut() {
-            let s = self.pending.pop_front().unwrap_or(0.0);
+        for (out, s) in pcm.iter_mut().zip(self.frame) {
             *out = if transmit {
                 (s.clamp(-1.0, 1.0) * 32767.0) as i16
             } else {
@@ -1258,6 +1362,8 @@ impl RingPolicy {
 
 /// Mixer state carried between ticks.
 struct MixState {
+    /// What is played, for the microphone's echo canceller.
+    played: Producer<f32>,
     /// One for each ear.
     resamplers: [Resampler; 2],
     mix: [Vec<f32>; 2],
@@ -1268,8 +1374,9 @@ struct MixState {
 }
 
 impl MixState {
-    fn new(device_rate: u32) -> Self {
+    fn new(device_rate: u32, played: Producer<f32>) -> Self {
         Self {
+            played,
             resamplers: [(); 2].map(|()| Resampler::new(RATE, device_rate)),
             mix: [(); 2].map(|()| vec![0f32; FRAME]),
             out: [(); 2].map(|()| Vec::with_capacity(device_rate as usize / 25)),
@@ -1288,7 +1395,9 @@ fn mix_loop<S: Sound>(
     policy: RingPolicy,
 ) {
     keep_time();
-    let mut state = MixState::new(device_rate);
+    let (played, heard) = RingBuffer::new(RATE as usize * RING_MS / 1000);
+    *controls.played.lock().unwrap() = Some(heard);
+    let mut state = MixState::new(device_rate, played);
     let mut next = Instant::now();
     while !stop.load(Ordering::Relaxed) {
         mix_tick(&queues, &mut ring, &mut state, &controls, &policy);
@@ -1319,6 +1428,7 @@ fn mix_tick<S: Sound>(
     policy: &RingPolicy,
 ) {
     let MixState {
+        played,
         resamplers,
         mix,
         out,
@@ -1352,7 +1462,21 @@ fn mix_tick<S: Sound>(
             }
         }
     }
-    for ((resampler, mix), out) in resamplers.iter_mut().zip(mix).zip(out.iter_mut()) {
+    // What the speaker plays, as one ear hears both, for the echo canceller; silence while deafened, as nothing is
+    // played. Every tick, so that its timeline runs with the microphone's. A full ring (no microphone takes it) only
+    // drops this tick's.
+    let deaf = controls.deafened();
+    for (l, r) in mix[0].iter().zip(&mix[1]) {
+        let sample = if deaf {
+            0.0
+        } else {
+            ((l + r) * 0.5).clamp(-1.0, 1.0)
+        };
+        if played.push(sample).is_err() {
+            break;
+        }
+    }
+    for ((resampler, mix), out) in resamplers.iter_mut().zip(mix.iter()).zip(out.iter_mut()) {
         out.clear();
         resampler.process(mix, out);
     }
@@ -1922,7 +2046,7 @@ mod tests {
             q.peers.entry(producer.into()).or_default().push_back(frame);
             drop(q);
             let policy = RingPolicy::cpal(48_000);
-            let mut state = MixState::new(48_000);
+            let mut state = MixState::new(48_000, RingBuffer::new(FRAME * 4).0);
             mix_tick(&queues, &mut p, &mut state, &controls, &policy);
             let mut most = 0f32;
             while let Ok(s) = c.pop() {
@@ -1945,7 +2069,7 @@ mod tests {
         let (mut p, mut c) = RingBuffer::<[f32; 2]>::new(48_000);
         let queues = Mutex::new(MixerQueues::default());
         let policy = RingPolicy::cpal(48_000);
-        let mut state = MixState::new(48_000);
+        let mut state = MixState::new(48_000, RingBuffer::new(FRAME * 4).0);
         let mut tick = |place: Option<Place>| {
             let places = place.map(|p| ("ada".to_string(), p));
             controls.set_places(places.into_iter().collect());
@@ -2015,6 +2139,8 @@ mod tests {
     #[test]
     fn mic_source_gates_on_mute_deafen_and_push_to_talk() {
         let controls = VoiceControls::new();
+        // The gate alone: a steady tone is just what the noise suppressor is made to lower.
+        controls.set_filters(Filters::OFF);
         let (mut p, c) = RingBuffer::<f32>::new(48_000);
         let mut mic = MicSource::from_ring(c, 44_100, controls.clone(), None);
         // Continuous phase across feeds (a restarted tone would add zero crossings every chunk).
@@ -2073,6 +2199,103 @@ mod tests {
         }
         let hz = meter.snapshot()["mic"].estimated_frequency_hz;
         assert!((hz - 440.0).abs() < 10.0, "{hz}");
+    }
+
+    /// The whole path of an echo (D15-04-12): what the far end says goes through the mixer to the speaker, the room
+    /// brings it back into the microphone 50 ms later, and the frames sent carry far less of it than the microphone
+    /// heard. The speaker and microphone run on a simulated clock: one mixer tick and one sender frame every 20 ms.
+    #[test]
+    fn the_far_end_is_not_sent_back_as_an_echo() {
+        let run = |filters: Filters| {
+            let controls = VoiceControls::new();
+            controls.set_filters(filters);
+            let (mut speaker, mut device) = RingBuffer::<f32>::new(48_000);
+            let queues = Mutex::new(MixerQueues::default());
+            let policy = RingPolicy::cpal(48_000);
+            let (played, heard) = RingBuffer::new(48_000);
+            *controls.played.lock().unwrap() = Some(heard);
+            let mut state = MixState::new(48_000, played);
+            let (mut capture, mic_ring) = RingBuffer::<f32>::new(48_000);
+            let mut mic = MicSource::from_ring(mic_ring, 48_000, controls.clone(), None);
+            // The room: 50 ms of air and a softer reflection.
+            let mut room = VecDeque::from(vec![0f32; 2_400 + 960]);
+            let (mut seed, mut t) = (9u32, 0f64);
+            let (mut heard_energy, mut sent_energy) = (0f64, 0f64);
+            for tick in 0..750 {
+                // The far end talks: harmonics in syllables, with a little breath.
+                let frame: Vec<i16> = (0..FRAME)
+                    .map(|_| {
+                        t += 1.0 / 48_000.0;
+                        seed ^= seed << 13;
+                        seed ^= seed >> 17;
+                        seed ^= seed << 5;
+                        let syllable =
+                            (0.5 + 0.5 * (t * std::f64::consts::TAU * 3.0).sin()).powi(2);
+                        let voice: f64 = (1..=5)
+                            .map(|h| {
+                                (t * 150.0 * h as f64 * std::f64::consts::TAU).sin() / h as f64
+                            })
+                            .sum();
+                        let breath = seed as f64 / u32::MAX as f64 - 0.5;
+                        ((voice * 0.3 + breath * 0.02) * syllable * 16_000.0) as i16
+                    })
+                    .collect();
+                queues
+                    .lock()
+                    .unwrap()
+                    .peers
+                    .entry("far".into())
+                    .or_default()
+                    .push_back(frame);
+                mix_tick(&queues, &mut speaker, &mut state, &controls, &policy);
+                let mut out = vec![0f32; FRAME];
+                playback_block(&mut out, 1, |x| x, &mut device, &controls);
+                let mut heard = 0f64;
+                for s in out {
+                    room.push_back(s);
+                    let echo = 0.5 * room[room.len() - 1 - 2_400] + 0.15 * room[0];
+                    room.pop_front();
+                    heard += (echo as f64).powi(2);
+                    capture.push(echo).unwrap();
+                }
+                let mut sent = [0i16; FRAME];
+                mic.next_frame(&mut sent);
+                // The last 5 seconds, once the echo canceller has learnt the room.
+                if tick >= 500 {
+                    heard_energy += heard;
+                    sent_energy += sent
+                        .iter()
+                        .map(|s| (*s as f64 / 32_768.0).powi(2))
+                        .sum::<f64>();
+                }
+            }
+            (heard_energy, sent_energy, controls)
+        };
+        let (heard, sent, _) = run(Filters::OFF);
+        let unfiltered = 10.0 * (heard / sent).log10();
+        assert!(
+            unfiltered.abs() < 1.0,
+            "without filters the echo is sent as heard ({unfiltered:.1} dB)"
+        );
+        let (heard, sent, controls) = run(Filters::default());
+        let reduction = 10.0 * (heard / sent.max(1e-12)).log10();
+        assert!(
+            reduction > 20.0,
+            "only {reduction:.1} dB of the echo taken out"
+        );
+        assert!(controls.echo_reduction_db().is_some());
+        // Every frame after the pre-roll, which is sent as silence before the microphone has anything.
+        let preroll = (PREROLL_MS / MIXER_TICK_MS) as u64;
+        assert_eq!(
+            controls.processed_frames.load(Ordering::Relaxed),
+            750 - preroll
+        );
+        let per_frame = controls.processing_per_frame().unwrap();
+        println!("echo taken out: {reduction:.1} dB; the filters took {per_frame:?} a frame");
+        assert!(
+            per_frame < Duration::from_millis(5),
+            "{per_frame:?} a frame"
+        );
     }
 
     #[test]
@@ -2417,7 +2640,7 @@ mod tests {
         let controls = VoiceControls::new();
         let (mut p, mut c) = RingBuffer::<f32>::new(48_000);
         let queues = Mutex::new(MixerQueues::default());
-        let mut state = MixState::new(48_000);
+        let mut state = MixState::new(48_000, RingBuffer::new(FRAME * 4).0);
         let mut tone = ToneSource::new(660.0, 12_000.0);
         let mut frame = [0i16; FRAME];
         let mut out = vec![0f32; 8_192];

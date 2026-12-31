@@ -62,7 +62,7 @@ pub enum Entered {
 
 #[derive(Default)]
 pub(crate) struct State {
-    me: Option<User>,
+    pub(crate) me: Option<User>,
     /// How this sign-in is called towards `bridge-net`.
     session: Option<String>,
     /// Of the first step, while a code is waited for.
@@ -72,7 +72,7 @@ pub(crate) struct State {
     channels: HashMap<String, ChannelList>,
     directs: Vec<DmConversation>,
     groups: Vec<GroupDm>,
-    talks: HashMap<String, Talk>,
+    pub(crate) talks: HashMap<String, Talk>,
     /// Which conversation is looked at.
     open: Option<Place>,
     line: Option<JoinHandle<()>>,
@@ -88,7 +88,7 @@ pub(crate) struct State {
 
 pub(crate) struct Inner {
     pub(crate) api: Api,
-    vault: Arc<dyn Vault>,
+    pub(crate) vault: Arc<dyn Vault>,
     watcher: Arc<dyn Watcher>,
     /// The name of the sign-in in the vault.
     kept: String,
@@ -100,6 +100,8 @@ pub(crate) struct Inner {
     cues: Mutex<(crate::cues::Gate, bool)>,
     /// What draws the world (`play.rs`); apart from the state, so that drawing holds nothing up.
     pub(crate) painter: Mutex<crate::play::Painter>,
+    /// Encrypted conversations (`sealed_phone.rs`); apart from the state, which their steps outlast.
+    pub(crate) sealed: Mutex<crate::sealed_phone::Home>,
 }
 
 /// One server, and whoever is signed in there.
@@ -121,6 +123,16 @@ fn now() -> f64 {
 
 fn pause(attempt: u32) -> Duration {
     Duration::from_secs(1 << attempt.min(5))
+}
+
+impl State {
+    pub(crate) fn directs(&self) -> &[DmConversation] {
+        &self.directs
+    }
+
+    pub(crate) fn groups(&self) -> &[GroupDm] {
+        &self.groups
+    }
 }
 
 impl Inner {
@@ -247,6 +259,8 @@ impl Inner {
 
     /// Nothing of the person stays in memory. Whether somebody was signed in.
     fn forget(&self) -> bool {
+        // The device's file stays sealed on the phone; only the courier of this sign-in goes.
+        self.home().courier = None;
         let old = std::mem::take(&mut *self.state());
         let live = self.live.send_replace(None);
         if let Some(line) = old.line {
@@ -261,10 +275,13 @@ impl Inner {
     pub(crate) fn enter(self: &Arc<Self>, session: Session) -> Person {
         let person = Person::from(&session.user);
         self.forget();
-        let mut state = self.state();
-        state.me = Some(session.user);
-        state.session = Some(session.token.clone());
-        state.line = Some(tokio::spawn(hold(Arc::downgrade(self), session.token)));
+        {
+            let mut state = self.state();
+            state.me = Some(session.user);
+            state.session = Some(session.token.clone());
+            state.line = Some(tokio::spawn(hold(Arc::downgrade(self), session.token)));
+        }
+        self.open_sealed();
         person
     }
 
@@ -376,7 +393,7 @@ impl Inner {
         }
     }
 
-    async fn deliver(&self, place: &Place, letter: Letter) -> Result<(), Trouble> {
+    pub(crate) async fn deliver(&self, place: &Place, letter: Letter) -> Result<(), Trouble> {
         let sent = self.carry(place, &letter).await;
         let me = self.me();
         self.talk(place, |talk| match &sent {
@@ -491,6 +508,17 @@ impl Inner {
                     self.world_event(&event, &payload);
                 } else if let Some(event) = messaging::classify(&event, &payload) {
                     self.message_event(event);
+                } else if event == "e2ee:log" {
+                    // Something new in an encrypted conversation: it is fetched, so a lost note loses nothing.
+                    let id = payload
+                        .get("conversationId")
+                        .and_then(|id| id.as_str())
+                        .unwrap_or_default();
+                    if let Some(place) = self.place_of(id) {
+                        self.state().talks.entry(id.into()).or_default().sealed = true;
+                        let this = self.clone();
+                        tokio::spawn(async move { this.settle_sealed(&place, true).await });
+                    }
                 } else if event.starts_with("server:") || event == "me:changed" {
                     let this = self.clone();
                     tokio::spawn(async move { this.servers().await });
@@ -748,6 +776,7 @@ impl Bridge {
             awake: watch::Sender::new(true),
             cues: Mutex::default(),
             painter: Mutex::default(),
+            sealed: Mutex::default(),
         }))))
     }
 
@@ -913,6 +942,15 @@ impl Bridge {
         }
         self.0.page(&place, false).await?;
         self.seen(&place).await;
+        if self
+            .0
+            .state()
+            .talks
+            .get(place.id())
+            .is_some_and(|t| t.sealed)
+        {
+            self.0.settle_sealed(&place, false).await;
+        }
         Ok(())
     }
 
@@ -971,7 +1009,8 @@ impl Bridge {
                 .map(Person::from)
                 .ok_or(Trouble::SignedOut)?;
             let talk = state.talks.entry(place.id().into()).or_default();
-            if talk.sealed {
+            // Encrypted: only the device of this phone writes in it, never the server's plain way.
+            if talk.sealed && (self.0.courier().is_none() || letter.answers.is_some()) {
                 return Err(Trouble::Sealed);
             }
             talk.write(&letter, &me, now());
@@ -979,6 +1018,16 @@ impl Bridge {
         self.0.tell(Changed::Talk {
             place: place.clone(),
         });
+        let sealed = self
+            .0
+            .state()
+            .talks
+            .get(place.id())
+            .is_some_and(|t| t.sealed);
+        if sealed && let Some(courier) = self.0.courier() {
+            courier.send(place.id(), &letter.words, &letter.nonce).await;
+            return Ok(());
+        }
         self.0.deliver(&place, letter).await
     }
 
@@ -996,6 +1045,10 @@ impl Bridge {
         let words = words.trim();
         if words.encode_utf16().count() > LONGEST {
             return Err(Trouble::TooLong);
+        }
+        if let Some(courier) = self.0.sealed_courier(&place) {
+            courier.edit(place.id(), &id, words).await;
+            return Ok(());
         }
         let Place::Channel { channel_id, .. } = &place else {
             return Err(Trouble::NotAllowed);
@@ -1018,6 +1071,10 @@ impl Bridge {
     }
 
     pub async fn delete(&self, place: Place, id: String) -> Result<(), Trouble> {
+        if let Some(courier) = self.0.sealed_courier(&place) {
+            courier.remove(place.id(), &id).await;
+            return Ok(());
+        }
         let Place::Channel { channel_id, .. } = &place else {
             return Err(Trouble::NotAllowed);
         };

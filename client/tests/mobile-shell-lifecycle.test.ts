@@ -77,4 +77,34 @@ describe('mobile shell module lifecycle', () => {
     expect(root.getPropertyValue('--bridge-keyboard-inset')).toBe('368px');
     vi.unstubAllGlobals();
   });
+
+  it('a window that grew is not taken for a keyboard while the engine still reports the smaller one', async () => {
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 320 });
+    const view = Object.assign(new EventTarget(), { height: 320, offsetTop: 0 });
+    vi.stubGlobal('visualViewport', view);
+    await import('../js/mobile.ts');
+    const root = document.documentElement.style;
+    // WebKit, busy: the window is 768 high, the visible part still said to be the old 320.
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 768 });
+    window.dispatchEvent(new Event('resize'));
+    expect(root.getPropertyValue('--bridge-visual-viewport-height')).toBe('768px');
+    expect(root.getPropertyValue('--bridge-keyboard-inset')).toBe('0px');
+    // Dialogs are fitted to the same: no lower edge is given to their cover for a keyboard that is not there.
+    const { seenDownTo } = await import('../js/core/dialog-room.ts');
+    expect(seenDownTo()).toBe(768);
+    // Caught up: the viewport's own resize says what is seen.
+    view.height = 768; view.dispatchEvent(new Event('resize'));
+    expect(root.getPropertyValue('--bridge-keyboard-inset')).toBe('0px');
+    expect(seenDownTo()).toBe(768);
+    // A keyboard after that is one: it only shrinks the visible part.
+    view.height = 430; view.dispatchEvent(new Event('resize'));
+    expect(root.getPropertyValue('--bridge-visual-viewport-height')).toBe('430px');
+    expect(root.getPropertyValue('--bridge-keyboard-inset')).toBe('338px');
+    expect(seenDownTo()).toBe(430);
+    // A window that grows together with what is seen (the keyboard of Android closing) is read as it is.
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 900 });
+    view.height = 900; window.dispatchEvent(new Event('resize'));
+    expect(root.getPropertyValue('--bridge-keyboard-inset')).toBe('0px');
+    vi.unstubAllGlobals();
+  });
 });

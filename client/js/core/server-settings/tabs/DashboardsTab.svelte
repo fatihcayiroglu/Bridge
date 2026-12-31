@@ -300,9 +300,9 @@
   .dash-foot { justify-content: flex-end; }
   .dash-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
   .dash-tile { border: 1px solid var(--border-subtle, rgba(127,127,127,.25)); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 4px; min-height: 84px; }
-  .dash-tile h5 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
+  .dash-tile h5 { margin: 0; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
   .dash-tile ol { margin: 0; padding-left: 18px; }
   .dash-tile ol span { color: var(--text-muted); }
-  .dash-big { font-size: 26px; font-weight: 700; margin: 0; }
+  .dash-big { font-size: calc(26px * var(--font-scale, 1)); font-weight: 700; margin: 0; }
   .dash-note { white-space: pre-wrap; margin: 0; }
 </style>

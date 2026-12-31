@@ -262,7 +262,7 @@
     backdrop-filter: blur(6px);
   }
   .cp-card {
-    width: min(720px, 100%); max-height: min(760px, calc(var(--bridge-visual-viewport-height, 100dvh) - (var(--space-4) * 2)));
+    width: min(720px, 100%); max-height: min(760px, calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - (var(--space-4) * 2)));
     display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto;
     background: var(--surface-content);
     border: 1px solid var(--border);
@@ -356,7 +356,7 @@
 
   @media (max-width: 700px) {
     .cp-overlay { padding: 0; align-items: stretch; }
-    .cp-card { width: 100%; max-height: none; height: var(--bridge-visual-viewport-height, 100dvh); border: 0; border-radius: 0; }
+    .cp-card { width: 100%; max-height: none; height: min(var(--bridge-visual-viewport-height, 100dvh), 100dvh); border: 0; border-radius: 0; }
     .cp-header { padding-top: max(var(--space-4), env(safe-area-inset-top)); }
     .cp-close { width: 40px; height: 40px; }
     .cp-body { flex-direction: column; overflow-y: auto; }

@@ -99,6 +99,7 @@ import podcastRouter                        from '../routes/podcast';
 import linkPreviewRouter                    from '../routes/linkPreview';
 import stickerPacksRouter                   from '../routes/sticker-packs'; // Sprint 82
 import { metricsEndpoint }                  from '../middleware/metrics';
+import { matrixAppServiceRouter }           from '../jobs/matrixLinks';
 import { Users, Federation }               from '../db/repositories';
 import pkg                                 from '../../package.json';
 
@@ -173,6 +174,8 @@ export function setupRoutes(app: Application): void {
   // P8-07: static, allow-listed model/runtime files for opt-in on-device transcription (no audio, no user data).
   // New route: canonical /api/v1 only (no deprecated versionless alias).
   app.use('/api/v1/transcription-assets', createTranscriptionAssetsRouter());
+  // D10-05-45: what a Matrix homeserver calls; answered only while the operator's links run, with its token.
+  app.use('/_matrix/app/v1', matrixAppServiceRouter());
   // X-P8-D / P8-06: user-set game activity presence; visibility evaluated per viewer on every read.
   app.use('/api/v1/game-activity', gameActivityRouter);
   // P8-06 game SDK (off unless BRIDGE_GAME_SDK): the user's grants, and the API a game calls with its grant token.

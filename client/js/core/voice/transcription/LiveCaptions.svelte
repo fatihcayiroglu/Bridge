@@ -103,16 +103,16 @@
   .cap-row select { min-width: 0; min-height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--bg-3); color: var(--text-primary); font: inherit; }
   .cap-row select:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
   /* Turned round, so that it stays at the newest line whatever its size becomes. */
-  .cap-lines { display: flex; flex-direction: column-reverse; margin-top: 6px; max-height: min(24vh, 9rem); overflow-y: auto; padding: 8px 12px; border-radius: var(--radius-control); background: var(--surface-video); color: var(--text-on-video); font-size: 1.0625rem; line-height: 1.4; }
+  .cap-lines { display: flex; flex-direction: column-reverse; margin-top: 6px; max-height: min(24vh, 9rem); overflow-y: auto; padding: 8px 12px; border-radius: var(--radius-control); background: var(--surface-video); color: var(--text-on-video); font-size: calc(17px * var(--font-scale, 1)); line-height: 1.4; }
   .cap-lines p { margin: 2px 0; overflow-wrap: anywhere; }
   .cap-lines .cap-note { color: var(--text-on-video-muted); }
-  .cap-note { margin: 4px 0; font-size: .875rem; }
+  .cap-note { margin: 4px 0; font-size: var(--text-base); }
   @media (max-width: 720px) { .captions { padding: 4px 8px; } .cap-row select { min-height: 40px; } }
   /* A phone on its side has room for the people or for old lines, not for both. */
   /* Low as it is, the controls stand beside the lines and not above them, so that the people keep their room. */
   @media (max-height: 480px) {
     .captions { display: grid; grid-template-columns: minmax(0, max-content) minmax(12rem, 1fr); align-items: start; gap: 2px 10px; padding: 2px 8px; }
-    .cap-lines { margin-top: 0; max-height: 3.4rem; padding: 4px 10px; font-size: .9375rem; }
+    .cap-lines { margin-top: 0; max-height: 3.4rem; padding: 4px 10px; font-size: var(--text-md); }
     .captions > .cap-note { grid-column: 1 / -1; margin: 0; }
   }
 </style>

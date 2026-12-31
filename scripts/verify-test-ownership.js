@@ -114,6 +114,7 @@ const CONFIG_OWNERS = [
   { owner: 'deepmerge security (node:test)', prefix: 'scripts/', suffixes: ['deepmerge-installed.test.mjs'] },
   // rust-gpui.yml, job game-core-wasm: builds the module, then runs exactly this file.
   { owner: 'game core WASM (node:test)', exact: ['rust/bridge-game-wasm/web/scenes.test.mjs'] },
+  { owner: 'encryption module WASM (node:test)', exact: ['rust/bridge-e2ee-wasm/web/e2ee.test.mjs'] },
   // native-mobile.yml, job generated: node --test on exactly this file.
   { owner: 'native phones generators (node:test)', exact: ['native-mobile/tools/strings.test.mjs'] },
   // mobile-ios.yml compiles and executes this suite with real Apple frameworks.

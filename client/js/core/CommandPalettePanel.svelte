@@ -887,7 +887,7 @@
   display: flex;
   flex-direction: column;
   width: min(560px, 100%);
-  max-height: min(540px, calc(var(--bridge-visual-viewport-height, 100dvh) - 96px));
+  max-height: min(540px, calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - 96px));
   overflow: hidden;
   color: var(--text-primary);
   background: var(--bg-2);
@@ -1104,7 +1104,7 @@
 
 @media (max-width: 600px) {
   .cp-overlay { align-items: flex-start; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); }
-  .cp-panel { max-height: calc(var(--bridge-visual-viewport-height, 100dvh) - max(24px, env(safe-area-inset-top) + env(safe-area-inset-bottom))); }
+  .cp-panel { max-height: calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - max(24px, env(safe-area-inset-top) + env(safe-area-inset-bottom))); }
   .cp-footer { display: none; }
   .cp-item-shortcut { display: none; }
 }

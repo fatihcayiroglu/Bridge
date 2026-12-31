@@ -356,6 +356,44 @@ mod tests {
         }
     }
 
+    /// D12-04-04: what was opened last stands first among the recent ones, once, and a few are kept.
+    #[gpui::test]
+    fn the_modules_used_last_come_first(cx: &mut gpui::TestAppContext) {
+        cx.update(crate::ui::bind_keys);
+        let (ui_link, _peer) = crate::backend::link();
+        let commands = ui_link.commands.clone();
+        let (view, cx) =
+            cx.add_window_view(move |window, cx| ClientView::new(commands, window, cx));
+        view.update(cx, |v, cx| {
+            assert!(
+                v.shell.recent.is_empty(),
+                "nothing is remembered from before"
+            );
+            for module in [Module::Center, Module::Media, Module::Center] {
+                v.open_module(module, cx);
+            }
+            let all = ordered(&[], &v.shell.recent);
+            assert_eq!(
+                all[..3],
+                [
+                    (Group::Recent, Module::Center),
+                    (Group::Recent, Module::Media),
+                    (Group::Others, all[2].1)
+                ]
+            );
+            for module in Module::ALL {
+                v.used(*module);
+            }
+            assert_eq!(v.shell.recent.len(), RECENT + LIKED);
+            let recent = ordered(&[], &v.shell.recent);
+            assert_eq!(
+                recent.iter().filter(|(g, _)| *g == Group::Recent).count(),
+                RECENT
+            );
+            assert_eq!(recent[0], (Group::Recent, *Module::ALL.last().unwrap()));
+        });
+    }
+
     #[test]
     fn a_module_stands_once_and_the_liked_ones_first() {
         let liked = [Module::Studio, Module::Messages];

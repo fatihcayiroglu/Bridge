@@ -171,7 +171,7 @@
 
 <style>
 .ho-overlay{position:fixed;inset:0;z-index:var(--layer-modal);display:grid;place-items:center;padding:24px;background:color-mix(in srgb,var(--bg-0) 82%,transparent)}
-.ho-panel{width:min(560px,100%);max-height:calc(var(--bridge-visual-viewport-height,100dvh) - 48px);display:flex;flex-direction:column;overflow:hidden;color:var(--text-primary);background:var(--bg-2);border:1px solid var(--border-strong);border-radius:var(--radius-modal);box-shadow:var(--shadow-xl)}
+.ho-panel{width:min(560px,100%);max-height:calc(min(var(--bridge-visual-viewport-height,100dvh),100dvh) - 48px);display:flex;flex-direction:column;overflow:hidden;color:var(--text-primary);background:var(--bg-2);border:1px solid var(--border-strong);border-radius:var(--radius-modal);box-shadow:var(--shadow-xl)}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--border)}
 h2{margin:0;font-size:var(--text-lg)}
 h3{margin:0;font-size:var(--text-md,15px)}
@@ -192,5 +192,5 @@ input[type=url],textarea{flex:1;padding:7px 9px;background:var(--bg-input);min-w
 .ho-inline{display:flex;align-items:center;gap:8px}
 .ho-waiting,.ho-said{margin:0}
 .ho-error{margin:0;padding:9px 11px;color:var(--danger-text);background:var(--danger-bg);border-radius:var(--radius-control)}
-@media(max-width:620px){.ho-overlay{padding:0}.ho-panel{max-height:none;height:var(--bridge-visual-viewport-height,100dvh);border:0;border-radius:0}button{min-height:44px}}
+@media(max-width:620px){.ho-overlay{padding:0}.ho-panel{max-height:none;height:min(var(--bridge-visual-viewport-height,100dvh),100dvh);border:0;border-radius:0}button{min-height:44px}}
 </style>

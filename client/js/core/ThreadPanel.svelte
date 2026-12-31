@@ -485,7 +485,7 @@
   @media (max-width: 760px) {
     .thread-panel {
       top: 0; bottom: auto; width: 100%; max-width: none;
-      height: var(--bridge-visual-viewport-height, 100dvh);
+      height: min(var(--bridge-visual-viewport-height, 100dvh), 100dvh);
       border-left: 0;
     }
     .thread-header { padding-top: max(10px, env(safe-area-inset-top)); }

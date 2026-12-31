@@ -333,6 +333,35 @@ async function buildTranscriptionWorker() {
   console.log('✅ Transcription worker');
 }
 
+// ── Encrypted conversations worker (ADR-0016, web client) ────────────────────
+// A separate module worker, NOT part of the app graph: the WebAssembly module of bridge-e2ee runs there under the
+// worker's own policy (server/app/e2eeWorkerCsp.ts). The module is built by cargo for wasm32-wasip1
+// (rust/bridge-e2ee-wasm); where it was not built, the worker is not either, and the app says encryption is off here.
+const E2EE_MODULE = path.join(__dirname, '..', 'rust', 'target', 'wasm32-wasip1', 'release', 'bridge_e2ee_wasm.wasm');
+async function buildE2eeWorker() {
+  const entryFile = path.join(SRC, 'workers', 'e2ee-worker.ts');
+  if (!exists(entryFile)) return;
+  if (!exists(E2EE_MODULE)) {
+    console.log('ℹ️  Encrypted conversations worker skipped: rust/bridge-e2ee-wasm is not built');
+    return;
+  }
+  fs.copyFileSync(E2EE_MODULE, path.join(DIST, 'js', 'bridge-e2ee.wasm'));
+  await esbuild.build({
+    entryPoints: [entryFile],
+    outfile:     path.join(DIST, 'js', 'e2ee-worker.js'),
+    bundle:      true,
+    format:      'esm',
+    platform:    'browser',
+    target:      ['es2020', 'chrome90', 'firefox90', 'safari14.1'],
+    minify:      PROD,
+    sourcemap:   false,
+    charset:     'utf8',
+    logLevel:    'warning',
+    legalComments: 'none',
+  });
+  console.log('✅ Encrypted conversations worker');
+}
+
 // ── index.html güncelle (type="module") ──────────────────────────────────────
 function patchHTML(outputFiles, buildVersion) {
   const htmlSrc = path.join(SRC, 'index.html');
@@ -519,6 +548,7 @@ async function main() {
     console.log(`📋 asset-manifest.json yazıldı (${manifestEntries.length} JS dosyası)`);
     await buildServiceWorker(buildVersion);
     await buildTranscriptionWorker();
+    await buildE2eeWorker();
     patchHTML(jsResult.metafile?.outputs, buildVersion);
   }
 

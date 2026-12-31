@@ -569,12 +569,20 @@
     boundSocket = null;
   }
 
+  /** A member's name for an encrypted line; the id when the member is no longer listed. */
+  function gdmMemberName(userId: string): string {
+    const member = currentGroup?.members?.find((m) => (m._id ?? m.id) === userId);
+    return member?.displayName || member?.username || userId;
+  }
+
   /** Only an encrypted conversation has such a log, and there is no way back from it. */
   function _onGdmEncrypted(payload: unknown): void {
     const id = String((payload as { conversationId?: unknown } | null)?.conversationId ?? '');
     const mark = (group: GdmGroup): GdmGroup => (group._id === id ? { ...group, encrypted: true } : group);
     groups = groups.map(mark);
     if (currentGroup) currentGroup = mark(currentGroup);
+    // The encrypted conversation is loaded only once one is shown; news goes to it there.
+    void import('./e2ee/runtime.ts').then(({ sealedRuntime }) => sealedRuntime().arrived(id));
   }
 
   function syncSocketBinding(): void {
@@ -1047,7 +1055,11 @@
 
       <!-- Input -->
       {#if currentGroup.encrypted}
-      <p class="gdm-encrypted" role="note">{t('dm_encrypted_here', 'Bu konuşma uçtan uca şifreli. Yeni mesajlar burada okunamaz ve yazılamaz; Bridge masaüstü uygulamasını kullanın.')}</p>
+      {#await import('./e2ee/SealedConversation.svelte') then { default: SealedConversation }}
+        {#key currentGroup._id}
+          <SealedConversation conversation={currentGroup._id} direct={false} nameOf={gdmMemberName} />
+        {/key}
+      {/await}
       {:else}
       <div id="dm-input-area" class="gdm-input-area">
         <input
@@ -1103,7 +1115,7 @@
     onclick={(e) => e.target === e.currentTarget && (activeModal = null)}>
     <div class="modal-card" style="max-width:360px;width:95%">
       <h2>{currentGroup.icon ?? '👥'} {currentGroup.name}</h2>
-      <p class="muted" style="font-size:13px">
+      <p class="muted" style="font-size:var(--text-sm-p)">
         {t("ui_group_member_count_suffix", undefined, { count: currentGroup.members?.length ?? 0 })}
         {currentGroup.ownerId === me()?.id ? t('gdm_you_own') : t("surface_uyesin_ce8f81")}
       </p>
@@ -1255,7 +1267,6 @@
   .gdm-load-older:disabled { opacity: .6; cursor: default; }
   .gdm-system-msg { text-align: center; color: var(--text-muted); font-size: var(--text-sm); font-style: italic; padding: 4px 0; }
   .gdm-input-area { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); }
-  .gdm-encrypted { margin: 0; padding: 14px 16px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: var(--text-sm-p); }
   .gdm-input { flex: 1; background: var(--bg-3); border: none; border-radius: 4px; padding: 8px 12px; color: var(--text); font-size: var(--text-base); }
   .gdm-input:focus { outline: 2px solid var(--brand); }
   /* auth.css'in genel `.btn-primary { width: 100% }` kuralı (giriş formu için)
@@ -1312,7 +1323,7 @@
   .gdm-mobile-back { display: none; }
 
   @media (max-width: 700px) {
-    .gdm-panel { height: var(--bridge-visual-viewport-height, 100dvh); }
+    .gdm-panel { height: min(var(--bridge-visual-viewport-height, 100dvh), 100dvh); }
     .gdm-sidebar { width: 100%; border-right: 0; }
     .gdm-chat { display: none; min-height: 0; }
     .gdm-panel.conversation-open .gdm-sidebar { display: none; }

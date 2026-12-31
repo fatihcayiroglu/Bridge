@@ -35,7 +35,8 @@ const COVERAGE_JSON = path.join(CLIENT, 'coverage', 'coverage-final.json');
 
 // scripts/build.js gerçek giriş noktaları.
 // P8-07: `workers/transcription-worker.ts` is a real build entry too (buildTranscriptionWorker → dist/js/transcription-worker.js).
-const ENTRIES = ['js/app.ts', 'js/plugin-marketplace-page.ts', 'sw.ts', 'workers/transcription-worker.ts'];
+// The encrypted-conversations worker as well (buildE2eeWorker → dist/js/e2ee-worker.js).
+const ENTRIES = ['js/app.ts', 'js/plugin-marketplace-page.ts', 'sw.ts', 'workers/transcription-worker.ts', 'workers/e2ee-worker.ts'];
 
 const SUFFIXES = ['', '.ts', '.tsx', '.svelte', '.js', '/index.ts', '/index.js', '/index.svelte'];
 

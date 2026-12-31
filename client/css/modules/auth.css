@@ -4,7 +4,7 @@
 .auth-screen {
   position: fixed; inset: 0;
   display: flex; flex-direction: column; align-items: center; gap: 16px;
-  min-height: var(--bridge-visual-viewport-height, 100dvh);
+  min-height: min(var(--bridge-visual-viewport-height, 100dvh), 100dvh);
   padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
   overflow-y: auto;
   background: var(--bg-1); z-index: 999;
@@ -65,10 +65,11 @@
 .btn:disabled, .btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
 #auth-wait { margin: -8px 0 16px; font-size: var(--text-sm-p); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .btn-primary { background: var(--brand-ink); color: var(--text-on-solid); width: 100%; box-shadow: 0 4px 16px var(--brand-glow); }
-.btn-primary:hover:not(:disabled) { background: var(--brand-dark); transform: translateY(-1px); }
+.btn-primary:hover:not(:disabled) { background: var(--brand-ink-hover); transform: translateY(-1px); }
 .btn-primary:active:not(:disabled) { transform: translateY(0); }
-.btn-danger { background: var(--red-bg); color: var(--red); }
-.btn-danger:hover { background: var(--red); color: white; }
+.btn-danger { background: var(--red-bg); color: var(--danger-text); }
+/* Red under the pointer would hide the words in some themes; the line under them says it is there. */
+.btn-danger:hover { background: var(--red-bg); color: var(--danger-text); text-decoration: underline; }
 
 /* Sprint 60: Passkey buton + ayraç */
 .btn-secondary { background: var(--bg-3); color: var(--text-1); border: 1.5px solid var(--bg-5); width: 100%; }

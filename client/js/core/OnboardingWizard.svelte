@@ -451,7 +451,7 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
-  min-height: var(--bridge-visual-viewport-height, 100dvh);
+  min-height: min(var(--bridge-visual-viewport-height, 100dvh), 100dvh);
   overflow-y: auto;
   animation: ow-fade-in 0.2s ease;
 }
@@ -468,7 +468,7 @@
   background: var(--surface);
   border: 1px solid var(--border, rgba(120,120,255,0.18));
   border-radius: 20px;
-  max-height: min(760px, calc(var(--bridge-visual-viewport-height, 100dvh) - 32px));
+  max-height: min(760px, calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - 32px));
   overflow-y: auto;
   padding: 36px 32px 28px;
   box-shadow: var(--shadow-xl);

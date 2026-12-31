@@ -10,6 +10,7 @@ import { test, expect, type APIRequestContext, type Page } from '@playwright/tes
 import { settleFirefoxCoopSwap } from '../helpers/apiTest';
 import { AxeBuilder } from '@axe-core/playwright';
 import { registerFreshUser, loginViaUI, createTestServer, createTestChannel, sendApiMessage, reloadPage } from '../helpers/bridge';
+import { stallEvidence } from '../helpers/stall-evidence';
 
 const SHOTS = process.env.SURFACES_SHOTS;
 const ONLY = process.env.SURFACES?.split(',');
@@ -141,7 +142,8 @@ async function each(page: Page, action: string, run: (where: string) => Promise<
   for (let at = 0; at < count; at += 1) {
     const tab = tabs.nth(at);
     const id = await tab.getAttribute('data-tab') ?? await tab.getAttribute('id') ?? String(at);
-    await tab.click();
+    // Evidence only on a failed wait (WebKit, Quality Gate 52918745410); the same error is thrown.
+    try { await tab.click(); } catch (error) { await stallEvidence(`${action}:${id}`, page, tab); throw error; }
     await page.waitForTimeout(450);
     await run(`${action}:${id}`);
   }

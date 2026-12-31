@@ -64,6 +64,10 @@ pub(crate) struct Talk {
     pub sealed: bool,
     cursor: Option<String>,
     pub trouble: Option<Trouble>,
+    /// The lines this phone's device opened, by their place in the log (`sealed.rs`).
+    pub(crate) opened: std::collections::BTreeMap<i64, MessageRow>,
+    /// How the encrypted conversation stands here; `None` while it is not known.
+    pub(crate) standing: Option<crate::SealedStanding>,
 }
 
 impl Talk {
@@ -133,6 +137,7 @@ impl Talk {
             quote,
             attached: None,
             answers: 0,
+            line: crate::views::Line::Message,
         };
         let row = Row {
             shown,
@@ -180,6 +185,22 @@ impl Talk {
             .iter()
             .filter(|r| r.shown.delivery == Delivery::Waiting);
         waiting.filter_map(|r| r.nonce.clone()).collect()
+    }
+
+    /// Lines the device opened. One's own line takes the place of the letter it was written as.
+    pub(crate) fn opened(&mut self, lines: Vec<(i64, MessageRow)>) {
+        for (position, line) in lines {
+            if line.mine
+                && let Some(at) = self.rows.iter().position(|r| {
+                    r.nonce.is_some()
+                        && r.shown.delivery == Delivery::Sending
+                        && r.shown.words == line.words
+                })
+            {
+                self.rows.remove(at);
+            }
+            self.opened.insert(position, line);
+        }
     }
 
     /// Take back what was not sent.
@@ -268,6 +289,15 @@ impl Talk {
 
     pub fn view(&self) -> TalkView {
         let mut messages: Vec<MessageRow> = self.rows.iter().map(|r| r.shown.clone()).collect();
+        if !self.opened.is_empty() {
+            // What was said before it was encrypted, then the encrypted lines in their order; what is on its way last.
+            let (sent, going): (Vec<_>, Vec<_>) = messages
+                .into_iter()
+                .partition(|m| m.delivery == Delivery::Sent);
+            messages = sent;
+            messages.extend(self.opened.values().cloned());
+            messages.extend(going);
+        }
         for i in 1..messages.len() {
             let (before, this) = (&messages[i - 1], &messages[i]);
             let together = before.author_id == this.author_id
@@ -281,6 +311,7 @@ impl Talk {
             loaded: self.loaded,
             loading: self.loading,
             sealed: self.sealed,
+            standing: self.standing,
             older: self.older,
             trouble: self.trouble.clone(),
         }

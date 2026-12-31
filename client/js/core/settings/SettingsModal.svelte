@@ -273,7 +273,7 @@
     position: relative;
     display: flex;
     width: min(1080px, calc(100vw - (var(--space-6) * 2)));
-    height: min(820px, calc(var(--bridge-visual-viewport-height, 100dvh) - (var(--space-6) * 2)));
+    height: min(820px, calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - (var(--space-6) * 2)));
     min-height: 480px;
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-modal);
@@ -431,7 +431,7 @@
 
   @media (max-width: 720px) {
     .settings-overlay { padding: var(--space-3); align-items: stretch; }
-    .settings-modal { flex-direction: column; width: 100%; height: calc(var(--bridge-visual-viewport-height, 100dvh) - (var(--space-3) * 2)); min-height: 0; }
+    .settings-modal { flex-direction: column; width: 100%; height: calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - (var(--space-3) * 2)); min-height: 0; }
     .settings-sidebar { width: 100%; min-width: 0; max-width: none; flex: none; padding: max(var(--space-3), env(safe-area-inset-top)) 64px var(--space-2) var(--space-3); border-right: 0; border-bottom: 1px solid var(--border); overflow: hidden; }
     .settings-brand, .settings-sidebar-title { display: none; }
     /* Every page is within reach without pushing the row sideways: the open one says its name, the others show their sign.
@@ -453,7 +453,7 @@
     .settings-sidebar li { flex: 1 0 40px; }
     .settings-tab-btn { width: 100%; min-width: 36px; min-height: 44px; padding-inline: 0; }
     .settings-tab-btn.active .tab-name { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
-    .settings-modal { height: var(--bridge-visual-viewport-height, 100dvh); border: 0; border-radius: 0; }
+    .settings-modal { height: min(var(--bridge-visual-viewport-height, 100dvh), 100dvh); border: 0; border-radius: 0; }
     .settings-content { padding: var(--space-4) var(--space-4) max(var(--space-4), env(safe-area-inset-bottom)); }
   }
 

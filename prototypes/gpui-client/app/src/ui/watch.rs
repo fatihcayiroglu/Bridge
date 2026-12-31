@@ -121,7 +121,18 @@ pub(super) struct Watching {
     /// Where the pictures were drawn last, or where they would be.
     place: Option<Bounds<Pixels>>,
     on_top: Option<WindowHandle<OnTop>>,
+    /// How many screens there were when that window opened: it moves among them.
+    screens: usize,
     focus: Option<FocusHandle>,
+}
+
+/// The screen after this one, and after the last the first; none where there is only one.
+fn next_screen<T: PartialEq + Copy>(all: &[T], now: Option<T>) -> Option<T> {
+    if all.len() < 2 {
+        return None;
+    }
+    let at = all.iter().position(|one| Some(*one) == now);
+    Some(all[at.map_or(0, |at| (at + 1) % all.len())])
 }
 
 /// Which pictures are large and which small, by their place in the list. What is in neither is not
@@ -807,13 +818,44 @@ impl ClientView {
             let _ = window.update(cx, |_, window, _| window.remove_window());
             return cx.notify();
         }
+        self.open_on_top(None, size(px(480.), px(270.)), cx);
+    }
+
+    /// D15-03-08: the window of its own goes to the next screen, as large as it was.
+    fn move_on_top(&mut self, cx: &mut Context<Self>) {
+        let Some(handle) = self.watching.on_top else {
+            return;
+        };
+        let ids: Vec<_> = cx.displays().iter().map(|d| d.id()).collect();
+        let now = handle.update(cx, |_, window, cx| {
+            (window.display(cx).map(|d| d.id()), window.bounds().size)
+        });
+        let Ok((now, room)) = now else {
+            return;
+        };
+        let Some(next) = next_screen(&ids, now) else {
+            self.watching.screens = ids.len();
+            return cx.notify();
+        };
+        let _ = handle.update(cx, |_, window, _| window.remove_window());
+        self.watching.on_top = None;
+        self.open_on_top(Some(next), room, cx);
+    }
+
+    fn open_on_top(
+        &mut self,
+        screen: Option<gpui::DisplayId>,
+        room: gpui::Size<Pixels>,
+        cx: &mut Context<Self>,
+    ) {
         let Some(grid) = self.video_grid.clone() else {
             return;
         };
+        self.watching.screens = cx.displays().len();
         let view = cx.entity();
-        let room = size(px(480.), px(270.));
         let options = gpui::WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, room, cx))),
+            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(screen, room, cx))),
+            display_id: screen,
             titlebar: Some(gpui::TitlebarOptions {
                 title: Some("Bridge".into()),
                 ..Default::default()
@@ -931,6 +973,15 @@ impl ClientView {
                 Item::new("watch-top", Icon::Pin, name, |v, _, cx| v.toggle_on_top(cx))
                     .detail(tick(self.watching.on_top.is_some())),
             );
+            if self.watching.on_top.is_some() && self.watching.screens > 1 {
+                let name = i18n::t(Msg::WatchNextScreen);
+                items.push(Item::new(
+                    "watch-top-move",
+                    Icon::Screen,
+                    name,
+                    |v, _, cx| v.move_on_top(cx),
+                ));
+            }
         }
         let name = i18n::t(Msg::WatchFull);
         items.push(
@@ -1121,6 +1172,28 @@ impl Render for OnTop {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_window_of_its_own_goes_round_the_screens() {
+        assert_eq!(next_screen::<u32>(&[], None), None);
+        assert_eq!(
+            next_screen(&[7], Some(7)),
+            None,
+            "one screen: nowhere to go"
+        );
+        assert_eq!(next_screen(&[1, 2, 3], Some(1)), Some(2));
+        assert_eq!(
+            next_screen(&[1, 2, 3], Some(3)),
+            Some(1),
+            "after the last, the first"
+        );
+        assert_eq!(
+            next_screen(&[1, 2], None),
+            Some(1),
+            "a screen that is gone: the first"
+        );
+        assert_eq!(next_screen(&[1, 2], Some(9)), Some(1));
+    }
 
     fn shown(keys: &[&str]) -> Vec<Shown> {
         let frame = bridge_voice::video::I420Frame::blank(4, 2);

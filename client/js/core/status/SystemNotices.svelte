@@ -42,6 +42,6 @@
   .tone-warning, .tone-maintenance { border-left-color: var(--warning, #f0b232); }
   .tone-incident { border-left-color: var(--danger, #f23f43); }
   .tone-resolved { border-left-color: var(--success, #23a55a); }
-  .close { flex: 0 0 auto; min-width: 28px; min-height: 28px; border: 0; border-radius: var(--radius-sm, 6px); background: transparent; color: var(--text-secondary); font-size: 18px; line-height: 1; cursor: pointer; }
+  .close { flex: 0 0 auto; min-width: 28px; min-height: 28px; border: 0; border-radius: var(--radius-sm, 6px); background: transparent; color: var(--text-secondary); font-size: var(--text-lg-p); line-height: 1; cursor: pointer; }
   .close:hover, .close:focus-visible { background: var(--bg-3); color: var(--text-primary); }
 </style>

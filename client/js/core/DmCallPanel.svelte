@@ -760,7 +760,7 @@
 .dm-call-box {
   background: var(--bridge-surface, #1e2124);
   width: min(520px, 100%);
-  max-height: calc(var(--bridge-visual-viewport-height, 100dvh) - (var(--space-4) * 2));
+  max-height: calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - (var(--space-4) * 2));
   overflow-y: auto;
   border-radius: var(--radius-modal);
   padding: 24px;
@@ -781,14 +781,14 @@
   width: 100%; height: 100%;
   background: var(--bridge-blue, #2d9cdb);
   display: flex; align-items: center; justify-content: center;
-  font-size: 2rem; color: var(--text-on-solid); font-weight: 700;
+  font-size: var(--text-3xl); color: var(--text-on-solid); font-weight: 700;
 }
-.dm-call-name  { font-size: 1.2rem; font-weight: 600; color: var(--bridge-text, #fff); }
-.dm-call-status { font-size: .875rem; color: var(--bridge-muted, #8a91ad); }
+.dm-call-name  { font-size: calc(19.2px * var(--font-scale, 1)); font-weight: 600; color: var(--bridge-text, #fff); }
+.dm-call-status { font-size: var(--text-base); color: var(--bridge-muted, #8a91ad); }
 .dm-call-actions { display: flex; gap: 12px; }
 .dm-btn {
   width: 52px; height: 52px; border-radius: 50%; border: none; cursor: pointer;
-  font-size: 1.4rem; display: flex; align-items: center; justify-content: center;
+  font-size: calc(22.4px * var(--font-scale, 1)); display: flex; align-items: center; justify-content: center;
   background: var(--bridge-surface2, #232636); transition: background .15s, transform .1s;
 }
 .dm-btn:hover  { background: var(--bridge-surface3, #2c3048); transform: scale(1.05); }
@@ -798,7 +798,7 @@
 .dm-btn-reject:hover { background: var(--danger-hover); }
 .dm-btn-off    { background: var(--bridge-danger, #e05260); }
 .dm-btn-active { background: var(--bridge-blue, #2d9cdb); }
-.dm-call-duration { font-size: .8rem; color: var(--bridge-muted, #8a91ad); letter-spacing: .05em; }
+.dm-call-duration { font-size: calc(12.8px * var(--font-scale, 1)); color: var(--bridge-muted, #8a91ad); letter-spacing: .05em; }
 
 @media (max-width: 560px) {
   .dm-call-overlay { padding: 0; align-items: flex-end; }

@@ -1,6 +1,7 @@
 # ADR-0016: End-to-end encryption of private conversations with MLS
 
-**Status:** Implemented on the native client, tested over a real server on Linux. **Not reviewed
+**Status:** Implemented on the native client, tested over a real server on Linux; the web client
+reads and writes since 2026-12-30. **Not reviewed
 independently, and not to be called production-ready until it is.** 2026-12-24.
 
 ## Decision
@@ -16,7 +17,12 @@ independently, and not to be called production-ready until it is.** 2026-12-24.
    not converted. The server refuses anything readable in such a conversation
    (`ENCRYPTED_CONVERSATION`, `NOT_SEALED`), so a wrong or old client cannot fall back to plain text.
 4. **Keys are kept only in the key store of the operating system.** Where there is none, encryption
-   is off and says so; keys are never written unprotected.
+   is off and says so; keys are never written unprotected. **A browser has no such store, so the web
+   client keeps no key at all** (owner's decision, 2026-12-30): each time the device opens, the key is
+   derived from the WebAuthn PRF output of the person's passkey (HKDF-SHA256, salt and info bound to
+   the account) and handed once to a dedicated worker. A browser or passkey without PRF keeps
+   encryption off and says so. The device's rows are sealed with that key in IndexedDB and go with an
+   erasure of the account; only which passkey was used is remembered.
 5. **Files and voice messages** are sealed on the device with a key of their own (AES-256-GCM); the key
    travels inside the encrypted message. The server keeps opaque bytes: at most 12 MiB each,
    512 MiB per person, 90 days.
@@ -59,7 +65,8 @@ What it asks for is one order of changes, and Bridge has a server that can give 
 
 | Part | In an encrypted conversation |
 |---|---|
-| Web and phone clients | Cannot read or write; they say that it is encrypted and where it can be read |
+| Web client | Reads and writes after the person opens the device with a passkey (point 4). The same module as the desktop (`rust/bridge-e2ee-wasm`) runs in a worker of its own, whose policy alone allows WebAssembly to compile (`server/app/e2eeWorkerCsp.ts`); the page's policy does not |
+| Phone clients | Read and write, with the same module and the same courier rules as the desktop (`rust/bridge-mobile/src/sealed.rs`). The device's file is in a folder backups leave out; its key is in the phone's Keystore or Keychain, so a copy of the file elsewhere cannot be opened. Reactions and replies are not carried yet and are not offered |
 | Search | The server finds nothing |
 | Notifications | Say who, never what. The desktop shows the text only from its own copy |
 | Moderation, automod, AI | See nothing. Private conversations have no moderators, so their messages cannot be reported; a person can be blocked |
@@ -104,4 +111,7 @@ is at risk. Signatures would have to be forged while a conversation goes on, so 
 1. An independent review of `rust/bridge-e2ee`, the courier (`prototypes/gpui-client/app/src/sealed`)
    and the delivery routes (`server/routes/e2ee.ts`).
 2. The key stores of Windows, macOS and a real Linux desktop. So far a stand-in was used.
-3. Clients for the web and phones, or an owner's decision to release without them.
+3. The web client and the phone clients exist (2026-12-30) and are held to the same courier rules
+   as the desktop by their tests. The web module still needs a CI job that builds it and runs its
+   own tests in Node, which waits on the owner; the phones' screens are compiled only in CI, and
+   nobody has used them on a real phone yet.

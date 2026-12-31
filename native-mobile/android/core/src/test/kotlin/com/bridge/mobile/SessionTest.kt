@@ -8,6 +8,7 @@ import com.bridge.core.Stage
 import com.bridge.core.Watcher
 import com.bridge.core.Link
 import com.bridge.core.Place
+import com.bridge.core.SealedTrouble
 import com.bridge.core.Trouble
 import com.bridge.core.Vault
 import com.bridge.core.cueSound
@@ -94,6 +95,45 @@ class SessionTest {
     }
 
     @Test
+    fun `the sessions of the account are read only when signed in, and a mark asks before it is made`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val session = Session(scope, MemoryVault(), MemoryAddress())
+        assertEquals(false, session.loadDevices())
+        assertEquals(false, session.endOtherDevices(unmarkedOnly = true))
+        assertEquals(Devices(), session.devices.value)
+        session.beginMark("other")
+        assertEquals("other", session.devices.value.marking)
+        // Nothing is sent without a sign-in, and the step stays open for the password.
+        session.markDevice("Laptop", "pw", null)
+        assertEquals("other", session.devices.value.marking)
+        session.cancelMark()
+        assertEquals(Devices(), session.devices.value)
+        session.close()
+        scope.cancel()
+    }
+
+    @Test
+    fun `encrypted conversations need a sign-in and a folder of the app's own, and say so when either is missing`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val folder = java.nio.file.Files.createTempDirectory("sealed").toFile()
+        val place = Place.Direct("dm", "u")
+        for (session in listOf(Session(scope, MemoryVault(), MemoryAddress()), Session(scope, MemoryVault(), MemoryAddress(), folder.path))) {
+            assertNull(session.sealedCode())
+            assertNull(session.safetyCode(place))
+            assertNull(session.sealedTrust(place))
+            assertEquals(SealedTrouble.STORE, session.sealedAdmit("123"))
+            assertEquals(SealedTrouble.STORE, session.sealedBegin(place))
+            assertEquals(SealedTrouble.STORE, session.sealedRestart(place))
+            assertEquals(SealedTrouble.STORE, session.sealedDecide(place, "1", true))
+            session.close()
+        }
+        // Nothing is written before a sign-in: not a key, not a file.
+        assertEquals(0, folder.listFiles()?.size ?: 0)
+        folder.deleteRecursively()
+        scope.cancel()
+    }
+
+    @Test
     fun `the ten games and the world come from the shared core, and nothing is drawn outside the world`() {
         val bridge = Bridge("https://bridge.example", MemoryVault(), object : Watcher {
             override fun changed(what: Changed) {}
@@ -153,6 +193,11 @@ class SessionTest {
         assertEquals(1, vault.kept.size, "the sign-in is in the vault")
         assertNotNull(address.value)
         withTimeout(20_000) { while (first.link.value != Link.ONLINE) delay(100) }
+        // Where this account is signed in: this phone first.
+        assertTrue(first.loadDevices())
+        val devices = first.devices.value.view!!
+        assertTrue(devices.known)
+        assertTrue(devices.sessions.first().current)
         val server = first.servers.value.firstOrNull()
         if (server != null) {
             first.loadChannels(server.id)

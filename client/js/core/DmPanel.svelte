@@ -120,6 +120,8 @@
     const mark = (item: Conversation): Conversation => (convId(item) === id ? { ...item, encrypted: true } : item);
     conversations = conversations.map(mark);
     if (active) active = mark(active);
+    // The encrypted conversation is loaded only once one is shown; news goes to it there.
+    void import('./e2ee/runtime.ts').then(({ sealedRuntime }) => sealedRuntime().arrived(id));
   }
 
   function syncSocketBinding(): void {
@@ -711,7 +713,11 @@
         {/each}
       </div>
       {#if active.encrypted}
-        <p class="dm-encrypted" role="note">{t('dm_encrypted_here', 'Bu konuşma uçtan uca şifreli. Yeni mesajlar burada okunamaz ve yazılamaz; Bridge masaüstü uygulamasını kullanın.')}</p>
+        {#await import('./e2ee/SealedConversation.svelte') then { default: SealedConversation }}
+          {#key convId(active)}
+            <SealedConversation conversation={convId(active)} direct={true} otherUserId={active.other._id} otherName={name(active.other)} nameOf={(id) => (id === active?.other._id ? name(active.other) : id)} />
+          {/key}
+        {/await}
       {:else}
       {#if dmVoice}<VoiceRecorderBar controller={dmVoice} />{/if}
       <form class="dm-composer" onsubmit={(event) => { event.preventDefault(); sendMessage(); }}>
@@ -738,7 +744,7 @@
 .dm-panel{box-sizing:border-box;padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);position:fixed;inset:0;z-index:var(--z-dm-panel);display:grid;grid-template-columns:280px minmax(0,1fr);grid-template-rows:minmax(0,1fr);background:var(--surface-1);color:var(--text-primary)}
 .dm-sidebar{display:flex;flex-direction:column;min-width:0;padding:16px;background:var(--surface-2);border-right:1px solid var(--border-subtle);overflow:auto}.dm-heading,.dm-chat-header{display:flex;align-items:center;gap:10px;padding-bottom:12px}.dm-heading h2{font-size: var(--text-lg-p);margin:0;flex:1}.dm-heading button{min-width:32px;min-height:32px;border:0;border-radius:var(--radius-control);background:transparent;color:inherit;font-size: var(--text-2xl);cursor:pointer}.friends-link{border:1px solid var(--border-subtle);background:var(--surface-hover);color:var(--text-primary);border-radius:var(--radius-control);padding:8px;text-align:left;cursor:pointer;margin-bottom:10px}.dm-conversation{display:flex;align-items:center;gap:10px;border:0;background:transparent;color:inherit;padding:9px 6px;text-align:left;border-radius:var(--radius-control);cursor:pointer}.dm-conversation:hover,.dm-conversation.active{background:var(--surface-selected)}.dm-avatar{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;color:var(--text-on-solid);font-size: var(--text-sm);font-weight:700;flex:none}.dm-avatar.small{width:28px;height:28px;font-size: var(--text-2xs)}.dm-person{display:grid;min-width:0;flex:1}
 .dm-unread{display:grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:var(--radius-pill);background:var(--brand-ink);color:var(--text-on-solid);font-size:var(--type-badge);font-weight:700;font-variant-numeric:tabular-nums;flex:none}.dm-person strong,.dm-person small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dm-person small,.dm-muted,.dm-message small{color:var(--text-muted);font-size: var(--text-sm)}.dm-chat{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;min-width:0;min-height:0}.dm-chat-header{padding:16px;border-bottom:1px solid var(--border-subtle)}.dm-messages{overflow:auto;padding:18px}.dm-message{display:flex;gap:9px;margin-bottom:14px;padding:4px;border-radius:8px}.dm-message-copy{min-width:0;flex:1}.dm-message p{margin:3px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.dm-message.pending{opacity:.65}.dm-message.failed{opacity:.9}.dm-failed{display:block;color:var(--danger)!important}.dm-retry{margin-top:4px;border:0;background:transparent;color:var(--brand-ink);cursor:pointer;padding:0;font:inherit;font-size: var(--text-sm)}.dm-retry:hover,.dm-retry:focus-visible{text-decoration:underline}:global(.dm-message.dm-message-highlight){background:var(--brand-subtle)}.dm-save{align-self:flex-start;flex:none;width:30px;height:30px;border:0;border-radius:7px;background:transparent;color:var(--text-muted);cursor:pointer}.dm-save:hover,.dm-save:focus-visible{background:var(--surface-hover);color:var(--text-primary)}.dm-composer{display:flex;gap:8px;padding:14px;border-top:1px solid var(--border-subtle)}.dm-composer .btn{flex:none;width:auto}.dm-voice-btn{flex:none;width:38px;border:1px solid var(--border-subtle);border-radius:var(--radius-control);background:transparent;color:var(--text-muted);cursor:pointer}.dm-voice-btn svg{width:18px;height:18px}.dm-voice-btn:hover,.dm-voice-btn:focus-visible{background:var(--surface-hover);color:var(--text-primary)}.dm-composer textarea{flex:1;resize:none;min-height:38px;padding:10px;border:1px solid var(--border-subtle);border-radius:var(--radius-control);background:var(--surface-2);color:inherit;font:inherit}.dm-empty{display:grid;place-content:center;text-align:center;color:var(--text-muted)}.bridge-error{padding:8px;color:var(--danger);font-size: var(--text-sm)}
-.dm-encrypted{margin:0;padding:14px 16px;border-top:1px solid var(--border-subtle);color:var(--text-muted);font-size: var(--text-sm-p)}
+
 .dm-time{margin-inline-start:8px;color:var(--text-muted);font-size: var(--text-xs);font-variant-numeric:tabular-nums}
 .dm-load-older{display:block;margin:0 auto 14px;border:1px solid var(--border-subtle);border-radius:var(--radius-control);background:var(--surface-2);color:var(--text-primary);padding:6px 12px;cursor:pointer;font:inherit;font-size: var(--text-sm)}.dm-load-older:hover,.dm-load-older:focus-visible{background:var(--surface-hover)}.dm-load-older:disabled{opacity:.6;cursor:default}
 .dm-mobile-back{display:none}.dm-call-actions{margin-inline-start:auto;display:flex;gap:6px}
@@ -746,7 +752,7 @@
 .dm-call-btn:hover,.dm-call-btn:focus-visible{background:var(--surface-hover);color:var(--text-primary)}
 .dm-call-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 @media(max-width:700px){
-  .dm-panel{grid-template-columns:1fr;height:var(--bridge-visual-viewport-height,100dvh)}
+  .dm-panel{grid-template-columns:1fr;height:min(var(--bridge-visual-viewport-height,100dvh),100dvh)}
   .dm-sidebar{width:100%;max-height:none;border-right:0;border-bottom:0;padding:12px;}
   .dm-chat{display:none;min-height:0}
   .dm-panel.conversation-open .dm-sidebar{display:none}

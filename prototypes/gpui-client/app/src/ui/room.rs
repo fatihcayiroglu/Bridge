@@ -390,6 +390,31 @@ impl ClientView {
         let talk = self.press(look, press, cx, |v, _, cx| {
             v.act(|s| s.toggle_push_to_talk(), cx)
         });
+        // The microphone's echo canceller and noise suppressor: at once, also in a call.
+        let filter =
+            |id: &'static str, label: Msg, on: bool, toggle: fn(&mut AppState) -> Vec<Command>| {
+                let words = i18n::t(label);
+                let press = Press::new(id, words).on(on);
+                let sign = if on { Icon::Check } else { Icon::Mic };
+                self.press(choice(sign, words, on), press, cx, move |v, _, cx| {
+                    v.act(toggle, cx)
+                })
+            };
+        let echo = filter(
+            "voice-echo",
+            Msg::VoiceEchoCancellation,
+            !prefs.echo_off,
+            AppState::toggle_echo_cancellation,
+        );
+        let noise = filter(
+            "voice-noise",
+            Msg::VoiceNoiseSuppression,
+            !prefs.noise_off,
+            AppState::toggle_noise_suppression,
+        );
+        let filters_about = quiet(i18n::t(Msg::VoiceFiltersAbout))
+            .px_2()
+            .text_size(kit::text(kit::CAPTION));
         let level = f32::from(self.state.audio_levels.mic.min(100)) / 100.;
         let meter = div()
             .mx_2()
@@ -438,6 +463,9 @@ impl ClientView {
         );
         div()
             .child(talk)
+            .child(echo)
+            .child(noise)
+            .child(filters_about)
             .child(meter)
             .child(list(Msg::InputDevice, true))
             .child(list(Msg::OutputDevice, false))

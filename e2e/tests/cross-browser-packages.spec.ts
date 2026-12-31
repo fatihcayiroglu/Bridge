@@ -19,6 +19,7 @@ import ru from '../../client/js/core/i18n/ru';
 import ja from '../../client/js/core/i18n/ja';
 import ko from '../../client/js/core/i18n/ko';
 import zh from '../../client/js/core/i18n/zh';
+import { stallEvidence } from '../helpers/stall-evidence';
 
 const TEXTS = { tr, en, de, fr, es, pt, ru, ja, ko, zh } as unknown as Record<string, Record<string, string>>;
 const AxeBuilder = require('@axe-core/playwright').default;
@@ -177,7 +178,8 @@ test('a game is agreed to and taken back; a template makes a community', async (
   // Where games of others are switched off, the page says so and offers nothing.
   if (await page.locator('.trust', { hasText: T.mkt_err_games_off! }).count()) await expect(install).toBeDisabled();
   else {
-    await install.click();
+    // Evidence only on a failed wait (WebKit, Quality Gate 52918745410); the same error is thrown.
+    try { await install.click(); } catch (error) { await stallEvidence('package-install', page, install, page.locator('.packages .detail .ui-actions button')); throw error; }
     await expect(asks(page)).toContainText(T.mkt_perm_presence_write!);
     await yes(page, T.mkt_install!);
     await page.getByRole('button', { name: T.mkt_remove!, exact: true }).click();

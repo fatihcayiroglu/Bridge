@@ -9,9 +9,12 @@
 mod address;
 mod bridge;
 mod cues;
+mod devices;
 mod pairing;
 mod people;
 mod play;
+mod sealed;
+mod sealed_phone;
 mod talk;
 mod trouble;
 mod views;
@@ -19,16 +22,19 @@ mod views;
 pub use address::server_address;
 pub use bridge::{Bridge, Entered, Vault, VaultError, Watcher};
 pub use cues::{CUE_RATE, Cue, cue_sound};
+pub use devices::{SessionRow, SessionsView};
 pub use pairing::{PairAsk, PairOffer, Paired};
 pub use people::{AskRow, BlockedRow, FriendRow, PeopleView, Presence};
 pub use play::{
     Frame, GameControl, GameInfo, GamePress, MatchView, NameTag, PlayNotice, PlayView, PlayerRow,
     RoundPhase, Stage,
 };
+pub use sealed::{SealedStanding, SealedTrouble};
+pub use sealed_phone::SealedTrust;
 pub use trouble::Trouble;
 pub use views::{
-    Attached, Changed, ChannelRow, ChannelSection, Delivery, DirectRow, Face, Link, MessageRow,
-    Person, Place, Quote, Reaction, ServerRow, TalkView,
+    Attached, Changed, ChannelRow, ChannelSection, Delivery, DirectRow, Face, Line, Link,
+    MessageRow, Person, Place, Quote, Reaction, ServerRow, TalkView,
 };
 
 uniffi::setup_scaffolding!();

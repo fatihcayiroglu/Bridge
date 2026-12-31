@@ -508,7 +508,7 @@
   border-radius: 6px;
   background: var(--bridge-surface, #1e2124);
   color: var(--bridge-danger, #e05260);
-  font-size: .75rem;
+  font-size: var(--text-sm);
   pointer-events: none;
 }
 </style>

@@ -86,6 +86,25 @@
     <string name="session_desktop" formatted="false">Bridge 桌面版</string>
     <string name="session_mobile" formatted="false">Bridge 移动版</string>
     <string name="session_unknown" formatted="false">未知应用</string>
+    <string name="session_this" formatted="false">当前会话</string>
+    <string name="session_end" formatted="false">结束会话</string>
+    <string name="session_times">登录：%1$s · 上次使用：%2$s</string>
+    <string name="sessions" formatted="false">已登录的位置</string>
+    <string name="sessions_end_others" formatted="false">结束其他会话</string>
+    <string name="sessions_end_unmarked" formatted="false">结束不是我设备的会话</string>
+    <string name="sessions_ended_others" formatted="false">其他会话已结束。</string>
+    <string name="sessions_ended_unmarked" formatted="false">已结束未标记为你设备的会话。</string>
+    <string name="sessions_unsure" formatted="false">如果看到不认识的会话，请将其结束并更改密码。</string>
+    <string name="session_ended_unsure" formatted="false">会话已结束。如果你不认识它，请同时更改密码。</string>
+    <string name="device_mark" formatted="false">标记为我的设备</string>
+    <string name="device_mark_hint" formatted="false">标记你认识的设备，这样陌生会话会立即显眼。标记不会让登录更容易。</string>
+    <string name="device_marked" formatted="false">已标记为你的设备。已通知你所有打开的会话。</string>
+    <string name="device_unmark" formatted="false">取消标记</string>
+    <string name="device_unmarked" formatted="false">已取消标记。</string>
+    <string name="device_mine" formatted="false">你的设备</string>
+    <string name="device_name" formatted="false">此设备的名称（可选）</string>
+    <string name="device_name_bad" formatted="false">名称须为一行，最多 40 个字符。</string>
+    <string name="step_up_title" formatted="false">确认是你本人</string>
     <string name="cue_message">来自 %1$s 的消息</string>
     <string name="cue_connect_lost" formatted="false">连接已断开，正在重试…</string>
     <string name="cue_connect_back" formatted="false">已重新连接</string>
@@ -153,4 +172,37 @@
     <string name="games_title" formatted="false">游戏</string>
     <string name="games_players">%1$s–%2$s 名玩家</string>
     <string name="games_players_exactly">%1$s 名玩家</string>
+    <string name="sealed_title" formatted="false">端到端加密</string>
+    <string name="sealed_on" formatted="false">新消息已端到端加密</string>
+    <string name="sealed_about" formatted="false">开启后，只有此对话中的设备才能阅读新消息，且无法关闭。此功能为实验性功能，尚未经过独立审查。</string>
+    <string name="sealed_meta" formatted="false">服务器无法读取内容，但能看到谁与谁、何时通信以及大致长度。通话不在此加密范围内。</string>
+    <string name="sealed_begin" formatted="false">开启加密</string>
+    <string name="sealed_confirm" formatted="false">永久开启</string>
+    <string name="sealed_outside" formatted="false">此对话已加密，此设备尚未获准加入。请在您已加入的另一台设备上输入下方代码。之前的消息不会显示在这里。</string>
+    <string name="sealed_replaced" formatted="false">对话已使用其他密钥重新开始。加入前请通过其他方式确认是谁操作的。</string>
+    <string name="sealed_behind" formatted="false">此设备离线过久，服务器上已没有缺失的消息。请重新开始对话以继续。</string>
+    <string name="sealed_stopped" formatted="false">收到了不应出现的更改，为安全起见对话已停止。不会发送任何消息。</string>
+    <string name="sealed_restart" formatted="false">重新开始</string>
+    <string name="sealed_rejoin" formatted="false">加入新对话</string>
+    <string name="sealed_code_with">与 %1$s 的安全码</string>
+    <string name="sealed_compare" formatted="false">请当面或通过电话核对代码。如果一致，则中间没有他人。</string>
+    <string name="sealed_same" formatted="false">代码一致</string>
+    <string name="sealed_verified" formatted="false">已验证</string>
+    <string name="sealed_unverified" formatted="false">尚未核对</string>
+    <string name="sealed_keys_changed" formatted="false">对方的密钥已更改。在您决定之前不会发送消息。</string>
+    <string name="sealed_go_on" formatted="false">不核对并继续</string>
+    <string name="sealed_this_device" formatted="false">此设备的代码</string>
+    <string name="sealed_admit" formatted="false">批准设备</string>
+    <string name="sealed_admit_about" formatted="false">新设备上显示的 30 位代码</string>
+    <string name="sealed_admitted" formatted="false">设备已批准。</string>
+    <string name="sealed_unreadable" formatted="false">无法在此设备上打开此消息。</string>
+    <string name="sealed_code_changed" formatted="false">代码在此期间已更改，请重新核对。</string>
+    <string name="sealed_nobody_ready" formatted="false">对方没有支持此功能的已登录设备。</string>
+    <string name="sealed_no_such_device" formatted="false">未找到使用此代码的您的设备。</string>
+    <string name="sealed_nothing_to_share" formatted="false">此设备上还没有加密对话。</string>
+    <string name="sealed_store_failed" formatted="false">无法在此手机上读取或写入加密对话。</string>
+    <string name="sealed_not_open" formatted="false">未完成：加密对话未在此设备上打开。</string>
+    <string name="sealed_write" formatted="false">加密消息</string>
+    <string name="message_deleted" formatted="false">已删除的消息</string>
+    <string name="sealed_not_sent" formatted="false">未在加密对话中发送，也没有以未加密方式发送。</string>
 </resources>

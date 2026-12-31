@@ -1,6 +1,7 @@
 import * as captcha from '../lib/captcha';
 import express, { Application, Request, Response, NextFunction } from 'express';
 import { applyTranscriptionWorkerHeaders } from './transcriptionWorkerCsp';
+import { applyE2eeWorkerHeaders } from './e2eeWorkerCsp';
 import cors from 'cors';
 import path from 'path';
 import fs from 'fs';
@@ -492,6 +493,8 @@ export function createApp(): AppBundle {
         // immutable hashed assets.
         // P8-07: the transcription worker gets its own, worker-scoped policy (app/transcriptionWorkerCsp.ts).
         applyTranscriptionWorkerHeaders(res, filePath);
+        // The encrypted-conversations worker too, with its module (app/e2eeWorkerCsp.ts).
+        applyE2eeWorkerHeaders(res, filePath);
         if (path.basename(filePath) === 'sw.js') {
           res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         }

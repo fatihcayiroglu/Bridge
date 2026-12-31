@@ -19,6 +19,9 @@ tokio = { workspace = true }
 serde_json = { workspace = true }
 bytes = "1"
 opus = "0.3"
+# Echo cancelling and noise suppression of the microphone (D15-04-12): WebRTC's AEC3 and noise suppressor, ported to
+# Rust (BSD-3-Clause, like WebRTC). Optimised in test builds too (../Cargo.toml).
+sonora = "=0.3.0"
 thiserror = "2"
 # OS audio devices (feature `devices`): WASAPI on Windows; on Linux the PulseAudio protocol host
 # (PipeWire's pipewire-pulse, PulseAudio, WSLg) plus ALSA. rtrb: lock-free SPSC rings between the

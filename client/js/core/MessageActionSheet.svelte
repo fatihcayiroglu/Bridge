@@ -257,7 +257,7 @@
     width: max-content;
     min-width: 200px;
     max-width: min(280px, calc(100vw - 16px));
-    max-height: calc(var(--bridge-visual-viewport-height, 100dvh) - 16px);
+    max-height: calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - 16px);
     padding: 6px;
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-md);

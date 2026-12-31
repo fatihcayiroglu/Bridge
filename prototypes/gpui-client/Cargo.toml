@@ -17,6 +17,29 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"
 [profile.dev.package.pulseaudio]
 opt-level = 3
 
+# The microphone's echo canceller and noise suppressor run on every 20 ms frame: unoptimised, they take most of it
+# (13 ms measured), so test and debug builds would not keep up with a call.
+[profile.dev.package.sonora]
+opt-level = 3
+
+[profile.dev.package.sonora-aec3]
+opt-level = 3
+
+[profile.dev.package.sonora-ns]
+opt-level = 3
+
+[profile.dev.package.sonora-agc2]
+opt-level = 3
+
+[profile.dev.package.sonora-common-audio]
+opt-level = 3
+
+[profile.dev.package.sonora-fft]
+opt-level = 3
+
+[profile.dev.package.sonora-simd]
+opt-level = 3
+
 [profile.release]
 lto = "thin"
 codegen-units = 4

@@ -339,7 +339,7 @@
     backdrop-filter: blur(6px);
   }
   .sp-card {
-    width: min(760px, 100%); max-height: min(760px, calc(var(--bridge-visual-viewport-height, 100dvh) - (var(--space-4) * 2)));
+    width: min(760px, 100%); max-height: min(760px, calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - (var(--space-4) * 2)));
     display: flex; flex-direction: column; overflow: hidden;
     background: var(--surface-content);
     border: 1px solid var(--border);
@@ -465,7 +465,7 @@
 
   @media (max-width: 600px) {
     .sp-overlay { padding: 0; align-items: stretch; }
-    .sp-card { width: 100%; max-height: none; height: var(--bridge-visual-viewport-height, 100dvh); border: 0; border-radius: 0; }
+    .sp-card { width: 100%; max-height: none; height: min(var(--bridge-visual-viewport-height, 100dvh), 100dvh); border: 0; border-radius: 0; }
     .sp-header { padding-top: max(var(--space-4), env(safe-area-inset-top)); }
     .sp-close { width: 40px; height: 40px; }
     .sp-body { padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom)); }

@@ -71,6 +71,8 @@
      Koyu temada gezinme yüzeyi koyudur; orada `--brand` zaten yüksek
      kontrastlıdır ve DEĞİŞMEZ. */
   --brand-ink: var(--brand);
+  /* A filled button under a pointer: a step away from the words on it, never towards them (WCAG AA kept). */
+  --brand-ink-hover: color-mix(in srgb, var(--brand-ink) 86%, black);
 
   /* Hex fallback — meta theme-color, canvas, harici entegrasyonlar */
   --brand-hex:      #2d9cdb;
@@ -330,6 +332,7 @@
      değişir; tema kimliği bozulmaz. */
   /* beyaz metin marka dolgusunda 3.15 idi -> koyu mürekkep 5.95 */
   --text-on-solid: #0b1220;
+  --brand-ink-hover: color-mix(in srgb, var(--brand-ink) 86%, white);
   /* danger metni 4.32 idi -> 4.76 */
   --red:    hsl(354, 70%, 63%);
   --danger: hsl(354, 70%, 63%);
@@ -440,6 +443,7 @@
      TON ve DOYGUNLUK KORUNUR — yalnızca AÇIKLIK ve katı yüzey üstü mürekkep
      değişir; tema kimliği bozulmaz. */
   --text-on-solid: #0b1220;
+  --brand-ink-hover: color-mix(in srgb, var(--brand-ink) 86%, white);
   --red:    hsl(354, 70%, 57%);
   --danger: hsl(354, 70%, 57%);
 
@@ -482,6 +486,7 @@
      değişir; tema kimliği bozulmaz. */
   /* beyaz metin parlak teal üzerinde 1.60 idi -> koyu mürekkep 11.72 */
   --text-on-solid: #0b1220;
+  --brand-ink-hover: color-mix(in srgb, var(--brand-ink) 86%, white);
   --red:    hsl(354, 70%, 63%);
   --danger: hsl(354, 70%, 63%);
 
@@ -533,6 +538,7 @@
   --brand-hover:  hsl(var(--brand-h), var(--brand-s), 59%);
   --brand-active: hsl(var(--brand-h), var(--brand-s), 53%);
   --text-on-solid: #0b1220;
+  --brand-ink-hover: color-mix(in srgb, var(--brand-ink) 86%, white);
   --red:    hsl(354, 70%, 59%);
   --danger: hsl(354, 70%, 59%);
 

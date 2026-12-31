@@ -429,7 +429,7 @@
   .mp-panel {
     display: flex; flex-direction: column;
     width: min(1040px, 100%);
-    height: min(760px, calc(var(--bridge-visual-viewport-height, 100dvh) - 48px));
+    height: min(760px, calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - 48px));
     overflow: hidden;
     border: 1px solid var(--border-strong); border-radius: var(--radius-modal);
     background: var(--bg-2); box-shadow: var(--shadow-xl); color: var(--text-primary);
@@ -542,7 +542,7 @@
   }
   .mp-det-panel {
     display: flex; flex-direction: column; width: min(520px, 100%);
-    max-height: min(680px, calc(var(--bridge-visual-viewport-height, 100dvh) - 48px));
+    max-height: min(680px, calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - 48px));
     overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-modal);
     background: var(--bg-2); box-shadow: var(--shadow-xl); color: var(--text-primary);
   }
@@ -575,7 +575,7 @@
   /* A telephone on its side has no height to give away: there the whole window scrolls, its head with it. */
   @media (max-height: 500px) {
     #bot-marketplace-modal, #mp-detail-overlay { padding: 0 var(--safe-right) 0 var(--safe-left); }
-    .mp-panel, .mp-det-panel { width: 100%; height: var(--bridge-visual-viewport-height, 100dvh); max-height: none; border-radius: 0; }
+    .mp-panel, .mp-det-panel { width: 100%; height: min(var(--bridge-visual-viewport-height, 100dvh), 100dvh); max-height: none; border-radius: 0; }
     .mp-header { gap: 4px; padding-top: max(8px, env(safe-area-inset-top)); }
     .mp-subtitle { display: none; }
     .mp-panel { display: block; overflow-y: auto; }
@@ -584,7 +584,7 @@
   }
   @media (max-width: 640px) {
     #bot-marketplace-modal, #mp-detail-overlay { padding: 0 var(--safe-right) 0 var(--safe-left); }
-    .mp-panel, .mp-det-panel { width: 100%; height: var(--bridge-visual-viewport-height, 100dvh); max-height: none; border-radius: 0; }
+    .mp-panel, .mp-det-panel { width: 100%; height: min(var(--bridge-visual-viewport-height, 100dvh), 100dvh); max-height: none; border-radius: 0; }
     .mp-header { padding-top: max(16px, env(safe-area-inset-top)); }
     .mp-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
     .mp-sidebar { grid-row: 2; flex-direction: row; gap: 6px; padding: 10px 12px; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--border); }

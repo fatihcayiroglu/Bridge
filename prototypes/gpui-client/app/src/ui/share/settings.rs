@@ -838,6 +838,7 @@ mod tests {
     fn each_purpose_sets_its_size_and_the_nearest_possible_is_planned(
         cx: &mut gpui::TestAppContext,
     ) {
+        let _turn = crate::sound_prefs::hold_processing();
         if !bridge_voice::video::VIDEO_CODEC_BUILT {
             return share_is_not_offered(cx);
         }
@@ -917,6 +918,7 @@ mod tests {
     fn the_summary_names_source_plan_codec_and_sound_and_calls_a_plan_a_plan(
         cx: &mut gpui::TestAppContext,
     ) {
+        let _turn = crate::sound_prefs::hold_processing();
         if !bridge_voice::video::VIDEO_CODEC_BUILT {
             return share_is_not_offered(cx);
         }
@@ -997,6 +999,7 @@ mod tests {
     fn nothing_is_sent_before_share_is_pressed_and_its_buttons_stay_in_reach(
         cx: &mut gpui::TestAppContext,
     ) {
+        let _turn = crate::sound_prefs::hold_processing();
         if !bridge_voice::video::VIDEO_CODEC_BUILT {
             return share_is_not_offered(cx);
         }
@@ -1059,6 +1062,7 @@ mod tests {
     fn where_nothing_is_chosen_a_note_says_to_choose_and_share_waits(
         cx: &mut gpui::TestAppContext,
     ) {
+        let _turn = crate::sound_prefs::hold_processing();
         if !bridge_voice::video::VIDEO_CODEC_BUILT {
             return share_is_not_offered(cx);
         }
@@ -1084,6 +1088,7 @@ mod tests {
     fn a_running_share_is_paused_resumed_and_stopped_and_camera_and_screen_each_have_a_line(
         cx: &mut gpui::TestAppContext,
     ) {
+        let _turn = crate::sound_prefs::hold_processing();
         let (view, cx, mut peer) = picker_and_peer(cx, screen_of_4k(), false);
         let running = |target: CaptureTarget, name: &str, paused: bool| crate::media::Running {
             share: crate::media::Share {
@@ -1145,6 +1150,7 @@ mod tests {
     fn size_rate_and_bit_rate_are_set_by_hand_and_the_automatic_rate_comes_back(
         cx: &mut gpui::TestAppContext,
     ) {
+        let _turn = crate::sound_prefs::hold_processing();
         if !bridge_voice::video::VIDEO_CODEC_BUILT {
             return share_is_not_offered(cx);
         }

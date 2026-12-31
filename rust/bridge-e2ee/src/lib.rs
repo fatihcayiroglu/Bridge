@@ -29,6 +29,9 @@ pub use device::{
     Received, Trust,
 };
 pub use identity::{DeviceId, valid_id};
+#[cfg(feature = "sqlite")]
+pub use store::SqliteRows;
+pub use store::{MemoryRows, RowChange, RowTable, Rows};
 
 use std::fmt;
 

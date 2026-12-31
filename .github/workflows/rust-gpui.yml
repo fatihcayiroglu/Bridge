@@ -176,7 +176,7 @@ jobs:
 
       - name: Install toolchain
         run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown --target wasm32-wasip1
           rustup default "$RUST_TOOLCHAIN"
 
       - name: Build
@@ -186,6 +186,16 @@ jobs:
         env:
           BRIDGE_GAME_WASM: target/wasm32-unknown-unknown/release/bridge_game_wasm.wasm
         run: node --test bridge-game-wasm/web/scenes.test.mjs
+
+      # The encryption module of the web's worker (ADR-0016), run as the page runs it: two devices over a server
+      # that keeps only what is sealed.
+      - name: Build the encryption module
+        run: cargo build --locked -p bridge-e2ee-wasm --release --target wasm32-wasip1
+
+      - name: Encryption module as the web runs it
+        env:
+          BRIDGE_E2EE_WASM: target/wasm32-wasip1/release/bridge_e2ee_wasm.wasm
+        run: node --test bridge-e2ee-wasm/web/e2ee.test.mjs
 
       # ADR-0019: Tower Chaos with Rapier gives the recorded match to the bit on x86-64 here, on AArch64 in the macOS
       # job, and in WebAssembly in the server's engine test.

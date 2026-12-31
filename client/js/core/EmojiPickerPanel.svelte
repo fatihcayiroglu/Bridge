@@ -274,7 +274,7 @@
   display: flex;
   flex-direction: column;
   width: min(340px, calc(100vw - 32px));
-  max-height: min(420px, calc(var(--bridge-visual-viewport-height, 100dvh) - 160px - env(safe-area-inset-bottom)));
+  max-height: min(420px, calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - 160px - env(safe-area-inset-bottom)));
   overflow: hidden;
   color: var(--text-primary);
   background: var(--bg-2);

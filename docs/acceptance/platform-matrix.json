@@ -227,7 +227,7 @@
     "native-mobile/android/core/src/test/kotlin/com/bridge/mobile/SessionTest.kt",
     "rust/bridge-mobile/tests/live_server.rs"
    ],
-   "what": "Shared phone core and Kotlin session against a real server: sign-in, second step, offline sending",
+   "what": "Shared phone core and Kotlin session against a real server: sign-in, second step, offline sending, end-to-end encrypted conversations between two phones",
    "jobs": [
     "android"
    ]
@@ -1149,29 +1149,32 @@
     "note": "MLS core not tested on macOS."
    },
    "android": {
-    "state": "gap",
-    "evidence": [],
-    "note": "Encrypted conversations are desktop only for now."
+    "state": "automated",
+    "evidence": [
+     "android_core"
+    ]
    },
    "ios": {
-    "state": "gap",
-    "evidence": [],
-    "note": "Encrypted conversations are desktop only for now."
+    "state": "partial",
+    "evidence": [
+     "ios_core"
+    ],
+    "note": "Swift tests cover the encrypted screens' refusals; the exchange between two phones runs on the shared core in the Android job, not on the simulator."
    },
    "chromium": {
-    "state": "n/a",
+    "state": "gap",
     "evidence": [],
-    "note": "The web cannot read encrypted conversations yet."
+    "note": "The web reads encrypted conversations in a WebAssembly worker (unit tests in the client suite); no browser run yet, and its WebAssembly build step awaits the owner."
    },
    "firefox": {
-    "state": "n/a",
+    "state": "gap",
     "evidence": [],
-    "note": "The web cannot read encrypted conversations yet."
+    "note": "The web reads encrypted conversations in a WebAssembly worker (unit tests in the client suite); no browser run yet, and its WebAssembly build step awaits the owner."
    },
    "webkit": {
-    "state": "n/a",
+    "state": "gap",
     "evidence": [],
-    "note": "The web cannot read encrypted conversations yet."
+    "note": "The web reads encrypted conversations in a WebAssembly worker (unit tests in the client suite); no browser run yet, and its WebAssembly build step awaits the owner."
    },
    "arm64": {
     "state": "gap",

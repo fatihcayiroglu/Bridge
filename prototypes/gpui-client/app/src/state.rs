@@ -785,6 +785,9 @@ pub struct VoicePrefs {
     pub output_device: Option<String>,
     /// How loud a person is heard, in percent, by user id. Who is not named is heard as sent.
     pub volumes: BTreeMap<String, u8>,
+    /// The microphone's echo canceller and noise suppressor (D15-04-12) are on unless the person turned them off.
+    pub echo_off: bool,
+    pub noise_off: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

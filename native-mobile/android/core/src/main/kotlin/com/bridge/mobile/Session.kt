@@ -17,7 +17,10 @@ import com.bridge.core.PeopleView
 import com.bridge.core.Person
 import com.bridge.core.Place
 import com.bridge.core.PlayView
+import com.bridge.core.SealedTrouble
+import com.bridge.core.SealedTrust
 import com.bridge.core.ServerRow
+import com.bridge.core.SessionsView
 import com.bridge.core.TalkView
 import com.bridge.core.Vault
 import com.bridge.core.Watcher
@@ -65,6 +68,23 @@ data class LetIn(
     enum class Done { Allowed, Refused }
 }
 
+/**
+ * Where this account is signed in and which sessions are the person's own devices (the desktop's Sessions page):
+ * the list as the server last gave it, the session being marked, and what came of the last step.
+ */
+data class Devices(
+    /** `null` until the list was read once. */
+    val view: SessionsView? = null,
+    val busy: Boolean = false,
+    val problem: Shown? = null,
+    /** The session whose mark asks for the password again. */
+    val marking: String? = null,
+    val secondFactor: Boolean = false,
+    val done: Done? = null,
+) {
+    enum class Done { Ended, EndedOthers, EndedUnmarked, Marked, Unmarked }
+}
+
 /** A stable name of a conversation, for maps and lists. */
 val Place.key: String
     get() = when (this) {
@@ -81,6 +101,8 @@ class Session(
     private val scope: CoroutineScope,
     private val vault: Vault,
     private val kept: KeptAddress,
+    /** The app's own folder for encrypted conversations, kept out of backups; `null` keeps them off on this phone. */
+    private val sealedDir: String? = null,
 ) {
     private var bridge: Bridge? = null
     private val changes = Channel<Changed>(Channel.UNLIMITED)
@@ -97,6 +119,8 @@ class Session(
     val directs: StateFlow<List<DirectRow>> = _directs.asStateFlow()
     private val _talks = MutableStateFlow<Map<String, TalkView>>(emptyMap())
     val talks: StateFlow<Map<String, TalkView>> = _talks.asStateFlow()
+    private val _devices = MutableStateFlow(Devices())
+    val devices: StateFlow<Devices> = _devices.asStateFlow()
     /** Friends, requests and blocked people (NATIVE-PARITY A6, A10), as the core last read them. */
     private val _people = MutableStateFlow(PeopleView(loaded = false, friends = emptyList(), asking = emptyList(), blocked = emptyList()))
     val people: StateFlow<PeopleView> = _people.asStateFlow()
@@ -142,6 +166,7 @@ class Session(
         _directs.value = emptyList()
         _talks.value = emptyMap()
         _people.value = PeopleView(loaded = false, friends = emptyList(), asking = emptyList(), blocked = emptyList())
+        _devices.value = Devices()
         _play.value = null
         _link.value = Link.RESTING
         _screen.value = Screen.SignIn(bridge?.address() ?: kept.read().orEmpty(), problem)
@@ -151,7 +176,10 @@ class Session(
         val now = bridge
         if (now != null && now.address() == address) return now
         now?.close()
-        return Bridge(address, vault, watcher).also { bridge = it }
+        return Bridge(address, vault, watcher).also { made ->
+            bridge = made
+            sealedDir?.let { made.keepSealedIn(it) }
+        }
     }
 
     /** At the start of the app: the last server, and whoever was signed in there. */
@@ -292,6 +320,89 @@ class Session(
         } catch (e: Throwable) {
             val shown = e.shown()
             now.copy(busy = false, problem = shown, secondFactor = now.secondFactor || shown.problem == Problem.SecondFactor)
+        }
+    }
+
+    /** The code this phone shows, to be let into encrypted conversations by another device of the person. */
+    suspend fun sealedCode(): String? = bridge?.sealedCode()
+
+    /** Lets another device of the person in by its code; `null` when it was let in. */
+    // Without a sign-in there is no device: the step is said to have failed, never to have been done.
+    suspend fun sealedAdmit(code: String): SealedTrouble? {
+        val bridge = bridge ?: return SealedTrouble.STORE
+        return bridge.sealedAdmit(code)
+    }
+
+    /** Begins encryption in a conversation, after the person confirmed it; `null` when it was begun. */
+    suspend fun sealedBegin(place: Place): SealedTrouble? {
+        val bridge = bridge ?: return SealedTrouble.STORE
+        val trouble = bridge.sealedBegin(place)
+        _talks.update { it + (place.key to bridge.talk(place)) }
+        return trouble
+    }
+
+    suspend fun sealedRestart(place: Place): SealedTrouble? {
+        val bridge = bridge ?: return SealedTrouble.STORE
+        return bridge.sealedRestart(place)
+    }
+
+    suspend fun sealedRejoin(place: Place) { bridge?.sealedRejoin(place) }
+
+    suspend fun safetyCode(place: Place): String? = bridge?.safetyCode(place)
+
+    suspend fun sealedTrust(place: Place): SealedTrust? = bridge?.sealedTrust(place)
+
+    /** The codes were compared and are the same (`verified`), or the person goes on without comparing. */
+    suspend fun sealedDecide(place: Place, code: String, verified: Boolean): SealedTrouble? {
+        val bridge = bridge ?: return SealedTrouble.STORE
+        return bridge.sealedDecide(place, code, verified)
+    }
+
+    /** Reads where this account is signed in. */
+    suspend fun loadDevices() = devicesStep(null) { it.sessions() }
+
+    /** Ends another session; this phone's own ends by signing out. */
+    suspend fun endDevice(id: String) = devicesStep(Devices.Done.Ended) { it.endSession(id) }
+
+    /** Ends every other session, or only those not marked as the person's devices. */
+    suspend fun endOtherDevices(unmarkedOnly: Boolean) =
+        devicesStep(if (unmarkedOnly) Devices.Done.EndedUnmarked else Devices.Done.EndedOthers) { it.endOtherSessions(unmarkedOnly) }
+
+    /** Opens the step that marks a session as the person's device: it asks for the password again. */
+    fun beginMark(id: String) {
+        _devices.update { it.copy(marking = id, problem = null, done = null) }
+    }
+
+    fun cancelMark() {
+        _devices.update { it.copy(marking = null, problem = null, secondFactor = false) }
+    }
+
+    /** Marks the session being marked, under a name or none; with two-factor sign-in a code of the app instead. */
+    suspend fun markDevice(name: String, password: String, second: String?) {
+        val id = _devices.value.marking ?: return
+        val marked = devicesStep(Devices.Done.Marked) { it.trustSession(id, name, password, second) }
+        if (marked) {
+            _devices.update { it.copy(marking = null, secondFactor = false) }
+        } else {
+            _devices.update { it.copy(secondFactor = it.secondFactor || it.problem?.problem == Problem.SecondFactor) }
+        }
+    }
+
+    /** Takes the mark off; nothing is asked again for that. */
+    suspend fun unmarkDevice(id: String) = devicesStep(Devices.Done.Unmarked) { it.untrustSession(id) }
+
+    private suspend fun devicesStep(done: Devices.Done?, step: suspend (Bridge) -> SessionsView): Boolean {
+        val bridge = bridge ?: return false
+        _devices.update { it.copy(busy = true, problem = null, done = null) }
+        return try {
+            val view = step(bridge)
+            _devices.update { it.copy(view = view, busy = false, done = done) }
+            true
+        } catch (e: Throwable) {
+            val shown = e.shown()
+            _devices.update { it.copy(busy = false, problem = shown) }
+            if (shown.problem == Problem.SignedOut) signedOut(shown)
+            false
         }
     }
 

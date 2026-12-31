@@ -1,6 +1,7 @@
 //! One device of one account: its conversations, what it sends and what it takes in.
 
 use std::collections::{BTreeMap, BTreeSet};
+#[cfg(feature = "sqlite")]
 use std::path::Path;
 use std::sync::Arc;
 
@@ -373,8 +374,14 @@ fn after(
 impl Device {
     /// The device kept at `path`, made if there is none. One process has it at a time: two that
     /// go on from the same state would use the same keys twice.
+    #[cfg(feature = "sqlite")]
     pub fn open(path: &Path, key: Arc<LocalKey>, user: &str) -> Result<Self> {
-        let (mut store, storage) = Store::open(path, key, user)?;
+        Self::open_with(Box::new(crate::SqliteRows::open(path)?), key, user)
+    }
+
+    /// The same, with the rows kept somewhere else: in a browser, by its page ([`crate::MemoryRows`]).
+    pub fn open_with(rows: Box<dyn crate::Rows>, key: Arc<LocalKey>, user: &str) -> Result<Self> {
+        let (mut store, storage) = Store::open(rows, key, user)?;
         let provider = Provider {
             crypto: RustCrypto::default(),
             storage,

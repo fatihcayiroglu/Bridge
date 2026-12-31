@@ -541,6 +541,11 @@ impl TalkControl {
         self.controls.set_muted(prefs.muted);
         self.controls.set_deafened(prefs.deafened);
         self.controls.set_push_to_talk(prefs.push_to_talk);
+        self.controls
+            .set_filters(bridge_voice::processing::Filters {
+                echo: !prefs.echo_off,
+                noise: !prefs.noise_off,
+            });
         let volumes = prefs.volumes.iter();
         let volumes = volumes.map(|(user, percent)| (user.clone(), f32::from(*percent) / 100.));
         self.controls.set_volumes(volumes.collect());
@@ -5501,6 +5506,32 @@ mod tests {
         );
         gate.apply_preferences(&ptt, false);
         assert!(!gate.controls.transmitting());
+    }
+
+    #[test]
+    fn the_microphones_filters_follow_the_preferences() {
+        use bridge_voice::processing::Filters;
+        let gate = super::TalkControl::new();
+        assert_eq!(gate.controls.filters(), Filters::default());
+        let music = super::VoicePrefs {
+            echo_off: true,
+            noise_off: true,
+            ..super::VoicePrefs::default()
+        };
+        gate.apply_preferences(&music, true);
+        assert_eq!(gate.controls.filters(), Filters::OFF);
+        let noise_only = super::VoicePrefs {
+            echo_off: true,
+            ..super::VoicePrefs::default()
+        };
+        gate.apply_preferences(&noise_only, true);
+        assert_eq!(
+            gate.controls.filters(),
+            Filters {
+                echo: false,
+                noise: true
+            }
+        );
     }
 
     #[test]

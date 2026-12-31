@@ -100,7 +100,7 @@
   position: fixed; bottom: 0; left: 0; right: 0;
   background: #1a0a0a; border-top: 2px solid #e05260;
   /* Cokme ortusu EN UST katmandir; artik adi var. */
-    z-index: var(--z-critical); font-family: monospace; font-size: .75rem;
+    z-index: var(--z-critical); font-family: monospace; font-size: var(--text-sm);
   max-height: 200px; overflow: auto;
 }
 .eb-dev-header {

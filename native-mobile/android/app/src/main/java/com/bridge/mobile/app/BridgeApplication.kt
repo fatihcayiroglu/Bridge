@@ -40,7 +40,9 @@ class BridgeApplication : Application() {
         super.onCreate()
         val prefs = getSharedPreferences("bridge.app", MODE_PRIVATE)
         _look.value = runCatching { Look.valueOf(prefs.getString("look", null) ?: "System") }.getOrDefault(Look.System)
-        session = Session(scope, KeystoreVault(this), PrefsAddress(this))
+        // The encrypted conversations live in a folder that backups leave out: the key that opens them stays in the
+        // Keystore of this phone, so a copy elsewhere could never be opened.
+        session = Session(scope, KeystoreVault(this), PrefsAddress(this), java.io.File(noBackupFilesDir, "sealed").path)
         scope.launch { session.start() }
         // Behind other apps there is no live connection; pushed notices say what happens meanwhile.
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {

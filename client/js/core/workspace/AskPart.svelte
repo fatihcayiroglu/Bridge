@@ -83,5 +83,5 @@
   .ka { display: grid; gap: 0.5rem; }
   .ka-answer { white-space: pre-wrap; margin: 0; }
   .ka-sources { margin: 0; padding-left: 1.5rem; }
-  h4 { margin: 0.25rem 0 0; font-size: 0.9rem; }
+  h4 { margin: 0.25rem 0 0; font-size: calc(14.4px * var(--font-scale, 1)); }
 </style>

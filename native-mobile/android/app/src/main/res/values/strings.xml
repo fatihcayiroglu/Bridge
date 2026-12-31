@@ -86,6 +86,25 @@
     <string name="session_desktop" formatted="false">Bridge desktop</string>
     <string name="session_mobile" formatted="false">Bridge mobile</string>
     <string name="session_unknown" formatted="false">Unknown app</string>
+    <string name="session_this" formatted="false">This session</string>
+    <string name="session_end" formatted="false">End session</string>
+    <string name="session_times">Signed in: %1$s · Last used: %2$s</string>
+    <string name="sessions" formatted="false">Where you are signed in</string>
+    <string name="sessions_end_others" formatted="false">End the other sessions</string>
+    <string name="sessions_end_unmarked" formatted="false">End sessions that aren\'t my devices</string>
+    <string name="sessions_ended_others" formatted="false">The other sessions were ended.</string>
+    <string name="sessions_ended_unmarked" formatted="false">The sessions not marked as your devices were ended.</string>
+    <string name="sessions_unsure" formatted="false">If you see a session you do not know, end it and change your password.</string>
+    <string name="session_ended_unsure" formatted="false">The session was ended. If you did not know it, change your password too.</string>
+    <string name="device_mark" formatted="false">Mark as my device</string>
+    <string name="device_mark_hint" formatted="false">Mark the devices you recognise, so that a session you don\'t know stands out at once. A mark doesn\'t make signing in easier.</string>
+    <string name="device_marked" formatted="false">Marked as your device. All your open sessions were told.</string>
+    <string name="device_unmark" formatted="false">Remove the mark</string>
+    <string name="device_unmarked" formatted="false">The mark was removed.</string>
+    <string name="device_mine" formatted="false">Your device</string>
+    <string name="device_name" formatted="false">Name of this device (optional)</string>
+    <string name="device_name_bad" formatted="false">A name can be one line of at most 40 characters.</string>
+    <string name="step_up_title" formatted="false">Confirm it\'s you</string>
     <string name="cue_message">Message from %1$s</string>
     <string name="cue_connect_lost" formatted="false">Connection lost. Trying again…</string>
     <string name="cue_connect_back" formatted="false">Connected again</string>
@@ -153,4 +172,37 @@
     <string name="games_title" formatted="false">Games</string>
     <string name="games_players">%1$s–%2$s players</string>
     <string name="games_players_exactly">%1$s players</string>
+    <string name="sealed_title" formatted="false">End-to-end encryption</string>
+    <string name="sealed_on" formatted="false">New messages are end-to-end encrypted</string>
+    <string name="sealed_about" formatted="false">Once on, only the devices in this conversation can read new messages. It cannot be turned off. This feature is experimental and has not been reviewed independently yet.</string>
+    <string name="sealed_meta" formatted="false">The server cannot read the content, but it sees who writes with whom, when, and about how much. Calls are not covered by this encryption.</string>
+    <string name="sealed_begin" formatted="false">Turn on encryption</string>
+    <string name="sealed_confirm" formatted="false">Turn on for good</string>
+    <string name="sealed_outside" formatted="false">This conversation is encrypted and this device has not been let in yet. Enter the code below on another device of yours that is in it. Earlier messages will not appear here.</string>
+    <string name="sealed_replaced" formatted="false">The conversation was begun again with other keys. Ask over another channel who did it before you join.</string>
+    <string name="sealed_behind" formatted="false">This device was away for too long; the server no longer has the missing messages. Begin the conversation again to go on.</string>
+    <string name="sealed_stopped" formatted="false">A change came that must not be, and the conversation was stopped for safety. No message is being sent.</string>
+    <string name="sealed_restart" formatted="false">Begin again</string>
+    <string name="sealed_rejoin" formatted="false">Join the new one</string>
+    <string name="sealed_code_with">Safety code with %1$s</string>
+    <string name="sealed_compare" formatted="false">Compare the code in person or by phone. If it is the same, nobody is in between.</string>
+    <string name="sealed_same" formatted="false">The codes match</string>
+    <string name="sealed_verified" formatted="false">Verified</string>
+    <string name="sealed_unverified" formatted="false">Not compared yet</string>
+    <string name="sealed_keys_changed" formatted="false">The other person’s keys changed. No message is sent until you decide.</string>
+    <string name="sealed_go_on" formatted="false">Go on without comparing</string>
+    <string name="sealed_this_device" formatted="false">Code of this device</string>
+    <string name="sealed_admit" formatted="false">Approve device</string>
+    <string name="sealed_admit_about" formatted="false">The 30-digit code shown on your new device</string>
+    <string name="sealed_admitted" formatted="false">The device was approved.</string>
+    <string name="sealed_unreadable" formatted="false">This message could not be opened on this device.</string>
+    <string name="sealed_code_changed" formatted="false">The code changed in the meantime. Compare it again.</string>
+    <string name="sealed_nobody_ready" formatted="false">The other person has no signed-in device that supports this.</string>
+    <string name="sealed_no_such_device" formatted="false">No device of yours has this code.</string>
+    <string name="sealed_nothing_to_share" formatted="false">There is no encrypted conversation on this device yet.</string>
+    <string name="sealed_store_failed" formatted="false">The encrypted conversations could not be read or written on this phone.</string>
+    <string name="sealed_not_open" formatted="false">Not done: the encrypted conversation is not open on this device.</string>
+    <string name="sealed_write" formatted="false">Encrypted message</string>
+    <string name="message_deleted" formatted="false">Deleted message</string>
+    <string name="sealed_not_sent" formatted="false">Not sent in the encrypted conversation, and not sent readable instead.</string>
 </resources>

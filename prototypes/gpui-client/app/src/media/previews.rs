@@ -60,12 +60,18 @@ impl Previews {
         let own = inner.clone();
         // It ends with the first round after the window was closed.
         std::thread::spawn(move || own.rounds());
-        // Asked for here, so that it is known when something is chosen.
-        let own = inner.clone();
-        std::thread::spawn(move || {
-            bridge_voice::video::Speeds::measure();
-            let _ = own.wake.send(());
-        });
+        // Asked for here, so that it is known when something is chosen. Not in the tests: what this
+        // computer encodes is measured once for the whole program, and plans made by it would then
+        // depend on which test opened a picker first and on how fast the machine is (media/size.rs tests
+        // plans with speeds of their own).
+        #[cfg(not(test))]
+        {
+            let own = inner.clone();
+            std::thread::spawn(move || {
+                bridge_voice::video::Speeds::measure();
+                let _ = own.wake.send(());
+            });
+        }
         (Self(inner), news)
     }
 

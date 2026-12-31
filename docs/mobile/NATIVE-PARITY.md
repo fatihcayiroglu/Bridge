@@ -54,8 +54,11 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 4. Servers, categories as headings, channels; unread only for direct messages.
 5. Read, older pages, write, reply, edit, delete, react, copy, send again or discard what failed; attachments are named, not opened or sent; no voice messages or stickers.
 7. Staying signed in, signing out here; signing in with another device both ways (this phone shows a code as squares and
-   letters, or lets another in by its typed code after the password or an app's code). Reading the squares with the camera,
-   several accounts, signing out everywhere and the list of devices are not there.
+   letters, or lets another in by its typed code after the password or an app's code). The list of devices (2026-12-30):
+   where the account is signed in, marking a session as one's own device under a name (the password or an app's code
+   again), taking the mark off, ending one session, every other one or only the unmarked ones; the core's steps are
+   tested against a real server (`rust/bridge-mobile/tests/live_server.rs`). Reading the squares with the camera, several
+   accounts and signing out everywhere are not there.
 6. Five themes from `theme.rs`, ten languages from `i18n/catalog.rs`, the system's text size, screen-reader labels and live problems; no density or reduced-motion setting.
 
 CI (`.github/workflows/native-mobile.yml`) builds both apps and runs their session tests against a real server, on an emulator image's
@@ -71,8 +74,15 @@ of rest. The last two need a real phone; an emulator has no battery.
 ⁹ 2026-12-28: friends with how each shows (online, idle, do not disturb, offline) and their status words, friend requests
 to the person (accept, decline), asking somebody by user name, ending a friendship, blocking and unblocking
 (`bridge-mobile/src/people.rs`, tested in the crate and against a real server in `tests/live_server.rs`; the Friends tab
-on both phones). Direct and group messages with end-to-end encryption, message requests, the profile, privacy, notification
-rules and quiet hours are not there yet. The screens are compiled and tested only in CI.
+on both phones). 2026-12-30: direct and group messages read and written with end-to-end encryption, through the same
+MLS device and courier rules as the desktop (`bridge-mobile/src/sealed.rs`, `sealed_phone.rs`): turning it on after a second
+press, letting another device of the person in by its code, the safety code of a conversation of two and the warning when
+keys changed, restarting or rejoining a conversation the phone cannot follow, edits and deletions. The device's file lives
+in a folder backups leave out, its key in the Keystore or Keychain. Tested in the crate against a fake server with the
+server's rules, and between two phones against a real server (`two_phones_write_end_to_end_encrypted`: the server keeps no
+word, and a restarted phone reads its history). Reactions and replies are not carried in an encrypted conversation yet and
+are not offered there. Message requests, the profile, privacy, notification rules and quiet hours are not there yet. The
+screens are compiled and tested only in CI.
 ¹⁰ Bridge World and the ten games (D47-01-09): entering the world of a voice channel (in its voice room muted and deaf, the
 phones have no calls yet), walking by the four held buttons or to a game's portal by itself, playing, looking on and
 following players, the keypad of the Escape Room. What a client decides is shared with the desktop (`rust/bridge-play`), the

@@ -17,7 +17,7 @@ Generated from `docs/acceptance/platform-matrix.json` by `scripts/acceptance/pla
 | os key stores | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ✅ | — | — | — | ✅ | ⬜ |
 | notifications | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
 | messaging | ⬜ | ⬜ | ◐ | ⬜ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| e2ee | ⬜ | ✅ | ✅ | ⬜ | ⬜ | ⬜ | — | — | — | ⬜ | ✅ |
+| e2ee | ⬜ | ✅ | ✅ | ⬜ | ✅ | ◐ | ⬜ | ⬜ | ⬜ | ⬜ | ✅ |
 | voice | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
 | video | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
 | screen sharing | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ⬜ | ⬜ | ⬜ | 📱 | ⬜ |
@@ -29,7 +29,7 @@ Generated from `docs/acceptance/platform-matrix.json` by `scripts/acceptance/pla
 | battery | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | — | — | — | 📱 | 📱 |
 | thermal | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | — | — | — | 📱 | 📱 |
 
-Cells: automated 70, partial 12, builds 3, physical 84, gap 46, n/a 27.
+Cells: automated 71, partial 13, builds 3, physical 84, gap 47, n/a 24.
 
 ## Hardware-dependent gaps
 
@@ -67,8 +67,9 @@ Cells: automated 70, partial 12, builds 3, physical 84, gap 46, n/a 27.
 - messaging / macos: Not driven inside the desktop shell.
 - e2ee / windows: MLS core not tested on Windows.
 - e2ee / macos: MLS core not tested on macOS.
-- e2ee / android: Encrypted conversations are desktop only for now.
-- e2ee / ios: Encrypted conversations are desktop only for now.
+- e2ee / chromium: The web reads encrypted conversations in a WebAssembly worker (unit tests in the client suite); no browser run yet, and its WebAssembly build step awaits the owner.
+- e2ee / firefox: The web reads encrypted conversations in a WebAssembly worker (unit tests in the client suite); no browser run yet, and its WebAssembly build step awaits the owner.
+- e2ee / webkit: The web reads encrypted conversations in a WebAssembly worker (unit tests in the client suite); no browser run yet, and its WebAssembly build step awaits the owner.
 - e2ee / arm64: MLS core not tested on arm64.
 - voice / firefox: Media tested in Chromium only.
 - voice / webkit: Media tested in Chromium only.
@@ -113,7 +114,7 @@ Cells: automated 70, partial 12, builds 3, physical 84, gap 46, n/a 27.
 | game_input_win | rust-gpui.yml / windows-game-input | Game input injected into real windows on Windows |
 | game_input_mac | rust-gpui.yml / macos-game-input | Game input on a macOS (Apple silicon) runner |
 | game_wasm | rust-gpui.yml / game-core-wasm | Game core built to WebAssembly and compared bit for bit with the TypeScript rules |
-| android_core | native-mobile.yml / android | Shared phone core and Kotlin session against a real server: sign-in, second step, offline sending |
+| android_core | native-mobile.yml / android | Shared phone core and Kotlin session against a real server: sign-in, second step, offline sending, end-to-end encrypted conversations between two phones |
 | android_apk | native-mobile.yml / android | (built only) Debug APK with the core for all four ABIs, unit tests and lint |
 | android_emulator | mobile-android.yml / emulator | APK installed on an API 34 emulator: lifecycle, sign-in, network changes, deep links, permission sheets |
 | ios_core | native-mobile.yml / ios | Swift session tests on an Apple silicon simulator against a real server, Keychain included |

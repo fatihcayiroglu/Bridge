@@ -109,14 +109,14 @@
   position: fixed; top: 0; left: 0; right: 0;
   display: flex; align-items: center; justify-content: center;
   gap: 8px; padding: 8px 16px;
-  font-size: .875rem; font-weight: 500;
+  font-size: var(--text-base); font-weight: 500;
   /* Baglanti seridi bir bildirim yuzeyidir: kabugun ustunde, ama cokme ortusunun altinda. */
     z-index: var(--z-toast);
   animation: slideDown .25s ease;
 }
 .offline-banner.offline  { background: var(--bridge-danger, #e05260); color: var(--text-on-solid); }
 .offline-banner.syncing  { background: var(--bridge-green, #2ecc9a); color: var(--text-on-solid); }
-.ob-icon { font-size: 1rem; }
+.ob-icon { font-size: var(--text-lg); }
 @keyframes slideDown { from { transform: translateY(-100%); } to { transform: translateY(0); } }
 .ob-spinner {
   width: 14px; height: 14px; border-radius: 50%;

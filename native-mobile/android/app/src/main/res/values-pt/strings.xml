@@ -86,6 +86,25 @@
     <string name="session_desktop" formatted="false">Bridge para desktop</string>
     <string name="session_mobile" formatted="false">Bridge móvel</string>
     <string name="session_unknown" formatted="false">App desconhecido</string>
+    <string name="session_this" formatted="false">Esta sessão</string>
+    <string name="session_end" formatted="false">Encerrar sessão</string>
+    <string name="session_times">Início: %1$s · Último uso: %2$s</string>
+    <string name="sessions" formatted="false">Onde você está conectado</string>
+    <string name="sessions_end_others" formatted="false">Encerrar as outras sessões</string>
+    <string name="sessions_end_unmarked" formatted="false">Terminar as sessões que não são os meus dispositivos</string>
+    <string name="sessions_ended_others" formatted="false">As outras sessões foram encerradas.</string>
+    <string name="sessions_ended_unmarked" formatted="false">As sessões não marcadas como teus dispositivos foram terminadas.</string>
+    <string name="sessions_unsure" formatted="false">Se vir uma sessão que não reconhece, encerre-a e altere sua senha.</string>
+    <string name="session_ended_unsure" formatted="false">Sessão encerrada. Se você não a reconhecia, altere também a senha.</string>
+    <string name="device_mark" formatted="false">Marcar como meu dispositivo</string>
+    <string name="device_mark_hint" formatted="false">Marca os dispositivos que reconheces, para que uma sessão desconhecida se destaque logo. Uma marca não facilita o início de sessão.</string>
+    <string name="device_marked" formatted="false">Marcado como teu dispositivo. Todas as tuas sessões abertas foram avisadas.</string>
+    <string name="device_unmark" formatted="false">Retirar a marca</string>
+    <string name="device_unmarked" formatted="false">A marca foi retirada.</string>
+    <string name="device_mine" formatted="false">O teu dispositivo</string>
+    <string name="device_name" formatted="false">Nome deste dispositivo (opcional)</string>
+    <string name="device_name_bad" formatted="false">Um nome pode ter uma linha de no máximo 40 caracteres.</string>
+    <string name="step_up_title" formatted="false">Confirme que é você</string>
     <string name="cue_message">Mensagem de %1$s</string>
     <string name="cue_connect_lost" formatted="false">Conexão perdida. Tentando de novo…</string>
     <string name="cue_connect_back" formatted="false">Conectado de novo</string>
@@ -153,4 +172,37 @@
     <string name="games_title" formatted="false">Jogos</string>
     <string name="games_players">%1$s–%2$s jogadores</string>
     <string name="games_players_exactly">%1$s jogadores</string>
+    <string name="sealed_title" formatted="false">Criptografia de ponta a ponta</string>
+    <string name="sealed_on" formatted="false">As novas mensagens têm criptografia de ponta a ponta</string>
+    <string name="sealed_about" formatted="false">Depois de ativada, só os dispositivos desta conversa poderão ler as novas mensagens. Não é possível desativar. Este recurso é experimental e ainda não passou por análise independente.</string>
+    <string name="sealed_meta" formatted="false">O servidor não consegue ler o conteúdo, mas vê quem escreve com quem, quando e aproximadamente quanto. As chamadas não estão incluídas nesta criptografia.</string>
+    <string name="sealed_begin" formatted="false">Ativar a criptografia</string>
+    <string name="sealed_confirm" formatted="false">Ativar de forma permanente</string>
+    <string name="sealed_outside" formatted="false">Esta conversa é criptografada e este dispositivo ainda não foi admitido. Digite o código abaixo em outro dispositivo seu que já participa. As mensagens anteriores não aparecerão aqui.</string>
+    <string name="sealed_replaced" formatted="false">A conversa foi recomeçada com outras chaves. Pergunte por outro meio quem fez isso antes de entrar.</string>
+    <string name="sealed_behind" formatted="false">Este dispositivo ficou ausente por tempo demais; o servidor já não tem as mensagens que faltam. Recomece a conversa para continuar.</string>
+    <string name="sealed_stopped" formatted="false">Chegou uma alteração que não deveria ocorrer e a conversa foi interrompida por segurança. Nenhuma mensagem está sendo enviada.</string>
+    <string name="sealed_restart" formatted="false">Recomeçar</string>
+    <string name="sealed_rejoin" formatted="false">Entrar na nova</string>
+    <string name="sealed_code_with">Código de segurança com %1$s</string>
+    <string name="sealed_compare" formatted="false">Compare o código pessoalmente ou por telefone. Se for igual, não há ninguém no meio.</string>
+    <string name="sealed_same" formatted="false">Os códigos são iguais</string>
+    <string name="sealed_verified" formatted="false">Verificado</string>
+    <string name="sealed_unverified" formatted="false">Ainda não comparado</string>
+    <string name="sealed_keys_changed" formatted="false">As chaves da outra pessoa mudaram. Nenhuma mensagem será enviada até você decidir.</string>
+    <string name="sealed_go_on" formatted="false">Continuar sem comparar</string>
+    <string name="sealed_this_device" formatted="false">Código deste dispositivo</string>
+    <string name="sealed_admit" formatted="false">Aprovar dispositivo</string>
+    <string name="sealed_admit_about" formatted="false">O código de 30 dígitos mostrado no novo dispositivo</string>
+    <string name="sealed_admitted" formatted="false">O dispositivo foi aprovado.</string>
+    <string name="sealed_unreadable" formatted="false">Não foi possível abrir esta mensagem neste dispositivo.</string>
+    <string name="sealed_code_changed" formatted="false">O código mudou nesse meio-tempo. Compare de novo.</string>
+    <string name="sealed_nobody_ready" formatted="false">A outra pessoa não tem um dispositivo conectado compatível.</string>
+    <string name="sealed_no_such_device" formatted="false">Nenhum dispositivo seu tem este código.</string>
+    <string name="sealed_nothing_to_share" formatted="false">Ainda não há conversas criptografadas neste dispositivo.</string>
+    <string name="sealed_store_failed" formatted="false">Não foi possível ler nem gravar as conversas criptografadas neste telefone.</string>
+    <string name="sealed_not_open" formatted="false">Não foi feito: a conversa criptografada não está aberta neste dispositivo.</string>
+    <string name="sealed_write" formatted="false">Mensagem criptografada</string>
+    <string name="message_deleted" formatted="false">Mensagem excluída</string>
+    <string name="sealed_not_sent" formatted="false">Não foi enviado na conversa criptografada, nem sem criptografia.</string>
 </resources>
