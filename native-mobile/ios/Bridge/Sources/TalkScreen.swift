@@ -169,6 +169,20 @@ struct TalkScreen: View {
                 }
             }
             HStack(alignment: .bottom) {
+                // Pictures go to channels; not with an answer or an edit, which carry words only.
+                if case .channel = place, !sealed, editing == nil, answering == nil {
+                    PictureButton { pictures in
+                        let text = words
+                        Task {
+                            notice = String(localized: "pictures_sending")
+                            let done = await session.sendPictures(place, pictures, words: text)
+                            notice = nil
+                            if done { words = "" }
+                        }
+                    } onUnreadable: {
+                        notice = String(localized: "picture_unreadable")
+                    }
+                }
                 TextField(String(localized: sealed ? "sealed_write" : "composer"), text: $words, axis: .vertical)
                     .lineLimit(1...6)
                     .textFieldStyle(.roundedBorder)

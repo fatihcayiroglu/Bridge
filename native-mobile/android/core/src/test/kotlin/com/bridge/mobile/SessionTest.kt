@@ -140,6 +140,7 @@ class SessionTest {
         assertNull(session.gameResults("s"))
         assertNull(session.joinTournament("s", "t"))
         assertTrue(!session.leaveServer("s"))
+        assertTrue(!session.sendPictures(channel, listOf(com.bridge.core.Picture("a.jpg", "image/jpeg", byteArrayOf(1))), ""))
         assertTrue(!session.renameServer("s", "n"))
         assertNull(session.saveProfile("a", "", ""))
         assertNull(session.setDmFrom(com.bridge.core.DmFrom.FRIENDS))

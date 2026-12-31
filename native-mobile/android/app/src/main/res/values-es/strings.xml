@@ -281,4 +281,8 @@
     <string name="cup_leave_ask" formatted="false">¿Dejar el torneo? Si ya ha empezado, tu rival pasa de ronda:</string>
     <string name="join" formatted="false">Unirse</string>
     <string name="leave" formatted="false">Salir</string>
+    <string name="picture_take" formatted="false">Hacer una foto</string>
+    <string name="pictures_choose" formatted="false">Elegir hasta diez fotos</string>
+    <string name="picture_unreadable" formatted="false">No se pudo leer esta foto</string>
+    <string name="pictures_sending" formatted="false">Enviando las fotos…</string>
 </resources>

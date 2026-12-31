@@ -279,3 +279,7 @@
 "cup_leave_ask" = "토너먼트에서 나갈까요? 이미 시작했다면 상대가 다음 라운드로 올라갑니다:";
 "join" = "참여";
 "leave" = "나가기";
+"picture_take" = "사진 찍기";
+"pictures_choose" = "사진을 열 장까지 고르기";
+"picture_unreadable" = "이 사진을 읽을 수 없습니다";
+"pictures_sending" = "사진을 보내는 중…";

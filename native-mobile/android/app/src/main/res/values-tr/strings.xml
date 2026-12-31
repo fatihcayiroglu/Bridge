@@ -281,4 +281,8 @@
     <string name="cup_leave_ask" formatted="false">Turnuvadan ayrılıyor musun? Başladıysa rakibin bir üst tura geçer:</string>
     <string name="join" formatted="false">Katıl</string>
     <string name="leave" formatted="false">Ayrıl</string>
+    <string name="picture_take" formatted="false">Fotoğraf çek</string>
+    <string name="pictures_choose" formatted="false">En çok on fotoğraf seç</string>
+    <string name="picture_unreadable" formatted="false">Bu fotoğraf okunamadı</string>
+    <string name="pictures_sending" formatted="false">Fotoğraflar gönderiliyor…</string>
 </resources>

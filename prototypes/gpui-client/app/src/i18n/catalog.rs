@@ -1696,6 +1696,10 @@ pub enum Msg {
     SpeakerRing,
     RingBright,
     QualityWhyHeat,
+    PhoneTakePicture,
+    PhoneChoosePictures,
+    PhonePictureUnreadable,
+    PhonePicturesSending,
     ShareAsk,
     ShareNow,
     ShareInstead,
@@ -2085,7 +2089,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2048] = [
+pub static CATALOG: [Entry; 2052] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -28786,6 +28790,70 @@ pub static CATALOG: [Entry; 2048] = [
             "Envia-se menos porque o computador está quente ou com a bateria quase vazia",
             "Es wird weniger gesendet, weil der Computer heiß oder der Akku fast leer ist",
             "Moins est envoyé car l’ordinateur est chaud ou sa batterie presque vide",
+        ],
+    ),
+    e(
+        Msg::PhoneTakePicture,
+        None,
+        [
+            "Fotoğraf çek",
+            "Take a picture",
+            "Hacer una foto",
+            "Сделать фото",
+            "写真を撮る",
+            "사진 찍기",
+            "拍照",
+            "Tirar foto",
+            "Foto aufnehmen",
+            "Prendre une photo",
+        ],
+    ),
+    e(
+        Msg::PhoneChoosePictures,
+        None,
+        [
+            "En çok on fotoğraf seç",
+            "Choose up to ten pictures",
+            "Elegir hasta diez fotos",
+            "Выбрать до десяти фото",
+            "写真を10枚まで選ぶ",
+            "사진을 열 장까지 고르기",
+            "最多选择十张照片",
+            "Escolher até dez fotos",
+            "Bis zu zehn Fotos auswählen",
+            "Choisir jusqu’à dix photos",
+        ],
+    ),
+    e(
+        Msg::PhonePictureUnreadable,
+        None,
+        [
+            "Bu fotoğraf okunamadı",
+            "This picture could not be read",
+            "No se pudo leer esta foto",
+            "Не удалось прочитать это фото",
+            "この写真を読み込めませんでした",
+            "이 사진을 읽을 수 없습니다",
+            "无法读取这张照片",
+            "Não foi possível ler esta foto",
+            "Dieses Foto konnte nicht gelesen werden",
+            "Impossible de lire cette photo",
+        ],
+    ),
+    e(
+        Msg::PhonePicturesSending,
+        None,
+        [
+            "Fotoğraflar gönderiliyor…",
+            "Sending the pictures…",
+            "Enviando las fotos…",
+            "Фото отправляются…",
+            "写真を送信しています…",
+            "사진을 보내는 중…",
+            "正在发送照片…",
+            "Enviando as fotos…",
+            "Fotos werden gesendet…",
+            "Envoi des photos…",
         ],
     ),
     e(

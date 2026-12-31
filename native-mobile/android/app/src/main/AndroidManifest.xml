@@ -34,5 +34,15 @@
                 <data android:scheme="bridge" />
             </intent-filter>
         </activity>
+        <!-- The camera app writes the one picture it takes here, and only here (S8). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.pictures"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/pictures" />
+        </provider>
     </application>
 </manifest>

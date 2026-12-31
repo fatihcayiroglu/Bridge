@@ -279,3 +279,7 @@
 "cup_leave_ask" = "Turnier verlassen? Wenn es begonnen hat, kommt dein Gegner weiter:";
 "join" = "Beitreten";
 "leave" = "Verlassen";
+"picture_take" = "Foto aufnehmen";
+"pictures_choose" = "Bis zu zehn Fotos auswählen";
+"picture_unreadable" = "Dieses Foto konnte nicht gelesen werden";
+"pictures_sending" = "Fotos werden gesendet…";

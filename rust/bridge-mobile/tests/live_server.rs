@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use bridge_mobile::{
-    Bridge, Changed, Delivery, Entered, GamePress, Line, Link, Paired, Place, PlayNotice,
+    Bridge, Changed, Delivery, Entered, GamePress, Line, Link, Paired, Picture, Place, PlayNotice,
     RoundPhase, SealedStanding, SealedTrust, Stage, Trouble, Vault, VaultError, Watcher,
 };
 use bridge_net::{Api, Proof, Realtime, random_id};
@@ -734,6 +734,159 @@ async fn a_phone_signs_out_everywhere() {
     );
 }
 
+/// The smallest true picture: a PNG of one grey point, as a camera's would be checked.
+fn one_point_png() -> Vec<u8> {
+    fn crc(bytes: &[u8]) -> u32 {
+        let mut c = !0u32;
+        for b in bytes {
+            c ^= u32::from(*b);
+            for _ in 0..8 {
+                c = if c & 1 == 1 {
+                    0xedb8_8320 ^ (c >> 1)
+                } else {
+                    c >> 1
+                };
+            }
+        }
+        !c
+    }
+    fn adler(bytes: &[u8]) -> u32 {
+        let (mut a, mut b) = (1u32, 0u32);
+        for x in bytes {
+            a = (a + u32::from(*x)) % 65521;
+            b = (b + a) % 65521;
+        }
+        (b << 16) | a
+    }
+    fn chunk(out: &mut Vec<u8>, kind: &[u8], data: &[u8]) {
+        out.extend((data.len() as u32).to_be_bytes());
+        let mut body = kind.to_vec();
+        body.extend(data);
+        out.extend(&body);
+        out.extend(crc(&body).to_be_bytes());
+    }
+    let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+    let mut head = 1u32.to_be_bytes().to_vec();
+    head.extend(1u32.to_be_bytes());
+    head.extend([8, 0, 0, 0, 0]);
+    chunk(&mut png, b"IHDR", &head);
+    // One row: no filter, one grey byte; stored without packing.
+    let row = [0u8, 0x80];
+    let mut data = vec![0x78, 0x01, 1, 2, 0, 0xfd, 0xff];
+    data.extend(row);
+    data.extend(adler(&row).to_be_bytes());
+    chunk(&mut png, b"IDAT", &data);
+    chunk(&mut png, b"IEND", &[]);
+    png
+}
+
+/// A phone sends two pictures to a channel with words under the first; both come back as pictures, and what is not
+/// a picture, or more than ten, or a picture in a direct message, is refused before anything goes.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phone_sends_pictures_to_a_channel() {
+    let base = base();
+    let owner = person(&base, "pictures").await;
+    let server = owner
+        .api
+        .create_server(&owner.token, "Resim")
+        .await
+        .unwrap();
+    let channel = owner
+        .api
+        .create_channel(&owner.token, &server.id, "resimler")
+        .await
+        .unwrap();
+    let keys = Arc::new(Keys::default());
+    let (bridge, mut told) = phone(&base, &keys);
+    let Entered::In { .. } = bridge
+        .sign_in(owner.name.clone(), owner.password.clone())
+        .await
+        .unwrap()
+    else {
+        panic!("no second step on this account")
+    };
+    until(&mut told, |c| *c == Changed::Link { link: Link::Online }).await;
+    let place = Place::Channel {
+        server_id: server.id.clone(),
+        channel_id: channel.id.clone(),
+    };
+    bridge.open(place.clone()).await.unwrap();
+    let picture = |name: &str| Picture {
+        name: name.into(),
+        kind: "image/png".into(),
+        bytes: one_point_png(),
+    };
+    let sent = bridge
+        .send_pictures(
+            place.clone(),
+            vec![picture("/DCIM/first.png"), picture("second")],
+            "deniz kenari".into(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(sent, 2);
+    eventually(&mut told, || {
+        let talk = bridge.talk(place.clone());
+        talk.messages
+            .iter()
+            .filter(|m| m.attached.as_ref().is_some_and(|a| a.picture))
+            .count()
+            == 2
+    })
+    .await;
+    let talk = bridge.talk(place.clone());
+    let pictures: Vec<_> = talk
+        .messages
+        .iter()
+        .filter(|m| m.attached.is_some())
+        .collect();
+    assert!(pictures.iter().any(|m| m.words == "deniz kenari"));
+    for m in &pictures {
+        let attached = m.attached.as_ref().unwrap();
+        assert!(attached.url.starts_with("/uploads/"), "{}", attached.url);
+        assert!(attached.kind.starts_with("image/"), "{}", attached.kind);
+    }
+
+    let video = Picture {
+        name: "clip.mp4".into(),
+        kind: "video/mp4".into(),
+        bytes: vec![1; 16],
+    };
+    let refused = bridge
+        .send_pictures(place.clone(), vec![picture("a"), video], String::new())
+        .await;
+    assert!(
+        matches!(refused, Err(Trouble::Refused { .. })),
+        "{refused:?}"
+    );
+    let many = (0..11).map(|n| picture(&n.to_string())).collect();
+    let refused = bridge
+        .send_pictures(place.clone(), many, String::new())
+        .await;
+    assert_eq!(refused, Err(Trouble::TooLong));
+    // Nothing of what was refused went out.
+    let after = bridge.talk(place.clone());
+    assert_eq!(
+        after
+            .messages
+            .iter()
+            .filter(|m| m.attached.is_some())
+            .count(),
+        2
+    );
+    let direct = Place::Direct {
+        dm_id: "x".into(),
+        user_id: owner.id.clone(),
+    };
+    let refused = bridge
+        .send_pictures(direct, vec![picture("a")], String::new())
+        .await;
+    assert!(
+        matches!(refused, Err(Trouble::Refused { .. })),
+        "{refused:?}"
+    );
+}
+
 /// A phone pins a message of a channel and finds it in the pinned list, finds it again by its words in the
 /// server, takes the pin away, and saves the message for later.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1020,7 +1173,10 @@ async fn a_phone_reads_results_and_joins_a_tournament() {
         (row.name.as_str(), row.places, row.round),
         ("Kış Kupası", 4, Round::Open)
     );
-    assert_eq!(row.game, "Tower Chaos 3D", "named as in the shared catalogue");
+    assert_eq!(
+        row.game, "Tower Chaos 3D",
+        "named as in the shared catalogue"
+    );
     assert!(!row.you_in_it);
     let joined = bridge
         .join_tournament(server.id.clone(), cup.id.clone())

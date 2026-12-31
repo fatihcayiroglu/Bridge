@@ -281,4 +281,8 @@
     <string name="cup_leave_ask" formatted="false">退出锦标赛？如果已经开始，你的对手将晋级：</string>
     <string name="join" formatted="false">加入</string>
     <string name="leave" formatted="false">离开</string>
+    <string name="picture_take" formatted="false">拍照</string>
+    <string name="pictures_choose" formatted="false">最多选择十张照片</string>
+    <string name="picture_unreadable" formatted="false">无法读取这张照片</string>
+    <string name="pictures_sending" formatted="false">正在发送照片…</string>
 </resources>

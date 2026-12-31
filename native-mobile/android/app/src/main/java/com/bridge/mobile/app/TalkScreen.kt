@@ -1,6 +1,7 @@
 package com.bridge.mobile.app
 
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -72,6 +73,8 @@ import com.bridge.mobile.shown
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 /** The reactions offered in one tap; any other can be sent from the desktop or the web for now. */
@@ -175,8 +178,26 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
                 Text(it.text(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite })
             }
             val composer: @Composable () -> Unit = {
+                val context = LocalContext.current
                 Composer(
                     sealed = talk.sealed,
+                    // Pictures go to channels; not with an answer or an edit, which carry words only.
+                    pictures = if (place !is Place.Channel || talk.sealed || editing != null || answering != null) null else {
+                        { uris: List<Uri> ->
+                            val text = words
+                            scope.launch {
+                                notice = R.string.pictures_sending
+                                val read = withContext(Dispatchers.IO) { uris.mapNotNull { Pictures.read(context, it) } }
+                                if (read.size < uris.size) {
+                                    notice = R.string.picture_unreadable
+                                } else {
+                                    val done = session.sendPictures(place, read, text)
+                                    notice = null
+                                    if (done) words = ""
+                                }
+                            }
+                        }
+                    },
                     words = words,
                     onWords = { words = it },
                     answering = answering,
@@ -339,6 +360,7 @@ private fun Message(m: MessageRow, onLong: () -> Unit, onReact: (String) -> Unit
 @Composable
 private fun Composer(
     sealed: Boolean,
+    pictures: ((List<Uri>) -> Unit)?,
     words: String,
     onWords: (String) -> Unit,
     answering: MessageRow?,
@@ -357,6 +379,7 @@ private fun Composer(
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
+            pictures?.let { PictureButton(enabled = true, onPictures = it) }
             OutlinedTextField(
                 value = words,
                 onValueChange = onWords,

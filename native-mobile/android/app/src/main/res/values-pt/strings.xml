@@ -281,4 +281,8 @@
     <string name="cup_leave_ask" formatted="false">Sair do torneio? Se já começou, o teu adversário segue em frente:</string>
     <string name="join" formatted="false">Entrar</string>
     <string name="leave" formatted="false">Sair</string>
+    <string name="picture_take" formatted="false">Tirar foto</string>
+    <string name="pictures_choose" formatted="false">Escolher até dez fotos</string>
+    <string name="picture_unreadable" formatted="false">Não foi possível ler esta foto</string>
+    <string name="pictures_sending" formatted="false">Enviando as fotos…</string>
 </resources>

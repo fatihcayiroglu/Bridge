@@ -279,3 +279,7 @@
 "cup_leave_ask" = "Quitter le tournoi ? S’il a commencé, votre adversaire passe au tour suivant :";
 "join" = "Rejoindre";
 "leave" = "Quitter";
+"picture_take" = "Prendre une photo";
+"pictures_choose" = "Choisir jusqu’à dix photos";
+"picture_unreadable" = "Impossible de lire cette photo";
+"pictures_sending" = "Envoi des photos…";

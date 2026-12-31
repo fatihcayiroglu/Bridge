@@ -27,6 +27,7 @@ import com.bridge.core.PairOffer
 import com.bridge.core.Paired
 import com.bridge.core.PeopleView
 import com.bridge.core.Person
+import com.bridge.core.Picture
 import com.bridge.core.Place
 import com.bridge.core.PlayView
 import com.bridge.core.SavedRow
@@ -660,6 +661,10 @@ class Session(
         talkAction(place) { it.send(place, words, answers) }
 
     suspend fun sendAgain(place: Place, id: String) = talkAction(place) { it.sendAgain(place, id) }
+
+    /** Pictures to a channel, the words with the first; nothing goes when one of them is refused. */
+    suspend fun sendPictures(place: Place, pictures: List<Picture>, words: String) =
+        talkAction(place) { it.sendPictures(place, pictures, words) }
 
     fun discard(place: Place, id: String) {
         val bridge = bridge ?: return

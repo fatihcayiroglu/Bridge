@@ -279,3 +279,7 @@
 "cup_leave_ask" = "Turnuvadan ayrılıyor musun? Başladıysa rakibin bir üst tura geçer:";
 "join" = "Katıl";
 "leave" = "Ayrıl";
+"picture_take" = "Fotoğraf çek";
+"pictures_choose" = "En çok on fotoğraf seç";
+"picture_unreadable" = "Bu fotoğraf okunamadı";
+"pictures_sending" = "Fotoğraflar gönderiliyor…";

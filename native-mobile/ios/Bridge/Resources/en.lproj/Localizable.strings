@@ -279,3 +279,7 @@
 "cup_leave_ask" = "Leave the tournament? Once it has started your opponent goes on:";
 "join" = "Join";
 "leave" = "Leave";
+"picture_take" = "Take a picture";
+"pictures_choose" = "Choose up to ten pictures";
+"picture_unreadable" = "This picture could not be read";
+"pictures_sending" = "Sending the pictures…";

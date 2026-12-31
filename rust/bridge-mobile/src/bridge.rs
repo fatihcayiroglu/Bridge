@@ -22,7 +22,7 @@ use crate::{Trouble, server_address};
 const T: Duration = Duration::from_secs(10);
 const PAGE: u32 = 50;
 /// What the server takes, in the units it counts in.
-const LONGEST: usize = 2000;
+pub(crate) const LONGEST: usize = 2000;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, uniffi::Error)]
 pub enum VaultError {
@@ -321,7 +321,7 @@ impl Inner {
         Ok(())
     }
 
-    async fn page(&self, place: &Place, older: bool) -> Result<(), Trouble> {
+    pub(crate) async fn page(&self, place: &Place, older: bool) -> Result<(), Trouble> {
         let session = self.session()?;
         let mut from = None;
         let mut begun = false;

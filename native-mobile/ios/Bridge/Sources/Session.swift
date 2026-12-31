@@ -706,6 +706,11 @@ final class Session: ObservableObject {
         await talkAction(place) { try await $0.send(place: place, words: words, answers: answers) }
     }
 
+    /// Pictures to a channel, the words with the first; nothing goes when one of them is refused.
+    func sendPictures(_ place: Place, _ pictures: [Picture], words: String) async -> Bool {
+        await talkAction(place) { _ = try await $0.sendPictures(place: place, pictures: pictures, words: words) }
+    }
+
     func sendAgain(_ place: Place, _ id: String) async {
         await talkAction(place) { try await $0.sendAgain(place: place, id: id) }
     }

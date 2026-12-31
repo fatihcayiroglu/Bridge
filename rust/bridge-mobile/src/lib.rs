@@ -15,6 +15,7 @@ mod links;
 mod notices;
 mod pairing;
 mod people;
+mod pictures;
 mod play;
 mod profile;
 mod sealed;
@@ -34,6 +35,7 @@ pub use links::{LinkPlace, Opened, opened_link};
 pub use notices::Notices;
 pub use pairing::{PairAsk, PairOffer, Paired};
 pub use people::{AskRow, BlockedRow, FriendRow, PeopleView, Presence};
+pub use pictures::{PICTURES_AT_MOST, Picture};
 pub use play::{
     Frame, GameControl, GameInfo, GamePress, Gesture, LookChoice, LookPart, MatchView, NameTag,
     PlayNotice, PlayView, PlayerRow, ReportWhy, RoundPhase, Stage, WorldPerson,

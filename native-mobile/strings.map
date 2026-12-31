@@ -282,3 +282,7 @@ cup_winner CupWinner
 cup_leave_ask CupLeaveAsk
 join Join
 leave Leave
+picture_take PhoneTakePicture
+pictures_choose PhoneChoosePictures
+picture_unreadable PhonePictureUnreadable
+pictures_sending PhonePicturesSending

@@ -18,7 +18,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | S5 | Status bar, safe areas, keyboard: nothing under them | `StatusBar`, `Keyboard` | built | built |
 | S6 | No network: say so, keep what was read, send what was written once it is back | `Network`, offline queue | built¹ | built¹ |
 | S7 | Unlock with fingerprint or face | biometric plugin | built¹⁴ | built¹⁴ |
-| S8 | Camera, one picture, up to ten pictures | `Camera` | none | none |
+| S8 | Camera, one picture, up to ten pictures | `Camera` | built¹⁷ | built¹⁷ |
 | S9 | Share out, open a link in the browser, haptics, number on the icon | plugins | built¹³ | built¹³ |
 | S10 | Voice goes on in the background, with a bar to mute and leave | background audio | none | none |
 | S11 | Keys of the local store in the system's vault | `mobile/plugins/local-first-crypto` | built² | built² |
@@ -123,3 +123,9 @@ links against a real server in `live_server.rs`). Not there: `https://*.bridge.a
 app links and associated domains.
 ¹⁶ Only renaming a server, by its owner (2026-12-31, `bridge-mobile/src/servers.rs`, tested against a real server); the
 rest of a server's settings is on the desktop and the web only.
+¹⁷ Pictures to a channel (2026-12-31): one taken with the phone's own camera, or up to ten chosen with the system's
+picker, the words with the first. Neither asks for a permission of the app on Android (the camera app and the picker
+ask themselves); iOS asks for the camera when a picture is taken. HEIC and other kinds become a JPEG on the phone;
+the server checks each one as any file and takes away what it says of where it was taken
+(`bridge-mobile/src/pictures.rs`, two pictures sent to a real server in `live_server.rs`). Not there: pictures in
+direct and group messages, whose sending on the server takes no files yet, and in encrypted conversations.

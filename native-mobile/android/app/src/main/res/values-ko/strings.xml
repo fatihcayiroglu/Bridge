@@ -281,4 +281,8 @@
     <string name="cup_leave_ask" formatted="false">토너먼트에서 나갈까요? 이미 시작했다면 상대가 다음 라운드로 올라갑니다:</string>
     <string name="join" formatted="false">참여</string>
     <string name="leave" formatted="false">나가기</string>
+    <string name="picture_take" formatted="false">사진 찍기</string>
+    <string name="pictures_choose" formatted="false">사진을 열 장까지 고르기</string>
+    <string name="picture_unreadable" formatted="false">이 사진을 읽을 수 없습니다</string>
+    <string name="pictures_sending" formatted="false">사진을 보내는 중…</string>
 </resources>

@@ -207,6 +207,9 @@ final class SessionTests: XCTestCase {
         XCTAssertNil(cups)
         let left = await session.leaveServer("s")
         XCTAssertFalse(left)
+        let picture = Picture(name: "a.jpg", kind: "image/jpeg", bytes: Data([1]))
+        let pictures = await session.sendPictures(.channel(serverId: "s", channelId: "c"), [picture], words: "")
+        XCTAssertFalse(pictures)
         let hidden = await session.setHidden(true)
         XCTAssertNil(hidden)
     }

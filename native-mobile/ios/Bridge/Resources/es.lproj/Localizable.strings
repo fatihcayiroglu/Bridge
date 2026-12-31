@@ -279,3 +279,7 @@
 "cup_leave_ask" = "¿Dejar el torneo? Si ya ha empezado, tu rival pasa de ronda:";
 "join" = "Unirse";
 "leave" = "Salir";
+"picture_take" = "Hacer una foto";
+"pictures_choose" = "Elegir hasta diez fotos";
+"picture_unreadable" = "No se pudo leer esta foto";
+"pictures_sending" = "Enviando las fotos…";

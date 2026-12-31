@@ -279,3 +279,7 @@
 "cup_leave_ask" = "トーナメントを抜けますか？開始後は対戦相手が勝ち進みます：";
 "join" = "参加";
 "leave" = "退出";
+"picture_take" = "写真を撮る";
+"pictures_choose" = "写真を10枚まで選ぶ";
+"picture_unreadable" = "この写真を読み込めませんでした";
+"pictures_sending" = "写真を送信しています…";

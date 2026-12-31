@@ -281,4 +281,8 @@
     <string name="cup_leave_ask" formatted="false">トーナメントを抜けますか？開始後は対戦相手が勝ち進みます：</string>
     <string name="join" formatted="false">参加</string>
     <string name="leave" formatted="false">退出</string>
+    <string name="picture_take" formatted="false">写真を撮る</string>
+    <string name="pictures_choose" formatted="false">写真を10枚まで選ぶ</string>
+    <string name="picture_unreadable" formatted="false">この写真を読み込めませんでした</string>
+    <string name="pictures_sending" formatted="false">写真を送信しています…</string>
 </resources>

@@ -279,3 +279,7 @@
 "cup_leave_ask" = "退出锦标赛？如果已经开始，你的对手将晋级：";
 "join" = "加入";
 "leave" = "离开";
+"picture_take" = "拍照";
+"pictures_choose" = "最多选择十张照片";
+"picture_unreadable" = "无法读取这张照片";
+"pictures_sending" = "正在发送照片…";
