@@ -590,7 +590,7 @@ final class Session: ObservableObject {
         await step { try await $0.useTemplate(shown: shown, name: name) } != nil
     }
 
-    private func step<T>(_ work: (Bridge) async throws -> T) async -> T? {
+    private func step<T: Sendable>(_ work: (Bridge) async throws -> T) async -> T? {
         guard let bridge else { return nil }
         var done: T?
         let ok = await attempt { done = try await work(bridge) }
