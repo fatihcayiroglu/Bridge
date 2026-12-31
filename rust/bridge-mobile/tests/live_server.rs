@@ -894,6 +894,47 @@ async fn a_phone_joins_a_server_by_an_invite() {
         .expect("the invite is used");
     assert_eq!(joined, server.id);
     assert!(phone_b.servers().iter().any(|row| row.id == server.id));
+
+    // A link that names only a channel leads to it among this person's servers; one of a stranger's server leads
+    // nowhere, and a link to a person with no conversation yet starts none.
+    let channel = host
+        .api
+        .create_channel(&host.token, &server.id, "baglanti")
+        .await
+        .unwrap();
+    let link =
+        bridge_mobile::opened_link(&format!("com.bridge.app://channel/{}", channel.id)).unwrap();
+    let led = phone_b
+        .place_of_link(link)
+        .await
+        .unwrap()
+        .expect("the channel is found");
+    assert_eq!(
+        led.place,
+        Place::Channel {
+            server_id: server.id.clone(),
+            channel_id: channel.id.clone()
+        }
+    );
+    assert_eq!(led.title, "# baglanti");
+    let elsewhere = host
+        .api
+        .create_server(&host.token, "Yabancı")
+        .await
+        .unwrap();
+    let theirs = host
+        .api
+        .create_channel(&host.token, &elsewhere.id, "kapali")
+        .await
+        .unwrap();
+    let link = bridge_mobile::opened_link(&format!(
+        "bridge://server/{}/channel/{}",
+        elsewhere.id, theirs.id
+    ))
+    .unwrap();
+    assert_eq!(phone_b.place_of_link(link).await, Ok(None));
+    let link = bridge_mobile::opened_link(&format!("bridge://dm/{}", host.id)).unwrap();
+    assert_eq!(phone_b.place_of_link(link).await, Ok(None));
 }
 
 /// End-to-end encrypted direct messages between two phones (ADR-0016): one begins encryption, the other is let in,

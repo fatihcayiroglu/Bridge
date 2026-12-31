@@ -77,6 +77,7 @@ struct BridgeApp: App {
             Root(look: $look)
                 .environmentObject(session)
                 .environmentObject(lock)
+                .onOpenURL { url in session.openLink(url.absoluteString) }
                 .task {
                     let cues = Cues()
                     session.onSound = { cue, from in cues.play(cue, from: from) }

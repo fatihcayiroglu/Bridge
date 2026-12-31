@@ -1,5 +1,6 @@
 package com.bridge.mobile.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -25,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bridge.core.Opened
 import com.bridge.core.Place
 import com.bridge.core.ServerRow
 import com.bridge.mobile.Screen
@@ -49,12 +51,18 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.data?.let { (application as BridgeApplication).session.openLink(it.toString()) }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val app = application as BridgeApplication
         val cues = Cues(this)
         app.session.onSound = { cue, from -> cues.play(cue, from, window?.decorView) }
+        if (savedInstanceState == null) intent?.data?.let { app.session.openLink(it.toString()) }
         setContent {
             val look by app.look.collectAsStateWithLifecycle()
             BridgeTheme(look) {
@@ -84,6 +92,24 @@ fun BridgeApp(app: BridgeApplication, session: Session) {
                 return
             }
             val stack = remember(s.me.id) { mutableStateListOf<Route>() }
+            val opened by session.opened.collectAsStateWithLifecycle()
+            // A link shows a place; joining a server by one is still asked on the list of servers.
+            LaunchedEffect(opened) {
+                when (val link = opened) {
+                    null -> return@LaunchedEffect
+                    // The list of servers asks, and says it is followed.
+                    is Opened.Invite -> {
+                        stack.clear()
+                        return@LaunchedEffect
+                    }
+                    is Opened.Server -> {
+                        session.loadHome()
+                        session.servers.value.find { it.id == link.serverId }?.let { stack.add(Route.Server(it)) }
+                    }
+                    is Opened.Channel, is Opened.Direct -> session.placeOfLink(link)?.let { stack.add(Route.Talk(it.place, it.title)) }
+                }
+                session.followed()
+            }
             // Back closes what is on top; at the list itself the system leaves the app (S4).
             BackHandler(enabled = stack.isNotEmpty()) { stack.removeAt(stack.lastIndex) }
             when (val top = stack.lastOrNull()) {

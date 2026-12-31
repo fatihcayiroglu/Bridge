@@ -12,6 +12,8 @@ import com.bridge.core.Frame
 import com.bridge.core.GameInfo
 import com.bridge.core.GamePress
 import com.bridge.core.Link
+import com.bridge.core.LinkPlace
+import com.bridge.core.Opened
 import com.bridge.core.PairAsk
 import com.bridge.core.PairOffer
 import com.bridge.core.Paired
@@ -29,6 +31,7 @@ import com.bridge.core.Vault
 import com.bridge.core.Watcher
 import com.bridge.core.AccountPage
 import com.bridge.core.accountPage
+import com.bridge.core.openedLink
 import com.bridge.core.serverAddress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -449,6 +452,28 @@ class Session(
         attempt { bridge.loadDirects() }
         _servers.value = bridge.servers()
         _directs.value = bridge.directs()
+    }
+
+    private val _opened = MutableStateFlow<Opened?>(null)
+
+    /** A link that opened the app, until the screen has followed it. */
+    val opened: StateFlow<Opened?> = _opened.asStateFlow()
+
+    /** A link the system handed over; what is not a place is dropped. */
+    fun openLink(url: String) {
+        openedLink(url)?.let { _opened.value = it }
+    }
+
+    fun followed() {
+        _opened.value = null
+    }
+
+    /** The conversation a link leads to among this person's own; null where there is none. */
+    suspend fun placeOfLink(link: Opened): LinkPlace? {
+        val bridge = bridge ?: return null
+        var found: LinkPlace? = null
+        attempt { found = bridge.placeOfLink(link) }
+        return found
     }
 
     /** Joins the server of an invite, typed as its code or pasted as its link; gives its row once the server let in. */

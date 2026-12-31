@@ -11,6 +11,7 @@ mod bridge;
 mod cues;
 mod devices;
 mod find;
+mod links;
 mod pairing;
 mod people;
 mod play;
@@ -25,6 +26,7 @@ pub use bridge::{Bridge, Entered, Vault, VaultError, Watcher, invite_code};
 pub use cues::{CUE_RATE, Cue, cue_sound};
 pub use devices::{SessionRow, SessionsView};
 pub use find::{Found, SavedRow};
+pub use links::{LinkPlace, Opened, opened_link};
 pub use pairing::{PairAsk, PairOffer, Paired};
 pub use people::{AskRow, BlockedRow, FriendRow, PeopleView, Presence};
 pub use play::{

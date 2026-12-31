@@ -167,6 +167,18 @@ final class SessionTests: XCTestCase {
         XCTAssertTrue(AppLock(defaults: kept).locked, "on: a new start is covered")
     }
 
+    func testALinkThatOpensTheAppNamesAPlaceAndNeverASignIn() async {
+        let session = Session(vault: MemoryVault(), defaults: defaults())
+        session.openLink("bridge://auth/callback?token=abc")
+        XCTAssertNil(session.opened, "a sign-in is never read from a link")
+        session.openLink("com.bridge.app://invite/a1b2")
+        XCTAssertEqual(session.opened, .invite(code: "a1b2"))
+        session.followed()
+        XCTAssertNil(session.opened)
+        let led = await session.placeOfLink(.direct(userId: "u1"))
+        XCTAssertNil(led, "signed in nowhere: it leads nowhere")
+    }
+
     func testPinsAndASearchNeedASignInFirst() async {
         let session = Session(vault: MemoryVault(), defaults: defaults())
         let pinned = await session.pinned(serverId: "s", channelId: "c")

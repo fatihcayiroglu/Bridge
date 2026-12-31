@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bridge.core.Face
 import com.bridge.core.Found
+import com.bridge.core.Opened
 import com.bridge.core.Person
 import com.bridge.core.Place
 import com.bridge.core.SavedRow
@@ -132,7 +133,17 @@ internal fun Bar(title: String, back: (() -> Unit)?, session: Session, actions: 
 fun HomeScreen(app: BridgeApplication, session: Session, me: Person, open: (Route) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var joining by rememberSaveable { mutableStateOf(false) }
+    var invite by rememberSaveable { mutableStateOf("") }
     val servers by session.servers.collectAsStateWithLifecycle()
+    val opened by session.opened.collectAsStateWithLifecycle()
+    LaunchedEffect(opened) {
+        (opened as? Opened.Invite)?.let { link ->
+            tab = 0
+            invite = link.code
+            joining = true
+            session.followed()
+        }
+    }
     val directs by session.directs.collectAsStateWithLifecycle()
     LaunchedEffect(me.id) { session.loadHome() }
     Scaffold(
@@ -171,7 +182,7 @@ fun HomeScreen(app: BridgeApplication, session: Session, me: Person, open: (Rout
         } else LazyColumn(Modifier.fillMaxSize().padding(padding)) {
             if (tab == 0) {
                 item(key = "join") {
-                    OutlinedButton(onClick = { joining = true }, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                    OutlinedButton(onClick = { invite = ""; joining = true }, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
                         Text(stringResource(R.string.join_server))
                     }
                 }
@@ -186,7 +197,7 @@ fun HomeScreen(app: BridgeApplication, session: Session, me: Person, open: (Rout
         }
     }
     if (joining) {
-        JoinDialog(close = { joining = false }) { typed ->
+        JoinDialog(invite, close = { joining = false }) { typed ->
             app.scope.launch { session.joinByInvite(typed)?.let { open(Route.Server(it)) } }
         }
     }
@@ -194,8 +205,8 @@ fun HomeScreen(app: BridgeApplication, session: Session, me: Person, open: (Rout
 
 /** The code of an invite, or its link pasted whole; the server says whether it lets in. */
 @Composable
-private fun JoinDialog(close: () -> Unit, join: (String) -> Unit) {
-    var typed by rememberSaveable { mutableStateOf("") }
+private fun JoinDialog(start: String, close: () -> Unit, join: (String) -> Unit) {
+    var typed by rememberSaveable(start) { mutableStateOf(start) }
     AlertDialog(
         onDismissRequest = close,
         title = { Text(stringResource(R.string.join_server)) },

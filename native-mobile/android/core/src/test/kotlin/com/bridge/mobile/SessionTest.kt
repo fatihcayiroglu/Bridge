@@ -9,6 +9,7 @@ import com.bridge.core.Stage
 import com.bridge.core.Watcher
 import com.bridge.core.inviteCode
 import com.bridge.core.Link
+import com.bridge.core.Opened
 import com.bridge.core.Place
 import com.bridge.core.SealedTrouble
 import com.bridge.core.Trouble
@@ -103,6 +104,21 @@ class SessionTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val session = Session(scope, MemoryVault(), MemoryAddress())
         assertNull(session.joinByInvite("a1b2"), "signed in nowhere: no server is joined")
+        session.close()
+        scope.cancel()
+    }
+
+    @Test
+    fun `a link that opens the app names a place and never a sign-in`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val session = Session(scope, MemoryVault(), MemoryAddress())
+        session.openLink("bridge://auth/callback?token=abc")
+        assertNull(session.opened.value, "a sign-in is never read from a link")
+        session.openLink("com.bridge.app://invite/a1b2")
+        assertEquals(Opened.Invite("a1b2"), session.opened.value)
+        session.followed()
+        assertNull(session.opened.value)
+        assertNull(session.placeOfLink(Opened.Direct("u1")), "signed in nowhere: it leads nowhere")
         session.close()
         scope.cancel()
     }

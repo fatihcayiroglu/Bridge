@@ -22,6 +22,14 @@ targets:
       - path: Bridge/Sources
       - path: Bridge/Resources
       - path: Bridge/Bridge.entitlements
+    # Links to a place (S3): `com.bridge.app://` is the app's own; `bridge://` is taken by Apple's Watch app, where the
+    # system lets it through it still works. The core reads only places from them, never a sign-in.
+    info:
+      path: Bridge/Info.plist
+      properties:
+        CFBundleURLTypes:
+          - CFBundleURLName: com.bridge.app.links
+            CFBundleURLSchemes: [com.bridge.app, bridge]
         buildPhase: none
       # Written by UniFFI from the compiled core, never by hand.
       - path: Core/BridgeCore.swift

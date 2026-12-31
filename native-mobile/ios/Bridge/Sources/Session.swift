@@ -168,6 +168,8 @@ final class Session: ObservableObject {
     /// The world of a voice channel and its match, as the core last said; `nil` before it was asked once.
     @Published private(set) var play: PlayView?
     @Published var problem: Problem?
+    /// A link that opened the app, until the screen has followed it.
+    @Published private(set) var opened: Opened?
     /// A sound is due (the core decides when, rust/bridge-mobile/src/cues.rs); `from` names who wrote.
     var onSound: (@MainActor (Cue, String) -> Void)?
 
@@ -494,6 +496,23 @@ final class Session: ObservableObject {
         await attempt { try await bridge.loadDirects() }
         servers = bridge.servers()
         directs = bridge.directs()
+    }
+
+    /// A link the system handed over; what is not a place is dropped.
+    func openLink(_ url: String) {
+        if let link = openedLink(url: url) { opened = link }
+    }
+
+    func followed() {
+        opened = nil
+    }
+
+    /// The conversation a link leads to among this person's own; nil where there is none.
+    func placeOfLink(_ link: Opened) async -> LinkPlace? {
+        guard let bridge else { return nil }
+        var found: LinkPlace?
+        await attempt { found = try await bridge.placeOfLink(link: link) }
+        return found
     }
 
     /// Joins the server of an invite, typed as its code or pasted as its link; gives its row once the server let in.

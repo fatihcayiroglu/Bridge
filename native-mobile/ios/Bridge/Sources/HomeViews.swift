@@ -68,6 +68,8 @@ struct HomeView: View {
                     }
                 }
                 .navigationTitle(String(localized: "servers"))
+                // A link shows a place; joining a server by one is still asked.
+                .task(id: session.opened) { await follow(session.opened) }
                 // The code of an invite, or its link pasted whole; the server says whether it lets in.
                 .alert(String(localized: "join_server"), isPresented: $joining) {
                     TextField(String(localized: "invite_field"), text: $invite)
@@ -114,6 +116,22 @@ struct HomeView: View {
         }
         .task(id: me.id) { await session.loadHome() }
         .refreshable { await session.loadHome() }
+    }
+
+    private func follow(_ link: Opened?) async {
+        guard let link else { return }
+        switch link {
+        case .invite(let code):
+            path = []
+            invite = code
+            joining = true
+        case .server(let serverId):
+            await session.loadHome()
+            if let row = session.servers.first(where: { $0.id == serverId }) { path.append(.server(row)) }
+        case .channel, .direct:
+            if let led = await session.placeOfLink(link) { path.append(.talk(led.place, led.title)) }
+        }
+        session.followed()
     }
 
     private var settings: some ToolbarContent {

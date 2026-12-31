@@ -13,7 +13,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 |---|---|---|---|---|
 | S1 | Push: register, unregister, clear the number, open the right conversation from a tap | `POST /push/register`, `/unregister`, `/badge/clear`; channel `bridge_default` | none | none |
 | S2 | Local notifications | `@capacitor/local-notifications` | none | none |
-| S3 | Links `com.bridge.app://`, `bridge://` and `https://*.bridge.app` | intent filters, associated domains | none | none |
+| S3 | Links `com.bridge.app://`, `bridge://` and `https://*.bridge.app` | intent filters, associated domains | built¹⁵ | built¹⁵ |
 | S4 | Back button: closes what is on top, then leaves the app in the background | `mobile/` shell | built | – |
 | S5 | Status bar, safe areas, keyboard: nothing under them | `StatusBar`, `Keyboard` | built | built |
 | S6 | No network: say so, keep what was read, send what was written once it is back | `Network`, offline queue | built¹ | built¹ |
@@ -106,3 +106,8 @@ held for its menu (2026-12-31). Not there: opening links of a message in the bro
 has seen the person; then Bridge is covered whenever it goes behind other apps, until the system sees the person again by
 fingerprint or face, or else by the screen lock or passcode, so that nobody is locked out by a sensor. Android 11 and later
 (`AppLock.kt`, the system's own prompt), iOS (`AppLock.swift`, Face ID or Touch ID). Not tried on a real phone.
+¹⁵ Links of the app's own schemes (2026-12-31): an invite (the person is asked before joining), a server, a channel with
+or without its server (looked for among the person's own, at most 25 servers, as on the desktop) and a direct conversation
+the person already has; a link never starts one, and never carries a sign-in (`bridge-mobile/src/links.rs`, a phone followed
+links against a real server in `live_server.rs`). Not there: `https://*.bridge.app`, which needs the site's own files for
+app links and associated domains.
