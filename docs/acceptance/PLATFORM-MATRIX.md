@@ -21,15 +21,15 @@ Generated from `docs/acceptance/platform-matrix.json` by `scripts/acceptance/pla
 | voice | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
 | video | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
 | screen sharing | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ⬜ | ⬜ | ⬜ | 📱 | ⬜ |
-| games | ✅ | ⬜ | ✅ | ✅ | ⬜ | ⬜ | ◐ | ◐ | ◐ | ✅ | ✅ |
-| file transfers | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ✅ | ⬜ | ⬜ | ⬜ | ✅ |
+| games | ✅ | ⬜ | ✅ | ✅ | ◐ | ⬜ | ◐ | ◐ | ◐ | ✅ | ✅ |
+| file transfers | ⬜ | ⬜ | ⬜ | ⬜ | ◐ | ⬜ | ✅ | ⬜ | ⬜ | ⬜ | ✅ |
 | recovery | ⬜ | ⬜ | ⬜ | ⬜ | ✅ | ◐ | ✅ | ✅ | ✅ | ◐ | ✅ |
 | installers | 🔨 | ✅ | ✅ | 🔨 | ✅ | ✅ | — | — | — | 🔨 | ✅ |
 | updates | ◐ | ◐ | ◐ | ◐ | — | — | — | — | — | 📱 | ◐ |
 | battery | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | — | — | — | 📱 | 📱 |
 | thermal | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | — | — | — | 📱 | 📱 |
 
-Cells: automated 74, partial 13, builds 3, physical 84, gap 44, n/a 24.
+Cells: automated 74, partial 15, builds 3, physical 84, gap 42, n/a 24.
 
 ## Hardware-dependent gaps
 
@@ -78,13 +78,11 @@ Cells: automated 74, partial 13, builds 3, physical 84, gap 44, n/a 24.
 - screen sharing / webkit: No screen sharing test.
 - screen sharing / x86-64: No screen sharing test.
 - games / linux-x11: Games are not driven under X11.
-- games / android: No game test on Android.
 - games / ios: No game test on iOS.
 - file transfers / windows: Not driven inside the desktop shell.
 - file transfers / linux-x11: Not driven inside the desktop shell.
 - file transfers / linux-wayland: Not driven inside the desktop shell.
 - file transfers / macos: Not driven inside the desktop shell.
-- file transfers / android: No upload test on Android.
 - file transfers / ios: No upload test on iOS.
 - file transfers / firefox: Uploads tested in Chromium only.
 - file transfers / webkit: Uploads tested in Chromium only.

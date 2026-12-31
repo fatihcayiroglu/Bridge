@@ -1424,9 +1424,11 @@
     ]
    },
    "android": {
-    "state": "gap",
-    "evidence": [],
-    "note": "No game test on Android."
+    "state": "partial",
+    "evidence": [
+     "android_core"
+    ],
+    "note": "The shared core walks into the world and plays a round of Tower Chaos against a real server (live_server.rs); the Android screens are not driven."
    },
    "ios": {
     "state": "gap",
@@ -1491,9 +1493,11 @@
     "note": "Not driven inside the desktop shell."
    },
    "android": {
-    "state": "gap",
-    "evidence": [],
-    "note": "No upload test on Android."
+    "state": "partial",
+    "evidence": [
+     "android_core"
+    ],
+    "note": "The shared core sends pictures to a channel of a real server and opens what came (live_server.rs); the Android screens are not driven."
    },
    "ios": {
     "state": "gap",
