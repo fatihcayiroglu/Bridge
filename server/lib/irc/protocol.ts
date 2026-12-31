@@ -81,8 +81,9 @@ function middle(param: string): string {
 /** Writes a command; the last parameter may hold spaces. CR, LF and NUL are taken out of every part. */
 export function format(command: string, ...params: string[]): string {
   if (!/^([A-Z]+|\d{3})$/.test(command)) throw new Error(`not an IRC command: ${command}`);
-  if (params.length === 0) return command;
-  const last = params[params.length - 1].replace(BREAKS, ' ');
+  const final = params[params.length - 1];
+  if (final === undefined) return command;
+  const last = final.replace(BREAKS, ' ');
   const head = params.slice(0, -1).map(middle);
   const trailing = last === '' || last.includes(' ') || last.startsWith(':') ? `:${last}` : last;
   return [command, ...head, trailing].join(' ');
@@ -139,7 +140,7 @@ export function saslPlain(user: string, password: string): string[] {
 /** CTCP ACTION (`/me`): the words of an action, or `null` for any other message. */
 export function actionOf(text: string): string | null {
   const m = /^\x01ACTION ?(.*?)\x01?$/.exec(text);
-  return m ? m[1] : null;
+  return m ? (m[1] ?? '') : null;
 }
 
 /** IRC's colours, bold and the like, taken out: Bridge shows its own. */
