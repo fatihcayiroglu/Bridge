@@ -39,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -67,8 +68,10 @@ import com.bridge.core.NameTag
 import com.bridge.core.PlayNotice
 import com.bridge.core.PlayView
 import com.bridge.core.ReportWhy
+import com.bridge.core.ResultsView
 import com.bridge.core.RoundPhase
 import com.bridge.core.Stage
+import com.bridge.core.TournamentRow
 import com.bridge.core.WorldPerson
 import com.bridge.mobile.Session
 import kotlinx.coroutines.CoroutineScope
@@ -138,6 +141,7 @@ fun WorldScreen(scope: CoroutineScope, session: Session, route: Route.World, bac
                     Look(session, view)
                     Others(session, view)
                     Games(session)
+                    Results(scope, session, route.serverId)
                     OutlinedButton(onClick = { session.leaveWorld(); back() }) { Text(stringResource(R.string.world_leave)) }
                 }
                 else -> view.playing?.let { match ->
@@ -160,6 +164,66 @@ private fun Gestures(session: Session, view: PlayView) {
         } else {
             OutlinedButton(onClick = { session.gesture(Gesture.SIT) }) { Text(stringResource(R.string.world_sit)) }
         }
+    }
+}
+
+/** The results of the community and this person's own, and the tournaments one may join or leave. */
+@Composable
+private fun Results(scope: CoroutineScope, session: Session, serverId: String) {
+    var results by remember(serverId) { mutableStateOf<ResultsView?>(null) }
+    var cups by remember(serverId) { mutableStateOf<List<TournamentRow>?>(null) }
+    var shown by rememberSaveable(serverId) { mutableStateOf(false) }
+    var leaving by remember(serverId) { mutableStateOf<TournamentRow?>(null) }
+    OutlinedButton(onClick = {
+        shown = !shown
+        if (shown) scope.launch { results = session.gameResults(serverId); cups = session.tournaments(serverId) }
+    }) { Text(stringResource(R.string.games_results)) }
+    if (!shown) return
+    results?.let { all ->
+        Text(stringResource(R.string.games_ranking), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+        if (all.standings.isEmpty()) Text(stringResource(R.string.games_nobody_played))
+        all.standings.forEachIndexed { i, row ->
+            Text(
+                stringResource(R.string.games_rank, (i + 1).toString(), row.name, row.won.toString(), row.played.toString()),
+                color = if (row.you) MaterialTheme.colorScheme.primary else Color.Unspecified,
+            )
+        }
+        if (all.mine.isNotEmpty()) {
+            Text(stringResource(R.string.games_own), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+            all.mine.forEach { g -> Text(stringResource(R.string.games_record, g.title, g.won.toString(), g.played.toString())) }
+        }
+    }
+    cups?.let { rows ->
+        Text(stringResource(R.string.cups_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+        if (rows.isEmpty()) Text(stringResource(R.string.cup_none))
+        rows.forEach { cup ->
+            val state = when {
+                cup.winner != null -> stringResource(R.string.cup_winner, cup.winner!!)
+                cup.round == Round.OPEN -> stringResource(R.string.cup_open, cup.taken.toString(), cup.places.toString())
+                else -> stringResource(R.string.cup_running)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${cup.name} · ${cup.game} · $state", modifier = Modifier.weight(1f))
+                if (cup.youInIt && cup.round != Round.ENDED) {
+                    TextButton(onClick = { leaving = cup }) { Text(stringResource(R.string.leave)) }
+                } else if (cup.round == Round.OPEN && cup.taken < cup.places) {
+                    TextButton(onClick = { scope.launch { session.joinTournament(serverId, cup.id)?.let { cups = it } } }) { Text(stringResource(R.string.join)) }
+                }
+            }
+        }
+    }
+    leaving?.let { cup ->
+        AlertDialog(
+            onDismissRequest = { leaving = null },
+            text = { Text("${stringResource(R.string.cup_leave_ask)} ${cup.name}") },
+            confirmButton = {
+                TextButton(onClick = {
+                    leaving = null
+                    scope.launch { session.leaveTournament(serverId, cup.id)?.let { cups = it } }
+                }) { Text(stringResource(R.string.leave)) }
+            },
+            dismissButton = { TextButton(onClick = { leaving = null }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
 }
 

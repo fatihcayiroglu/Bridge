@@ -267,4 +267,18 @@
     <string name="world_part_top">Верх: %1$s/%2$s</string>
     <string name="world_part_bottom">Низ: %1$s/%2$s</string>
     <string name="world_part_hat">Шляпа: %1$s/%2$s</string>
+    <string name="games_results" formatted="false">Результаты и достижения</string>
+    <string name="games_ranking" formatted="false">Рейтинг этого сообщества</string>
+    <string name="games_nobody_played" formatted="false">Здесь ещё не завершён ни один раунд.</string>
+    <string name="games_rank">%1$s. %2$s: побед %3$s из %4$s</string>
+    <string name="games_own" formatted="false">Твои игры</string>
+    <string name="games_record">%1$s: побед %2$s из %3$s</string>
+    <string name="cups_title" formatted="false">Турниры</string>
+    <string name="cup_none" formatted="false">Турниров пока нет.</string>
+    <string name="cup_open">запись открыта, игроков: %1$s из %2$s</string>
+    <string name="cup_running" formatted="false">идёт</string>
+    <string name="cup_winner">победитель: %1$s</string>
+    <string name="cup_leave_ask" formatted="false">Покинуть турнир? Если он начался, ваш соперник пройдёт дальше:</string>
+    <string name="join" formatted="false">Вступить</string>
+    <string name="leave" formatted="false">Выйти</string>
 </resources>

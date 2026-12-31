@@ -104,6 +104,7 @@ struct WorldView: View {
                 Others(people: view.others, canRemove: view.canRemove)
             }
             GameList()
+            ResultsPanel(serverId: serverId)
             Button(String(localized: "world_leave")) {
                 session.leaveWorld()
                 dismiss()
@@ -135,6 +136,78 @@ private struct Gestures: View {
             }
         }
         .buttonStyle(.bordered)
+    }
+}
+
+/// The results of the community and this person's own, and the tournaments one may join or leave.
+private struct ResultsPanel: View {
+    @EnvironmentObject private var session: Session
+    let serverId: String
+    @State private var shown = false
+    @State private var results: ResultsView?
+    @State private var cups: [TournamentRow]?
+    @State private var leaving: TournamentRow?
+
+    var body: some View {
+        Button(String(localized: "games_results")) {
+            shown.toggle()
+            if shown {
+                Task {
+                    results = await session.gameResults(serverId)
+                    cups = await session.tournaments(serverId)
+                }
+            }
+        }
+        .buttonStyle(.bordered)
+        if shown {
+            if let results {
+                Text(String(localized: "games_ranking")).font(.headline).accessibilityAddTraits(.isHeader)
+                if results.standings.isEmpty { Text(String(localized: "games_nobody_played")) }
+                ForEach(Array(results.standings.enumerated()), id: \.offset) { i, row in
+                    Text(String(format: String(localized: "games_rank"), String(i + 1), row.name, String(row.won), String(row.played)))
+                        .foregroundStyle(row.you ? Color.accentColor : Color.primary)
+                }
+                if !results.mine.isEmpty {
+                    Text(String(localized: "games_own")).font(.headline).accessibilityAddTraits(.isHeader)
+                    ForEach(results.mine, id: \.title) { g in
+                        Text(String(format: String(localized: "games_record"), g.title, String(g.won), String(g.played)))
+                    }
+                }
+            }
+            if let cups {
+                Text(String(localized: "cups_title")).font(.headline).accessibilityAddTraits(.isHeader)
+                if cups.isEmpty { Text(String(localized: "cup_none")) }
+                ForEach(cups, id: \.id) { cup in
+                    HStack {
+                        Text("\(cup.name) · \(cup.game) · \(state(cup))")
+                        Spacer()
+                        if cup.youInIt, cup.round != .ended {
+                            Button(String(localized: "leave")) { leaving = cup }
+                        } else if cup.round == .open, cup.taken < cup.places {
+                            Button(String(localized: "join")) {
+                                Task { if let rows = await session.joinTournament(serverId, cup.id) { cups = rows } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        EmptyView()
+            .confirmationDialog(String(localized: "cup_leave_ask"), isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }),
+                                titleVisibility: .visible, presenting: leaving) { cup in
+                Button(String(localized: "leave"), role: .destructive) {
+                    Task { if let rows = await session.leaveTournament(serverId, cup.id) { cups = rows } }
+                }
+                Button(String(localized: "cancel"), role: .cancel) {}
+            } message: { cup in
+                Text(cup.name)
+            }
+    }
+
+    private func state(_ cup: TournamentRow) -> String {
+        if let winner = cup.winner { return String(format: String(localized: "cup_winner"), winner) }
+        if cup.round == .open { return String(format: String(localized: "cup_open"), String(cup.taken), String(cup.places)) }
+        return String(localized: "cup_running")
     }
 }
 

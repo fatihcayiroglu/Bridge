@@ -267,4 +267,18 @@
     <string name="world_part_top">Üst: %1$s/%2$s</string>
     <string name="world_part_bottom">Alt: %1$s/%2$s</string>
     <string name="world_part_hat">Şapka: %1$s/%2$s</string>
+    <string name="games_results" formatted="false">Sonuçlar ve başarımlar</string>
+    <string name="games_ranking" formatted="false">Bu topluluğun sıralaması</string>
+    <string name="games_nobody_played" formatted="false">Burada henüz biten bir tur yok.</string>
+    <string name="games_rank">%1$s. %2$s: %4$s turda %3$s galibiyet</string>
+    <string name="games_own" formatted="false">Senin oyunların</string>
+    <string name="games_record">%1$s: %3$s turda %2$s galibiyet</string>
+    <string name="cups_title" formatted="false">Turnuvalar</string>
+    <string name="cup_none" formatted="false">Henüz turnuva yok.</string>
+    <string name="cup_open">kayıt açık, %1$s/%2$s oyuncu</string>
+    <string name="cup_running" formatted="false">sürüyor</string>
+    <string name="cup_winner">kazanan: %1$s</string>
+    <string name="cup_leave_ask" formatted="false">Turnuvadan ayrılıyor musun? Başladıysa rakibin bir üst tura geçer:</string>
+    <string name="join" formatted="false">Katıl</string>
+    <string name="leave" formatted="false">Ayrıl</string>
 </resources>

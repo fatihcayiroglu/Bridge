@@ -265,3 +265,17 @@
 "world_part_top" = "上衣：%1$@/%2$@";
 "world_part_bottom" = "下装：%1$@/%2$@";
 "world_part_hat" = "帽子：%1$@/%2$@";
+"games_results" = "战绩与成就";
+"games_ranking" = "本社区排行";
+"games_nobody_played" = "这里还没有完成的回合。";
+"games_rank" = "%1$@. %2$@：%4$@ 局 %3$@ 胜";
+"games_own" = "你的游戏";
+"games_record" = "%1$@：%3$@ 局 %2$@ 胜";
+"cups_title" = "锦标赛";
+"cup_none" = "还没有锦标赛。";
+"cup_open" = "报名中，%1$@/%2$@ 名玩家";
+"cup_running" = "进行中";
+"cup_winner" = "冠军：%1$@";
+"cup_leave_ask" = "退出锦标赛？如果已经开始，你的对手将晋级：";
+"join" = "加入";
+"leave" = "离开";

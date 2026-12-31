@@ -267,4 +267,18 @@
     <string name="world_part_top">上衣：%1$s/%2$s</string>
     <string name="world_part_bottom">下装：%1$s/%2$s</string>
     <string name="world_part_hat">帽子：%1$s/%2$s</string>
+    <string name="games_results" formatted="false">战绩与成就</string>
+    <string name="games_ranking" formatted="false">本社区排行</string>
+    <string name="games_nobody_played" formatted="false">这里还没有完成的回合。</string>
+    <string name="games_rank">%1$s. %2$s：%4$s 局 %3$s 胜</string>
+    <string name="games_own" formatted="false">你的游戏</string>
+    <string name="games_record">%1$s：%3$s 局 %2$s 胜</string>
+    <string name="cups_title" formatted="false">锦标赛</string>
+    <string name="cup_none" formatted="false">还没有锦标赛。</string>
+    <string name="cup_open">报名中，%1$s/%2$s 名玩家</string>
+    <string name="cup_running" formatted="false">进行中</string>
+    <string name="cup_winner">冠军：%1$s</string>
+    <string name="cup_leave_ask" formatted="false">退出锦标赛？如果已经开始，你的对手将晋级：</string>
+    <string name="join" formatted="false">加入</string>
+    <string name="leave" formatted="false">离开</string>
 </resources>

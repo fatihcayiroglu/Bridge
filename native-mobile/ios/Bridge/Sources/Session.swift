@@ -498,6 +498,31 @@ final class Session: ObservableObject {
         directs = bridge.directs()
     }
 
+    /// The results of the games in a server; nil where the server did not give them, and says why.
+    func gameResults(_ serverId: String) async -> ResultsView? {
+        guard let bridge else { return nil }
+        var results: ResultsView?
+        await attempt { results = try await bridge.gameResults(serverId: serverId) }
+        return results
+    }
+
+    func tournaments(_ serverId: String) async -> [TournamentRow]? { await cupStep { try await $0.tournaments(serverId: serverId) } }
+
+    func joinTournament(_ serverId: String, _ id: String) async -> [TournamentRow]? {
+        await cupStep { try await $0.joinTournament(serverId: serverId, id: id) }
+    }
+
+    func leaveTournament(_ serverId: String, _ id: String) async -> [TournamentRow]? {
+        await cupStep { try await $0.leaveTournament(serverId: serverId, id: id) }
+    }
+
+    private func cupStep(_ step: (Bridge) async throws -> [TournamentRow]) async -> [TournamentRow]? {
+        guard let bridge else { return nil }
+        var rows: [TournamentRow]?
+        await attempt { rows = try await step(bridge) }
+        return rows
+    }
+
     /// This person's profile as the server has it; nil where it did not say, and says why.
     func profile() async -> Profile? { await profileStep { try await $0.profile() } }
 

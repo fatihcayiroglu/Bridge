@@ -265,3 +265,17 @@
 "world_part_top" = "Parte de cima: %1$@/%2$@";
 "world_part_bottom" = "Parte de baixo: %1$@/%2$@";
 "world_part_hat" = "Chapéu: %1$@/%2$@";
+"games_results" = "Resultados e conquistas";
+"games_ranking" = "Classificação desta comunidade";
+"games_nobody_played" = "Ainda não terminou nenhuma ronda aqui.";
+"games_rank" = "%1$@. %2$@: %3$@ vitórias em %4$@";
+"games_own" = "Os teus jogos";
+"games_record" = "%1$@: %2$@ vitórias em %3$@";
+"cups_title" = "Torneios";
+"cup_none" = "Ainda não há torneios.";
+"cup_open" = "inscrições abertas, %1$@ de %2$@ jogadores";
+"cup_running" = "a decorrer";
+"cup_winner" = "vencedor: %1$@";
+"cup_leave_ask" = "Sair do torneio? Se já começou, o teu adversário segue em frente:";
+"join" = "Entrar";
+"leave" = "Sair";

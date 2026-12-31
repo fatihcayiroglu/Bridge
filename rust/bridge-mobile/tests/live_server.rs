@@ -981,6 +981,61 @@ async fn a_phone_invites_renames_and_leaves() {
     assert!(phone_a.servers().iter().any(|s| s.id == server.id));
 }
 
+/// A phone reads the results of the games and joins and leaves a tournament someone who manages them made.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phone_reads_results_and_joins_a_tournament() {
+    use bridge_mobile::Round;
+    let base = base();
+    let host = person(&base, "cup_host").await;
+    let guest = person(&base, "cup_guest").await;
+    let server = host.api.create_server(&host.token, "Kupa").await.unwrap();
+    let code = host
+        .api
+        .create_invite(&host.token, &server.id)
+        .await
+        .unwrap();
+    guest.api.use_invite(&guest.token, &code).await.unwrap();
+    let cup = host
+        .api
+        .tournament_create(&host.token, &server.id, "Kış Kupası", "tower-chaos", 4)
+        .await
+        .expect("a tournament");
+    let keys = Arc::new(Keys::default());
+    let (bridge, _told) = phone(&base, &keys);
+    let Entered::In { .. } = bridge
+        .sign_in(guest.name.clone(), guest.password.clone())
+        .await
+        .unwrap()
+    else {
+        panic!("no second step on this account")
+    };
+    let results = bridge.game_results(server.id.clone()).await.unwrap();
+    assert!(results.mine.iter().all(|g| g.won <= g.played));
+    let listed = bridge.tournaments(server.id.clone()).await.unwrap();
+    let row = listed
+        .iter()
+        .find(|t| t.id == cup.id)
+        .expect("the tournament is listed");
+    assert_eq!(
+        (row.name.as_str(), row.places, row.round),
+        ("Kış Kupası", 4, Round::Open)
+    );
+    assert_eq!(row.game, "Tower Chaos 3D", "named as in the shared catalogue");
+    assert!(!row.you_in_it);
+    let joined = bridge
+        .join_tournament(server.id.clone(), cup.id.clone())
+        .await
+        .unwrap();
+    let row = joined.iter().find(|t| t.id == cup.id).unwrap();
+    assert!(row.you_in_it);
+    assert_eq!(row.taken, 1);
+    let left = bridge
+        .leave_tournament(server.id.clone(), cup.id.clone())
+        .await
+        .unwrap();
+    assert!(!left.iter().find(|t| t.id == cup.id).unwrap().you_in_it);
+}
+
 /// A phone joins a server by the link of an invite that someone else made, and finds it among its servers;
 /// a code nobody made is no invite.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -267,4 +267,18 @@
     <string name="world_part_top">상의: %1$s/%2$s</string>
     <string name="world_part_bottom">하의: %1$s/%2$s</string>
     <string name="world_part_hat">모자: %1$s/%2$s</string>
+    <string name="games_results" formatted="false">결과와 업적</string>
+    <string name="games_ranking" formatted="false">이 커뮤니티의 순위</string>
+    <string name="games_nobody_played" formatted="false">아직 끝난 라운드가 없습니다.</string>
+    <string name="games_rank">%1$s. %2$s: %4$s판 중 %3$s승</string>
+    <string name="games_own" formatted="false">내 게임</string>
+    <string name="games_record">%1$s: %3$s판 중 %2$s승</string>
+    <string name="cups_title" formatted="false">토너먼트</string>
+    <string name="cup_none" formatted="false">아직 토너먼트가 없습니다.</string>
+    <string name="cup_open">참가 접수 중, %2$s명 중 %1$s명</string>
+    <string name="cup_running" formatted="false">진행 중</string>
+    <string name="cup_winner">우승: %1$s</string>
+    <string name="cup_leave_ask" formatted="false">토너먼트에서 나갈까요? 이미 시작했다면 상대가 다음 라운드로 올라갑니다:</string>
+    <string name="join" formatted="false">참여</string>
+    <string name="leave" formatted="false">나가기</string>
 </resources>

@@ -267,4 +267,18 @@
     <string name="world_part_top">Haut : %1$s/%2$s</string>
     <string name="world_part_bottom">Bas : %1$s/%2$s</string>
     <string name="world_part_hat">Chapeau : %1$s/%2$s</string>
+    <string name="games_results" formatted="false">Résultats et succès</string>
+    <string name="games_ranking" formatted="false">Classement de cette communauté</string>
+    <string name="games_nobody_played" formatted="false">Aucune manche n’a encore été terminée ici.</string>
+    <string name="games_rank">%1$s. %2$s : %3$s victoires sur %4$s</string>
+    <string name="games_own" formatted="false">Tes parties</string>
+    <string name="games_record">%1$s : %2$s victoires sur %3$s</string>
+    <string name="cups_title" formatted="false">Tournois</string>
+    <string name="cup_none" formatted="false">Il n’y a pas encore de tournoi.</string>
+    <string name="cup_open">ouvert, %1$s joueurs sur %2$s</string>
+    <string name="cup_running" formatted="false">en cours</string>
+    <string name="cup_winner">vainqueur : %1$s</string>
+    <string name="cup_leave_ask" formatted="false">Quitter le tournoi ? S’il a commencé, votre adversaire passe au tour suivant :</string>
+    <string name="join" formatted="false">Rejoindre</string>
+    <string name="leave" formatted="false">Quitter</string>
 </resources>

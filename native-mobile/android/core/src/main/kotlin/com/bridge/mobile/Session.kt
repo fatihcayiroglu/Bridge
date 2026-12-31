@@ -14,6 +14,8 @@ import com.bridge.core.GamePress
 import com.bridge.core.DmFrom
 import com.bridge.core.Gesture
 import com.bridge.core.Link
+import com.bridge.core.ResultsView
+import com.bridge.core.TournamentRow
 import com.bridge.core.LookPart
 import com.bridge.core.ReportWhy
 import com.bridge.core.Profile
@@ -464,6 +466,27 @@ class Session(
 
     /** A link that opened the app, until the screen has followed it. */
     val opened: StateFlow<Opened?> = _opened.asStateFlow()
+
+    /** The results of the games in a server; null where the server did not give them, and says why. */
+    suspend fun gameResults(serverId: String): ResultsView? {
+        val bridge = bridge ?: return null
+        var results: ResultsView? = null
+        attempt { results = bridge.gameResults(serverId) }
+        return results
+    }
+
+    suspend fun tournaments(serverId: String): List<TournamentRow>? = cupStep { it.tournaments(serverId) }
+
+    suspend fun joinTournament(serverId: String, id: String): List<TournamentRow>? = cupStep { it.joinTournament(serverId, id) }
+
+    suspend fun leaveTournament(serverId: String, id: String): List<TournamentRow>? = cupStep { it.leaveTournament(serverId, id) }
+
+    private suspend fun cupStep(step: suspend (Bridge) -> List<TournamentRow>): List<TournamentRow>? {
+        val bridge = bridge ?: return null
+        var rows: List<TournamentRow>? = null
+        attempt { rows = step(bridge) }
+        return rows
+    }
 
     /** This person's profile as the server has it; null where it did not say, and says why. */
     suspend fun profile(): Profile? = profileStep { it.profile() }

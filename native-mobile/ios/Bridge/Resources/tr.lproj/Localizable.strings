@@ -265,3 +265,17 @@
 "world_part_top" = "Üst: %1$@/%2$@";
 "world_part_bottom" = "Alt: %1$@/%2$@";
 "world_part_hat" = "Şapka: %1$@/%2$@";
+"games_results" = "Sonuçlar ve başarımlar";
+"games_ranking" = "Bu topluluğun sıralaması";
+"games_nobody_played" = "Burada henüz biten bir tur yok.";
+"games_rank" = "%1$@. %2$@: %4$@ turda %3$@ galibiyet";
+"games_own" = "Senin oyunların";
+"games_record" = "%1$@: %3$@ turda %2$@ galibiyet";
+"cups_title" = "Turnuvalar";
+"cup_none" = "Henüz turnuva yok.";
+"cup_open" = "kayıt açık, %1$@/%2$@ oyuncu";
+"cup_running" = "sürüyor";
+"cup_winner" = "kazanan: %1$@";
+"cup_leave_ask" = "Turnuvadan ayrılıyor musun? Başladıysa rakibin bir üst tura geçer:";
+"join" = "Katıl";
+"leave" = "Ayrıl";

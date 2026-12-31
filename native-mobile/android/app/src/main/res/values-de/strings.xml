@@ -267,4 +267,18 @@
     <string name="world_part_top">Oberteil: %1$s/%2$s</string>
     <string name="world_part_bottom">Hose: %1$s/%2$s</string>
     <string name="world_part_hat">Hut: %1$s/%2$s</string>
+    <string name="games_results" formatted="false">Ergebnisse und Erfolge</string>
+    <string name="games_ranking" formatted="false">Rangliste dieser Community</string>
+    <string name="games_nobody_played" formatted="false">Hier wurde noch keine Runde beendet.</string>
+    <string name="games_rank">%1$s. %2$s: %3$s von %4$s gewonnen</string>
+    <string name="games_own" formatted="false">Deine Spiele</string>
+    <string name="games_record">%1$s: %2$s von %3$s gewonnen</string>
+    <string name="cups_title" formatted="false">Turniere</string>
+    <string name="cup_none" formatted="false">Es gibt noch keine Turniere.</string>
+    <string name="cup_open">offen, %1$s von %2$s Spielern</string>
+    <string name="cup_running" formatted="false">läuft</string>
+    <string name="cup_winner">Sieger: %1$s</string>
+    <string name="cup_leave_ask" formatted="false">Turnier verlassen? Wenn es begonnen hat, kommt dein Gegner weiter:</string>
+    <string name="join" formatted="false">Beitreten</string>
+    <string name="leave" formatted="false">Verlassen</string>
 </resources>

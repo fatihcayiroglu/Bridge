@@ -268,3 +268,17 @@ world_part_hair_color WorldPartHairColor
 world_part_top WorldPartTop
 world_part_bottom WorldPartBottom
 world_part_hat WorldPartHat
+games_results GamesResults
+games_ranking GamesRanking
+games_nobody_played GamesNobodyPlayed
+games_rank GamesRank
+games_own GamesOwn
+games_record GamesRecord
+cups_title CupsTitle
+cup_none CupNone
+cup_open CupOpen
+cup_running CupRunning
+cup_winner CupWinner
+cup_leave_ask CupLeaveAsk
+join Join
+leave Leave

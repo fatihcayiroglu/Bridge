@@ -137,6 +137,8 @@ class SessionTest {
         assertNull(session.serverNotices("s"))
         assertNull(session.profile())
         assertNull(session.makeInvite("s"))
+        assertNull(session.gameResults("s"))
+        assertNull(session.joinTournament("s", "t"))
         assertTrue(!session.leaveServer("s"))
         assertTrue(!session.renameServer("s", "n"))
         assertNull(session.saveProfile("a", "", ""))

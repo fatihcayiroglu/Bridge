@@ -267,4 +267,18 @@
     <string name="world_part_top">Top: %1$s/%2$s</string>
     <string name="world_part_bottom">Bottom: %1$s/%2$s</string>
     <string name="world_part_hat">Hat: %1$s/%2$s</string>
+    <string name="games_results" formatted="false">Results and achievements</string>
+    <string name="games_ranking" formatted="false">Ranking of this community</string>
+    <string name="games_nobody_played" formatted="false">No round has been finished here yet.</string>
+    <string name="games_rank">%1$s. %2$s: %3$s won of %4$s</string>
+    <string name="games_own" formatted="false">Your games</string>
+    <string name="games_record">%1$s: %2$s won of %3$s</string>
+    <string name="cups_title" formatted="false">Tournaments</string>
+    <string name="cup_none" formatted="false">There are no tournaments yet.</string>
+    <string name="cup_open">open, %1$s of %2$s players</string>
+    <string name="cup_running" formatted="false">running</string>
+    <string name="cup_winner">winner: %1$s</string>
+    <string name="cup_leave_ask" formatted="false">Leave the tournament? Once it has started your opponent goes on:</string>
+    <string name="join" formatted="false">Join</string>
+    <string name="leave" formatted="false">Leave</string>
 </resources>

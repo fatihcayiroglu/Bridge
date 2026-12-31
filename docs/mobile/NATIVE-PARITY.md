@@ -97,7 +97,9 @@ picture is drawn by the core's CPU rasteriser (`bridge-soft3d`) and the game's o
 played a round of Tower Chaos against a real server through the core (`live_server.rs`); the screens are compiled and tested
 in CI only. Gestures (wave, cheer, dance, sit and stand), and reporting somebody in the world to the moderators or, for whoever
 may, taking them out for a while, and choosing one's look part by part, which the account keeps (2026-12-31; two phones
-did these against a real server). Not there: Activities, results and tournaments.
+did these against a real server). The results of the community and one's own, and joining or leaving an open tournament
+(`bridge-mobile/src/standings.rs`, tested against a real server); making, starting and removing one stays on the desktop and
+the web. Not there: Activities.
 ¹¹ Joining a server by an invite (2026-12-31): its code typed, or its link pasted whole, read by the same rule as the
 desktop's (`invite_code` and `Bridge::join_by_invite` in `bridge-mobile/src/bridge.rs`; a phone joined a server by another
 person's invite against a real server in `live_server.rs`). Making an invite and passing its link on through the system's

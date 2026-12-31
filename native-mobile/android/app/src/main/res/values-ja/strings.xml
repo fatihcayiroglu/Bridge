@@ -267,4 +267,18 @@
     <string name="world_part_top">上着: %1$s/%2$s</string>
     <string name="world_part_bottom">下: %1$s/%2$s</string>
     <string name="world_part_hat">帽子: %1$s/%2$s</string>
+    <string name="games_results" formatted="false">結果と実績</string>
+    <string name="games_ranking" formatted="false">このコミュニティのランキング</string>
+    <string name="games_nobody_played" formatted="false">ここではまだ終わったラウンドがありません。</string>
+    <string name="games_rank">%1$s. %2$s：%4$s戦%3$s勝</string>
+    <string name="games_own" formatted="false">あなたのゲーム</string>
+    <string name="games_record">%1$s：%3$s戦%2$s勝</string>
+    <string name="cups_title" formatted="false">トーナメント</string>
+    <string name="cup_none" formatted="false">トーナメントはまだありません。</string>
+    <string name="cup_open">参加受付中、%2$s人中%1$s人</string>
+    <string name="cup_running" formatted="false">進行中</string>
+    <string name="cup_winner">優勝：%1$s</string>
+    <string name="cup_leave_ask" formatted="false">トーナメントを抜けますか？開始後は対戦相手が勝ち進みます：</string>
+    <string name="join" formatted="false">参加</string>
+    <string name="leave" formatted="false">退出</string>
 </resources>
