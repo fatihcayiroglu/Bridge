@@ -22,7 +22,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | S9 | Share out, open a link in the browser, haptics, number on the icon | plugins | built¹³ | built¹³ |
 | S10 | Voice goes on in the background, with a bar to mute and leave | background audio | none | none |
 | S11 | Keys of the local store in the system's vault | `mobile/plugins/local-first-crypto` | built² | built² |
-| S12 | Permissions asked for when they are needed, and life goes on without them | manifests | none | none |
+| S12 | Permissions asked for when they are needed, and life goes on without them | manifests | built¹⁸ | built¹⁸ |
 
 ## What the app does
 
@@ -129,3 +129,8 @@ ask themselves); iOS asks for the camera when a picture is taken. HEIC and other
 the server checks each one as any file and takes away what it says of where it was taken
 (`bridge-mobile/src/pictures.rs`, two pictures sent to a real server in `live_server.rs`). Not there: pictures in
 direct and group messages, whose sending on the server takes no files yet, and in encrypted conversations.
+¹⁸ What the phones need (2026-12-31): Android asks for no permission that a person must answer: the internet, the
+state of the network and the lock of the app (granted with the app), and for pictures the system's own camera app and
+picker, which ask for themselves. iOS asks for the camera only when a picture is taken, and for Face ID only when the
+lock is turned on; the photos picker reads no library. Said no to, a picture is not taken and everything else goes on.
+When the phones have calls, the microphone will be asked for when one is joined.
