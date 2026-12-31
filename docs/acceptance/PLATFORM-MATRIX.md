@@ -16,8 +16,8 @@ Generated from `docs/acceptance/platform-matrix.json` by `scripts/acceptance/pla
 | accessibility | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ✅ | ✅ | — | ✅ |
 | os key stores | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ✅ | — | — | — | ✅ | ⬜ |
 | notifications | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
-| messaging | ⬜ | ⬜ | ◐ | ⬜ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| e2ee | ⬜ | ✅ | ✅ | ⬜ | ✅ | ◐ | ⬜ | ⬜ | ⬜ | ⬜ | ✅ |
+| messaging | ◐ | ⬜ | ◐ | ◐ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| e2ee | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ | ⬜ | ⬜ | ⬜ | ✅ | ✅ |
 | voice | 📱 | 📱 | 📱 | 📱 | ◐ | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
 | video | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
 | screen sharing | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
@@ -29,7 +29,7 @@ Generated from `docs/acceptance/platform-matrix.json` by `scripts/acceptance/pla
 | battery | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | — | — | — | 📱 | 📱 |
 | thermal | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | — | — | — | 📱 | 📱 |
 
-Cells: automated 76, partial 18, builds 3, physical 83, gap 38, n/a 24.
+Cells: automated 79, partial 20, builds 3, physical 83, gap 33, n/a 24.
 
 ## Hardware-dependent gaps
 
@@ -60,15 +60,10 @@ Cells: automated 76, partial 18, builds 3, physical 83, gap 38, n/a 24.
 - os key stores / x86-64: No desktop key store test.
 - notifications / firefox: Push tested in Chromium only.
 - notifications / webkit: Push tested in Chromium only.
-- messaging / windows: The desktop shell loads the web UI, which is tested in browsers; messaging is not driven inside the shell.
 - messaging / linux-x11: Not driven inside the desktop shell.
-- messaging / macos: Not driven inside the desktop shell.
-- e2ee / windows: MLS core not tested on Windows.
-- e2ee / macos: MLS core not tested on macOS.
 - e2ee / chromium: The web reads encrypted conversations in a WebAssembly worker (unit tests in the client suite); no browser run yet, and its WebAssembly build step awaits the owner.
 - e2ee / firefox: The web reads encrypted conversations in a WebAssembly worker (unit tests in the client suite); no browser run yet, and its WebAssembly build step awaits the owner.
 - e2ee / webkit: The web reads encrypted conversations in a WebAssembly worker (unit tests in the client suite); no browser run yet, and its WebAssembly build step awaits the owner.
-- e2ee / arm64: MLS core not tested on arm64.
 - voice / firefox: Media tested in Chromium only.
 - voice / webkit: Media tested in Chromium only.
 - video / firefox: Media tested in Chromium only.
@@ -121,3 +116,4 @@ Cells: automated 76, partial 18, builds 3, physical 83, gap 38, n/a 24.
 | web_packages | quality-gate.yml / e2e-full | Game packages agreed to and taken back in all three engines |
 | web_surfaces | quality-gate.yml / e2e-full | Every panel opened, read with axe-core (WCAG 2.2 AA) and fitted to six window sizes: ten languages in Chromium, three in Firefox and WebKit |
 | web_pages | quality-gate.yml / e2e-full | Pages and tasks written by two people; what is written outlives a reload and a lost connection, in all three engines |
+| gpui_win_mac | rust-gpui.yml / gpui-client-native | The native client's own tests on a Windows (x86-64) and a macOS (Apple silicon) runner: its encrypted conversations through the MLS core between members, and its screens driven through their accessibility tree against a link double |
