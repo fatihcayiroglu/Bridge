@@ -415,4 +415,18 @@
     <string name="pkg_cat_work" formatted="false">工作</string>
     <string name="pkg_cat_creative" formatted="false">创意</string>
     <string name="pkg_cat_technology" formatted="false">技术</string>
+    <string name="call_leave" formatted="false">离开语音频道</string>
+    <string name="call_mute" formatted="false">静音</string>
+    <string name="call_unmute" formatted="false">取消静音</string>
+    <string name="call_deafen" formatted="false">关闭收听</string>
+    <string name="call_undeafen" formatted="false">恢复收听</string>
+    <string name="call_speaking" formatted="false">正在发言</string>
+    <string name="call_mic_off" formatted="false">麦克风已关闭</string>
+    <string name="call_connecting" formatted="false">正在连接…</string>
+    <string name="call_lost" formatted="false">通话连接已断开</string>
+    <string name="call_failed" formatted="false">无法建立通话连接</string>
+    <string name="call_not_joined" formatted="false">无法连接到语音频道</string>
+    <string name="call_alone" formatted="false">还没有人加入</string>
+    <string name="call_on" formatted="false">语音已连接</string>
+    <string name="call_channel" formatted="false">语音频道</string>
 </resources>

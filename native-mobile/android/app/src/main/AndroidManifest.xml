@@ -5,6 +5,13 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- The lock of the app, only where the person turns it on (S7). -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Voice calls: the microphone, the system's call mode, and the service that keeps a call behind other apps. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".BridgeApplication"
@@ -34,6 +41,10 @@
                 <data android:scheme="bridge" />
             </intent-filter>
         </activity>
+        <service
+            android:name=".CallService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|mediaPlayback" />
         <!-- The camera app writes the one picture it takes here, and only here (S8). -->
         <provider
             android:name="androidx.core.content.FileProvider"

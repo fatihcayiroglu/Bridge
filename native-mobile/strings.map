@@ -416,3 +416,18 @@ pkg_cat_education MktCatEducation
 pkg_cat_work MktCatWork
 pkg_cat_creative MktCatCreative
 pkg_cat_technology MktCatTechnology
+# Voice calls (call.rs, CallService, VoiceScreen / VoiceViews).
+call_leave LeaveVoice
+call_mute Mute
+call_unmute Unmute
+call_deafen Deafen
+call_undeafen Undeafen
+call_speaking Speaking
+call_mic_off PersonMuted
+call_connecting CallConnecting
+call_lost CallLost
+call_failed CallFailed
+call_not_joined VoiceNotJoined
+call_alone GroupCallAlone
+call_on VoiceOn
+call_channel ChannelVoice

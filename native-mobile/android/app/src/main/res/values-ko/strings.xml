@@ -415,4 +415,18 @@
     <string name="pkg_cat_work" formatted="false">업무</string>
     <string name="pkg_cat_creative" formatted="false">창작</string>
     <string name="pkg_cat_technology" formatted="false">기술</string>
+    <string name="call_leave" formatted="false">음성 채널 나가기</string>
+    <string name="call_mute" formatted="false">음소거</string>
+    <string name="call_unmute" formatted="false">음소거 해제</string>
+    <string name="call_deafen" formatted="false">헤드셋 음소거</string>
+    <string name="call_undeafen" formatted="false">헤드셋 음소거 해제</string>
+    <string name="call_speaking" formatted="false">말하는 중</string>
+    <string name="call_mic_off" formatted="false">마이크 꺼짐</string>
+    <string name="call_connecting" formatted="false">연결 중…</string>
+    <string name="call_lost" formatted="false">통화 연결이 끊어졌습니다</string>
+    <string name="call_failed" formatted="false">통화 연결을 설정하지 못했습니다</string>
+    <string name="call_not_joined" formatted="false">음성 채널에 연결하지 못했습니다</string>
+    <string name="call_alone" formatted="false">아직 아무도 참여하지 않았습니다</string>
+    <string name="call_on" formatted="false">음성 연결됨</string>
+    <string name="call_channel" formatted="false">음성 채널</string>
 </resources>

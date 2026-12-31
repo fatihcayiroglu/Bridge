@@ -33,6 +33,8 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: com.bridge.app.links
             CFBundleURLSchemes: [com.bridge.app, bridge]
+        # A voice call goes on behind other apps (call.rs, CallAudio.swift).
+        UIBackgroundModes: [audio]
     dependencies:
       - framework: Core/BridgeCoreFFI.xcframework
         embed: false
@@ -49,6 +51,7 @@ targets:
         # The lock of the app, only where the person turns it on (S7).
         INFOPLIST_KEY_NSFaceIDUsageDescription: Bridge opens again only for you, when you have turned its lock on.
         INFOPLIST_KEY_NSCameraUsageDescription: Bridge uses the camera only when you take a picture to send.
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Bridge uses the microphone only in a voice call you join.
         # client/brand, rendered by scripts/brand/render-icons.mjs (docs/BRAND.md).
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight

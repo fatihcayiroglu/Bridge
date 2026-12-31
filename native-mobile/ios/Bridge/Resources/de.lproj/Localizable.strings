@@ -413,3 +413,17 @@
 "pkg_cat_work" = "Arbeit";
 "pkg_cat_creative" = "Kreativ";
 "pkg_cat_technology" = "Technik";
+"call_leave" = "Sprachkanal verlassen";
+"call_mute" = "Stummschalten";
+"call_unmute" = "Stummschaltung aufheben";
+"call_deafen" = "Ton aus";
+"call_undeafen" = "Ton an";
+"call_speaking" = "Spricht";
+"call_mic_off" = "Mikrofon aus";
+"call_connecting" = "Verbindung wird hergestellt…";
+"call_lost" = "Anrufverbindung wurde getrennt";
+"call_failed" = "Anrufverbindung konnte nicht hergestellt werden";
+"call_not_joined" = "Sprachkanal konnte nicht beigetreten werden";
+"call_alone" = "Noch ist niemand dabei";
+"call_on" = "Sprache verbunden";
+"call_channel" = "Sprachkanal";

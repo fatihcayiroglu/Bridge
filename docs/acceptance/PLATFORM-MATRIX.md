@@ -18,7 +18,7 @@ Generated from `docs/acceptance/platform-matrix.json` by `scripts/acceptance/pla
 | notifications | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
 | messaging | ⬜ | ⬜ | ◐ | ⬜ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | e2ee | ⬜ | ✅ | ✅ | ⬜ | ✅ | ◐ | ⬜ | ⬜ | ⬜ | ⬜ | ✅ |
-| voice | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
+| voice | 📱 | 📱 | 📱 | 📱 | ◐ | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
 | video | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
 | screen sharing | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
 | games | ✅ | ⬜ | ✅ | ✅ | ◐ | ⬜ | ◐ | ◐ | ◐ | ✅ | ✅ |
@@ -29,7 +29,7 @@ Generated from `docs/acceptance/platform-matrix.json` by `scripts/acceptance/pla
 | battery | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | — | — | — | 📱 | 📱 |
 | thermal | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | — | — | — | 📱 | 📱 |
 
-Cells: automated 76, partial 15, builds 3, physical 84, gap 40, n/a 24.
+Cells: automated 76, partial 16, builds 3, physical 83, gap 40, n/a 24.
 
 ## Hardware-dependent gaps
 
@@ -40,7 +40,7 @@ Cells: automated 76, partial 15, builds 3, physical 84, gap 40, n/a 24.
 - **touch:** windows, linux-x11, linux-wayland. Needs the real device.
 - **accessibility:** windows, linux-x11, linux-wayland, macos, android, ios. Screen readers (Narrator, NVDA) need a person.
 - **notifications:** windows, linux-x11, linux-wayland, macos, android, ios, arm64. System notifications need a desktop session.
-- **voice:** windows, linux-x11, linux-wayland, macos, android, ios, arm64. Real microphones and speakers.
+- **voice:** windows, linux-x11, linux-wayland, macos, ios, arm64. Real microphones and speakers.
 - **video:** windows, linux-x11, linux-wayland, macos, android, ios, arm64. Real cameras.
 - **screen sharing:** windows, linux-x11, linux-wayland, macos, android, ios, arm64. Screen capture permission and real displays.
 - **updates:** arm64. Needs the real device.

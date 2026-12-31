@@ -413,3 +413,17 @@
 "pkg_cat_work" = "仕事";
 "pkg_cat_creative" = "クリエイティブ";
 "pkg_cat_technology" = "テクノロジー";
+"call_leave" = "ボイスチャンネルを退出";
+"call_mute" = "ミュート";
+"call_unmute" = "ミュート解除";
+"call_deafen" = "スピーカーをミュート";
+"call_undeafen" = "スピーカーのミュート解除";
+"call_speaking" = "発言中";
+"call_mic_off" = "マイク オフ";
+"call_connecting" = "接続中…";
+"call_lost" = "通話接続が切断されました";
+"call_failed" = "通話接続を確立できませんでした";
+"call_not_joined" = "ボイスチャンネルに接続できませんでした";
+"call_alone" = "まだ誰も参加していません";
+"call_on" = "ボイス接続中";
+"call_channel" = "ボイスチャンネル";

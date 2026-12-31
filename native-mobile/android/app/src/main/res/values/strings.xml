@@ -415,4 +415,18 @@
     <string name="pkg_cat_work" formatted="false">Work</string>
     <string name="pkg_cat_creative" formatted="false">Creative</string>
     <string name="pkg_cat_technology" formatted="false">Technology</string>
+    <string name="call_leave" formatted="false">Leave voice channel</string>
+    <string name="call_mute" formatted="false">Mute</string>
+    <string name="call_unmute" formatted="false">Unmute</string>
+    <string name="call_deafen" formatted="false">Deafen</string>
+    <string name="call_undeafen" formatted="false">Undeafen</string>
+    <string name="call_speaking" formatted="false">Speaking</string>
+    <string name="call_mic_off" formatted="false">microphone off</string>
+    <string name="call_connecting" formatted="false">Connecting…</string>
+    <string name="call_lost" formatted="false">Call connection was lost</string>
+    <string name="call_failed" formatted="false">Call connection could not be established</string>
+    <string name="call_not_joined" formatted="false">Could not join the voice channel</string>
+    <string name="call_alone" formatted="false">Nobody has joined yet</string>
+    <string name="call_on" formatted="false">Voice connected</string>
+    <string name="call_channel" formatted="false">Voice Channel</string>
 </resources>

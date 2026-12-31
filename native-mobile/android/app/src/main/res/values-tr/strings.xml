@@ -415,4 +415,18 @@
     <string name="pkg_cat_work" formatted="false">İş</string>
     <string name="pkg_cat_creative" formatted="false">Yaratıcı</string>
     <string name="pkg_cat_technology" formatted="false">Teknoloji</string>
+    <string name="call_leave" formatted="false">Ses kanalından ayrıl</string>
+    <string name="call_mute" formatted="false">Sustur</string>
+    <string name="call_unmute" formatted="false">Sesi Aç</string>
+    <string name="call_deafen" formatted="false">Sesi Kes</string>
+    <string name="call_undeafen" formatted="false">Dinlemeyi Aç</string>
+    <string name="call_speaking" formatted="false">Konuşuyor</string>
+    <string name="call_mic_off" formatted="false">mikrofonu kapalı</string>
+    <string name="call_connecting" formatted="false">Bağlanıyor…</string>
+    <string name="call_lost" formatted="false">Arama bağlantısı koptu</string>
+    <string name="call_failed" formatted="false">Arama bağlantısı kurulamadı</string>
+    <string name="call_not_joined" formatted="false">Ses kanalına bağlanılamadı</string>
+    <string name="call_alone" formatted="false">Henüz kimse katılmadı</string>
+    <string name="call_on" formatted="false">Sese bağlı</string>
+    <string name="call_channel" formatted="false">Ses Kanalı</string>
 </resources>

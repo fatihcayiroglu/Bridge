@@ -413,3 +413,17 @@
 "pkg_cat_work" = "Work";
 "pkg_cat_creative" = "Creative";
 "pkg_cat_technology" = "Technology";
+"call_leave" = "Leave voice channel";
+"call_mute" = "Mute";
+"call_unmute" = "Unmute";
+"call_deafen" = "Deafen";
+"call_undeafen" = "Undeafen";
+"call_speaking" = "Speaking";
+"call_mic_off" = "microphone off";
+"call_connecting" = "Connecting…";
+"call_lost" = "Call connection was lost";
+"call_failed" = "Call connection could not be established";
+"call_not_joined" = "Could not join the voice channel";
+"call_alone" = "Nobody has joined yet";
+"call_on" = "Voice connected";
+"call_channel" = "Voice Channel";

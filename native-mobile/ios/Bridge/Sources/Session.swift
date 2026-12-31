@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import SwiftUI
 
@@ -167,6 +168,12 @@ final class Session: ObservableObject {
     @Published private(set) var people = PeopleView(loaded: false, friends: [], asking: [], blocked: [])
     /// The world of a voice channel and its match, as the core last said; `nil` before it was asked once.
     @Published private(set) var play: PlayView?
+    /// The voice call this phone is in, as the core last said.
+    @Published private(set) var call: CallView?
+    /// How the last call ended, when it was not left.
+    @Published private(set) var callEnded: CallEnd?
+    private var callAudio: CallAudio?
+    private var callHears = false
     @Published var problem: Problem?
     /// A link that opened the app, until the screen has followed it.
     @Published private(set) var opened: Opened?
@@ -201,6 +208,10 @@ final class Session: ObservableObject {
         case .directs: directs = bridge.directs()
         case .people: people = bridge.people()
         case .play: play = bridge.play()
+        case .call:
+            call = bridge.call()
+            if let end = bridge.callEnded() { callEnded = end }
+            settleCallAudio()
         case .talk(let place): talks[place.key] = bridge.talk(place: place)
         case .signedOut: signedOut(.signedOut)
         case .sound(let cue, let from): onSound?(cue, from)
@@ -213,6 +224,8 @@ final class Session: ObservableObject {
         directs = []
         talks = [:]
         people = PeopleView(loaded: false, friends: [], asking: [], blocked: [])
+        call = nil
+        settleCallAudio()
         devices = Devices()
         play = nil
         link = .resting
@@ -988,6 +1001,52 @@ final class Session: ObservableObject {
     }
 
     func leaveWorld() { playAction { $0.leaveWorld() } }
+
+    /// Into the call of a voice channel, the microphone on where it may be used; another call is left first.
+    func joinCall(serverId: String, channelId: String) async {
+        guard let bridge else { return }
+        callEnded = nil
+        callHears = await AVAudioApplication.requestRecordPermission()
+        await attempt { try await bridge.joinCall(serverId: serverId, channelId: channelId) }
+        call = bridge.call()
+        if let end = bridge.callEnded() { callEnded = end }
+        if !callHears, call != nil { await setCallQuiet(muted: true, deafened: false) }
+        settleCallAudio()
+    }
+
+    func leaveCall() async {
+        guard let bridge else { return }
+        await bridge.leaveCall()
+        call = nil
+        play = bridge.play()
+        settleCallAudio()
+    }
+
+    /// Deaf is muted too.
+    func setCallQuiet(muted: Bool, deafened: Bool) async {
+        guard let bridge else { return }
+        await attempt { try await bridge.setCallQuiet(muted: muted, deafened: deafened) }
+        call = bridge.call()
+    }
+
+    /// Who is talking changes all the time: a call screen asks again as often as it shows it.
+    func refreshCall() { call = bridge?.call() }
+
+    /// The microphone and the speaker run while the call does.
+    private func settleCallAudio() {
+        if call != nil, callAudio == nil, let bridge {
+            let audio = CallAudio(bridge: bridge)
+            do {
+                try audio.start(hears: callHears)
+                callAudio = audio
+            } catch {
+                audio.stop()
+            }
+        } else if call == nil, let audio = callAudio {
+            audio.stop()
+            callAudio = nil
+        }
+    }
     /// For the others to see; nobody sees it at a game.
     func gesture(_ gesture: Gesture) { playAction { $0.gesture(gesture: gesture) } }
     func reportInWorld(_ userId: String, _ why: ReportWhy) { playAction { $0.reportInWorld(userId: userId, why: why) } }

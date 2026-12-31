@@ -1246,9 +1246,11 @@
     "note": "Real microphones and speakers."
    },
    "android": {
-    "state": "physical",
-    "evidence": [],
-    "note": "Real microphones and speakers."
+    "state": "partial",
+    "evidence": [
+     "android_core"
+    ],
+    "note": "The shared core joins a call and two phones’ cores talk against a real server, a tone said into one heard by the other (live_server.rs); the microphone and speaker of a real phone are not driven."
    },
    "ios": {
     "state": "physical",

@@ -337,11 +337,11 @@ fun ServerScreen(session: Session, server: ServerRow, open: (Route) -> Unit, bac
                     }
                 }
                 items(section.channels, key = { it.id }) { channel ->
-                    // Only what can be read and written here opens, and the world of a voice channel; the rest is
-                    // shown so the list is whole.
+                    // Only what can be read and written here opens, and the call and the world of a voice channel; the
+                    // rest is shown so the list is whole.
                     if (channel.kind == "voice") {
-                        ListRow("🔊 " + channel.name, face = null, detail = stringResource(R.string.world_title)) {
-                            open(Route.World(server.id, channel.id, channel.name))
+                        ListRow("🔊 " + channel.name, face = null, detail = stringResource(R.string.call_channel)) {
+                            open(Route.Voice(server.id, channel.id, channel.name))
                         }
                     } else if (channel.kind == "forum") {
                         ListRow("💬 " + channel.name, face = null, detail = channel.topic, marked = channel.unread) {

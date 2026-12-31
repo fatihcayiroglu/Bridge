@@ -39,6 +39,8 @@ enum Route: Hashable {
     case talk(Place, String)
     /// The 3D world of a voice channel and its games.
     case world(serverId: String, channelId: String, name: String)
+    /// A voice channel: its call, and the way into its world.
+    case voice(serverId: String, channelId: String, name: String)
     case settings
     case letIn
     /// Where the account is signed in, and which sessions are the person's devices.
@@ -169,6 +171,7 @@ struct HomeView: View {
         case .server(let server): ServerView(server: server)
         case .talk(let place, let title): TalkScreen(place: place, title: title)
         case .world(let serverId, let channelId, let name): WorldView(serverId: serverId, channelId: channelId, name: name)
+        case .voice(let serverId, let channelId, let name): VoiceView(serverId: serverId, channelId: channelId, name: name)
         case .settings: SettingsView(look: $look)
         case .letIn: LetInView()
         case .devices: DevicesView()
@@ -221,13 +224,13 @@ struct ServerView: View {
             ForEach(session.channels[server.id] ?? [], id: \.heading) { section in
                 Section(section.heading) {
                     ForEach(section.channels, id: \.id) { channel in
-                        // Only what can be written to opens, and the world of a voice channel; the rest is shown so
-                        // the list is whole.
+                        // Only what can be written to opens, and the call and the world of a voice channel; the rest
+                        // is shown so the list is whole.
                         if channel.kind == "voice" {
-                            NavigationLink(value: Route.world(serverId: server.id, channelId: channel.id, name: channel.name)) {
+                            NavigationLink(value: Route.voice(serverId: server.id, channelId: channel.id, name: channel.name)) {
                                 VStack(alignment: .leading) {
                                     Text("🔊 " + channel.name)
-                                    Text(String(localized: "world_title")).font(.caption).foregroundStyle(.secondary)
+                                    Text(String(localized: "call_channel")).font(.caption).foregroundStyle(.secondary)
                                 }
                             }
                         } else if channel.kind == "forum" {

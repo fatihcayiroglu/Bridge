@@ -20,7 +20,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | S7 | Unlock with fingerprint or face | biometric plugin | built¹⁴ | built¹⁴ |
 | S8 | Camera, one picture, up to ten pictures | `Camera` | built¹⁷ | built¹⁷ |
 | S9 | Share out, open a link in the browser, haptics, number on the icon | plugins | built¹³ | built¹³ |
-| S10 | Voice goes on in the background, with a bar to mute and leave | background audio | none | none |
+| S10 | Voice goes on in the background, with a bar to mute and leave | background audio | built²¹ | built²¹ |
 | S11 | Keys of the local store in the system's vault | `mobile/plugins/local-first-crypto` | built² | built² |
 | S12 | Permissions asked for when they are needed, and life goes on without them | manifests | built¹⁸ | built¹⁸ |
 
@@ -35,7 +35,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | A5 | Messages: read, older ones, write, edit, delete, reply, react, attachments, voice messages, stickers | built⁵ | built⁵ |
 | A6 | Direct messages with end-to-end encryption, group messages, requests, blocked people | built⁹ | built⁹ |
 | A7 | Threads, forum, pinned, saved, polls, events, pages and tasks, inbox, search | built¹² | built¹² |
-| A8 | Voice, video, stage, looking at a shared screen, sharing one's own, soundboard, spatial voice, captions | none | none |
+| A8 | Voice, video, stage, looking at a shared screen, sharing one's own, soundboard, spatial voice, captions | built²¹ (voice only) | built²¹ (voice only) |
 | A9 | One-to-one calls | none | none |
 | A10 | Friends, profile, presence, privacy, notification rules, quiet hours | built⁹ | built⁹ |
 | A10b | Sounds of messages, mentions, calls and the connection, with the line said to the screen reader (web `core/cues`, desktop `cues.rs`; the notes are in `cue-tones.ts`) | built⁸ | built⁸ |
@@ -97,8 +97,7 @@ are not offered there. How much a server tells the person (every message, only m
 hiding that one is online. Message requests, the profile's picture, the rules of a single channel and quiet hours are not
 there yet. The
 screens are compiled and tested only in CI.
-¹⁰ Bridge World and the ten games (D47-01-09): entering the world of a voice channel (in its voice room muted and deaf, the
-phones have no calls yet), walking by the four held buttons or to a game's portal by itself, playing, looking on and
+¹⁰ Bridge World and the ten games (D47-01-09): entering the world of a voice channel (in its voice room muted and deaf, or in the call of that channel, ²¹), walking by the four held buttons or to a game's portal by itself, playing, looking on and
 following players, the keypad of the Escape Room. What a client decides is shared with the desktop (`rust/bridge-play`), the
 picture is drawn by the core's CPU rasteriser (`bridge-soft3d`) and the game's own lines come in ten languages. Two phones
 played a round of Tower Chaos against a real server through the core (`live_server.rs`); the screens are compiled and tested
@@ -152,7 +151,8 @@ direct and group messages, whose sending on the server takes no files yet, and i
 state of the network and the lock of the app (granted with the app), and for pictures the system's own camera app and
 picker, which ask for themselves. iOS asks for the camera only when a picture is taken, and for Face ID only when the
 lock is turned on; the photos picker reads no library. Said no to, a picture is not taken and everything else goes on.
-When the phones have calls, the microphone will be asked for when one is joined.
+The microphone is asked for when a call is joined (²¹), and on Android 13 and later the notice of the call with it; said
+no to, the call is only heard.
 
 ¹⁹ The bots of the catalog for a community (2026-12-31, `bridge-mobile/src/market.rs`): found by their words, with what
 each asks to be allowed in words; adding one names the bot and what it asks, and agrees to exactly that; one the
@@ -177,3 +177,15 @@ while the app is in front without a banner (the conversation has its own sound),
 clears the number when the app comes to the front (`PushedNotices.swift`). A notice that reaches a phone needs the owner's
 APNs key on the server and a build signed with the push service: not tried on a device. Android has no token yet: that
 needs Firebase Cloud Messaging, a new dependency and a Firebase project of the owner's.
+
+²¹ Voice calls (2026-12-31, `bridge-mobile/src/call.rs`): the core joins a voice channel's call with the desktop's media
+session (`bridge-voice`: mediasoup signalling over the same socket, webrtc-rs, Opus), and takes the microphone's and gives
+the speaker's 48 kHz samples, the others' mixed, keeping no more than 100 ms of the one and 200 ms of each other person.
+Mute, deafen, leave, who is in the call, who is talking and whether they are muted; a call keeps the connection when the
+app goes behind others, and ends when it is lost. Two phones' cores talked against a real server in `live_server.rs`: a
+440 Hz tone said into one was heard at 400–480 Hz by the other, the other saw it talking, muted it sent silence, and the
+connection stayed behind other apps. Android records and plays with the system's voice processing (`VOICE_COMMUNICATION`)
+in a foreground service that holds the call behind other apps (`CallService.kt`); iOS with `AVAudioEngine` in the voice
+chat mode and the audio background mode (`CallAudio.swift`). Those are compiled in CI; no call was made on a phone or an
+emulator with a microphone. Video, screens, stage, soundboard, spatial voice and captions are not there, nor one-to-one
+calls (A9), nor a bar of the system's own for the call (Android's call style, iOS's CallKit).

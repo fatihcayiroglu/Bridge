@@ -413,3 +413,17 @@
 "pkg_cat_work" = "업무";
 "pkg_cat_creative" = "창작";
 "pkg_cat_technology" = "기술";
+"call_leave" = "음성 채널 나가기";
+"call_mute" = "음소거";
+"call_unmute" = "음소거 해제";
+"call_deafen" = "헤드셋 음소거";
+"call_undeafen" = "헤드셋 음소거 해제";
+"call_speaking" = "말하는 중";
+"call_mic_off" = "마이크 꺼짐";
+"call_connecting" = "연결 중…";
+"call_lost" = "통화 연결이 끊어졌습니다";
+"call_failed" = "통화 연결을 설정하지 못했습니다";
+"call_not_joined" = "음성 채널에 연결하지 못했습니다";
+"call_alone" = "아직 아무도 참여하지 않았습니다";
+"call_on" = "음성 연결됨";
+"call_channel" = "음성 채널";

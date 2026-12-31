@@ -413,3 +413,17 @@
 "pkg_cat_work" = "İş";
 "pkg_cat_creative" = "Yaratıcı";
 "pkg_cat_technology" = "Teknoloji";
+"call_leave" = "Ses kanalından ayrıl";
+"call_mute" = "Sustur";
+"call_unmute" = "Sesi Aç";
+"call_deafen" = "Sesi Kes";
+"call_undeafen" = "Dinlemeyi Aç";
+"call_speaking" = "Konuşuyor";
+"call_mic_off" = "mikrofonu kapalı";
+"call_connecting" = "Bağlanıyor…";
+"call_lost" = "Arama bağlantısı koptu";
+"call_failed" = "Arama bağlantısı kurulamadı";
+"call_not_joined" = "Ses kanalına bağlanılamadı";
+"call_alone" = "Henüz kimse katılmadı";
+"call_on" = "Sese bağlı";
+"call_channel" = "Ses Kanalı";
