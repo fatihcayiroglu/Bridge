@@ -77,14 +77,42 @@ struct Voice {
     playing: bool,
 }
 
-/// The others' sound, one queue each, mixed when the speaker asks for it.
+/// A sound of the soundboard being played: where it is, and how loud.
+#[derive(Debug)]
+struct Effect {
+    sound: Arc<Vec<i16>>,
+    at: usize,
+    percent: u8,
+}
+
+/// The most sounds of the soundboard heard at once; a newer one takes the oldest one's place.
+const EFFECTS_AT_ONCE: usize = 4;
+
+/// The others' sound, one queue each, mixed when the speaker asks for it, with the sounds of the soundboard.
 #[derive(Debug, Default)]
 pub(crate) struct Speaker {
     voices: Mutex<HashMap<String, Voice>>,
+    effects: Mutex<Vec<Effect>>,
     pub(crate) deaf: AtomicBool,
 }
 
 impl Speaker {
+    /// A sound of the soundboard, played from its start at `percent` of its loudness. Deaf hears none.
+    pub(crate) fn sound(&self, sound: Arc<Vec<i16>>, percent: u8) {
+        if self.deaf.load(Ordering::Relaxed) {
+            return;
+        }
+        let mut effects = self.effects.lock().unwrap_or_else(PoisonError::into_inner);
+        if effects.len() >= EFFECTS_AT_ONCE {
+            effects.remove(0);
+        }
+        effects.push(Effect {
+            sound,
+            at: 0,
+            percent: percent.min(100),
+        });
+    }
+
     pub(crate) fn mixed(&self, count: usize) -> Vec<i16> {
         let count = count.min(SPEAKER_AT_MOST);
         let mut sum = vec![0i32; count];
@@ -105,7 +133,18 @@ impl Speaker {
                 voice.playing = false;
             }
         }
+        let mut effects = self.effects.lock().unwrap_or_else(PoisonError::into_inner);
+        for effect in effects.iter_mut() {
+            let left = &effect.sound[effect.at.min(effect.sound.len())..];
+            let have = left.len().min(count);
+            for (at, sample) in left[..have].iter().enumerate() {
+                sum[at] += i32::from(*sample) * i32::from(effect.percent) / 100;
+            }
+            effect.at += have;
+        }
+        effects.retain(|effect| effect.at < effect.sound.len());
         if deaf {
+            effects.clear();
             return vec![0; count];
         }
         sum.into_iter()
@@ -144,6 +183,8 @@ pub struct CallView {
     pub channel_id: String,
     /// Still being let in; nothing is sent or heard yet.
     pub joining: bool,
+    /// Only heard, as a listener of a stage: there is no microphone to mute.
+    pub listening: bool,
     pub muted: bool,
     pub deafened: bool,
     /// The others, by name.
@@ -168,6 +209,8 @@ pub(crate) struct Call {
     pub(crate) channel_id: String,
     pub(crate) microphone: Arc<Microphone>,
     pub(crate) speaker: Arc<Speaker>,
+    /// Only heard: a listener of a stage opens no microphone.
+    pub(crate) listening: bool,
     session: Option<Arc<VoiceSession>>,
     /// Which call this is, so that a join that comes back late does not take a newer one's place.
     turn: u64,
@@ -188,10 +231,14 @@ pub(crate) struct Calls {
     pub(crate) now: Option<Call>,
     pub(crate) ended: Option<CallEnd>,
     turns: u64,
+    /// The stage this phone is at (`stage.rs`); its sound is the call.
+    pub(crate) stage: Option<crate::stage::StageHere>,
+    /// The soundboard heard in the call (`soundboard.rs`).
+    pub(crate) board: crate::soundboard::Board,
 }
 
 impl Inner {
-    fn calls(&self) -> std::sync::MutexGuard<'_, Calls> {
+    pub(crate) fn calls(&self) -> std::sync::MutexGuard<'_, Calls> {
         self.calls.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -223,14 +270,22 @@ impl Inner {
         }
     }
 
-    /// The connection went: the server forgot the room, so the call is over here too.
+    /// The connection went: the server forgot the room, and the stage, so the call is over here too.
     pub(crate) fn call_lost(&self) {
-        self.end_call(Some(CallEnd::Lost));
+        let stage = self.calls().stage.take().is_some();
+        if self.end_call(Some(CallEnd::Lost)).is_none() && stage {
+            self.calls().ended = Some(CallEnd::Lost);
+            self.tell(Changed::Call);
+        }
     }
 
     /// Signed out: the call goes without a word to the server, whose socket goes too.
     pub(crate) fn call_gone(&self) {
-        let call = self.calls().now.take();
+        let call = {
+            let mut calls = self.calls();
+            calls.stage = None;
+            calls.now.take()
+        };
         self.kept_up();
         if let Some(session) = call.and_then(|call| call.session) {
             crate::spawn(async move { session.close_local().await });
@@ -271,19 +326,25 @@ fn end_of(error: &VoiceError) -> CallEnd {
     }
 }
 
-#[uniffi::export(async_runtime = "tokio")]
-impl Bridge {
-    /// Goes into the call of a voice channel, with the microphone on. A call in another channel is left first, and so
-    /// is the world of another channel; the world of this one stays.
-    pub async fn join_call(&self, server_id: String, channel_id: String) -> Result<(), Trouble> {
-        let inner = self.inner_arc().clone();
+impl Inner {
+    /// Into the call of a channel: with the microphone (muted from the start where `muted`), or only to hear it
+    /// (`listen`, a stage's listener). What call there was is left first; a stage is not.
+    pub(crate) async fn connect_call(
+        self: &Arc<Self>,
+        server_id: String,
+        channel_id: String,
+        listen: bool,
+        muted: bool,
+    ) -> Result<(), Trouble> {
+        let inner = self.clone();
         let rt = inner.live()?;
         inner.end_call(None);
         let world = inner.state().play.place.clone();
         if world.is_some_and(|(_, channel)| channel != channel_id) {
-            self.leave_world();
+            inner.leave_world();
         }
         let microphone = Arc::new(Microphone::default());
+        microphone.muted.store(muted, Ordering::Relaxed);
         let speaker = Arc::new(Speaker::default());
         let turn = {
             let mut calls = inner.calls();
@@ -294,6 +355,7 @@ impl Bridge {
                 channel_id: channel_id.clone(),
                 microphone: microphone.clone(),
                 speaker: speaker.clone(),
+                listening: listen,
                 session: None,
                 turn: calls.turns,
             });
@@ -301,16 +363,37 @@ impl Bridge {
         };
         inner.tell(Changed::Call);
         inner.kept_up();
-        let source = Box::new(Source(microphone));
+        let source: Option<Box<dyn AudioSource>> = match listen {
+            true => None,
+            false => Some(Box::new(Source(microphone))),
+        };
         let sink = Arc::new(Sink(speaker));
-        let joined = VoiceSession::join(rt, &channel_id, Some(&server_id), source, sink).await;
+        let generation = rt.generation();
+        let joined = VoiceSession::join_for_generation_until(
+            rt,
+            generation,
+            &channel_id,
+            Some(&server_id),
+            source,
+            sink,
+            std::future::pending(),
+        )
+        .await;
         let late = {
             let mut calls = inner.calls();
             let ours = calls.now.as_ref().is_some_and(|call| call.turn == turn);
             match joined {
                 Ok(session) if ours => {
                     if let Some(call) = calls.now.as_mut() {
-                        call.session = Some(session);
+                        call.session = Some(session.clone());
+                        // What was chosen while the call was being set up, or before it, is told now.
+                        let muted = call.microphone.muted.load(Ordering::Relaxed);
+                        let deaf = call.speaker.deaf.load(Ordering::Relaxed);
+                        if muted || deaf {
+                            crate::spawn(async move {
+                                let _ = session.tell_state(muted, deaf).await;
+                            });
+                        }
                     }
                     Ok(None)
                 }
@@ -338,9 +421,22 @@ impl Bridge {
             Err(_) => Ok(()),
         }
     }
+}
+
+#[uniffi::export(async_runtime = "tokio")]
+impl Bridge {
+    /// Goes into the call of a voice channel, with the microphone on. A call in another channel is left first, and so
+    /// is the world of another channel, and a stage; the world of this one stays.
+    pub async fn join_call(&self, server_id: String, channel_id: String) -> Result<(), Trouble> {
+        self.leave_stage_here().await;
+        self.inner_arc()
+            .connect_call(server_id, channel_id, false, false)
+            .await
+    }
 
     /// Leaves the call; the world of its channel, if open, is left too, since the room goes with it.
     pub async fn leave_call(&self) {
+        self.leave_stage_here().await;
         let inner = self.inner_arc();
         let Some((_, channel_id)) = inner.end_call(None) else {
             return;
@@ -363,6 +459,7 @@ impl Bridge {
                 server_id: call.server_id.clone(),
                 channel_id: call.channel_id.clone(),
                 joining: true,
+                listening: call.listening,
                 muted,
                 deafened,
                 people: vec![],
@@ -395,6 +492,7 @@ impl Bridge {
             server_id: call.server_id.clone(),
             channel_id: call.channel_id.clone(),
             joining: false,
+            listening: call.listening,
             muted,
             deafened,
             people,
@@ -420,6 +518,7 @@ impl Bridge {
             call.session.clone()
         };
         inner.tell(Changed::Call);
+        inner.stage_tell(muted, false);
         if let Some(session) = session {
             session
                 .tell_state(muted, deafened)
@@ -442,8 +541,19 @@ impl Bridge {
             microphone.hear(&samples);
         }
         let calls = inner.calls();
-        if let Some(call) = calls.now.as_ref() {
-            call.microphone.hear(&samples);
+        let Some(call) = calls.now.as_ref().filter(|call| !call.listening) else {
+            return;
+        };
+        call.microphone.hear(&samples);
+        let on_stage = calls.stage.is_some();
+        drop(calls);
+        if on_stage {
+            let peak = samples
+                .iter()
+                .map(|s| i32::from(*s).abs())
+                .max()
+                .unwrap_or(0);
+            inner.stage_heard(peak);
         }
     }
 
@@ -490,6 +600,46 @@ mod tests {
         assert!(
             pcm[10..].iter().all(|&s| s == 0),
             "too little is padded with silence"
+        );
+    }
+
+    #[test]
+    fn a_sound_of_the_soundboard_plays_at_once_over_the_voices_and_deaf_hears_none() {
+        let speaker = Speaker::default();
+        speaker.sound(Arc::new(vec![10_000; 1_500]), 50);
+        let first = speaker.mixed(960);
+        assert!(
+            first.iter().all(|&s| s == 5_000),
+            "at once, at half its loudness"
+        );
+        let rest = speaker.mixed(960);
+        assert!(rest[..540].iter().all(|&s| s == 5_000));
+        assert!(
+            rest[540..].iter().all(|&s| s == 0),
+            "and it ends where it ends"
+        );
+        assert!(
+            speaker.effects.lock().unwrap().is_empty(),
+            "a sound that ended is gone"
+        );
+        for n in 0..EFFECTS_AT_ONCE + 2 {
+            speaker.sound(Arc::new(vec![n as i16 + 1; 100]), 100);
+        }
+        assert_eq!(
+            speaker.effects.lock().unwrap().len(),
+            EFFECTS_AT_ONCE,
+            "a few at once, the newest"
+        );
+        speaker.deaf.store(true, Ordering::Relaxed);
+        assert!(speaker.mixed(100).iter().all(|&s| s == 0));
+        assert!(
+            speaker.effects.lock().unwrap().is_empty(),
+            "deaf drops what was playing"
+        );
+        speaker.sound(Arc::new(vec![1; 100]), 100);
+        assert!(
+            speaker.effects.lock().unwrap().is_empty(),
+            "and takes nothing new"
         );
     }
 

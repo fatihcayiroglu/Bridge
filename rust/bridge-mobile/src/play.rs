@@ -876,22 +876,7 @@ impl Bridge {
 
     /// Leaves the world and its voice room.
     pub fn leave_world(&self) {
-        let inner = self.inner_arc();
-        let mut state = inner.state();
-        let in_world = state.play.world.is_some();
-        let channel = state.play.place.as_ref().map(|(_, c)| c.clone());
-        let place = state.play.out(None);
-        drop(state);
-        if let (true, Some(channel), Ok(rt)) = (in_world, channel, inner.live()) {
-            let (event, payload) = WorldCommand::Leave.wire(&channel);
-            crate::spawn(async move {
-                let _ = rt.emit(event, payload).await;
-            });
-        }
-        if let Some(place) = place {
-            inner.leave_voice(place);
-        }
-        inner.tell_play();
+        self.inner_arc().leave_world();
     }
 
     /// Walks to the portal of `game` and goes in, or looks on there.
@@ -1068,6 +1053,29 @@ impl Bridge {
             labels,
             lines,
         })
+    }
+}
+
+impl Inner {
+    /// Leaves the world and its voice room.
+    pub(crate) fn leave_world(self: &Arc<Self>) {
+        let inner = self;
+        let mut state = inner.state();
+
+        let in_world = state.play.world.is_some();
+        let channel = state.play.place.as_ref().map(|(_, c)| c.clone());
+        let place = state.play.out(None);
+        drop(state);
+        if let (true, Some(channel), Ok(rt)) = (in_world, channel, inner.live()) {
+            let (event, payload) = WorldCommand::Leave.wire(&channel);
+            crate::spawn(async move {
+                let _ = rt.emit(event, payload).await;
+            });
+        }
+        if let Some(place) = place {
+            inner.leave_voice(place);
+        }
+        inner.tell_play();
     }
 }
 

@@ -95,7 +95,9 @@ features = [
 
 [features]
 default = ["devices", "linux-vp8", "linux-capture"]
-devices = ["dep:cpal", "dep:rtrb", "dep:pulseaudio", "dep:futures", "dep:libc", "dep:mach2", "dep:symphonia", "dep:dbus"]
+devices = ["decode", "dep:cpal", "dep:rtrb", "dep:pulseaudio", "dep:futures", "dep:libc", "dep:mach2", "dep:dbus"]
+# Sound files read into 48 kHz mono (sound_file.rs), without the devices: the phones' core plays the soundboard with it.
+decode = ["dep:symphonia"]
 # VP8 on Linux through the system libvpx (pkg-config, bindgen). On by default; the phones' core leaves it out, with
 # the other Linux system libraries, so that it builds where none of them is (rust/bridge-mobile).
 linux-vp8 = ["dep:env-libvpx-sys"]

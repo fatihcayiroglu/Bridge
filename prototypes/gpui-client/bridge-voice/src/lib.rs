@@ -26,6 +26,8 @@ pub mod note;
 pub mod processing;
 pub mod sdp;
 mod session;
+#[cfg(feature = "decode")]
+pub mod sound_file;
 pub mod video;
 
 pub use audio::{AudioSink, AudioSource, MeterSink, PeerLevel, SilenceSource, ToneSource};

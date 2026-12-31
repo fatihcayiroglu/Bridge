@@ -665,42 +665,7 @@ impl VoiceControls {
     }
 }
 
-/// Stateful linear resampler for mono f32.
-#[derive(Debug)]
-pub struct Resampler {
-    step: f64,
-    pos: f64,
-    prev: f32,
-}
-
-impl Resampler {
-    pub fn new(from_hz: u32, to_hz: u32) -> Self {
-        Self {
-            step: from_hz as f64 / to_hz as f64,
-            pos: 0.0,
-            prev: 0.0,
-        }
-    }
-    /// Consume `input`, append resampled output. Index 0 is the last sample of the previous
-    /// block, index k ≥ 1 is `input[k - 1]`; output is interpolated between neighbours.
-    pub fn process(&mut self, input: &[f32], out: &mut Vec<f32>) {
-        let n = input.len();
-        if n == 0 {
-            return;
-        }
-        let prev = self.prev;
-        let at = |k: usize| if k == 0 { prev } else { input[k - 1] };
-        while self.pos + 1.0 <= n as f64 {
-            let i = self.pos.floor() as usize;
-            let frac = (self.pos - i as f64) as f32;
-            let (a, b) = (at(i), at(i + 1));
-            out.push(a + (b - a) * frac);
-            self.pos += self.step;
-        }
-        self.pos -= n as f64;
-        self.prev = input[n - 1];
-    }
-}
+pub use crate::sound_file::Resampler;
 
 // ── capture ──────────────────────────────────────────────────────────────────────────────────
 

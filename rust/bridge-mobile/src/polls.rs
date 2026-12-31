@@ -80,7 +80,9 @@ fn poll_text(question: &str, answers: &str) -> Result<(String, Vec<String>), Tro
         });
     }
     if question.encode_utf16().count() > POLL_QUESTION_MAX
-        || choices.iter().any(|s| s.encode_utf16().count() > POLL_OPTION_MAX)
+        || choices
+            .iter()
+            .any(|s| s.encode_utf16().count() > POLL_OPTION_MAX)
     {
         return Err(Trouble::TooLong);
     }

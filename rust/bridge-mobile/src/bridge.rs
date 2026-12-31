@@ -582,6 +582,8 @@ impl Inner {
             }
             RealtimeEvent::Other { event, payload } => {
                 self.call_event(&event, &payload);
+                self.stage_event(&event, &payload);
+                self.sound_event(&event, &payload);
                 self.ring_event(&event, &payload);
                 if event.starts_with("world:") {
                     self.world_event(&event, &payload);

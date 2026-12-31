@@ -1222,7 +1222,10 @@ async fn a_phone_answers_in_threads_and_the_forum() {
     else {
         panic!("no second step on this account")
     };
-    until(&mut guest_told, |c| *c == Changed::Link { link: Link::Online }).await;
+    until(&mut guest_told, |c| {
+        *c == Changed::Link { link: Link::Online }
+    })
+    .await;
     let invite = bridge.make_invite(server.id.clone()).await.unwrap();
     assert_eq!(guest_phone.join_by_invite(invite).await.unwrap(), server.id);
     let guest_posts = guest_phone.forum(forum.id.clone()).await.unwrap();
@@ -3276,4 +3279,306 @@ async fn a_phone_changes_its_password() {
             .is_err()
     );
     bridge.sign_out().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn two_phones_on_a_stage_raise_a_hand_speak_and_hear_the_soundboard() {
+    use bridge_mobile::{StageAct, StageSaid};
+    let base = base();
+    let ada = person(&base, "host").await;
+    let ben = person(&base, "crowd").await;
+    let server = ada.api.create_server(&ada.token, "Sahne").await.unwrap();
+    let stage = ada
+        .api
+        .create_channel_of_kind(&ada.token, &server.id, "Sahne", "stage")
+        .await
+        .unwrap();
+    let code = ada.api.create_invite(&ada.token, &server.id).await.unwrap();
+    ben.api.use_invite(&ben.token, &code).await.unwrap();
+    let (phone_a, mut told_a) = phone(&base, &Arc::new(Keys::default()));
+    let (phone_b, mut told_b) = phone(&base, &Arc::new(Keys::default()));
+    phone_a
+        .sign_in(ada.name.clone(), ada.password.clone())
+        .await
+        .unwrap();
+    phone_b
+        .sign_in(ben.name.clone(), ben.password.clone())
+        .await
+        .unwrap();
+    eventually(&mut told_a, || phone_a.link() == Link::Online).await;
+    eventually(&mut told_b, || phone_b.link() == Link::Online).await;
+    assert!(phone_a.stage().is_none());
+
+    // Both are let on as listeners, and hear the stage without a microphone; the owner manages it.
+    phone_a
+        .enter_stage(server.id.clone(), stage.id.clone())
+        .await
+        .unwrap();
+    phone_b
+        .enter_stage(server.id.clone(), stage.id.clone())
+        .await
+        .unwrap();
+    let a = phone_a.stage().expect("on the stage");
+    assert!(a.entered && a.manages && !a.i_speak, "{a:?}");
+    let b = phone_b.stage().expect("on the stage");
+    assert!(b.entered && !b.manages, "{b:?}");
+    assert!(
+        phone_b.call().is_some_and(|call| call.listening),
+        "a listener's call opens no microphone"
+    );
+    assert_eq!(
+        phone_b.stage_act(StageAct::Live { live: true }).await,
+        Err(Trouble::NotAllowed),
+        "only who manages says when it is live"
+    );
+
+    // The listener raises a hand; who manages sees it and makes them a speaker.
+    phone_b
+        .stage_act(StageAct::Hand { raised: true })
+        .await
+        .unwrap();
+    eventually(&mut told_a, || {
+        phone_a.stage().is_some_and(|s| {
+            s.listeners
+                .iter()
+                .any(|p| p.user_id == ben.id && p.hand_raised)
+        })
+    })
+    .await;
+    eventually(&mut told_b, || {
+        phone_b
+            .stage()
+            .is_some_and(|s| s.my_hand && s.refused.is_none())
+    })
+    .await;
+    phone_a
+        .stage_act(StageAct::Promote {
+            user_id: ben.id.clone(),
+        })
+        .await
+        .unwrap();
+    let said = std::cell::Cell::new(None);
+    eventually(&mut told_b, || {
+        let now = phone_b.stage();
+        if let Some(s) = now.as_ref().and_then(|s| s.said) {
+            said.set(Some(s));
+        }
+        said.get().is_some() && now.is_some_and(|s| s.i_speak)
+    })
+    .await;
+    assert_eq!(said.get(), Some(StageSaid::YouSpeak));
+    // Made a speaker by somebody else: connected again with the microphone, muted.
+    eventually(&mut told_b, || {
+        phone_b
+            .call()
+            .is_some_and(|c| !c.joining && !c.listening && c.muted)
+    })
+    .await;
+    eventually(&mut told_a, || {
+        phone_a
+            .stage()
+            .is_some_and(|s| s.speakers.iter().any(|p| p.user_id == ben.id && p.muted))
+    })
+    .await;
+
+    // Unmuted and speaking: who listens hears it, and sees who speaks.
+    phone_b.set_call_quiet(false, false).await.unwrap();
+    let speaking = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let mouth = {
+        let (phone, speaking) = (phone_b.clone(), speaking.clone());
+        std::thread::spawn(move || {
+            let mut at = 0u64;
+            while speaking.load(std::sync::atomic::Ordering::Relaxed) {
+                let frame: Vec<i16> = (0..960)
+                    .map(|i| {
+                        let t = (at + i) as f64 / 48_000.0;
+                        (8_000.0 * (2.0 * std::f64::consts::PI * 300.0 * t).sin()) as i16
+                    })
+                    .collect();
+                at += 960;
+                phone.microphone(frame.iter().flat_map(|s| s.to_le_bytes()).collect());
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        })
+    };
+    eventually(&mut told_a, || {
+        phone_a.stage().is_some_and(|s| {
+            s.speakers
+                .iter()
+                .any(|p| p.user_id == ben.id && p.speaking && !p.muted)
+        })
+    })
+    .await;
+    let ear = {
+        let phone = phone_a.clone();
+        std::thread::spawn(move || {
+            let mut heard = Vec::new();
+            let until = std::time::Instant::now() + Duration::from_secs(20);
+            while std::time::Instant::now() < until && heard.len() < 24_000 {
+                let pcm = samples(&phone.speaker(960));
+                if pcm.iter().any(|&s| s.unsigned_abs() > 1_000) {
+                    heard.extend(pcm);
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            heard
+        })
+    };
+    let heard = tokio::task::spawn_blocking(move || ear.join().unwrap())
+        .await
+        .unwrap();
+    assert!(
+        heard.len() >= 24_000,
+        "half a second of the speaker came: {}",
+        heard.len()
+    );
+    let hz = pitch(&heard);
+    assert!(
+        (270.0..330.0).contains(&hz),
+        "what came is the 300 Hz said: {hz:.0} Hz"
+    );
+    speaking.store(false, std::sync::atomic::Ordering::Relaxed);
+    mouth.join().unwrap();
+
+    // The topic and being live reach the listener's... and the speaker's phone.
+    phone_a
+        .stage_act(StageAct::Topic {
+            topic: "  Açılış konuşması ".into(),
+        })
+        .await
+        .unwrap();
+    phone_a
+        .stage_act(StageAct::Live { live: true })
+        .await
+        .unwrap();
+    eventually(&mut told_b, || {
+        phone_b
+            .stage()
+            .is_some_and(|s| s.live && s.topic == "Açılış konuşması")
+    })
+    .await;
+    assert_eq!(
+        phone_a
+            .stage_act(StageAct::Topic {
+                topic: "x".repeat(201)
+            })
+            .await,
+        Err(Trouble::TooLong)
+    );
+
+    // The soundboard: a sound every server has, played by the speaker, is heard by the listener, with who played it.
+    let sounds = phone_b
+        .sounds(server.id.clone(), String::new())
+        .await
+        .unwrap();
+    let pop = sounds
+        .iter()
+        .find(|s| s.id == "global:pop")
+        .expect("the sounds every server has");
+    assert!(
+        pop.built_in && !pop.locked,
+        "a speaker may play it: {pop:?}"
+    );
+    let _ = phone_a.speaker(4_800);
+    phone_b.play_sound(pop.id.clone()).await.unwrap();
+    let mut sounded = Vec::new();
+    tokio::time::timeout(T, async {
+        loop {
+            let pcm = samples(&phone_a.speaker(960));
+            if pcm.iter().any(|&s| s.unsigned_abs() > 1_000) {
+                sounded.extend(pcm);
+            } else if !sounded.is_empty() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the sound within the time");
+    assert!(
+        sounded.len() >= 4_800,
+        "the pop is heard: {} samples",
+        sounded.len()
+    );
+    let heard = phone_a.sound_heard().expect("who played it is said");
+    assert_eq!(
+        (heard.user_id.as_str(), heard.name.as_str()),
+        (ben.id.as_str(), "Pop")
+    );
+    assert!(!heard.hushed);
+    assert!(phone_a.sound_heard().is_none(), "said once");
+    let players = phone_a.sound_players();
+    assert_eq!(players.len(), 1);
+    assert_eq!(
+        (players[0].user_id.as_str(), players[0].hushed),
+        (ben.id.as_str(), false)
+    );
+    // Somebody whose sounds are hushed is said, not heard.
+    phone_a.hush_sounds_of(ben.id.clone(), true);
+    assert!(phone_a.sound_players()[0].hushed);
+    let _ = phone_a.speaker(4_800);
+    phone_b.play_sound(pop.id.clone()).await.unwrap();
+    eventually(&mut told_a, || {
+        phone_a.sound_heard().is_some_and(|h| h.hushed)
+    })
+    .await;
+    let mut quiet = Vec::new();
+    for _ in 0..25 {
+        quiet.extend(samples(&phone_a.speaker(960)));
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(
+        quiet.iter().all(|&s| s.unsigned_abs() < 1_000),
+        "a hushed person's sound is not heard"
+    );
+    let listener_sounds = phone_a
+        .sounds(server.id.clone(), "pop".into())
+        .await
+        .unwrap();
+    assert!(
+        listener_sounds
+            .iter()
+            .all(|s| s.id != "global:pop" || !s.locked),
+        "the owner may play everywhere"
+    );
+
+    // Back to listening: the microphone goes with it.
+    phone_b
+        .stage_act(StageAct::Speak { on: false })
+        .await
+        .unwrap();
+    eventually(&mut told_b, || {
+        phone_b.call().is_some_and(|c| !c.joining && c.listening)
+            && phone_b.stage().is_some_and(|s| !s.i_speak)
+    })
+    .await;
+
+    phone_b.leave_stage().await;
+    assert!(phone_b.stage().is_none() && phone_b.call().is_none());
+    eventually(&mut told_a, || {
+        phone_a.stage().is_some_and(|s| {
+            s.speakers
+                .iter()
+                .chain(&s.listeners)
+                .all(|p| p.user_id != ben.id)
+        })
+    })
+    .await;
+    // Joining a voice call leaves the stage.
+    let voice = ada
+        .api
+        .create_channel_of_kind(&ada.token, &server.id, "Ses", "voice")
+        .await
+        .unwrap();
+    phone_a
+        .join_call(server.id.clone(), voice.id.clone())
+        .await
+        .unwrap();
+    assert!(
+        phone_a.stage().is_none(),
+        "a call elsewhere leaves the stage"
+    );
+    phone_a.leave_call().await;
+    phone_a.sign_out().await.unwrap();
+    phone_b.sign_out().await.unwrap();
 }

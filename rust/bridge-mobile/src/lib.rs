@@ -35,6 +35,8 @@ mod sealed;
 mod sealed_phone;
 mod security;
 mod servers;
+mod soundboard;
+mod stage;
 mod standings;
 mod talk;
 mod threads;
@@ -76,6 +78,8 @@ pub use security::{
     Authenticator, PASSKEY_NAME_AT_MOST, PASSWORD_AT_LEAST, PASSWORD_AT_MOST, PasskeyRow,
     SecurityView,
 };
+pub use soundboard::{SoundHeard, SoundPlayer, SoundRow};
+pub use stage::{STAGE_TOPIC_MAX, StageAct, StagePersonView, StageRefusal, StageSaid, StageView};
 pub use standings::{OwnGame, ResultsView, Round, StandingRow, TournamentRow};
 pub use threads::{PostRow, ThreadView};
 pub use trouble::Trouble;
