@@ -1,45 +1,49 @@
-// server/routes/gameCourses.ts — Mini Golf courses a community draws (D10-10-20, D10-20-02, migration 147).
+// server/routes/gameCourses.ts — courses a community builds for Mini Golf and Parkour Party (D10-10-20, D10-20-02,
+// migration 147).
 //
-// GET    /api/servers/:sid/game-courses                        { courses, may: { change } }
-// GET    /api/servers/:sid/game-courses/:id                    one course with its holes
-// POST   /api/servers/:sid/game-courses                        { name, holes }
-// PUT    /api/servers/:sid/game-courses/:id                    { name, holes, version }
+// GET    /api/servers/:sid/game-courses[?game=parkour-party]   { courses, may: { change } }, Mini Golf's when no game
+// GET    /api/servers/:sid/game-courses/:id                    one course with its holes or platforms, and its game
+// POST   /api/servers/:sid/game-courses                        { name, holes } or { game: 'parkour-party', name, platforms }
+// PUT    /api/servers/:sid/game-courses/:id                    the same with { version }; a course keeps its game
 // DELETE /api/servers/:sid/game-courses/:id
 // GET    /api/servers/:sid/game-courses/:id/versions           its earlier versions, the newest first
 // GET    /api/servers/:sid/game-courses/:id/versions/:version  one of them, to be brought back by keeping it again
 //
-// Every member sees the courses, so that whoever hosts a round can choose one; whoever may manage the community draws
-// them, and each change is in its audit log. A course is read by `parseCourse` (games/golf.ts) before it is kept: a cup
-// that cannot be reached from its tee is refused. Off with the world (SOCIAL_WORLD_ENABLED), as the games are.
+// Every member sees the courses, so that whoever hosts a round can choose one; whoever may manage the community builds
+// them, and each change is in its audit log. A course is read by its game's reader before it is kept (`parseCourse` in
+// games/golf.ts, `parseParkourCourse` in games/parkour.ts): a cup that cannot be reached from its tee, or a finish from
+// the start, is refused. Off with the world (SOCIAL_WORLD_ENABLED), as the games are.
 
 /**
  * @openapi
  * /servers/{sid}/game-courses:
  *   get:
  *     tags: [Activity]
- *     summary: The Mini Golf courses of a community, by name
+ *     summary: The courses of a community for one game, by name (Mini Golf unless the game is given)
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - { name: sid, in: path, required: true, schema: { type: string } }
+ *       - { name: game, in: query, required: false, schema: { type: string, enum: [mini-golf, parkour-party] } }
  *     responses:
- *       200: { description: 'Each course with its number of holes and its par, and whether the caller may change them' }
+ *       200: { description: 'Each course with its holes and par, or its platforms and checkpoints, and whether the caller may change them' }
+ *       400: { description: 'INVALID: a game without courses' }
  *       403: { description: 'Not a member' }
  *       404: { description: 'The games are switched off' }
  *   post:
  *     tags: [Activity]
- *     summary: Draw a course (MANAGE_SERVER)
+ *     summary: Build a course for Mini Golf or Parkour Party (MANAGE_SERVER)
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - { name: sid, in: path, required: true, schema: { type: string } }
  *     responses:
  *       201: { description: 'The course as kept' }
- *       400: { description: 'INVALID: one to nine holes, each of them one whose cup can be reached from its tee' }
+ *       400: { description: 'INVALID: one to nine holes whose cups can be reached from their tees, or two to forty platforms whose checkpoints and finishes can be reached from the start' }
  *       403: { description: 'Not a member, or without MANAGE_SERVER' }
  *       409: { description: 'FULL, or NAME_TAKEN' }
  * /servers/{sid}/game-courses/{id}:
  *   get:
  *     tags: [Activity]
- *     summary: One course with its holes
+ *     summary: One course with its holes or platforms
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - { name: sid, in: path, required: true, schema: { type: string } }
@@ -81,7 +85,7 @@
  *       - { name: sid, in: path, required: true, schema: { type: string } }
  *       - { name: id, in: path, required: true, schema: { type: string } }
  *     responses:
- *       200: { description: 'Each version, its name, how many holes it had and when it was made' }
+ *       200: { description: 'Each version, its name, how many holes or platforms it had and when it was made' }
  *       403: { description: 'Not a member' }
  *       404: { description: 'No such course' }
  * /servers/{sid}/game-courses/{id}/versions/{version}:
@@ -103,10 +107,9 @@ import express, { type Request, type Response } from 'express';
 import { authMiddleware } from '../middleware/auth';
 import { limits } from '../middleware/rateLimit';
 import { Auth, Members } from '../db/repositories';
-import { GameCourses, type Saved } from '../db/repositories/GameCourseRepository';
+import { GameCourses, builtOf, isCourseGame, partsKey, type CourseGame, type Saved } from '../db/repositories/GameCourseRepository';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 import { PERMS, hasPermission, resolvePermissions } from '../lib/permissions';
-import { parseCourse } from '../lib/social-world/games/golf';
 import { gamesSwitchedOn } from './games';
 
 const router = express.Router();
@@ -130,9 +133,17 @@ async function managerOf(req: Request, res: Response): Promise<Place | null> {
 
 const bodyOf = (req: Request): Record<string, unknown> =>
   (req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {});
-/** The course of a body holding exactly `keys`, read as strictly as a round reads it. */
-const courseOf = (body: Record<string, unknown>, keys: readonly string[]) =>
-  (Object.keys(body).length === keys.length && keys.every((k) => k in body) ? parseCourse({ name: body.name, holes: body.holes }) : null);
+/**
+ * The course of a body holding exactly its name, its parts and `more`, read as strictly as a round reads it. A body
+ * without `game` is a Mini Golf course, as it was before Parkour Party had any.
+ */
+function courseOf(body: Record<string, unknown>, more: readonly string[]) {
+  const game: unknown = 'game' in body ? body.game : 'mini-golf';
+  if (!isCourseGame(game)) return null;
+  const keys = [...('game' in body ? ['game'] : []), 'name', partsKey(game), ...more];
+  if (Object.keys(body).length !== keys.length || !keys.every((k) => k in body)) return null;
+  return builtOf(game, body.name, body[partsKey(game)]);
+}
 
 function answer(res: Response, saved: Saved, status = 200) {
   if (saved.ok) return res.status(status).json(saved.value);
@@ -143,13 +154,18 @@ function answer(res: Response, saved: Saved, status = 200) {
 }
 
 const notFound = (res: Response) => res.status(404).json({ error: 'Not found', code: 'NOT_FOUND' });
-const invalid = (res: Response) =>
-  res.status(400).json({ error: 'One to nine holes, each with a cup that can be reached from its tee', code: 'INVALID' });
+const invalid = (res: Response) => res.status(400).json({
+  error: 'One to nine holes whose cups can be reached from their tees, or two to forty platforms whose checkpoints and finishes can be reached from the start',
+  code: 'INVALID',
+});
 
 router.get('/:sid/game-courses', authMiddleware, gamesSwitchedOn, async (req, res) => {
+  const asked: unknown = req.query.game ?? 'mini-golf';
+  if (!isCourseGame(asked)) return invalid(res);
   const at = await placeOf(req, res);
   if (!at) return;
-  res.json({ courses: await GameCourses.list(at.serverId), may: { change: at.manage } });
+  const game: CourseGame = asked;
+  return res.json({ game, courses: await GameCourses.list(at.serverId, game), may: { change: at.manage } });
 });
 
 router.get('/:sid/game-courses/:id', authMiddleware, gamesSwitchedOn, async (req, res) => {
@@ -162,13 +178,13 @@ router.get('/:sid/game-courses/:id', authMiddleware, gamesSwitchedOn, async (req
 router.post('/:sid/game-courses', authMiddleware, gamesSwitchedOn, limits.write(), async (req, res) => {
   const at = await managerOf(req, res);
   if (!at) return;
-  const course = courseOf(bodyOf(req), ['name', 'holes']);
+  const course = courseOf(bodyOf(req), []);
   if (!course) return invalid(res);
   const saved = await GameCourses.create(at.serverId, course, at.userId);
   if (saved.ok) {
     await Auth.insertAuditLog({
       serverId: at.serverId, actorId: at.userId, actorName: at.name, action: 'GAME_COURSE_CREATED',
-      targetId: saved.value.id, extra: { name: course.name, holes: course.holes.length },
+      targetId: saved.value.id, extra: { game: course.game, name: course.name, parts: course.layout.length },
     });
   }
   return answer(res, saved, 201);
@@ -178,14 +194,14 @@ router.put('/:sid/game-courses/:id', authMiddleware, gamesSwitchedOn, limits.wri
   const at = await managerOf(req, res);
   if (!at) return;
   const body = bodyOf(req);
-  const course = courseOf(body, ['name', 'holes', 'version']);
+  const course = courseOf(body, ['version']);
   const from = typeof body.version === 'number' && Number.isSafeInteger(body.version) && body.version >= 1 ? body.version : null;
   if (!course || from === null) return invalid(res);
   const saved = await GameCourses.change(at.serverId, String(req.params.id), from, course, at.userId);
   if (saved.ok && saved.value.version !== from) {
     await Auth.insertAuditLog({
       serverId: at.serverId, actorId: at.userId, actorName: at.name, action: 'GAME_COURSE_CHANGED',
-      targetId: saved.value.id, extra: { name: course.name, holes: course.holes.length, version: saved.value.version },
+      targetId: saved.value.id, extra: { game: course.game, name: course.name, parts: course.layout.length, version: saved.value.version },
     });
   }
   return answer(res, saved);
@@ -195,10 +211,10 @@ router.delete('/:sid/game-courses/:id', authMiddleware, gamesSwitchedOn, limits.
   const at = await managerOf(req, res);
   if (!at) return;
   const id = String(req.params.id);
-  const name = await GameCourses.remove(at.serverId, id);
-  if (name === null) return notFound(res);
+  const gone = await GameCourses.remove(at.serverId, id);
+  if (gone === null) return notFound(res);
   await Auth.insertAuditLog({
-    serverId: at.serverId, actorId: at.userId, actorName: at.name, action: 'GAME_COURSE_REMOVED', targetId: id, extra: { name },
+    serverId: at.serverId, actorId: at.userId, actorName: at.name, action: 'GAME_COURSE_REMOVED', targetId: id, extra: gone,
   });
   return res.json({ ok: true });
 });

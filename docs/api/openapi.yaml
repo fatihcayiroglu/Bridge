@@ -10591,7 +10591,7 @@ paths:
     get:
       tags:
       - Activity
-      summary: "The Mini Golf courses of a community, by name"
+      summary: "The courses of a community for one game, by name (Mini Golf unless the game is given)"
       security:
       - bearerAuth: []
       parameters:
@@ -10600,9 +10600,19 @@ paths:
         required: true
         schema:
           type: string
+      - in: query
+        name: game
+        required: false
+        schema:
+          type: string
+          enum:
+          - mini-golf
+          - parkour-party
       responses:
         '200':
-          description: "Each course with its number of holes and its par, and whether the caller may change them"
+          description: "Each course with its holes and par, or its platforms and checkpoints, and whether the caller may change them"
+        '400':
+          description: "INVALID: a game without courses"
         '401':
           description: "Not signed in"
         '403':
@@ -10613,7 +10623,7 @@ paths:
     post:
       tags:
       - Activity
-      summary: "Draw a course (MANAGE_SERVER); one to nine holes, each with a cup that can be reached from its tee (D10-20-02)"
+      summary: "Build a course (MANAGE_SERVER): for Mini Golf one to nine holes whose cups can be reached from their tees, for Parkour Party two to forty platforms whose checkpoints and finishes can be reached from the start (D10-20-02)"
       security:
       - bearerAuth: []
       parameters:

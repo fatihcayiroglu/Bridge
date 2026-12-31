@@ -1,6 +1,6 @@
-// Mini Golf courses a community draws (migration 147, D10-20-02) over their real routes, rights and tables: seen by every
-// member, drawn by whoever may manage the community, refused where a cup cannot be reached, one change at a time, kept
-// with their earlier versions, in the audit log, and gone with the community.
+// Courses a community builds for Mini Golf and Parkour Party (migration 147, D10-20-02) over their real routes, rights
+// and tables: seen by every member, built by whoever may manage the community, refused where a cup or a finish cannot be
+// reached, one change at a time, kept with their earlier versions, in the audit log, and gone with the community.
 jest.mock('../../middleware/auth', () => {
   const real = jest.requireActual('../../middleware/auth');
   return { ...real, authMiddleware: (req: { user?: unknown; headers: Record<string, string> }, _res: unknown, next: () => void) => { req.user = { id: req.headers['x-as'], username: req.headers['x-as'] }; next(); } };
@@ -27,6 +27,10 @@ const hole = (change: object = {}) => ({
   walls: [{ x: 0, z: 6, w: 12, d: 1 }], slopes: [{ x: 12, z: 7, w: 6, d: 5, ax: -0.8, az: 1.2 }], ...change,
 });
 const COURSE = { name: 'Harbour', holes: [hole(), hole({ name: 'Second', par: 2 })] };
+const plat = (x: number, top: number, kind = 'plain', move: object | null = null) => ({ x, z: -2, w: 4, d: 4, top, move, kind });
+const ROOFS = { game: 'parkour-party', name: 'Harbour', platforms: [
+  plat(-4, 0, 'checkpoint'), plat(3, 1), plat(9, 1.5, 'plain', { axis: 'z', amp: 2, period: 4 }), plat(15, 2, 'finish'),
+] };
 
 RUN('Mini Golf courses of a community', () => {
   const q = async (sql: string, params: unknown[] = []) => (await db._pool.query(sql, params)).rows as Array<Record<string, unknown>>;
@@ -65,7 +69,8 @@ RUN('Mini Golf courses of a community', () => {
     expect(made).toMatchObject({ name: 'Harbour', version: 1, serverId: S });
     expect(made.holes.map((h: { name: string }) => h.name)).toEqual(['Dog Leg', 'Second']);
     const list = (await call('anna', 'get').expect(200)).body;
-    expect(list).toEqual({ courses: [{ id: made.id, name: 'Harbour', holes: 2, pars: 5, version: 1, updatedAt: made.updatedAt }], may: { change: false } });
+    expect(list).toEqual({ game: 'mini-golf', courses: [{ id: made.id, name: 'Harbour', holes: 2, pars: 5, version: 1, updatedAt: made.updatedAt }], may: { change: false } });
+    expect(made.game).toBe('mini-golf');
     expect((await call('owner', 'get').expect(200)).body.may).toEqual({ change: true });
     expect((await call('anna', 'get', `/${made.id}`).expect(200)).body.holes[1].par).toBe(2);
     await call('anna', 'post', '', COURSE).expect(403);
@@ -96,7 +101,7 @@ RUN('Mini Golf courses of a community', () => {
     expect(await q('SELECT 1 FROM game_courses WHERE "serverId" = $1', [S])).toEqual([]);
     // What the database holds is read again: a row changed by hand into one that cannot be played is not shown.
     const made = (await call('owner', 'post', '', COURSE).expect(201)).body;
-    await q('UPDATE game_courses SET holes = $2::jsonb WHERE _id = $1', [made.id, JSON.stringify([hole({ walls: [{ x: 0, z: 6, w: 18, d: 1 }] })])]);
+    await q('UPDATE game_courses SET layout = $2::jsonb WHERE _id = $1', [made.id, JSON.stringify([hole({ walls: [{ x: 0, z: 6, w: 18, d: 1 }] })])]);
     expect((await call('owner', 'get').expect(200)).body.courses).toEqual([]);
     await call('owner', 'get', `/${made.id}`).expect(404);
     expect(await GameCourses.find(S, made.id)).toBeNull();
@@ -113,7 +118,7 @@ RUN('Mini Golf courses of a community', () => {
     // The same course again is no change.
     expect((await call('owner', 'put', `/${made.id}`, { name: 'Bay', holes: [hole()], version: 2 }).expect(200)).body.version).toBe(2);
     const { versions } = (await call('anna', 'get', `/${made.id}/versions`).expect(200)).body;
-    expect(versions).toEqual([{ version: 1, name: 'Harbour', holes: 2, savedAt: made.updatedAt }]);
+    expect(versions).toEqual([{ version: 1, name: 'Harbour', parts: 2, holes: 2, savedAt: made.updatedAt }]);
     const earlier = (await call('anna', 'get', `/${made.id}/versions/1`).expect(200)).body;
     expect(earlier).toMatchObject({ name: 'Harbour', version: 1 });
     expect(earlier.holes).toHaveLength(2);
@@ -123,6 +128,36 @@ RUN('Mini Golf courses of a community', () => {
     // Brought back by keeping it again.
     expect((await call('owner', 'put', `/${made.id}`, { name: earlier.name, holes: earlier.holes, version: 2 }).expect(200)).body)
       .toMatchObject({ name: 'Harbour', version: 3 });
+  });
+
+  test('Parkour Party courses: built and listed apart from Mini Golf, refused where a finish cannot be reached', async () => {
+    const golf = (await call('owner', 'post', '', COURSE).expect(201)).body;
+    // The same name is the community's once for each game.
+    const made = (await call('owner', 'post', '', ROOFS).expect(201)).body;
+    expect(made).toMatchObject({ game: 'parkour-party', name: 'Harbour', version: 1 });
+    expect(made.platforms[2]).toEqual(plat(9, 1.5, 'plain', { axis: 'z', amp: 2, period: 4 }));
+    expect((await call('owner', 'post', '', ROOFS).expect(409)).body.code).toBe('NAME_TAKEN');
+    const list = (await call('anna', 'get', '?game=parkour-party').expect(200)).body;
+    expect(list).toEqual({ game: 'parkour-party', courses: [{ id: made.id, name: 'Harbour', platforms: 4, checkpoints: 1, version: 1, updatedAt: made.updatedAt }], may: { change: false } });
+    expect((await call('anna', 'get').expect(200)).body.courses.map((c: { id: string }) => c.id)).toEqual([golf.id]);
+    expect((await call('anna', 'get', '?game=escape-room').expect(400)).body.code).toBe('INVALID');
+    for (const bad of [
+      { ...ROOFS, platforms: [plat(-4, 0, 'checkpoint'), plat(5, 1), plat(40, 1, 'finish')] },   // too far to jump
+      { ...ROOFS, platforms: [plat(-4, 0, 'checkpoint'), plat(5, 4, 'finish')] },               // too high to climb
+      { ...ROOFS, platforms: [plat(-4, 0), plat(5, 1, 'finish')] },                             // no start
+      { ...ROOFS, game: 'escape-room' }, { ...ROOFS, holes: COURSE.holes }, { name: 'Roofs', platforms: ROOFS.platforms },
+    ]) expect((await call('owner', 'post', '', bad).expect(400)).body.code).toBe('INVALID');
+    // A course keeps its game: a Mini Golf body does not reach it.
+    await call('owner', 'put', `/${made.id}`, { ...COURSE, version: 1 }).expect(404);
+    const changed = (await call('owner', 'put', `/${made.id}`, { ...ROOFS, name: 'Roofs', version: 1 }).expect(200)).body;
+    expect(changed).toMatchObject({ game: 'parkour-party', name: 'Roofs', version: 2 });
+    const { versions } = (await call('anna', 'get', `/${made.id}/versions`).expect(200)).body;
+    expect(versions).toEqual([{ version: 1, name: 'Harbour', parts: 4, platforms: 4, savedAt: made.updatedAt }]);
+    const earlier = (await call('anna', 'get', `/${made.id}/versions/1`).expect(200)).body;
+    expect(earlier).toMatchObject({ game: 'parkour-party', name: 'Harbour', version: 1 });
+    expect(earlier.platforms).toHaveLength(4);
+    const audit = await q('SELECT action, extra FROM audit_logs WHERE "serverId" = $1 AND "targetId" = $2', [S, made.id]);
+    expect(audit.map((a) => a.action).sort()).toEqual(['GAME_COURSE_CHANGED', 'GAME_COURSE_CREATED']);
   });
 
   test('so many earlier versions; so many courses, even when made at once; they go with the community', async () => {

@@ -26,10 +26,11 @@ jest.mock('../db/repositories', () => ({
   Members: { findOne: async (userId: string) => (userId === 'stranger' ? null : { userId }) },
   Social: { findBlock: async (a: string, b: string) => (mockBlocks.has(`${a}>${b}`) ? {} : null) },
 }));
-/** Mini Golf courses kept by each community (migration 147), by `${serverId}/${id}`. */
+/** Courses kept by each community (migration 147), by `${serverId}/${id}`. */
 const mockCourses = new Map<string, Record<string, unknown>>();
 jest.mock('../db/repositories/GameCourseRepository', () => ({
   GameCourses: { find: async (serverId: string, id: string) => mockCourses.get(`${serverId}/${id}`) ?? null },
+  partsKey: (game: string) => (game === 'parkour-party' ? 'platforms' : 'holes'),
 }));
 /** The kept room of each channel (lib/social-world/room-decor.ts); a plain square for the others. */
 const mockRooms = new Map<string, Record<string, unknown>>();
@@ -536,8 +537,8 @@ describe('games behind the portals', () => {
       name: 'Dog Leg', w: 18, d: 14, par: 3, tee: { x: 2, z: 2 }, cup: { x: 15, z: 12 },
       walls: [{ x: 0, z: 6, w: 12, d: 1 }], slopes: [],
     };
-    mockCourses.set('srv/course-1', { id: 'course-1', serverId: 'srv', name: 'Harbour', holes: [hole], version: 1 });
-    mockCourses.set('other/course-2', { id: 'course-2', serverId: 'other', name: 'Elsewhere', holes: [hole], version: 1 });
+    mockCourses.set('srv/course-1', { id: 'course-1', serverId: 'srv', game: 'mini-golf', name: 'Harbour', holes: [hole], version: 1 });
+    mockCourses.set('other/course-2', { id: 'course-2', serverId: 'other', game: 'mini-golf', name: 'Elsewhere', holes: [hole], version: 1 });
     const { players: [alice, bob] } = await table(GOLF, 'alice', 'bob');
     await alice!.send('game-start', { course: 'course-2' });
     expect(alice!.code()).toBe('NO_COURSE');
@@ -551,6 +552,19 @@ describe('games behind the portals', () => {
     const { players: [carol] } = await table('mini-football', 'carol', 'dave');
     await carol!.send('game-start', { course: 'course-1' });
     expect(carol!.code()).toBe('INVALID_SETUP');
+    mockCourses.clear();
+  });
+
+  it('Parkour Party is run on a course of its community, and a Mini Golf course does not fit it', async () => {
+    const plat = (x: number, top: number, kind = 'plain') => ({ x, z: -2, w: 4, d: 4, top, move: null, kind });
+    const platforms = [plat(-4, 0, 'checkpoint'), plat(3, 1), plat(9, 1.5, 'finish')];
+    mockCourses.set('srv/roofs', { id: 'roofs', serverId: 'srv', game: 'parkour-party', name: 'Roofs', platforms, version: 1 });
+    mockCourses.set('srv/holes', { id: 'holes', serverId: 'srv', game: 'mini-golf', name: 'Harbour', holes: [], version: 1 });
+    const { players: [alice, bob] } = await table('parkour-party', 'alice', 'bob');
+    await alice!.send('game-start', { course: 'holes' });
+    expect(alice!.code()).toBe('INVALID_SETUP');
+    await alice!.send('game-start', { course: 'roofs' });
+    expect(bob!.last('game')).toMatchObject({ phase: 'playing', view: { course: { name: 'Roofs', platforms } } });
     mockCourses.clear();
   });
 

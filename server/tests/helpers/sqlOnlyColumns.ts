@@ -43,7 +43,7 @@ export const DELIBERATELY_UNREACHABLE: Record<string, string> = {
   // channel_whiteboards (migration 143): read and written only by WhiteboardRepository, in SQL.
   strokes: 'channel_whiteboards (migration 143), SQL only in WhiteboardRepository',
   // game_courses and game_course_versions (migration 147): read and written only by GameCourseRepository, in SQL.
-  holes: 'game_courses, game_course_versions (migration 147), SQL only in GameCourseRepository',
+  layout: 'game_courses, game_course_versions (migration 147), SQL only in GameCourseRepository',
   courseId: 'game_course_versions (migration 147), SQL only in GameCourseRepository',
   // trusted_sessions (migration 145): read and written only by TrustedSessionRepository, in SQL.
   trustedAt: 'trusted_sessions (migration 145), SQL only in TrustedSessionRepository',
@@ -113,7 +113,7 @@ export const DELIBERATELY_UNREACHABLE: Record<string, string> = {
   savedAt: '119 channel_pages/_versions, channel_tasks: raw parameterized SQL in db/repositories/ChannelPageRepository.ts only; 146 world_room_versions, in WorldRoomRepository only; 147 game_course_versions, in GameCourseRepository only',
   done: '119 channel_pages/_versions, channel_tasks: raw parameterized SQL in db/repositories/ChannelPageRepository.ts only',
   assigneeId: '119 channel_pages/_versions, channel_tasks: raw parameterized SQL in db/repositories/ChannelPageRepository.ts only',
-  game: '120 game_results, game_result_players: raw parameterized SQL in db/repositories/GameResultRepository.ts only',
+  game: '120 game_results, game_result_players: raw parameterized SQL in db/repositories/GameResultRepository.ts only; 147 game_courses, in GameCourseRepository only',
   endedAt: '120 game_results, game_result_players: raw parameterized SQL in db/repositories/GameResultRepository.ts only',
   resultId: '120 game_results, game_result_players: raw parameterized SQL in db/repositories/GameResultRepository.ts only',
   score: '120 game_results, game_result_players: raw parameterized SQL in db/repositories/GameResultRepository.ts only',

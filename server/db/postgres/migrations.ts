@@ -1546,24 +1546,26 @@ const EXTRA_TABLES: string[] = [
   PRIMARY KEY ("channelId", version)
 )`,
   `CREATE INDEX IF NOT EXISTS idx_world_room_versions_saved_by ON world_room_versions("savedBy")`,
-  // Migration 147 — Mini Golf courses a community draws (D10-20-02) and their earlier versions, SQL only (GameCourseRepository).
+  // Migration 147 — courses a community builds for Mini Golf and Parkour Party (D10-20-02) and their earlier versions,
+  // SQL only (GameCourseRepository).
   `CREATE TABLE IF NOT EXISTS game_courses (
   _id TEXT PRIMARY KEY,
   "serverId" TEXT NOT NULL REFERENCES servers(_id) ON DELETE CASCADE,
+  game TEXT NOT NULL CHECK (game IN ('mini-golf', 'parkour-party')),
   name TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 40),
-  holes JSONB NOT NULL CHECK (jsonb_typeof(holes) = 'array' AND jsonb_array_length(holes) BETWEEN 1 AND 9),
+  layout JSONB NOT NULL CHECK (jsonb_typeof(layout) = 'array' AND jsonb_array_length(layout) BETWEEN 1 AND 40),
   version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
   "updatedBy" TEXT REFERENCES users(_id) ON DELETE SET NULL,
   "createdAt" BIGINT NOT NULL,
   "updatedAt" BIGINT NOT NULL
 )`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS idx_game_courses_name ON game_courses ("serverId", lower(name))`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_game_courses_name ON game_courses ("serverId", game, lower(name))`,
   `CREATE INDEX IF NOT EXISTS idx_game_courses_updated_by ON game_courses("updatedBy")`,
   `CREATE TABLE IF NOT EXISTS game_course_versions (
   "courseId" TEXT NOT NULL REFERENCES game_courses(_id) ON DELETE CASCADE,
   version INTEGER NOT NULL CHECK (version >= 1),
   name TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 40),
-  holes JSONB NOT NULL CHECK (jsonb_typeof(holes) = 'array' AND jsonb_array_length(holes) BETWEEN 1 AND 9),
+  layout JSONB NOT NULL CHECK (jsonb_typeof(layout) = 'array' AND jsonb_array_length(layout) BETWEEN 1 AND 40),
   "savedBy" TEXT REFERENCES users(_id) ON DELETE SET NULL,
   "savedAt" BIGINT NOT NULL,
   PRIMARY KEY ("courseId", version)
