@@ -313,7 +313,7 @@ impl ClientView {
         items
     }
 
-    fn palette_items(&self, query: &str) -> Vec<Item> {
+    pub(super) fn palette_items(&self, query: &str) -> Vec<Item> {
         let mut found: Vec<(usize, Item)> = vec![];
         let mut offer = |item: Item| {
             if let Some(rank) = rank(&item.label, query) {
@@ -415,6 +415,11 @@ impl ClientView {
                 v.toggle_sidebar(w, cx)
             })
             .detail(keys("B")),
+        );
+        let rail = i18n::t(Msg::RailToggle);
+        offer(
+            Item::new("do-rail", Icon::Sidebar, rail, |v, _, cx| v.toggle_rail(cx))
+                .detail(keys("Shift+B")),
         );
         for (theme, key, label) in theme::Theme::ALL {
             let label = format!("{}: {}", i18n::t(Msg::Theme), i18n::t(label));

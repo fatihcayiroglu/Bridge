@@ -1712,6 +1712,7 @@ pub enum Msg {
     DeviceCame,
     DeviceWent,
     VitalCardBusy,
+    RailToggle,
     ShareAsk,
     ShareNow,
     ShareInstead,
@@ -2101,7 +2102,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2064] = [
+pub static CATALOG: [Entry; 2065] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -29058,6 +29059,22 @@ pub static CATALOG: [Entry; 2064] = [
             "Placa gráfica (para o Bridge)",
             "Grafikkarte (für Bridge)",
             "Carte graphique (pour Bridge)",
+        ],
+    ),
+    e(
+        Msg::RailToggle,
+        None,
+        [
+            "Sunucu ve modül şeridini göster veya gizle",
+            "Show or hide the rail of servers and modules",
+            "Mostrar u ocultar la barra de servidores y módulos",
+            "Показать или скрыть полосу серверов и модулей",
+            "サーバーとモジュールのレールを表示・非表示",
+            "서버 및 모듈 레일 표시 또는 숨기기",
+            "显示或隐藏服务器和模块栏",
+            "Mostrar ou ocultar a barra de servidores e módulos",
+            "Leiste der Server und Module ein- oder ausblenden",
+            "Afficher ou masquer la barre des serveurs et modules",
         ],
     ),
     e(

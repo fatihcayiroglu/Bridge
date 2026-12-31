@@ -90,6 +90,9 @@ pub struct Layout {
     pub sidebar: f32,
     pub aside: f32,
     pub sidebar_hidden: bool,
+    /// The rail of servers and modules is folded away; the palette and the list of modules still lead everywhere
+    /// (D12-04-08).
+    pub rail_hidden: bool,
     /// The floating picture: from the left, from the top, how wide.
     pub float: Option<(f32, f32, f32)>,
     pub watch: Watch,
@@ -107,6 +110,7 @@ impl Default for Layout {
             sidebar: SIDEBAR.1,
             aside: ASIDE.1,
             sidebar_hidden: false,
+            rail_hidden: false,
             float: None,
             watch: Watch::default(),
             share_side: None,
@@ -142,6 +146,7 @@ impl AppState {
             sidebar: within(SIDEBAR, &kept["sidebar"]),
             aside: within(ASIDE, &kept["aside"]),
             sidebar_hidden: kept["sidebarHidden"] == true,
+            rail_hidden: kept["railHidden"] == true,
             float: float(&kept["float"]),
             watch: Watch::from_kept(&kept["watch"]),
             share_side: percent(SHARE_SIDE, &kept["shareSide"]),
@@ -166,6 +171,7 @@ impl AppState {
             "sidebar": layout.sidebar,
             "aside": layout.aside,
             "sidebarHidden": layout.sidebar_hidden,
+            "railHidden": layout.rail_hidden,
             "float": layout.float,
             "watch": layout.watch.kept(),
             "shareSide": layout.share_side,
@@ -194,6 +200,7 @@ mod tests {
         s.arrange(|l| {
             l.sidebar = 9_000.;
             l.sidebar_hidden = true;
+            l.rail_hidden = true;
             l.float = Some((10., 20., 400.));
             l.folded.insert("s1/c1".into());
             l.watch.room = Some(55.);

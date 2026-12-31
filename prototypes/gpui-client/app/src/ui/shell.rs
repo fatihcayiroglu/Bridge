@@ -377,6 +377,12 @@ impl ClientView {
         cx.notify();
     }
 
+    /// Folds the rail away or brings it back (D12-04-08); kept with the layout.
+    pub(super) fn toggle_rail(&mut self, cx: &mut Context<Self>) {
+        (self.state).arrange(|l| l.rail_hidden = !l.rail_hidden);
+        cx.notify();
+    }
+
     // ── the rail ──
 
     pub(super) fn rail(&self, cx: &Context<Self>) -> gpui::Div {

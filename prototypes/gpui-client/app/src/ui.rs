@@ -291,6 +291,7 @@ actions!(
         OpenModule6,
         OpenModule7,
         OpenModule8,
+        ToggleRail,
         WatchFull,
         SafeLook,
         OverlayClose
@@ -360,6 +361,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("secondary-7", OpenModule7, r),
         KeyBinding::new("secondary-8", OpenModule8, r),
         KeyBinding::new("secondary-b", ToggleSidebar, r),
+        KeyBinding::new("secondary-shift-b", ToggleRail, r),
         KeyBinding::new("secondary-shift-f", WatchFull, r),
         // The way out of a look nobody can read. It works on every keyboard and in every field.
         KeyBinding::new("secondary-shift-f9", SafeLook, None),
@@ -2933,7 +2935,9 @@ impl ClientView {
             .children((!only).then(|| self.composer_bar(window, cx)));
         let place = appearance::picked;
         let root = self.root_keys(cx);
-        let rail = |side: &str| (place(Pick::RAIL) == side && !only).then(|| self.rail(cx));
+        let folded = self.state.layout.rail_hidden;
+        let rail =
+            |side: &str| (place(Pick::RAIL) == side && !only && !folded).then(|| self.rail(cx));
         let (mut sidebar, mut aside) = (sidebar, aside);
         let before = (place(Pick::SIDEBAR) == "left").then(|| sidebar.take());
         let aside_before = (place(Pick::ASIDE) == "left").then(|| aside.take());
@@ -3324,6 +3328,7 @@ impl ClientView {
             .on_action(cx.listener(|v, _: &OpenModule7, _, cx| v.open_nth_module(6, cx)))
             .on_action(cx.listener(|v, _: &OpenModule8, _, cx| v.open_nth_module(7, cx)))
             .on_action(cx.listener(|v, _: &ToggleSidebar, w, cx| v.toggle_sidebar(w, cx)))
+            .on_action(cx.listener(|v, _: &ToggleRail, _, cx| v.toggle_rail(cx)))
             .on_action(cx.listener(|v, _: &SafeLook, _, cx| v.safe_look(cx)))
             .child(Self::drags(cx))
     }

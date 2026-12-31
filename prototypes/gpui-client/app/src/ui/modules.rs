@@ -477,6 +477,44 @@ mod tests {
         assert!(first.detail.ends_with(&menu::keys("1")), "{}", first.detail);
     }
 
+    /// D12-04-08: the rail folds away and comes back, by its key and by the palette; the modules still open by theirs.
+    #[gpui::test]
+    fn the_rail_folds_away_and_comes_back(cx: &mut gpui::TestAppContext) {
+        cx.update(crate::ui::bind_keys);
+        cx.executor().allow_parking();
+        let (ui_link, peer) = crate::backend::link();
+        std::mem::forget(peer);
+        let commands = ui_link.commands.clone();
+        let (view, cx) = cx.add_window_view(move |window, cx| {
+            let mut v = ClientView::new(commands, window, cx);
+            let me = serde_json::json!({"_id": "u1", "username": "ben", "displayName": "Ben"});
+            v.state.apply(crate::state::NetEvent::LoggedIn {
+                user: serde_json::from_value(me).unwrap(),
+            });
+            v.state.conn = Some(crate::state::ConnState::Online);
+            v
+        });
+        cx.simulate_resize(gpui::size(px(1300.), px(900.)));
+        cx.run_until_parked();
+        let rail = |view: &gpui::Entity<ClientView>, cx: &mut gpui::VisualTestContext| {
+            cx.run_until_parked();
+            view.read_with(cx, |v, _| v.press_bounds("home").is_some())
+        };
+        assert!(rail(&view, cx));
+        cx.simulate_keystrokes("secondary-shift-b");
+        assert!(!rail(&view, cx));
+        view.read_with(cx, |v, _| assert!(v.state.layout.rail_hidden));
+        // Folded, a module still opens by its key.
+        cx.simulate_keystrokes("secondary-1");
+        cx.run_until_parked();
+        view.read_with(cx, |v, _| assert!(!v.shell.recent.is_empty()));
+        // The palette offers to bring it back.
+        let offered = view.read_with(cx, |v, _| v.palette_items(i18n::t(Msg::RailToggle)));
+        assert!(offered.iter().any(|item| item.key == "do-rail"));
+        cx.simulate_keystrokes("secondary-shift-b");
+        assert!(rail(&view, cx));
+    }
+
     #[test]
     fn a_module_stands_once_and_the_liked_ones_first() {
         let liked = [Module::Studio, Module::Messages];
