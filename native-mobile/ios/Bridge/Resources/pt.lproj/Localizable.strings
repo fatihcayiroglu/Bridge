@@ -442,3 +442,7 @@
 "talk_kept" = "Não é possível alcançar o servidor; esta conversa aparece como estava da última vez que foi lida neste dispositivo.";
 "notices_channel" = "Avisar em #%1$@";
 "notices_as_server" = "Como no servidor";
+"quiet_hours" = "Horas de silêncio";
+"quiet_from" = "Das %1$@";
+"quiet_until" = "Até %1$@";
+"quiet_about" = "Sem sons de mensagens nestas horas; um intervalo que passa da meia-noite continua no dia seguinte. Só neste dispositivo.";

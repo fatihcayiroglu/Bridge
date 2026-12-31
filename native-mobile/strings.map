@@ -447,3 +447,8 @@ ring_elsewhere CallElsewhere
 talk_kept PhoneKeptHistory
 notices_channel NoticesChannel
 notices_as_server NoticesAsServer
+# Quiet hours (cues.rs quiet_now; on the device only).
+quiet_hours PhoneQuietHours
+quiet_from PhoneQuietFrom
+quiet_until PhoneQuietUntil
+quiet_about PhoneQuietAbout

@@ -442,3 +442,7 @@
 "talk_kept" = "Der Server ist nicht erreichbar; dieses Gespräch wird so gezeigt, wie es zuletzt auf diesem Gerät gelesen wurde.";
 "notices_channel" = "In #%1$@ benachrichtigen";
 "notices_as_server" = "Wie auf dem Server";
+"quiet_hours" = "Ruhezeiten";
+"quiet_from" = "Ab %1$@";
+"quiet_until" = "Bis %1$@";
+"quiet_about" = "In diesen Stunden keine Nachrichtentöne; ein Zeitraum über Mitternacht geht bis in den nächsten Tag. Nur auf diesem Gerät.";

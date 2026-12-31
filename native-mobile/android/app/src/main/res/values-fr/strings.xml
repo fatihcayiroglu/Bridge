@@ -444,4 +444,8 @@
     <string name="talk_kept" formatted="false">Le serveur est injoignable ; cette conversation s\'affiche telle qu\'elle était lors de sa dernière lecture sur cet appareil.</string>
     <string name="notices_channel">Me notifier dans #%1$s</string>
     <string name="notices_as_server" formatted="false">Comme sur le serveur</string>
+    <string name="quiet_hours" formatted="false">Heures silencieuses</string>
+    <string name="quiet_from">De %1$s</string>
+    <string name="quiet_until">Jusqu\'à %1$s</string>
+    <string name="quiet_about" formatted="false">Aucun son de message pendant ces heures ; une plage qui passe minuit se poursuit le lendemain. Sur cet appareil uniquement.</string>
 </resources>

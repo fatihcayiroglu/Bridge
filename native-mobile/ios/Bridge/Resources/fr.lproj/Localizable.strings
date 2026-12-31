@@ -442,3 +442,7 @@
 "talk_kept" = "Le serveur est injoignable ; cette conversation s'affiche telle qu'elle était lors de sa dernière lecture sur cet appareil.";
 "notices_channel" = "Me notifier dans #%1$@";
 "notices_as_server" = "Comme sur le serveur";
+"quiet_hours" = "Heures silencieuses";
+"quiet_from" = "De %1$@";
+"quiet_until" = "Jusqu'à %1$@";
+"quiet_about" = "Aucun son de message pendant ces heures ; une plage qui passe minuit se poursuit le lendemain. Sur cet appareil uniquement.";

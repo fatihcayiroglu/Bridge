@@ -388,6 +388,7 @@ struct SettingsView: View {
                     set: { wanted in Task { await lock.choose(wanted) } }
                 ))
             }
+            QuietHoursRows()
             Button(String(localized: "sign_out"), role: .destructive) { Task { await session.signOut() } }
         }
         .navigationTitle(String(localized: "settings"))

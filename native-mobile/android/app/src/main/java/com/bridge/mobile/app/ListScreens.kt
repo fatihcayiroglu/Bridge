@@ -476,6 +476,7 @@ fun SettingsScreen(app: BridgeApplication, session: Session, open: (Route) -> Un
                     Switch(checked = locking, onCheckedChange = null)
                 }
             }
+            Quiet()
             Button(onClick = { app.scope.launch { session.signOut() } }, modifier = Modifier.padding(top = 12.dp)) {
                 Text(stringResource(R.string.sign_out))
             }
@@ -648,4 +649,46 @@ private fun Look.label(): Int = when (this) {
     Look.Aurora -> R.string.theme_aurora
     Look.Amoled -> R.string.theme_amoled
     Look.Contrast -> R.string.theme_contrast
+}
+
+/** The quiet hours of this phone: on or off, and from when until when (QuietHours). */
+@Composable
+private fun Quiet() {
+    val context = LocalContext.current
+    val kept = remember { QuietHours(context) }
+    var on by remember { mutableStateOf(kept.on) }
+    var from by remember { mutableStateOf(kept.from) }
+    var until by remember { mutableStateOf(kept.until) }
+    val clock = { minutes: Int -> String.format(java.util.Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60) }
+    val pick = { start: Int, chosen: (Int) -> Unit ->
+        android.app.TimePickerDialog(
+            context,
+            { _, hour, minute -> chosen(hour * 60 + minute) },
+            start / 60,
+            start % 60,
+            android.text.format.DateFormat.is24HourFormat(context),
+        ).show()
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .padding(top = 12.dp)
+            .selectable(selected = on, onClick = { on = !on; kept.set(on = on) }, role = Role.Switch),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.quiet_hours), modifier = Modifier.weight(1f))
+        Switch(checked = on, onCheckedChange = null)
+    }
+    if (on) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { pick(from) { from = it; kept.set(from = it) } }) {
+                Text(stringResource(R.string.quiet_from, clock(from)))
+            }
+            OutlinedButton(onClick = { pick(until) { until = it; kept.set(until = it) } }) {
+                Text(stringResource(R.string.quiet_until, clock(until)))
+            }
+        }
+        Text(stringResource(R.string.quiet_about), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }

@@ -444,4 +444,8 @@
     <string name="talk_kept" formatted="false">The server cannot be reached; this conversation is shown as it was when last read on this device.</string>
     <string name="notices_channel">Notify me in #%1$s</string>
     <string name="notices_as_server" formatted="false">As in the server</string>
+    <string name="quiet_hours" formatted="false">Quiet hours</string>
+    <string name="quiet_from">From %1$s</string>
+    <string name="quiet_until">Until %1$s</string>
+    <string name="quiet_about" formatted="false">No message sounds in these hours; a range past midnight goes on into the next day. On this device only.</string>
 </resources>

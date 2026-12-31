@@ -444,4 +444,8 @@
     <string name="talk_kept" formatted="false">サーバーに接続できません。この会話は、このデバイスで最後に読んだときの状態で表示されています。</string>
     <string name="notices_channel">#%1$s の通知</string>
     <string name="notices_as_server" formatted="false">サーバーと同じ</string>
+    <string name="quiet_hours" formatted="false">おやすみ時間</string>
+    <string name="quiet_from">開始 %1$s</string>
+    <string name="quiet_until">終了 %1$s</string>
+    <string name="quiet_about" formatted="false">この時間はメッセージの音を鳴らしません。午前0時をまたぐ範囲は翌日まで続きます。このデバイスのみ。</string>
 </resources>

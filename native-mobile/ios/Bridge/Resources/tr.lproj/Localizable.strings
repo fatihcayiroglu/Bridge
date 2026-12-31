@@ -442,3 +442,7 @@
 "talk_kept" = "Sunucuya ulaşılamadı; bu sohbet bu cihazda en son okunduğu hâliyle gösteriliyor.";
 "notices_channel" = "#%1$@ kanalında bildir";
 "notices_as_server" = "Sunucudaki gibi";
+"quiet_hours" = "Sessiz saatler";
+"quiet_from" = "Başlangıç: %1$@";
+"quiet_until" = "Bitiş: %1$@";
+"quiet_about" = "Bu saatlerde mesaj sesleri çalmaz; gece yarısını geçen bir aralık ertesi güne sürer. Yalnız bu cihazda.";

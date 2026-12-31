@@ -444,4 +444,8 @@
     <string name="talk_kept" formatted="false">Der Server ist nicht erreichbar; dieses Gespräch wird so gezeigt, wie es zuletzt auf diesem Gerät gelesen wurde.</string>
     <string name="notices_channel">In #%1$s benachrichtigen</string>
     <string name="notices_as_server" formatted="false">Wie auf dem Server</string>
+    <string name="quiet_hours" formatted="false">Ruhezeiten</string>
+    <string name="quiet_from">Ab %1$s</string>
+    <string name="quiet_until">Bis %1$s</string>
+    <string name="quiet_about" formatted="false">In diesen Stunden keine Nachrichtentöne; ein Zeitraum über Mitternacht geht bis in den nächsten Tag. Nur auf diesem Gerät.</string>
 </resources>

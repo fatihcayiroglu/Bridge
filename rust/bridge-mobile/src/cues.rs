@@ -48,6 +48,22 @@ fn score(cue: Cue) -> &'static [Note] {
 pub const CUE_RATE: u32 = 48_000;
 
 /// One cue as 16-bit mono at [`CUE_RATE`], at the loudness the web plays it at 60 %.
+/// Whether it is quiet now, by the phone's own quiet hours (A10), the same rule as the web's
+/// (`notification-device-policy.ts`): minutes of the day, local time; a range past midnight goes on into the next day,
+/// and the same start and end is the whole day.
+#[uniffi::export]
+pub fn quiet_now(from_minute: u32, until_minute: u32, now_minute: u32) -> bool {
+    let (from, until, now) = (from_minute % 1440, until_minute % 1440, now_minute % 1440);
+    if from == until {
+        return true;
+    }
+    if from < until {
+        (from..until).contains(&now)
+    } else {
+        now >= from || now < until
+    }
+}
+
 #[uniffi::export]
 pub fn cue_sound(cue: Cue) -> Vec<i16> {
     let rate = f64::from(CUE_RATE);
@@ -120,6 +136,29 @@ impl Gate {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quiet_hours_are_read_as_on_the_web() {
+        let at = |h: u32, m: u32| h * 60 + m;
+        // 22:00 to 08:00 goes past midnight.
+        assert!(super::quiet_now(at(22, 0), at(8, 0), at(23, 30)));
+        assert!(super::quiet_now(at(22, 0), at(8, 0), at(0, 0)));
+        assert!(super::quiet_now(at(22, 0), at(8, 0), at(7, 59)));
+        assert!(
+            !super::quiet_now(at(22, 0), at(8, 0), at(8, 0)),
+            "the end is not quiet any more"
+        );
+        assert!(!super::quiet_now(at(22, 0), at(8, 0), at(12, 0)));
+        assert!(
+            super::quiet_now(at(22, 0), at(8, 0), at(22, 0)),
+            "the start is quiet"
+        );
+        // Within one day.
+        assert!(super::quiet_now(at(13, 0), at(14, 0), at(13, 30)));
+        assert!(!super::quiet_now(at(13, 0), at(14, 0), at(14, 30)));
+        // The same start and end is the whole day.
+        assert!(super::quiet_now(at(9, 0), at(9, 0), at(17, 0)));
+    }
 
     const WEB: &str = include_str!("../../../client/js/core/cues/cue-tones.ts");
 

@@ -43,7 +43,7 @@ pub use address::{AccountPage, account_page, server_address};
 pub use attachments::{FileBytes, OPENED_AT_MOST};
 pub use bridge::{Bridge, Entered, Vault, VaultError, Watcher, invite_code};
 pub use call::{CallEnd, CallPerson, CallView};
-pub use cues::{CUE_RATE, Cue, cue_sound};
+pub use cues::{CUE_RATE, Cue, cue_sound, quiet_now};
 pub use devices::{SessionRow, SessionsView};
 pub use events::{Answer, EventRow};
 pub use find::{Found, REMIND_AT_MOST_MINUTES, SavedRow};

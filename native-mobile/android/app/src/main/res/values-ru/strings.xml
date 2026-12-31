@@ -444,4 +444,8 @@
     <string name="talk_kept" formatted="false">Сервер недоступен; беседа показана такой, какой была при последнем чтении на этом устройстве.</string>
     <string name="notices_channel">Уведомлять в #%1$s</string>
     <string name="notices_as_server" formatted="false">Как на сервере</string>
+    <string name="quiet_hours" formatted="false">Тихие часы</string>
+    <string name="quiet_from">С %1$s</string>
+    <string name="quiet_until">До %1$s</string>
+    <string name="quiet_about" formatted="false">В эти часы звуки сообщений не воспроизводятся; промежуток через полночь продолжается на следующий день. Только на этом устройстве.</string>
 </resources>

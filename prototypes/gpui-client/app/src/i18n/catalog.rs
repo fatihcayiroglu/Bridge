@@ -2106,6 +2106,11 @@ pub enum Msg {
     PlayTooFar,
     /// A phone shows a conversation as it was when last read there: the server could not be reached.
     PhoneKeptHistory,
+    /// The phones' quiet hours, on the device only, as on the web.
+    PhoneQuietHours,
+    PhoneQuietFrom,
+    PhoneQuietUntil,
+    PhoneQuietAbout,
 }
 
 pub struct Entry {
@@ -2121,7 +2126,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2083] = [
+pub static CATALOG: [Entry; 2087] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -35303,6 +35308,70 @@ pub static CATALOG: [Entry; 2083] = [
             "Le serveur est injoignable ; cette conversation s'affiche telle qu'elle était lors de sa dernière lecture sur cet appareil.",
         ],
     ),
+    e(
+        Msg::PhoneQuietHours,
+        None,
+        [
+            "Sessiz saatler",
+            "Quiet hours",
+            "Horas de silencio",
+            "Тихие часы",
+            "おやすみ時間",
+            "방해 금지 시간",
+            "免打扰时段",
+            "Horas de silêncio",
+            "Ruhezeiten",
+            "Heures silencieuses",
+        ],
+    ),
+    e(
+        Msg::PhoneQuietFrom,
+        None,
+        [
+            "Başlangıç: {time}",
+            "From {time}",
+            "Desde las {time}",
+            "С {time}",
+            "開始 {time}",
+            "시작 {time}",
+            "开始 {time}",
+            "Das {time}",
+            "Ab {time}",
+            "De {time}",
+        ],
+    ),
+    e(
+        Msg::PhoneQuietUntil,
+        None,
+        [
+            "Bitiş: {time}",
+            "Until {time}",
+            "Hasta las {time}",
+            "До {time}",
+            "終了 {time}",
+            "종료 {time}",
+            "结束 {time}",
+            "Até {time}",
+            "Bis {time}",
+            "Jusqu'à {time}",
+        ],
+    ),
+    e(
+        Msg::PhoneQuietAbout,
+        None,
+        [
+            "Bu saatlerde mesaj sesleri çalmaz; gece yarısını geçen bir aralık ertesi güne sürer. Yalnız bu cihazda.",
+            "No message sounds in these hours; a range past midnight goes on into the next day. On this device only.",
+            "Sin sonidos de mensajes en estas horas; un intervalo que pasa de medianoche sigue al día siguiente. Solo en este dispositivo.",
+            "В эти часы звуки сообщений не воспроизводятся; промежуток через полночь продолжается на следующий день. Только на этом устройстве.",
+            "この時間はメッセージの音を鳴らしません。午前0時をまたぐ範囲は翌日まで続きます。このデバイスのみ。",
+            "이 시간에는 메시지 소리가 나지 않습니다. 자정을 넘는 범위는 다음 날까지 이어집니다. 이 기기에서만.",
+            "此时段内不播放消息提示音；跨越午夜的时段会延续到次日。仅限此设备。",
+            "Sem sons de mensagens nestas horas; um intervalo que passa da meia-noite continua no dia seguinte. Só neste dispositivo.",
+            "In diesen Stunden keine Nachrichtentöne; ein Zeitraum über Mitternacht geht bis in den nächsten Tag. Nur auf diesem Gerät.",
+            "Aucun son de message pendant ces heures ; une plage qui passe minuit se poursuit le lendemain. Sur cet appareil uniquement.",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -35329,7 +35398,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::PhoneKeptHistory as usize + 1,
+            Msg::PhoneQuietAbout as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

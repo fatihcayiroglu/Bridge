@@ -444,4 +444,8 @@
     <string name="talk_kept" formatted="false">서버에 연결할 수 없습니다. 이 대화는 이 기기에서 마지막으로 읽었을 때의 모습으로 표시됩니다.</string>
     <string name="notices_channel">#%1$s 알림</string>
     <string name="notices_as_server" formatted="false">서버와 같게</string>
+    <string name="quiet_hours" formatted="false">방해 금지 시간</string>
+    <string name="quiet_from">시작 %1$s</string>
+    <string name="quiet_until">종료 %1$s</string>
+    <string name="quiet_about" formatted="false">이 시간에는 메시지 소리가 나지 않습니다. 자정을 넘는 범위는 다음 날까지 이어집니다. 이 기기에서만.</string>
 </resources>

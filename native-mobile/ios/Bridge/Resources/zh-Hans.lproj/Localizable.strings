@@ -442,3 +442,7 @@
 "talk_kept" = "无法连接服务器；此对话显示的是在此设备上最后一次阅读时的样子。";
 "notices_channel" = "#%1$@ 的通知";
 "notices_as_server" = "与服务器相同";
+"quiet_hours" = "免打扰时段";
+"quiet_from" = "开始 %1$@";
+"quiet_until" = "结束 %1$@";
+"quiet_about" = "此时段内不播放消息提示音；跨越午夜的时段会延续到次日。仅限此设备。";

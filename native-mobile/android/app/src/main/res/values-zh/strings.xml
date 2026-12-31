@@ -444,4 +444,8 @@
     <string name="talk_kept" formatted="false">无法连接服务器；此对话显示的是在此设备上最后一次阅读时的样子。</string>
     <string name="notices_channel">#%1$s 的通知</string>
     <string name="notices_as_server" formatted="false">与服务器相同</string>
+    <string name="quiet_hours" formatted="false">免打扰时段</string>
+    <string name="quiet_from">开始 %1$s</string>
+    <string name="quiet_until">结束 %1$s</string>
+    <string name="quiet_about" formatted="false">此时段内不播放消息提示音；跨越午夜的时段会延续到次日。仅限此设备。</string>
 </resources>
