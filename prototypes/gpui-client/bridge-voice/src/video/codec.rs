@@ -6,12 +6,13 @@
 
 use std::{ffi::c_void, mem::MaybeUninit, ptr, time::Instant};
 
+// Linux and macOS both use the crate env-libvpx-sys, named apart for each (Cargo.toml).
 #[cfg(target_os = "windows")]
 use super::vpx_ffi_windows as vpx;
-#[cfg(target_os = "linux")]
-use vpx_sys as vpx; // crate env-libvpx-sys
 #[cfg(target_os = "macos")]
-use vpx_mac as vpx; // crate env-libvpx-sys, named apart from Linux's
+use vpx_mac as vpx;
+#[cfg(target_os = "linux")]
+use vpx_sys as vpx;
 
 use super::frame::{I420Frame, fits};
 use crate::{Result, VoiceError};
