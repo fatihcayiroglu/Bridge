@@ -59,6 +59,7 @@
 "theme_midnight" = "Minuit";
 "theme_aurora" = "Aurore";
 "theme_amoled" = "AMOLED";
+"theme_contrast" = "Contraste élevé";
 "second_factor" = "Il faut pour cela un code de ton application d’authentification ou un code de secours.";
 "pair_code" = "Code sur l’autre appareil";
 "pair_open" = "Se connecter avec un autre appareil";

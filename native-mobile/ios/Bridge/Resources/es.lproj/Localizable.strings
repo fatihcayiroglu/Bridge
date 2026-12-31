@@ -59,6 +59,7 @@
 "theme_midnight" = "Medianoche";
 "theme_aurora" = "Aurora";
 "theme_amoled" = "AMOLED";
+"theme_contrast" = "Alto contraste";
 "second_factor" = "Para esto se necesita un código de tu app de autenticación o un código de respaldo.";
 "pair_code" = "Código del otro dispositivo";
 "pair_open" = "Iniciar sesión con otro dispositivo";

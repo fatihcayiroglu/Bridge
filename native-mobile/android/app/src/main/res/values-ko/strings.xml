@@ -61,6 +61,7 @@
     <string name="theme_midnight" formatted="false">미드나이트</string>
     <string name="theme_aurora" formatted="false">오로라</string>
     <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="theme_contrast" formatted="false">고대비</string>
     <string name="second_factor" formatted="false">인증 앱의 코드나 백업 코드가 필요합니다.</string>
     <string name="pair_code" formatted="false">다른 기기의 코드</string>
     <string name="pair_open" formatted="false">다른 기기로 로그인</string>

@@ -61,6 +61,7 @@
     <string name="theme_midnight" formatted="false">Полночь</string>
     <string name="theme_aurora" formatted="false">Аврора</string>
     <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="theme_contrast" formatted="false">Высокая контрастность</string>
     <string name="second_factor" formatted="false">Для этого нужен код из приложения-аутентификатора или резервный код.</string>
     <string name="pair_code" formatted="false">Код на другом устройстве</string>
     <string name="pair_open" formatted="false">Войти с помощью другого устройства</string>

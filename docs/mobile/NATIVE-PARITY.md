@@ -67,7 +67,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
    tested against a real server (`rust/bridge-mobile/tests/live_server.rs`). 2026-12-31: signing out everywhere, after asking, from the
    list of devices (`Bridge::sign_out_everywhere`, tested against a real server). Reading the squares with the camera and
    several accounts are not there.
-6. Five themes from `theme.rs`, ten languages from `i18n/catalog.rs`, the system's text size, screen-reader labels and live problems.
+6. Six themes from `theme.rs` (High contrast among them since 2026-12-31), ten languages from `i18n/catalog.rs`, the system's text size, screen-reader labels and live problems.
    The system's reduced motion is followed, not set in the app: nobody hops or sways in the world, and on iOS a new message
    is jumped to rather than slid to (2026-12-31). No density setting.
 

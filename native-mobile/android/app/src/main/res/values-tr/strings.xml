@@ -61,6 +61,7 @@
     <string name="theme_midnight" formatted="false">Gece Yarısı</string>
     <string name="theme_aurora" formatted="false">Aurora</string>
     <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="theme_contrast" formatted="false">Yüksek karşıtlık</string>
     <string name="second_factor" formatted="false">Bunun için doğrulama uygulamasındaki kod ya da bir yedek kod gerekiyor.</string>
     <string name="pair_code" formatted="false">Diğer cihazdaki kod</string>
     <string name="pair_open" formatted="false">Başka bir cihazla giriş yap</string>

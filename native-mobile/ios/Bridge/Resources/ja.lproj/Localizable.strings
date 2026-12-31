@@ -59,6 +59,7 @@
 "theme_midnight" = "ミッドナイト";
 "theme_aurora" = "オーロラ";
 "theme_amoled" = "AMOLED";
+"theme_contrast" = "ハイコントラスト";
 "second_factor" = "これには認証アプリのコードかバックアップコードが必要です。";
 "pair_code" = "もう一方のデバイスのコード";
 "pair_open" = "別のデバイスでログイン";

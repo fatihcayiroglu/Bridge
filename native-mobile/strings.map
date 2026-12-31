@@ -61,6 +61,7 @@ theme_dark ThemeDark
 theme_midnight ThemeMidnight
 theme_aurora ThemeAurora
 theme_amoled ThemeAmoled
+theme_contrast ThemeContrast
 second_factor PhoneSecondFactor
 pair_code PhonePairCode
 pair_open PairOpen

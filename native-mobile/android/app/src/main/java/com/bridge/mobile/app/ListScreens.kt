@@ -647,4 +647,5 @@ private fun Look.label(): Int = when (this) {
     Look.Midnight -> R.string.theme_midnight
     Look.Aurora -> R.string.theme_aurora
     Look.Amoled -> R.string.theme_amoled
+    Look.Contrast -> R.string.theme_contrast
 }

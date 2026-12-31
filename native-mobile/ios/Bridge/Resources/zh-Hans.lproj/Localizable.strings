@@ -59,6 +59,7 @@
 "theme_midnight" = "午夜";
 "theme_aurora" = "极光";
 "theme_amoled" = "AMOLED";
+"theme_contrast" = "高对比度";
 "second_factor" = "这需要身份验证器应用中的代码或备用代码。";
 "pair_code" = "另一台设备上的代码";
 "pair_open" = "使用其他设备登录";

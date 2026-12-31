@@ -17,6 +17,7 @@ fun Look.palette(systemDark: Boolean): Palette = when (this) {
     Look.Midnight -> Palette.Midnight
     Look.Aurora -> Palette.Aurora
     Look.Amoled -> Palette.Amoled
+    Look.Contrast -> Palette.Contrast
 }
 
 /** The colours of Bridge's themes (generated from the desktop's table), as Material's roles. */

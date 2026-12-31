@@ -61,6 +61,7 @@
     <string name="theme_midnight" formatted="false">Medianoche</string>
     <string name="theme_aurora" formatted="false">Aurora</string>
     <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="theme_contrast" formatted="false">Alto contraste</string>
     <string name="second_factor" formatted="false">Para esto se necesita un código de tu app de autenticación o un código de respaldo.</string>
     <string name="pair_code" formatted="false">Código del otro dispositivo</string>
     <string name="pair_open" formatted="false">Iniciar sesión con otro dispositivo</string>

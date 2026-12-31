@@ -61,6 +61,7 @@
     <string name="theme_midnight" formatted="false">午夜</string>
     <string name="theme_aurora" formatted="false">极光</string>
     <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="theme_contrast" formatted="false">高对比度</string>
     <string name="second_factor" formatted="false">这需要身份验证器应用中的代码或备用代码。</string>
     <string name="pair_code" formatted="false">另一台设备上的代码</string>
     <string name="pair_open" formatted="false">使用其他设备登录</string>

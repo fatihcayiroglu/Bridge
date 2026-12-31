@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Look: String, CaseIterable, Identifiable {
-    case system, light, dark, midnight, aurora, amoled
+    case system, light, dark, midnight, aurora, amoled, contrast
     var id: String { rawValue }
 
     var label: String {
@@ -12,6 +12,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .midnight: return String(localized: "theme_midnight")
         case .aurora: return String(localized: "theme_aurora")
         case .amoled: return String(localized: "theme_amoled")
+        case .contrast: return String(localized: "theme_contrast")
         }
     }
 
@@ -23,6 +24,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .midnight: return .midnight
         case .aurora: return .aurora
         case .amoled: return .amoled
+        case .contrast: return .contrast
         }
     }
 

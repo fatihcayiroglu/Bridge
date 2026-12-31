@@ -59,6 +59,7 @@
 "theme_midnight" = "미드나이트";
 "theme_aurora" = "오로라";
 "theme_amoled" = "AMOLED";
+"theme_contrast" = "고대비";
 "second_factor" = "인증 앱의 코드나 백업 코드가 필요합니다.";
 "pair_code" = "다른 기기의 코드";
 "pair_open" = "다른 기기로 로그인";

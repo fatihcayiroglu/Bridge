@@ -61,6 +61,7 @@
     <string name="theme_midnight" formatted="false">ミッドナイト</string>
     <string name="theme_aurora" formatted="false">オーロラ</string>
     <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="theme_contrast" formatted="false">ハイコントラスト</string>
     <string name="second_factor" formatted="false">これには認証アプリのコードかバックアップコードが必要です。</string>
     <string name="pair_code" formatted="false">もう一方のデバイスのコード</string>
     <string name="pair_open" formatted="false">別のデバイスでログイン</string>

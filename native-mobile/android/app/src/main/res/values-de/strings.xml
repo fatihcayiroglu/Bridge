@@ -61,6 +61,7 @@
     <string name="theme_midnight" formatted="false">Mitternacht</string>
     <string name="theme_aurora" formatted="false">Aurora</string>
     <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="theme_contrast" formatted="false">Hoher Kontrast</string>
     <string name="second_factor" formatted="false">Dafür brauchst du einen Code aus deiner Authenticator-App oder einen Backup-Code.</string>
     <string name="pair_code" formatted="false">Code auf dem anderen Gerät</string>
     <string name="pair_open" formatted="false">Mit einem anderen Gerät anmelden</string>

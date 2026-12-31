@@ -59,6 +59,7 @@
 "theme_midnight" = "Gece Yarısı";
 "theme_aurora" = "Aurora";
 "theme_amoled" = "AMOLED";
+"theme_contrast" = "Yüksek karşıtlık";
 "second_factor" = "Bunun için doğrulama uygulamasındaki kod ya da bir yedek kod gerekiyor.";
 "pair_code" = "Diğer cihazdaki kod";
 "pair_open" = "Başka bir cihazla giriş yap";

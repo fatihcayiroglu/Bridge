@@ -25,7 +25,7 @@ class PrefsAddress(context: Context) : KeptAddress {
 }
 
 /** The themes a phone offers; [System] follows the phone's light or dark. */
-enum class Look { System, Light, Dark, Midnight, Aurora, Amoled }
+enum class Look { System, Light, Dark, Midnight, Aurora, Amoled, Contrast }
 
 class BridgeApplication : Application() {
     /** One session for the whole app: it outlives the activity when the phone turns. */

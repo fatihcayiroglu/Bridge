@@ -61,6 +61,7 @@
     <string name="theme_midnight" formatted="false">Midnight</string>
     <string name="theme_aurora" formatted="false">Aurora</string>
     <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="theme_contrast" formatted="false">High contrast</string>
     <string name="second_factor" formatted="false">This needs a code from your authenticator app, or a backup code.</string>
     <string name="pair_code" formatted="false">Code on the other device</string>
     <string name="pair_open" formatted="false">Sign in with another device</string>
