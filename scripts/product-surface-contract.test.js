@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
+const { execSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const scanner = require(path.join(ROOT, 'client/scripts/production-reachable-coverage.js'));
@@ -328,6 +329,23 @@ test('mobile shell tracks visualViewport and yields navigation to the virtual ke
   assert.match(mobile, /--bridge-visual-viewport-height/);
   assert.match(mobile, /bridge-keyboard-open/);
   assert.match(css, /html\.bridge-keyboard-open \.mobile-nav \{ display: none; \}/);
+});
+
+test('the visible height the shell publishes never makes anything taller than the window', () => {
+  // The shell sets --bridge-visual-viewport-height on resize events, which an engine may send late (WebKit runs them
+  // with its next frame): in between, a panel sized by it alone kept the old, larger window's height and its foot
+  // was out of reach (Quality Gate, WebKit, surfaces in tr at 320x568). Each use is bounded by the layout's own height.
+  const files = execSync("git ls-files 'client/css/*.css' 'client/js/*.svelte'", { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
+  const bare = [];
+  for (const file of files) {
+    const text = read(file);
+    for (const use of text.matchAll(/var\(--bridge-visual-viewport-height,\s*100dvh\)/g)) {
+      const before = text.slice(Math.max(0, use.index - 4), use.index);
+      const after = text.slice(use.index + use[0].length, use.index + use[0].length + 12);
+      if (!(before.endsWith('min(') && /^,\s*100dvh\)/.test(after))) bare.push(`${file}: ${text.slice(use.index - 20, use.index + 50)}`);
+    }
+  }
+  assert.deepEqual(bare, []);
 });
 
 test('voice diagnostics reports TURN readiness without exposing relay credentials or URLs', () => {
@@ -1121,7 +1139,7 @@ test('critical auth, social, search and settings surfaces share the mobile visua
   }
 
   assert.match(search, /@media \(max-width: 600px\)/);
-  assert.match(search, /height: var\(--bridge-visual-viewport-height, 100dvh\)/);
+  assert.match(search, /height: min\(var\(--bridge-visual-viewport-height, 100dvh\), 100dvh\)/);
   assert.match(search, /env\(safe-area-inset-bottom\)/);
   assert.match(pins, /max-height: min\(82dvh, var\(--bridge-visual-viewport-height, 82dvh\)\)/);
   assert.match(pins, /border-radius: var\(--radius-modal\) var\(--radius-modal\) 0 0/);
@@ -1169,7 +1187,7 @@ test('floating menus clamp to the visual viewport and remaining core modal surfa
     'role navigation must become horizontal instead of crushing the permission matrix');
   assert.match(member, /\.mp-overlay \{ place-items: end center/);
   assert.match(dmCall, /\.dm-call-overlay \{ padding: 0; align-items: flex-end; \}/);
-  assert.match(discover, /height: var\(--bridge-visual-viewport-height, 100dvh\)/);
+  assert.match(discover, /height: min\(var\(--bridge-visual-viewport-height, 100dvh\), 100dvh\)/);
 });
 
 
@@ -1203,7 +1221,7 @@ test('narrow shell and voice overlays stay inside the visual viewport without de
     'pinned messages is modal and must keep keyboard focus inside until close');
   assert.match(pinned, /işlem menüsünden Sabitle/,
     'pinned empty-state guidance must not assume a hover-capable pointer');
-  assert.match(pinned, /max-height: min\(640px, calc\(var\(--bridge-visual-viewport-height, 100dvh\) - 96px\)\)/,
+  assert.match(pinned, /max-height: min\(640px, calc\(min\(var\(--bridge-visual-viewport-height, 100dvh\), 100dvh\) - 96px\)\)/,
     'desktop/narrow pinned panel must use the shared visual viewport owner too');
 });
 
@@ -1244,7 +1262,7 @@ test('message history, protected media and global search obey the shared visual 
   assert.doesNotMatch(message, /edit-history-dialog \{[^}]*calc\(100dvh - 40px\)/s);
   assert.doesNotMatch(message, /image-viewer-dialog \{[^}]*calc\(100dvh - 40px\)/s);
 
-  assert.match(search, /max-height: min\(620px, calc\(var\(--bridge-visual-viewport-height, 100dvh\) - 96px\)\)/,
+  assert.match(search, /max-height: min\(620px, calc\(min\(var\(--bridge-visual-viewport-height, 100dvh\), 100dvh\) - 96px\)\)/,
     'desktop/narrow global search must shrink with visualViewport instead of clipping under an on-screen keyboard');
   assert.match(search, /safe-area-inset-bottom/,
     'global search overlay must keep its bottom edge clear of device safe areas');
@@ -1307,7 +1325,7 @@ test('channel send failures render bounded product copy instead of server diagno
 test('notification preferences stay inside the visual viewport and device safe areas', () => {
   const prefs = read('client/js/core/NotificationPrefsPanel.svelte');
 
-  assert.match(prefs, /max-height: min\(660px, calc\(var\(--bridge-visual-viewport-height, 100dvh\) - 96px\)\)/,
+  assert.match(prefs, /max-height: min\(660px, calc\(min\(var\(--bridge-visual-viewport-height, 100dvh\), 100dvh\) - 96px\)\)/,
     'notification settings must shrink with the actual visual viewport on desktop/narrow layouts too');
   assert.match(prefs, /\.np-header \{ padding-top: max\(14px, env\(safe-area-inset-top\)\); \}/,
     'a tall mobile notification sheet must keep its close control below the top safe area');
@@ -1322,13 +1340,13 @@ test('remaining settings, command, emoji and polls overlays use the shared visua
   const polls = read('client/js/core/PollsPanel.svelte');
 
   // The cap may grow with the content (820px since the redesign); the visual viewport stays the owner of the height.
-  assert.match(settings, /height: min\(\d+px, calc\(var\(--bridge-visual-viewport-height, 100dvh\)/);
-  assert.match(settings, /height: var\(--bridge-visual-viewport-height, 100dvh\)/);
+  assert.match(settings, /height: min\(\d+px, calc\(min\(var\(--bridge-visual-viewport-height, 100dvh\), 100dvh\)/);
+  assert.match(settings, /height: min\(var\(--bridge-visual-viewport-height, 100dvh\), 100dvh\)/);
   assert.match(settings, /safe-area-inset-top/);
   assert.match(settings, /safe-area-inset-bottom/);
   assert.doesNotMatch(settings, /height: 100dvh/);
 
-  assert.match(command, /max-height: min\(540px, calc\(var\(--bridge-visual-viewport-height, 100dvh\) - 96px\)\)/);
+  assert.match(command, /max-height: min\(540px, calc\(min\(var\(--bridge-visual-viewport-height, 100dvh\), 100dvh\) - 96px\)\)/);
   assert.match(command, /safe-area-inset-top/);
   assert.doesNotMatch(command, /max-height: calc\(100dvh - 32px\)/);
 
@@ -1336,7 +1354,7 @@ test('remaining settings, command, emoji and polls overlays use the shared visua
   assert.match(emoji, /safe-area-inset-right/);
   assert.match(emoji, /safe-area-inset-bottom/);
 
-  assert.match(polls, /height:var\(--bridge-visual-viewport-height,100dvh\)/);
+  assert.match(polls, /height:min\(var\(--bridge-visual-viewport-height,100dvh\),100dvh\)/);
   assert.match(polls, /safe-area-inset-top/);
   assert.match(polls, /safe-area-inset-bottom/);
   assert.doesNotMatch(polls, /height:100dvh/);
@@ -1382,7 +1400,7 @@ test('the communication shell follows visualViewport at tablet and desktop width
 
   assert.match(mobile, /document\.documentElement\.style\.setProperty\('--bridge-visual-viewport-height', `\$\{height\}px`\)/,
     'the canonical viewport controller must publish the measured visual viewport');
-  assert.match(layout, /\.app \{[\s\S]{0,180}height: var\(--bridge-visual-viewport-height, 100dvh\)/,
+  assert.match(layout, /\.app \{[\s\S]{0,180}height: min\(var\(--bridge-visual-viewport-height, 100dvh\), 100dvh\)/,
     'the whole communication shell, not only phone overrides, must consume the visual viewport height');
 });
 
@@ -1527,7 +1545,7 @@ test('production admin moderation shell uses bounded errors, canonical confirmat
     'all destructive admin flows should use the canonical themed confirmation owner');
   assert.match(admin, /use:focusTrap=\{\{ active: true, initialFocus: 'button\.admin-close-btn' \}\}/,
     'admin dialog must own keyboard focus and provide a safe initial escape action');
-  assert.match(admin, /height: var\(--bridge-visual-viewport-height, 100dvh\)/,
+  assert.match(admin, /height: min\(var\(--bridge-visual-viewport-height, 100dvh\), 100dvh\)/,
     'admin shell must follow the actual visual viewport');
   assert.match(admin, /safe-area-inset-top/);
   assert.match(admin, /@media \(max-width: 720px\)[\s\S]{0,900}\.admin-shell \{ flex-direction: column/,
@@ -1538,9 +1556,9 @@ test('Inbox and Saved side panels keep their backdrop inside the shared visual v
   const inbox = read('client/js/core/InboxPanel.svelte');
   const saved = read('client/js/core/SavedPanel.svelte');
 
-  assert.match(inbox, /\.inbox-backdrop \{ position: fixed; inset: 0; height: var\(--bridge-visual-viewport-height, 100dvh\)/,
+  assert.match(inbox, /\.inbox-backdrop \{ position: fixed; inset: 0; height: min\(var\(--bridge-visual-viewport-height, 100dvh\), 100dvh\)/,
     'Inbox backdrop must not keep layout-viewport height on tablet/desktop when the visual viewport shrinks');
-  assert.match(saved, /\.saved-backdrop \{ position: fixed; inset: 0; height: var\(--bridge-visual-viewport-height, 100dvh\)/,
+  assert.match(saved, /\.saved-backdrop \{ position: fixed; inset: 0; height: min\(var\(--bridge-visual-viewport-height, 100dvh\), 100dvh\)/,
     'Saved backdrop must own the same visual viewport as its mobile panel');
 });
 
@@ -1994,7 +2012,7 @@ test('P2 server events are production-reachable with permission-safe pagination 
   assert.match(panel, /BridgeRegistry\.register\('openServerEvents', open\)/);
   assert.match(panel, /use:focusTrap=/,
     'the events dialog must own keyboard focus');
-  assert.match(panel, /var\(--bridge-visual-viewport-height,100dvh\)/,
+  assert.match(panel, /min\(var\(--bridge-visual-viewport-height,100dvh\),100dvh\)/,
     'the events surface must stay inside the shared visual viewport contract');
   assert.match(panel, /filter=\$\{filter\}&limit=20&offset=\$\{offset\}/,
     'event listing must use bounded backend pagination instead of unbounded client fetches');

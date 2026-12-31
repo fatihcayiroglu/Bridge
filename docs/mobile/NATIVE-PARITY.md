@@ -30,7 +30,8 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | # | Area | Android | iOS |
 |---|---|---|---|
 | A1 | Sign in, second step (code, recovery code), sign up, forgotten password | built³ | built³ |
-| A2 | Passkeys: sign in, add, remove | none | none |
+| A2 | Passkeys: sign in, add, remove | part²⁴ | part²⁴ |
+| A2b | Account security: password, two-factor sign-in and its recovery codes, e-mail address, passkeys named and removed | built²⁴ | built²⁴ |
 | A3 | Stay signed in, several accounts, sign out here and everywhere, devices and pairing by QR | built⁷ | built⁷ |
 | A4 | Servers, categories, channels, unread | built⁴ | built⁴ |
 | A5 | Messages: read, older ones, write, edit, delete, reply, react, attachments, voice messages, stickers | built⁵ | built⁵ |
@@ -215,3 +216,16 @@ apps' pushes come from the system itself (S1). The core, live against a real ser
 to a phone in a call behind other apps is told as a notice that leads to who wrote; the first message of a conversation
 new to the phone is told too, once its list is read. The Android and iOS notices are compiled in CI, not shown on a
 phone.
+
+²⁴ The account's security (2026-12-31, `bridge-mobile/src/security.rs`), as the desktop's settings have it: the password
+changed (the length checked on the phone first, the server's own rules said in the screen's words), sign-in in two steps
+turned on with an authenticator app (its QR code and key, then a code it shows, then the recovery codes shown once),
+turned off and new recovery codes made, the e-mail address set and its confirmation sent again, and the passkeys made
+elsewhere listed, renamed and removed; what could lock the person out asks for the password again, and a code of the app
+when the account has one. The core, live against a real server (`live_server.rs`): a wrong current password and a short
+new one refused, the password changed with the phone still signed in and again after a restart, the old one refused
+after it, and the authenticator's secret and QR code given only for the right password. A code confirmed against the
+server is tested by `a_second_step_with_the_code_of_an_app`, since the server allows few such codes in five minutes from
+one address. Signing in with a passkey and adding one on the phone are not there: they need the system's passkey
+service (Credential Manager on Android, AuthenticationServices on iOS) bound to the server's own domain, which is set up
+where Bridge is served.

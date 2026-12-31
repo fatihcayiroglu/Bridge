@@ -459,6 +459,9 @@ fun SettingsScreen(app: BridgeApplication, session: Session, open: (Route) -> Un
             OutlinedButton(onClick = { open(Route.Devices) }, modifier = Modifier.padding(top = 12.dp)) {
                 Text(stringResource(R.string.sessions))
             }
+            OutlinedButton(onClick = { open(Route.Security) }, modifier = Modifier.padding(top = 12.dp)) {
+                Text(stringResource(R.string.security))
+            }
             OutlinedButton(onClick = { open(Route.Packages) }, modifier = Modifier.padding(top = 12.dp)) {
                 Text(stringResource(R.string.pkg_title))
             }

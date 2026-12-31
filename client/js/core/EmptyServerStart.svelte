@@ -558,7 +558,7 @@
     z-index: var(--z-modal, 300);
     display: grid;
     place-items: center;
-    min-height: var(--bridge-visual-viewport-height, 100dvh);
+    min-height: min(var(--bridge-visual-viewport-height, 100dvh), 100dvh);
     padding: 20px;
     overflow-y: auto;
     background: color-mix(in srgb, var(--bg-0) 82%, transparent);
@@ -568,7 +568,7 @@
   .empty-server-card {
     position: relative;
     width: min(100%, 460px);
-    max-height: calc(var(--bridge-visual-viewport-height, 100dvh) - 40px);
+    max-height: calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - 40px);
     overflow-y: auto;
     padding: 34px;
     /* Final21 UX (U-02): kart sabit KOYU bir gradyandı (#1d2336 → #131722), metin ise

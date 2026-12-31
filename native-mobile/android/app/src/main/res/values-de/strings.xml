@@ -453,4 +453,46 @@
     <string name="picture_bad" formatted="false">Diese Datei ist kein brauchbares Bild.</string>
     <string name="notice_no_words" formatted="false">Neue Nachricht</string>
     <string name="notices_messages" formatted="false">Nachrichten</string>
+    <string name="security" formatted="false">Kontosicherheit</string>
+    <string name="security_load_failed" formatted="false">Die Sicherheitseinstellungen konnten nicht geladen werden.</string>
+    <string name="password_change" formatted="false">Passwort ändern</string>
+    <string name="password_new" formatted="false">Neues Passwort</string>
+    <string name="password_repeat" formatted="false">Neues Passwort noch einmal</string>
+    <string name="passwords_differ" formatted="false">Die beiden neuen Passwörter stimmen nicht überein.</string>
+    <string name="password_changed" formatted="false">Passwort geändert. Alle anderen Sitzungen sind beendet.</string>
+    <string name="password_new_length" formatted="false">Das neue Passwort braucht 8 bis 128 Zeichen.</string>
+    <string name="password_common" formatted="false">Dieses Passwort probieren Angreifer mit als Erstes. Wähle ein anderes.</string>
+    <string name="password_is_name" formatted="false">Das Passwort darf nicht der Benutzername sein.</string>
+    <string name="password_leaked" formatted="false">Dieses Passwort steht in veröffentlichten Listen geleakter Passwörter. Wähle ein anderes.</string>
+    <string name="password_needed" formatted="false">Gib dafür dein Passwort erneut ein.</string>
+    <string name="two_factor" formatted="false">Zwei-Faktor-Anmeldung</string>
+    <string name="two_factor_is_on">An. Verbleibende Backup-Codes: %1$s.</string>
+    <string name="two_factor_is_off" formatted="false">Aus: Nur das Passwort schützt das Konto.</string>
+    <string name="two_factor_start" formatted="false">Zwei-Faktor-Anmeldung einschalten</string>
+    <string name="two_factor_stop" formatted="false">Zwei-Faktor-Anmeldung ausschalten</string>
+    <string name="two_factor_key">Scanne den QR-Code mit deiner Authenticator-App oder tippe diesen Schlüssel ein: %1$s. Gib dann den angezeigten Code ein.</string>
+    <string name="two_factor_verify" formatted="false">Bestätigen</string>
+    <string name="two_factor_hint" formatted="false">Gib den Code aus deiner Authenticator-App oder einen Backup-Code ein.</string>
+    <string name="backup_codes_new" formatted="false">Neue Backup-Codes holen</string>
+    <string name="backup_codes_once" formatted="false">Diese Backup-Codes werden nicht noch einmal gezeigt, ältere gelten nicht mehr. Jeder gilt einmal. Bewahre sie sicher auf.</string>
+    <string name="email_change" formatted="false">Adresse ändern</string>
+    <string name="email_field" formatted="false">E-Mail-Adresse</string>
+    <string name="email_confirmed">%1$s, bestätigt</string>
+    <string name="email_unconfirmed">%1$s, noch nicht bestätigt</string>
+    <string name="email_resend" formatted="false">Bestätigung erneut senden</string>
+    <string name="email_sent" formatted="false">Eine Bestätigung wurde gesendet. Die Adresse gilt, sobald ihr Link geöffnet wurde.</string>
+    <string name="email_none" formatted="false">Keine Adresse: Ein vergessenes Passwort lässt sich nicht zurücksetzen.</string>
+    <string name="passkeys" formatted="false">Passkeys</string>
+    <string name="passkeys_none" formatted="false">Keine Passkeys. Neue kommen in der Webversion hinzu.</string>
+    <string name="passkey_last" formatted="false">Dieser Passkey bleibt erhalten: Ohne ihn könntest du dich aus deinem Konto aussperren. Lege zuerst ein Passwort fest, bestätige deine Wiederherstellungsadresse oder füge an einem anderen Ort einen Passkey hinzu.</string>
+    <string name="passkey_removed" formatted="false">Der Passkey wurde entfernt. Andere Sitzungen wurden abgemeldet.</string>
+    <string name="passkey_never" formatted="false">noch nicht benutzt</string>
+    <string name="passkey_times">Hinzugefügt: %1$s · Zuletzt benutzt: %2$s</string>
+    <string name="passkey_device" formatted="false">Im Gerät eingebaut</string>
+    <string name="passkey_phone" formatted="false">Smartphone oder Tablet</string>
+    <string name="passkey_security_key" formatted="false">Sicherheitsschlüssel</string>
+    <string name="passkey_manager" formatted="false">Passwortmanager</string>
+    <string name="passkey_other" formatted="false">Passkey</string>
+    <string name="passkey_rename" formatted="false">Umbenennen</string>
+    <string name="passkey_remove" formatted="false">Entfernen</string>
 </resources>

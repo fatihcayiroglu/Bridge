@@ -217,7 +217,7 @@
   .pin-panel {
     position: fixed; z-index: var(--z-modal); top: max(64px, var(--safe-top)); right: max(24px, var(--safe-right));
     width: min(420px, calc(100vw - 32px));
-    max-height: min(640px, calc(var(--bridge-visual-viewport-height, 100dvh) - 96px));
+    max-height: min(640px, calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - 96px));
     display: flex; flex-direction: column;
     background: var(--bg-1, #2b2d31); color: var(--text-1, #f2f3f5);
     border: 1px solid var(--border); border-radius: 14px;

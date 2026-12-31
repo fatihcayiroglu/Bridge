@@ -453,4 +453,46 @@
     <string name="picture_bad" formatted="false">Ce fichier n’est pas une image utilisable.</string>
     <string name="notice_no_words" formatted="false">Nouveau message</string>
     <string name="notices_messages" formatted="false">Messages</string>
+    <string name="security" formatted="false">Sécurité du compte</string>
+    <string name="security_load_failed" formatted="false">Impossible de charger les réglages de sécurité.</string>
+    <string name="password_change" formatted="false">Changer le mot de passe</string>
+    <string name="password_new" formatted="false">Nouveau mot de passe</string>
+    <string name="password_repeat" formatted="false">Nouveau mot de passe à nouveau</string>
+    <string name="passwords_differ" formatted="false">Les deux nouveaux mots de passe diffèrent.</string>
+    <string name="password_changed" formatted="false">Mot de passe changé. Toutes les autres sessions sont fermées.</string>
+    <string name="password_new_length" formatted="false">Le nouveau mot de passe doit compter de 8 à 128 caractères.</string>
+    <string name="password_common" formatted="false">Ce mot de passe est parmi les premiers que les attaquants essaient. Choisissez-en un autre.</string>
+    <string name="password_is_name" formatted="false">Le mot de passe ne peut pas être le nom d’utilisateur.</string>
+    <string name="password_leaked" formatted="false">Ce mot de passe figure dans des listes publiées de mots de passe divulgués. Choisissez-en un autre.</string>
+    <string name="password_needed" formatted="false">Saisissez à nouveau votre mot de passe pour cela.</string>
+    <string name="two_factor" formatted="false">Connexion à deux facteurs</string>
+    <string name="two_factor_is_on">Activée. Codes de secours restants : %1$s.</string>
+    <string name="two_factor_is_off" formatted="false">Désactivée : seul le mot de passe protège le compte.</string>
+    <string name="two_factor_start" formatted="false">Activer la connexion à deux facteurs</string>
+    <string name="two_factor_stop" formatted="false">Désactiver la connexion à deux facteurs</string>
+    <string name="two_factor_key">Scannez le code QR avec votre application d’authentification ou saisissez cette clé : %1$s. Entrez ensuite le code affiché.</string>
+    <string name="two_factor_verify" formatted="false">Vérifier</string>
+    <string name="two_factor_hint" formatted="false">Saisissez le code de votre application d’authentification ou un code de secours.</string>
+    <string name="backup_codes_new" formatted="false">Obtenir de nouveaux codes de secours</string>
+    <string name="backup_codes_once" formatted="false">Ces codes de secours ne seront plus affichés et les anciens ne valent plus. Chacun sert une fois. Gardez-les en lieu sûr.</string>
+    <string name="email_change" formatted="false">Changer l’adresse</string>
+    <string name="email_field" formatted="false">Adresse e-mail</string>
+    <string name="email_confirmed">%1$s, confirmé</string>
+    <string name="email_unconfirmed">%1$s, pas encore confirmé</string>
+    <string name="email_resend" formatted="false">Renvoyer la confirmation</string>
+    <string name="email_sent" formatted="false">Une confirmation a été envoyée. L’adresse compte dès que son lien est ouvert.</string>
+    <string name="email_none" formatted="false">Aucune adresse : un mot de passe oublié ne pourra pas être réinitialisé.</string>
+    <string name="passkeys" formatted="false">Clés d’accès</string>
+    <string name="passkeys_none" formatted="false">Aucune clé d’accès. On en ajoute dans la version web.</string>
+    <string name="passkey_last" formatted="false">Cette clé d’accès a été conservée : sans elle, vous pourriez perdre l’accès à votre compte. Définissez d’abord un mot de passe, vérifiez votre adresse de récupération ou ajoutez une clé à un autre endroit.</string>
+    <string name="passkey_removed" formatted="false">La clé d’accès a été supprimée. Les autres sessions ont été fermées.</string>
+    <string name="passkey_never" formatted="false">pas encore utilisée</string>
+    <string name="passkey_times">Ajoutée : %1$s · Dernière utilisation : %2$s</string>
+    <string name="passkey_device" formatted="false">Intégrée à un appareil</string>
+    <string name="passkey_phone" formatted="false">Téléphone ou tablette</string>
+    <string name="passkey_security_key" formatted="false">Clé de sécurité</string>
+    <string name="passkey_manager" formatted="false">Gestionnaire de mots de passe</string>
+    <string name="passkey_other" formatted="false">Clé d’accès</string>
+    <string name="passkey_rename" formatted="false">Renommer</string>
+    <string name="passkey_remove" formatted="false">Retirer</string>
 </resources>

@@ -453,4 +453,46 @@
     <string name="picture_bad" formatted="false">Este arquivo não é uma imagem utilizável.</string>
     <string name="notice_no_words" formatted="false">Nova mensagem</string>
     <string name="notices_messages" formatted="false">Mensagens</string>
+    <string name="security" formatted="false">Segurança da conta</string>
+    <string name="security_load_failed" formatted="false">Não foi possível carregar as configurações de segurança.</string>
+    <string name="password_change" formatted="false">Alterar senha</string>
+    <string name="password_new" formatted="false">Nova senha</string>
+    <string name="password_repeat" formatted="false">Nova senha novamente</string>
+    <string name="passwords_differ" formatted="false">As duas senhas novas não são iguais.</string>
+    <string name="password_changed" formatted="false">Senha alterada. Todas as outras sessões foram encerradas.</string>
+    <string name="password_new_length" formatted="false">A nova senha precisa de 8 a 128 caracteres.</string>
+    <string name="password_common" formatted="false">Esta senha está entre as primeiras que os invasores tentam. Escolha outra.</string>
+    <string name="password_is_name" formatted="false">A senha não pode ser igual ao nome de usuário.</string>
+    <string name="password_leaked" formatted="false">Esta senha aparece em listas publicadas de senhas vazadas. Escolha outra.</string>
+    <string name="password_needed" formatted="false">Digite sua senha novamente para isto.</string>
+    <string name="two_factor" formatted="false">Verificação em duas etapas</string>
+    <string name="two_factor_is_on">Ativada. Códigos de backup restantes: %1$s.</string>
+    <string name="two_factor_is_off" formatted="false">Desativada: só a senha protege a conta.</string>
+    <string name="two_factor_start" formatted="false">Ativar a verificação em duas etapas</string>
+    <string name="two_factor_stop" formatted="false">Desativar a verificação em duas etapas</string>
+    <string name="two_factor_key">Leia o código QR com seu app autenticador ou digite esta chave: %1$s. Depois informe o código mostrado.</string>
+    <string name="two_factor_verify" formatted="false">Verificar</string>
+    <string name="two_factor_hint" formatted="false">Digite o código do aplicativo de autenticação ou um código de recuperação.</string>
+    <string name="backup_codes_new" formatted="false">Obter novos códigos de backup</string>
+    <string name="backup_codes_once" formatted="false">Estes códigos de backup não serão mostrados de novo e os antigos deixaram de valer. Cada um vale uma vez. Guarde-os em lugar seguro.</string>
+    <string name="email_change" formatted="false">Alterar endereço</string>
+    <string name="email_field" formatted="false">Endereço de e-mail</string>
+    <string name="email_confirmed">%1$s, confirmado</string>
+    <string name="email_unconfirmed">%1$s, ainda não confirmado</string>
+    <string name="email_resend" formatted="false">Reenviar a confirmação</string>
+    <string name="email_sent" formatted="false">Uma confirmação foi enviada. O endereço passa a valer quando o link for aberto.</string>
+    <string name="email_none" formatted="false">Sem endereço: uma senha esquecida não poderá ser redefinida.</string>
+    <string name="passkeys" formatted="false">Chaves de acesso</string>
+    <string name="passkeys_none" formatted="false">Nenhuma chave de acesso. Novas são adicionadas na versão web.</string>
+    <string name="passkey_last" formatted="false">Esta chave de acesso foi mantida: sem ela você poderia perder o acesso à conta. Antes defina uma senha, verifique o seu e-mail de recuperação ou adicione uma chave em outro lugar.</string>
+    <string name="passkey_removed" formatted="false">A chave de acesso foi removida. As outras sessões foram encerradas.</string>
+    <string name="passkey_never" formatted="false">ainda não usada</string>
+    <string name="passkey_times">Adicionada: %1$s · Último uso: %2$s</string>
+    <string name="passkey_device" formatted="false">Integrada a um dispositivo</string>
+    <string name="passkey_phone" formatted="false">Celular ou tablet</string>
+    <string name="passkey_security_key" formatted="false">Chave de segurança</string>
+    <string name="passkey_manager" formatted="false">Gerenciador de senhas</string>
+    <string name="passkey_other" formatted="false">Chave de acesso</string>
+    <string name="passkey_rename" formatted="false">Renomear</string>
+    <string name="passkey_remove" formatted="false">Remover</string>
 </resources>

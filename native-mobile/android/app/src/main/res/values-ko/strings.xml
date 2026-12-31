@@ -453,4 +453,46 @@
     <string name="picture_bad" formatted="false">사용할 수 있는 그림이 아닙니다.</string>
     <string name="notice_no_words" formatted="false">새 메시지</string>
     <string name="notices_messages" formatted="false">메시지</string>
+    <string name="security" formatted="false">계정 보안</string>
+    <string name="security_load_failed" formatted="false">보안 설정을 불러오지 못했습니다.</string>
+    <string name="password_change" formatted="false">비밀번호 변경</string>
+    <string name="password_new" formatted="false">새 비밀번호</string>
+    <string name="password_repeat" formatted="false">새 비밀번호 다시 입력</string>
+    <string name="passwords_differ" formatted="false">새 비밀번호가 서로 다릅니다.</string>
+    <string name="password_changed" formatted="false">비밀번호를 변경했습니다. 다른 모든 세션이 종료되었습니다.</string>
+    <string name="password_new_length" formatted="false">새 비밀번호는 8~128자여야 합니다.</string>
+    <string name="password_common" formatted="false">공격자가 가장 먼저 시도하는 비밀번호입니다. 다른 비밀번호를 선택하세요.</string>
+    <string name="password_is_name" formatted="false">비밀번호는 사용자 이름과 같을 수 없습니다.</string>
+    <string name="password_leaked" formatted="false">공개된 유출 목록에 있는 비밀번호입니다. 다른 비밀번호를 선택하세요.</string>
+    <string name="password_needed" formatted="false">이 작업을 하려면 비밀번호를 다시 입력하세요.</string>
+    <string name="two_factor" formatted="false">2단계 인증</string>
+    <string name="two_factor_is_on">켜짐. 남은 백업 코드: %1$s개.</string>
+    <string name="two_factor_is_off" formatted="false">꺼짐: 비밀번호만으로 보호됩니다.</string>
+    <string name="two_factor_start" formatted="false">2단계 인증 켜기</string>
+    <string name="two_factor_stop" formatted="false">2단계 인증 끄기</string>
+    <string name="two_factor_key">인증 앱으로 QR 코드를 스캔하거나 이 키를 입력하세요: %1$s. 그런 다음 표시된 코드를 입력하세요.</string>
+    <string name="two_factor_verify" formatted="false">확인</string>
+    <string name="two_factor_hint" formatted="false">인증 앱의 코드 또는 백업 코드를 입력하세요.</string>
+    <string name="backup_codes_new" formatted="false">새 백업 코드 받기</string>
+    <string name="backup_codes_once" formatted="false">이 백업 코드는 다시 표시되지 않으며 이전 코드는 더 이상 쓸 수 없습니다. 각각 한 번만 사용할 수 있습니다. 안전한 곳에 보관하세요.</string>
+    <string name="email_change" formatted="false">주소 변경</string>
+    <string name="email_field" formatted="false">이메일 주소</string>
+    <string name="email_confirmed">%1$s, 확인됨</string>
+    <string name="email_unconfirmed">%1$s, 아직 확인되지 않음</string>
+    <string name="email_resend" formatted="false">확인 메일 다시 보내기</string>
+    <string name="email_sent" formatted="false">확인 메일을 보냈습니다. 링크를 열면 주소가 유효해집니다.</string>
+    <string name="email_none" formatted="false">주소 없음: 잊은 비밀번호를 재설정할 수 없습니다.</string>
+    <string name="passkeys" formatted="false">패스키</string>
+    <string name="passkeys_none" formatted="false">패스키가 없습니다. 웹 버전에서 추가하세요.</string>
+    <string name="passkey_last" formatted="false">이 패스키는 삭제하지 않았습니다. 없으면 계정에 들어가지 못할 수 있습니다. 먼저 비밀번호를 설정하거나 복구 이메일을 인증하거나 다른 곳에 패스키를 추가하세요.</string>
+    <string name="passkey_removed" formatted="false">패스키를 삭제했습니다. 다른 세션은 로그아웃되었습니다.</string>
+    <string name="passkey_never" formatted="false">아직 사용 안 함</string>
+    <string name="passkey_times">추가: %1$s · 마지막 사용: %2$s</string>
+    <string name="passkey_device" formatted="false">기기에 내장됨</string>
+    <string name="passkey_phone" formatted="false">휴대전화 또는 태블릿</string>
+    <string name="passkey_security_key" formatted="false">보안 키</string>
+    <string name="passkey_manager" formatted="false">비밀번호 관리자</string>
+    <string name="passkey_other" formatted="false">패스키</string>
+    <string name="passkey_rename" formatted="false">이름 바꾸기</string>
+    <string name="passkey_remove" formatted="false">제거</string>
 </resources>

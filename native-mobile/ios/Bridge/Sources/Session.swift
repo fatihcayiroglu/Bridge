@@ -561,6 +561,40 @@ final class Session: ObservableObject {
 
     func setHidden(_ hidden: Bool) async -> Profile? { await profileStep { try await $0.setHidden(hidden: hidden) } }
 
+    /// The account's security as the server has it now: two-factor, recovery codes, e-mail, passkeys.
+    func security() async -> SecurityView? { await step { try await $0.security() } }
+
+    /// True once changed; this session stays, the others end.
+    func changePassword(old: String, new: String) async -> Bool {
+        await step { try await $0.changePassword(old: old, new: new) } != nil
+    }
+
+    func beginTwoFactor(password: String) async -> Authenticator? { await step { try await $0.beginTwoFactor(password: password) } }
+
+    /// The recovery codes, shown once.
+    func confirmTwoFactor(code: String) async -> [String]? { await step { try await $0.confirmTwoFactor(code: code) } }
+
+    func endTwoFactor(password: String, code: String?) async -> SecurityView? {
+        await step { try await $0.endTwoFactor(password: password, code: code) }
+    }
+
+    func newRecoveryCodes(password: String, code: String?) async -> [String]? {
+        await step { try await $0.newRecoveryCodes(password: password, code: code) }
+    }
+
+    func setEmail(_ address: String, password: String, code: String?) async -> SecurityView? {
+        await step { try await $0.setEmail(address: address, password: password, code: code) }
+    }
+
+    func resendEmail() async -> Bool { await step { try await $0.resendEmail() } != nil }
+
+    func renamePasskey(_ id: String, name: String) async -> SecurityView? { await step { try await $0.renamePasskey(id: id, name: name) } }
+
+    /// True: removed; false: it is the last way in, and the server kept it; nil: refused.
+    func removePasskey(_ id: String, password: String, code: String?) async -> Bool? {
+        await step { try await $0.removePasskey(id: id, password: password, code: code) }
+    }
+
     /// The profile's picture; nil takes it away.
     func setProfilePicture(_ picture: Picture?) async -> Profile? {
         await profileStep { try await $0.setProfilePicture(picture: picture) }

@@ -3103,3 +3103,79 @@ async fn a_conversation_read_before_is_read_again_without_the_server() {
     assert!(!left, "the key of the copy is gone");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The account's security from a phone: the password changed (refused when the current one is wrong or the new one
+/// breaks a rule of the server's), the phone still signed in afterwards and again after a restart, and the authenticator
+/// app's secret given once the password is typed again. Confirming it is left to `a_second_step_with_the_code_of_an_app`,
+/// as the server allows few codes a minute from one address.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phone_changes_its_password_and_begins_a_second_step() {
+    let base = base();
+    let p = person(&base, "guvenlik").await;
+    let keys = Arc::new(Keys::default());
+    let (bridge, mut told) = phone(&base, &keys);
+    bridge
+        .sign_in(p.name.clone(), p.password.clone())
+        .await
+        .unwrap();
+    eventually(&mut told, || bridge.link() == Link::Online).await;
+    let seen = bridge.security().await.unwrap();
+    assert!(!seen.two_factor && seen.passkeys.is_empty());
+
+    assert_eq!(
+        bridge
+            .change_password("not it".into(), "Yeni-parola-2027!".into())
+            .await,
+        Err(Trouble::WrongPassword)
+    );
+    assert_eq!(
+        bridge
+            .change_password(p.password.clone(), "kısa".into())
+            .await,
+        Err(Trouble::Refused {
+            code: "PASSWORD_SHORT".into()
+        })
+    );
+    let new = format!("Yeni-{}!", &random_id("p")[2..14]);
+    bridge
+        .change_password(p.password.clone(), new.clone())
+        .await
+        .unwrap();
+    // Still signed in, and so after a restart.
+    assert!(bridge.security().await.is_ok());
+    let (again, _) = phone(&base, &keys);
+    assert!(
+        again.resume().await.unwrap().is_some(),
+        "the replaced sign-in was kept"
+    );
+    let (other, _) = phone(&base, &Arc::new(Keys::default()));
+    assert_eq!(
+        other.sign_in(p.name.clone(), p.password.clone()).await,
+        Err(Trouble::WrongPassword),
+        "the old password no longer lets in"
+    );
+
+    assert_eq!(
+        bridge.begin_two_factor("not it".into()).await,
+        Err(Trouble::WrongPassword)
+    );
+    let app = bridge.begin_two_factor(new.clone()).await.unwrap();
+    assert!(app.secret.len() >= 16, "a secret for the app");
+    assert!(
+        app.picture
+            .as_ref()
+            .is_some_and(|png| png.starts_with(b"\x89PNG")),
+        "and its QR code"
+    );
+    assert!(
+        !bridge.security().await.unwrap().two_factor,
+        "not on before a code"
+    );
+    assert!(
+        bridge
+            .rename_passkey("nope".into(), "x".repeat(65))
+            .await
+            .is_err()
+    );
+    bridge.sign_out().await.unwrap();
+}

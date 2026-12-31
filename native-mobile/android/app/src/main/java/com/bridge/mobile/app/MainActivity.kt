@@ -44,6 +44,8 @@ sealed interface Route {
     data object LetIn : Route
     /** Where the account is signed in, and which sessions are the person's devices. */
     data object Devices : Route
+    /** The account's password, two-factor sign-in, e-mail address and passkeys. */
+    data object Security : Route
     /** A server's events still to come, and this account's answers. */
     data class Events(val serverId: String, val name: String) : Route
     /** Mentions, replies and direct messages that wait for this account. */
@@ -158,6 +160,7 @@ fun BridgeApp(app: BridgeApplication, session: Session) {
                         Route.Settings -> SettingsScreen(app, session, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
                         Route.LetIn -> LetInScreen(app.scope, session, back = { stack.removeAt(stack.lastIndex) })
                         Route.Devices -> DevicesScreen(app.scope, session, back = { stack.removeAt(stack.lastIndex) })
+                        Route.Security -> SecurityScreen(session, back = { stack.removeAt(stack.lastIndex) })
                         is Route.Events -> EventsScreen(session, top.serverId, top.name, back = { stack.removeAt(stack.lastIndex) })
                         Route.Inbox -> InboxScreen(session, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
                         is Route.Bots -> BotsScreen(session, top.serverId, top.name, back = { stack.removeAt(stack.lastIndex) })

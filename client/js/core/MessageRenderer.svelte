@@ -1135,7 +1135,7 @@
   .msg-edited-btn { border: 0; padding: 0; background: transparent; cursor: pointer; text-decoration: none; }
   .msg-edited-btn:hover, .msg-edited-btn:focus-visible { color: var(--text-primary); text-decoration: underline; }
   .edit-history-overlay { position: fixed; inset: 0; z-index: var(--layer-modal); display: grid; place-items: center; padding: 20px; background: color-mix(in srgb, var(--bg-0) 78%, transparent); backdrop-filter: blur(6px); }
-  .edit-history-dialog { width: min(560px, 100%); max-height: min(680px, calc(var(--bridge-visual-viewport-height, 100dvh) - 40px)); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-modal); background: var(--bg-2); box-shadow: var(--shadow-xl); }
+  .edit-history-dialog { width: min(560px, 100%); max-height: min(680px, calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - 40px)); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-modal); background: var(--bg-2); box-shadow: var(--shadow-xl); }
   .edit-history-dialog > header { display: flex; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--border-subtle); }
   .edit-history-dialog > header div { display: grid; gap: 3px; }
   .edit-history-dialog > header span { font-size: var(--text-xs); color: var(--text-muted); }
@@ -1199,7 +1199,7 @@
   .msg-image-button { display: block; max-width: 100%; padding: 0; border: 0; border-radius: var(--r-lg); background: transparent; cursor: zoom-in; }
   .msg-image-button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .image-viewer-overlay { position: fixed; inset: 0; z-index: var(--layer-modal); display: grid; place-items: center; padding: 20px; background: color-mix(in srgb, var(--bg-0) 88%, transparent); backdrop-filter: blur(8px); }
-  .image-viewer-dialog { width: min(1120px, 100%); height: min(820px, calc(var(--bridge-visual-viewport-height, 100dvh) - 40px)); display: grid; grid-template-rows: auto minmax(0,1fr); overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-modal); background: var(--bg-1); box-shadow: var(--shadow-xl); }
+  .image-viewer-dialog { width: min(1120px, 100%); height: min(820px, calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - 40px)); display: grid; grid-template-rows: auto minmax(0,1fr); overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-modal); background: var(--bg-1); box-shadow: var(--shadow-xl); }
   .image-viewer-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 12px; border-bottom: 1px solid var(--border-subtle); }
   .image-viewer-dialog > header strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .image-viewer-dialog > header div { display: flex; align-items: center; gap: 8px; flex: none; }
@@ -1321,7 +1321,7 @@
        yoktur, dolayısıyla üste binmesi sorun değildir). */
     /* Eylem çubuğunun dokunmatik davranışı yukarıdaki `(hover: none)` bloğunda (U-13). */
     .image-viewer-overlay { padding: 0; }
-    .image-viewer-dialog { width: 100%; height: var(--bridge-visual-viewport-height, 100dvh); border: 0; border-radius: 0; }
+    .image-viewer-dialog { width: 100%; height: min(var(--bridge-visual-viewport-height, 100dvh), 100dvh); border: 0; border-radius: 0; }
     .image-viewer-dialog > header { padding-top: calc(8px + env(safe-area-inset-top)); }
     .image-viewer-stage { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
     .edit-history-overlay {

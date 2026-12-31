@@ -453,4 +453,46 @@
     <string name="picture_bad" formatted="false">Bu dosya kullanılabilir bir resim değil.</string>
     <string name="notice_no_words" formatted="false">Yeni mesaj</string>
     <string name="notices_messages" formatted="false">Mesajlar</string>
+    <string name="security" formatted="false">Hesap güvenliği</string>
+    <string name="security_load_failed" formatted="false">Güvenlik ayarları yüklenemedi.</string>
+    <string name="password_change" formatted="false">Parolayı değiştir</string>
+    <string name="password_new" formatted="false">Yeni parola</string>
+    <string name="password_repeat" formatted="false">Yeni parola, bir daha</string>
+    <string name="passwords_differ" formatted="false">İki yeni parola aynı değil.</string>
+    <string name="password_changed" formatted="false">Parola değişti. Diğer bütün oturumlar kapandı.</string>
+    <string name="password_new_length" formatted="false">Yeni parola 8 ile 128 karakter arasında olmalı.</string>
+    <string name="password_common" formatted="false">Bu şifre saldırganların ilk denediği şifrelerden. Başka bir şifre seç.</string>
+    <string name="password_is_name" formatted="false">Şifre kullanıcı adıyla aynı olamaz.</string>
+    <string name="password_leaked" formatted="false">Bu şifre yayımlanmış sızıntı listelerinde geçiyor. Başka bir şifre seç.</string>
+    <string name="password_needed" formatted="false">Bu işlem için şifrenizi yeniden girin.</string>
+    <string name="two_factor" formatted="false">İki adımlı doğrulama</string>
+    <string name="two_factor_is_on">Açık. Kalan yedek kod: %1$s.</string>
+    <string name="two_factor_is_off" formatted="false">Kapalı: hesabı yalnız parola koruyor.</string>
+    <string name="two_factor_start" formatted="false">İki adımlı doğrulamayı aç</string>
+    <string name="two_factor_stop" formatted="false">İki adımlı doğrulamayı kapat</string>
+    <string name="two_factor_key">Karekodu doğrulama uygulamanla tara ya da şu anahtarı yaz: %1$s. Sonra uygulamadaki kodu gir.</string>
+    <string name="two_factor_verify" formatted="false">Doğrula</string>
+    <string name="two_factor_hint" formatted="false">Doğrulama uygulamanızdaki kodu veya yedek kodu girin.</string>
+    <string name="backup_codes_new" formatted="false">Yeni yedek kodlar al</string>
+    <string name="backup_codes_once" formatted="false">Bu yedek kodlar bir daha gösterilmez; eskileri artık geçmez. Her biri bir kez kullanılır. Güvenli bir yerde sakla.</string>
+    <string name="email_change" formatted="false">Adresi değiştir</string>
+    <string name="email_field" formatted="false">E-posta adresi</string>
+    <string name="email_confirmed">%1$s, doğrulandı</string>
+    <string name="email_unconfirmed">%1$s, henüz doğrulanmadı</string>
+    <string name="email_resend" formatted="false">Doğrulama iletisini yeniden gönder</string>
+    <string name="email_sent" formatted="false">Doğrulama iletisi gönderildi. Adres, iletideki bağlantı açılınca geçerli olur.</string>
+    <string name="email_none" formatted="false">Adres yok: parola unutulursa hesap kurtarılamaz.</string>
+    <string name="passkeys" formatted="false">Geçiş anahtarları</string>
+    <string name="passkeys_none" formatted="false">Geçiş anahtarı yok. Yenisi web sürümünden eklenir.</string>
+    <string name="passkey_last" formatted="false">Bu geçiş anahtarı silinmedi: onsuz hesabına giremeyebilirsin. Önce parola belirle, kurtarma e-postanı doğrula ya da başka bir yere geçiş anahtarı ekle.</string>
+    <string name="passkey_removed" formatted="false">Geçiş anahtarı silindi. Diğer oturumlar kapatıldı.</string>
+    <string name="passkey_never" formatted="false">henüz kullanılmadı</string>
+    <string name="passkey_times">Eklendi: %1$s · Son kullanım: %2$s</string>
+    <string name="passkey_device" formatted="false">Bilgisayarın veya cihazın kendisi</string>
+    <string name="passkey_phone" formatted="false">Telefon veya tablet</string>
+    <string name="passkey_security_key" formatted="false">Güvenlik anahtarı</string>
+    <string name="passkey_manager" formatted="false">Parola yöneticisi</string>
+    <string name="passkey_other" formatted="false">Geçiş anahtarı</string>
+    <string name="passkey_rename" formatted="false">Yeniden adlandır</string>
+    <string name="passkey_remove" formatted="false">Kaldır</string>
 </resources>

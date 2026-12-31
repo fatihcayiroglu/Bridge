@@ -859,7 +859,7 @@
     z-index: var(--layer-modal);
     overflow-y: auto;
     max-width: none;
-    min-height: var(--bridge-visual-viewport-height, 100dvh);
+    min-height: min(var(--bridge-visual-viewport-height, 100dvh), 100dvh);
     margin: 0;
     padding: max(24px, var(--safe-top)) max(20px, var(--safe-right)) calc(48px + var(--safe-bottom)) max(20px, var(--safe-left));
     background: var(--bg-1, #0f1117);
@@ -1222,7 +1222,7 @@
 
   @media (max-width: 700px) {
     .discover-root {
-      height: var(--bridge-visual-viewport-height, 100dvh);
+      height: min(var(--bridge-visual-viewport-height, 100dvh), 100dvh);
       min-height: 0;
       padding: max(14px, env(safe-area-inset-top)) 12px calc(28px + env(safe-area-inset-bottom));
       overscroll-behavior: contain;

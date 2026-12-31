@@ -32,6 +32,7 @@ mod push;
 mod ring;
 mod sealed;
 mod sealed_phone;
+mod security;
 mod servers;
 mod standings;
 mod talk;
@@ -69,6 +70,10 @@ pub use push::{PUSH_TOKEN_AT_MOST, PushService, opened_notice};
 pub use ring::{RingEnd, RingPhase, RingView};
 pub use sealed::{SealedStanding, SealedTrouble};
 pub use sealed_phone::SealedTrust;
+pub use security::{
+    Authenticator, PASSKEY_NAME_AT_MOST, PASSWORD_AT_LEAST, PASSWORD_AT_MOST, PasskeyRow,
+    SecurityView,
+};
 pub use standings::{OwnGame, ResultsView, Round, StandingRow, TournamentRow};
 pub use threads::{PostRow, ThreadView};
 pub use trouble::Trouble;

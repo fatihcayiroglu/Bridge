@@ -594,7 +594,7 @@
 .vcheck-warn  { margin: 8px 0 0; font-size: var(--text-sm); color: var(--warning-text, var(--yellow)); }
 
   .vcheck-overlay { position: fixed; inset: 0; z-index: var(--layer-modal); display: grid; place-items: center; padding: max(20px, var(--safe-top)) max(20px, var(--safe-right)) max(20px, var(--safe-bottom)) max(20px, var(--safe-left)); background: color-mix(in srgb, var(--bg-0) 82%, transparent); backdrop-filter: blur(8px) saturate(110%); }
-  .vcheck-panel { width: min(720px, 100%); max-height: min(780px, calc(var(--bridge-visual-viewport-height, 100dvh) - 40px)); display: flex; flex-direction: column; overflow: hidden; color: var(--text-primary); background: var(--bg-2); border: 1px solid var(--border-strong); border-radius: var(--radius-modal); box-shadow: var(--shadow-xl); }
+  .vcheck-panel { width: min(720px, 100%); max-height: min(780px, calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - 40px)); display: flex; flex-direction: column; overflow: hidden; color: var(--text-primary); background: var(--bg-2); border: 1px solid var(--border-strong); border-radius: var(--radius-modal); box-shadow: var(--shadow-xl); }
   .vcheck-header { display: flex; gap: 18px; align-items: flex-start; padding: 20px 22px 16px; background: var(--bg-3); border-bottom: 1px solid var(--border); }
   .vcheck-header > div { flex: 1; min-width: 0; }
   .vcheck-eyebrow { color: var(--brand-ink); font-size: var(--type-caption); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
@@ -628,7 +628,7 @@
   .vcheck-errors ul { margin: 7px 0 0; padding-left: 20px; display: grid; gap: 4px; font-size: var(--type-body-sm); }
   .vcheck-footer { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 12px 22px; color: var(--text-muted); background: var(--bg-3); border-top: 1px solid var(--border); font-size: var(--type-caption); }
   .vcheck-footer span { flex: 1 1 180px; }
-  @media (max-width: 720px) { .vcheck-overlay { padding: 0; align-items: stretch; } .vcheck-panel { width: 100%; max-height: none; height: var(--bridge-visual-viewport-height, 100dvh); border: 0; border-radius: 0; } .vcheck-header { padding-top: max(12px, env(safe-area-inset-top)); } .vcheck-footer { padding-bottom: max(12px, var(--safe-bottom)); } .vcheck-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .vcheck-details { grid-template-columns: 1fr; } .vcheck-details div:nth-child(odd) { border-right: 0; } }
+  @media (max-width: 720px) { .vcheck-overlay { padding: 0; align-items: stretch; } .vcheck-panel { width: 100%; max-height: none; height: min(var(--bridge-visual-viewport-height, 100dvh), 100dvh); border: 0; border-radius: 0; } .vcheck-header { padding-top: max(12px, env(safe-area-inset-top)); } .vcheck-footer { padding-bottom: max(12px, var(--safe-bottom)); } .vcheck-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .vcheck-details { grid-template-columns: 1fr; } .vcheck-details div:nth-child(odd) { border-right: 0; } }
   /* Zoomed in, or on a telephone on its side, there is no height to give away: head and foot move with the rest. */
   @media (max-height: 480px) { .vcheck-panel { display: block; overflow-y: auto; } .vcheck-body { overflow: visible; } }
   @media (prefers-reduced-motion: reduce) { .vcheck-meter span { transition: none; } }

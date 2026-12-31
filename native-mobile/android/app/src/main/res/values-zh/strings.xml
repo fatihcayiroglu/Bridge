@@ -453,4 +453,46 @@
     <string name="picture_bad" formatted="false">此文件不是可用的图片。</string>
     <string name="notice_no_words" formatted="false">新消息</string>
     <string name="notices_messages" formatted="false">消息</string>
+    <string name="security" formatted="false">账户安全</string>
+    <string name="security_load_failed" formatted="false">无法加载安全设置。</string>
+    <string name="password_change" formatted="false">更改密码</string>
+    <string name="password_new" formatted="false">新密码</string>
+    <string name="password_repeat" formatted="false">再次输入新密码</string>
+    <string name="passwords_differ" formatted="false">两次输入的新密码不一致。</string>
+    <string name="password_changed" formatted="false">密码已更改。其他会话均已结束。</string>
+    <string name="password_new_length" formatted="false">新密码需要 8 到 128 个字符。</string>
+    <string name="password_common" formatted="false">这是攻击者最先尝试的密码之一。请换一个。</string>
+    <string name="password_is_name" formatted="false">密码不能与用户名相同。</string>
+    <string name="password_leaked" formatted="false">此密码出现在已公开的泄露名单中。请换一个。</string>
+    <string name="password_needed" formatted="false">此操作需要重新输入密码。</string>
+    <string name="two_factor" formatted="false">两步验证</string>
+    <string name="two_factor_is_on">已开启。剩余备用码：%1$s。</string>
+    <string name="two_factor_is_off" formatted="false">已关闭：仅由密码保护账户。</string>
+    <string name="two_factor_start" formatted="false">开启两步验证</string>
+    <string name="two_factor_stop" formatted="false">关闭两步验证</string>
+    <string name="two_factor_key">用验证器应用扫描二维码，或输入此密钥：%1$s。然后输入应用显示的代码。</string>
+    <string name="two_factor_verify" formatted="false">验证</string>
+    <string name="two_factor_hint" formatted="false">请输入身份验证器应用中的代码或备用代码。</string>
+    <string name="backup_codes_new" formatted="false">获取新的备用码</string>
+    <string name="backup_codes_once" formatted="false">这些备用码不会再次显示，旧的已失效。每个只能使用一次。请妥善保管。</string>
+    <string name="email_change" formatted="false">更改地址</string>
+    <string name="email_field" formatted="false">邮箱地址</string>
+    <string name="email_confirmed">%1$s，已验证</string>
+    <string name="email_unconfirmed">%1$s，尚未验证</string>
+    <string name="email_resend" formatted="false">重新发送验证邮件</string>
+    <string name="email_sent" formatted="false">验证邮件已发送。打开其中的链接后地址才会生效。</string>
+    <string name="email_none" formatted="false">没有地址：忘记密码后将无法重置。</string>
+    <string name="passkeys" formatted="false">通行密钥</string>
+    <string name="passkeys_none" formatted="false">没有通行密钥。请在网页版中添加。</string>
+    <string name="passkey_last" formatted="false">此通行密钥已保留：没有它，你可能无法进入账户。请先设置密码、验证恢复邮箱，或在其他位置添加通行密钥。</string>
+    <string name="passkey_removed" formatted="false">通行密钥已移除，其他会话已退出登录。</string>
+    <string name="passkey_never" formatted="false">尚未使用</string>
+    <string name="passkey_times">添加：%1$s · 上次使用：%2$s</string>
+    <string name="passkey_device" formatted="false">设备内置</string>
+    <string name="passkey_phone" formatted="false">手机或平板电脑</string>
+    <string name="passkey_security_key" formatted="false">安全密钥</string>
+    <string name="passkey_manager" formatted="false">密码管理器</string>
+    <string name="passkey_other" formatted="false">通行密钥</string>
+    <string name="passkey_rename" formatted="false">重命名</string>
+    <string name="passkey_remove" formatted="false">移除</string>
 </resources>

@@ -453,4 +453,46 @@
     <string name="picture_bad" formatted="false">This file is not a picture that can be used.</string>
     <string name="notice_no_words" formatted="false">New message</string>
     <string name="notices_messages" formatted="false">Messages</string>
+    <string name="security" formatted="false">Account security</string>
+    <string name="security_load_failed" formatted="false">The security settings could not be loaded.</string>
+    <string name="password_change" formatted="false">Change password</string>
+    <string name="password_new" formatted="false">New password</string>
+    <string name="password_repeat" formatted="false">New password again</string>
+    <string name="passwords_differ" formatted="false">The two new passwords are not the same.</string>
+    <string name="password_changed" formatted="false">Password changed. Every other session has ended.</string>
+    <string name="password_new_length" formatted="false">The new password needs 8 to 128 characters.</string>
+    <string name="password_common" formatted="false">This password is among the first ones attackers try. Choose another.</string>
+    <string name="password_is_name" formatted="false">The password must not be the username.</string>
+    <string name="password_leaked" formatted="false">This password appears in published lists of leaked passwords. Choose another.</string>
+    <string name="password_needed" formatted="false">Enter your password again for this.</string>
+    <string name="two_factor" formatted="false">Two-factor sign-in</string>
+    <string name="two_factor_is_on">On. Backup codes left: %1$s.</string>
+    <string name="two_factor_is_off" formatted="false">Off: only the password protects the account.</string>
+    <string name="two_factor_start" formatted="false">Turn on two-factor sign-in</string>
+    <string name="two_factor_stop" formatted="false">Turn off two-factor sign-in</string>
+    <string name="two_factor_key">Scan the QR code with your authenticator app or type this key: %1$s. Then enter the code it shows.</string>
+    <string name="two_factor_verify" formatted="false">Verify</string>
+    <string name="two_factor_hint" formatted="false">Enter the code from your authenticator app or a backup code.</string>
+    <string name="backup_codes_new" formatted="false">Get new backup codes</string>
+    <string name="backup_codes_once" formatted="false">These backup codes are not shown again, and older ones no longer work. Each works once. Keep them somewhere safe.</string>
+    <string name="email_change" formatted="false">Change address</string>
+    <string name="email_field" formatted="false">E-mail address</string>
+    <string name="email_confirmed">%1$s, confirmed</string>
+    <string name="email_unconfirmed">%1$s, not confirmed yet</string>
+    <string name="email_resend" formatted="false">Send the confirmation again</string>
+    <string name="email_sent" formatted="false">A confirmation was sent. The address counts once its link is opened.</string>
+    <string name="email_none" formatted="false">No address: a forgotten password cannot be reset.</string>
+    <string name="passkeys" formatted="false">Passkeys</string>
+    <string name="passkeys_none" formatted="false">No passkeys. New ones are added in the web version.</string>
+    <string name="passkey_last" formatted="false">This passkey was kept: without it you could be locked out of your account. First set a password, verify your recovery email or add a passkey in another place.</string>
+    <string name="passkey_removed" formatted="false">The passkey was removed. Other sessions were signed out.</string>
+    <string name="passkey_never" formatted="false">not used yet</string>
+    <string name="passkey_times">Added: %1$s · Last used: %2$s</string>
+    <string name="passkey_device" formatted="false">Built into a device</string>
+    <string name="passkey_phone" formatted="false">Phone or tablet</string>
+    <string name="passkey_security_key" formatted="false">Security key</string>
+    <string name="passkey_manager" formatted="false">Password manager</string>
+    <string name="passkey_other" formatted="false">Passkey</string>
+    <string name="passkey_rename" formatted="false">Rename</string>
+    <string name="passkey_remove" formatted="false">Remove</string>
 </resources>

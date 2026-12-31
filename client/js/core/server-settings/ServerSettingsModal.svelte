@@ -257,7 +257,7 @@
   /* ── Card ──────────────────────────────────────────────────── */
   .ss-card {
     width: min(920px, calc(100vw - (var(--space-6) * 2)));
-    height: min(720px, calc(var(--bridge-visual-viewport-height, 100dvh) - (var(--space-6) * 2)));
+    height: min(720px, calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - (var(--space-6) * 2)));
     min-height: 0; max-width: 100%; max-height: 100%;
     background: var(--bg-primary, #1e1f22);
     border: 1px solid var(--border-strong);
@@ -370,7 +370,7 @@
     .ss-overlay { padding: max(var(--space-3), var(--safe-top)) max(var(--space-3), var(--safe-right)) max(var(--space-3), var(--safe-bottom)) max(var(--space-3), var(--safe-left)); align-items: stretch; }
     .ss-card {
       width: 100%;
-      height: calc(var(--bridge-visual-viewport-height, 100dvh) - (var(--space-3) * 2));
+      height: calc(min(var(--bridge-visual-viewport-height, 100dvh), 100dvh) - (var(--space-3) * 2));
     }
     .ss-header { padding: var(--space-3) 52px var(--space-3) var(--space-4); }
     .ss-body { flex-direction: column; }
@@ -399,7 +399,7 @@
     .ss-overlay { padding: 0; }
     .ss-card {
       width: 100%;
-      height: var(--bridge-visual-viewport-height, 100dvh);
+      height: min(var(--bridge-visual-viewport-height, 100dvh), 100dvh);
       border: 0;
       border-radius: 0;
       padding-bottom: env(safe-area-inset-bottom);

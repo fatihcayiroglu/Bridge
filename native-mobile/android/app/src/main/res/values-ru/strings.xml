@@ -453,4 +453,46 @@
     <string name="picture_bad" formatted="false">Этот файл не подходит как картинка.</string>
     <string name="notice_no_words" formatted="false">Новое сообщение</string>
     <string name="notices_messages" formatted="false">Сообщения</string>
+    <string name="security" formatted="false">Безопасность аккаунта</string>
+    <string name="security_load_failed" formatted="false">Не удалось загрузить настройки безопасности.</string>
+    <string name="password_change" formatted="false">Сменить пароль</string>
+    <string name="password_new" formatted="false">Новый пароль</string>
+    <string name="password_repeat" formatted="false">Новый пароль ещё раз</string>
+    <string name="passwords_differ" formatted="false">Новые пароли не совпадают.</string>
+    <string name="password_changed" formatted="false">Пароль изменён. Все остальные сеансы завершены.</string>
+    <string name="password_new_length" formatted="false">Новый пароль должен содержать от 8 до 128 символов.</string>
+    <string name="password_common" formatted="false">Этот пароль злоумышленники пробуют одним из первых. Выберите другой.</string>
+    <string name="password_is_name" formatted="false">Пароль не должен совпадать с именем пользователя.</string>
+    <string name="password_leaked" formatted="false">Этот пароль есть в опубликованных списках утечек. Выберите другой.</string>
+    <string name="password_needed" formatted="false">Для этого введите пароль ещё раз.</string>
+    <string name="two_factor" formatted="false">Двухфакторный вход</string>
+    <string name="two_factor_is_on">Включён. Осталось резервных кодов: %1$s.</string>
+    <string name="two_factor_is_off" formatted="false">Выключен: аккаунт защищён только паролем.</string>
+    <string name="two_factor_start" formatted="false">Включить двухфакторный вход</string>
+    <string name="two_factor_stop" formatted="false">Выключить двухфакторный вход</string>
+    <string name="two_factor_key">Отсканируйте QR-код приложением-аутентификатором или введите ключ: %1$s. Затем введите показанный код.</string>
+    <string name="two_factor_verify" formatted="false">Проверить</string>
+    <string name="two_factor_hint" formatted="false">Введите код из приложения-аутентификатора или резервный код.</string>
+    <string name="backup_codes_new" formatted="false">Получить новые резервные коды</string>
+    <string name="backup_codes_once" formatted="false">Эти резервные коды больше не будут показаны, а прежние уже не действуют. Каждый работает один раз. Храните их в надёжном месте.</string>
+    <string name="email_change" formatted="false">Изменить адрес</string>
+    <string name="email_field" formatted="false">Адрес почты</string>
+    <string name="email_confirmed">%1$s, подтверждён</string>
+    <string name="email_unconfirmed">%1$s, ещё не подтверждён</string>
+    <string name="email_resend" formatted="false">Отправить подтверждение ещё раз</string>
+    <string name="email_sent" formatted="false">Письмо с подтверждением отправлено. Адрес начнёт действовать после перехода по ссылке.</string>
+    <string name="email_none" formatted="false">Адрес не указан: забытый пароль нельзя будет сбросить.</string>
+    <string name="passkeys" formatted="false">Ключи доступа</string>
+    <string name="passkeys_none" formatted="false">Ключей доступа нет. Новые добавляются в веб-версии.</string>
+    <string name="passkey_last" formatted="false">Этот ключ доступа сохранён: без него вы можете потерять доступ к аккаунту. Сначала задайте пароль, подтвердите почту для восстановления или добавьте ключ в другом месте.</string>
+    <string name="passkey_removed" formatted="false">Ключ доступа удалён. Остальные сеансы завершены.</string>
+    <string name="passkey_never" formatted="false">ещё не использовался</string>
+    <string name="passkey_times">Добавлен: %1$s · Последнее использование: %2$s</string>
+    <string name="passkey_device" formatted="false">Встроен в устройство</string>
+    <string name="passkey_phone" formatted="false">Телефон или планшет</string>
+    <string name="passkey_security_key" formatted="false">Ключ безопасности</string>
+    <string name="passkey_manager" formatted="false">Менеджер паролей</string>
+    <string name="passkey_other" formatted="false">Ключ доступа</string>
+    <string name="passkey_rename" formatted="false">Переименовать</string>
+    <string name="passkey_remove" formatted="false">Удалить</string>
 </resources>

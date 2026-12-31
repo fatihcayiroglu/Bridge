@@ -46,6 +46,7 @@ enum Route: Hashable {
     case letIn
     /// Where the account is signed in, and which sessions are the person's devices.
     case devices
+    case security
     /// Mentions, replies and direct messages that wait for this account.
     case inbox
     /// The packages of the marketplace: themes, games and community templates.
@@ -194,6 +195,7 @@ struct HomeView: View {
         case .settings: SettingsView(look: $look)
         case .letIn: LetInView()
         case .devices: DevicesView()
+        case .security: AccountSecurityView()
         case .inbox: InboxScreen(open: { route in path.append(route) })
         case .packages: PackagesView()
         case .forum(let channelId, let name): ForumScreen(channelId: channelId, name: name, open: { route in path.append(route) })
@@ -396,6 +398,7 @@ struct SettingsView: View {
             .pickerStyle(.inline)
             NavigationLink(String(localized: "pair_enter"), value: Route.letIn)
             NavigationLink(String(localized: "sessions"), value: Route.devices)
+            NavigationLink(String(localized: "security"), value: Route.security)
             NavigationLink(String(localized: "pkg_title"), value: Route.packages)
             Button(String(localized: "profile")) { showingProfile = true }
             Button(String(localized: "saved")) { showingSaved = true }

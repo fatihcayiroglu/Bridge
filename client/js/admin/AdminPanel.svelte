@@ -862,7 +862,7 @@
 
 <style>
   .admin-overlay { color: var(--text-primary);
-    position: fixed; inset: 0; height: var(--bridge-visual-viewport-height, 100dvh);
+    position: fixed; inset: 0; height: min(var(--bridge-visual-viewport-height, 100dvh), 100dvh);
     background: rgba(0,0,0,.82); /* Yonetim ortusu bir MODALDIR; modal katmani zaten tanimli. */
     z-index: var(--z-modal);
     display: flex; align-items: stretch; font-family: inherit;

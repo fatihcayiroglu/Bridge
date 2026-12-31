@@ -453,4 +453,46 @@
     <string name="picture_bad" formatted="false">このファイルは画像として使えません。</string>
     <string name="notice_no_words" formatted="false">新しいメッセージ</string>
     <string name="notices_messages" formatted="false">メッセージ</string>
+    <string name="security" formatted="false">アカウントのセキュリティ</string>
+    <string name="security_load_failed" formatted="false">セキュリティ設定を読み込めませんでした。</string>
+    <string name="password_change" formatted="false">パスワードを変更</string>
+    <string name="password_new" formatted="false">新しいパスワード</string>
+    <string name="password_repeat" formatted="false">新しいパスワード（再入力）</string>
+    <string name="passwords_differ" formatted="false">新しいパスワードが一致しません。</string>
+    <string name="password_changed" formatted="false">パスワードを変更しました。他のセッションはすべて終了しました。</string>
+    <string name="password_new_length" formatted="false">新しいパスワードは8～128文字にしてください。</string>
+    <string name="password_common" formatted="false">このパスワードは攻撃者が最初に試すものの一つです。別のものを選んでください。</string>
+    <string name="password_is_name" formatted="false">ユーザー名と同じパスワードは使えません。</string>
+    <string name="password_leaked" formatted="false">このパスワードは公開されている漏えいリストに含まれています。別のものを選んでください。</string>
+    <string name="password_needed" formatted="false">この操作にはパスワードの再入力が必要です。</string>
+    <string name="two_factor" formatted="false">2段階認証</string>
+    <string name="two_factor_is_on">オン。残りのバックアップコード：%1$s。</string>
+    <string name="two_factor_is_off" formatted="false">オフ：パスワードだけで保護されています。</string>
+    <string name="two_factor_start" formatted="false">2段階認証をオンにする</string>
+    <string name="two_factor_stop" formatted="false">2段階認証をオフにする</string>
+    <string name="two_factor_key">認証アプリでQRコードを読み取るか、このキーを入力してください：%1$s。その後、表示されたコードを入力します。</string>
+    <string name="two_factor_verify" formatted="false">確認</string>
+    <string name="two_factor_hint" formatted="false">認証アプリのコードまたはバックアップコードを入力してください。</string>
+    <string name="backup_codes_new" formatted="false">新しいバックアップコードを取得</string>
+    <string name="backup_codes_once" formatted="false">これらのバックアップコードは二度と表示されず、以前のものは使えなくなります。それぞれ1回だけ使えます。安全な場所に保管してください。</string>
+    <string name="email_change" formatted="false">アドレスを変更</string>
+    <string name="email_field" formatted="false">メールアドレス</string>
+    <string name="email_confirmed">%1$s（確認済み）</string>
+    <string name="email_unconfirmed">%1$s（未確認）</string>
+    <string name="email_resend" formatted="false">確認メールを再送信</string>
+    <string name="email_sent" formatted="false">確認メールを送信しました。リンクを開くとアドレスが有効になります。</string>
+    <string name="email_none" formatted="false">アドレス未登録：忘れたパスワードは再設定できません。</string>
+    <string name="passkeys" formatted="false">パスキー</string>
+    <string name="passkeys_none" formatted="false">パスキーはありません。追加はウェブ版で行います。</string>
+    <string name="passkey_last" formatted="false">このパスキーは削除しませんでした。これがないとアカウントに入れなくなるおそれがあります。先にパスワードを設定するか、復旧用メールアドレスを確認するか、別の場所にパスキーを追加してください。</string>
+    <string name="passkey_removed" formatted="false">パスキーを削除しました。ほかのセッションはサインアウトされました。</string>
+    <string name="passkey_never" formatted="false">未使用</string>
+    <string name="passkey_times">追加: %1$s · 最終使用: %2$s</string>
+    <string name="passkey_device" formatted="false">デバイスに内蔵</string>
+    <string name="passkey_phone" formatted="false">スマートフォンまたはタブレット</string>
+    <string name="passkey_security_key" formatted="false">セキュリティキー</string>
+    <string name="passkey_manager" formatted="false">パスワードマネージャー</string>
+    <string name="passkey_other" formatted="false">パスキー</string>
+    <string name="passkey_rename" formatted="false">名前を変更</string>
+    <string name="passkey_remove" formatted="false">削除</string>
 </resources>

@@ -3,6 +3,8 @@ package com.bridge.mobile
 import com.bridge.core.Answer
 import com.bridge.core.Attached
 import com.bridge.core.Bridge
+import com.bridge.core.Authenticator
+import com.bridge.core.SecurityView
 import com.bridge.core.CallEnd
 import com.bridge.core.CallView
 import com.bridge.core.RingEnd
@@ -545,6 +547,39 @@ class Session(
     suspend fun setDmFrom(who: DmFrom): Profile? = profileStep { it.setDmFrom(who) }
 
     suspend fun setHidden(hidden: Boolean): Profile? = profileStep { it.setHidden(hidden) }
+
+    /** The account's security as the server has it now: two-factor, recovery codes, e-mail, passkeys. */
+    suspend fun security(): SecurityView? = bridgeStep { it.security() }
+
+    /** True once changed; the session stays, the others end. */
+    suspend fun changePassword(old: String, new: String): Boolean = bridgeStep { it.changePassword(old, new) } != null
+
+    suspend fun beginTwoFactor(password: String): Authenticator? = bridgeStep { it.beginTwoFactor(password) }
+
+    /** The recovery codes, shown once. */
+    suspend fun confirmTwoFactor(code: String): List<String>? = bridgeStep { it.confirmTwoFactor(code) }
+
+    suspend fun endTwoFactor(password: String, code: String?): SecurityView? = bridgeStep { it.endTwoFactor(password, code) }
+
+    suspend fun newRecoveryCodes(password: String, code: String?): List<String>? = bridgeStep { it.newRecoveryCodes(password, code) }
+
+    suspend fun setEmail(address: String, password: String, code: String?): SecurityView? =
+        bridgeStep { it.setEmail(address, password, code) }
+
+    suspend fun resendEmail(): Boolean = bridgeStep { it.resendEmail() } != null
+
+    suspend fun renamePasskey(id: String, name: String): SecurityView? = bridgeStep { it.renamePasskey(id, name) }
+
+    /** True: removed; false: it is the last way in, and the server kept it; null: refused. */
+    suspend fun removePasskey(id: String, password: String, code: String?): Boolean? =
+        bridgeStep { it.removePasskey(id, password, code) }
+
+    private suspend fun <T> bridgeStep(step: suspend (Bridge) -> T): T? {
+        val bridge = bridge ?: return null
+        var done: T? = null
+        attempt { done = step(bridge) }
+        return done
+    }
 
     /** The profile's picture; null takes it away. */
     suspend fun setProfilePicture(picture: Picture?): Profile? = profileStep { it.setProfilePicture(picture) }
