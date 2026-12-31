@@ -33,9 +33,10 @@ fn heard_from(me: Vec2, at: Vec2) -> bridge_voice::devices::Place {
     }
 }
 
-/// The Mini Golf courses of the community, while the host chooses one (D10-20-02).
+/// The game courses of the community, while the host chooses one (D10-20-02).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Courses {
+    pub game_id: &'static str,
     pub generation: u64,
     pub failed: bool,
     pub list: Option<Vec<bridge_net::GameCourse>>,

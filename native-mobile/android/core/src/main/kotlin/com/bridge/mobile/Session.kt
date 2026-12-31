@@ -553,11 +553,11 @@ class Session(
 
     suspend fun tournaments(serverId: String): List<TournamentRow>? = cupStep { it.tournaments(serverId) }
 
-    /** The Mini Golf courses the community drew; null when they could not be read. */
-    suspend fun gameCourses(serverId: String): List<CourseRow>? {
+    /** The game courses the community drew; null when they could not be read. */
+    suspend fun gameCourses(serverId: String, game: String = "mini-golf"): List<CourseRow>? {
         val bridge = bridge ?: return null
         var rows: List<CourseRow>? = null
-        attempt { rows = bridge.gameCourses(serverId) }
+        attempt { rows = bridge.coursesForGame(serverId, game) }
         return rows
     }
 
@@ -1205,7 +1205,7 @@ class Session(
 
     fun startRound() = playAction { it.startRound() }
 
-    /** Mini Golf on a course of the community, or on the three holes every server has (null). */
+    /** A community course or the built-in one (null). */
     fun startRoundOn(courseId: String?) = playAction { it.startRoundOn(courseId) }
 
     fun leaveGame() = playAction { it.leaveGame() }

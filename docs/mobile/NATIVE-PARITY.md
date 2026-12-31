@@ -261,3 +261,10 @@ server is tested by `a_second_step_with_the_code_of_an_app`, since the server al
 one address. Signing in with a passkey and adding one on the phone are not there: they need the system's passkey
 service (Credential Manager on Android, AuthenticationServices on iOS) bound to the server's own domain, which is set up
 where Bridge is served.
+
+### Community course selection (A14)
+
+Hosts can choose a saved Parkour Party course or return to the built-in layout. The picker requests only the current
+game's courses. The shared game view reads the selected name from the server. The two-phone test in `live_server.rs`
+checks list separation, host permission and the course seen by the second player. Native builds, the live run and
+physical device verification are pending.

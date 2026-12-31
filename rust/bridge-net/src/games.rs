@@ -1,4 +1,4 @@
-//! Rankings of the ten games in a community, and what the caller has reached in them, and the Mini Golf courses the
+//! Rankings of the ten games in a community, and what the caller has reached in them, and the game courses the
 //! community drew. Server source: `server/routes/serverGames.ts`, `server/routes/games.ts`,
 //! `server/routes/serverTournaments.ts` and `server/routes/gameCourses.ts`.
 
@@ -43,7 +43,7 @@ pub struct GameResults {
     pub achievements: Vec<Achievement>,
 }
 
-/// A Mini Golf course a community drew (D10-20-02), as a host chooses one; the holes are read by the server.
+/// A community course for the host picker. Golf statistics are zero for Parkour Party.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct GameCourse {
     pub id: String,
@@ -178,8 +178,46 @@ impl Api {
         Ok(answer.courses)
     }
 
-    /// Draws a course for the community (whoever may manage it): `course` is `{ name, holes }` as `parseCourse` in
-    /// games/golf.ts reads it, and the server refuses one whose cups cannot all be reached.
+    /// Require both the game's response tag and its own row schema. A server that
+    /// ignores the game filter must never offer golf courses for Parkour Party.
+    pub async fn parkour_courses(&self, token: &str, server_id: &str) -> Result<Vec<GameCourse>> {
+        #[derive(Deserialize)]
+        struct Route {
+            id: String,
+            name: String,
+            platforms: u32,
+            checkpoints: u32,
+        }
+        #[derive(Deserialize)]
+        struct Routes {
+            game: String,
+            courses: Vec<Route>,
+        }
+        let path = format!(
+            "/servers/{}/game-courses?game=parkour-party",
+            url_encode(server_id)
+        );
+        let answer: Routes = self.get(&path, token).await?;
+        if answer.game != "parkour-party"
+            || answer.courses.iter().any(|r| {
+                !(2..=40).contains(&r.platforms) || !(1..r.platforms).contains(&r.checkpoints)
+            })
+        {
+            return Err(crate::ApiError::Decode("invalid parkour course list".into()));
+        }
+        Ok(answer
+            .courses
+            .into_iter()
+            .map(|r| GameCourse {
+                id: r.id,
+                name: r.name,
+                holes: 0,
+                pars: 0,
+            })
+            .collect())
+    }
+
+    /// Save a community course. The server validates the layout for the requested game.
     pub async fn create_game_course(
         &self,
         token: &str,
@@ -190,21 +228,27 @@ impl Api {
         struct Kept {
             id: String,
             name: String,
-            holes: Vec<serde_json::Value>,
+            game: String,
+            holes: Option<Vec<serde_json::Value>>,
+            platforms: Option<Vec<serde_json::Value>>,
         }
         let path = format!("/servers/{}/game-courses", url_encode(server_id));
         let kept: Kept = self
             .mutate(Method::POST, &path, token, course.clone())
             .await?;
-        let pars = kept
-            .holes
+        let holes = match (kept.game.as_str(), kept.holes, kept.platforms) {
+            ("mini-golf", Some(holes), None) => holes,
+            ("parkour-party", None, Some(_)) => Vec::new(),
+            _ => return Err(crate::ApiError::Decode("unexpected course layout".into())),
+        };
+        let pars = holes
             .iter()
             .filter_map(|h| h["par"].as_u64())
             .sum::<u64>();
         Ok(GameCourse {
             id: kept.id,
             name: kept.name,
-            holes: u32::try_from(kept.holes.len()).unwrap_or(u32::MAX),
+            holes: u32::try_from(holes.len()).unwrap_or(u32::MAX),
             pars: u32::try_from(pars).unwrap_or(u32::MAX),
         })
     }

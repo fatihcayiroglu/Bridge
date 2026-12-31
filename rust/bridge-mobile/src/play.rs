@@ -278,9 +278,9 @@ pub struct MatchView {
     pub watching: bool,
     pub watchers: u64,
     pub can_start: bool,
-    /// The host may start Mini Golf on a course of the community ([`Bridge::game_courses`]).
+    /// The host may choose a community course for this game.
     pub can_choose_course: bool,
-    /// The community's course being played; none on the three holes every server has.
+    /// The community's course being played; none on the built-in course.
     pub course: Option<String>,
     /// Somebody who looks on can sit down now.
     pub can_join: bool,
@@ -995,8 +995,7 @@ impl Bridge {
         }
     }
 
-    /// Starts Mini Golf on a course of the community (`course_id` from [`Bridge::game_courses`]), or on the three
-    /// holes every server has (`None`); the next rounds keep it. A course the server no longer has is refused.
+    /// Starts a round on a community course or the built-in course (`None`); the next rounds keep it. A course the server no longer has is refused.
     pub fn start_round_on(&self, course_id: Option<String>) {
         let inner = self.inner_arc();
         let may = inner

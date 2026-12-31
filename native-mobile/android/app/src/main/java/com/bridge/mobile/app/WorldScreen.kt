@@ -430,7 +430,7 @@ private fun Match(session: Session, match: MatchView, serverId: String) {
     }
     if (match.watchers > 0uL) Text(stringResource(R.string.world_watchers, match.watchers.toString()))
     match.course?.let { Text(stringResource(R.string.game_course, it)) }
-    if (match.canChooseCourse) Courses(session, serverId)
+    if (match.canChooseCourse) Courses(session, serverId, game)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (match.canStart) {
             Button(onClick = { session.startRound() }) {
@@ -446,17 +446,19 @@ private fun Match(session: Session, match: MatchView, serverId: String) {
     if (!match.watching && match.phase == RoundPhase.PLAYING) Controls(session, match)
 }
 
-/** The Mini Golf courses the community drew (D10-20-02): the host starts the round on one of them. */
+/** The game courses the community drew (D10-20-02): the host starts the round on one of them. */
 @Composable
-private fun Courses(session: Session, serverId: String) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    var courses by remember { mutableStateOf<List<CourseRow>?>(null) }
+private fun Courses(session: Session, serverId: String, game: GameInfo) {
+    val parkour = game.id == "parkour-party"
+    var open by rememberSaveable(serverId, game.id) { mutableStateOf(false) }
+    var courses by remember(serverId, game.id) { mutableStateOf<List<CourseRow>?>(null) }
     var failed by remember { mutableStateOf(false) }
     var tries by remember { mutableStateOf(0) }
-    LaunchedEffect(open, serverId, tries) {
+    LaunchedEffect(open, serverId, game.id, tries) {
+        courses = null
         if (!open) return@LaunchedEffect
         failed = false
-        val read = session.gameCourses(serverId)
+        val read = session.gameCourses(serverId, game.id)
         courses = read
         failed = read == null
     }
@@ -466,10 +468,10 @@ private fun Courses(session: Session, serverId: String) {
     val list = courses
     if (open && list != null) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = { open = false; session.startRoundOn(null) }) { Text(stringResource(R.string.game_course_plain)) }
+            TextButton(onClick = { open = false; session.startRoundOn(null) }) { Text(if (parkour) game.title else stringResource(R.string.game_course_plain)) }
             list.forEach { course ->
                 TextButton(onClick = { open = false; session.startRoundOn(course.id) }) {
-                    Text(stringResource(R.string.game_course_row, course.name, course.holes.toString(), course.pars.toString()))
+                    Text(if (parkour) course.name else stringResource(R.string.game_course_row, course.name, course.holes.toString(), course.pars.toString()))
                 }
             }
         }

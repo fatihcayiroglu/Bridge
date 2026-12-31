@@ -72,7 +72,7 @@ pub enum Act {
     Usual,
     /// People are heard from where they stand, or all alike.
     Near,
-    /// Opens or closes the Mini Golf courses the host may choose from.
+    /// Opens or closes the game courses the host may choose from.
     Courses,
 }
 
@@ -160,7 +160,11 @@ pub fn items(l: Locale, state: &AppState) -> Vec<Item> {
             add(GAME + 3, tx(label), start, Tone::Plain);
         }
         if game.can_choose_course() {
-            let open = world.courses.as_ref();
+            let parkour = game.state.info.id == "parkour-party";
+            let open = world
+                .courses
+                .as_ref()
+                .filter(|c| c.game_id == game.state.info.id);
             let tone = if open.is_some() {
                 Tone::Chosen
             } else {
@@ -173,7 +177,12 @@ pub fn items(l: Locale, state: &AppState) -> Vec<Item> {
             add(COURSES, tx(label), Act::Courses, tone);
             if let Some(list) = open.and_then(|c| c.list.as_ref()) {
                 let plain = Act::Send(WorldCommand::GameStartOn { course: None });
-                add(COURSE, tx(Msg::WorldCoursePlain), plain, Tone::Plain);
+                let built_in = if parkour {
+                    game.state.info.title.to_owned()
+                } else {
+                    tx(Msg::WorldCoursePlain)
+                };
+                add(COURSE, built_in, plain, Tone::Plain);
                 for (i, course) in list.iter().take(COURSES_SHOWN).enumerate() {
                     let (holes, par) = (course.holes.to_string(), course.pars.to_string());
                     let words = [
@@ -181,7 +190,11 @@ pub fn items(l: Locale, state: &AppState) -> Vec<Item> {
                         ("holes", holes.as_str()),
                         ("par", par.as_str()),
                     ];
-                    let label = i18n::textf(l, Msg::WorldCourseRow, &words);
+                    let label = if parkour {
+                        course.name.clone()
+                    } else {
+                        i18n::textf(l, Msg::WorldCourseRow, &words)
+                    };
                     let on = Act::Send(WorldCommand::GameStartOn {
                         course: Some(course.id.clone()),
                     });

@@ -146,10 +146,11 @@ pub enum Cmd {
         generation: u64,
         server_id: String,
     },
-    /// The Mini Golf courses of a community.
+    /// The courses for the selected game.
     Courses {
         generation: u64,
         server_id: String,
+        parkour: bool,
     },
     Cups {
         generation: u64,
@@ -681,12 +682,20 @@ impl AppState {
         })
     }
 
-    /// Shows or puts away the courses the host of a round of Mini Golf may choose from.
+    /// Shows or puts away the courses the host may choose from.
     pub fn toggle_game_courses(&mut self) -> Vec<Command> {
         let Some(world) = &mut self.world else {
             return vec![];
         };
-        if world.courses.take().is_some_and(|c| !c.failed) {
+        let Some(game) = world.game.as_ref().filter(|g| g.can_choose_course()) else {
+            return vec![];
+        };
+        let game_id = game.state.info.id;
+        if world
+            .courses
+            .take()
+            .is_some_and(|c| c.game_id == game_id && !c.failed)
+        {
             return vec![];
         }
         let mut all = self.channels.iter();
@@ -696,11 +705,13 @@ impl AppState {
         };
         let generation = self.social.next();
         world.courses = Some(crate::world::Courses {
+            game_id,
             generation,
             failed: false,
             list: None,
         });
         s(Cmd::Courses {
+            parkour: game_id == "parkour-party",
             generation,
             server_id: server_id.clone(),
         })
