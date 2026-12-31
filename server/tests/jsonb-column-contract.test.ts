@@ -145,6 +145,8 @@ describe('JSONB kolon sozlesmesi', () => {
      'MediaLibraryRepository.create/change — ham INSERT ve UPDATE, deger JSON.stringify(items) ile $5::jsonb olarak yazilir'],
     ['world_rooms.decor',
      'WorldRoomRepository.keep — ham INSERT ve UPDATE, deger JSON.stringify(room.items) ile $3::jsonb olarak yazilir (migration 142)'],
+    ['world_room_versions.decor',
+     'WorldRoomRepository.keep — ham INSERT ... SELECT, onceki odanin decor degeri oldugu gibi kopyalanir (migration 146)'],
     ['channel_whiteboards.strokes',
      'WhiteboardRepository.create/change — ham INSERT ve UPDATE, deger JSON.stringify(strokes) ile $4::jsonb olarak yazilir (migration 143)'],
     ['community_dashboards.tiles',

@@ -168,6 +168,39 @@ describe('WorldRoomEditor', () => {
     expect(body.version).toBe(2);
   });
 
+  it('lists the earlier versions and brings one back into the editor, kept only when saved (D10-20-10)', async () => {
+    mockApiFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') return reply({ ...JSON.parse(String(init.body)), version: 3, may: { change: true } });
+      if (url.endsWith('/world-room/versions')) return reply({ versions: [{ version: 1, theme: 'night', items: 2, savedAt: 1_700_000_000_000 }] });
+      if (url.endsWith('/world-room/versions/1')) return reply({ theme: 'night', items: [item('crate', 10, 10), item('rug', 0, 0)], version: 1, savedAt: 1 });
+      return reply(kept);
+    });
+    instance = mount(WorldRoomEditor, { target: host, props: { channelId: 'v1', channelName: 'v', onClose: vi.fn() } });
+    await settle();
+    const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('.wr-card button')].find((b) => b.textContent === name)!;
+    button('Earlier versions').click();
+    await settle();
+    const list = document.querySelector('[data-testid="world-room-versions"]')!;
+    expect(list.textContent).toMatch(/Version 1/);
+    expect(list.textContent).toMatch(/Night, 2 things/i);
+    button('Edit this version').click();
+    await settle();
+    expect(document.querySelector<HTMLSelectElement>('select')!.value).toBe('night');
+    expect(document.querySelectorAll('.wr-list li')).toHaveLength(2);
+    expect(document.querySelector('.wr-said')!.textContent).toMatch(/save to keep it/);
+    expect(puts()).toHaveLength(0);
+    // It is a step: undone, the room is as before.
+    button('Undo').click();
+    flushSync();
+    expect(document.querySelector<HTMLSelectElement>('select')!.value).toBe('garden');
+    button('Redo').click();
+    flushSync();
+    document.querySelector<HTMLButtonElement>('.wr-footer .btn-primary')!.click();
+    await settle();
+    // Kept on top of the version that is there now, not the old one.
+    expect(JSON.parse(String((puts()[0]![1] as RequestInit).body))).toMatchObject({ theme: 'night', version: 2 });
+  });
+
   it('says why the server refused, and shows the room as it is after someone else changed it', async () => {
     open(kept, () => reply({ code: 'SHUTS_IN' }, 400));
     await settle();

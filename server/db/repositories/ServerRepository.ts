@@ -269,6 +269,8 @@ class ServerRepository {
             ['ap_messages', 'channelId'],
             // The room of a voice channel's world (migration 142); its FK to channels would remove it too.
             ['world_rooms', 'channelId'],
+            // Its earlier versions (migration 146), likewise.
+            ['world_room_versions', 'channelId'],
             // Whiteboards a channel keeps (migration 143); their FK to channels would remove them too.
             ['channel_whiteboards', 'channelId'],
           ];

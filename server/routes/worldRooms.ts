@@ -17,6 +17,19 @@
  *       400: { description: 'A room that cannot be: a thing outside the square, on a place where people appear, on another thing, or one that shuts a place in' }
  *       403: { description: May not manage the channel }
  *       409: { description: Somebody changed the room meanwhile; the current one is sent }
+ * /channels/{cid}/world-room/versions:
+ *   get:
+ *     tags: [Channels]
+ *     summary: The earlier versions of the room, the newest first (at most 20), for whoever may see it
+ *     responses:
+ *       200: { description: 'Each version, its colours, how many things it held and when it was made' }
+ * /channels/{cid}/world-room/versions/{version}:
+ *   get:
+ *     tags: [Channels]
+ *     summary: One earlier version of the room, to be brought back by keeping it again
+ *     responses:
+ *       200: { description: The room as it was }
+ *       404: { description: No such version }
  */
 // Whoever may see a voice channel sees its room; whoever may manage it changes it, and the change is in the community's
 // audit log. Off with the world (SOCIAL_WORLD_ENABLED), as the world is.
@@ -59,6 +72,23 @@ router.get('/:cid/world-room', async (req, res) => {
   const at = await placeOf(req, res);
   if (!at) return;
   res.json(shown(await WorldRooms.of(at.channelId), at.manage));
+});
+
+// Earlier versions are brought back by keeping one again with PUT, which checks it as any room and is in the audit log.
+router.get('/:cid/world-room/versions', async (req, res) => {
+  const at = await placeOf(req, res);
+  if (!at) return;
+  res.json({ versions: await WorldRooms.versions(at.channelId) });
+});
+
+router.get('/:cid/world-room/versions/:version', async (req, res) => {
+  const at = await placeOf(req, res);
+  if (!at) return;
+  const version = Number(req.params.version);
+  if (!Number.isSafeInteger(version) || version < 1) return res.status(404).json({ error: 'NOT_FOUND', code: 'NOT_FOUND' });
+  const earlier = await WorldRooms.version(at.channelId, version);
+  if (!earlier) return res.status(404).json({ error: 'NOT_FOUND', code: 'NOT_FOUND' });
+  res.json(earlier);
 });
 
 router.put('/:cid/world-room', limits.write(), async (req, res) => {
