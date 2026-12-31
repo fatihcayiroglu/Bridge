@@ -138,7 +138,7 @@ export default defineConfig({
         // ekraninda takilmisti.
         storageState: 'fixtures/auth-state.json',
       },
-      testMatch: /cross-browser-(core|journeys|product|account|narrow|profile|pairing|accounts|password-strength|packages|surfaces|soundboard|pages|appearance|sign-in-lists|voice)\.spec\.ts/,
+      testMatch: /cross-browser-(core|journeys|product|account|narrow|profile|pairing|accounts|password-strength|packages|surfaces|soundboard|pages|appearance|sign-in-lists|voice|touch)\.spec\.ts/,
       // Every panel in all ten languages runs in Chromium; here three of them, one of each kind of writing and one with long words.
       grepInvert: /surfaces in (?!tr|de|ja)/,
     },
@@ -149,7 +149,7 @@ export default defineConfig({
         locale: 'tr-TR',
         storageState: 'fixtures/auth-state.json',
       },
-      testMatch: /cross-browser-(core|journeys|product|account|narrow|profile|pairing|accounts|password-strength|packages|surfaces|soundboard|pages|appearance|sign-in-lists)\.spec\.ts/,
+      testMatch: /cross-browser-(core|journeys|product|account|narrow|profile|pairing|accounts|password-strength|packages|surfaces|soundboard|pages|appearance|sign-in-lists|touch)\.spec\.ts/,
       // Every panel in all ten languages runs in Chromium; here three of them, one of each kind of writing and one with long words.
       grepInvert: /surfaces in (?!tr|de|ja)/,
     },
