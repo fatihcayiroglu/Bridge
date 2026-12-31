@@ -19,6 +19,7 @@ mod kept;
 mod last;
 mod links;
 mod market;
+mod message_links;
 mod notes;
 mod notices;
 mod packages;
@@ -52,6 +53,7 @@ pub use find::{Found, REMIND_AT_MOST_MINUTES, SavedRow};
 pub use inbox::{InboxFilter, InboxRow, InboxView};
 pub use links::{LinkPlace, Opened, opened_link};
 pub use market::BotRow;
+pub use message_links::message_links;
 pub use notes::{NotesView, PageHeadRow, PageView, TaskRow};
 pub use notices::Notices;
 pub use packages::{

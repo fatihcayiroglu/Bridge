@@ -6,7 +6,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.rememberCoroutineScope
 import com.bridge.core.Notices
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.bridge.core.messageLinks
 import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -278,7 +282,10 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
         val clipboard = LocalClipboardManager.current
         val context = LocalContext.current
         ModalBottomSheet(onDismissRequest = { chosen = null }) {
-            Column(Modifier.padding(16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 // Reactions and replies are not carried inside an encrypted conversation yet; they are not offered there.
                 if (!talk.sealed) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     QUICK.forEach { emoji ->
@@ -294,6 +301,20 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
                         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, m.words)
                         context.startActivity(Intent.createChooser(send, null))
                     }) { Text(stringResource(R.string.share_out)) }
+                    remember(m.words) { messageLinks(m.words) }.forEach { link ->
+                        TextButton(onClick = {
+                            chosen = null
+                            val view = Intent(Intent.ACTION_VIEW, Uri.parse(link))
+                                .addCategory(Intent.CATEGORY_BROWSABLE)
+                            try {
+                                context.startActivity(view)
+                            } catch (_: ActivityNotFoundException) {
+                                notice = R.string.world_err_failed
+                            } catch (_: SecurityException) {
+                                notice = R.string.world_err_failed
+                            }
+                        }) { Text(link, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                    }
                 }
                 // An encrypted message is not kept by the server in words it can read, so it is not saved there.
                 if (!talk.sealed && m.delivery is Delivery.Sent && m.line == Line.MESSAGE) {

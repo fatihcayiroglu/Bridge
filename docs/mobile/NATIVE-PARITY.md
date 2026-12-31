@@ -138,7 +138,9 @@ pinned ones first, opened, answered and begun with a title and, where wanted, a 
 read (2026-12-31, `threads.rs`, against a real server, an answer sent twice written once). Pinning and locking posts
 stay on the web and the desktop.
 ¹³ Sharing a message's words on to another app through the system's own list, and a touch of the phone when a message is
-held for its menu (2026-12-31). Not there: opening links of a message in the browser, the number on the icon.
+held for its menu (2026-12-31). The message menu offers up to eight distinct, whitespace-separated HTTP(S) links.
+Selecting one sends only that URL to the system's handler. No preview is fetched. Native build and device checks
+for this action are pending. The number on the icon is still missing.
 ¹⁴ The lock of the app (2026-12-31): off unless the person turns it on in the settings, and turned on only once the system
 has seen the person; then Bridge is covered whenever it goes behind other apps, until the system sees the person again by
 fingerprint or face, or else by the screen lock or passcode, so that nobody is locked out by a sensor. Android 11 and later

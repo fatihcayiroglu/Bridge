@@ -8,6 +8,7 @@ struct TalkScreen: View {
     let title: String
     @EnvironmentObject private var session: Session
     @Environment(\.palette) private var palette
+    @Environment(\.openURL) private var openURL
     /// The system's Reduce Motion: a new message is then jumped to, not slid to.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// This channel's own rule of notices as read: "server", "every", "mentions" or "silent"; nil until read.
@@ -218,6 +219,17 @@ struct TalkScreen: View {
         // The words go on to another app only when this person picks it in the system's own sheet.
         if m.line == .message, !m.words.isEmpty {
             ShareLink(item: m.words) { Label(String(localized: "share_out"), systemImage: "square.and.arrow.up") }
+            ForEach(messageLinks(words: m.words), id: \.self) { link in
+                if let destination = URL(string: link) {
+                    Button {
+                        openURL(destination) { accepted in
+                            if !accepted { notice = String(localized: "world_err_failed") }
+                        }
+                    } label: {
+                        Label { Text(verbatim: link) } icon: { Image(systemName: "arrow.up.right.square") }
+                    }
+                }
+            }
         }
         // An encrypted message is not kept by the server in words it can read, so it is not saved there.
         if !sealed, m.delivery == .sent, m.line == .message {
