@@ -310,3 +310,10 @@
 "poll_fixed" = "이 설문에서는 투표 변경이 비활성화되어 있습니다.";
 "poll_mine" = "내 투표";
 "poll_take_back" = "내 투표 취소";
+"remind" = "알림 설정";
+"remind_remove" = "알림 제거";
+"reminded_at" = "알림 완료 · %1$@";
+"reminder" = "알림";
+"one_hour" = "1시간";
+"one_day" = "24시간";
+"seven_days" = "7일";

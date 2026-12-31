@@ -312,4 +312,11 @@
     <string name="poll_fixed" formatted="false">Vote changes are disabled for this poll.</string>
     <string name="poll_mine" formatted="false">your vote</string>
     <string name="poll_take_back" formatted="false">Take my vote back</string>
+    <string name="remind" formatted="false">Remind</string>
+    <string name="remind_remove" formatted="false">Remove reminder</string>
+    <string name="reminded_at">Reminded · %1$s</string>
+    <string name="reminder" formatted="false">Reminder</string>
+    <string name="one_hour" formatted="false">1 hour</string>
+    <string name="one_day" formatted="false">24 hours</string>
+    <string name="seven_days" formatted="false">7 days</string>
 </resources>

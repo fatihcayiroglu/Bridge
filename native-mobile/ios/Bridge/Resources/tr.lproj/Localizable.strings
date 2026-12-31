@@ -310,3 +310,10 @@
 "poll_fixed" = "Bu ankette oy değişikliği kapalı.";
 "poll_mine" = "senin oyun";
 "poll_take_back" = "Oyumu geri al";
+"remind" = "Hatırlat";
+"remind_remove" = "Hatırlatıcıyı kaldır";
+"reminded_at" = "Hatırlatıldı · %1$@";
+"reminder" = "Hatırlatıcı";
+"one_hour" = "1 saat";
+"one_day" = "24 saat";
+"seven_days" = "7 gün";

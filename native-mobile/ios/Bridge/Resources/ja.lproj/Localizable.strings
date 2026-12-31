@@ -310,3 +310,10 @@
 "poll_fixed" = "この投票では投票の変更は無効です。";
 "poll_mine" = "あなたの投票";
 "poll_take_back" = "投票を取り消す";
+"remind" = "リマインド";
+"remind_remove" = "リマインダーを削除";
+"reminded_at" = "通知済み · %1$@";
+"reminder" = "リマインダー";
+"one_hour" = "1時間";
+"one_day" = "24時間";
+"seven_days" = "7日";

@@ -312,4 +312,11 @@
     <string name="poll_fixed" formatted="false">이 설문에서는 투표 변경이 비활성화되어 있습니다.</string>
     <string name="poll_mine" formatted="false">내 투표</string>
     <string name="poll_take_back" formatted="false">내 투표 취소</string>
+    <string name="remind" formatted="false">알림 설정</string>
+    <string name="remind_remove" formatted="false">알림 제거</string>
+    <string name="reminded_at">알림 완료 · %1$s</string>
+    <string name="reminder" formatted="false">알림</string>
+    <string name="one_hour" formatted="false">1시간</string>
+    <string name="one_day" formatted="false">24시간</string>
+    <string name="seven_days" formatted="false">7일</string>
 </resources>

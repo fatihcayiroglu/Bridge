@@ -312,4 +312,11 @@
     <string name="poll_fixed" formatted="false">Bu ankette oy değişikliği kapalı.</string>
     <string name="poll_mine" formatted="false">senin oyun</string>
     <string name="poll_take_back" formatted="false">Oyumu geri al</string>
+    <string name="remind" formatted="false">Hatırlat</string>
+    <string name="remind_remove" formatted="false">Hatırlatıcıyı kaldır</string>
+    <string name="reminded_at">Hatırlatıldı · %1$s</string>
+    <string name="reminder" formatted="false">Hatırlatıcı</string>
+    <string name="one_hour" formatted="false">1 saat</string>
+    <string name="one_day" formatted="false">24 saat</string>
+    <string name="seven_days" formatted="false">7 gün</string>
 </resources>

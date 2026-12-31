@@ -712,6 +712,14 @@ final class Session: ObservableObject {
 
     /// Takes a saved message away from the list; the message stays where it was written.
     @discardableResult
+    /// Brings a saved message back to mind in so many minutes, or with nil not at all; the list as it is then.
+    func remindSaved(_ id: String, _ inMinutes: UInt32?) async -> [SavedRow]? {
+        guard let bridge else { return nil }
+        var rows: [SavedRow]?
+        let ok = await attempt { rows = try await bridge.remindSaved(id: id, inMinutes: inMinutes) }
+        return ok ? rows : nil
+    }
+
     func unsave(_ id: String) async -> Bool {
         guard let bridge else { return false }
         return await attempt { try await bridge.unsave(id: id) }

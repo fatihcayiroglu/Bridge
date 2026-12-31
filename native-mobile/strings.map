@@ -313,3 +313,10 @@ poll_several PollMultiple
 poll_fixed PollVoteFixed
 poll_mine PollOwnVote
 poll_take_back PhonePollTakeBack
+remind Remind
+remind_remove ReminderRemove
+reminded_at RemindedAt
+reminder Reminder
+one_hour OneHour
+one_day OneDay
+seven_days SevenDays

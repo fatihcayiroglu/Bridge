@@ -312,4 +312,11 @@
     <string name="poll_fixed" formatted="false">此投票不允许更改投票。</string>
     <string name="poll_mine" formatted="false">你的投票</string>
     <string name="poll_take_back" formatted="false">撤回我的投票</string>
+    <string name="remind" formatted="false">提醒</string>
+    <string name="remind_remove" formatted="false">移除提醒</string>
+    <string name="reminded_at">已提醒 · %1$s</string>
+    <string name="reminder" formatted="false">提醒</string>
+    <string name="one_hour" formatted="false">1 小时</string>
+    <string name="one_day" formatted="false">24 小时</string>
+    <string name="seven_days" formatted="false">7 天</string>
 </resources>

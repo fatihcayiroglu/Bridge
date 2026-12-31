@@ -312,4 +312,11 @@
     <string name="poll_fixed" formatted="false">Изменение голоса в этом опросе отключено.</string>
     <string name="poll_mine" formatted="false">ваш голос</string>
     <string name="poll_take_back" formatted="false">Отозвать мой голос</string>
+    <string name="remind" formatted="false">Напомнить</string>
+    <string name="remind_remove" formatted="false">Удалить напоминание</string>
+    <string name="reminded_at">Напоминание · %1$s</string>
+    <string name="reminder" formatted="false">Напоминание</string>
+    <string name="one_hour" formatted="false">1 час</string>
+    <string name="one_day" formatted="false">24 часа</string>
+    <string name="seven_days" formatted="false">7 дней</string>
 </resources>

@@ -310,3 +310,10 @@
 "poll_fixed" = "Vote changes are disabled for this poll.";
 "poll_mine" = "your vote";
 "poll_take_back" = "Take my vote back";
+"remind" = "Remind";
+"remind_remove" = "Remove reminder";
+"reminded_at" = "Reminded · %1$@";
+"reminder" = "Reminder";
+"one_hour" = "1 hour";
+"one_day" = "24 hours";
+"seven_days" = "7 days";

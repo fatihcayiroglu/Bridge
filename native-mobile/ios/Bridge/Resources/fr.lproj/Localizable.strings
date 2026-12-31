@@ -310,3 +310,10 @@
 "poll_fixed" = "La modification du vote est désactivée pour ce sondage.";
 "poll_mine" = "votre vote";
 "poll_take_back" = "Retirer mon vote";
+"remind" = "Rappeler";
+"remind_remove" = "Supprimer le rappel";
+"reminded_at" = "Rappel · %1$@";
+"reminder" = "Rappel";
+"one_hour" = "1 heure";
+"one_day" = "24 heures";
+"seven_days" = "7 jours";

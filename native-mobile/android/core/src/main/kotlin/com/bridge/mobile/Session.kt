@@ -662,6 +662,13 @@ class Session(
     }
 
     /** Takes a saved message away from the list; the message stays where it was written. */
+    /** Brings a saved message back to mind in so many minutes, or with null not at all; the list as it is then. */
+    suspend fun remindSaved(id: String, inMinutes: UInt?): List<SavedRow>? {
+        val bridge = bridge ?: return null
+        var rows: List<SavedRow>? = null
+        return if (attempt { rows = bridge.remindSaved(id, inMinutes) }) rows else null
+    }
+
     suspend fun unsave(id: String): Boolean {
         val bridge = bridge ?: return false
         return attempt { bridge.unsave(id) }

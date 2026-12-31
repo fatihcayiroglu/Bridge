@@ -310,3 +310,10 @@
 "poll_fixed" = "此投票不允许更改投票。";
 "poll_mine" = "你的投票";
 "poll_take_back" = "撤回我的投票";
+"remind" = "提醒";
+"remind_remove" = "移除提醒";
+"reminded_at" = "已提醒 · %1$@";
+"reminder" = "提醒";
+"one_hour" = "1 小时";
+"one_day" = "24 小时";
+"seven_days" = "7 天";

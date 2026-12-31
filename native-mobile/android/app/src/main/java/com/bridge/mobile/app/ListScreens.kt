@@ -554,6 +554,42 @@ private fun ProfileDialog(session: Session, close: () -> Unit) {
     )
 }
 
+/** When a saved message is to be brought back to mind, or when it was. */
+@Composable
+private fun ReminderLine(row: SavedRow) {
+    val format = remember { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT) }
+    val at = row.remindAt
+    val was = row.remindedAt
+    when {
+        at != null -> Text(
+            stringResource(R.string.reminder) + " · " + format.format(java.util.Date(at.toLong())),
+            style = MaterialTheme.typography.labelSmall,
+        )
+        was != null -> Text(
+            stringResource(R.string.reminded_at, format.format(java.util.Date(was.toLong()))),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** An hour, a day or a week from now; or no reminder where one is set. */
+@Composable
+private fun RemindButton(row: SavedRow, remind: (UInt?) -> Unit) {
+    var open by remember(row.id) { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }, enabled = !row.unavailable) { Text(stringResource(R.string.remind)) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            for ((minutes, words) in listOf(60u to R.string.one_hour, 1_440u to R.string.one_day, 10_080u to R.string.seven_days)) {
+                DropdownMenuItem(text = { Text(stringResource(words)) }, onClick = { open = false; remind(minutes) })
+            }
+            if (row.remindAt != null) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.remind_remove)) }, onClick = { open = false; remind(null) })
+            }
+        }
+    }
+}
+
 /** The saved messages, newest first; each can be taken away from the list. */
 @Composable
 private fun SavedDialog(session: Session, close: () -> Unit) {
@@ -578,8 +614,14 @@ private fun SavedDialog(session: Session, close: () -> Unit) {
                                 overflow = TextOverflow.Ellipsis,
                                 color = if (row.unavailable) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
                             )
-                            TextButton(onClick = { scope.launch { if (session.unsave(row.id)) rows = session.saved() } }) {
-                                Text(stringResource(R.string.saved_remove))
+                            ReminderLine(row)
+                            Row {
+                                RemindButton(row) { minutes ->
+                                    scope.launch { session.remindSaved(row.id, minutes)?.let { rows = it } }
+                                }
+                                TextButton(onClick = { scope.launch { if (session.unsave(row.id)) rows = session.saved() } }) {
+                                    Text(stringResource(R.string.saved_remove))
+                                }
                             }
                         }
                     }

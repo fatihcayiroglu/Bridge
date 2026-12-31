@@ -27,7 +27,14 @@ pub struct SavedRow {
     pub unavailable: bool,
     /// Where it was written: `channel`, `dm` or `group`.
     pub kind: String,
+    /// When it is to be brought back to mind, in milliseconds.
+    pub remind_at: Option<f64>,
+    /// When it was brought back to mind.
+    pub reminded_at: Option<f64>,
 }
+
+/// The longest a reminder is set ahead, as the server takes it: thirty days.
+pub const REMIND_AT_MOST_MINUTES: u32 = 30 * 24 * 60;
 
 /// What is shorter than this finds too much to be of use, as on the desktop.
 const SHORTEST: usize = 2;
@@ -124,8 +131,30 @@ impl Bridge {
                 preview: item.preview,
                 from: item.sender.map(|s| s.display_name).unwrap_or_default(),
                 unavailable: item.unavailable,
+                remind_at: item.remind_at.map(|ms| ms as f64),
+                reminded_at: item.reminded_at.map(|ms| ms as f64),
             })
             .collect())
+    }
+
+    /// Brings a saved message back to mind this many minutes from now (at most thirty days), or with `None` not at
+    /// all; the saved messages as they are then.
+    pub async fn remind_saved(
+        &self,
+        id: String,
+        in_minutes: Option<u32>,
+    ) -> Result<Vec<SavedRow>, Trouble> {
+        if in_minutes.is_some_and(|m| m == 0 || m > REMIND_AT_MOST_MINUTES) {
+            return Err(Trouble::TooLong);
+        }
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis() as i64);
+        let at = in_minutes.map(|m| now + i64::from(m) * 60_000);
+        let inner = self.inner();
+        let session = inner.session()?;
+        inner.heard(inner.api.saved_remind(&session, &id, at).await)?;
+        self.saved().await
     }
 
     /// Takes a saved message away from the list; the message itself stays where it was written.

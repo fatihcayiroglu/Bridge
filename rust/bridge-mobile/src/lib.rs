@@ -37,7 +37,7 @@ pub use bridge::{Bridge, Entered, Vault, VaultError, Watcher, invite_code};
 pub use cues::{CUE_RATE, Cue, cue_sound};
 pub use devices::{SessionRow, SessionsView};
 pub use events::{Answer, EventRow};
-pub use find::{Found, SavedRow};
+pub use find::{Found, REMIND_AT_MOST_MINUTES, SavedRow};
 pub use inbox::{InboxFilter, InboxRow, InboxView};
 pub use links::{LinkPlace, Opened, opened_link};
 pub use notices::Notices;

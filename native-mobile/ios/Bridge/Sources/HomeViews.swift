@@ -450,6 +450,10 @@ private struct SavedSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var rows: [SavedRow]?
 
+    private func remind(_ id: String, _ minutes: UInt32?) {
+        Task { if let next = await session.remindSaved(id, minutes) { rows = next } }
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -463,10 +467,30 @@ private struct SavedSheet: View {
                             } else {
                                 Text(row.preview).lineLimit(4)
                             }
+                            if let at = row.remindAt {
+                                Text(String(localized: "reminder") + " · " + Date(timeIntervalSince1970: at / 1000).formatted(date: .abbreviated, time: .shortened))
+                                    .font(.caption)
+                            } else if let was = row.remindedAt {
+                                Text(String(format: String(localized: "reminded_at"), Date(timeIntervalSince1970: was / 1000).formatted(date: .abbreviated, time: .shortened)))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                         .swipeActions {
                             Button(String(localized: "saved_remove"), role: .destructive) {
                                 Task { if await session.unsave(row.id) { self.rows = await session.saved() } }
+                            }
+                        }
+                        .contextMenu {
+                            if !row.unavailable {
+                                Menu(String(localized: "remind")) {
+                                    Button(String(localized: "one_hour")) { remind(row.id, 60) }
+                                    Button(String(localized: "one_day")) { remind(row.id, 1_440) }
+                                    Button(String(localized: "seven_days")) { remind(row.id, 10_080) }
+                                }
+                            }
+                            if row.remindAt != nil {
+                                Button(String(localized: "remind_remove")) { remind(row.id, nil) }
                             }
                         }
                     }

@@ -1372,6 +1372,33 @@ async fn a_phone_pins_and_finds_a_message() {
     assert!(saved[0].preview.contains("pusula"), "{:?}", saved[0]);
     assert_eq!(saved[0].kind, "channel");
     assert!(!saved[0].unavailable);
+    assert_eq!(saved[0].remind_at, None);
+    // Brought back to mind in an hour, then not at all.
+    let asked_at = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as f64;
+    let reminded = bridge
+        .remind_saved(saved[0].id.clone(), Some(60))
+        .await
+        .unwrap();
+    let at = reminded[0].remind_at.expect("a reminder is set");
+    assert!(
+        (at - asked_at - 3_600_000.0).abs() < 60_000.0,
+        "an hour from now: {at}"
+    );
+    assert_eq!(
+        bridge
+            .remind_saved(saved[0].id.clone(), Some(0))
+            .await
+            .unwrap_err(),
+        Trouble::TooLong
+    );
+    let cleared = bridge
+        .remind_saved(saved[0].id.clone(), None)
+        .await
+        .unwrap();
+    assert_eq!(cleared[0].remind_at, None);
     bridge.unsave(saved[0].id.clone()).await.unwrap();
     assert!(bridge.saved().await.unwrap().is_empty());
     assert!(

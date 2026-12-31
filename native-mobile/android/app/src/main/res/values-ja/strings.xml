@@ -312,4 +312,11 @@
     <string name="poll_fixed" formatted="false">この投票では投票の変更は無効です。</string>
     <string name="poll_mine" formatted="false">あなたの投票</string>
     <string name="poll_take_back" formatted="false">投票を取り消す</string>
+    <string name="remind" formatted="false">リマインド</string>
+    <string name="remind_remove" formatted="false">リマインダーを削除</string>
+    <string name="reminded_at">通知済み · %1$s</string>
+    <string name="reminder" formatted="false">リマインダー</string>
+    <string name="one_hour" formatted="false">1時間</string>
+    <string name="one_day" formatted="false">24時間</string>
+    <string name="seven_days" formatted="false">7日</string>
 </resources>

@@ -312,4 +312,11 @@
     <string name="poll_fixed" formatted="false">A alteração de voto está desativada nesta enquete.</string>
     <string name="poll_mine" formatted="false">o seu voto</string>
     <string name="poll_take_back" formatted="false">Retirar meu voto</string>
+    <string name="remind" formatted="false">Lembrar</string>
+    <string name="remind_remove" formatted="false">Remover lembrete</string>
+    <string name="reminded_at">Lembrado · %1$s</string>
+    <string name="reminder" formatted="false">Lembrete</string>
+    <string name="one_hour" formatted="false">1 hora</string>
+    <string name="one_day" formatted="false">24 horas</string>
+    <string name="seven_days" formatted="false">7 dias</string>
 </resources>

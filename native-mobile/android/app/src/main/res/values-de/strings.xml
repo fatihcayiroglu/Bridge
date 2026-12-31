@@ -312,4 +312,11 @@
     <string name="poll_fixed" formatted="false">Stimmenänderungen sind für diese Umfrage deaktiviert.</string>
     <string name="poll_mine" formatted="false">deine Stimme</string>
     <string name="poll_take_back" formatted="false">Meine Stimme zurücknehmen</string>
+    <string name="remind" formatted="false">Erinnern</string>
+    <string name="remind_remove" formatted="false">Erinnerung entfernen</string>
+    <string name="reminded_at">Erinnert · %1$s</string>
+    <string name="reminder" formatted="false">Erinnerung</string>
+    <string name="one_hour" formatted="false">1 Stunde</string>
+    <string name="one_day" formatted="false">24 Stunden</string>
+    <string name="seven_days" formatted="false">7 Tage</string>
 </resources>
