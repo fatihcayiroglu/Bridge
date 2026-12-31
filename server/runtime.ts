@@ -34,6 +34,7 @@ import { startStatusExpiryJob, stopStatusExpiryJob } from './jobs/statusExpiry';
 import { startAutoModerationJob, stopAutoModerationJob } from './jobs/autoModeration';
 import { startFederationHeartbeat, stopFederationHeartbeat } from './jobs/federationHeartbeat';
 import { startIrcLinks, stopIrcLinks } from './jobs/ircLinks';
+import { startMatrixLinks, stopMatrixLinks } from './jobs/matrixLinks';
 import { startFederationDeliveryWorker, stopFederationDeliveryWorker } from './routes/federation/delivery';
 import { startEventReminderJob, stopEventReminderJob } from './jobs/eventReminders';
 import { startSavedMessageReminderJob, stopSavedMessageReminderJob } from './jobs/savedMessageReminders';
@@ -127,6 +128,8 @@ async function bootstrap(): Promise<void> {
   startOutgoingWebhookDeliveryJob();
   // D10-05-46: only with the operator's BRIDGE_IRC_LINKS.
   startIrcLinks(io);
+  // D10-05-45: only with the operator's BRIDGE_MATRIX_LINKS.
+  startMatrixLinks(io);
   // Sprint 120: A4 — pgvector geçmiş mesaj embed job'u (her gün 03:00 UTC)
   scheduleEmbedHistoryJob(db._pool);
   // P6: the live caller of the embedding writer (bounded, cluster-claimed).
@@ -194,6 +197,7 @@ const gracefulShutdown = createGracefulShutdown({
     stopFederationDeliveryWorker();   // P5 SH-01b
     stopOutgoingWebhookDeliveryJob();
     stopIrcLinks();
+    stopMatrixLinks();
     stopAutoModerationJob();     // Sprint 98
     stopScheduledJob();          // Sprint 98
     stopAutomationJob();
