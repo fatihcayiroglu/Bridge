@@ -878,6 +878,24 @@ impl Bridge {
         self.0.servers().await
     }
 
+    /// Joins the server of an invite, typed as its code or pasted as its link, as the desktop does;
+    /// gives the server's id, and the list of servers is read again.
+    pub async fn join_by_invite(&self, typed: String) -> Result<String, Trouble> {
+        // What cannot be a code is no invite there, as the server says of a code it does not know.
+        let code = invite_code(&typed).ok_or(Trouble::Gone)?;
+        let session = self.0.session()?;
+        let server = self.0.heard(self.0.api.use_invite(&session, &code).await)?;
+        let id = server
+            .get("_id")
+            .or_else(|| server.get("id"))
+            .and_then(serde_json::Value::as_str)
+            .filter(|id| !id.is_empty())
+            .map(str::to_owned)
+            .ok_or(Trouble::Unexpected)?;
+        self.0.servers().await?;
+        Ok(id)
+    }
+
     pub fn servers(&self) -> Vec<ServerRow> {
         let state = self.0.state();
         let me = state.me.as_ref().map(|me| me.id.as_str());
@@ -1163,6 +1181,41 @@ impl Drop for Bridge {
         let old = std::mem::take(&mut *self.0.state());
         if let Some(line) = old.line {
             line.abort();
+        }
+    }
+}
+
+/// The code of an invite from what was typed: the code itself, or a link that ends in `/invite/<code>`,
+/// held to the same rule as the desktop's (letters, digits, `_` and `-`, at most 32).
+#[uniffi::export]
+pub fn invite_code(typed: &str) -> Option<String> {
+    let typed = typed.trim();
+    let code = match typed.rsplit_once("/invite/") {
+        Some((_, code)) => code.split(['?', '#', '/']).next()?,
+        None => typed,
+    };
+    let ok = (1..=32).contains(&code.len())
+        && code.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+    ok.then(|| code.to_owned())
+}
+
+#[cfg(test)]
+mod invite_tests {
+    use super::invite_code;
+
+    #[test]
+    fn an_invite_is_read_from_its_code_or_its_link() {
+        for typed in [
+            " a1b2_- ",
+            "https://bridge.example/invite/a1b2_-",
+            "bridge://invite/a1b2_-",
+            "https://bridge.example/invite/a1b2_-?x=1",
+            "https://bridge.example/invite/a1b2_-/",
+        ] {
+            assert_eq!(invite_code(typed).as_deref(), Some("a1b2_-"), "{typed}");
+        }
+        for typed in ["", "a b", "https://bridge.example/", "/invite/", "ç", &"a".repeat(33)] {
+            assert_eq!(invite_code(typed), None, "{typed}");
         }
     }
 }

@@ -209,4 +209,6 @@
     <string name="sealed_write" formatted="false">암호화된 메시지</string>
     <string name="message_deleted" formatted="false">삭제된 메시지</string>
     <string name="sealed_not_sent" formatted="false">암호화된 대화로 보내지 않았으며, 암호화 없이도 보내지 않았습니다.</string>
+    <string name="join_server" formatted="false">서버 참여</string>
+    <string name="invite_field" formatted="false">초대 코드</string>
 </resources>

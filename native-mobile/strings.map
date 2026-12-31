@@ -210,3 +210,5 @@ sealed_not_open SealedNotOpen
 sealed_write SealedWrite
 message_deleted FeedMessageGone
 sealed_not_sent PhoneSealedNotSent
+join_server ServerJoin
+invite_field InviteField

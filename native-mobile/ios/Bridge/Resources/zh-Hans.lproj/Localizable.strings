@@ -207,3 +207,5 @@
 "sealed_write" = "加密消息";
 "message_deleted" = "已删除的消息";
 "sealed_not_sent" = "未在加密对话中发送，也没有以未加密方式发送。";
+"join_server" = "加入服务器";
+"invite_field" = "邀请码";

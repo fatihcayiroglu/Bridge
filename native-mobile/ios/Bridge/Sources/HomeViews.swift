@@ -50,16 +50,38 @@ struct HomeView: View {
     @Binding var look: Look
     @EnvironmentObject private var session: Session
     @State private var path: [Route] = []
+    @State private var joining = false
+    @State private var invite = ""
 
     var body: some View {
         TabView {
             NavigationStack(path: $path) {
-                List(session.servers, id: \.id) { server in
-                    NavigationLink(value: Route.server(server)) {
-                        Label { Text(server.name) } icon: { FaceView(face: server.face, size: 32) }
+                List {
+                    Button(String(localized: "join_server")) {
+                        invite = ""
+                        joining = true
+                    }
+                    ForEach(session.servers, id: \.id) { server in
+                        NavigationLink(value: Route.server(server)) {
+                            Label { Text(server.name) } icon: { FaceView(face: server.face, size: 32) }
+                        }
                     }
                 }
                 .navigationTitle(String(localized: "servers"))
+                // The code of an invite, or its link pasted whole; the server says whether it lets in.
+                .alert(String(localized: "join_server"), isPresented: $joining) {
+                    TextField(String(localized: "invite_field"), text: $invite)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Button(String(localized: "join_server")) {
+                        let typed = invite
+                        Task {
+                            if let row = await session.joinByInvite(typed) { path.append(.server(row)) }
+                        }
+                    }
+                    .disabled(invite.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button(String(localized: "cancel"), role: .cancel) {}
+                }
                 .toolbar { settings }
                 .safeAreaInset(edge: .top) { LinkLine(link: session.link) }
                 .navigationDestination(for: Route.self, destination: destination)

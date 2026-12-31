@@ -734,6 +734,45 @@ async fn a_phone_signs_out_everywhere() {
     );
 }
 
+/// A phone joins a server by the link of an invite that someone else made, and finds it among its servers;
+/// a code nobody made is no invite.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phone_joins_a_server_by_an_invite() {
+    let base = base();
+    let host = person(&base, "inviting").await;
+    let guest = person(&base, "invited").await;
+    let server = host
+        .api
+        .create_server(&host.token, "Davetli")
+        .await
+        .expect("a server");
+    let code = host
+        .api
+        .create_invite(&host.token, &server.id)
+        .await
+        .expect("an invite");
+    let keys = Arc::new(Keys::default());
+    let (phone_b, _told) = phone(&base, &keys);
+    let Entered::In { .. } = phone_b
+        .sign_in(guest.name.clone(), guest.password.clone())
+        .await
+        .unwrap()
+    else {
+        panic!("no second step on this account")
+    };
+    assert_eq!(
+        phone_b.join_by_invite("no such code!".into()).await,
+        Err(Trouble::Gone)
+    );
+    assert!(phone_b.join_by_invite("zz00nobodymadethis".into()).await.is_err());
+    let joined = phone_b
+        .join_by_invite(format!(" {base}/invite/{code}?from=chat "))
+        .await
+        .expect("the invite is used");
+    assert_eq!(joined, server.id);
+    assert!(phone_b.servers().iter().any(|row| row.id == server.id));
+}
+
 /// End-to-end encrypted direct messages between two phones (ADR-0016): one begins encryption, the other is let in,
 /// both write and read, the safety codes are the same on both sides, and a phone that starts again reads what it had.
 /// The server keeps none of the words.

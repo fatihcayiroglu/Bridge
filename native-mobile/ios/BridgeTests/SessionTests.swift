@@ -145,6 +145,15 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(Place.group(groupId: "3").key, "g:3")
     }
 
+    func testAnInviteIsReadFromItsCodeOrItsPastedLink() async {
+        XCTAssertEqual(inviteCode(typed: " https://bridge.example/invite/a1b2_-?x=1 "), "a1b2_-")
+        XCTAssertEqual(inviteCode(typed: "a1b2_-"), "a1b2_-")
+        XCTAssertNil(inviteCode(typed: "a b"))
+        let session = Session(vault: MemoryVault(), defaults: defaults())
+        let joined = await session.joinByInvite("a1b2")
+        XCTAssertNil(joined, "signed in nowhere: no server is joined")
+    }
+
     func testSigningOutEverywhereNeedsASignInFirst() async {
         let session = Session(vault: MemoryVault(), defaults: defaults())
         let ended = await session.signOutEverywhere()

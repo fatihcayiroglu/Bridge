@@ -39,7 +39,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | A9 | One-to-one calls | none | none |
 | A10 | Friends, profile, presence, privacy, notification rules, quiet hours | built⁹ | built⁹ |
 | A10b | Sounds of messages, mentions, calls and the connection, with the line said to the screen reader (web `core/cues`, desktop `cues.rs`; the notes are in `cue-tones.ts`) | built⁸ | built⁸ |
-| A11 | Discover, invitations, joining, onboarding | none | none |
+| A11 | Discover, invitations, joining, onboarding | built¹¹ | built¹¹ |
 | A12 | Server settings: general, roles, members, moderation, automation, emoji, media, plugins, portable copy, SSO, webhooks, audit log, analytics, boost, health | none | none |
 | A13 | Marketplace: packages and bots, installing with the permissions shown | none | none |
 | A14 | Activities, the ten games, Bridge World (off by default, as everywhere) | built¹⁰ | built¹⁰ |
@@ -92,3 +92,6 @@ following players, the keypad of the Escape Room. What a client decides is share
 picture is drawn by the core's CPU rasteriser (`bridge-soft3d`) and the game's own lines come in ten languages. Two phones
 played a round of Tower Chaos against a real server through the core (`live_server.rs`); the screens are compiled and tested
 in CI only. Not there: Activities, choosing one's look, emotes, reporting and removing people, results and tournaments.
+¹¹ Joining a server by an invite (2026-12-31): its code typed, or its link pasted whole, read by the same rule as the
+desktop's (`invite_code` and `Bridge::join_by_invite` in `bridge-mobile/src/bridge.rs`; a phone joined a server by another
+person's invite against a real server in `live_server.rs`). Discover, making invitations and onboarding are not there.

@@ -207,3 +207,5 @@
 "sealed_write" = "Mensagem criptografada";
 "message_deleted" = "Mensagem excluída";
 "sealed_not_sent" = "Não foi enviado na conversa criptografada, nem sem criptografia.";
+"join_server" = "Entrar em um servidor";
+"invite_field" = "Código de convite";

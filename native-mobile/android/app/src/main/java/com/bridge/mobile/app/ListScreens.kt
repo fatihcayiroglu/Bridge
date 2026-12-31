@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,14 +31,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -118,6 +122,7 @@ internal fun Bar(title: String, back: (() -> Unit)?, session: Session, actions: 
 @Composable
 fun HomeScreen(app: BridgeApplication, session: Session, me: Person, open: (Route) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var joining by rememberSaveable { mutableStateOf(false) }
     val servers by session.servers.collectAsStateWithLifecycle()
     val directs by session.directs.collectAsStateWithLifecycle()
     LaunchedEffect(me.id) { session.loadHome() }
@@ -156,6 +161,11 @@ fun HomeScreen(app: BridgeApplication, session: Session, me: Person, open: (Rout
             PeopleList(app.scope, session, Modifier.padding(padding))
         } else LazyColumn(Modifier.fillMaxSize().padding(padding)) {
             if (tab == 0) {
+                item(key = "join") {
+                    OutlinedButton(onClick = { joining = true }, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                        Text(stringResource(R.string.join_server))
+                    }
+                }
                 items(servers, key = { it.id }) { server ->
                     ListRow(server.name, server.face) { open(Route.Server(server)) }
                 }
@@ -166,6 +176,33 @@ fun HomeScreen(app: BridgeApplication, session: Session, me: Person, open: (Rout
             }
         }
     }
+    if (joining) {
+        JoinDialog(close = { joining = false }) { typed ->
+            app.scope.launch { session.joinByInvite(typed)?.let { open(Route.Server(it)) } }
+        }
+    }
+}
+
+/** The code of an invite, or its link pasted whole; the server says whether it lets in. */
+@Composable
+private fun JoinDialog(close: () -> Unit, join: (String) -> Unit) {
+    var typed by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(stringResource(R.string.join_server)) },
+        text = {
+            OutlinedTextField(
+                value = typed,
+                onValueChange = { typed = it },
+                label = { Text(stringResource(R.string.invite_field)) },
+                singleLine = true,
+            )
+        },
+        confirmButton = {
+            Button(onClick = { close(); join(typed) }, enabled = typed.isNotBlank()) { Text(stringResource(R.string.join_server)) }
+        },
+        dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable

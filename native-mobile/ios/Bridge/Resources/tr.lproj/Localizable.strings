@@ -207,3 +207,5 @@
 "sealed_write" = "Şifreli mesaj gönder";
 "message_deleted" = "Silinen mesaj";
 "sealed_not_sent" = "Şifreli konuşmada gönderilmedi; okunabilir biçimde de gönderilmedi.";
+"join_server" = "Sunucuya katıl";
+"invite_field" = "Davet Kodu";

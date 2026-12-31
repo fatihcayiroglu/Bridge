@@ -207,3 +207,5 @@
 "sealed_write" = "Encrypted message";
 "message_deleted" = "Deleted message";
 "sealed_not_sent" = "Not sent in the encrypted conversation, and not sent readable instead.";
+"join_server" = "Join a server";
+"invite_field" = "Invite Code";

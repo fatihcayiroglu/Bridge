@@ -207,3 +207,5 @@
 "sealed_write" = "暗号化されたメッセージ";
 "message_deleted" = "削除されたメッセージ";
 "sealed_not_sent" = "暗号化された会話で送信されませんでした。暗号化なしでも送信していません。";
+"join_server" = "サーバーに参加";
+"invite_field" = "招待コード";

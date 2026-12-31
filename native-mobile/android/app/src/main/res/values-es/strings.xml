@@ -209,4 +209,6 @@
     <string name="sealed_write" formatted="false">Mensaje cifrado</string>
     <string name="message_deleted" formatted="false">Mensaje eliminado</string>
     <string name="sealed_not_sent" formatted="false">No se envió en la conversación cifrada, ni tampoco sin cifrar.</string>
+    <string name="join_server" formatted="false">Unirse a un servidor</string>
+    <string name="invite_field" formatted="false">Código de invitación</string>
 </resources>

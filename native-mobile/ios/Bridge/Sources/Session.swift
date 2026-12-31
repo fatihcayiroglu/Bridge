@@ -496,6 +496,16 @@ final class Session: ObservableObject {
         directs = bridge.directs()
     }
 
+    /// Joins the server of an invite, typed as its code or pasted as its link; gives its row once the server let in.
+    func joinByInvite(_ typed: String) async -> ServerRow? {
+        guard let bridge else { return nil }
+        var joined: String?
+        await attempt { joined = try await bridge.joinByInvite(typed: typed) }
+        servers = bridge.servers()
+        guard let joined else { return nil }
+        return servers.first { $0.id == joined }
+    }
+
     func loadPeople() async { await peopleAction { try await $0.loadPeople() } }
 
     /// Each step is decided again by the server; the lists are read again after it.

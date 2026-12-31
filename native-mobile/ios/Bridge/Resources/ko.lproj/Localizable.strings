@@ -207,3 +207,5 @@
 "sealed_write" = "암호화된 메시지";
 "message_deleted" = "삭제된 메시지";
 "sealed_not_sent" = "암호화된 대화로 보내지 않았으며, 암호화 없이도 보내지 않았습니다.";
+"join_server" = "서버 참여";
+"invite_field" = "초대 코드";

@@ -207,3 +207,5 @@
 "sealed_write" = "Verschlüsselte Nachricht";
 "message_deleted" = "Gelöschte Nachricht";
 "sealed_not_sent" = "Nicht in der verschlüsselten Unterhaltung gesendet und auch nicht unverschlüsselt.";
+"join_server" = "Server beitreten";
+"invite_field" = "Einladungscode";

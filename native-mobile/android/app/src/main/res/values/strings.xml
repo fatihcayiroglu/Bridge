@@ -209,4 +209,6 @@
     <string name="sealed_write" formatted="false">Encrypted message</string>
     <string name="message_deleted" formatted="false">Deleted message</string>
     <string name="sealed_not_sent" formatted="false">Not sent in the encrypted conversation, and not sent readable instead.</string>
+    <string name="join_server" formatted="false">Join a server</string>
+    <string name="invite_field" formatted="false">Invite Code</string>
 </resources>

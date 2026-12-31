@@ -209,4 +209,6 @@
     <string name="sealed_write" formatted="false">暗号化されたメッセージ</string>
     <string name="message_deleted" formatted="false">削除されたメッセージ</string>
     <string name="sealed_not_sent" formatted="false">暗号化された会話で送信されませんでした。暗号化なしでも送信していません。</string>
+    <string name="join_server" formatted="false">サーバーに参加</string>
+    <string name="invite_field" formatted="false">招待コード</string>
 </resources>

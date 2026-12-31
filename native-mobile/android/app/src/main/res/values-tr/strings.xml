@@ -209,4 +209,6 @@
     <string name="sealed_write" formatted="false">Şifreli mesaj gönder</string>
     <string name="message_deleted" formatted="false">Silinen mesaj</string>
     <string name="sealed_not_sent" formatted="false">Şifreli konuşmada gönderilmedi; okunabilir biçimde de gönderilmedi.</string>
+    <string name="join_server" formatted="false">Sunucuya katıl</string>
+    <string name="invite_field" formatted="false">Davet Kodu</string>
 </resources>

@@ -209,4 +209,6 @@
     <string name="sealed_write" formatted="false">加密消息</string>
     <string name="message_deleted" formatted="false">已删除的消息</string>
     <string name="sealed_not_sent" formatted="false">未在加密对话中发送，也没有以未加密方式发送。</string>
+    <string name="join_server" formatted="false">加入服务器</string>
+    <string name="invite_field" formatted="false">邀请码</string>
 </resources>

@@ -209,4 +209,6 @@
     <string name="sealed_write" formatted="false">Зашифрованное сообщение</string>
     <string name="message_deleted" formatted="false">Удалённое сообщение</string>
     <string name="sealed_not_sent" formatted="false">Не отправлено в зашифрованной беседе и не отправлено без шифрования.</string>
+    <string name="join_server" formatted="false">Присоединиться к серверу</string>
+    <string name="invite_field" formatted="false">Код приглашения</string>
 </resources>

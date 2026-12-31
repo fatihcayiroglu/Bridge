@@ -7,6 +7,7 @@ import com.bridge.core.Cue
 import com.bridge.core.GameControl
 import com.bridge.core.Stage
 import com.bridge.core.Watcher
+import com.bridge.core.inviteCode
 import com.bridge.core.Link
 import com.bridge.core.Place
 import com.bridge.core.SealedTrouble
@@ -90,6 +91,18 @@ class SessionTest {
         assertEquals("http://10.0.2.2:3000/?auth=forgot", session.accountPageOf("http://10.0.2.2:3000", AccountPage.FORGOT))
         assertNull(session.accountPageOf("http://bridge.example", AccountPage.REGISTER))
         assertEquals(Problem.AddressPlain, (session.screen.value as Screen.SignIn).problem!!.problem)
+        session.close()
+        scope.cancel()
+    }
+
+    @Test
+    fun `an invite is read from its code or its pasted link`() = runBlocking {
+        assertEquals("a1b2_-", inviteCode(" https://bridge.example/invite/a1b2_-?x=1 "))
+        assertEquals("a1b2_-", inviteCode("a1b2_-"))
+        assertNull(inviteCode("a b"))
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val session = Session(scope, MemoryVault(), MemoryAddress())
+        assertNull(session.joinByInvite("a1b2"), "signed in nowhere: no server is joined")
         session.close()
         scope.cancel()
     }

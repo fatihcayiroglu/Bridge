@@ -448,6 +448,15 @@ class Session(
         _directs.value = bridge.directs()
     }
 
+    /** Joins the server of an invite, typed as its code or pasted as its link; gives its row once the server let in. */
+    suspend fun joinByInvite(typed: String): ServerRow? {
+        val bridge = bridge ?: return null
+        var id: String? = null
+        attempt { id = bridge.joinByInvite(typed) }
+        _servers.value = bridge.servers()
+        return id?.let { joined -> _servers.value.find { it.id == joined } }
+    }
+
     suspend fun loadPeople() = peopleAction { it.loadPeople() }
 
     /** Each step is decided again by the server; the lists are read again after it. */

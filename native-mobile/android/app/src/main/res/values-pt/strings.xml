@@ -209,4 +209,6 @@
     <string name="sealed_write" formatted="false">Mensagem criptografada</string>
     <string name="message_deleted" formatted="false">Mensagem excluída</string>
     <string name="sealed_not_sent" formatted="false">Não foi enviado na conversa criptografada, nem sem criptografia.</string>
+    <string name="join_server" formatted="false">Entrar em um servidor</string>
+    <string name="invite_field" formatted="false">Código de convite</string>
 </resources>

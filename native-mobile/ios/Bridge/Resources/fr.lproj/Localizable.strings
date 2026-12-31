@@ -207,3 +207,5 @@
 "sealed_write" = "Message chiffré";
 "message_deleted" = "Message supprimé";
 "sealed_not_sent" = "Non envoyé dans la conversation chiffrée, ni envoyé en clair à la place.";
+"join_server" = "Rejoindre un serveur";
+"invite_field" = "Code d'invitation";
