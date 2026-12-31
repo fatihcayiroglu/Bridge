@@ -27,6 +27,7 @@ import { checkMessageContent, machineContentRefused } from '../../lib/messageCon
 import { normalizeMessageText, RAW_TEXT_FORMAT } from '../../lib/storedText';
 import { cache, isRedisAvailable } from '../../lib/redisAdapter';
 import { publishPersistedMessage } from '../../lib/channelActivity';
+import { relayToIrc } from '../../jobs/ircLinks';
 import { liveChannelSet } from '../../lib/channelLiveReadSet';
 import { processNotifications, incrementUnread } from '../../lib/notifications';
 import logger from '../../lib/logger';
@@ -698,6 +699,15 @@ export async function sendChannelMessage(
     logger.error({ event: 'bridge_forwarding_failed', serverId, channelId,
       sourceMessageId: String(msg._id), err: err instanceof Error ? err.message : String(err) },
     'Bridge forwarding failed after source message persistence');
+  }
+
+  // D10-05-46: to an IRC channel linked by the operator (nothing without BRIDGE_IRC_LINKS). Plain text only: an
+  // encrypted message has no text here, and files and stickers are not relayed.
+  if (type !== 'e2ee' && type !== 'file' && type !== 'sticker') {
+    relayToIrc(io as never, {
+      serverId, channelId, userId: user._id, displayName: user.displayName, username: user.username,
+      content: String(msg.content ?? ''), type: 'normal',
+    });
   }
 
   // @mention realtime delivery is cluster-wide via authenticated user:<id> rooms.
