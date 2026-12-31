@@ -687,6 +687,13 @@ mod tests {
             soft.contains(&format!("VP8 {}", i18n::t(Msg::MediaBySoftware))),
             "{soft}"
         );
+        // Pictures left out because this computer was behind are told only when there are any (D13-07-10).
+        let skipped = |n: &str| i18n::tf(Msg::MediaSkipped, &[("n", n)]);
+        assert!(!soft.contains(&skipped("0")), "{soft}");
+        now.flow.skipped = 3;
+        let behind = flow_words(&now, Some((&before, two)), false);
+        assert!(behind.contains(&skipped("3")), "{behind}");
+        now.flow.skipped = 0;
         // Nothing is claimed before the second look.
         let first = flow_words(&now, None, false);
         assert!(!first.contains("fps") && !first.contains('%'), "{first}");
