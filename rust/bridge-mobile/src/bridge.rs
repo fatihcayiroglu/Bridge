@@ -98,6 +98,8 @@ pub(crate) struct Inner {
     live: watch::Sender<Option<Arc<Realtime>>>,
     /// The app is in front of a person.
     awake: watch::Sender<bool>,
+    /// The live connection is wanted: the app is in front, or a call goes on behind it (`call.rs`).
+    keep: watch::Sender<bool>,
     /// What was heard lately, and whether a lost connection was said (crate::cues).
     cues: Mutex<(crate::cues::Gate, bool)>,
     /// What draws the world (`play.rs`); apart from the state, so that drawing holds nothing up.
@@ -187,6 +189,13 @@ impl Inner {
         if said {
             self.cue(crate::Cue::ConnectBack, String::new());
         }
+    }
+
+    /// Whether the connection is wanted, after the app went in front or behind, or a call began or ended.
+    pub(crate) fn kept_up(&self) {
+        let keep = *self.awake.borrow() || self.call_channel().is_some();
+        self.keep
+            .send_if_modified(|now| std::mem::replace(now, keep) != keep);
     }
 
     pub(crate) fn session(&self) -> Result<String, Trouble> {
@@ -683,7 +692,7 @@ impl State {
 
 /// Holds the live connection for as long as somebody is signed in and the app is looked at.
 async fn hold(inner: Weak<Inner>, session: String) {
-    let Some(mut awake) = inner.upgrade().map(|inner| inner.awake.subscribe()) else {
+    let Some(mut awake) = inner.upgrade().map(|inner| inner.keep.subscribe()) else {
         return;
     };
     let mut attempt = 0;
@@ -794,6 +803,7 @@ impl Bridge {
             state: Mutex::default(),
             live: watch::Sender::new(None),
             awake: watch::Sender::new(true),
+            keep: watch::Sender::new(true),
             cues: Mutex::default(),
             painter: Mutex::default(),
             sealed: Mutex::default(),
@@ -893,6 +903,7 @@ impl Bridge {
         self.0
             .awake
             .send_if_modified(|now| std::mem::replace(now, awake) != awake);
+        self.0.kept_up();
     }
 
     pub async fn load_servers(&self) -> Result<(), Trouble> {

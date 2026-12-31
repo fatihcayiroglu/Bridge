@@ -7,7 +7,9 @@
 //! mixed. Both sides keep only a little, so that a stalled app does not make the call late.
 //!
 //! The call is in a voice channel's room, as on the web and the desktop; the world of that channel can be open at the
-//! same time (`play.rs`), whose room it then shares.
+//! same time (`play.rs`), whose room it then shares. While a call goes on, the live connection stays when the app goes
+//! behind others (the apps keep a service of the system for it: Android's foreground service, iOS's audio background
+//! mode); otherwise it ends there.
 
 use std::{
     collections::{HashMap, VecDeque},
@@ -229,6 +231,7 @@ impl Inner {
     /// Signed out: the call goes without a word to the server, whose socket goes too.
     pub(crate) fn call_gone(&self) {
         let call = self.calls().now.take();
+        self.kept_up();
         if let Some(session) = call.and_then(|call| call.session) {
             crate::spawn(async move { session.close_local().await });
         }
@@ -242,6 +245,7 @@ impl Inner {
             calls.ended = why;
         }
         drop(calls);
+        self.kept_up();
         if let Some(session) = call.session {
             crate::spawn(async move {
                 if why.is_some() {
@@ -296,6 +300,7 @@ impl Bridge {
             calls.turns
         };
         inner.tell(Changed::Call);
+        inner.kept_up();
         let source = Box::new(Source(microphone));
         let sink = Arc::new(Sink(speaker));
         let joined = VoiceSession::join(rt, &channel_id, Some(&server_id), source, sink).await;
@@ -320,6 +325,7 @@ impl Bridge {
                 }
             }
         };
+        inner.kept_up();
         inner.tell(Changed::Call);
         match late {
             Ok(Some(session)) => {

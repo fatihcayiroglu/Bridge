@@ -3,6 +3,8 @@ package com.bridge.mobile
 import com.bridge.core.Answer
 import com.bridge.core.Attached
 import com.bridge.core.Bridge
+import com.bridge.core.CallEnd
+import com.bridge.core.CallView
 import com.bridge.core.Changed
 import com.bridge.core.Cue
 import com.bridge.core.ChannelSection
@@ -159,6 +161,12 @@ class Session(
     /** The world of a voice channel and its match, as the core last said; `null` before it was asked once. */
     private val _play = MutableStateFlow<PlayView?>(null)
     val play: StateFlow<PlayView?> = _play.asStateFlow()
+    /** The voice call this phone is in, as the core last said; `null` out of one. */
+    private val _call = MutableStateFlow<CallView?>(null)
+    val call: StateFlow<CallView?> = _call.asStateFlow()
+    /** How the last call ended, when it was not left. */
+    private val _callEnded = MutableStateFlow<CallEnd?>(null)
+    val callEnded: StateFlow<CallEnd?> = _callEnded.asStateFlow()
     /** What the last action of a conversation could not do; cleared by the next one. */
     private val _problem = MutableStateFlow<Shown?>(null)
     val problem: StateFlow<Shown?> = _problem.asStateFlow()
@@ -186,6 +194,10 @@ class Session(
             is Changed.Directs -> _directs.value = bridge.directs()
             is Changed.People -> _people.value = bridge.people()
             is Changed.Play -> _play.value = bridge.play()
+            is Changed.Call -> {
+                _call.value = bridge.call()
+                bridge.callEnded()?.let { _callEnded.value = it }
+            }
             is Changed.Talk -> _talks.update { it + (what.place.key to bridge.talk(what.place)) }
             is Changed.SignedOut -> signedOut(Shown(Problem.SignedOut))
             is Changed.Sound -> onSound?.invoke(what.cue, what.from)
@@ -200,6 +212,7 @@ class Session(
         _people.value = PeopleView(loaded = false, friends = emptyList(), asking = emptyList(), blocked = emptyList())
         _devices.value = Devices()
         _play.value = null
+        _call.value = null
         _link.value = Link.RESTING
         _screen.value = Screen.SignIn(bridge?.address() ?: kept.read().orEmpty(), problem)
     }
@@ -872,6 +885,42 @@ class Session(
     }
 
     fun leaveWorld() = playAction { it.leaveWorld() }
+
+    /** Into the call of a voice channel, the microphone on; another call is left first. */
+    suspend fun joinCall(serverId: String, channelId: String) {
+        val bridge = bridge ?: return
+        _callEnded.value = null
+        attempt { bridge.joinCall(serverId, channelId) }
+        _call.value = bridge.call()
+        bridge.callEnded()?.let { _callEnded.value = it }
+    }
+
+    suspend fun leaveCall() {
+        val bridge = bridge ?: return
+        bridge.leaveCall()
+        _call.value = null
+        _play.value = bridge.play()
+    }
+
+    /** Deaf is muted too. */
+    suspend fun setCallQuiet(muted: Boolean, deafened: Boolean) {
+        val bridge = bridge ?: return
+        attempt { bridge.setCallQuiet(muted, deafened) }
+        _call.value = bridge.call()
+    }
+
+    /** Who is talking changes all the time: a call screen asks again as often as it shows it. */
+    fun refreshCall() {
+        _call.value = bridge?.call()
+    }
+
+    /** 48 kHz mono 16-bit little-endian samples of the microphone; on the recording thread. */
+    fun microphone(pcm: ByteArray) {
+        bridge?.microphone(pcm)
+    }
+
+    /** The next [count] samples for the speaker, the same way; on the playing thread. */
+    fun speaker(count: Int): ByteArray = bridge?.speaker(count.toUInt()) ?: ByteArray(count * 2)
 
     /** For the others to see; nobody sees it at a game. */
     fun gesture(gesture: Gesture) = playAction { it.gesture(gesture) }

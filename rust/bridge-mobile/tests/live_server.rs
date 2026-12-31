@@ -2692,6 +2692,15 @@ async fn two_phones_talk_in_the_call_of_a_voice_channel() {
     })
     .await;
 
+    // Behind other apps the connection stays for the call (and only for it).
+    phone_b.awake(false);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert_eq!(
+        phone_b.link(),
+        Link::Online,
+        "a call keeps the connection behind other apps"
+    );
+
     // Muted, nothing more of the voice comes, and the other sees the microphone off.
     phone_a.set_call_quiet(true, false).await.unwrap();
     assert!(phone_a.call().is_some_and(|c| c.muted && !c.deafened));
@@ -2718,6 +2727,9 @@ async fn two_phones_talk_in_the_call_of_a_voice_channel() {
     phone_b.leave_call().await;
     assert!(phone_b.call().is_none());
     assert_eq!(phone_b.call_ended(), None, "leaving is no trouble");
+    eventually(&mut told_b, || phone_b.link() == Link::Resting).await;
+    phone_b.awake(true);
+    eventually(&mut told_b, || phone_b.link() == Link::Online).await;
     eventually(&mut told_a, || {
         phone_a.call().is_some_and(|call| call.people.is_empty())
     })
