@@ -250,7 +250,7 @@ final class PictureReader: @unchecked Sendable {
             lock.lock()
             let layer = layers[picture.producerId]
             var format = formats[picture.producerId]
-            if let layer, picture.whole, let made = Self.format(of: picture.data) {
+            if layer != nil, picture.whole, let made = Self.format(of: picture.data) {
                 format = made
                 formats[picture.producerId] = made
             }
