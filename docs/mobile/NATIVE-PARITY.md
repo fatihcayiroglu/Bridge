@@ -19,7 +19,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | S6 | No network: say so, keep what was read, send what was written once it is back | `Network`, offline queue | built¹ | built¹ |
 | S7 | Unlock with fingerprint or face | biometric plugin | none | none |
 | S8 | Camera, one picture, up to ten pictures | `Camera` | none | none |
-| S9 | Share out, open a link in the browser, haptics, number on the icon | plugins | none | none |
+| S9 | Share out, open a link in the browser, haptics, number on the icon | plugins | built¹³ | built¹³ |
 | S10 | Voice goes on in the background, with a bar to mute and leave | background audio | none | none |
 | S11 | Keys of the local store in the system's vault | `mobile/plugins/local-first-crypto` | built² | built² |
 | S12 | Permissions asked for when they are needed, and life goes on without them | manifests | none | none |
@@ -100,3 +100,5 @@ pin away from the list; searching the messages of a server by its words and open
 and saving a message for later, with the list of saved ones in the settings (`bridge-mobile/src/find.rs`; a phone pinned,
 found, unpinned and saved a message against a real server in `live_server.rs`). Not there: threads, forum, reminders on
 saved messages, polls, events, pages and tasks, the inbox.
+¹³ Sharing a message's words on to another app through the system's own list, and a touch of the phone when a message is
+held for its menu (2026-12-31). Not there: opening links of a message in the browser, the number on the icon.

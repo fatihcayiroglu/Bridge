@@ -227,4 +227,5 @@
     <string name="save_for_later" formatted="false">稍后保存</string>
     <string name="saved_added" formatted="false">消息已添加到你的已保存列表。</string>
     <string name="saved_already" formatted="false">此消息已在你的已保存列表中。</string>
+    <string name="share_out" formatted="false">分享</string>
 </resources>

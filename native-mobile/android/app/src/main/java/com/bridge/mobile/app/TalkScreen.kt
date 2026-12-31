@@ -1,5 +1,6 @@
 package com.bridge.mobile.app
 
+import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -47,7 +48,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -202,6 +206,7 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
 
     chosen?.let { m ->
         val clipboard = LocalClipboardManager.current
+        val context = LocalContext.current
         ModalBottomSheet(onDismissRequest = { chosen = null }) {
             Column(Modifier.padding(16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 // Reactions and replies are not carried inside an encrypted conversation yet; they are not offered there.
@@ -212,6 +217,14 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
                 }
                 if (!talk.sealed) TextButton(onClick = { answering = m; editing = null; chosen = null }) { Text(stringResource(R.string.reply)) }
                 if (m.line == Line.MESSAGE) TextButton(onClick = { clipboard.setText(AnnotatedString(m.words)); chosen = null }) { Text(stringResource(R.string.copy_text)) }
+                // The words go on to another app only when this person picks it in the system's own list.
+                if (m.line == Line.MESSAGE && m.words.isNotEmpty()) {
+                    TextButton(onClick = {
+                        chosen = null
+                        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, m.words)
+                        context.startActivity(Intent.createChooser(send, null))
+                    }) { Text(stringResource(R.string.share_out)) }
+                }
                 // An encrypted message is not kept by the server in words it can read, so it is not saved there.
                 if (!talk.sealed && m.delivery is Delivery.Sent && m.line == Line.MESSAGE) {
                     TextButton(onClick = {
@@ -273,11 +286,12 @@ private fun PinnedDialog(scope: CoroutineScope, session: Session, place: Place.C
 @Composable
 private fun Message(m: MessageRow, onLong: () -> Unit, onReact: (String) -> Unit, onRetry: () -> Unit, onDiscard: () -> Unit) {
     val p = LocalPalette.current
+    val haptic = LocalHapticFeedback.current
     val time = remember(m.at) { DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(m.at.toLong())) }
     Row(
         Modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = {}, onLongClick = onLong)
+            .combinedClickable(onClick = {}, onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLong() })
             .padding(horizontal = 12.dp, vertical = if (m.first) 6.dp else 1.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {

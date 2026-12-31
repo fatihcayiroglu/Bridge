@@ -227,4 +227,5 @@
     <string name="save_for_later" formatted="false">Save for later</string>
     <string name="saved_added" formatted="false">Message added to your Saved list.</string>
     <string name="saved_already" formatted="false">This message is already in your Saved list.</string>
+    <string name="share_out" formatted="false">Share</string>
 </resources>

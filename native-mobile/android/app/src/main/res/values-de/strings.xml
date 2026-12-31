@@ -227,4 +227,5 @@
     <string name="save_for_later" formatted="false">Für später speichern</string>
     <string name="saved_added" formatted="false">Nachricht zu deiner Liste „Gespeichert“ hinzugefügt.</string>
     <string name="saved_already" formatted="false">Diese Nachricht ist bereits in deiner Liste „Gespeichert“.</string>
+    <string name="share_out" formatted="false">Teilen</string>
 </resources>

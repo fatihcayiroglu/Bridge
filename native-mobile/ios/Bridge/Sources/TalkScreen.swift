@@ -123,6 +123,10 @@ struct TalkScreen: View {
         if m.line == .message {
             Button(String(localized: "copy_text")) { UIPasteboard.general.string = m.words }
         }
+        // The words go on to another app only when this person picks it in the system's own sheet.
+        if m.line == .message, !m.words.isEmpty {
+            ShareLink(item: m.words) { Label(String(localized: "share_out"), systemImage: "square.and.arrow.up") }
+        }
         // An encrypted message is not kept by the server in words it can read, so it is not saved there.
         if !sealed, m.delivery == .sent, m.line == .message {
             Button(String(localized: "save_for_later")) {

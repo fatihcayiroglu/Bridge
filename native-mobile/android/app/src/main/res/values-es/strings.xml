@@ -227,4 +227,5 @@
     <string name="save_for_later" formatted="false">Guardar para más tarde</string>
     <string name="saved_added" formatted="false">Mensaje añadido a tu lista de Guardados.</string>
     <string name="saved_already" formatted="false">Este mensaje ya está en tu lista de Guardados.</string>
+    <string name="share_out" formatted="false">Compartir</string>
 </resources>

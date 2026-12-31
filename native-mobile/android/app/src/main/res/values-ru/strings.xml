@@ -227,4 +227,5 @@
     <string name="save_for_later" formatted="false">Сохранить на потом</string>
     <string name="saved_added" formatted="false">Сообщение добавлено в список сохранённых.</string>
     <string name="saved_already" formatted="false">Это сообщение уже в списке сохранённых.</string>
+    <string name="share_out" formatted="false">Поделиться</string>
 </resources>

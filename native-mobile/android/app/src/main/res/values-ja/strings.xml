@@ -227,4 +227,5 @@
     <string name="save_for_later" formatted="false">後で読むために保存</string>
     <string name="saved_added" formatted="false">メッセージを保存済み一覧に追加しました。</string>
     <string name="saved_already" formatted="false">このメッセージはすでに保存済み一覧にあります。</string>
+    <string name="share_out" formatted="false">共有</string>
 </resources>

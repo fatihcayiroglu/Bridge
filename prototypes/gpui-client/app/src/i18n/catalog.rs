@@ -1683,6 +1683,8 @@ pub enum Msg {
     ShareCameras,
     ShareSearch,
     ShareNothing,
+    /// Sending a message's words on to another app of the phone.
+    ShareOut,
     ShareAsk,
     ShareNow,
     ShareInstead,
@@ -2072,7 +2074,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2039] = [
+pub static CATALOG: [Entry; 2040] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -28613,6 +28615,22 @@ pub static CATALOG: [Entry; 2039] = [
             "Procurar pelo nome",
             "Nach Namen suchen",
             "Rechercher par nom",
+        ],
+    ),
+    e(
+        Msg::ShareOut,
+        None,
+        [
+            "Paylaş",
+            "Share",
+            "Compartir",
+            "Поделиться",
+            "共有",
+            "공유",
+            "分享",
+            "Compartilhar",
+            "Teilen",
+            "Partager",
         ],
     ),
     e(
