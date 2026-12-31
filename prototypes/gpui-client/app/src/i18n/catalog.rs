@@ -1711,6 +1711,7 @@ pub enum Msg {
     RecoveryFewCodes,
     DeviceCame,
     DeviceWent,
+    VitalCardBusy,
     ShareAsk,
     ShareNow,
     ShareInstead,
@@ -2100,7 +2101,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2063] = [
+pub static CATALOG: [Entry; 2064] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -29041,6 +29042,22 @@ pub static CATALOG: [Entry; 2063] = [
             "{name} saiu; usa-se o do sistema",
             "{name} ist weg; das des Systems wird verwendet",
             "{name} n’est plus là ; celui du système est utilisé",
+        ],
+    ),
+    e(
+        Msg::VitalCardBusy,
+        None,
+        [
+            "Ekran kartı (Bridge için)",
+            "Graphics card (for Bridge)",
+            "Tarjeta gráfica (para Bridge)",
+            "Видеокарта (для Bridge)",
+            "グラフィックカード（Bridge 分）",
+            "그래픽 카드(Bridge 사용분)",
+            "显卡（Bridge 使用）",
+            "Placa gráfica (para o Bridge)",
+            "Grafikkarte (für Bridge)",
+            "Carte graphique (pour Bridge)",
         ],
     ),
     e(

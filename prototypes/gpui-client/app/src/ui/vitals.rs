@@ -32,6 +32,8 @@ struct Look {
     frames: FramePulse,
     /// How long the server took to answer, in milliseconds.
     reach: Option<f32>,
+    /// How busy the graphics card was for Bridge since the look before, in percent (D29-06-03).
+    card: Option<f32>,
 }
 
 impl Look {
@@ -47,6 +49,8 @@ impl Look {
 struct Machine {
     load: Option<load::Load>,
     card: Option<u64>,
+    /// How long the busiest engine of the card worked for Bridge so far, in nanoseconds.
+    card_time: Option<u64>,
     charge: Option<u8>,
     draining: bool,
     heat: Option<Heat>,
@@ -60,6 +64,20 @@ pub(crate) struct Vitals {
     media: (Option<MediaLook>, Option<MediaLook>),
     screen: Option<GpuSpecs>,
     watching: bool,
+    /// The card's time at the look before, and when it was read.
+    card_before: Option<(u64, std::time::Instant)>,
+}
+
+/// Of a time the card worked between two readings, the part of the time between them; nothing when one is missing or
+/// the counter went back, as it does when the program draws on another card.
+fn busy_between(
+    before: Option<(u64, std::time::Instant)>,
+    now: Option<(u64, std::time::Instant)>,
+) -> Option<f32> {
+    let ((was, then), (is, at)) = (before?, now?);
+    let worked = is.checked_sub(was)?;
+    let passed = at.checked_duration_since(then)?.as_nanos();
+    (passed > 0).then(|| (worked as f64 * 100. / passed as f64).min(100.) as f32)
 }
 
 impl Vitals {
@@ -221,6 +239,7 @@ impl ClientView {
         }
         self.vitals.looks.clear();
         self.vitals.media = (None, None);
+        self.vitals.card_before = None;
         gpui::take_frame_pulse();
         cx.spawn(async move |this, cx| {
             let mut meter = load::Meter::default();
@@ -252,6 +271,7 @@ impl ClientView {
                     let machine = Machine {
                         load: meter.read(),
                         card: graphics::own_memory(),
+                        card_time: graphics::own_engine_time(),
                         charge: power.0,
                         draining: power.1,
                         heat: heat::heat(),
@@ -282,12 +302,15 @@ impl ClientView {
             })
         });
         let load = machine.load.unwrap_or_default();
+        let card_now = machine.card_time.map(|ns| (ns, std::time::Instant::now()));
         let look = Look {
             processor: load.own_processor,
             memory: load.own_memory as f32 / (1 << 20) as f32,
             frames: gpui::take_frame_pulse(),
             reach: self.state.reach.map(|reach| reach.as_secs_f32() * 1000.),
+            card: busy_between(self.vitals.card_before, card_now),
         };
+        self.vitals.card_before = card_now;
         self.vitals.media.0 = self.vitals.media.1.take();
         self.vitals.media.1 = self.state.media_look.take();
         self.vitals.add(look, machine);
@@ -340,6 +363,14 @@ impl ClientView {
                 more: frames.1,
                 past: all(Look::frame),
                 least: LEAST_FRAME,
+            },
+            Gauge {
+                key: "card",
+                name: Msg::VitalCardBusy,
+                value: now.card.map(|busy| i18n::percent(busy, 1)),
+                more: String::new(),
+                past: all(|l| l.card),
+                least: LEAST_PROCESSOR,
             },
             Gauge {
                 key: "reach",
@@ -560,6 +591,26 @@ mod tests {
         let unknown = gauge(None).words();
         assert_eq!(unknown, i18n::t(Msg::VitalUnknown));
         assert!(!unknown.trim().is_empty() && !unknown.chars().any(|c| c.is_ascii_digit()));
+    }
+
+    #[test]
+    fn the_card_is_as_busy_as_it_worked_between_two_readings() {
+        let start = std::time::Instant::now();
+        let later = start + Duration::from_secs(2);
+        assert_eq!(
+            busy_between(Some((0, start)), Some((500_000_000, later))),
+            Some(25.)
+        );
+        // Worked on more engines than one at a time never reads above all of it.
+        assert_eq!(
+            busy_between(Some((0, start)), Some((9_000_000_000, later))),
+            Some(100.)
+        );
+        assert_eq!(busy_between(None, Some((5, later))), None);
+        assert_eq!(busy_between(Some((5, start)), None), None);
+        // A counter that went back, or no time between, says nothing.
+        assert_eq!(busy_between(Some((9, start)), Some((5, later))), None);
+        assert_eq!(busy_between(Some((0, start)), Some((5, start))), None);
     }
 
     #[test]
