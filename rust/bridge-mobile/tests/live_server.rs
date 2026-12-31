@@ -17,7 +17,7 @@ use bridge_mobile::{
     RingEnd, RingPhase, RoundPhase, SealedStanding, SealedTrust, Stage, Trouble, Vault, VaultError,
     Watcher, opened_notice,
 };
-use bridge_net::{Api, Proof, Realtime, random_id};
+use bridge_net::{Api, Realtime, random_id};
 use tokio::sync::mpsc;
 
 const T: Duration = Duration::from_secs(20);
@@ -381,24 +381,45 @@ async fn a_phone_signs_in_stays_signed_in_talks_and_signs_out() {
 }
 
 /// Five tries of a second factor in five minutes from one address (`RL_2FA_MAX`, unchanged in the
-/// test server): the enrolment takes three, the phone two. Recovery codes, a code used twice and
+/// test server): the enrolment from a phone takes three, the signing in two; no other test here uses any. Recovery codes, a code used twice and
 /// the limit itself are tested on the server (`twoFactor` suites).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_second_step_with_the_code_of_an_app() {
     let base = base();
     let p = person(&base, "twofactor").await;
-    let proof = Proof {
-        password: p.password.clone(),
-        code: None,
-    };
-    let enrolment = p.api.begin_two_factor(&p.token, &proof).await.unwrap();
+    // Begun and confirmed from a phone that is signed in, as a person does it in the account's security.
+    let setting = Arc::new(Keys::default());
+    let (setter, mut told) = phone(&base, &setting);
+    setter
+        .sign_in(p.name.clone(), p.password.clone())
+        .await
+        .unwrap();
+    eventually(&mut told, || setter.link() == Link::Online).await;
+    let enrolment = setter.begin_two_factor(p.password.clone()).await.unwrap();
+    assert!(enrolment.secret.len() >= 16, "a secret for the app");
+    assert!(
+        enrolment
+            .picture
+            .as_ref()
+            .is_some_and(|png| png.starts_with(b"\x89PNG")),
+        "and its QR code"
+    );
+    assert!(
+        !setter.security().await.unwrap().two_factor,
+        "not on before a code"
+    );
     let confirmed_with = totp(&enrolment.secret);
-    let recovery = p
-        .api
-        .confirm_two_factor(&p.token, &confirmed_with)
+    let recovery = setter
+        .confirm_two_factor(confirmed_with.clone())
         .await
         .unwrap();
     assert!(!recovery.is_empty());
+    let seen = setter.security().await.unwrap();
+    assert!(
+        seen.two_factor && seen.codes_left as usize == recovery.len(),
+        "{seen:?}"
+    );
+    setter.sign_out().await.unwrap();
 
     let keys = Arc::new(Keys::default());
     let (bridge, _) = phone(&base, &keys);
@@ -3105,11 +3126,11 @@ async fn a_conversation_read_before_is_read_again_without_the_server() {
 }
 
 /// The account's security from a phone: the password changed (refused when the current one is wrong or the new one
-/// breaks a rule of the server's), the phone still signed in afterwards and again after a restart, and the authenticator
-/// app's secret given once the password is typed again. Confirming it is left to `a_second_step_with_the_code_of_an_app`,
-/// as the server allows few codes a minute from one address.
+/// breaks a rule of the server's), the phone still signed in afterwards and again after a restart. The second step is
+/// begun and confirmed from a phone in `a_second_step_with_the_code_of_an_app`: the server allows five tries of a second
+/// factor in five minutes from one address, and that test needs all five.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_phone_changes_its_password_and_begins_a_second_step() {
+async fn a_phone_changes_its_password() {
     let base = base();
     let p = person(&base, "guvenlik").await;
     let keys = Arc::new(Keys::default());
@@ -3155,22 +3176,6 @@ async fn a_phone_changes_its_password_and_begins_a_second_step() {
         "the old password no longer lets in"
     );
 
-    assert_eq!(
-        bridge.begin_two_factor("not it".into()).await,
-        Err(Trouble::WrongPassword)
-    );
-    let app = bridge.begin_two_factor(new.clone()).await.unwrap();
-    assert!(app.secret.len() >= 16, "a secret for the app");
-    assert!(
-        app.picture
-            .as_ref()
-            .is_some_and(|png| png.starts_with(b"\x89PNG")),
-        "and its QR code"
-    );
-    assert!(
-        !bridge.security().await.unwrap().two_factor,
-        "not on before a code"
-    );
     assert!(
         bridge
             .rename_passkey("nope".into(), "x".repeat(65))
