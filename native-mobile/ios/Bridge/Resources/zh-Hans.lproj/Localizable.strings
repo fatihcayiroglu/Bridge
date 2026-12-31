@@ -60,6 +60,8 @@
 "second_factor" = "这需要身份验证器应用中的代码或备用代码。";
 "pair_code" = "另一台设备上的代码";
 "pair_open" = "使用其他设备登录";
+"create_account" = "创建账户";
+"forgot_password" = "忘记密码？";
 "pair_help" = "在已登录的设备上用相机扫描，或在“设置 › 安全”中输入代码，然后在那里允许。";
 "pair_getting" = "正在获取代码…";
 "pair_waiting" = "正在等待另一台设备。";

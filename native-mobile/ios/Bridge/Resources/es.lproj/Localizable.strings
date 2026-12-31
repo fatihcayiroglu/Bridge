@@ -60,6 +60,8 @@
 "second_factor" = "Para esto se necesita un código de tu app de autenticación o un código de respaldo.";
 "pair_code" = "Código del otro dispositivo";
 "pair_open" = "Iniciar sesión con otro dispositivo";
+"create_account" = "Crear cuenta";
+"forgot_password" = "¿Olvidaste tu contraseña?";
 "pair_help" = "En un dispositivo con la sesión iniciada, escanea esto con la cámara o escribe el código en Ajustes › Seguridad. Luego permítelo allí.";
 "pair_getting" = "Obteniendo un código…";
 "pair_waiting" = "Esperando al otro dispositivo.";

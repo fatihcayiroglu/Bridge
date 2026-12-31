@@ -50,7 +50,9 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 
 1. The line's state is shown and what was written waits and goes once the line is back (core, tested against a server); what was read is kept only while the app runs.
 2. The sign-in, in Android Keystore (AES-256-GCM) and the iOS Keychain (this device only); there is no local store yet.
-3. Sign-in and the second step with an app's or a recovery code; sign-up and a forgotten password are not there.
+3. Sign-in and the second step with an app's or a recovery code. Making an account and setting a forgotten password anew open the
+   server's own page in the browser, as the desktop does, since the server may ask for proof that somebody is no machine
+   (`account_page` in `bridge-mobile/src/address.rs`, 2026-12-31).
 4. Servers, categories as headings, channels; unread only for direct messages.
 5. Read, older pages, write, reply, edit, delete, react, copy, send again or discard what failed; attachments are named, not opened or sent; no voice messages or stickers.
 7. Staying signed in, signing out here; signing in with another device both ways (this phone shows a code as squares and

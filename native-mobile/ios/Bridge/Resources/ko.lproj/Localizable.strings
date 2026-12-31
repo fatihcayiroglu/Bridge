@@ -60,6 +60,8 @@
 "second_factor" = "인증 앱의 코드나 백업 코드가 필요합니다.";
 "pair_code" = "다른 기기의 코드";
 "pair_open" = "다른 기기로 로그인";
+"create_account" = "계정 만들기";
+"forgot_password" = "비밀번호를 잊으셨나요?";
 "pair_help" = "로그인되어 있는 기기의 카메라로 스캔하거나 설정 › 보안에 코드를 입력하세요. 그런 다음 그곳에서 허용하세요.";
 "pair_getting" = "코드를 받는 중…";
 "pair_waiting" = "다른 기기의 허용을 기다리는 중입니다.";

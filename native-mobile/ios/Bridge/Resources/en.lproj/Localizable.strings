@@ -60,6 +60,8 @@
 "second_factor" = "This needs a code from your authenticator app, or a backup code.";
 "pair_code" = "Code on the other device";
 "pair_open" = "Sign in with another device";
+"create_account" = "Create Account";
+"forgot_password" = "Forgot your password?";
 "pair_help" = "On a device where you are signed in, scan this with the camera, or type the code under Settings › Security. Then allow it there.";
 "pair_getting" = "Getting a code…";
 "pair_waiting" = "Waiting for the other device.";

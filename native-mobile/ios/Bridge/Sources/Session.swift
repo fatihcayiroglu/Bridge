@@ -285,6 +285,17 @@ final class Session: ObservableObject {
     @Published private(set) var letIn = LetIn()
     @Published private(set) var devices = Devices()
 
+    /// The server's own page for making an account or setting a forgotten password anew, opened in the browser as on
+    /// the desktop; nil, with the problem on the sign-in screen, where the address is not one to sign in to.
+    func accountPageOf(typed: String, page: AccountPage) -> URL? {
+        do {
+            return URL(string: try accountPage(typed: typed, page: page))
+        } catch {
+            screen = .signIn(address: typed, problem: Problem.address(typed, error), busy: false)
+            return nil
+        }
+    }
+
     /// Shows a code for this device on the server typed in the sign-in form, and waits for another device to allow it.
     func pairWithAnother(typed: String) {
         let address: String

@@ -62,6 +62,8 @@
     <string name="second_factor" formatted="false">这需要身份验证器应用中的代码或备用代码。</string>
     <string name="pair_code" formatted="false">另一台设备上的代码</string>
     <string name="pair_open" formatted="false">使用其他设备登录</string>
+    <string name="create_account" formatted="false">创建账户</string>
+    <string name="forgot_password" formatted="false">忘记密码？</string>
     <string name="pair_help" formatted="false">在已登录的设备上用相机扫描，或在“设置 › 安全”中输入代码，然后在那里允许。</string>
     <string name="pair_getting" formatted="false">正在获取代码…</string>
     <string name="pair_waiting" formatted="false">正在等待另一台设备。</string>

@@ -24,6 +24,8 @@ import com.bridge.core.SessionsView
 import com.bridge.core.TalkView
 import com.bridge.core.Vault
 import com.bridge.core.Watcher
+import com.bridge.core.AccountPage
+import com.bridge.core.accountPage
 import com.bridge.core.serverAddress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -239,6 +241,17 @@ class Session(
                 Screen.Code(shown)
             }
         }
+    }
+
+    /**
+     * The server's own page for making an account or setting a forgotten password anew, opened in the browser as on the
+     * desktop; null, with the problem on the sign-in screen, where the address is not one to sign in to.
+     */
+    fun accountPageOf(typed: String, page: AccountPage): String? = try {
+        accountPage(typed, page)
+    } catch (e: Throwable) {
+        _screen.value = Screen.SignIn(typed, addressProblem(typed, e))
+        null
     }
 
     private var pairing: Job? = null

@@ -62,6 +62,8 @@
     <string name="second_factor" formatted="false">Bunun için doğrulama uygulamasındaki kod ya da bir yedek kod gerekiyor.</string>
     <string name="pair_code" formatted="false">Diğer cihazdaki kod</string>
     <string name="pair_open" formatted="false">Başka bir cihazla giriş yap</string>
+    <string name="create_account" formatted="false">Hesap Oluştur</string>
+    <string name="forgot_password" formatted="false">Şifremi unuttum</string>
     <string name="pair_help" formatted="false">Oturumunun açık olduğu bir cihazda bunu kamerayla tara ya da kodu Ayarlar › Güvenlik altına yaz. Sonra orada izin ver.</string>
     <string name="pair_getting" formatted="false">Kod alınıyor…</string>
     <string name="pair_waiting" formatted="false">Diğer cihazdaki onay bekleniyor.</string>

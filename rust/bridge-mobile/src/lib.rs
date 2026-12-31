@@ -19,7 +19,7 @@ mod talk;
 mod trouble;
 mod views;
 
-pub use address::server_address;
+pub use address::{AccountPage, account_page, server_address};
 pub use bridge::{Bridge, Entered, Vault, VaultError, Watcher};
 pub use cues::{CUE_RATE, Cue, cue_sound};
 pub use devices::{SessionRow, SessionsView};

@@ -62,6 +62,8 @@
     <string name="second_factor" formatted="false">Il faut pour cela un code de ton application d’authentification ou un code de secours.</string>
     <string name="pair_code" formatted="false">Code sur l’autre appareil</string>
     <string name="pair_open" formatted="false">Se connecter avec un autre appareil</string>
+    <string name="create_account" formatted="false">Créer un compte</string>
+    <string name="forgot_password" formatted="false">Mot de passe oublié ?</string>
     <string name="pair_help" formatted="false">Sur un appareil où vous êtes connecté, scannez ceci avec l’appareil photo ou saisissez le code dans Paramètres › Sécurité. Autorisez ensuite la connexion.</string>
     <string name="pair_getting" formatted="false">Obtention d’un code…</string>
     <string name="pair_waiting" formatted="false">En attente de l’autre appareil.</string>

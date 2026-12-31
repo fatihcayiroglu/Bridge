@@ -62,6 +62,8 @@
     <string name="second_factor" formatted="false">Для этого нужен код из приложения-аутентификатора или резервный код.</string>
     <string name="pair_code" formatted="false">Код на другом устройстве</string>
     <string name="pair_open" formatted="false">Войти с помощью другого устройства</string>
+    <string name="create_account" formatted="false">Создать аккаунт</string>
+    <string name="forgot_password" formatted="false">Забыли пароль?</string>
     <string name="pair_help" formatted="false">На устройстве, где вы уже вошли, отсканируйте это камерой или введите код в разделе «Настройки › Безопасность». Затем подтвердите вход там.</string>
     <string name="pair_getting" formatted="false">Получаем код…</string>
     <string name="pair_waiting" formatted="false">Ждём подтверждения на другом устройстве.</string>

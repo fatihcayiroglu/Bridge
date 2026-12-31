@@ -145,6 +145,16 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(Place.group(groupId: "3").key, "g:3")
     }
 
+    func testAnAccountIsMadeAndAPasswordSetAnewOnTheServersOwnPage() {
+        let session = Session(vault: MemoryVault(), defaults: defaults())
+        XCTAssertEqual(session.accountPageOf(typed: "Bridge.Example", page: .register)?.absoluteString,
+                       "https://bridge.example/?auth=register")
+        XCTAssertEqual(session.accountPageOf(typed: "http://localhost:3000", page: .forgot)?.absoluteString,
+                       "http://localhost:3000/?auth=forgot")
+        XCTAssertNil(session.accountPageOf(typed: "http://bridge.example", page: .register))
+        XCTAssertEqual(session.screen, .signIn(address: "http://bridge.example", problem: .addressPlain, busy: false))
+    }
+
     func testWithoutAKeptServerTheFirstScreenAsksForOne() async {
         let session = Session(vault: MemoryVault(), defaults: defaults())
         await session.start()

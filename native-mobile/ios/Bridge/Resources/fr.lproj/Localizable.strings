@@ -60,6 +60,8 @@
 "second_factor" = "Il faut pour cela un code de ton application d’authentification ou un code de secours.";
 "pair_code" = "Code sur l’autre appareil";
 "pair_open" = "Se connecter avec un autre appareil";
+"create_account" = "Créer un compte";
+"forgot_password" = "Mot de passe oublié ?";
 "pair_help" = "Sur un appareil où vous êtes connecté, scannez ceci avec l’appareil photo ou saisissez le code dans Paramètres › Sécurité. Autorisez ensuite la connexion.";
 "pair_getting" = "Obtention d’un code…";
 "pair_waiting" = "En attente de l’autre appareil.";

@@ -62,6 +62,8 @@
     <string name="second_factor" formatted="false">Para esto se necesita un código de tu app de autenticación o un código de respaldo.</string>
     <string name="pair_code" formatted="false">Código del otro dispositivo</string>
     <string name="pair_open" formatted="false">Iniciar sesión con otro dispositivo</string>
+    <string name="create_account" formatted="false">Crear cuenta</string>
+    <string name="forgot_password" formatted="false">¿Olvidaste tu contraseña?</string>
     <string name="pair_help" formatted="false">En un dispositivo con la sesión iniciada, escanea esto con la cámara o escribe el código en Ajustes › Seguridad. Luego permítelo allí.</string>
     <string name="pair_getting" formatted="false">Obteniendo un código…</string>
     <string name="pair_waiting" formatted="false">Esperando al otro dispositivo.</string>

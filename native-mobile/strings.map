@@ -62,6 +62,8 @@ theme_amoled ThemeAmoled
 second_factor PhoneSecondFactor
 pair_code PhonePairCode
 pair_open PairOpen
+create_account CreateAccount
+forgot_password ForgotPassword
 pair_help PairHelp
 pair_getting PairGetting
 pair_waiting PairWaiting

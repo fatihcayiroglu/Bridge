@@ -1,5 +1,6 @@
 package com.bridge.mobile
 
+import com.bridge.core.AccountPage
 import com.bridge.core.Bridge
 import com.bridge.core.Changed
 import com.bridge.core.Cue
@@ -79,6 +80,18 @@ class SessionTest {
         assertEquals(64, Trouble.Refused("X".repeat(500)).shown().code!!.length)
         assertEquals(Shown(Problem.Unexpected), IllegalStateException("stack and secrets").shown())
         assertEquals(Shown(Problem.SecondFactor), Trouble.SecondFactor().shown())
+    }
+
+    @Test
+    fun `an account is made and a password set anew on the server's own page`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val session = Session(scope, MemoryVault(), MemoryAddress())
+        assertEquals("https://bridge.example/?auth=register", session.accountPageOf("Bridge.Example", AccountPage.REGISTER))
+        assertEquals("http://10.0.2.2:3000/?auth=forgot", session.accountPageOf("http://10.0.2.2:3000", AccountPage.FORGOT))
+        assertNull(session.accountPageOf("http://bridge.example", AccountPage.REGISTER))
+        assertEquals(Problem.AddressPlain, (session.screen.value as Screen.SignIn).problem!!.problem)
+        session.close()
+        scope.cancel()
     }
 
     @Test

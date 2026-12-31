@@ -60,6 +60,8 @@
 "second_factor" = "Bunun için doğrulama uygulamasındaki kod ya da bir yedek kod gerekiyor.";
 "pair_code" = "Diğer cihazdaki kod";
 "pair_open" = "Başka bir cihazla giriş yap";
+"create_account" = "Hesap Oluştur";
+"forgot_password" = "Şifremi unuttum";
 "pair_help" = "Oturumunun açık olduğu bir cihazda bunu kamerayla tara ya da kodu Ayarlar › Güvenlik altına yaz. Sonra orada izin ver.";
 "pair_getting" = "Kod alınıyor…";
 "pair_waiting" = "Diğer cihazdaki onay bekleniyor.";

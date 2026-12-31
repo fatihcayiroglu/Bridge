@@ -60,6 +60,8 @@
 "second_factor" = "Dafür brauchst du einen Code aus deiner Authenticator-App oder einen Backup-Code.";
 "pair_code" = "Code auf dem anderen Gerät";
 "pair_open" = "Mit einem anderen Gerät anmelden";
+"create_account" = "Konto erstellen";
+"forgot_password" = "Passwort vergessen?";
 "pair_help" = "Scanne dies auf einem Gerät, auf dem du angemeldet bist, mit der Kamera oder gib den Code unter Einstellungen › Sicherheit ein. Erlaube es dann dort.";
 "pair_getting" = "Code wird geholt …";
 "pair_waiting" = "Warten auf das andere Gerät.";

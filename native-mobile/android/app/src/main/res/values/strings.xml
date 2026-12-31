@@ -62,6 +62,8 @@
     <string name="second_factor" formatted="false">This needs a code from your authenticator app, or a backup code.</string>
     <string name="pair_code" formatted="false">Code on the other device</string>
     <string name="pair_open" formatted="false">Sign in with another device</string>
+    <string name="create_account" formatted="false">Create Account</string>
+    <string name="forgot_password" formatted="false">Forgot your password?</string>
     <string name="pair_help" formatted="false">On a device where you are signed in, scan this with the camera, or type the code under Settings › Security. Then allow it there.</string>
     <string name="pair_getting" formatted="false">Getting a code…</string>
     <string name="pair_waiting" formatted="false">Waiting for the other device.</string>
