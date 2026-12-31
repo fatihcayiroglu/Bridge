@@ -53,11 +53,11 @@ class CallService : Service() {
         val app = application as BridgeApplication
         val hears = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         // Without the microphone the call is only heard; the system allows a microphone service only with it. Before
-        // Android 11 a service in front may use the microphone without saying so.
-        val kind = if (hears && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-        } else {
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        // Android 11 a service in front may use the microphone without saying so, and before Android 10 it names no kind.
+        val kind = when {
+            hears && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            else -> 0
         }
         ServiceCompat.startForeground(this, SHOWN, shown(intent?.getStringExtra(NAME).orEmpty()), kind)
         if (audio == null) audio = CallAudio(this, app.session, hears).also { it.start() }

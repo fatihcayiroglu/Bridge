@@ -1437,9 +1437,11 @@
     "note": "The shared core walks into the world and plays a round of Tower Chaos against a real server (live_server.rs); the Android screens are not driven."
    },
    "ios": {
-    "state": "gap",
-    "evidence": [],
-    "note": "No game test on iOS."
+    "state": "partial",
+    "evidence": [
+     "ios_core"
+    ],
+    "note": "The Swift session walks into the world of a voice channel on the simulator against a real server and to Tower Chaos's portal, where the match waits with this phone as its host (SessionTests.swift); no round between two phones there, and the iOS screens are not driven."
    },
    "chromium": {
     "state": "partial",
