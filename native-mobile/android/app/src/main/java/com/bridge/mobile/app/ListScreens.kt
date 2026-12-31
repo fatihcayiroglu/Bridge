@@ -334,7 +334,8 @@ fun ServerScreen(session: Session, server: ServerRow, open: (Route) -> Unit, bac
                 }
             }
         }
-    }    if (choosingNotices) NoticesDialog(session, server.id) { choosingNotices = false }
+    }
+    if (choosingNotices) NoticesDialog(session, server.id) { choosingNotices = false }
     if (renaming) {
         var name by rememberSaveable(server.id) { mutableStateOf(title) }
         AlertDialog(
