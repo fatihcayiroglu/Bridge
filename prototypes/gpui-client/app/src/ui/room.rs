@@ -415,19 +415,36 @@ impl ClientView {
         let filters_about = quiet(i18n::t(Msg::VoiceFiltersAbout))
             .px_2()
             .text_size(kit::text(kit::CAPTION));
-        let level = f32::from(self.state.audio_levels.mic.min(100)) / 100.;
+        // What the microphone hears and what the speaker plays, each beside its sign (D14-03-02).
+        let meter = |sign, percent: u8| {
+            let level = f32::from(percent.min(100)) / 100.;
+            let bar = div()
+                .flex_1()
+                .h(px(4.))
+                .rounded(px(2.))
+                .bg(theme::rgb(theme::FIELD))
+                .child(
+                    div()
+                        .h_full()
+                        .rounded(px(2.))
+                        .w(gpui::relative(level))
+                        .bg(theme::rgb(theme::LIVE)),
+                );
+            div()
+                .mx_2()
+                .flex()
+                .items_center()
+                .gap_1p5()
+                .child(icon(sign, 13., theme::rgb(theme::MUTED)))
+                .child(bar)
+        };
+        let levels = self.state.audio_levels;
         let meter = div()
-            .mx_2()
-            .h(px(4.))
-            .rounded(px(2.))
-            .bg(theme::rgb(theme::FIELD))
-            .child(
-                div()
-                    .h_full()
-                    .rounded(px(2.))
-                    .w(gpui::relative(level))
-                    .bg(theme::rgb(theme::LIVE)),
-            );
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(meter(Icon::Mic, levels.mic))
+            .child(meter(Icon::Speaker, levels.speaker));
         let list = |label, input: bool| {
             let (listed, chosen) = match input {
                 true => (&devices.inputs, &prefs.input_device),
