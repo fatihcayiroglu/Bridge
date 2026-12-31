@@ -143,10 +143,10 @@
       if (ok(f)) files = f.body.files as SharedFile[]; else error = why(f, true);
       return;
     }
+    // What waits here is read beside the list, so the list comes no later for it.
     if (what === 'tasks') {
       const channel = channelId;
-      const steps = await readWaitingTasks(owner, channel);
-      if (channel === channelId) waitingSteps = steps;
+      void readWaitingTasks(owner, channel).then((steps) => { if (channel === channelId) waitingSteps = steps; });
     }
     const a = await ask('GET', what);
     if (asked !== loads || !visible) return;
