@@ -426,27 +426,31 @@ impl Bridge {
         Ok(())
     }
 
-    /// What the microphone heard: 48 kHz, mono, 16 bits, any length.
-    pub fn microphone(&self, pcm: Vec<i16>) {
+    /// What the microphone heard: 48 kHz, mono, 16-bit samples, little-endian (as Android's `AudioRecord` and iOS's
+    /// buffers give them), any length.
+    pub fn microphone(&self, pcm: Vec<u8>) {
+        let (pairs, _) = pcm.as_chunks::<2>();
+        let samples: Vec<i16> = pairs.iter().map(|b| i16::from_le_bytes(*b)).collect();
         let calls = self.inner_arc().calls();
         if let Some(call) = calls.now.as_ref() {
-            call.microphone.hear(&pcm);
+            call.microphone.hear(&samples);
         }
     }
 
-    /// What the speaker plays next: `count` samples (48 kHz, mono, 16 bits), silence where nothing came. At most 100
-    /// ms at once.
-    pub fn speaker(&self, count: u32) -> Vec<i16> {
+    /// What the speaker plays next: `count` samples (48 kHz, mono, 16 bits, little-endian), silence where nothing
+    /// came. At most 100 ms at once.
+    pub fn speaker(&self, count: u32) -> Vec<u8> {
         let speaker = self
             .inner_arc()
             .calls()
             .now
             .as_ref()
             .map(|call| call.speaker.clone());
-        match speaker {
+        let samples = match speaker {
             Some(speaker) => speaker.mixed(count as usize),
             None => vec![0; (count as usize).min(SPEAKER_AT_MOST)],
-        }
+        };
+        samples.iter().flat_map(|s| s.to_le_bytes()).collect()
     }
 }
 

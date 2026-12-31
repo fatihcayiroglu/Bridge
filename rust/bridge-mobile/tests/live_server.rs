@@ -2561,6 +2561,11 @@ async fn two_phones_walk_into_the_world_and_play_a_round_of_tower_chaos() {
     phone_b.sign_out().await.unwrap();
 }
 
+fn samples(pcm: &[u8]) -> Vec<i16> {
+    let (pairs, _) = pcm.as_chunks::<2>();
+    pairs.iter().map(|b| i16::from_le_bytes(*b)).collect()
+}
+
 /// How high a tone is, from how often it crosses zero.
 fn pitch(pcm: &[i16]) -> f64 {
     let crossings = pcm.windows(2).filter(|w| (w[0] < 0) != (w[1] < 0)).count();
@@ -2595,7 +2600,7 @@ async fn two_phones_talk_in_the_call_of_a_voice_channel() {
     assert!(phone_a.call().is_none());
     assert_eq!(
         phone_a.speaker(960),
-        vec![0; 960],
+        vec![0; 1_920],
         "out of a call the speaker is silent"
     );
 
@@ -2644,7 +2649,7 @@ async fn two_phones_talk_in_the_call_of_a_voice_channel() {
                     })
                     .collect();
                 at += 960;
-                phone.microphone(frame);
+                phone.microphone(frame.iter().flat_map(|s| s.to_le_bytes()).collect());
                 std::thread::sleep(Duration::from_millis(20));
             }
         })
@@ -2655,7 +2660,7 @@ async fn two_phones_talk_in_the_call_of_a_voice_channel() {
             let mut heard = Vec::new();
             let until = std::time::Instant::now() + Duration::from_secs(20);
             while std::time::Instant::now() < until {
-                let pcm = phone.speaker(960);
+                let pcm = samples(&phone.speaker(960));
                 if pcm.iter().any(|&s| s.unsigned_abs() > 1_000) {
                     heard.extend(pcm);
                     if heard.len() >= 48_000 {
@@ -2700,7 +2705,7 @@ async fn two_phones_talk_in_the_call_of_a_voice_channel() {
     let _ = phone_b.speaker(4_800);
     let mut later = Vec::new();
     for _ in 0..25 {
-        later.extend(phone_b.speaker(960));
+        later.extend(samples(&phone_b.speaker(960)));
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
     assert!(
