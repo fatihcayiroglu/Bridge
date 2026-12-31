@@ -44,6 +44,7 @@ import myCalendarRouter                     from '../routes/myCalendar';
 import channelPlaylistsRouter               from '../routes/channelPlaylists';
 import gamesRouter                          from '../routes/games';
 import serverGamesRouter                    from '../routes/serverGames';
+import gameCoursesRouter                    from '../routes/gameCourses';
 import serverTournamentsRouter              from '../routes/serverTournaments';
 import soundboardRouter                     from '../routes/soundboard';
 import discoverRouter, { adminDiscoverRouter } from '../routes/discover';
@@ -203,6 +204,7 @@ export function setupRoutes(app: Application): void {
   mountApi('/account/media', accountMediaRouter); // D10-21-05/06/08 a person's own media library
   mountApi('/account/calendar', myCalendarRouter); // D10-11-05 a person's own calendar across their communities
   mountApi('/servers', serverGamesRouter);
+  mountApi('/servers', gameCoursesRouter); // D10-20-02: Mini Golf courses a community draws
   mountApi('/servers', serverTournamentsRouter);
   mountApi('/games', gamesRouter);
   mountApi('/polls', pollsRouter);

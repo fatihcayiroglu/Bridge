@@ -32,6 +32,7 @@ import { broughtHere, invite, seek, stopSeeking } from '../../lib/social-world/m
 import { parseAppearance, parseEmote, type Appearance, type Emote } from '../../lib/social-world/avatar';
 import { ROOM_SPAWNS, nearestClear, roomAllows, roomSolids, standsInside, type Room } from '../../lib/social-world/room-decor';
 import { WorldRooms } from '../../db/repositories/WorldRoomRepository';
+import { GameCourses } from '../../db/repositories/GameCourseRepository';
 
 export const MAX_OCCUPANTS = 16;
 export const LEASE_MS = 30_000;
@@ -302,7 +303,15 @@ export function registerSocialWorldHandlers(
     if (!isGame(game)) return refuse(channelId, 'game-watch', 'INVALID');
     if (await reaches(channelId, 'game-watch', game)) await watchGame(channelId, room(channelId), game, me, socket);
   });
-  onWorld('world:game-start', async channelId => startGame(channelId, me, socket));
+  onWorld('world:game-start', async (channelId, { course }) => {
+    // A community's Mini Golf course, by its id: one of this channel's community, read again as the round starts.
+    if (course === undefined || course === null) return startGame(channelId, me, socket, course);
+    if (!id(course)) return refuse(channelId, 'game-start', 'INVALID');
+    const channel = await Channels.findById(channelId) as { serverId?: unknown } | null;
+    const kept = channel?.serverId ? await GameCourses.find(String(channel.serverId), course) : null;
+    if (!kept) return refuse(channelId, 'game-start', 'NO_COURSE');
+    startGame(channelId, me, socket, { course: { name: kept.name, holes: kept.holes } });
+  });
   onWorld('world:game-input', async (channelId, { sequence, input }) => playGame(channelId, me, socket, sequence, input));
   onWorld('world:game-leave', async channelId => leaveGame(channelId, me, socket));
 

@@ -26,7 +26,6 @@ use std::time::{Duration, Instant};
 
 use bridge_game_core::escape::nearest_interactable;
 use bridge_game_core::games::{CATALOG, Control, Game, Info, lookup};
-use bridge_game_core::golf::HOLES;
 use bridge_game_core::kit::{Rng, Vec2, js_atan2};
 use bridge_game_core::pool;
 use bridge_game_core::protocol::{Intent, Target};
@@ -400,7 +399,7 @@ impl Arcade {
         let noise = self.bot_rng.range(-0.06, 0.06);
         if let Game::Golf(g) = &self.game {
             let ball = self.game.position(id)?;
-            let cup = HOLES[g.hole.min(HOLES.len() - 1)].cup;
+            let cup = g.holes[g.hole.min(g.holes.len() - 1)].cup;
             let angle = js_atan2(cup.z - ball.z, cup.x - ball.x) + noise;
             let power = (ball.dist(cup) / 22.0).clamp(0.15, 1.0);
             return Intent::shot(angle, power).ok();

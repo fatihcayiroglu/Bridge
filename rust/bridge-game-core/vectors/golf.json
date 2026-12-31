@@ -16254,5 +16254,1647 @@
     "p1 reached the stroke limit"
    ]
   }
+ },
+ {
+  "seed": 5,
+  "n": 3,
+  "ticks": 30000,
+  "log": [
+   {
+    "t": 3,
+    "id": "p0",
+    "angle": 0.400785,
+    "power": 0.766839,
+    "error": null
+   },
+   {
+    "t": 53,
+    "id": "p0",
+    "angle": 1,
+    "power": 0.3,
+    "error": "ball_in_motion"
+   },
+   {
+    "t": 69,
+    "id": "p1",
+    "angle": 0.387083,
+    "power": 0.788596,
+    "error": null
+   },
+   {
+    "t": 97,
+    "id": "p0",
+    "angle": 0.5,
+    "power": 0.5,
+    "error": "ball_in_motion"
+   },
+   {
+    "t": 106,
+    "id": "p1",
+    "angle": 1,
+    "power": 0.3,
+    "error": "ball_in_motion"
+   },
+   {
+    "t": 135,
+    "id": "p2",
+    "angle": 0.548493,
+    "power": 0.779275,
+    "error": null
+   },
+   {
+    "t": 159,
+    "id": "p2",
+    "angle": 1,
+    "power": 0.3,
+    "error": "ball_in_motion"
+   },
+   {
+    "t": 194,
+    "id": "p0",
+    "angle": 0.5,
+    "power": 0.5,
+    "error": "ball_in_motion"
+   },
+   {
+    "t": 198,
+    "id": "p0",
+    "angle": 1.39363,
+    "power": 0.403416,
+    "error": null
+   },
+   {
+    "t": 212,
+    "id": "p0",
+    "angle": 1,
+    "power": 0.3,
+    "error": "ball_in_motion"
+   },
+   {
+    "t": 255,
+    "id": "p1",
+    "angle": 1.436869,
+    "power": 0.41782,
+    "error": null
+   },
+   {
+    "t": 265,
+    "id": "p1",
+    "angle": 1,
+    "power": 0.3,
+    "error": "ball_in_motion"
+   },
+   {
+    "t": 291,
+    "id": "p0",
+    "angle": 0.5,
+    "power": 0.5,
+    "error": "ball_in_motion"
+   },
+   {
+    "t": 315,
+    "id": "p2",
+    "angle": 1.293999,
+    "power": 0.594324,
+    "error": null
+   },
+   {
+    "t": 318,
+    "id": "p2",
+    "angle": 1,
+    "power": 0.3,
+    "error": "ball_in_motion"
+   },
+   {
+    "t": 363,
+    "id": "p0",
+    "angle": 1.975618,
+    "power": 0.080124,
+    "error": null
+   },
+   {
+    "t": 371,
+    "id": "p0",
+    "angle": 1,
+    "power": 0.3,
+    "error": "ball_in_motion"
+   },
+   {
+    "t": 378,
+    "id": "p1",
+    "angle": 1.448296,
+    "power": 0.097606,
+    "error": null
+   },
+   {
+    "t": 388,
+    "id": "p0",
+    "angle": 0.5,
+    "power": 0.5,
+    "error": "ball_in_motion"
+   },
+   {
+    "t": 396,
+    "id": "p2",
+    "angle": 1.392882,
+    "power": 0.525806,
+    "error": null
+   },
+   {
+    "t": 424,
+    "id": "p2",
+    "angle": 1,
+    "power": 0.3,
+    "error": "ball_in_motion"
+   },
+   {
+    "t": 438,
+    "id": "p0",
+    "angle": 1.992236,
+    "power": 0.167662,
+    "error": null
+   },
+   {
+    "t": 453,
+    "id": "p1",
+    "angle": 0.849381,
+    "power": 0.05,
+    "error": null
+   },
+   {
+    "t": 462,
+    "id": "p2",
+    "angle": 1.275304,
+    "power": 0.485216,
+    "error": null
+   },
+   {
+    "t": 477,
+    "id": "p2",
+    "angle": 1,
+    "power": 0.3,
+    "error": "ball_in_motion"
+   },
+   {
+    "t": 485,
+    "id": "p0",
+    "angle": 0.5,
+    "power": 0.5,
+    "error": "ball_in_motion"
+   },
+   {
+    "t": 501,
+    "id": "p1",
+    "angle": 0.918699,
+    "power": 0.096176,
+    "error": null
+   },
+   {
+    "t": 507,
+    "id": "p2",
+    "angle": 1.800433,
+    "power": 0.367018,
+    "error": null
+   },
+   {
+    "t": 530,
+    "id": "p2",
+    "angle": 1,
+    "power": 0.3,
+    "error": "ball_in_motion"
+   },
+   {
+    "t": 564,
+    "id": "p2",
+    "angle": 0.408486,
+    "power": 0.074938,
+    "error": null
+   },
+   {
+    "t": 573,
+    "id": "p2",
+    "angle": 0.727471,
+    "power": 0.147736,
+    "error": null
+   },
+   {
+    "t": 582,
+    "id": "p0",
+    "angle": 0.5,
+    "power": 0.5,
+    "error": "ball_in_motion"
+   },
+   {
+    "t": 583,
+    "id": "p2",
+    "angle": 1,
+    "power": 0.3,
+    "error": "ball_in_motion"
+   },
+   {
+    "t": 594,
+    "id": "p2",
+    "angle": -0.023233,
+    "power": 0.097203,
+    "error": null
+   },
+   {
+    "t": 603,
+    "id": "p0",
+    "angle": 0.03821,
+    "power": 0.365496,
+    "error": null
+   },
+   {
+    "t": 636,
+    "id": "p0",
+    "angle": 1,
+    "power": 0.3,
+    "error": "ball_in_motion"
+   },
+   {
+    "t": 648,
+    "id": "p1",
+    "angle": -0.045276,
+    "power": 0.407604,
+    "error": null
+   },
+   {
+    "t": 679,
+    "id": "p0",
+    "angle": 0.5,
+    "power": 0.5,
+    "error": "ball_in_motion"
+   },
+   {
+    "t": 689,
+    "id": "p1",
+    "angle": 1,
+    "power": 0.3,
+    "error": "ball_in_motion"
+   },
+   {
+    "t": 690,
+    "id": "p2",
+    "angle": -0.020153,
+    "power": 0.442396,
+    "error": null
+   },
+   {
+    "t": 735,
+    "id": "p0",
+    "angle": -0.207007,
+    "power": 0.234187,
+    "error": null
+   },
+   {
+    "t": 742,
+    "id": "p0",
+    "angle": 1,
+    "power": 0.3,
+    "error": "ball_in_motion"
+   },
+   {
+    "t": 759,
+    "id": "p1",
+    "angle": -0.385173,
+    "power": 0.121828,
+    "error": null
+   },
+   {
+    "t": 771,
+    "id": "p2",
+    "angle": -0.878278,
+    "power": 0.15364,
+    "error": null
+   },
+   {
+    "t": 776,
+    "id": "p0",
+    "angle": 0.5,
+    "power": 0.5,
+    "error": "ball_in_motion"
+   },
+   {
+    "t": 789,
+    "id": "p0",
+    "angle": -0.700521,
+    "power": 0.08515,
+    "error": null
+   },
+   {
+    "t": 795,
+    "id": "p0",
+    "angle": 1,
+    "power": 0.3,
+    "error": "ball_in_motion"
+   },
+   {
+    "t": 798,
+    "id": "p1",
+    "angle": -0.136772,
+    "power": 0.05,
+    "error": null
+   },
+   {
+    "t": 804,
+    "id": "p2",
+    "angle": -0.404218,
+    "power": 0.05,
+    "error": null
+   },
+   {
+    "t": 810,
+    "id": "p0",
+    "angle": -0.613353,
+    "power": 0.095901,
+    "error": null
+   },
+   {
+    "t": 822,
+    "id": "p1",
+    "angle": -0.161537,
+    "power": 0.171858,
+    "error": null
+   },
+   {
+    "t": 840,
+    "id": "p2",
+    "angle": -0.330617,
+    "power": 0.085097,
+    "error": null
+   },
+   {
+    "t": 843,
+    "id": "p0",
+    "angle": -0.777083,
+    "power": 0.05,
+    "error": null
+   },
+   {
+    "t": 849,
+    "id": "p1",
+    "angle": -0.789451,
+    "power": 0.077618,
+    "error": null
+   },
+   {
+    "t": 855,
+    "id": "p0",
+    "angle": -0.325332,
+    "power": 0.05,
+    "error": null
+   },
+   {
+    "t": 861,
+    "id": "p0",
+    "angle": -0.46077,
+    "power": 0.106862,
+    "error": null
+   }
+  ],
+  "frames": [
+   {
+    "t": 50,
+    "hole": 0,
+    "order": [
+     "p0",
+     "p1",
+     "p2"
+    ],
+    "turn": 0,
+    "moving": "p0",
+    "done": false,
+    "event": "p0 shot",
+    "balls": [
+     {
+      "id": "p0",
+      "x": 15.960283342301063,
+      "z": 2.9283776799695573,
+      "vx": -2.510588060004977,
+      "vz": -1.0637834808664521,
+      "holed": false,
+      "strokes": [
+       1
+      ]
+     },
+     {
+      "id": "p1",
+      "x": 2,
+      "z": 2,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       0
+      ]
+     },
+     {
+      "id": "p2",
+      "x": 2,
+      "z": 2,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       0
+      ]
+     }
+    ],
+    "hud": [
+     "Hole 1/2 — Dog Leg (par 3)",
+     "Turn: p0",
+     "p0 shot"
+    ],
+    "focus": {
+     "x": 15.9603,
+     "y": 0,
+     "z": 2.9284
+    }
+   },
+   {
+    "t": 100,
+    "hole": 0,
+    "order": [
+     "p0",
+     "p1",
+     "p2"
+    ],
+    "turn": 1,
+    "moving": "p1",
+    "done": false,
+    "event": "p1 shot",
+    "balls": [
+     {
+      "id": "p0",
+      "x": 14.901111514294106,
+      "z": 2.4795866130548636,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       1
+      ]
+     },
+     {
+      "id": "p1",
+      "x": 16.8551334076082,
+      "z": 4.150815502748691,
+      "vx": 6.867762492187472,
+      "vz": -2.015738857258296,
+      "holed": false,
+      "strokes": [
+       1
+      ]
+     },
+     {
+      "id": "p2",
+      "x": 2,
+      "z": 2,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       0
+      ]
+     }
+    ],
+    "hud": [
+     "Hole 1/2 — Dog Leg (par 3)",
+     "Turn: p1",
+     "p1 shot"
+    ],
+    "focus": {
+     "x": 16.8551,
+     "y": 0,
+     "z": 4.1508
+    }
+   },
+   {
+    "t": 150,
+    "hole": 0,
+    "order": [
+     "p0",
+     "p1",
+     "p2"
+    ],
+    "turn": 2,
+    "moving": "p2",
+    "done": false,
+    "event": "p2 shot",
+    "balls": [
+     {
+      "id": "p0",
+      "x": 14.901111514294106,
+      "z": 2.4795866130548636,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       1
+      ]
+     },
+     {
+      "id": "p1",
+      "x": 14.17963968793248,
+      "z": 2.407144132069309,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       1
+      ]
+     },
+     {
+      "id": "p2",
+      "x": 9.62602929319734,
+      "z": 5.177933082851606,
+      "vx": 8.423524335895689,
+      "vz": -3.70588089554382,
+      "holed": false,
+      "strokes": [
+       1
+      ]
+     }
+    ],
+    "hud": [
+     "Hole 1/2 — Dog Leg (par 3)",
+     "Turn: p2",
+     "p2 shot"
+    ],
+    "focus": {
+     "x": 9.626,
+     "y": 0,
+     "z": 5.1779
+    }
+   },
+   {
+    "t": 200,
+    "hole": 0,
+    "order": [
+     "p0",
+     "p1",
+     "p2"
+    ],
+    "turn": 0,
+    "moving": "p0",
+    "done": false,
+    "event": "p0 shot",
+    "balls": [
+     {
+      "id": "p0",
+      "x": 15.065050579690851,
+      "z": 3.3952246672003885,
+      "vx": 1.0529791501544796,
+      "vz": 5.881135028859313,
+      "holed": false,
+      "strokes": [
+       2
+      ]
+     },
+     {
+      "id": "p1",
+      "x": 14.17963968793248,
+      "z": 2.407144132069309,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       1
+      ]
+     },
+     {
+      "id": "p2",
+      "x": 7.843269725440885,
+      "z": 0.7578128348505626,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       1
+      ]
+     }
+    ],
+    "hud": [
+     "Hole 1/2 — Dog Leg (par 3)",
+     "Turn: p0",
+     "p0 shot"
+    ],
+    "focus": {
+     "x": 15.0651,
+     "y": 0,
+     "z": 3.3952
+    }
+   },
+   {
+    "t": 250,
+    "hole": 0,
+    "order": [
+     "p0",
+     "p1",
+     "p2"
+    ],
+    "turn": 0,
+    "moving": "p0",
+    "done": false,
+    "event": "p0 shot",
+    "balls": [
+     {
+      "id": "p0",
+      "x": 15.653141423460609,
+      "z": 9.977639319508015,
+      "vx": -0.0733874236964609,
+      "vz": 0.12983571153853185,
+      "holed": false,
+      "strokes": [
+       2
+      ]
+     },
+     {
+      "id": "p1",
+      "x": 14.17963968793248,
+      "z": 2.407144132069309,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       1
+      ]
+     },
+     {
+      "id": "p2",
+      "x": 7.843269725440885,
+      "z": 0.7578128348505626,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       1
+      ]
+     }
+    ],
+    "hud": [
+     "Hole 1/2 — Dog Leg (par 3)",
+     "Turn: p0",
+     "p0 shot"
+    ],
+    "focus": {
+     "x": 15.6531,
+     "y": 0,
+     "z": 9.9776
+    }
+   },
+   {
+    "t": 300,
+    "hole": 0,
+    "order": [
+     "p0",
+     "p1",
+     "p2"
+    ],
+    "turn": 1,
+    "moving": "p1",
+    "done": false,
+    "event": "p1 shot",
+    "balls": [
+     {
+      "id": "p0",
+      "x": 15.650227985548035,
+      "z": 9.982545146892912,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       2
+      ]
+     },
+     {
+      "id": "p1",
+      "x": 14.709860094670919,
+      "z": 10.424203539291375,
+      "vx": -0.3160614230115142,
+      "vz": 1.0354120194531313,
+      "holed": false,
+      "strokes": [
+       2
+      ]
+     },
+     {
+      "id": "p2",
+      "x": 7.843269725440885,
+      "z": 0.7578128348505626,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       1
+      ]
+     }
+    ],
+    "hud": [
+     "Hole 1/2 — Dog Leg (par 3)",
+     "Turn: p1",
+     "p1 shot"
+    ],
+    "focus": {
+     "x": 14.7099,
+     "y": 0,
+     "z": 10.4242
+    }
+   },
+   {
+    "t": 350,
+    "hole": 0,
+    "order": [
+     "p0",
+     "p1",
+     "p2"
+    ],
+    "turn": 2,
+    "moving": "p2",
+    "done": false,
+    "event": "p2 shot",
+    "balls": [
+     {
+      "id": "p0",
+      "x": 15.650227985548035,
+      "z": 9.982545146892912,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       2
+      ]
+     },
+     {
+      "id": "p1",
+      "x": 14.590510215956293,
+      "z": 10.723163537191553,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       2
+      ]
+     },
+     {
+      "id": "p2",
+      "x": 10.886055642109634,
+      "z": 1.702606348082021,
+      "vx": 0.6695421555080938,
+      "vz": -1.696893008539401,
+      "holed": false,
+      "strokes": [
+       2
+      ]
+     }
+    ],
+    "hud": [
+     "Hole 1/2 — Dog Leg (par 3)",
+     "Turn: p2",
+     "p2 shot"
+    ],
+    "focus": {
+     "x": 10.8861,
+     "y": 0,
+     "z": 1.7026
+    }
+   },
+   {
+    "t": 400,
+    "hole": 0,
+    "order": [
+     "p0",
+     "p1",
+     "p2"
+    ],
+    "turn": 2,
+    "moving": "p2",
+    "done": false,
+    "event": "p2 shot",
+    "balls": [
+     {
+      "id": "p0",
+      "x": 15.447689792022043,
+      "z": 10.393626731606233,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       3
+      ]
+     },
+     {
+      "id": "p1",
+      "x": 14.550838959680044,
+      "z": 11.32948179850629,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       3
+      ]
+     },
+     {
+      "id": "p2",
+      "x": 11.42805201029948,
+      "z": 3.1943045745306686,
+      "vx": 1.3473090871979265,
+      "vz": 7.492726054672607,
+      "holed": false,
+      "strokes": [
+       3
+      ]
+     }
+    ],
+    "hud": [
+     "Hole 1/2 — Dog Leg (par 3)",
+     "Turn: p2",
+     "p2 shot"
+    ],
+    "focus": {
+     "x": 11.4281,
+     "y": 0,
+     "z": 3.1943
+    }
+   },
+   {
+    "t": 450,
+    "hole": 0,
+    "order": [
+     "p0",
+     "p1",
+     "p2"
+    ],
+    "turn": 1,
+    "moving": null,
+    "done": false,
+    "event": "p0 holed out in 4",
+    "balls": [
+     {
+      "id": "p0",
+      "x": 15,
+      "z": 12,
+      "vx": 0,
+      "vz": 0,
+      "holed": true,
+      "strokes": [
+       4
+      ]
+     },
+     {
+      "id": "p1",
+      "x": 14.550838959680044,
+      "z": 11.32948179850629,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       3
+      ]
+     },
+     {
+      "id": "p2",
+      "x": 12.721033712030678,
+      "z": 2.5005321966722374,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       3
+      ]
+     }
+    ],
+    "hud": [
+     "Hole 1/2 — Dog Leg (par 3)",
+     "Turn: p1",
+     "p0 holed out in 4"
+    ],
+    "focus": {
+     "x": 14.5508,
+     "y": 0,
+     "z": 11.3295
+    }
+   },
+   {
+    "t": 500,
+    "hole": 0,
+    "order": [
+     "p0",
+     "p1",
+     "p2"
+    ],
+    "turn": 1,
+    "moving": null,
+    "done": false,
+    "event": "p2 shot",
+    "balls": [
+     {
+      "id": "p0",
+      "x": 15,
+      "z": 12,
+      "vx": 0,
+      "vz": 0,
+      "holed": true,
+      "strokes": [
+       4
+      ]
+     },
+     {
+      "id": "p1",
+      "x": 14.604314854700286,
+      "z": 11.438289446247323,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       4
+      ]
+     },
+     {
+      "id": "p2",
+      "x": 14.690484894386838,
+      "z": 3.9814276679290748,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       4
+      ]
+     }
+    ],
+    "hud": [
+     "Hole 1/2 — Dog Leg (par 3)",
+     "Turn: p1",
+     "p2 shot"
+    ],
+    "focus": {
+     "x": 14.6043,
+     "y": 0,
+     "z": 11.4383
+    }
+   },
+   {
+    "t": 550,
+    "hole": 0,
+    "order": [
+     "p0",
+     "p1",
+     "p2"
+    ],
+    "turn": 2,
+    "moving": "p2",
+    "done": false,
+    "event": "p2 shot",
+    "balls": [
+     {
+      "id": "p0",
+      "x": 15,
+      "z": 12,
+      "vx": 0,
+      "vz": 0,
+      "holed": true,
+      "strokes": [
+       4
+      ]
+     },
+     {
+      "id": "p1",
+      "x": 15,
+      "z": 12,
+      "vx": 0,
+      "vz": 0,
+      "holed": true,
+      "strokes": [
+       5
+      ]
+     },
+     {
+      "id": "p2",
+      "x": 12.817374052360547,
+      "z": 10.537599946385471,
+      "vx": -0.44958826505512245,
+      "vz": 0.900600327543431,
+      "holed": false,
+      "strokes": [
+       5
+      ]
+     }
+    ],
+    "hud": [
+     "Hole 1/2 — Dog Leg (par 3)",
+     "Turn: p2",
+     "p2 shot"
+    ],
+    "focus": {
+     "x": 12.8174,
+     "y": 0,
+     "z": 10.5376
+    }
+   },
+   {
+    "t": 600,
+    "hole": 0,
+    "order": [
+     "p0",
+     "p1",
+     "p2"
+    ],
+    "turn": 2,
+    "moving": "p2",
+    "done": false,
+    "event": "p2 shot",
+    "balls": [
+     {
+      "id": "p0",
+      "x": 15,
+      "z": 12,
+      "vx": 0,
+      "vz": 0,
+      "holed": true,
+      "strokes": [
+       4
+      ]
+     },
+     {
+      "id": "p1",
+      "x": 15,
+      "z": 12,
+      "vx": 0,
+      "vz": 0,
+      "holed": true,
+      "strokes": [
+       5
+      ]
+     },
+     {
+      "id": "p2",
+      "x": 13.704132759211776,
+      "z": 11.80860864435181,
+      "vx": 0.19873220770897995,
+      "vz": 0.15113272565321198,
+      "holed": false,
+      "strokes": [
+       8
+      ]
+     }
+    ],
+    "hud": [
+     "Hole 1/2 — Dog Leg (par 3)",
+     "Turn: p2",
+     "p2 shot"
+    ],
+    "focus": {
+     "x": 13.7041,
+     "y": 0,
+     "z": 11.8086
+    }
+   },
+   {
+    "t": 650,
+    "hole": 1,
+    "order": [
+     "p0",
+     "p1",
+     "p2"
+    ],
+    "turn": 1,
+    "moving": "p1",
+    "done": false,
+    "event": "p1 shot",
+    "balls": [
+     {
+      "id": "p0",
+      "x": 7.084911925648039,
+      "z": 5.900513084219583,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       4,
+       1
+      ]
+     },
+     {
+      "id": "p1",
+      "x": 2.439286048184652,
+      "z": 4.457443802028126,
+      "vx": 6.035472605379973,
+      "vz": -0.27344893235108536,
+      "holed": false,
+      "strokes": [
+       5,
+       1
+      ]
+     },
+     {
+      "id": "p2",
+      "x": 1.5,
+      "z": 4.5,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       9,
+       0
+      ]
+     }
+    ],
+    "hud": [
+     "Hole 2/2 — Crosswind (par 2)",
+     "Turn: p1",
+     "p1 shot"
+    ],
+    "focus": {
+     "x": 2.4393,
+     "y": 0,
+     "z": 4.4574
+    }
+   },
+   {
+    "t": 700,
+    "hole": 1,
+    "order": [
+     "p0",
+     "p1",
+     "p2"
+    ],
+    "turn": 2,
+    "moving": "p2",
+    "done": false,
+    "event": "p2 shot",
+    "balls": [
+     {
+      "id": "p0",
+      "x": 7.084911925648039,
+      "z": 5.900513084219583,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       4,
+       1
+      ]
+     },
+     {
+      "id": "p1",
+      "x": 8.207622363228252,
+      "z": 5.225277433599912,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       5,
+       1
+      ]
+     },
+     {
+      "id": "p2",
+      "x": 4.9010716060969175,
+      "z": 4.5129373766817835,
+      "vx": 5.317693522358008,
+      "vz": 0.36670972042991773,
+      "holed": false,
+      "strokes": [
+       9,
+       1
+      ]
+     }
+    ],
+    "hud": [
+     "Hole 2/2 — Crosswind (par 2)",
+     "Turn: p2",
+     "p2 shot"
+    ],
+    "focus": {
+     "x": 4.9011,
+     "y": 0,
+     "z": 4.5129
+    }
+   },
+   {
+    "t": 750,
+    "hole": 1,
+    "order": [
+     "p0",
+     "p1",
+     "p2"
+    ],
+    "turn": 0,
+    "moving": "p0",
+    "done": false,
+    "event": "p0 shot",
+    "balls": [
+     {
+      "id": "p0",
+      "x": 9.005931259439816,
+      "z": 5.497069327540413,
+      "vx": 1.161650259280939,
+      "vz": -0.2439645121252199,
+      "holed": false,
+      "strokes": [
+       4,
+       2
+      ]
+     },
+     {
+      "id": "p1",
+      "x": 8.207622363228252,
+      "z": 5.225277433599912,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       5,
+       1
+      ]
+     },
+     {
+      "id": "p2",
+      "x": 9.382977493313808,
+      "z": 5.367007311847765,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       9,
+       1
+      ]
+     }
+    ],
+    "hud": [
+     "Hole 2/2 — Crosswind (par 2)",
+     "Turn: p0",
+     "p0 shot"
+    ],
+    "focus": {
+     "x": 9.0059,
+     "y": 0,
+     "z": 5.4971
+    }
+   },
+   {
+    "t": 800,
+    "hole": 1,
+    "order": [
+     "p0",
+     "p1",
+     "p2"
+    ],
+    "turn": 1,
+    "moving": "p1",
+    "done": false,
+    "event": "p1 shot",
+    "balls": [
+     {
+      "id": "p0",
+      "x": 9.433956544337109,
+      "z": 5.269533920575005,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       4,
+       3
+      ]
+     },
+     {
+      "id": "p1",
+      "x": 8.831504246172667,
+      "z": 4.994094980384598,
+      "vx": 0.3170116101092801,
+      "vz": -0.04363071230133844,
+      "holed": false,
+      "strokes": [
+       5,
+       3
+      ]
+     },
+     {
+      "id": "p2",
+      "x": 9.979305179759663,
+      "z": 4.6481753407765405,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       9,
+       2
+      ]
+     }
+    ],
+    "hud": [
+     "Hole 2/2 — Crosswind (par 2)",
+     "Turn: p1",
+     "p1 shot"
+    ],
+    "focus": {
+     "x": 8.8315,
+     "y": 0,
+     "z": 4.9941
+    }
+   },
+   {
+    "t": 850,
+    "hole": 1,
+    "order": [
+     "p0",
+     "p1",
+     "p2"
+    ],
+    "turn": 1,
+    "moving": "p1",
+    "done": false,
+    "event": "p1 shot",
+    "balls": [
+     {
+      "id": "p0",
+      "x": 9.798494584308644,
+      "z": 4.99365885730175,
+      "vx": 0,
+      "vz": 0,
+      "holed": false,
+      "strokes": [
+       4,
+       5
+      ]
+     },
+     {
+      "id": "p1",
+      "x": 10.075989689015808,
+      "z": 4.728064387982665,
+      "vx": 0.6492259740739619,
+      "vz": -0.6545098311956181,
+      "holed": false,
+      "strokes": [
+       5,
+       5
+      ]
+     },
+     {
+      "id": "p2",
+      "x": 10.5,
+      "z": 4.5,
+      "vx": 0,
+      "vz": 0,
+      "holed": true,
+      "strokes": [
+       9,
+       4
+      ]
+     }
+    ],
+    "hud": [
+     "Hole 2/2 — Crosswind (par 2)",
+     "Turn: p1",
+     "p1 shot"
+    ],
+    "focus": {
+     "x": 10.076,
+     "y": 0,
+     "z": 4.7281
+    }
+   },
+   {
+    "t": 866,
+    "hole": 1,
+    "order": [
+     "p0",
+     "p1",
+     "p2"
+    ],
+    "turn": 0,
+    "moving": null,
+    "done": true,
+    "event": "p0 holed out in 7",
+    "balls": [
+     {
+      "id": "p0",
+      "x": 10.5,
+      "z": 4.5,
+      "vx": 0,
+      "vz": 0,
+      "holed": true,
+      "strokes": [
+       4,
+       7
+      ]
+     },
+     {
+      "id": "p1",
+      "x": 10.5,
+      "z": 4.5,
+      "vx": 0,
+      "vz": 0,
+      "holed": true,
+      "strokes": [
+       5,
+       5
+      ]
+     },
+     {
+      "id": "p2",
+      "x": 10.5,
+      "z": 4.5,
+      "vx": 0,
+      "vz": 0,
+      "holed": true,
+      "strokes": [
+       9,
+       4
+      ]
+     }
+    ],
+    "hud": [
+     "Hole 2/2 — Crosswind (par 2)",
+     "Your shot: aim and release",
+     "p0 holed out in 7"
+    ],
+    "focus": {
+     "x": 6,
+     "y": 0,
+     "z": 4.5
+    }
+   }
+  ],
+  "result": {
+   "finished": true,
+   "winners": [
+    "p1"
+   ],
+   "scores": {
+    "p0": 11,
+    "p1": 10,
+    "p2": 13
+   },
+   "reason": "lowest_strokes"
+  },
+  "scene": {
+   "prims": 10,
+   "focus": {
+    "x": 6,
+    "y": 0,
+    "z": 4.5
+   },
+   "zoom": 9,
+   "hud": [
+    "Hole 2/2 — Crosswind (par 2)",
+    "Your shot: aim and release",
+    "p0 holed out in 7"
+   ]
+  },
+  "course": {
+   "name": " Harbour Nine ",
+   "holes": [
+    {
+     "name": "Dog Leg",
+     "w": 18,
+     "d": 14,
+     "par": 3,
+     "tee": {
+      "x": 2,
+      "z": 2
+     },
+     "cup": {
+      "x": 15,
+      "z": 12
+     },
+     "walls": [
+      {
+       "x": 0,
+       "z": 6,
+       "w": 12,
+       "d": 1
+      },
+      {
+       "x": 13,
+       "z": 0,
+       "w": 0.5,
+       "d": 4
+      }
+     ],
+     "slopes": [
+      {
+       "x": 12,
+       "z": 7,
+       "w": 6,
+       "d": 5,
+       "ax": -0.8,
+       "az": 1.2
+      }
+     ]
+    },
+    {
+     "name": "Crosswind",
+     "w": 12,
+     "d": 9,
+     "par": 2,
+     "tee": {
+      "x": 1.5,
+      "z": 4.5
+     },
+     "cup": {
+      "x": 10.5,
+      "z": 4.5
+     },
+     "walls": [
+      {
+       "x": 5.5,
+       "z": 0,
+       "w": 1,
+       "d": 3
+      }
+     ],
+     "slopes": [
+      {
+       "x": 3,
+       "z": 0,
+       "w": 4,
+       "d": 9,
+       "ax": 0,
+       "az": 1.6
+      }
+     ]
+    }
+   ]
+  },
+  "view": {
+   "hole": 1,
+   "holeName": "Crosswind",
+   "par": 2,
+   "turn": "p0",
+   "moving": null,
+   "event": "p0 holed out in 7",
+   "order": [
+    "p0",
+    "p1",
+    "p2"
+   ],
+   "totals": {
+    "p0": 11,
+    "p1": 10,
+    "p2": 13
+   },
+   "viewer": "p0",
+   "balls": [
+    {
+     "id": "p0",
+     "x": 10.5,
+     "z": 4.5,
+     "holed": true,
+     "strokes": 7
+    },
+    {
+     "id": "p1",
+     "x": 10.5,
+     "z": 4.5,
+     "holed": true,
+     "strokes": 5
+    },
+    {
+     "id": "p2",
+     "x": 10.5,
+     "z": 4.5,
+     "holed": true,
+     "strokes": 4
+    }
+   ],
+   "course": {
+    "name": "Harbour Nine",
+    "count": 2,
+    "shape": {
+     "name": "Crosswind",
+     "w": 12,
+     "d": 9,
+     "par": 2,
+     "tee": {
+      "x": 1.5,
+      "z": 4.5
+     },
+     "cup": {
+      "x": 10.5,
+      "z": 4.5
+     },
+     "walls": [
+      {
+       "x": 5.5,
+       "z": 0,
+       "w": 1,
+       "d": 3
+      }
+     ],
+     "slopes": [
+      {
+       "x": 3,
+       "z": 0,
+       "w": 4,
+       "d": 9,
+       "ax": 0,
+       "az": 1.6
+      }
+     ]
+    }
+   }
+  }
  }
 ]

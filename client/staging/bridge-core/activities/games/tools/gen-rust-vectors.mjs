@@ -17,7 +17,7 @@ import { hideSeekGame, hideSeekScene } from '../hideseek.ts';
 import { footballGame, footballScene } from '../football.ts';
 import { dodgeballGame, dodgeScene } from '../dodgeball.ts';
 import { escapeGame, escapeScene, nearestInteractable, INTERACTABLES } from '../escape.ts';
-import { golfGame, golfScene, HOLES } from '../golf.ts';
+import { golfGame, golfScene, HOLES, parseCourse } from '../golf.ts';
 import { parkourGame, parkourScene, COURSE, platformOffset } from '../parkour.ts';
 import { poolGame, poolScene, TABLE } from '../pool.ts';
 import { GAME_MODULES, CONTROLS, SCENES } from '../index.ts';
@@ -300,9 +300,11 @@ write('escape.json', { runs: [escapeRun(1, 2, 9000), escapeRun(9, 4, 9000), esca
 // the cup with seeded noise (walls make some holes need several shots, and the stroke limit
 // is reached too); out-of-turn shots and shots while a ball rolls are tried and refused; in
 // one round a player leaves mid-game.
-function golfRun(seed, n, ticks, leave = null) {
+function golfRun(seed, n, ticks, leave = null, course = null) {
   const players = Array.from({ length: n }, (_, i) => `p${i}`);
-  const s = golfGame.create(players, new Rng(seed));
+  const setup = course === null ? null : golfGame.parseSetup({ course });
+  if (course !== null && setup === null) throw new Error('the course of the vectors must be one that can be played');
+  const s = setup === null ? golfGame.create(players, new Rng(seed)) : golfGame.create(players, new Rng(seed), setup);
   const aim = new Rng((seed ^ 0x3c6ef372) >>> 0);
   const r6 = v => Math.round(v * 1e6) / 1e6;
   const log = [], frames = [];
@@ -315,7 +317,7 @@ function golfRun(seed, n, ticks, leave = null) {
     if (leave && t === leave.t) { golfGame.remove(s, leave.id); log.push({ t, remove: leave.id }); }
     const turn = s.order[s.turn];
     if (!s.done && !s.moving && turn && t % 3 === 0) {
-      const b = s.balls.get(turn), cup = HOLES[s.hole].cup;
+      const b = s.balls.get(turn), cup = s.holes[s.hole].cup;
       const dx = cup.x - b.pos.x, dz = cup.z - b.pos.z;
       shoot(t, turn, r6(Math.atan2(dz, dx) + aim.range(-0.3, 0.3)), r6(Math.min(1, Math.max(0.05, Math.hypot(dx, dz) / 22 + aim.range(-0.05, 0.1)))));
     }
@@ -331,9 +333,54 @@ function golfRun(seed, n, ticks, leave = null) {
     if (finished) break;
   }
   const scene = golfScene(golfGame.view(s, 'p0'));
-  return { seed, n, ticks, log, frames, result: golfGame.result(s), scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
+  return { seed, n, ticks, log, frames, result: golfGame.result(s), scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud },
+    ...(course === null ? {} : { course, view: golfGame.view(s, 'p0') }) };
 }
-write('golf.json', [golfRun(2, 2, 30000), golfRun(13, 4, 30000), golfRun(27, 3, 30000, { t: 1500, id: 'p2' })]);
+// A community's course (D10-20-02): a dog-leg between walls with a slope, and a short hole with a pull across it.
+const DRAWN = {
+  name: ' Harbour Nine ',
+  holes: [
+    { name: 'Dog Leg', w: 18, d: 14, par: 3, tee: { x: 2, z: 2 }, cup: { x: 15, z: 12 },
+      walls: [{ x: 0, z: 6, w: 12, d: 1 }, { x: 13, z: 0, w: 0.5, d: 4 }], slopes: [{ x: 12, z: 7, w: 6, d: 5, ax: -0.8, az: 1.2 }] },
+    { name: 'Crosswind', w: 12, d: 9, par: 2, tee: { x: 1.5, z: 4.5 }, cup: { x: 10.5, z: 4.5 },
+      walls: [{ x: 5.5, z: 0, w: 1, d: 3 }], slopes: [{ x: 3, z: 0, w: 4, d: 9, ax: 0, az: 1.6 }] },
+  ],
+};
+write('golf.json', [golfRun(2, 2, 30000), golfRun(13, 4, 30000), golfRun(27, 3, 30000, { t: 1500, id: 'p2' }), golfRun(5, 3, 30000, null, DRAWN)]);
+// What `parseCourse` takes and refuses, for the Rust door's reading of the same setups.
+const hole0 = DRAWN.holes[0];
+const variant = (change) => ({ name: 'Test', holes: [{ ...structuredClone(hole0), ...change }] });
+const courses = [
+  DRAWN,
+  variant({}),
+  { name: 'Nine', holes: Array.from({ length: 9 }, () => structuredClone(hole0)) },
+  { name: 'Ten', holes: Array.from({ length: 10 }, () => structuredClone(hole0)) },
+  { name: '', holes: [structuredClone(hole0)] },
+  { name: '   ', holes: [structuredClone(hole0)] },
+  { name: 'x'.repeat(40), holes: [structuredClone(hole0)] },
+  { name: 'x'.repeat(41), holes: [structuredClone(hole0)] },
+  { name: 'Bell\u0007', holes: [structuredClone(hole0)] },
+  { name: 'None', holes: [] },
+  { name: 'Extra', holes: [structuredClone(hole0)], author: 'x' },
+  variant({ extra: 1 }),
+  variant({ w: 7.9 }), variant({ w: 40 }), variant({ d: 40.1 }),
+  variant({ par: 0 }), variant({ par: 6 }), variant({ par: 7 }), variant({ par: 2.5 }), variant({ par: '3' }),
+  variant({ tee: { x: 0.5, z: 2 } }), variant({ tee: { x: 2, z: 2, y: 0 } }), variant({ cup: { x: 17.5, z: 12 } }),
+  variant({ cup: { x: 4, z: 3 } }), variant({ cup: { x: 2, z: 5 } }),
+  // The cup walled off from the tee.
+  variant({ walls: [{ x: 0, z: 6, w: 18, d: 1 }] }),
+  // A wall on the tee, a wall in the cup.
+  variant({ walls: [{ x: 1.5, z: 1.5, w: 1, d: 1 }] }), variant({ walls: [{ x: 14.5, z: 11.5, w: 1, d: 1 }] }),
+  variant({ walls: [{ x: 0, z: 6, w: 0.2, d: 1 }] }), variant({ walls: [{ x: 17, z: 6, w: 2, d: 1 }] }),
+  variant({ walls: [{ x: -1, z: 6, w: 2, d: 1 }] }), variant({ walls: [{ x: 0, z: 6, w: 2, d: 1, h: 1 }] }),
+  variant({ walls: Array.from({ length: 24 }, (_, i) => ({ x: 5 + (i % 6) * 0.5, z: 9 + Math.floor(i / 6) * 0.5, w: 0.3, d: 0.3 })) }),
+  variant({ walls: Array.from({ length: 25 }, (_, i) => ({ x: 5 + (i % 6) * 0.5, z: 9 + Math.floor(i / 6) * 0.5, w: 0.3, d: 0.3 })) }),
+  variant({ slopes: [{ x: 1, z: 1, w: 3, d: 3, ax: 4, az: -4 }] }), variant({ slopes: [{ x: 1, z: 1, w: 3, d: 3, ax: 4.1, az: 0 }] }),
+  variant({ slopes: [{ x: 1, z: 1, w: 3, d: 3, ax: 0 }] }),
+  variant({ slopes: Array.from({ length: 9 }, () => ({ x: 1, z: 1, w: 1, d: 1, ax: 0, az: 0 })) }),
+  'Harbour', null, [], { holes: [] },
+];
+write('golf-courses.json', courses.map(raw => ({ raw, course: parseCourse(raw) })));
 
 // 12. Parkour Party, replayed from TypeScript's input log. Each runner heads for the centre
 // of the platform after the one it last stood on and presses jump every 10th tick while

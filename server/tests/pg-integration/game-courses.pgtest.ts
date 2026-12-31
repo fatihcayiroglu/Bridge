@@ -1,0 +1,146 @@
+// Mini Golf courses a community draws (migration 147, D10-20-02) over their real routes, rights and tables: seen by every
+// member, drawn by whoever may manage the community, refused where a cup cannot be reached, one change at a time, kept
+// with their earlier versions, in the audit log, and gone with the community.
+jest.mock('../../middleware/auth', () => {
+  const real = jest.requireActual('../../middleware/auth');
+  return { ...real, authMiddleware: (req: { user?: unknown; headers: Record<string, string> }, _res: unknown, next: () => void) => { req.user = { id: req.headers['x-as'], username: req.headers['x-as'] }; next(); } };
+});
+jest.mock('../../middleware/rateLimit', () => ({
+  ...jest.requireActual('../../middleware/rateLimit'),
+  limits: new Proxy({}, { get: () => () => (_req: unknown, _res: unknown, next: () => void) => next() }),
+}));
+
+import express from 'express';
+import request from 'supertest';
+
+const db = require('../../db/loader').default;
+const { default: routes } = require('../../routes/gameCourses');
+const { Servers } = require('../../db/repositories');
+const { GameCourses, COURSES_MAX, COURSE_VERSIONS_KEPT } = require('../../db/repositories/GameCourseRepository');
+
+const RUN = process.env.PG_TEST_URL ? describe : describe.skip;
+const P = 'pgt-gc-';
+const [S, S2] = [`${P}s`, `${P}s2`];
+
+const hole = (change: object = {}) => ({
+  name: 'Dog Leg', w: 18, d: 14, par: 3, tee: { x: 2, z: 2 }, cup: { x: 15, z: 12 },
+  walls: [{ x: 0, z: 6, w: 12, d: 1 }], slopes: [{ x: 12, z: 7, w: 6, d: 5, ax: -0.8, az: 1.2 }], ...change,
+});
+const COURSE = { name: 'Harbour', holes: [hole(), hole({ name: 'Second', par: 2 })] };
+
+RUN('Mini Golf courses of a community', () => {
+  const q = async (sql: string, params: unknown[] = []) => (await db._pool.query(sql, params)).rows as Array<Record<string, unknown>>;
+  const app = express();
+  const before = process.env.SOCIAL_WORLD_ENABLED;
+  const clean = async () => {
+    await q('DELETE FROM audit_logs WHERE "serverId" LIKE $1', [`${P}%`]).catch(() => undefined);
+    await q('DELETE FROM game_courses WHERE "serverId" LIKE $1', [`${P}%`]);
+    await q('DELETE FROM members WHERE "serverId" LIKE $1', [`${P}%`]);
+    await q('DELETE FROM servers WHERE _id LIKE $1', [`${P}%`]);
+    await q('DELETE FROM users WHERE _id LIKE $1', [`${P}%`]);
+  };
+  const call = (who: string, method: 'get' | 'post' | 'put' | 'delete', path = '', body: object = {}, server = S) =>
+    request(app)[method](`/servers/${server}/game-courses${path}`).set('x-as', P + who).send(body);
+
+  beforeAll(async () => {
+    process.env.SOCIAL_WORLD_ENABLED = 'true';
+    await db._initSchema();
+    app.use(express.json());
+    app.use('/servers', routes);
+  });
+  beforeEach(async () => {
+    await clean();
+    for (const id of ['owner', 'anna', 'outside']) await q('INSERT INTO users (_id, username, "displayName", password, "createdAt") VALUES ($1, $1, $1, \'x\', 1)', [P + id]);
+    for (const s of [S, S2]) await q('INSERT INTO servers (_id, name, "ownerId", "createdAt") VALUES ($1, $1, $2, 1)', [s, `${P}owner`]);
+    for (const who of ['owner', 'anna']) for (const s of [S, S2]) await q('INSERT INTO members ("userId", "serverId", roles, "joinedAt") VALUES ($1, $2, \'[]\'::jsonb, 1)', [P + who, s]);
+  });
+  afterAll(async () => {
+    await clean();
+    if (before === undefined) delete process.env.SOCIAL_WORLD_ENABLED; else process.env.SOCIAL_WORLD_ENABLED = before;
+    await db._pool.end();
+  });
+
+  test('every member sees them; only a manager draws them, and each change is in the audit log', async () => {
+    const made = (await call('owner', 'post', '', { ...COURSE, name: '  Harbour  ' }).expect(201)).body;
+    expect(made).toMatchObject({ name: 'Harbour', version: 1, serverId: S });
+    expect(made.holes.map((h: { name: string }) => h.name)).toEqual(['Dog Leg', 'Second']);
+    const list = (await call('anna', 'get').expect(200)).body;
+    expect(list).toEqual({ courses: [{ id: made.id, name: 'Harbour', holes: 2, pars: 5, version: 1, updatedAt: made.updatedAt }], may: { change: false } });
+    expect((await call('owner', 'get').expect(200)).body.may).toEqual({ change: true });
+    expect((await call('anna', 'get', `/${made.id}`).expect(200)).body.holes[1].par).toBe(2);
+    await call('anna', 'post', '', COURSE).expect(403);
+    await call('anna', 'put', `/${made.id}`, { ...COURSE, version: 1 }).expect(403);
+    await call('anna', 'delete', `/${made.id}`).expect(403);
+    await call('outside', 'get').expect(403);
+    await call('outside', 'get', `/${made.id}`).expect(403);
+    // Not another community's.
+    await call('owner', 'get', `/${made.id}`, {}, S2).expect(404);
+    await call('owner', 'delete', `/${made.id}`, {}, S2).expect(404);
+    await call('owner', 'put', `/${made.id}`, { ...COURSE, name: 'Bay', version: 1 }).expect(200);
+    await call('owner', 'delete', `/${made.id}`).expect(200);
+    await call('owner', 'delete', `/${made.id}`).expect(404);
+    const audit = await q('SELECT action, "targetId", "actorId" FROM audit_logs WHERE "serverId" = $1 ORDER BY "createdAt", action', [S]);
+    expect(audit.map((a) => a.action).sort()).toEqual(['GAME_COURSE_CHANGED', 'GAME_COURSE_CREATED', 'GAME_COURSE_REMOVED']);
+    expect(new Set(audit.map((a) => a.targetId))).toEqual(new Set([made.id]));
+  });
+
+  test('a course whose cup cannot be reached, or that is not one, is refused and never kept', async () => {
+    for (const bad of [
+      { ...COURSE, holes: [hole({ walls: [{ x: 0, z: 6, w: 18, d: 1 }] })] },
+      { ...COURSE, holes: [] },
+      { ...COURSE, holes: Array.from({ length: 10 }, () => hole()) },
+      { ...COURSE, holes: [hole({ par: 9 })] },
+      { name: '', holes: [hole()] },
+      { ...COURSE, extra: true },
+    ]) expect((await call('owner', 'post', '', bad).expect(400)).body.code).toBe('INVALID');
+    expect(await q('SELECT 1 FROM game_courses WHERE "serverId" = $1', [S])).toEqual([]);
+    // What the database holds is read again: a row changed by hand into one that cannot be played is not shown.
+    const made = (await call('owner', 'post', '', COURSE).expect(201)).body;
+    await q('UPDATE game_courses SET holes = $2::jsonb WHERE _id = $1', [made.id, JSON.stringify([hole({ walls: [{ x: 0, z: 6, w: 18, d: 1 }] })])]);
+    expect((await call('owner', 'get').expect(200)).body.courses).toEqual([]);
+    await call('owner', 'get', `/${made.id}`).expect(404);
+    expect(await GameCourses.find(S, made.id)).toBeNull();
+  });
+
+  test('a name is the community’s once; changes go from their version and keep the course as it was', async () => {
+    const made = (await call('owner', 'post', '', COURSE).expect(201)).body;
+    expect((await call('owner', 'post', '', { ...COURSE, name: 'HARBOUR' }).expect(409)).body.code).toBe('NAME_TAKEN');
+    await call('owner', 'post', '', COURSE, S2).expect(201);
+    const changed = (await call('owner', 'put', `/${made.id}`, { name: 'Bay', holes: [hole()], version: 1 }).expect(200)).body;
+    expect(changed).toMatchObject({ name: 'Bay', version: 2 });
+    const late = (await call('owner', 'put', `/${made.id}`, { ...COURSE, version: 1 }).expect(409)).body;
+    expect(late).toMatchObject({ code: 'CHANGED', current: { name: 'Bay', version: 2 } });
+    // The same course again is no change.
+    expect((await call('owner', 'put', `/${made.id}`, { name: 'Bay', holes: [hole()], version: 2 }).expect(200)).body.version).toBe(2);
+    const { versions } = (await call('anna', 'get', `/${made.id}/versions`).expect(200)).body;
+    expect(versions).toEqual([{ version: 1, name: 'Harbour', holes: 2, savedAt: made.updatedAt }]);
+    const earlier = (await call('anna', 'get', `/${made.id}/versions/1`).expect(200)).body;
+    expect(earlier).toMatchObject({ name: 'Harbour', version: 1 });
+    expect(earlier.holes).toHaveLength(2);
+    await call('anna', 'get', `/${made.id}/versions/2`).expect(404);
+    await call('anna', 'get', `/${made.id}/versions/x`).expect(404);
+    await call('owner', 'get', `/${made.id}/versions`, {}, S2).expect(404);
+    // Brought back by keeping it again.
+    expect((await call('owner', 'put', `/${made.id}`, { name: earlier.name, holes: earlier.holes, version: 2 }).expect(200)).body)
+      .toMatchObject({ name: 'Harbour', version: 3 });
+  });
+
+  test('so many earlier versions; so many courses, even when made at once; they go with the community', async () => {
+    const made = (await call('owner', 'post', '', COURSE).expect(201)).body;
+    let version = 1;
+    for (let i = 0; i < COURSE_VERSIONS_KEPT + 3; i++) {
+      version = (await call('owner', 'put', `/${made.id}`, { name: `Take ${i}`, holes: [hole()], version }).expect(200)).body.version;
+    }
+    const { versions } = (await call('owner', 'get', `/${made.id}/versions`).expect(200)).body;
+    expect(versions).toHaveLength(COURSE_VERSIONS_KEPT);
+    expect(versions[0].version).toBe(version - 1);
+    expect(await q('SELECT 1 FROM game_course_versions WHERE "courseId" = $1', [made.id])).toHaveLength(COURSE_VERSIONS_KEPT);
+    const answers = await Promise.all(Array.from({ length: COURSES_MAX + 3 }, (_, i) =>
+      call('owner', 'post', '', { ...COURSE, name: `Course ${i}` })));
+    expect(answers.filter((a) => a.status === 201)).toHaveLength(COURSES_MAX - 1);
+    expect(answers.filter((a) => a.status === 409).every((a) => a.body.code === 'FULL')).toBe(true);
+    expect(await Servers.deleteGraphAtomic(S)).toBe('deleted');
+    expect(await q('SELECT 1 FROM game_courses WHERE "serverId" = $1', [S])).toEqual([]);
+    expect(await q('SELECT 1 FROM game_course_versions WHERE "courseId" = $1', [made.id])).toEqual([]);
+  });
+});

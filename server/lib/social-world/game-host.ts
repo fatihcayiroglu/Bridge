@@ -260,11 +260,16 @@ function mine(channelId: string, userId: string, socket: GameSocket): { table: T
   return { table, seat };
 }
 
-/** Starts the first round, or another one after a finished round. Only the match's host may. */
-export function startGame(channelId: string, userId: string, socket: GameSocket): void {
+/**
+ * Starts the first round, or another one after a finished round. Only the match's host may. `setup` is the host's choice
+ * (a community's course) read again by the game: left out, the last choice stays; null, the game plays without one.
+ */
+export function startGame(channelId: string, userId: string, socket: GameSocket, setup?: unknown): void {
   const { table, seat } = mine(channelId, userId, socket);
   keepRound(table);
-  guard(table, () => (table.match.phase === 'finished' ? table.match.restart(userId, seat.generation) : table.match.start(userId, seat.generation)));
+  guard(table, () => (table.match.phase === 'finished'
+    ? table.match.restart(userId, seat.generation, setup)
+    : table.match.start(userId, seat.generation, setup)));
   table.running = { players: table.match.playerIds, startedAt: Date.now() };
   send(table);
 }

@@ -302,11 +302,24 @@ impl Game {
     /// (`module.create(roster, new Rng(seed))`). Rejects an unknown id and a
     /// player count outside the game's limits.
     pub fn new(id: &str, players: &[&str], seed: u32) -> Result<Game, &'static str> {
+        Self::made(id, players, seed, None)
+    }
+
+    /// Mini golf on a community's course, already held to its limits by [`golf::check_course`]
+    /// (`module.create(roster, new Rng(seed), { course })`).
+    pub fn golf_on_course(players: &[&str], seed: u32, course: golf::Course) -> Result<Game, &'static str> {
+        Self::made("mini-golf", players, seed, Some(course))
+    }
+
+    fn made(id: &str, players: &[&str], seed: u32, course: Option<golf::Course>) -> Result<Game, &'static str> {
         let info = lookup(id).ok_or("unknown_game")?;
         if players.len() < info.min_players || players.len() > info.max_players {
             return Err("bad_player_count");
         }
         let mut rng = Rng::new(seed);
+        if let Some(course) = course {
+            return Ok(Game::Golf(Golf::on_course(players, &mut rng, course)));
+        }
         Ok(match info.id {
             "mini-golf" => Game::Golf(Golf::new(players, &mut rng)),
             "eight-ball-pool" => Game::Pool(Pool::new([players[0], players[1]], &mut rng)),

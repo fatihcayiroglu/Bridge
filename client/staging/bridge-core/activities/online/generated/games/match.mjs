@@ -29,6 +29,8 @@ export class GameMatch {
     clockMs = 0;
     finalResult = null;
     roster = [];
+    /** What the host chose for the rounds; kept for the next one. */
+    setup = undefined;
     constructor(module, id, now, seedSource, options = {}) {
         if (typeof id !== 'string' || !ID_PATTERN.test(id))
             throw new TypeError('invalid_match_id');
@@ -113,13 +115,24 @@ export class GameMatch {
         seat.connected = true;
         this.advance();
     }
-    start(actor, generation) {
+    /**
+     * `setup`: what the host chooses for this round and the next ones, read by the game's `parseSetup`; left out, the last
+     * choice stays; null, the game plays without one.
+     */
+    start(actor, generation, setup) {
         this.checkGeneration(actor, generation);
         this.advance();
         if (actor !== this.hostId)
             throw new Error('host_only');
         if (this.phaseValue === 'playing')
             throw new Error('match_in_progress');
+        // Nothing keeps the last choice; null goes back to what the game plays with none.
+        let chosen = setup === null ? undefined : this.setup;
+        if (setup !== undefined && setup !== null) {
+            chosen = this.module.parseSetup?.(setup) ?? null;
+            if (chosen === null)
+                throw new Error('invalid_setup');
+        }
         const ready = this.seats.filter(s => s.connected);
         if (ready.length < this.module.minPlayers)
             throw new Error('not_enough_players');
@@ -128,7 +141,8 @@ export class GameMatch {
             this.removeSeat(s.id);
         this.roster = ready.slice(0, this.module.maxPlayers).map(s => s.id);
         const rng = new Rng(this.seedSource());
-        this.state = this.module.create(this.roster, rng);
+        this.state = chosen === undefined ? this.module.create(this.roster, rng) : this.module.create(this.roster, rng, chosen);
+        this.setup = chosen;
         this.phaseValue = 'playing';
         this.finalResult = null;
         this.roundNumber++;
@@ -138,15 +152,18 @@ export class GameMatch {
         this.versionNumber++;
     }
     /** Restart after a finished round with whoever is still connected. */
-    restart(actor, generation) {
+    restart(actor, generation, setup) {
         this.checkGeneration(actor, generation);
         if (actor !== this.hostId)
             throw new Error('host_only');
         if (this.phaseValue !== 'finished')
             throw new Error('round_not_finished');
+        // A choice that cannot be played leaves the finished round as it was.
+        if (setup !== undefined && setup !== null && (this.module.parseSetup?.(setup) ?? null) === null)
+            throw new Error('invalid_setup');
         this.phaseValue = 'lobby';
         this.state = null;
-        this.start(actor, generation);
+        this.start(actor, generation, setup);
     }
     input(actor, generation, sequence, raw) {
         const seat = this.checkGeneration(actor, generation);

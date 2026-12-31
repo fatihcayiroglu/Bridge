@@ -61,9 +61,12 @@ export class RustRules {
     return decoder.decode(new Uint8Array(this.door.memory.buffer, this.door.rules_output(), this.door.rules_output_len()));
   }
 
-  /** A game for `players`; `owner` is freed with its handle once nothing refers to it. */
-  create(game: string, players: readonly string[], seed: number, owner: object): number {
-    this.put(JSON.stringify({ game, players }));
+  /**
+   * A game for `players`; `owner` is freed with its handle once nothing refers to it. `setup` is the host's choice as the
+   * TypeScript `parseSetup` read it (a community's course); the Rust rules read it again as strictly.
+   */
+  create(game: string, players: readonly string[], seed: number, owner: object, setup?: unknown): number {
+    this.put(JSON.stringify(setup === undefined ? { game, players } : { game, players, setup }));
     const handle = this.door.rules_create(seed >>> 0);
     if (handle === 0) throw new Error(this.out() || 'invalid');
     this.freed.register(owner, handle);
@@ -114,11 +117,13 @@ export function rustModule(rules: RustRules, module: AnyGameModule): AnyGameModu
     id: module.id, title: module.title, minPlayers: module.minPlayers, maxPlayers: module.maxPlayers,
     realtime: module.realtime, maxInputsPerSecond: module.maxInputsPerSecond,
     ...(module.secret ? { secret: true as const } : {}),
-    create(players, rng) {
+    create(players, rng, setup) {
       const state = {} as { handle: number };
-      state.handle = rules.create(module.id, players, (rng as Rng).state(), state);
+      state.handle = rules.create(module.id, players, (rng as Rng).state(), state, setup);
       return state;
     },
+    // What the host may choose is read by the TypeScript rules first, and by the Rust ones again as the game starts.
+    ...(module.parseSetup ? { parseSetup: module.parseSetup.bind(module) } : {}),
     parseInput: raw => (rules.check(module.id, raw) ? raw : null),
     apply: (state, player, input) => rules.apply((state as RustState).handle, player, input),
     tick: (state, dt) => rules.tick((state as RustState).handle, dt),
@@ -169,12 +174,12 @@ export function shadowModule(rules: RustRules, module: AnyGameModule): AnyGameMo
   };
   return {
     ...module,
-    create(players, rng) {
+    create(players, rng, setup) {
       const seed = (rng as Rng).state();
-      const ts = module.create(players, rng);
+      const ts = setup === undefined ? module.create(players, rng) : module.create(players, rng, setup);
       const s: ShadowState = { ts, rust: undefined as unknown as RustState, diverged: null };
       try {
-        s.rust = { handle: rules.create(module.id, players, seed, s) };
+        s.rust = { handle: rules.create(module.id, players, seed, s, setup) };
       } catch (e) {
         differ(s, 'create', (e as Error).message);
       }

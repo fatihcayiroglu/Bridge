@@ -304,6 +304,8 @@ class ServerRepository {
           'channel_categories', 'moderation_appeals', 'audit_logs', 'audit_log_cuts', 'voice_messages', 'threads',
           'thread_messages', 'webhooks', 'podcast_settings', 'podcast_episodes',
           'sticker_packs', 'bots', 'community_dashboards',
+          // Mini Golf courses (migration 147); their earlier versions go with them by FK CASCADE.
+          'game_courses',
         ];
         for (const table of directServerTables) {
           if (has(table, 'serverId'))

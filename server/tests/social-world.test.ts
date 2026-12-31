@@ -26,6 +26,11 @@ jest.mock('../db/repositories', () => ({
   Members: { findOne: async (userId: string) => (userId === 'stranger' ? null : { userId }) },
   Social: { findBlock: async (a: string, b: string) => (mockBlocks.has(`${a}>${b}`) ? {} : null) },
 }));
+/** Mini Golf courses kept by each community (migration 147), by `${serverId}/${id}`. */
+const mockCourses = new Map<string, Record<string, unknown>>();
+jest.mock('../db/repositories/GameCourseRepository', () => ({
+  GameCourses: { find: async (serverId: string, id: string) => mockCourses.get(`${serverId}/${id}`) ?? null },
+}));
 /** The kept room of each channel (lib/social-world/room-decor.ts); a plain square for the others. */
 const mockRooms = new Map<string, Record<string, unknown>>();
 let mockRoomsDown = false;
@@ -524,6 +529,29 @@ describe('games behind the portals', () => {
     expect(alice!.code()).toBe('REPLAYED_INPUT');
     run(500);
     expect(ball()).not.toBe(before);
+  });
+
+  it('is played on a course of its community when its host chooses one, and on the three holes again when told', async () => {
+    const hole = {
+      name: 'Dog Leg', w: 18, d: 14, par: 3, tee: { x: 2, z: 2 }, cup: { x: 15, z: 12 },
+      walls: [{ x: 0, z: 6, w: 12, d: 1 }], slopes: [],
+    };
+    mockCourses.set('srv/course-1', { id: 'course-1', serverId: 'srv', name: 'Harbour', holes: [hole], version: 1 });
+    mockCourses.set('other/course-2', { id: 'course-2', serverId: 'other', name: 'Elsewhere', holes: [hole], version: 1 });
+    const { players: [alice, bob] } = await table(GOLF, 'alice', 'bob');
+    await alice!.send('game-start', { course: 'course-2' });
+    expect(alice!.code()).toBe('NO_COURSE');
+    await alice!.send('game-start', { course: 7 });
+    expect(alice!.code()).toBe('INVALID');
+    await alice!.send('game-start', { course: 'course-1' });
+    expect(bob!.last('game')).toMatchObject({
+      phase: 'playing', view: { holeName: 'Dog Leg', par: 3, course: { name: 'Harbour', count: 1, shape: { cup: { x: 15, z: 12 } } } },
+    });
+    // Another game takes no course.
+    const { players: [carol] } = await table('mini-football', 'carol', 'dave');
+    await carol!.send('game-start', { course: 'course-1' });
+    expect(carol!.code()).toBe('INVALID_SETUP');
+    mockCourses.clear();
   });
 
   it.each([['back', -3_600_000], ['forward', 3_600_000]])('a match goes on when the time of day is set %s', async (_way, by) => {

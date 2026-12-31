@@ -9,7 +9,7 @@
 pub mod door;
 
 use bridge_game_core::games::{Game, View, lookup};
-use bridge_game_core::kit::round4;
+use bridge_game_core::kit::{Box2, Vec2, round4};
 use bridge_game_core::protocol::{Intent, Outcome};
 use bridge_game_core::tower_physics::TowerPhysics;
 use bridge_game_core::{dodgeball, escape, football, golf, hideseek, kart, lastone, pool};
@@ -92,6 +92,70 @@ pub fn parse_input(id: &str, raw: &Value) -> Option<Intent> {
     }
 }
 
+fn name_of(v: &Value) -> Option<String> {
+    v.as_str().map(str::to_owned)
+}
+
+fn point(v: &Value) -> Option<Vec2> {
+    let m = exact(v, &["x", "z"])?;
+    Some(Vec2::new(m["x"].as_f64()?, m["z"].as_f64()?))
+}
+
+fn part(v: &Value, keys: &[&str]) -> Option<Box2> {
+    let m = exact(v, keys)?;
+    Some(Box2 { x: m["x"].as_f64()?, z: m["z"].as_f64()?, w: m["w"].as_f64()?, d: m["d"].as_f64()? })
+}
+
+/// One hole as `parseHole` in golf.ts reads it; the limits are [`golf::check_hole`]'s.
+fn hole(v: &Value) -> Option<golf::Hole> {
+    let m = exact(v, &["name", "w", "d", "par", "tee", "cup", "walls", "slopes"])?;
+    let par = m["par"].as_f64().filter(|p| p.fract() == 0.0 && (0.0..=f64::from(u32::MAX)).contains(p))?;
+    let walls = m["walls"].as_array()?;
+    let slopes = m["slopes"].as_array()?;
+    if walls.len() > golf::limits::WALLS || slopes.len() > golf::limits::SLOPES {
+        return None;
+    }
+    Some(golf::Hole {
+        name: name_of(&m["name"])?.into(),
+        w: m["w"].as_f64()?,
+        d: m["d"].as_f64()?,
+        par: par as u32,
+        tee: point(&m["tee"])?,
+        cup: point(&m["cup"])?,
+        walls: walls.iter().map(|w| part(w, &["x", "z", "w", "d"])).collect::<Option<Vec<_>>>()?.into(),
+        slopes: slopes
+            .iter()
+            .map(|s| {
+                let area = part(s, &["x", "z", "w", "d", "ax", "az"])?;
+                Some(golf::Slope { area, ax: s["ax"].as_f64()?, az: s["az"].as_f64()? })
+            })
+            .collect::<Option<Vec<_>>>()?
+            .into(),
+    })
+}
+
+/// `parseSetup` of the game, as strictly as `parseCourse` in golf.ts reads a course; `None` for a game with no
+/// choices and for anything that is not one.
+pub fn parse_course(raw: &Value) -> Option<golf::Course> {
+    let m = exact(raw, &["course"])?;
+    let c = exact(&m["course"], &["name", "holes"])?;
+    let holes = c["holes"].as_array()?;
+    if holes.is_empty() || holes.len() > golf::limits::HOLES {
+        return None;
+    }
+    let holes = holes.iter().map(hole).collect::<Option<Vec<_>>>()?;
+    golf::check_course(c["name"].as_str()?, holes).ok()
+}
+
+fn wire_hole(h: &golf::Hole) -> Value {
+    json!({
+        "name": h.name, "w": h.w, "d": h.d, "par": h.par,
+        "tee": {"x": h.tee.x, "z": h.tee.z}, "cup": {"x": h.cup.x, "z": h.cup.z},
+        "walls": h.walls.iter().map(|b| json!({"x": b.x, "z": b.z, "w": b.w, "d": b.d})).collect::<Vec<_>>(),
+        "slopes": h.slopes.iter().map(|s| json!({"x": s.area.x, "z": s.area.z, "w": s.area.w, "d": s.area.d, "ax": s.ax, "az": s.az})).collect::<Vec<_>>(),
+    })
+}
+
 fn record<T: Into<Value>>(entries: impl IntoIterator<Item = (String, T)>) -> Value {
     Value::Object(entries.into_iter().map(|(k, v)| (k, v.into())).collect())
 }
@@ -100,12 +164,19 @@ fn record<T: Into<Value>>(entries: impl IntoIterator<Item = (String, T)>) -> Val
 pub fn wire_view(view: View) -> Value {
     match view {
         View::Golf(v) => {
-            let hole = &golf::HOLES[v.hole.min(golf::HOLES.len() - 1)];
-            json!({
+            let hole = match &v.course {
+                Some(c) => &c.shape,
+                None => &golf::HOLES[v.hole.min(golf::HOLES.len() - 1)],
+            };
+            let mut view = json!({
                 "hole": v.hole, "holeName": hole.name, "par": hole.par, "turn": v.turn, "moving": v.moving,
                 "event": v.event, "order": v.order, "totals": record(v.totals), "viewer": v.viewer,
                 "balls": v.balls.iter().map(|b| json!({"id": b.id, "x": b.x, "z": b.z, "holed": b.holed, "strokes": b.strokes})).collect::<Vec<_>>(),
-            })
+            });
+            if let Some(c) = &v.course {
+                view["course"] = json!({"name": c.name, "count": c.count, "shape": wire_hole(&c.shape)});
+            }
+            view
         }
         View::Pool(v) => json!({
             "players": v.players, "shooter": v.shooter,
@@ -198,7 +269,16 @@ pub struct Rules {
 
 impl Rules {
     pub fn new(id: &str, players: &[&str], seed: u32) -> Result<Rules, &'static str> {
-        let game = Game::new(id, players, seed)?;
+        Self::with_setup(id, players, seed, None)
+    }
+
+    /// `setup` is the host's choice as `parseSetup` reads it: only mini golf has one, a community's course.
+    pub fn with_setup(id: &str, players: &[&str], seed: u32, setup: Option<&Value>) -> Result<Rules, &'static str> {
+        let game = match setup {
+            None => Game::new(id, players, seed)?,
+            Some(raw) if id == "mini-golf" => Game::golf_on_course(players, seed, parse_course(raw).ok_or("invalid_setup")?)?,
+            Some(_) => return Err("invalid_setup"),
+        };
         let id = game.info().id;
         let play = match game {
             // Same order and widths from the same seed; only landing and collapse are bodies.
@@ -254,6 +334,52 @@ impl Rules {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Two JSON values alike, numbers compared as numbers (`18` and `18.0`).
+    fn alike(a: &Value, b: &Value) -> bool {
+        match (a, b) {
+            (Value::Number(x), Value::Number(y)) => x.as_f64() == y.as_f64(),
+            (Value::Array(x), Value::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(x, y)| alike(x, y)),
+            (Value::Object(x), Value::Object(y)) => {
+                x.len() == y.len() && x.iter().all(|(k, v)| y.get(k).is_some_and(|w| alike(v, w)))
+            }
+            _ => a == b,
+        }
+    }
+
+    #[test]
+    fn courses_are_read_as_strictly_as_in_typescript() {
+        let cases: Value =
+            serde_json::from_str(include_str!("../../bridge-game-core/vectors/golf-courses.json")).expect("vectors");
+        for (i, case) in cases.as_array().expect("cases").iter().enumerate() {
+            let read = parse_course(&json!({"course": case["raw"]}));
+            match (&read, &case["course"]) {
+                (None, Value::Null) => {}
+                (Some(course), want) => {
+                    let got = json!({"name": course.name(), "holes": course.holes().iter().map(wire_hole).collect::<Vec<_>>()});
+                    assert!(alike(&got, want), "case {i}: {got} is not {want}");
+                }
+                (None, want) => panic!("case {i}: refused, but TypeScript reads {want}"),
+            }
+        }
+        assert!(parse_course(&json!({"course": cases[0]["raw"], "more": 1})).is_none());
+    }
+
+    #[test]
+    fn only_mini_golf_takes_a_course_and_its_view_carries_the_hole() {
+        let cases: Value =
+            serde_json::from_str(include_str!("../../bridge-game-core/vectors/golf-courses.json")).expect("vectors");
+        let setup = json!({"course": cases[0]["raw"]});
+        assert_eq!(Rules::with_setup("eight-ball-pool", &["a", "b"], 3, Some(&setup)).err(), Some("invalid_setup"));
+        assert_eq!(Rules::with_setup("mini-golf", &["a", "b"], 3, Some(&json!({"course": "x"}))).err(), Some("invalid_setup"));
+        let rules = Rules::with_setup("mini-golf", &["a", "b"], 3, Some(&setup)).expect("a course");
+        let view = rules.view("a");
+        assert_eq!(view["course"]["name"], "Harbour Nine");
+        assert_eq!(view["course"]["count"], 2);
+        assert_eq!(view["holeName"], "Dog Leg");
+        assert!(alike(&view["course"]["shape"], &cases[0]["course"]["holes"][0]));
+        assert!(Rules::new("mini-golf", &["a", "b"], 3).expect("golf").view("a").get("course").is_none());
+    }
 
     #[test]
     fn inputs_are_read_as_strictly_as_in_typescript() {

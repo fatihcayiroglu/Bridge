@@ -160,3 +160,6 @@ test = false
 name = "playback_timing"
 path = "tests/playback_timing.rs"
 test = false
+
+# Its own workspace (prototypes/gpui-client) has no shared lints; said so for the rust/ workspace, which builds it for the phones.
+[lints]

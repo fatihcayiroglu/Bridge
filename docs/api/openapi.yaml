@@ -10587,6 +10587,202 @@ paths:
           description: Not found, or the games are switched off
         '409':
           description: It is over
+  /servers/{sid}/game-courses:
+    get:
+      tags:
+      - Activity
+      summary: "The Mini Golf courses of a community, by name"
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: "Each course with its number of holes and its par, and whether the caller may change them"
+        '401':
+          description: "Not signed in"
+        '403':
+          description: "Not a member"
+        '404':
+          description: "The games are switched off"
+      operationId: get_servers_sid_game_courses
+    post:
+      tags:
+      - Activity
+      summary: "Draw a course (MANAGE_SERVER); one to nine holes, each with a cup that can be reached from its tee (D10-20-02)"
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      responses:
+        '201':
+          description: "The course as kept"
+        '400':
+          description: "INVALID"
+        '401':
+          description: "Not signed in"
+        '403':
+          description: "Not a member, or without MANAGE_SERVER"
+        '404':
+          description: "The games are switched off"
+        '409':
+          description: "FULL, or NAME_TAKEN"
+      operationId: post_servers_sid_game_courses
+  /servers/{sid}/game-courses/{id}:
+    get:
+      tags:
+      - Activity
+      summary: "One course with its holes"
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: "The course"
+        '401':
+          description: "Not signed in"
+        '403':
+          description: "Not a member"
+        '404':
+          description: "The games are switched off, or no such course"
+      operationId: get_servers_sid_game_courses_id
+    put:
+      tags:
+      - Activity
+      summary: "Change a course made from a known version (MANAGE_SERVER); the course as it was is kept"
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: "The course as kept"
+        '400':
+          description: "INVALID"
+        '401':
+          description: "Not signed in"
+        '403':
+          description: "Not a member, or without MANAGE_SERVER"
+        '404':
+          description: "The games are switched off, or no such course"
+        '409':
+          description: "CHANGED (with what is there now), or NAME_TAKEN"
+      operationId: put_servers_sid_game_courses_id
+    delete:
+      tags:
+      - Activity
+      summary: "Remove a course (MANAGE_SERVER)"
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: "Removed"
+        '401':
+          description: "Not signed in"
+        '403':
+          description: "Not a member, or without MANAGE_SERVER"
+        '404':
+          description: "The games are switched off, or no such course"
+      operationId: delete_servers_sid_game_courses_id
+  /servers/{sid}/game-courses/{id}/versions:
+    get:
+      tags:
+      - Activity
+      summary: "The earlier versions of a course, the newest first (at most 20)"
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: "Each version, its name, how many holes it had and when it was made"
+        '401':
+          description: "Not signed in"
+        '403':
+          description: "Not a member"
+        '404':
+          description: "The games are switched off, or no such course"
+      operationId: get_servers_sid_game_courses_id_versions
+  /servers/{sid}/game-courses/{id}/versions/{version}:
+    get:
+      tags:
+      - Activity
+      summary: "One earlier version of a course, to be brought back by keeping it again"
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: version
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: "The course as it was"
+        '401':
+          description: "Not signed in"
+        '403':
+          description: "Not a member"
+        '404':
+          description: "The games are switched off, or no such version"
+      operationId: get_servers_sid_game_courses_id_versions_version
   /servers/{sid}/games:
     get:
       tags:

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { GameMatch, Arcade } from '../games/match.ts';
 import { GAME_MODULES, SCENES, CONTROLS } from '../games/index.ts';
 import { Rng, segmentHitsBox, resolveCircleBox, collideCircles } from '../games/kit.ts';
-import { golfGame, HOLES } from '../games/golf.ts';
+import { golfGame, golfScene, HOLES, parseCourse, reachable, COURSE_LIMITS } from '../games/golf.ts';
 import { poolGame, resolveShot, rack } from '../games/pool.ts';
 import { towerGame, landBlock } from '../games/tower.ts';
 import { kartGame, TRACK, trackDistance } from '../games/kart.ts';
@@ -132,6 +132,55 @@ test('mini golf: wrong turn rejected; shots roll, rebound and hole; three holes 
   assert.equal(r.finished, true);
   assert.ok(r.winners.length >= 1);
   for (const id of [first, second]) assert.ok(r.scores[id] >= 3, 'at least one stroke per hole');
+});
+
+const drawnHole = (change = {}) => ({
+  name: 'Dog Leg', w: 18, d: 14, par: 3, tee: { x: 2, z: 2 }, cup: { x: 15, z: 12 },
+  walls: [{ x: 0, z: 6, w: 12, d: 1 }], slopes: [{ x: 12, z: 7, w: 6, d: 5, ax: -0.8, az: 1.2 }], ...change,
+});
+
+test('mini golf: a community course is read strictly and refused when its cup cannot be reached', () => {
+  const read = parseCourse({ name: '  Harbour  ', holes: [drawnHole(), drawnHole({ name: ' Two ' })] });
+  assert.equal(read.name, 'Harbour');
+  assert.deepEqual(read.holes.map(h => h.name), ['Dog Leg', 'Two']);
+  for (const h of HOLES) assert.ok(reachable(h), `${h.name} can be played`);
+  for (const bad of [
+    { name: 'x', holes: [] },
+    { name: 'x', holes: Array.from({ length: COURSE_LIMITS.holes + 1 }, () => drawnHole()) },
+    { name: 'x', holes: [drawnHole()], extra: true },
+    { name: 'x'.repeat(COURSE_LIMITS.name + 1), holes: [drawnHole()] },
+    { name: 'x', holes: [drawnHole({ walls: [{ x: 0, z: 6, w: 18, d: 1 }] })] },
+    { name: 'x', holes: [drawnHole({ par: 1.5 })] },
+    { name: 'x', holes: [drawnHole({ tee: { x: 0.2, z: 2 } })] },
+    { name: 'x', holes: [drawnHole({ walls: [{ x: 1, z: 1, w: 2, d: 2 }] })] },
+    { name: 'x', holes: [drawnHole({ slopes: [{ x: 1, z: 1, w: 2, d: 2, ax: 9, az: 0 }] })] },
+    { name: 'x', holes: [{ ...drawnHole(), walls: [{ x: 0, z: 6, w: 12, d: Infinity }] }] },
+  ]) assert.equal(parseCourse(bad), null, JSON.stringify(bad).slice(0, 80));
+});
+
+test('mini golf: the host chooses a course, every player sees its hole, and the next round keeps it', () => {
+  const c = clock();
+  const m = new GameMatch(golfGame, 'course1', c.now, () => 4);
+  const ga = m.join('alice');
+  const gb = m.join('bob');
+  const course = { name: 'Harbour', holes: [drawnHole({ name: 'Only' })] };
+  assert.throws(() => m.start('alice', ga, { course: { name: 'Harbour', holes: [] } }), /invalid_setup/);
+  assert.equal(m.phase, 'lobby');
+  m.start('alice', ga, { course });
+  const view = m.snapshot('bob').view;
+  assert.equal(view.holeName, 'Only');
+  assert.equal(view.course.name, 'Harbour');
+  assert.equal(view.course.count, 1);
+  assert.deepEqual(view.course.shape.cup, { x: 15, z: 12 });
+  assert.equal(golfScene(view).hud[0], 'Hole 1/1 — Only (par 3)');
+  // A plain round carries no course.
+  const plain = golfGame.view(golfGame.create(['a', 'b'], new Rng(1)), 'a');
+  assert.equal(plain.course, undefined);
+  // A game with no choices refuses any.
+  const e = new GameMatch(escapeGame, 'nochoice', c.now, () => 4);
+  const ea = e.join('alice');
+  e.join('bob');
+  assert.throws(() => e.start('alice', ea, { course }), /invalid_setup/);
 });
 
 test('8-ball: legal rack; cue strike collides; scratch is a foul with ball in hand; early 8 loses', () => {

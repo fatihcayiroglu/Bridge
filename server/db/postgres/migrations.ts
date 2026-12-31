@@ -1546,6 +1546,29 @@ const EXTRA_TABLES: string[] = [
   PRIMARY KEY ("channelId", version)
 )`,
   `CREATE INDEX IF NOT EXISTS idx_world_room_versions_saved_by ON world_room_versions("savedBy")`,
+  // Migration 147 — Mini Golf courses a community draws (D10-20-02) and their earlier versions, SQL only (GameCourseRepository).
+  `CREATE TABLE IF NOT EXISTS game_courses (
+  _id TEXT PRIMARY KEY,
+  "serverId" TEXT NOT NULL REFERENCES servers(_id) ON DELETE CASCADE,
+  name TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 40),
+  holes JSONB NOT NULL CHECK (jsonb_typeof(holes) = 'array' AND jsonb_array_length(holes) BETWEEN 1 AND 9),
+  version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+  "updatedBy" TEXT REFERENCES users(_id) ON DELETE SET NULL,
+  "createdAt" BIGINT NOT NULL,
+  "updatedAt" BIGINT NOT NULL
+)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_game_courses_name ON game_courses ("serverId", lower(name))`,
+  `CREATE INDEX IF NOT EXISTS idx_game_courses_updated_by ON game_courses("updatedBy")`,
+  `CREATE TABLE IF NOT EXISTS game_course_versions (
+  "courseId" TEXT NOT NULL REFERENCES game_courses(_id) ON DELETE CASCADE,
+  version INTEGER NOT NULL CHECK (version >= 1),
+  name TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 40),
+  holes JSONB NOT NULL CHECK (jsonb_typeof(holes) = 'array' AND jsonb_array_length(holes) BETWEEN 1 AND 9),
+  "savedBy" TEXT REFERENCES users(_id) ON DELETE SET NULL,
+  "savedAt" BIGINT NOT NULL,
+  PRIMARY KEY ("courseId", version)
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_game_course_versions_saved_by ON game_course_versions("savedBy")`,
   // 145: sessions the owner marked as their own device (D10-04-12). A record for the owner; no sign-in rule changes.
   `CREATE TABLE IF NOT EXISTS trusted_sessions (
     "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
