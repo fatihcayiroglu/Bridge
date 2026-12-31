@@ -28618,22 +28618,6 @@ pub static CATALOG: [Entry; 2040] = [
         ],
     ),
     e(
-        Msg::ShareOut,
-        None,
-        [
-            "Paylaş",
-            "Share",
-            "Compartir",
-            "Поделиться",
-            "共有",
-            "공유",
-            "分享",
-            "Compartilhar",
-            "Teilen",
-            "Partager",
-        ],
-    ),
-    e(
         Msg::ShareNothing,
         None,
         [
@@ -28647,6 +28631,22 @@ pub static CATALOG: [Entry; 2040] = [
             "Não há nada para compartilhar aqui",
             "Hier gibt es nichts zu teilen",
             "Il n'y a rien à partager ici",
+        ],
+    ),
+    e(
+        Msg::ShareOut,
+        None,
+        [
+            "Paylaş",
+            "Share",
+            "Compartir",
+            "Поделиться",
+            "共有",
+            "공유",
+            "分享",
+            "Compartilhar",
+            "Teilen",
+            "Partager",
         ],
     ),
     e(
