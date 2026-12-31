@@ -64,10 +64,7 @@ pub(crate) fn millis(text: &str) -> Option<f64> {
     if !(1..=12).contains(&month) || !(1..=31).contains(&day) || time.len() < 8 {
         return None;
     }
-    let (clock, zone) = match time.find(['Z', 'z', '+', '-']) {
-        Some(at) => time.split_at(at),
-        None => return None,
-    };
+    let (clock, zone) = time.split_at(time.find(['Z', 'z', '+', '-'])?);
     let offset_min: i64 = match zone {
         "Z" | "z" => 0,
         _ => {
