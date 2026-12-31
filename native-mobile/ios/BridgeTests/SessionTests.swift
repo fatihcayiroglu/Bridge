@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 @testable import Bridge
 
 private final class MemoryVault: Vault, @unchecked Sendable {
@@ -356,6 +357,26 @@ final class SessionTests: XCTestCase {
             try await Task.sleep(nanoseconds: 100_000_000)
         }
         XCTAssertEqual(first.talks[place.key]?.messages.filter { $0.words == words }.count, 1, "sent once, shown once")
+        // A picture taken on this phone goes to the channel and comes back as one that can be opened.
+        let png = UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).pngData { context in
+            UIColor.systemTeal.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 2, height: 2))
+        }
+        let caption = "Resim \(UUID().uuidString)"
+        let pictured = await first.sendPictures(place, [Picture(name: "IMG_0001.png", kind: "image/png", bytes: png)], words: caption)
+        XCTAssertTrue(pictured)
+        var attached: Attached?
+        for _ in 0..<200 {
+            attached = first.talks[place.key]?.messages.first(where: { $0.words == caption })?.attached
+            if attached?.picture == true { break }
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        let picture = try XCTUnwrap(attached, "the picture came back")
+        XCTAssertTrue(picture.picture)
+        XCTAssertTrue(picture.url.hasPrefix("/uploads/"), picture.url)
+        let opened = await first.openAttachment(picture)
+        XCTAssertEqual(opened?.picture, true)
+        XCTAssertFalse(opened?.bytes.isEmpty ?? true)
         await first.leaveTalk()
         let cookie = vault.all.values.first
         first.close()
