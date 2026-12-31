@@ -1378,6 +1378,8 @@ pub struct AppState {
     pub audio_devices: AudioDevices,
     /// When the devices were last asked for during a call, so that one plugged in or out is noticed (D15-02-03).
     pub(crate) devices_asked_at: i64,
+    /// The call whose readings `devices_asked_at` counts: a new one starts the count, as its devices were just opened.
+    devices_call: u64,
     pub audio_levels: AudioLevels,
     /// How well each person in the voice room comes through.
     pub hearing: crate::hearing::Hearings,
@@ -3669,7 +3671,15 @@ impl AppState {
     /// During a call the devices are read again now and then: the system tells no program when one is plugged in or
     /// out. Each reading runs apart from the call.
     pub fn devices_due(&mut self, now: i64) -> Vec<Command> {
-        if self.voice.is_none() || now - self.devices_asked_at < DEVICES_EVERY_MS {
+        if self.voice.is_none() {
+            return vec![];
+        }
+        if self.devices_call != self.voice_attempt {
+            self.devices_call = self.voice_attempt;
+            self.devices_asked_at = now;
+            return vec![];
+        }
+        if now - self.devices_asked_at < DEVICES_EVERY_MS {
             return vec![];
         }
         self.devices_asked_at = now;
@@ -5235,6 +5245,33 @@ mod device_tests {
             outputs: outputs.iter().map(|(i, n)| device(i, n)).collect(),
             ..AudioDevices::default()
         }
+    }
+
+    #[test]
+    fn during_a_call_the_devices_are_read_every_ten_seconds_from_when_it_began() {
+        let mut s = AppState::default();
+        assert!(s.devices_due(50_000).is_empty(), "no call, nothing read");
+        let joined = |s: &mut AppState| {
+            s.voice_attempt += 1;
+            s.voice = Some(VoiceUi {
+                channel_id: "v1".into(),
+                phase: VoicePhase::Connected,
+                sent_frames: 0,
+                peers: 0,
+                received_rtp: 0,
+                lost_rtp: 0,
+            });
+        };
+        joined(&mut s);
+        assert!(s.devices_due(60_000).is_empty(), "just opened");
+        assert!(s.devices_due(69_999).is_empty());
+        assert_eq!(s.devices_due(70_000), [Command::ListAudioDevices]);
+        assert!(s.devices_due(75_000).is_empty());
+        assert_eq!(s.devices_due(80_000), [Command::ListAudioDevices]);
+        // Another call counts from its own beginning.
+        joined(&mut s);
+        assert!(s.devices_due(81_000).is_empty());
+        assert_eq!(s.devices_due(91_000), [Command::ListAudioDevices]);
     }
 
     #[test]

@@ -693,15 +693,20 @@ fn during_a_call_the_devices_are_read_again_now_and_then_and_never_outside_one()
     assert!(state.devices_due(1_000_000).is_empty());
     let attempt = voice_attempt(state.join_voice("v1"));
     state.apply(voice_status(attempt, "v1", VoicePhase::Connected));
-    assert!(matches!(
-        state.devices_due(1_000_000)[..],
-        [Command::ListAudioDevices]
-    ));
+    // The call's devices were just opened: the first reading is ten seconds in.
+    assert!(state.devices_due(1_000_000).is_empty());
     assert!(state.devices_due(1_005_000).is_empty());
     assert!(matches!(
         state.devices_due(1_010_000)[..],
         [Command::ListAudioDevices]
     ));
+    assert!(state.devices_due(1_015_000).is_empty());
+    assert!(matches!(
+        state.devices_due(1_020_000)[..],
+        [Command::ListAudioDevices]
+    ));
+    state.leave_voice();
+    assert!(state.devices_due(1_040_000).is_empty(), "never outside one");
 }
 
 #[test]
