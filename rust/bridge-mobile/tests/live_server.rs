@@ -2737,6 +2737,24 @@ fn samples(pcm: &[u8]) -> Vec<i16> {
     pairs.iter().map(|b| i16::from_le_bytes(*b)).collect()
 }
 
+/// Lets what is still on its way of the others' voices play out: until the speaker has been silent for 300 ms.
+async fn until_silent(phone: &Bridge) {
+    tokio::time::timeout(T, async {
+        let mut quiet = 0;
+        while quiet < 15 {
+            let pcm = samples(&phone.speaker(960));
+            quiet = if pcm.iter().all(|&s| s.unsigned_abs() < 200) {
+                quiet + 1
+            } else {
+                0
+            };
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the speaker falls silent");
+}
+
 /// How high a tone is, from how often it crosses zero.
 fn pitch(pcm: &[i16]) -> f64 {
     let crossings = pcm.windows(2).filter(|w| (w[0] < 0) != (w[1] < 0)).count();
@@ -3479,7 +3497,8 @@ async fn two_phones_on_a_stage_raise_a_hand_speak_and_hear_the_soundboard() {
         pop.built_in && !pop.locked,
         "a speaker may play it: {pop:?}"
     );
-    let _ = phone_a.speaker(4_800);
+    // The speaker's voice, still on its way in, is let play out first.
+    until_silent(&phone_a).await;
     phone_b.play_sound(pop.id.clone()).await.unwrap();
     let mut sounded = Vec::new();
     tokio::time::timeout(T, async {
@@ -3495,6 +3514,12 @@ async fn two_phones_on_a_stage_raise_a_hand_speak_and_hear_the_soundboard() {
     })
     .await
     .expect("the sound within the time");
+    // Its first note is 740 Hz.
+    let hz = pitch(&sounded[..2_880.min(sounded.len())]);
+    assert!(
+        (690.0..790.0).contains(&hz),
+        "what came is the pop's first note: {hz:.0} Hz"
+    );
     assert!(
         sounded.len() >= 4_800,
         "the pop is heard: {} samples",
@@ -3516,7 +3541,7 @@ async fn two_phones_on_a_stage_raise_a_hand_speak_and_hear_the_soundboard() {
     // Somebody whose sounds are hushed is said, not heard.
     phone_a.hush_sounds_of(ben.id.clone(), true);
     assert!(phone_a.sound_players()[0].hushed);
-    let _ = phone_a.speaker(4_800);
+    until_silent(&phone_a).await;
     phone_b.play_sound(pop.id.clone()).await.unwrap();
     eventually(&mut told_a, || {
         phone_a.sound_heard().is_some_and(|h| h.hushed)
