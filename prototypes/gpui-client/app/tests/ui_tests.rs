@@ -1874,6 +1874,9 @@ mod forms {
                 == bridge_gpui_client::i18n::t(bridge_gpui_client::i18n::Msg::SealedPlain)),
             "a channel is said not to be encrypted end to end: {sealed:?}"
         );
+        // The groups of the look are headings, as they are drawn.
+        let look = read(&mut h, Panel::Appearance);
+        assert!(roles(&look, Role::Heading) >= 3, "{look:?}");
     }
 
     #[gpui::test]

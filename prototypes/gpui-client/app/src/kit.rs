@@ -206,11 +206,14 @@ fn cut() -> Div {
 
 /// The words above a group of things.
 pub fn overline(words: impl Into<SharedString>) -> Div {
+    let words = words.into();
     div()
+        .relative()
         .text_size(text(CAPTION))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(theme::rgb(theme::MUTED))
-        .child(words.into())
+        .child(crate::a11y::said(true, &words))
+        .child(words)
 }
 
 /// One thing of a list, or what belongs together in a panel.
@@ -237,18 +240,24 @@ pub fn strong(words: impl Into<SharedString>) -> Div {
 
 /// The name of a card, on a line of its own.
 pub fn title(words: impl Into<SharedString>) -> Div {
+    let words = words.into();
     div()
+        .relative()
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(theme::rgb(theme::STRONG))
-        .child(words.into())
+        .child(crate::a11y::said(true, &words))
+        .child(words)
 }
 
 /// What is said about it.
 pub fn quiet(words: impl Into<SharedString>) -> Div {
+    let words = words.into();
     div()
+        .relative()
         .text_size(text(LABEL))
         .text_color(theme::rgb(theme::MUTED))
-        .child(words.into())
+        .child(crate::a11y::said(false, &words))
+        .child(words)
 }
 
 /// Something that is on or off, with its name.

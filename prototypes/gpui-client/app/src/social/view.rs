@@ -76,9 +76,7 @@ pub(crate) fn line(text: impl Into<String>, color: Paint) -> gpui::Div {
 
 /// A panel's heading, which assistive technology reads as one.
 pub(crate) fn heading(text: impl Into<String>) -> gpui::Div {
-    let text = text.into();
-    let said = crate::a11y::said(true, &text);
-    kit::overline(text).relative().pt_3().pb_0p5().child(said)
+    kit::overline(text.into()).pt_3().pb_0p5()
 }
 
 /// One concern of a panel.
