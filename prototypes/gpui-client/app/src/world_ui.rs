@@ -495,7 +495,7 @@ pub fn hud(l: Locale, state: &AppState) -> Vec<String> {
     let Some(game) = state.world.as_ref().and_then(|w| w.game.as_ref()) else {
         return vec![];
     };
-    let mut lines = game.hud(l);
+    let mut lines = game.hud(bridge_play::Locale::from_tag(l.code()));
     // The usual keys, as the rules write them. The line below the picture has the chosen ones.
     lines.retain(|line| line != i18n::text(l, Msg::HudLastKeys));
     if !game.digits.is_empty() {

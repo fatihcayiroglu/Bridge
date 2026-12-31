@@ -3,8 +3,8 @@
 //! The server decides who is where. [`WorldUi`] keeps what it said, moves this person's avatar ahead
 //! of the answers so that walking feels immediate, and walks the others smoothly between updates.
 //! Nothing here knows a window, a toolkit or a clock: [`WorldUi::tick`] gets the time and the keys.
-//! First written for the desktop client (`prototypes/gpui-client/app/src/world`), whose copy stays
-//! until it uses this one; the tests are the same.
+//! First written for the desktop client, which now uses it too (`prototypes/gpui-client/app/src/world`
+//! adds only what its window shows of the world).
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -759,6 +759,13 @@ impl WorldUi {
             })
             .collect();
         world::scene_in(self.position(), &people, &self.room)
+    }
+
+    /// Everybody else here, by id, where they are drawn now: for what a client places by where people
+    /// stand, such as the voices it hears from them.
+    pub fn drawn_others(&self) -> impl Iterator<Item = (&str, Vec2)> {
+        let others = self.people.iter().filter(|(id, _)| **id != self.me);
+        others.map(|(id, p)| (id.as_str(), Vec2::new(p.pose.x, p.pose.z)))
     }
 
     /// Names and where their owners' heads are, for the labels over the picture.

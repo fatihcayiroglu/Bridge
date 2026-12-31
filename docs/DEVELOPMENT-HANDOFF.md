@@ -104,7 +104,7 @@ The whole server suite in one process runs out of memory with 8 GB: `npx jest --
   `BRIDGE_AI_PERSONAL_KEYS=1` (owner's call); sealed with a key derived from `AP_ENCRYPTION_KEY`, keeping one needs the
   step-up `ai.key`; only a person's own summaries, translations and suggested replies use it, never moderation.
 - **Bridge World and the ten games on the phones** (D47-01-09): the client side of the world and its games is one crate,
-  `rust/bridge-play` (moved from the desktop's `world/`, with its tests; the desktop keeps its copy until it switches),
+  `rust/bridge-play` (moved from the desktop's `world/`, with its tests; since 2026-12-31 the desktop uses it too, and its `world/` keeps only what its window adds: selection, map, controls, results and voices by distance),
   used by `rust/bridge-mobile/src/play.rs`, which also draws the picture with `bridge-soft3d`. Screens:
   `WorldScreen.kt`, `WorldViews.swift`. Two phones play a round against a real server in `live_server.rs`; the native
   job's test server opens its world (`SOCIAL_WORLD_ENABLED`, test only). The games' lines in ten languages are written

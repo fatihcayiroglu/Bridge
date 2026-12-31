@@ -1198,6 +1198,7 @@ dependencies = [
  "bridge-game-input",
  "bridge-gpu3d",
  "bridge-net",
+ "bridge-play",
  "bridge-shell",
  "bridge-soft3d",
  "bridge-text-field",
@@ -1231,6 +1232,14 @@ dependencies = [
  "sha2 0.10.9",
  "thiserror 2.0.21",
  "tokio",
+]
+
+[[package]]
+name = "bridge-play"
+version = "0.1.0"
+dependencies = [
+ "bridge-game-core",
+ "serde_json",
 ]
 
 [[package]]

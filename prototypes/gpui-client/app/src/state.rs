@@ -1781,7 +1781,7 @@ impl AppState {
                 let notice = world.is_none().then_some(WorldNotice::Failed);
                 self.close_world(notice);
                 self.world = world;
-                if let Some(own) = self.world.as_ref().and_then(WorldUi::own) {
+                if let Some(own) = self.world.as_deref().and_then(bridge_play::WorldUi::own) {
                     self.world_look = own.look;
                 }
                 // The seat in a match waits a while for its player.

@@ -4,7 +4,7 @@
 //! decide itself is here, once: how to read what the server says about the world and a match, how to
 //! walk ahead of its answers, which intent a held stick or a press becomes and when it is sent, how
 //! to draw smoothly between two views, and the games' own lines in the reader's language. The
-//! phones (`bridge-mobile`) use it; the desktop client's copy of the same code stays until it does.
+//! phones (`bridge-mobile`) and the desktop client (`prototypes/gpui-client`) use it.
 
 pub mod game;
 pub mod hud;
