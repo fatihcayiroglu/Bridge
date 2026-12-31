@@ -566,9 +566,14 @@ final class Session: ObservableObject {
         return ok ? rows : nil
     }
 
-    /// The packages of the marketplace of `kind` that answer `words`, from `offset` on; nil where they could not be read.
-    func packages(_ kind: String, _ words: String, from offset: UInt64 = 0) async -> PackageShelf? {
-        await step { try await $0.packages(kind: kind, words: words, offset: offset) }
+    /// The packages of the marketplace of `kind` in `category` (all where empty) that answer `words`, from `offset` on.
+    func packages(_ kind: String, _ words: String, in category: String = "", from offset: UInt64 = 0) async -> PackageShelf? {
+        await step { try await $0.packages(kind: kind, words: words, category: category, offset: offset) }
+    }
+
+    /// The categories of `kind`, as the server names them.
+    func packageCategories(_ kind: String) async -> [String]? {
+        await step { try await $0.packageCategories(kind: kind) }
     }
 
     /// One package, its file checked against the publisher's key on this phone.

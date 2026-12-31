@@ -386,4 +386,32 @@
     <string name="pkg_perm_presence_write" formatted="false">显示您正在玩的内容</string>
     <string name="pkg_perm_voice_party" formatted="false">在语音频道中组队</string>
     <string name="pkg_perm_unknown">未知权限：%1$s</string>
+    <string name="pkg_all_categories" formatted="false">所有类别</string>
+    <string name="pkg_cat_dark" formatted="false">深色</string>
+    <string name="pkg_cat_light" formatted="false">浅色</string>
+    <string name="pkg_cat_contrast" formatted="false">高对比度</string>
+    <string name="pkg_cat_colorful" formatted="false">多彩</string>
+    <string name="pkg_cat_minimal" formatted="false">简约</string>
+    <string name="pkg_cat_other" formatted="false">其他</string>
+    <string name="pkg_cat_moderation" formatted="false">管理</string>
+    <string name="pkg_cat_welcome" formatted="false">欢迎</string>
+    <string name="pkg_cat_fun" formatted="false">娱乐</string>
+    <string name="pkg_cat_tools" formatted="false">工具</string>
+    <string name="pkg_cat_integration" formatted="false">集成</string>
+    <string name="pkg_cat_action" formatted="false">动作</string>
+    <string name="pkg_cat_adventure" formatted="false">冒险</string>
+    <string name="pkg_cat_board" formatted="false">桌游</string>
+    <string name="pkg_cat_cards" formatted="false">卡牌</string>
+    <string name="pkg_cat_puzzle" formatted="false">益智</string>
+    <string name="pkg_cat_racing" formatted="false">竞速</string>
+    <string name="pkg_cat_role" formatted="false">角色扮演</string>
+    <string name="pkg_cat_simulation" formatted="false">模拟</string>
+    <string name="pkg_cat_sports" formatted="false">体育</string>
+    <string name="pkg_cat_strategy" formatted="false">策略</string>
+    <string name="pkg_cat_community" formatted="false">社区</string>
+    <string name="pkg_cat_gaming" formatted="false">游戏</string>
+    <string name="pkg_cat_education" formatted="false">教育</string>
+    <string name="pkg_cat_work" formatted="false">工作</string>
+    <string name="pkg_cat_creative" formatted="false">创意</string>
+    <string name="pkg_cat_technology" formatted="false">技术</string>
 </resources>

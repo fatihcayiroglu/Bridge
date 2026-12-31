@@ -985,11 +985,13 @@ async fn a_phone_looks_into_a_package_before_it_is_installed() {
     until(&mut told, |c| *c == Changed::Link { link: Link::Online }).await;
     for kind in ["theme", "game", "template"] {
         let shelf = bridge
-            .packages(kind.into(), String::new(), 0)
+            .packages(kind.into(), String::new(), String::new(), 0)
             .await
             .unwrap();
         assert!(shelf.rows.iter().all(|row| row.kind == kind), "{shelf:?}");
         assert_eq!(shelf.more, (shelf.rows.len() as u64) < shelf.total);
+        let categories = bridge.package_categories(kind.into()).await.unwrap();
+        assert!(!categories.is_empty(), "{kind} has categories");
     }
     assert_eq!(
         bridge.package_of("nobody.nothing".into()).await,
@@ -1024,10 +1026,26 @@ async fn a_phone_looks_into_a_package_before_it_is_installed() {
         "{shown:?}"
     );
     let found = bridge
-        .packages("theme".into(), shown.name.clone(), 0)
+        .packages("theme".into(), shown.name.clone(), String::new(), 0)
         .await
         .unwrap();
     assert!(found.rows.iter().any(|row| row.id == theme && !row.mine));
+    // Its category holds it, another one does not.
+    let within = bridge
+        .packages(
+            "theme".into(),
+            shown.name.clone(),
+            shown.category.clone(),
+            0,
+        )
+        .await
+        .unwrap();
+    assert!(within.rows.iter().any(|row| row.id == theme));
+    let other = bridge
+        .packages("theme".into(), shown.name.clone(), "light".into(), 0)
+        .await
+        .unwrap();
+    assert!(other.rows.iter().all(|row| row.id != theme));
     // What was shown is what is agreed to: asking for something else is refused.
     let mut more = shown.clone();
     more.asks.push("messages:read".into());
@@ -1041,7 +1059,7 @@ async fn a_phone_looks_into_a_package_before_it_is_installed() {
     let mine = installed.mine.clone().expect("installed");
     assert_eq!(mine.version, installed.version);
     let found = bridge
-        .packages("theme".into(), installed.name.clone(), 0)
+        .packages("theme".into(), installed.name.clone(), String::new(), 0)
         .await
         .unwrap();
     assert!(found.rows.iter().any(|row| row.id == theme && row.mine));

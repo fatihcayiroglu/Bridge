@@ -1,6 +1,7 @@
 package com.bridge.mobile.app
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -59,15 +60,18 @@ fun PackagesScreen(session: Session, back: () -> Unit) {
     val scope = rememberCoroutineScope()
     val problem by session.problem.collectAsStateWithLifecycle()
     var kind by remember { mutableStateOf("theme") }
+    var category by remember { mutableStateOf("") }
+    var categories by remember { mutableStateOf<List<String>>(emptyList()) }
     var words by remember { mutableStateOf("") }
     var rows by remember { mutableStateOf<List<PackageRow>?>(null) }
     var total by remember { mutableStateOf(0uL) }
     var more by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf<PackageView?>(null) }
-    LaunchedEffect(kind, words) {
+    LaunchedEffect(kind) { categories = session.packageCategories(kind).orEmpty() }
+    LaunchedEffect(kind, category, words) {
         // Typing on cancels this one: the shelf is asked once the words rest.
         if (words.isNotEmpty()) delay(300)
-        val shelf = session.packages(kind, words)
+        val shelf = session.packages(kind, words, category)
         rows = shelf?.rows ?: rows
         total = shelf?.total ?: 0uL
         more = shelf?.more ?: false
@@ -76,7 +80,7 @@ fun PackagesScreen(session: Session, back: () -> Unit) {
     if (shown != null) {
         PackageDetail(session, shown, changed = { next -> open = next }, back = {
             open = null
-            scope.launch { session.packages(kind, words)?.let { rows = it.rows; total = it.total; more = it.more } }
+            scope.launch { session.packages(kind, words, category)?.let { rows = it.rows; total = it.total; more = it.more } }
         })
         return
     }
@@ -87,7 +91,15 @@ fun PackagesScreen(session: Session, back: () -> Unit) {
             }
             Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 KINDS.forEach { (name, label) ->
-                    FilterChip(selected = kind == name, onClick = { kind = name; rows = null }, label = { Text(stringResource(label)) })
+                    FilterChip(selected = kind == name, onClick = { kind = name; category = ""; rows = null }, label = { Text(stringResource(label)) })
+                }
+            }
+            if (categories.isNotEmpty()) {
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = category.isEmpty(), onClick = { category = ""; rows = null }, label = { Text(stringResource(R.string.pkg_all_categories)) })
+                    categories.forEach { one ->
+                        FilterChip(selected = category == one, onClick = { category = one; rows = null }, label = { Text(categoryWords(one)) })
+                    }
                 }
             }
             OutlinedTextField(
@@ -108,7 +120,7 @@ fun PackagesScreen(session: Session, back: () -> Unit) {
                     if (more) item {
                         OutlinedButton(onClick = {
                             scope.launch {
-                                session.packages(kind, words, list.size.toULong())?.let { rows = list + it.rows; total = it.total; more = it.more }
+                                session.packages(kind, words, category, list.size.toULong())?.let { rows = list + it.rows; total = it.total; more = it.more }
                             }
                         }) { Text(stringResource(R.string.pkg_more, list.size.toString(), total.toString())) }
                     }
@@ -258,4 +270,37 @@ private fun refusal(code: String): String? = when (code) {
     "TOO_MANY" -> stringResource(R.string.pkg_too_many)
     "OLDER_VERSION" -> stringResource(R.string.pkg_older_version)
     else -> null
+}
+
+/** A category in words; one the phone does not know is named as the server names it. */
+@Composable
+private fun categoryWords(name: String): String = when (name) {
+    "dark" -> stringResource(R.string.pkg_cat_dark)
+    "light" -> stringResource(R.string.pkg_cat_light)
+    "contrast" -> stringResource(R.string.pkg_cat_contrast)
+    "colorful" -> stringResource(R.string.pkg_cat_colorful)
+    "minimal" -> stringResource(R.string.pkg_cat_minimal)
+    "other" -> stringResource(R.string.pkg_cat_other)
+    "moderation" -> stringResource(R.string.pkg_cat_moderation)
+    "welcome" -> stringResource(R.string.pkg_cat_welcome)
+    "fun" -> stringResource(R.string.pkg_cat_fun)
+    "tools" -> stringResource(R.string.pkg_cat_tools)
+    "integration" -> stringResource(R.string.pkg_cat_integration)
+    "action" -> stringResource(R.string.pkg_cat_action)
+    "adventure" -> stringResource(R.string.pkg_cat_adventure)
+    "board" -> stringResource(R.string.pkg_cat_board)
+    "cards" -> stringResource(R.string.pkg_cat_cards)
+    "puzzle" -> stringResource(R.string.pkg_cat_puzzle)
+    "racing" -> stringResource(R.string.pkg_cat_racing)
+    "role" -> stringResource(R.string.pkg_cat_role)
+    "simulation" -> stringResource(R.string.pkg_cat_simulation)
+    "sports" -> stringResource(R.string.pkg_cat_sports)
+    "strategy" -> stringResource(R.string.pkg_cat_strategy)
+    "community" -> stringResource(R.string.pkg_cat_community)
+    "gaming" -> stringResource(R.string.pkg_cat_gaming)
+    "education" -> stringResource(R.string.pkg_cat_education)
+    "work" -> stringResource(R.string.pkg_cat_work)
+    "creative" -> stringResource(R.string.pkg_cat_creative)
+    "technology" -> stringResource(R.string.pkg_cat_technology)
+    else -> name
 }

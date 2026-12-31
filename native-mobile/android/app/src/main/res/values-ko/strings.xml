@@ -386,4 +386,32 @@
     <string name="pkg_perm_presence_write" formatted="false">플레이 중인 내용 표시</string>
     <string name="pkg_perm_voice_party" formatted="false">음성 채널에서 파티 구성</string>
     <string name="pkg_perm_unknown">알 수 없는 권한: %1$s</string>
+    <string name="pkg_all_categories" formatted="false">모든 카테고리</string>
+    <string name="pkg_cat_dark" formatted="false">어두운</string>
+    <string name="pkg_cat_light" formatted="false">밝은</string>
+    <string name="pkg_cat_contrast" formatted="false">고대비</string>
+    <string name="pkg_cat_colorful" formatted="false">다채로운</string>
+    <string name="pkg_cat_minimal" formatted="false">미니멀</string>
+    <string name="pkg_cat_other" formatted="false">기타</string>
+    <string name="pkg_cat_moderation" formatted="false">관리</string>
+    <string name="pkg_cat_welcome" formatted="false">환영</string>
+    <string name="pkg_cat_fun" formatted="false">재미</string>
+    <string name="pkg_cat_tools" formatted="false">도구</string>
+    <string name="pkg_cat_integration" formatted="false">연동</string>
+    <string name="pkg_cat_action" formatted="false">액션</string>
+    <string name="pkg_cat_adventure" formatted="false">어드벤처</string>
+    <string name="pkg_cat_board" formatted="false">보드게임</string>
+    <string name="pkg_cat_cards" formatted="false">카드 게임</string>
+    <string name="pkg_cat_puzzle" formatted="false">퍼즐</string>
+    <string name="pkg_cat_racing" formatted="false">레이싱</string>
+    <string name="pkg_cat_role" formatted="false">롤플레잉</string>
+    <string name="pkg_cat_simulation" formatted="false">시뮬레이션</string>
+    <string name="pkg_cat_sports" formatted="false">스포츠</string>
+    <string name="pkg_cat_strategy" formatted="false">전략</string>
+    <string name="pkg_cat_community" formatted="false">커뮤니티</string>
+    <string name="pkg_cat_gaming" formatted="false">게임</string>
+    <string name="pkg_cat_education" formatted="false">교육</string>
+    <string name="pkg_cat_work" formatted="false">업무</string>
+    <string name="pkg_cat_creative" formatted="false">창작</string>
+    <string name="pkg_cat_technology" formatted="false">기술</string>
 </resources>

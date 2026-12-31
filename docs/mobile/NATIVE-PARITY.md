@@ -159,7 +159,7 @@ each asks to be allowed in words; adding one names the bot and what it asks, and
 community has is removed. An entry that only describes a bot is not added, by the phone or by the server. Read and
 refused against a real server; adding a bot that runs was not, as no part of the product makes a catalog entry
 installable (an operator binds it). The packages of the marketplace (2026-12-31, `bridge-mobile/src/packages.rs`):
-themes, games and community templates, found by kind and words; each is looked into on the phone before anybody is
+themes, games and community templates, found by kind, category and words; each is looked into on the phone before anybody is
 asked, its file checked against the publisher's key (`ring`, as the desktop), with what it asks to be allowed in words.
 Installing agrees to exactly the version and the permissions shown, and only after the same check again; a publisher's
 new key is agreed to by itself; a template makes a community. Run against a real server with packages that staff let

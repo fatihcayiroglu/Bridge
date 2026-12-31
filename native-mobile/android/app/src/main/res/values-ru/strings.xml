@@ -386,4 +386,32 @@
     <string name="pkg_perm_presence_write" formatted="false">Показывать, во что вы играете</string>
     <string name="pkg_perm_voice_party" formatted="false">Собирать вашу группу в голосовом канале</string>
     <string name="pkg_perm_unknown">Неизвестное разрешение: %1$s</string>
+    <string name="pkg_all_categories" formatted="false">Все категории</string>
+    <string name="pkg_cat_dark" formatted="false">Тёмные</string>
+    <string name="pkg_cat_light" formatted="false">Светлые</string>
+    <string name="pkg_cat_contrast" formatted="false">Высокий контраст</string>
+    <string name="pkg_cat_colorful" formatted="false">Яркие</string>
+    <string name="pkg_cat_minimal" formatted="false">Минимализм</string>
+    <string name="pkg_cat_other" formatted="false">Другое</string>
+    <string name="pkg_cat_moderation" formatted="false">Модерация</string>
+    <string name="pkg_cat_welcome" formatted="false">Приветствие</string>
+    <string name="pkg_cat_fun" formatted="false">Развлечения</string>
+    <string name="pkg_cat_tools" formatted="false">Инструменты</string>
+    <string name="pkg_cat_integration" formatted="false">Интеграции</string>
+    <string name="pkg_cat_action" formatted="false">Экшен</string>
+    <string name="pkg_cat_adventure" formatted="false">Приключения</string>
+    <string name="pkg_cat_board" formatted="false">Настольные</string>
+    <string name="pkg_cat_cards" formatted="false">Карточные</string>
+    <string name="pkg_cat_puzzle" formatted="false">Головоломки</string>
+    <string name="pkg_cat_racing" formatted="false">Гонки</string>
+    <string name="pkg_cat_role" formatted="false">Ролевые</string>
+    <string name="pkg_cat_simulation" formatted="false">Симуляторы</string>
+    <string name="pkg_cat_sports" formatted="false">Спорт</string>
+    <string name="pkg_cat_strategy" formatted="false">Стратегии</string>
+    <string name="pkg_cat_community" formatted="false">Сообщество</string>
+    <string name="pkg_cat_gaming" formatted="false">Игры</string>
+    <string name="pkg_cat_education" formatted="false">Образование</string>
+    <string name="pkg_cat_work" formatted="false">Работа</string>
+    <string name="pkg_cat_creative" formatted="false">Творчество</string>
+    <string name="pkg_cat_technology" formatted="false">Технологии</string>
 </resources>

@@ -538,8 +538,12 @@ class Session(
         return if (attempt { rows = step(bridge) }) rows else null
     }
 
-    /** The packages of the marketplace of [kind] that answer [words], from [offset] on; null where they could not be read. */
-    suspend fun packages(kind: String, words: String, offset: ULong = 0u): PackageShelf? = step { it.packages(kind, words, offset) }
+    /** The packages of the marketplace of [kind] in [category] (all where empty) that answer [words], from [offset] on. */
+    suspend fun packages(kind: String, words: String, category: String = "", offset: ULong = 0u): PackageShelf? =
+        step { it.packages(kind, words, category, offset) }
+
+    /** The categories of [kind], as the server names them. */
+    suspend fun packageCategories(kind: String): List<String>? = step { it.packageCategories(kind) }
 
     /** One package, its file checked against the publisher's key on this phone. */
     suspend fun packageOf(id: String): PackageView? = step { it.packageOf(id) }

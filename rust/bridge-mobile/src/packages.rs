@@ -177,11 +177,22 @@ fn same_as_shown(shown: &PackageView, now: &PackageDetail) -> bool {
 
 #[uniffi::export(async_runtime = "tokio")]
 impl Bridge {
-    /// The packages of `kind` that answer `words` (all of them where it is empty), from `offset` on.
+    /// The categories of `kind`, as the server names them; the phone puts them in words.
+    pub async fn package_categories(&self, kind: String) -> Result<Vec<String>, Trouble> {
+        let inner = self.inner();
+        let session = inner.session()?;
+        let kinds = inner.heard(inner.api.package_kinds(&session).await)?;
+        let of = kinds.into_iter().find(|one| one.kind == kind);
+        Ok(of.map(|one| one.categories).unwrap_or_default())
+    }
+
+    /// The packages of `kind` in `category` (all of them where it is empty) that answer `words` (all of them where
+    /// it is empty), from `offset` on.
     pub async fn packages(
         &self,
         kind: String,
         words: String,
+        category: String,
         offset: u64,
     ) -> Result<PackageShelf, Trouble> {
         let inner = self.inner();
@@ -189,7 +200,7 @@ impl Bridge {
         let query = PackageQuery {
             kind,
             words,
-            category: String::new(),
+            category,
             offset: offset as usize,
         };
         let page = inner.heard(inner.api.packages(&session, &query).await)?;

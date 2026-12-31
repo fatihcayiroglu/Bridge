@@ -386,4 +386,32 @@
     <string name="pkg_perm_presence_write" formatted="false">Show what you are playing</string>
     <string name="pkg_perm_voice_party" formatted="false">Set up your party in a voice channel</string>
     <string name="pkg_perm_unknown">Unknown permission: %1$s</string>
+    <string name="pkg_all_categories" formatted="false">All categories</string>
+    <string name="pkg_cat_dark" formatted="false">Dark</string>
+    <string name="pkg_cat_light" formatted="false">Light</string>
+    <string name="pkg_cat_contrast" formatted="false">High contrast</string>
+    <string name="pkg_cat_colorful" formatted="false">Colorful</string>
+    <string name="pkg_cat_minimal" formatted="false">Minimal</string>
+    <string name="pkg_cat_other" formatted="false">Other</string>
+    <string name="pkg_cat_moderation" formatted="false">Moderation</string>
+    <string name="pkg_cat_welcome" formatted="false">Welcoming</string>
+    <string name="pkg_cat_fun" formatted="false">Fun</string>
+    <string name="pkg_cat_tools" formatted="false">Tools</string>
+    <string name="pkg_cat_integration" formatted="false">Integrations</string>
+    <string name="pkg_cat_action" formatted="false">Action</string>
+    <string name="pkg_cat_adventure" formatted="false">Adventure</string>
+    <string name="pkg_cat_board" formatted="false">Board games</string>
+    <string name="pkg_cat_cards" formatted="false">Card games</string>
+    <string name="pkg_cat_puzzle" formatted="false">Puzzle</string>
+    <string name="pkg_cat_racing" formatted="false">Racing</string>
+    <string name="pkg_cat_role" formatted="false">Role-playing</string>
+    <string name="pkg_cat_simulation" formatted="false">Simulation</string>
+    <string name="pkg_cat_sports" formatted="false">Sports</string>
+    <string name="pkg_cat_strategy" formatted="false">Strategy</string>
+    <string name="pkg_cat_community" formatted="false">Community</string>
+    <string name="pkg_cat_gaming" formatted="false">Gaming</string>
+    <string name="pkg_cat_education" formatted="false">Education</string>
+    <string name="pkg_cat_work" formatted="false">Work</string>
+    <string name="pkg_cat_creative" formatted="false">Creative</string>
+    <string name="pkg_cat_technology" formatted="false">Technology</string>
 </resources>

@@ -386,4 +386,32 @@
     <string name="pkg_perm_presence_write" formatted="false">プレイ中の内容を表示する</string>
     <string name="pkg_perm_voice_party" formatted="false">ボイスチャンネルでパーティーを組む</string>
     <string name="pkg_perm_unknown">不明な権限: %1$s</string>
+    <string name="pkg_all_categories" formatted="false">すべてのカテゴリ</string>
+    <string name="pkg_cat_dark" formatted="false">ダーク</string>
+    <string name="pkg_cat_light" formatted="false">ライト</string>
+    <string name="pkg_cat_contrast" formatted="false">ハイコントラスト</string>
+    <string name="pkg_cat_colorful" formatted="false">カラフル</string>
+    <string name="pkg_cat_minimal" formatted="false">ミニマル</string>
+    <string name="pkg_cat_other" formatted="false">その他</string>
+    <string name="pkg_cat_moderation" formatted="false">モデレーション</string>
+    <string name="pkg_cat_welcome" formatted="false">歓迎</string>
+    <string name="pkg_cat_fun" formatted="false">楽しみ</string>
+    <string name="pkg_cat_tools" formatted="false">ツール</string>
+    <string name="pkg_cat_integration" formatted="false">連携</string>
+    <string name="pkg_cat_action" formatted="false">アクション</string>
+    <string name="pkg_cat_adventure" formatted="false">アドベンチャー</string>
+    <string name="pkg_cat_board" formatted="false">ボードゲーム</string>
+    <string name="pkg_cat_cards" formatted="false">カードゲーム</string>
+    <string name="pkg_cat_puzzle" formatted="false">パズル</string>
+    <string name="pkg_cat_racing" formatted="false">レース</string>
+    <string name="pkg_cat_role" formatted="false">ロールプレイング</string>
+    <string name="pkg_cat_simulation" formatted="false">シミュレーション</string>
+    <string name="pkg_cat_sports" formatted="false">スポーツ</string>
+    <string name="pkg_cat_strategy" formatted="false">ストラテジー</string>
+    <string name="pkg_cat_community" formatted="false">コミュニティ</string>
+    <string name="pkg_cat_gaming" formatted="false">ゲーム</string>
+    <string name="pkg_cat_education" formatted="false">教育</string>
+    <string name="pkg_cat_work" formatted="false">仕事</string>
+    <string name="pkg_cat_creative" formatted="false">クリエイティブ</string>
+    <string name="pkg_cat_technology" formatted="false">テクノロジー</string>
 </resources>

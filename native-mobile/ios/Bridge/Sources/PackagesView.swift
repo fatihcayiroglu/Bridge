@@ -9,6 +9,8 @@ private let kinds: [(String, String)] = [("theme", "pkg_kind_theme"), ("game", "
 struct PackagesView: View {
     @EnvironmentObject private var session: Session
     @State private var kind = "theme"
+    @State private var category = ""
+    @State private var categories: [String] = []
     @State private var words = ""
     @State private var rows: [PackageRow]?
     @State private var total: UInt64 = 0
@@ -24,6 +26,12 @@ struct PackagesView: View {
                 ForEach(kinds, id: \.0) { Text(String(localized: String.LocalizationValue($0.1))).tag($0.0) }
             }
             .pickerStyle(.segmented)
+            if !categories.isEmpty {
+                Picker(String(localized: "pkg_all_categories"), selection: $category) {
+                    Text(String(localized: "pkg_all_categories")).tag("")
+                    ForEach(categories, id: \.self) { Text(categoryWords($0)).tag($0) }
+                }
+            }
             if rows == nil {
                 Text(String(localized: "loading"))
             } else if let shown = rows, shown.isEmpty {
@@ -46,7 +54,7 @@ struct PackagesView: View {
             if more, let shown = rows {
                 Button(String(format: String(localized: "pkg_more"), String(shown.count), String(total))) {
                     Task {
-                        if let next = await session.packages(kind, words, from: UInt64(shown.count)) {
+                        if let next = await session.packages(kind, words, in: category, from: UInt64(shown.count)) {
                             rows = shown + next.rows
                             total = next.total
                             more = next.more
@@ -57,7 +65,11 @@ struct PackagesView: View {
         }
         .navigationTitle(String(localized: "pkg_title"))
         .searchable(text: $words, prompt: String(localized: "pkg_search"))
-        .task(id: "\(kind)|\(words)") {
+        .task(id: kind) {
+            category = ""
+            categories = await session.packageCategories(kind) ?? []
+        }
+        .task(id: "\(kind)|\(category)|\(words)") {
             // Typing on cancels this one: the shelf is asked once the words rest.
             if !words.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
             if Task.isCancelled { return }
@@ -70,7 +82,7 @@ struct PackagesView: View {
     }
 
     private func read() async {
-        guard let shelf = await session.packages(kind, words) else { return }
+        guard let shelf = await session.packages(kind, words, in: category) else { return }
         rows = shelf.rows
         total = shelf.total
         more = shelf.more
@@ -212,5 +224,39 @@ private func refusal(_ code: String) -> String? {
     case "TOO_MANY": return String(localized: "pkg_too_many")
     case "OLDER_VERSION": return String(localized: "pkg_older_version")
     default: return nil
+    }
+}
+
+/// A category in words; one the phone does not know is named as the server names it.
+private func categoryWords(_ name: String) -> String {
+    switch name {
+    case "dark": return String(localized: "pkg_cat_dark")
+    case "light": return String(localized: "pkg_cat_light")
+    case "contrast": return String(localized: "pkg_cat_contrast")
+    case "colorful": return String(localized: "pkg_cat_colorful")
+    case "minimal": return String(localized: "pkg_cat_minimal")
+    case "other": return String(localized: "pkg_cat_other")
+    case "moderation": return String(localized: "pkg_cat_moderation")
+    case "welcome": return String(localized: "pkg_cat_welcome")
+    case "fun": return String(localized: "pkg_cat_fun")
+    case "tools": return String(localized: "pkg_cat_tools")
+    case "integration": return String(localized: "pkg_cat_integration")
+    case "action": return String(localized: "pkg_cat_action")
+    case "adventure": return String(localized: "pkg_cat_adventure")
+    case "board": return String(localized: "pkg_cat_board")
+    case "cards": return String(localized: "pkg_cat_cards")
+    case "puzzle": return String(localized: "pkg_cat_puzzle")
+    case "racing": return String(localized: "pkg_cat_racing")
+    case "role": return String(localized: "pkg_cat_role")
+    case "simulation": return String(localized: "pkg_cat_simulation")
+    case "sports": return String(localized: "pkg_cat_sports")
+    case "strategy": return String(localized: "pkg_cat_strategy")
+    case "community": return String(localized: "pkg_cat_community")
+    case "gaming": return String(localized: "pkg_cat_gaming")
+    case "education": return String(localized: "pkg_cat_education")
+    case "work": return String(localized: "pkg_cat_work")
+    case "creative": return String(localized: "pkg_cat_creative")
+    case "technology": return String(localized: "pkg_cat_technology")
+    default: return name
     }
 }

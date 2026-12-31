@@ -386,4 +386,32 @@
     <string name="pkg_perm_presence_write" formatted="false">Oynarken durumunu göstermek</string>
     <string name="pkg_perm_voice_party" formatted="false">Sesli kanalda takımını kurmak</string>
     <string name="pkg_perm_unknown">Bilinmeyen izin: %1$s</string>
+    <string name="pkg_all_categories" formatted="false">Bütün kategoriler</string>
+    <string name="pkg_cat_dark" formatted="false">Koyu</string>
+    <string name="pkg_cat_light" formatted="false">Açık</string>
+    <string name="pkg_cat_contrast" formatted="false">Yüksek karşıtlık</string>
+    <string name="pkg_cat_colorful" formatted="false">Renkli</string>
+    <string name="pkg_cat_minimal" formatted="false">Sade</string>
+    <string name="pkg_cat_other" formatted="false">Diğer</string>
+    <string name="pkg_cat_moderation" formatted="false">Moderasyon</string>
+    <string name="pkg_cat_welcome" formatted="false">Karşılama</string>
+    <string name="pkg_cat_fun" formatted="false">Eğlence</string>
+    <string name="pkg_cat_tools" formatted="false">Araçlar</string>
+    <string name="pkg_cat_integration" formatted="false">Bağlantılar</string>
+    <string name="pkg_cat_action" formatted="false">Aksiyon</string>
+    <string name="pkg_cat_adventure" formatted="false">Macera</string>
+    <string name="pkg_cat_board" formatted="false">Masa oyunu</string>
+    <string name="pkg_cat_cards" formatted="false">Kart oyunu</string>
+    <string name="pkg_cat_puzzle" formatted="false">Bulmaca</string>
+    <string name="pkg_cat_racing" formatted="false">Yarış</string>
+    <string name="pkg_cat_role" formatted="false">Rol yapma</string>
+    <string name="pkg_cat_simulation" formatted="false">Simülasyon</string>
+    <string name="pkg_cat_sports" formatted="false">Spor</string>
+    <string name="pkg_cat_strategy" formatted="false">Strateji</string>
+    <string name="pkg_cat_community" formatted="false">Topluluk</string>
+    <string name="pkg_cat_gaming" formatted="false">Oyun</string>
+    <string name="pkg_cat_education" formatted="false">Eğitim</string>
+    <string name="pkg_cat_work" formatted="false">İş</string>
+    <string name="pkg_cat_creative" formatted="false">Yaratıcı</string>
+    <string name="pkg_cat_technology" formatted="false">Teknoloji</string>
 </resources>
