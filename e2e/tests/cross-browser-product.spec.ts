@@ -34,7 +34,7 @@
 import { test, expect, settleFirefoxCoopSwap } from '../helpers/apiTest';
 import path from 'path';
 import { deflateSync } from 'zlib';
-import type { Page } from '@playwright/test';
+import { request as playwrightRequest, type Page } from '@playwright/test';
 import { getTokens, createTestServer, createTestChannel } from '../helpers/bridge';
 import { startReactionEvidence } from '../helpers/reaction-stage-evidence';
 import { startMutationEvidence } from '../helpers/message-mutation-evidence';
@@ -406,6 +406,39 @@ test.describe('çapraz tarayıcı — kayıp avatar dosyası', () => {
     pngChunk('IDAT', deflateSync(Buffer.from([0, 255, 0, 0, 255]))),
     pngChunk('IEND', Buffer.alloc(0)),
   ]);
+
+  // Firefox and WebKit choose, send and draw a picture the way a person does: through the composer's own file field.
+  // The upload, its check by the server and the protected address it is drawn from were tested in Chromium only.
+  test('a picture chosen in the composer is sent, kept and drawn', async ({ page, request }) => {
+    await enterChannel(page);
+    const name = `xb-picture-${Date.now().toString(36)}.png`;
+    await expect(page.locator('#btn-attach')).toBeVisible({ timeout: 15_000 });
+    await page.locator('#msg-file-input').setInputFiles({ name, mimeType: 'image/png', buffer: PNG });
+    const staged = page.locator('[data-composer-mode="attach"]');
+    await expect(staged).toBeVisible({ timeout: 10_000 });
+    await expect(staged).toContainText(name);
+    await page.locator('#msg-input').press('Enter');
+    await expect(staged).toBeHidden({ timeout: 30_000 });
+    const drawn = page.locator(`.msg img.msg-image[alt="${name}"]`).first();
+    await expect(drawn).toBeVisible({ timeout: 30_000 });
+    await expect(drawn).toHaveJSProperty('complete', true, { timeout: 15_000 });
+    await expect(drawn, 'the picture came back empty or broken').not.toHaveJSProperty('naturalWidth', 0, { timeout: 15_000 });
+    // Kept by the server, at a protected address.
+    const listed = await request.get(`${BASE_URL}/api/channels/${channelId}/messages`, { headers: { Authorization: `Bearer ${token}` } });
+    expect(listed.status()).toBe(200);
+    const body = await listed.json() as { messages?: Array<{ fileName?: string; fileUrl?: string }> } | Array<{ fileName?: string; fileUrl?: string }>;
+    const messages = Array.isArray(body) ? body : (body.messages ?? []);
+    const kept = messages.find((one) => one.fileName === name);
+    expect(kept?.fileUrl, 'the server keeps the picture').toMatch(/^\/uploads\//);
+    const stranger = await playwrightRequest.newContext({ baseURL: BASE_URL, storageState: { cookies: [], origins: [] } });
+    try {
+      const outside = await stranger.get(`${BASE_URL}${kept!.fileUrl}`);
+      expect(outside.status(), 'nobody signed out sees it').toBe(401);
+    } finally {
+      await stranger.dispose();
+    }
+    await pace(page);
+  });
 
   test('avatar dosyası silinince geçmiş mesaj kırık resim değil RENK AVATARI gösterir', async ({ page, request, browser }, testInfo) => {
     const traceStartedAt = Date.now();
