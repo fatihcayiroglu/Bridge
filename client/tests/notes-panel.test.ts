@@ -6,6 +6,7 @@ import { tick } from 'svelte';
 import NotesPanel from '../js/core/workspace/NotesPanel.svelte';
 import { BridgeRegistry } from '../js/core/bridge-registry.ts';
 import { dropPageDraft, keepPageDraft, readPageDraft } from '../js/core/local-first/page-drafts.ts';
+import { dropCachedNote, readCachedNote, readNoteList } from '../js/core/local-first/note-cache.ts';
 import { localeReady, setLocale } from '../js/core/i18n/index.ts';
 
 const confirm = vi.hoisted(() => vi.fn(async () => true));
@@ -52,6 +53,7 @@ describe('NotesPanel', () => {
   afterEach(async () => {
     cleanup();
     await dropPageDraft('me', 'personal-notes');
+    for (const id of ['n1', 'n2']) await dropCachedNote('me', id);
     for (const key of ['getMe', 'apiFetch']) BridgeRegistry.unregister(key);
   });
 
@@ -301,5 +303,34 @@ describe('NotesPanel', () => {
     const overlay = screen.getByRole('presentation');
     await fireEvent.click(overlay);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('without a connection shows the list and a note as they were last read here, and says when (D10-12-10)', async () => {
+    await open();
+    await press(/^Ideas/);
+    await screen.findByRole('heading', { name: 'Ideas' });
+    await waitFor(async () => expect((await readCachedNote('me', 'n1'))?.note.body).toBe(IDEAS.body));
+    expect((await readNoteList('me'))!.list.map((n) => n.id)).toEqual(['n1', 'n2']);
+    cleanup();
+    // No connection now: every question goes unanswered.
+    for (const key of Object.keys(replies)) replies[key] = [503, {}];
+    await open();
+    expect(await screen.findByTestId('notes-kept')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await press(/^Ideas/);
+    expect(await screen.findByRole('heading', { name: 'Ideas' })).toBeTruthy();
+    expect(screen.getByTestId('note-kept').textContent).toMatch(/No connection: as it was read on/);
+  });
+
+  it('a note the server says is gone, or that was deleted, is not kept', async () => {
+    await open();
+    await press(/^Trip/);
+    await screen.findByRole('heading', { name: 'Trip' });
+    await waitFor(async () => expect(await readCachedNote('me', 'n2')).not.toBeNull());
+    replies['DELETE /n2'] = [200, { ok: true }];
+    replies['GET '] = [200, { notes: [IDEAS] }];
+    await press('Delete');
+    await waitFor(async () => expect(await readCachedNote('me', 'n2')).toBeNull());
+    expect((await readNoteList('me'))!.list.map((n) => n.id)).not.toContain('n2');
   });
 });
