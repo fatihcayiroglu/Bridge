@@ -1,0 +1,5 @@
+# Build scripts of this workspace.
+[env]
+# The phones' core builds Opus from source with CMake where no system one is (audiopus_sys, through bridge-voice).
+# Opus's own CMakeLists asks for a CMake older than 3.5, which CMake 4 no longer configures without this.
+CMAKE_POLICY_VERSION_MINIMUM = "3.5"
