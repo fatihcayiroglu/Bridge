@@ -545,6 +545,7 @@ impl TalkControl {
             .set_filters(bridge_voice::processing::Filters {
                 echo: !prefs.echo_off,
                 noise: !prefs.noise_off,
+                gain: !prefs.gain_off,
             });
         let volumes = prefs.volumes.iter();
         let volumes = volumes.map(|(user, percent)| (user.clone(), f32::from(*percent) / 100.));
@@ -5516,6 +5517,7 @@ mod tests {
         let music = super::VoicePrefs {
             echo_off: true,
             noise_off: true,
+            gain_off: true,
             ..super::VoicePrefs::default()
         };
         gate.apply_preferences(&music, true);
@@ -5529,7 +5531,8 @@ mod tests {
             gate.controls.filters(),
             Filters {
                 echo: false,
-                noise: true
+                noise: true,
+                gain: true,
             }
         );
     }

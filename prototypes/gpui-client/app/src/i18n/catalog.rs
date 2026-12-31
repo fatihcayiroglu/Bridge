@@ -71,6 +71,7 @@ pub enum Msg {
     PushToTalk,
     VoiceEchoCancellation,
     VoiceNoiseSuppression,
+    VoiceAutoGain,
     VoiceFiltersAbout,
     PushToTalkHint,
     OpenMicrophone,
@@ -2106,7 +2107,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2069] = [
+pub static CATALOG: [Entry; 2070] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -3047,6 +3048,22 @@ pub static CATALOG: [Entry; 2069] = [
             "Supressão de ruído",
             "Rauschunterdrückung",
             "Suppression du bruit",
+        ],
+    ),
+    e(
+        Msg::VoiceAutoGain,
+        Some("vc_auto_gain"),
+        [
+            "Otomatik kazanç",
+            "Automatic gain",
+            "Ganancia automática",
+            "Автоматическое усиление",
+            "自動ゲイン",
+            "자동 게인",
+            "自动增益",
+            "Ganho automático",
+            "Automatische Verstärkung",
+            "Gain automatique",
         ],
     ),
     e(

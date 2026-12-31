@@ -31,9 +31,10 @@ impl AppState {
         self.voice_prefs.input_device = self.sound.input.clone();
         self.voice_prefs.output_device = self.sound.output.clone();
         self.voice_prefs.push_to_talk = kept["pushToTalk"] == true;
-        // On unless turned off: a file of before them has neither, and both are on.
+        // On unless turned off: a file of before them has none of them, and all are on.
         self.voice_prefs.echo_off = kept["echoCancellation"] == false;
         self.voice_prefs.noise_off = kept["noiseSuppression"] == false;
+        self.voice_prefs.gain_off = kept["autoGainControl"] == false;
         let volumes = kept["people"].as_object().into_iter().flatten();
         let volumes = volumes.filter_map(|(user, percent)| {
             let percent = percent.as_u64().filter(|p| *p <= 200)?;
@@ -65,6 +66,13 @@ impl AppState {
     /// The noise suppressor of the microphone, at once, also in a call.
     pub(crate) fn toggle_noise_suppression(&mut self) -> Vec<Command> {
         self.voice_prefs.noise_off = !self.voice_prefs.noise_off;
+        self.keep_sound();
+        self.prefs_changed()
+    }
+
+    /// The automatic gain of the microphone, at once, also in a call.
+    pub(crate) fn toggle_gain_control(&mut self) -> Vec<Command> {
+        self.voice_prefs.gain_off = !self.voice_prefs.gain_off;
         self.keep_sound();
         self.prefs_changed()
     }
@@ -101,6 +109,7 @@ impl AppState {
             "pushToTalk": self.voice_prefs.push_to_talk,
             "echoCancellation": !self.voice_prefs.echo_off,
             "noiseSuppression": !self.voice_prefs.noise_off,
+            "autoGainControl": !self.voice_prefs.gain_off,
             "soundboard": self.sound_loudness.0,
             "people": self.voice_prefs.volumes,
             "worldNear": self.world_near,
@@ -226,6 +235,11 @@ mod tests {
         s.toggle_push_to_talk();
         s.toggle_mute();
         assert_eq!(
+            s.toggle_gain_control(),
+            [Command::VoicePrefs(s.voice_prefs.clone())],
+            "applied at once"
+        );
+        assert_eq!(
             s.toggle_noise_suppression(),
             [Command::VoicePrefs(s.voice_prefs.clone())],
             "applied at once"
@@ -242,12 +256,11 @@ mod tests {
         let prefs = &later.voice_prefs;
         assert!(prefs.push_to_talk && !prefs.muted);
         assert!(
-            !prefs.echo_off && prefs.noise_off,
-            "the noise suppressor stays off, the echo canceller on"
+            !prefs.echo_off && prefs.noise_off && prefs.gain_off,
+            "the noise suppressor and the gain stay off, the echo canceller on"
         );
-        assert!(
-            !AppState::default().voice_prefs.echo_off && !AppState::default().voice_prefs.noise_off
-        );
+        let fresh = AppState::default().voice_prefs;
+        assert!(!fresh.echo_off && !fresh.noise_off && !fresh.gain_off);
         assert_eq!(sent, [Command::VoicePrefs(prefs.clone())]);
         assert_eq!(later.sound_loudness, Loudness(25));
         assert!(later.world_near && !AppState::default().world_near);

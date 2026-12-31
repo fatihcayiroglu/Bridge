@@ -364,9 +364,10 @@ pub struct VoiceControls {
     pub inject_playback_stall_every: AtomicU64,
     /// Device threads that got real-time scheduling (Linux PulseAudio-protocol streams).
     pub realtime_threads: AtomicU32,
-    /// The filters the person turned off (both are on by default, as in browsers).
+    /// The filters the person turned off (all are on by default, as in browsers).
     echo_off: AtomicBool,
     noise_off: AtomicBool,
+    gain_off: AtomicBool,
     /// What the speaker plays, for the microphone's echo canceller: left here by the speaker, taken by the microphone.
     played: Mutex<Option<Consumer<f32>>>,
     /// D15-04-12: what the echo canceller and noise suppressor cost on the sender thread. Frames processed, the time
@@ -627,15 +628,18 @@ impl VoiceControls {
             && !self.deafened()
             && (!self.push_to_talk() || self.talk_key_down.load(Ordering::Relaxed))
     }
-    /// The echo canceller and the noise suppressor of the microphone; a change applies from the next frame.
+    /// The echo canceller, the noise suppressor and the automatic gain of the microphone; a change applies from the
+    /// next frame.
     pub fn set_filters(&self, filters: Filters) {
         self.echo_off.store(!filters.echo, Ordering::Relaxed);
         self.noise_off.store(!filters.noise, Ordering::Relaxed);
+        self.gain_off.store(!filters.gain, Ordering::Relaxed);
     }
     pub fn filters(&self) -> Filters {
         Filters {
             echo: !self.echo_off.load(Ordering::Relaxed),
             noise: !self.noise_off.load(Ordering::Relaxed),
+            gain: !self.gain_off.load(Ordering::Relaxed),
         }
     }
     /// How many dB of echo the canceller takes away now, once it has measured it.

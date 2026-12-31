@@ -412,6 +412,12 @@ impl ClientView {
             !prefs.noise_off,
             AppState::toggle_noise_suppression,
         );
+        let gain = filter(
+            "voice-gain",
+            Msg::VoiceAutoGain,
+            !prefs.gain_off,
+            AppState::toggle_gain_control,
+        );
         let filters_about = quiet(i18n::t(Msg::VoiceFiltersAbout))
             .px_2()
             .text_size(kit::text(kit::CAPTION));
@@ -482,6 +488,7 @@ impl ClientView {
             .child(talk)
             .child(echo)
             .child(noise)
+            .child(gain)
             .child(filters_about)
             .child(meter)
             .child(list(Msg::InputDevice, true))
