@@ -303,6 +303,7 @@ impl ClientView {
             .child(email)
             .children(sessions)
             .child(own_keys)
+            .children(self.backup_part("center-keys", cx))
             .child(row().child(self.lead(Panel::Security, Msg::Security, cx)))
     }
 
@@ -470,6 +471,23 @@ mod tests {
         press(&view, cx, "quiet-hours");
         assert_eq!(view.read_with(cx, |v, _| v.state.alerts.quiet), None);
         assert!(!there(&view, cx, "quiet-from-later"));
+
+        // D10-28-35: the keys are backed up, and a backup opened, from here too, once there are keys.
+        press(&view, cx, "center-page-Security");
+        assert!(
+            !there(&view, cx, "center-keys-backup"),
+            "no keys, nothing to back up"
+        );
+        view.update(cx, |v, cx| {
+            v.state.sealed.code = Some("1234 5678".into());
+            cx.notify();
+        });
+        while peer.commands.try_recv().is_ok() {}
+        press(&view, cx, "center-keys-backup");
+        assert!(there(&view, cx, "center-keys-restore"));
+        let sent = std::iter::from_fn(|| peer.commands.try_recv().ok());
+        let sent = format!("{:?}", sent.collect::<Vec<_>>());
+        assert!(sent.contains("Backup"), "{sent}");
 
         for (page, panel) in [
             (CenterPage::Security, Panel::Security),

@@ -136,7 +136,8 @@ impl ClientView {
                 view = view.child(self.own_devices(shown, cx));
             }
         }
-        view.children(self.backup_part(cx)).into_any_element()
+        view.children(self.backup_part("sealed", cx))
+            .into_any_element()
     }
 
     /// What can be done about how the conversation stands.
@@ -272,17 +273,19 @@ impl ClientView {
             .children(own)
     }
 
-    fn backup_part(&self, cx: &Context<Self>) -> Option<gpui::Div> {
+    /// Making a backup of the keys and opening one; `at` names its buttons, as it is in the panel of an
+    /// encrypted conversation and in the control center.
+    pub(crate) fn backup_part(&self, at: &str, cx: &Context<Self>) -> Option<gpui::Div> {
         self.state.sealed.code.as_ref()?;
         let shown = self.state.sealed.backup.as_ref().map(|(path, key)| {
             let secret = key.expose().to_string();
-            let copy = self.small("sealed-copy".into(), Msg::CopyText, "", cx, move |v, cx| {
+            let copy = self.small(format!("{at}-copy"), Msg::CopyText, "", cx, move |v, cx| {
                 cx.write_to_clipboard(gpui::ClipboardItem::new_string(secret.clone()));
                 v.state.inbox.notice = Some(t(Msg::Copied).into());
                 cx.notify();
             });
             let hide = self.small(
-                "sealed-hide".into(),
+                format!("{at}-hide"),
                 Msg::SealedBackupSaved,
                 "",
                 cx,
@@ -301,14 +304,14 @@ impl ClientView {
                 .child(row().child(copy).child(hide))
         });
         let make = self.small(
-            "sealed-backup".into(),
+            format!("{at}-backup"),
             Msg::SealedBackup,
             "",
             cx,
             |v, cx| v.act(|s| s.back_up_sealed(), cx),
         );
         let restore = self.small(
-            "sealed-restore".into(),
+            format!("{at}-restore"),
             Msg::SealedRestore,
             "",
             cx,
