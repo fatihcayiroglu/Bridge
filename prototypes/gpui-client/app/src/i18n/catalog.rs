@@ -2060,6 +2060,7 @@ pub enum Msg {
     PhoneSessionsTitle,
     PhoneSealedStoreFailed,
     PhoneSealedNotSent,
+    PhonePackageElsewhere,
     CueSomebody,
     CueMessage,
     CueMention,
@@ -2118,7 +2119,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2081] = [
+pub static CATALOG: [Entry; 2082] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -34594,6 +34595,22 @@ pub static CATALOG: [Entry; 2081] = [
             "Não foi enviado na conversa criptografada, nem sem criptografia.",
             "Nicht in der verschlüsselten Unterhaltung gesendet und auch nicht unverschlüsselt.",
             "Non envoyé dans la conversation chiffrée, ni envoyé en clair à la place.",
+        ],
+    ),
+    e(
+        Msg::PhonePackageElsewhere,
+        None,
+        [
+            "Hesabına kurulur. Temalar ve oyunlar Bridge'in web ve bilgisayar uygulamasında kullanılır.",
+            "It is installed for your account. Themes and games are used in Bridge on the web and on the computer.",
+            "Se instala en tu cuenta. Los temas y los juegos se usan en Bridge en la web y en el ordenador.",
+            "Устанавливается в вашу учётную запись. Темы и игры используются в Bridge в браузере и на компьютере.",
+            "あなたのアカウントにインストールされます。テーマとゲームは、ウェブ版とパソコン版の Bridge で使えます。",
+            "계정에 설치됩니다. 테마와 게임은 웹과 컴퓨터의 Bridge에서 사용됩니다.",
+            "它会安装到你的账号中。主题和游戏在网页版和电脑版 Bridge 中使用。",
+            "É instalado na sua conta. Temas e jogos são usados no Bridge na web e no computador.",
+            "Es wird für dein Konto installiert. Designs und Spiele werden in Bridge im Web und am Computer verwendet.",
+            "Il est installé sur ton compte. Les thèmes et les jeux s’utilisent dans Bridge sur le web et sur l’ordinateur.",
         ],
     ),
     e(

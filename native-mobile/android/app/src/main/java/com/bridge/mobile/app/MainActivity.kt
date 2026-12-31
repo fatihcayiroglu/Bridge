@@ -48,6 +48,8 @@ sealed interface Route {
     data object Inbox : Route
     /** The bots of the catalog for a community, with what each asks to be allowed. */
     data class Bots(val serverId: String, val name: String) : Route
+    /** The packages of the marketplace: themes, games and community templates. */
+    data object Packages : Route
     /** The posts of a forum channel. */
     data class Forum(val channelId: String, val name: String) : Route
     /** A thread: the answers to a message ([messageId]) or a forum post ([threadId]). */
@@ -133,6 +135,7 @@ fun BridgeApp(app: BridgeApplication, session: Session) {
                 is Route.Events -> EventsScreen(session, top.serverId, top.name, back = { stack.removeAt(stack.lastIndex) })
                 Route.Inbox -> InboxScreen(session, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
                 is Route.Bots -> BotsScreen(session, top.serverId, top.name, back = { stack.removeAt(stack.lastIndex) })
+                Route.Packages -> PackagesScreen(session, back = { stack.removeAt(stack.lastIndex) })
                 is Route.Forum -> ForumScreen(session, top.channelId, top.name, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
                 is Route.Thread -> ThreadScreen(session, top, back = { stack.removeAt(stack.lastIndex) })
             }

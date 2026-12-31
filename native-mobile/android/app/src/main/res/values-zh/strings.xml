@@ -344,4 +344,46 @@
     <string name="bot_remove" formatted="false">从服务器移除</string>
     <string name="bot_scope_commands" formatted="false">接收其命令</string>
     <string name="bot_scope_reply" formatted="false">回复命令</string>
+    <string name="pkg_title" formatted="false">应用市场</string>
+    <string name="pkg_kind_theme" formatted="false">主题</string>
+    <string name="pkg_kind_game" formatted="false">游戏</string>
+    <string name="pkg_kind_template" formatted="false">社区模板</string>
+    <string name="pkg_search" formatted="false">搜索软件包</string>
+    <string name="pkg_none" formatted="false">这里还没有软件包</string>
+    <string name="pkg_more">显示更多（%1$s/%2$s）</string>
+    <string name="pkg_by">发布者：%1$s</string>
+    <string name="pkg_verified">已通过域名 %1$s 验证</string>
+    <string name="pkg_not_verified" formatted="false">发布者未经验证</string>
+    <string name="pkg_whole" formatted="false">已在此设备上检查签名：软件包与发布者签名的内容完全一致</string>
+    <string name="pkg_changed" formatted="false">签名不正确，未使用该软件包</string>
+    <string name="pkg_unchecked" formatted="false">无法获取软件包，因此无法检查签名</string>
+    <string name="pkg_wants" formatted="false">您允许它</string>
+    <string name="pkg_wants_nothing" formatted="false">不需要任何权限</string>
+    <string name="pkg_install" formatted="false">安装</string>
+    <string name="pkg_remove" formatted="false">移除</string>
+    <string name="pkg_installed" formatted="false">已安装</string>
+    <string name="pkg_use_template" formatted="false">用此模板创建社区</string>
+    <string name="pkg_community_name" formatted="false">新社区的名称</string>
+    <string name="pkg_created" formatted="false">社区已创建</string>
+    <string name="pkg_blocked">已停止：%1$s</string>
+    <string name="pkg_not_available" formatted="false">此软件包已无法安装</string>
+    <string name="pkg_key_changed" formatted="false">发布者的密钥已更改</string>
+    <string name="pkg_key_changed_about">发布者更新密钥时会出现这种情况，但有人冒充发布者时也会出现。如不确定，请先询问发布者。新密钥：%1$s</string>
+    <string name="pkg_accept_key" formatted="false">接受新密钥</string>
+    <string name="pkg_elsewhere" formatted="false">它会安装到你的账号中。主题和游戏在网页版和电脑版 Bridge 中使用。</string>
+    <string name="pkg_needs_community" formatted="false">要安装插件，请先打开您管理的社区</string>
+    <string name="pkg_games_off" formatted="false">此服务器已关闭游戏接口</string>
+    <string name="pkg_newer_bridge" formatted="false">需要更新版本的 Bridge</string>
+    <string name="pkg_older_bridge" formatted="false">不适用于此版本的 Bridge</string>
+    <string name="pkg_only_browser" formatted="false">此软件包仅适用于浏览器</string>
+    <string name="pkg_too_many" formatted="false">已达到上限</string>
+    <string name="pkg_older_version" formatted="false">已安装的版本更新</string>
+    <string name="pkg_perm_messages_read" formatted="false">读取此社区中的消息</string>
+    <string name="pkg_perm_messages_send" formatted="false">在此社区中发送消息</string>
+    <string name="pkg_perm_messages_delete" formatted="false">删除此社区中的消息</string>
+    <string name="pkg_perm_members_read" formatted="false">查看谁加入</string>
+    <string name="pkg_perm_roles_assign" formatted="false">授予对他人没有权限的身份组</string>
+    <string name="pkg_perm_presence_write" formatted="false">显示您正在玩的内容</string>
+    <string name="pkg_perm_voice_party" formatted="false">在语音频道中组队</string>
+    <string name="pkg_perm_unknown">未知权限：%1$s</string>
 </resources>

@@ -344,4 +344,46 @@
     <string name="bot_remove" formatted="false">Retirer du serveur</string>
     <string name="bot_scope_commands" formatted="false">recevoir ses commandes</string>
     <string name="bot_scope_reply" formatted="false">répondre aux commandes</string>
+    <string name="pkg_title" formatted="false">Marketplace</string>
+    <string name="pkg_kind_theme" formatted="false">Thèmes</string>
+    <string name="pkg_kind_game" formatted="false">Jeux</string>
+    <string name="pkg_kind_template" formatted="false">Modèles de communauté</string>
+    <string name="pkg_search" formatted="false">Rechercher des paquets</string>
+    <string name="pkg_none" formatted="false">Aucun paquet ici pour le moment</string>
+    <string name="pkg_more">Afficher plus (%1$s/%2$s)</string>
+    <string name="pkg_by">Publié par %1$s</string>
+    <string name="pkg_verified">Vérifié par le domaine %1$s</string>
+    <string name="pkg_not_verified" formatted="false">L’éditeur n’est pas vérifié</string>
+    <string name="pkg_whole" formatted="false">Signature vérifiée sur cet appareil : le paquet est exactement celui que l’éditeur a signé</string>
+    <string name="pkg_changed" formatted="false">La signature est incorrecte ; le paquet n’a pas été utilisé</string>
+    <string name="pkg_unchecked" formatted="false">La signature n’a pas pu être vérifiée, car le paquet n’a pas pu être récupéré</string>
+    <string name="pkg_wants" formatted="false">Vous l’autorisez à</string>
+    <string name="pkg_wants_nothing" formatted="false">Aucune autorisation demandée</string>
+    <string name="pkg_install" formatted="false">Installer</string>
+    <string name="pkg_remove" formatted="false">Retirer</string>
+    <string name="pkg_installed" formatted="false">Installés</string>
+    <string name="pkg_use_template" formatted="false">Créer une communauté avec ce modèle</string>
+    <string name="pkg_community_name" formatted="false">Nom de la nouvelle communauté</string>
+    <string name="pkg_created" formatted="false">Communauté créée</string>
+    <string name="pkg_blocked">Arrêté : %1$s</string>
+    <string name="pkg_not_available" formatted="false">Ce paquet ne peut plus être installé</string>
+    <string name="pkg_key_changed" formatted="false">La clé de l’éditeur a changé</string>
+    <string name="pkg_key_changed_about">Cela arrive quand l’éditeur renouvelle sa clé, mais aussi quand quelqu’un prend sa place. En cas de doute, demandez-lui d’abord. Nouvelle clé : %1$s</string>
+    <string name="pkg_accept_key" formatted="false">Accepter la nouvelle clé</string>
+    <string name="pkg_elsewhere" formatted="false">Il est installé sur ton compte. Les thèmes et les jeux s’utilisent dans Bridge sur le web et sur l’ordinateur.</string>
+    <string name="pkg_needs_community" formatted="false">Pour installer une extension, ouvrez d’abord une communauté que vous gérez</string>
+    <string name="pkg_games_off" formatted="false">L’interface de jeu est désactivée sur ce serveur</string>
+    <string name="pkg_newer_bridge" formatted="false">Une version plus récente de Bridge est nécessaire</string>
+    <string name="pkg_older_bridge" formatted="false">Il n’est pas prévu pour cette version de Bridge</string>
+    <string name="pkg_only_browser" formatted="false">Ce paquet est réservé au navigateur</string>
+    <string name="pkg_too_many" formatted="false">La limite est atteinte</string>
+    <string name="pkg_older_version" formatted="false">La version installée est plus récente</string>
+    <string name="pkg_perm_messages_read" formatted="false">Lire les messages de cette communauté</string>
+    <string name="pkg_perm_messages_send" formatted="false">Écrire des messages dans cette communauté</string>
+    <string name="pkg_perm_messages_delete" formatted="false">Supprimer des messages de cette communauté</string>
+    <string name="pkg_perm_members_read" formatted="false">Voir qui rejoint</string>
+    <string name="pkg_perm_roles_assign" formatted="false">Donner des rôles sans droits sur les autres</string>
+    <string name="pkg_perm_presence_write" formatted="false">Afficher à quoi vous jouez</string>
+    <string name="pkg_perm_voice_party" formatted="false">Former votre groupe dans un salon vocal</string>
+    <string name="pkg_perm_unknown">Autorisation inconnue : %1$s</string>
 </resources>

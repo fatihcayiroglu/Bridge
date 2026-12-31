@@ -344,4 +344,46 @@
     <string name="bot_remove" formatted="false">サーバーから削除</string>
     <string name="bot_scope_commands" formatted="false">自分のコマンドの受信</string>
     <string name="bot_scope_reply" formatted="false">コマンドへの返信</string>
+    <string name="pkg_title" formatted="false">マーケットプレイス</string>
+    <string name="pkg_kind_theme" formatted="false">テーマ</string>
+    <string name="pkg_kind_game" formatted="false">ゲーム</string>
+    <string name="pkg_kind_template" formatted="false">コミュニティのテンプレート</string>
+    <string name="pkg_search" formatted="false">パッケージを検索</string>
+    <string name="pkg_none" formatted="false">まだパッケージがありません</string>
+    <string name="pkg_more">さらに表示（%1$s/%2$s）</string>
+    <string name="pkg_by">公開者: %1$s</string>
+    <string name="pkg_verified">ドメイン %1$s で確認済み</string>
+    <string name="pkg_not_verified" formatted="false">公開者は確認されていません</string>
+    <string name="pkg_whole" formatted="false">このデバイスで署名を確認済み：発行者が署名した内容と一致します</string>
+    <string name="pkg_changed" formatted="false">署名が正しくないため、パッケージは使われませんでした</string>
+    <string name="pkg_unchecked" formatted="false">パッケージを取得できなかったため、署名を確認できませんでした</string>
+    <string name="pkg_wants" formatted="false">許可する内容</string>
+    <string name="pkg_wants_nothing" formatted="false">権限は必要ありません</string>
+    <string name="pkg_install" formatted="false">インストール</string>
+    <string name="pkg_remove" formatted="false">削除</string>
+    <string name="pkg_installed" formatted="false">インストール済み</string>
+    <string name="pkg_use_template" formatted="false">このテンプレートで作成</string>
+    <string name="pkg_community_name" formatted="false">新しいコミュニティの名前</string>
+    <string name="pkg_created" formatted="false">コミュニティを作成しました</string>
+    <string name="pkg_blocked">停止されました: %1$s</string>
+    <string name="pkg_not_available" formatted="false">このパッケージはもうインストールできません</string>
+    <string name="pkg_key_changed" formatted="false">公開者の鍵が変わりました</string>
+    <string name="pkg_key_changed_about">公開者が鍵を更新したときに起こりますが、別人がなりすましたときにも起こります。不明な場合は先に公開者に確認してください。新しい鍵: %1$s</string>
+    <string name="pkg_accept_key" formatted="false">新しい鍵を受け入れる</string>
+    <string name="pkg_elsewhere" formatted="false">あなたのアカウントにインストールされます。テーマとゲームは、ウェブ版とパソコン版の Bridge で使えます。</string>
+    <string name="pkg_needs_community" formatted="false">プラグインを入れるには、管理しているコミュニティを開いてください</string>
+    <string name="pkg_games_off" formatted="false">このサーバーではゲーム連携が無効です</string>
+    <string name="pkg_newer_bridge" formatted="false">より新しい Bridge が必要です</string>
+    <string name="pkg_older_bridge" formatted="false">この Bridge のバージョン向けではありません</string>
+    <string name="pkg_only_browser" formatted="false">このパッケージはブラウザー専用です</string>
+    <string name="pkg_too_many" formatted="false">上限に達しました</string>
+    <string name="pkg_older_version" formatted="false">インストール済みの方が新しいです</string>
+    <string name="pkg_perm_messages_read" formatted="false">このコミュニティのメッセージを読む</string>
+    <string name="pkg_perm_messages_send" formatted="false">このコミュニティにメッセージを書く</string>
+    <string name="pkg_perm_messages_delete" formatted="false">このコミュニティのメッセージを削除する</string>
+    <string name="pkg_perm_members_read" formatted="false">参加した人を見る</string>
+    <string name="pkg_perm_roles_assign" formatted="false">他人への権限を持たないロールを付与する</string>
+    <string name="pkg_perm_presence_write" formatted="false">プレイ中の内容を表示する</string>
+    <string name="pkg_perm_voice_party" formatted="false">ボイスチャンネルでパーティーを組む</string>
+    <string name="pkg_perm_unknown">不明な権限: %1$s</string>
 </resources>

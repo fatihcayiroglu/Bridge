@@ -344,4 +344,46 @@
     <string name="bot_remove" formatted="false">Убрать с сервера</string>
     <string name="bot_scope_commands" formatted="false">получать свои команды</string>
     <string name="bot_scope_reply" formatted="false">отвечать на команды</string>
+    <string name="pkg_title" formatted="false">Маркетплейс</string>
+    <string name="pkg_kind_theme" formatted="false">Темы</string>
+    <string name="pkg_kind_game" formatted="false">Игры</string>
+    <string name="pkg_kind_template" formatted="false">Шаблоны сообществ</string>
+    <string name="pkg_search" formatted="false">Поиск пакетов</string>
+    <string name="pkg_none" formatted="false">Здесь пока нет пакетов</string>
+    <string name="pkg_more">Показать ещё (%1$s/%2$s)</string>
+    <string name="pkg_by">Издатель: %1$s</string>
+    <string name="pkg_verified">Подтверждён доменом %1$s</string>
+    <string name="pkg_not_verified" formatted="false">Издатель не подтверждён</string>
+    <string name="pkg_whole" formatted="false">Подпись проверена на этом устройстве: пакет в точности тот, который подписал издатель</string>
+    <string name="pkg_changed" formatted="false">Подпись неверна, пакет не использован</string>
+    <string name="pkg_unchecked" formatted="false">Подпись не проверена: не удалось получить пакет</string>
+    <string name="pkg_wants" formatted="false">Вы разрешаете</string>
+    <string name="pkg_wants_nothing" formatted="false">Не запрашивает разрешений</string>
+    <string name="pkg_install" formatted="false">Установить</string>
+    <string name="pkg_remove" formatted="false">Удалить</string>
+    <string name="pkg_installed" formatted="false">Установленные</string>
+    <string name="pkg_use_template" formatted="false">Создать сообщество по шаблону</string>
+    <string name="pkg_community_name" formatted="false">Название нового сообщества</string>
+    <string name="pkg_created" formatted="false">Сообщество создано</string>
+    <string name="pkg_blocked">Остановлено: %1$s</string>
+    <string name="pkg_not_available" formatted="false">Этот пакет больше нельзя установить</string>
+    <string name="pkg_key_changed" formatted="false">Ключ издателя изменился</string>
+    <string name="pkg_key_changed_about">Так бывает, когда издатель обновляет ключ, но и когда кто-то выдаёт себя за него. Если не уверены, сначала спросите издателя. Новый ключ: %1$s</string>
+    <string name="pkg_accept_key" formatted="false">Принять новый ключ</string>
+    <string name="pkg_elsewhere" formatted="false">Устанавливается в вашу учётную запись. Темы и игры используются в Bridge в браузере и на компьютере.</string>
+    <string name="pkg_needs_community" formatted="false">Чтобы установить плагин, откройте сообщество, которым управляете</string>
+    <string name="pkg_games_off" formatted="false">Игровой интерфейс на этом сервере выключен</string>
+    <string name="pkg_newer_bridge" formatted="false">Нужна более новая версия Bridge</string>
+    <string name="pkg_older_bridge" formatted="false">Не рассчитан на эту версию Bridge</string>
+    <string name="pkg_only_browser" formatted="false">Этот пакет только для браузера</string>
+    <string name="pkg_too_many" formatted="false">Достигнут предел</string>
+    <string name="pkg_older_version" formatted="false">Установленная версия новее</string>
+    <string name="pkg_perm_messages_read" formatted="false">Читать сообщения этого сообщества</string>
+    <string name="pkg_perm_messages_send" formatted="false">Писать сообщения в этом сообществе</string>
+    <string name="pkg_perm_messages_delete" formatted="false">Удалять сообщения этого сообщества</string>
+    <string name="pkg_perm_members_read" formatted="false">Видеть, кто присоединяется</string>
+    <string name="pkg_perm_roles_assign" formatted="false">Выдавать роли без власти над другими</string>
+    <string name="pkg_perm_presence_write" formatted="false">Показывать, во что вы играете</string>
+    <string name="pkg_perm_voice_party" formatted="false">Собирать вашу группу в голосовом канале</string>
+    <string name="pkg_perm_unknown">Неизвестное разрешение: %1$s</string>
 </resources>

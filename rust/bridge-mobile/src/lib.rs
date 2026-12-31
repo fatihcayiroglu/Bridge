@@ -18,6 +18,7 @@ mod links;
 mod market;
 mod notes;
 mod notices;
+mod packages;
 mod pairing;
 mod people;
 mod pictures;
@@ -46,6 +47,9 @@ pub use links::{LinkPlace, Opened, opened_link};
 pub use market::BotRow;
 pub use notes::{NotesView, PageHeadRow, PageView, TaskRow};
 pub use notices::Notices;
+pub use packages::{
+    MyPackage, PHONE_PACKAGE_KINDS, PackageRow, PackageShelf, PackageView, PackageWhole,
+};
 pub use pairing::{PairAsk, PairOffer, Paired};
 pub use people::{AskRow, BlockedRow, FriendRow, PeopleView, Presence};
 pub use pictures::{PICTURES_AT_MOST, Picture};

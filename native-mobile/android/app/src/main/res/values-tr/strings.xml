@@ -344,4 +344,46 @@
     <string name="bot_remove" formatted="false">Sunucudan kaldır</string>
     <string name="bot_scope_commands" formatted="false">komutlarını almak</string>
     <string name="bot_scope_reply" formatted="false">komutları yanıtlamak</string>
+    <string name="pkg_title" formatted="false">Marketplace</string>
+    <string name="pkg_kind_theme" formatted="false">Temalar</string>
+    <string name="pkg_kind_game" formatted="false">Oyunlar</string>
+    <string name="pkg_kind_template" formatted="false">Topluluk şablonları</string>
+    <string name="pkg_search" formatted="false">Paket ara</string>
+    <string name="pkg_none" formatted="false">Burada henüz paket yok</string>
+    <string name="pkg_more">Daha fazla göster (%1$s/%2$s)</string>
+    <string name="pkg_by">%1$s yayımladı</string>
+    <string name="pkg_verified">%1$s alan adıyla doğrulandı</string>
+    <string name="pkg_not_verified" formatted="false">Yayıncının kimliği doğrulanmadı</string>
+    <string name="pkg_whole" formatted="false">İmza bu cihazda denetlendi: paket, yayıncının imzaladığıyla aynı</string>
+    <string name="pkg_changed" formatted="false">İmza doğru değil; paket kullanılmadı</string>
+    <string name="pkg_unchecked" formatted="false">Paket alınamadığı için imza denetlenemedi</string>
+    <string name="pkg_wants" formatted="false">Şunlara izin verirsin</string>
+    <string name="pkg_wants_nothing" formatted="false">Hiçbir izin istemiyor</string>
+    <string name="pkg_install" formatted="false">Kur</string>
+    <string name="pkg_remove" formatted="false">Kaldır</string>
+    <string name="pkg_installed" formatted="false">Kurulu olanlar</string>
+    <string name="pkg_use_template" formatted="false">Bu şablonla topluluk oluştur</string>
+    <string name="pkg_community_name" formatted="false">Yeni topluluğun adı</string>
+    <string name="pkg_created" formatted="false">Topluluk oluşturuldu</string>
+    <string name="pkg_blocked">Durduruldu: %1$s</string>
+    <string name="pkg_not_available" formatted="false">Bu paket artık kurulamıyor</string>
+    <string name="pkg_key_changed" formatted="false">Yayıncının anahtarı değişti</string>
+    <string name="pkg_key_changed_about">Bu, yayıncı anahtarını yenilediğinde olur; ama başka biri onun yerine geçtiğinde de olur. Emin değilsen önce yayıncıya sor. Yeni anahtar: %1$s</string>
+    <string name="pkg_accept_key" formatted="false">Yeni anahtarı kabul et</string>
+    <string name="pkg_elsewhere" formatted="false">Hesabına kurulur. Temalar ve oyunlar Bridge\'in web ve bilgisayar uygulamasında kullanılır.</string>
+    <string name="pkg_needs_community" formatted="false">Bir eklenti kurmak için önce yönettiğin bir topluluğu aç</string>
+    <string name="pkg_games_off" formatted="false">Bu sunucuda oyun arayüzü kapalı</string>
+    <string name="pkg_newer_bridge" formatted="false">Daha yeni bir Bridge sürümü gerekiyor</string>
+    <string name="pkg_older_bridge" formatted="false">Bu Bridge sürümü için yapılmamış</string>
+    <string name="pkg_only_browser" formatted="false">Bu paket yalnızca tarayıcı içindir</string>
+    <string name="pkg_too_many" formatted="false">Sınıra ulaşıldı</string>
+    <string name="pkg_older_version" formatted="false">Kurulu sürüm daha yeni</string>
+    <string name="pkg_perm_messages_read" formatted="false">Bu toplulukta yazılan mesajları okumak</string>
+    <string name="pkg_perm_messages_send" formatted="false">Bu toplulukta mesaj yazmak</string>
+    <string name="pkg_perm_messages_delete" formatted="false">Bu topluluktaki mesajları silmek</string>
+    <string name="pkg_perm_members_read" formatted="false">Kimlerin katıldığını görmek</string>
+    <string name="pkg_perm_roles_assign" formatted="false">Başkaları üzerinde yetkisi olmayan rolleri vermek</string>
+    <string name="pkg_perm_presence_write" formatted="false">Oynarken durumunu göstermek</string>
+    <string name="pkg_perm_voice_party" formatted="false">Sesli kanalda takımını kurmak</string>
+    <string name="pkg_perm_unknown">Bilinmeyen izin: %1$s</string>
 </resources>

@@ -344,4 +344,46 @@
     <string name="bot_remove" formatted="false">Remove from the server</string>
     <string name="bot_scope_commands" formatted="false">receive its commands</string>
     <string name="bot_scope_reply" formatted="false">answer commands</string>
+    <string name="pkg_title" formatted="false">Marketplace</string>
+    <string name="pkg_kind_theme" formatted="false">Themes</string>
+    <string name="pkg_kind_game" formatted="false">Games</string>
+    <string name="pkg_kind_template" formatted="false">Community templates</string>
+    <string name="pkg_search" formatted="false">Search packages</string>
+    <string name="pkg_none" formatted="false">No packages here yet</string>
+    <string name="pkg_more">Show more (%1$s/%2$s)</string>
+    <string name="pkg_by">Published by %1$s</string>
+    <string name="pkg_verified">Verified with the domain %1$s</string>
+    <string name="pkg_not_verified" formatted="false">The publisher is not verified</string>
+    <string name="pkg_whole" formatted="false">Signature checked on this device: the package is exactly what the publisher signed</string>
+    <string name="pkg_changed" formatted="false">The signature is not right; the package was not used</string>
+    <string name="pkg_unchecked" formatted="false">The signature could not be checked because the package could not be fetched</string>
+    <string name="pkg_wants" formatted="false">You allow it to</string>
+    <string name="pkg_wants_nothing" formatted="false">It asks for no permissions</string>
+    <string name="pkg_install" formatted="false">Install</string>
+    <string name="pkg_remove" formatted="false">Remove</string>
+    <string name="pkg_installed" formatted="false">Installed</string>
+    <string name="pkg_use_template" formatted="false">Create a community from this</string>
+    <string name="pkg_community_name" formatted="false">Name of the new community</string>
+    <string name="pkg_created" formatted="false">Community created</string>
+    <string name="pkg_blocked">Stopped: %1$s</string>
+    <string name="pkg_not_available" formatted="false">This package can no longer be installed</string>
+    <string name="pkg_key_changed" formatted="false">The publisher’s key has changed</string>
+    <string name="pkg_key_changed_about">This happens when the publisher renews the key, but also when somebody else takes their place. If you are not sure, ask the publisher first. New key: %1$s</string>
+    <string name="pkg_accept_key" formatted="false">Accept the new key</string>
+    <string name="pkg_elsewhere" formatted="false">It is installed for your account. Themes and games are used in Bridge on the web and on the computer.</string>
+    <string name="pkg_needs_community" formatted="false">To install a plugin, open a community you manage first</string>
+    <string name="pkg_games_off" formatted="false">The game interface is turned off on this server</string>
+    <string name="pkg_newer_bridge" formatted="false">It needs a newer version of Bridge</string>
+    <string name="pkg_older_bridge" formatted="false">It was not made for this version of Bridge</string>
+    <string name="pkg_only_browser" formatted="false">This package is only for the browser</string>
+    <string name="pkg_too_many" formatted="false">The limit is reached</string>
+    <string name="pkg_older_version" formatted="false">The installed version is newer</string>
+    <string name="pkg_perm_messages_read" formatted="false">Read messages written in this community</string>
+    <string name="pkg_perm_messages_send" formatted="false">Write messages in this community</string>
+    <string name="pkg_perm_messages_delete" formatted="false">Delete messages in this community</string>
+    <string name="pkg_perm_members_read" formatted="false">See who joins</string>
+    <string name="pkg_perm_roles_assign" formatted="false">Give roles that have no rights over others</string>
+    <string name="pkg_perm_presence_write" formatted="false">Show what you are playing</string>
+    <string name="pkg_perm_voice_party" formatted="false">Set up your party in a voice channel</string>
+    <string name="pkg_perm_unknown">Unknown permission: %1$s</string>
 </resources>

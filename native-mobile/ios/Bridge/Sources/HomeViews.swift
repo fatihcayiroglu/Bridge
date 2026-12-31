@@ -45,6 +45,8 @@ enum Route: Hashable {
     case devices
     /// Mentions, replies and direct messages that wait for this account.
     case inbox
+    /// The packages of the marketplace: themes, games and community templates.
+    case packages
     /// The posts of a forum channel.
     case forum(channelId: String, name: String)
     /// A forum post, opened as a thread.
@@ -171,6 +173,7 @@ struct HomeView: View {
         case .letIn: LetInView()
         case .devices: DevicesView()
         case .inbox: InboxScreen(open: { route in path.append(route) })
+        case .packages: PackagesView()
         case .forum(let channelId, let name): ForumScreen(channelId: channelId, name: name, open: { route in path.append(route) })
         case .post(let threadId, let name): ThreadScreen(threadId: threadId, messageId: nil, name: name)
         }
@@ -371,6 +374,7 @@ struct SettingsView: View {
             .pickerStyle(.inline)
             NavigationLink(String(localized: "pair_enter"), value: Route.letIn)
             NavigationLink(String(localized: "sessions"), value: Route.devices)
+            NavigationLink(String(localized: "pkg_title"), value: Route.packages)
             Button(String(localized: "profile")) { showingProfile = true }
             Button(String(localized: "saved")) { showingSaved = true }
             if lock.offered {

@@ -42,6 +42,8 @@ import com.bridge.core.Person
 import com.bridge.core.Picture
 import com.bridge.core.Place
 import com.bridge.core.PollRow
+import com.bridge.core.PackageShelf
+import com.bridge.core.PackageView
 import com.bridge.core.PlayView
 import com.bridge.core.SavedRow
 import com.bridge.core.SealedTrouble
@@ -534,6 +536,26 @@ class Session(
         val bridge = bridge ?: return null
         var rows: List<BotRow>? = null
         return if (attempt { rows = step(bridge) }) rows else null
+    }
+
+    /** The packages of the marketplace of [kind] that answer [words], from [offset] on; null where they could not be read. */
+    suspend fun packages(kind: String, words: String, offset: ULong = 0u): PackageShelf? = step { it.packages(kind, words, offset) }
+
+    /** One package, its file checked against the publisher's key on this phone. */
+    suspend fun packageOf(id: String): PackageView? = step { it.packageOf(id) }
+
+    /** Installs the package as it was shown; [newKey] agrees to the publisher's new key after the person was told. */
+    suspend fun installPackage(shown: PackageView, newKey: Boolean): PackageView? = step { it.installPackage(shown, newKey) }
+
+    suspend fun removePackage(shown: PackageView): PackageView? = step { it.removePackage(shown) }
+
+    /** Makes a community named [name] from the template as it was shown. */
+    suspend fun useTemplate(shown: PackageView, name: String): Boolean = step { it.useTemplate(shown, name) } != null
+
+    private suspend fun <T> step(work: suspend (Bridge) -> T): T? {
+        val bridge = bridge ?: return null
+        var done: T? = null
+        return if (attempt { done = work(bridge) }) done else null
     }
 
     /** The answers to a message of a channel, begun on first use; null where they could not be read. */

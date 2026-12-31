@@ -566,6 +566,37 @@ final class Session: ObservableObject {
         return ok ? rows : nil
     }
 
+    /// The packages of the marketplace of `kind` that answer `words`, from `offset` on; nil where they could not be read.
+    func packages(_ kind: String, _ words: String, from offset: UInt64 = 0) async -> PackageShelf? {
+        await step { try await $0.packages(kind: kind, words: words, offset: offset) }
+    }
+
+    /// One package, its file checked against the publisher's key on this phone.
+    func packageOf(_ id: String) async -> PackageView? {
+        await step { try await $0.packageOf(id: id) }
+    }
+
+    /// Installs the package as it was shown; `newKey` agrees to the publisher's new key after the person was told.
+    func installPackage(_ shown: PackageView, newKey: Bool) async -> PackageView? {
+        await step { try await $0.installPackage(shown: shown, newKey: newKey) }
+    }
+
+    func removePackage(_ shown: PackageView) async -> PackageView? {
+        await step { try await $0.removePackage(shown: shown) }
+    }
+
+    /// Makes a community named `name` from the template as it was shown.
+    func useTemplate(_ shown: PackageView, _ name: String) async -> Bool {
+        await step { try await $0.useTemplate(shown: shown, name: name) } != nil
+    }
+
+    private func step<T>(_ work: (Bridge) async throws -> T) async -> T? {
+        guard let bridge else { return nil }
+        var done: T?
+        let ok = await attempt { done = try await work(bridge) }
+        return ok ? done : nil
+    }
+
     /// The answers to a message of a channel, begun on first use; nil where they could not be read.
     func answersTo(_ messageId: String) async -> ThreadView? {
         await threadStep { try await $0.answersTo(messageId: messageId) }

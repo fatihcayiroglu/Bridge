@@ -13,8 +13,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use bridge_mobile::{
     Answer, Attached, Bridge, Changed, Delivery, Entered, EventRow, GamePress, InboxFilter, Line,
-    Link, Paired, Picture, Place, PlayNotice, RoundPhase, SealedStanding, SealedTrust, Stage,
-    Trouble, Vault, VaultError, Watcher,
+    Link, PackageWhole, Paired, Picture, Place, PlayNotice, RoundPhase, SealedStanding,
+    SealedTrust, Stage, Trouble, Vault, VaultError, Watcher,
 };
 use bridge_net::{Api, Proof, Realtime, random_id};
 use tokio::sync::mpsc;
@@ -962,6 +962,112 @@ async fn a_phone_reads_the_bots_of_the_catalog_and_adds_none_that_cannot_be() {
         .await
         .unwrap();
     assert!(bots.iter().all(|b| !b.here));
+}
+
+/// A phone reads the packages of the marketplace and looks into one before anybody is asked. Against a server with
+/// packages that staff let through (`PHONE_PACKAGE_THEME`, `PHONE_PACKAGE_GAME` and `PHONE_PACKAGE_TEMPLATE`, ids
+/// published by another account), a theme is installed with exactly what it asks and taken off again, a game where
+/// games are off is refused, and a template makes a community.
+/// Without them only the listing and the refusals are read: the test server has no staff to let a package through.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phone_looks_into_a_package_before_it_is_installed() {
+    let base = base();
+    let owner = person(&base, "packages").await;
+    let keys = Arc::new(Keys::default());
+    let (bridge, mut told) = phone(&base, &keys);
+    let Entered::In { .. } = bridge
+        .sign_in(owner.name.clone(), owner.password.clone())
+        .await
+        .unwrap()
+    else {
+        panic!("no second step on this account")
+    };
+    until(&mut told, |c| *c == Changed::Link { link: Link::Online }).await;
+    for kind in ["theme", "game", "template"] {
+        let shelf = bridge
+            .packages(kind.into(), String::new(), 0)
+            .await
+            .unwrap();
+        assert!(shelf.rows.iter().all(|row| row.kind == kind), "{shelf:?}");
+        assert_eq!(shelf.more, (shelf.rows.len() as u64) < shelf.total);
+    }
+    assert_eq!(
+        bridge.package_of("nobody.nothing".into()).await,
+        Err(Trouble::Gone)
+    );
+
+    let named = |name: &str| std::env::var(name).unwrap_or_default();
+    let (theme, game, template) = (
+        named("PHONE_PACKAGE_THEME"),
+        named("PHONE_PACKAGE_GAME"),
+        named("PHONE_PACKAGE_TEMPLATE"),
+    );
+    if theme.is_empty() || game.is_empty() || template.is_empty() {
+        return;
+    }
+    // Where the server has games of others switched off, the phone offers none, and refuses one asked anyway.
+    let maze = bridge.package_of(game).await.unwrap();
+    assert_eq!(maze.whole, PackageWhole::Whole, "checked on the phone");
+    if maze.halted.is_some() {
+        assert_eq!(
+            bridge.install_package(maze, false).await,
+            Err(Trouble::Refused {
+                code: "NOT_INSTALLABLE".into()
+            })
+        );
+    }
+    let shown = bridge.package_of(theme.clone()).await.unwrap();
+    assert_eq!(shown.whole, PackageWhole::Whole, "checked on the phone");
+    assert_eq!(
+        (shown.halted.as_deref(), shown.mine.is_none()),
+        (None, true),
+        "{shown:?}"
+    );
+    let found = bridge
+        .packages("theme".into(), shown.name.clone(), 0)
+        .await
+        .unwrap();
+    assert!(found.rows.iter().any(|row| row.id == theme && !row.mine));
+    // What was shown is what is agreed to: asking for something else is refused.
+    let mut more = shown.clone();
+    more.asks.push("messages:read".into());
+    assert_eq!(
+        bridge.install_package(more, false).await,
+        Err(Trouble::Refused {
+            code: "NOT_AVAILABLE".into()
+        })
+    );
+    let installed = bridge.install_package(shown, false).await.unwrap();
+    let mine = installed.mine.clone().expect("installed");
+    assert_eq!(mine.version, installed.version);
+    let found = bridge
+        .packages("theme".into(), installed.name.clone(), 0)
+        .await
+        .unwrap();
+    assert!(found.rows.iter().any(|row| row.id == theme && row.mine));
+    let removed = bridge.remove_package(installed).await.unwrap();
+    assert!(removed.mine.is_none());
+
+    let club = bridge.package_of(template).await.unwrap();
+    assert_eq!(
+        (club.kind.as_str(), club.halted.as_deref()),
+        ("template", None)
+    );
+    let name = format!("Kulüp {}", &random_id("c")[2..8]);
+    bridge.use_template(club, name.clone()).await.unwrap();
+    let servers = owner.api.servers(&owner.token).await.unwrap();
+    let made = servers
+        .iter()
+        .find(|s| s.name == name)
+        .expect("the community was made");
+    assert!(
+        !owner
+            .api
+            .channels(&owner.token, &made.id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }
 
 /// A phone answers a message in its thread, and begins and answers a forum post; a locked post is not written in.
