@@ -117,7 +117,6 @@ struct TalkScreen: View {
         }
     }
 
-    @ToolbarContentBuilder
     /// A channel's own rule of notices, or its server's (A10); the server keeps it for every device of the person.
     private var channelNotices: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
@@ -172,6 +171,7 @@ struct TalkScreen: View {
         }
     }
 
+    @ToolbarContentBuilder
     private var pins: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             if isChannel {

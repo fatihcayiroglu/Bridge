@@ -52,11 +52,12 @@ class CallService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val app = application as BridgeApplication
         val hears = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        val kind = when {
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.Q -> 0
-            // Without the microphone the call is only heard; the system allows a microphone service only with it.
-            hears -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-            else -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        // Without the microphone the call is only heard; the system allows a microphone service only with it. Before
+        // Android 11 a service in front may use the microphone without saying so.
+        val kind = if (hears && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        } else {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
         }
         ServiceCompat.startForeground(this, SHOWN, shown(intent?.getStringExtra(NAME).orEmpty()), kind)
         if (audio == null) audio = CallAudio(this, app.session, hears).also { it.start() }
