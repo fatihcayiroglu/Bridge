@@ -1713,6 +1713,9 @@ pub enum Msg {
     DeviceWent,
     VitalCardBusy,
     RailToggle,
+    PhoneOpenFile,
+    PhoneNoAppForFile,
+    PhoneFileUnavailable,
     ShareAsk,
     ShareNow,
     ShareInstead,
@@ -2102,7 +2105,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2065] = [
+pub static CATALOG: [Entry; 2068] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -29075,6 +29078,54 @@ pub static CATALOG: [Entry; 2065] = [
             "Mostrar ou ocultar a barra de servidores e módulos",
             "Leiste der Server und Module ein- oder ausblenden",
             "Afficher ou masquer la barre des serveurs et modules",
+        ],
+    ),
+    e(
+        Msg::PhoneOpenFile,
+        None,
+        [
+            "Dosyayı aç",
+            "Open the file",
+            "Abrir el archivo",
+            "Открыть файл",
+            "ファイルを開く",
+            "파일 열기",
+            "打开文件",
+            "Abrir o arquivo",
+            "Datei öffnen",
+            "Ouvrir le fichier",
+        ],
+    ),
+    e(
+        Msg::PhoneNoAppForFile,
+        None,
+        [
+            "Bu telefonda bu dosyayı açacak bir uygulama yok",
+            "No app on this phone opens this file",
+            "Ninguna app de este teléfono abre este archivo",
+            "На этом телефоне нет приложения для этого файла",
+            "この端末にはこのファイルを開けるアプリがありません",
+            "이 휴대폰에는 이 파일을 열 앱이 없습니다",
+            "此手机上没有能打开此文件的应用",
+            "Nenhum app deste celular abre este arquivo",
+            "Keine App auf diesem Telefon öffnet diese Datei",
+            "Aucune app de ce téléphone n'ouvre ce fichier",
+        ],
+    ),
+    e(
+        Msg::PhoneFileUnavailable,
+        None,
+        [
+            "Dosya açılamadı",
+            "The file could not be opened",
+            "No se pudo abrir el archivo",
+            "Не удалось открыть файл",
+            "ファイルを開けませんでした",
+            "파일을 열 수 없습니다",
+            "无法打开文件",
+            "Não foi possível abrir o arquivo",
+            "Die Datei konnte nicht geöffnet werden",
+            "Impossible d'ouvrir le fichier",
         ],
     ),
     e(

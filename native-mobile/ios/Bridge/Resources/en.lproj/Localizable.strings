@@ -283,3 +283,6 @@
 "pictures_choose" = "Choose up to ten pictures";
 "picture_unreadable" = "This picture could not be read";
 "pictures_sending" = "Sending the pictures…";
+"file_open" = "Open the file";
+"file_no_app" = "No app on this phone opens this file";
+"file_unavailable" = "The file could not be opened";

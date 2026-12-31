@@ -247,7 +247,7 @@ impl Quote {
     }
 }
 
-/// A file, a picture or a sticker of a message. `url` is for [`crate::Bridge::file`].
+/// A file, a picture or a sticker of a message. `url` is for [`crate::Bridge::open_attachment`].
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct Attached {
     pub url: String,

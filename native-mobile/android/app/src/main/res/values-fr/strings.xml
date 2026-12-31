@@ -285,4 +285,7 @@
     <string name="pictures_choose" formatted="false">Choisir jusqu’à dix photos</string>
     <string name="picture_unreadable" formatted="false">Impossible de lire cette photo</string>
     <string name="pictures_sending" formatted="false">Envoi des photos…</string>
+    <string name="file_open" formatted="false">Ouvrir le fichier</string>
+    <string name="file_no_app" formatted="false">Aucune app de ce téléphone n\'ouvre ce fichier</string>
+    <string name="file_unavailable" formatted="false">Impossible d\'ouvrir le fichier</string>
 </resources>

@@ -285,4 +285,7 @@
     <string name="pictures_choose" formatted="false">最多选择十张照片</string>
     <string name="picture_unreadable" formatted="false">无法读取这张照片</string>
     <string name="pictures_sending" formatted="false">正在发送照片…</string>
+    <string name="file_open" formatted="false">打开文件</string>
+    <string name="file_no_app" formatted="false">此手机上没有能打开此文件的应用</string>
+    <string name="file_unavailable" formatted="false">无法打开文件</string>
 </resources>

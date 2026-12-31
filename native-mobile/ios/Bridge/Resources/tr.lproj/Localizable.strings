@@ -283,3 +283,6 @@
 "pictures_choose" = "En çok on fotoğraf seç";
 "picture_unreadable" = "Bu fotoğraf okunamadı";
 "pictures_sending" = "Fotoğraflar gönderiliyor…";
+"file_open" = "Dosyayı aç";
+"file_no_app" = "Bu telefonda bu dosyayı açacak bir uygulama yok";
+"file_unavailable" = "Dosya açılamadı";

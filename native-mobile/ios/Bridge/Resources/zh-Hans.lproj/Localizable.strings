@@ -283,3 +283,6 @@
 "pictures_choose" = "最多选择十张照片";
 "picture_unreadable" = "无法读取这张照片";
 "pictures_sending" = "正在发送照片…";
+"file_open" = "打开文件";
+"file_no_app" = "此手机上没有能打开此文件的应用";
+"file_unavailable" = "无法打开文件";

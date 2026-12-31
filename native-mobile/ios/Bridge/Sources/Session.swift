@@ -711,6 +711,16 @@ final class Session: ObservableObject {
         await talkAction(place) { _ = try await $0.sendPictures(place: place, pictures: pictures, words: words) }
     }
 
+    /// What a message carries, fetched with this sign-in from this server's uploads. `quiet` for a picture drawn in
+    /// the conversation: one that cannot be fetched is left out without a problem shown, as the web does.
+    func openAttachment(_ attached: Attached, quiet: Bool = false) async -> FileBytes? {
+        guard let bridge else { return nil }
+        if quiet { return try? await bridge.openAttachment(attached: attached) }
+        var got: FileBytes?
+        let ok = await attempt { got = try await bridge.openAttachment(attached: attached) }
+        return ok ? got : nil
+    }
+
     func sendAgain(_ place: Place, _ id: String) async {
         await talkAction(place) { try await $0.sendAgain(place: place, id: id) }
     }

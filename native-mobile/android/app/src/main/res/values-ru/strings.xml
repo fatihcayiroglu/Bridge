@@ -285,4 +285,7 @@
     <string name="pictures_choose" formatted="false">Выбрать до десяти фото</string>
     <string name="picture_unreadable" formatted="false">Не удалось прочитать это фото</string>
     <string name="pictures_sending" formatted="false">Фото отправляются…</string>
+    <string name="file_open" formatted="false">Открыть файл</string>
+    <string name="file_no_app" formatted="false">На этом телефоне нет приложения для этого файла</string>
+    <string name="file_unavailable" formatted="false">Не удалось открыть файл</string>
 </resources>

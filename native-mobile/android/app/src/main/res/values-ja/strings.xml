@@ -285,4 +285,7 @@
     <string name="pictures_choose" formatted="false">写真を10枚まで選ぶ</string>
     <string name="picture_unreadable" formatted="false">この写真を読み込めませんでした</string>
     <string name="pictures_sending" formatted="false">写真を送信しています…</string>
+    <string name="file_open" formatted="false">ファイルを開く</string>
+    <string name="file_no_app" formatted="false">この端末にはこのファイルを開けるアプリがありません</string>
+    <string name="file_unavailable" formatted="false">ファイルを開けませんでした</string>
 </resources>

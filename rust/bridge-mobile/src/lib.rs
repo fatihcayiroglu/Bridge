@@ -7,6 +7,7 @@
 //! * A screen asks for a picture of the state and is told when it changed ([`Watcher`]).
 
 mod address;
+mod attachments;
 mod bridge;
 mod cues;
 mod devices;
@@ -27,6 +28,7 @@ mod trouble;
 mod views;
 
 pub use address::{AccountPage, account_page, server_address};
+pub use attachments::{FileBytes, OPENED_AT_MOST};
 pub use bridge::{Bridge, Entered, Vault, VaultError, Watcher, invite_code};
 pub use cues::{CUE_RATE, Cue, cue_sound};
 pub use devices::{SessionRow, SessionsView};

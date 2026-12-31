@@ -285,4 +285,7 @@
     <string name="pictures_choose" formatted="false">En çok on fotoğraf seç</string>
     <string name="picture_unreadable" formatted="false">Bu fotoğraf okunamadı</string>
     <string name="pictures_sending" formatted="false">Fotoğraflar gönderiliyor…</string>
+    <string name="file_open" formatted="false">Dosyayı aç</string>
+    <string name="file_no_app" formatted="false">Bu telefonda bu dosyayı açacak bir uygulama yok</string>
+    <string name="file_unavailable" formatted="false">Dosya açılamadı</string>
 </resources>

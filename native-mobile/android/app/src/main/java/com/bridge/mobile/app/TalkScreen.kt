@@ -156,7 +156,7 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp),
             ) {
                 items(newestFirst, key = { it.id }) { m ->
-                    Message(m, onLong = { chosen = m }, onReact = { emoji -> scope.launch { session.react(place, m.id, emoji) } },
+                    Message(m, session, onLong = { chosen = m }, onReact = { emoji -> scope.launch { session.react(place, m.id, emoji) } },
                         onRetry = { scope.launch { session.sendAgain(place, m.id) } }, onDiscard = { session.discard(place, m.id) })
                 }
                 if (talk.older) {
@@ -305,7 +305,7 @@ private fun PinnedDialog(scope: CoroutineScope, session: Session, place: Place.C
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Message(m: MessageRow, onLong: () -> Unit, onReact: (String) -> Unit, onRetry: () -> Unit, onDiscard: () -> Unit) {
+private fun Message(m: MessageRow, session: Session, onLong: () -> Unit, onReact: (String) -> Unit, onRetry: () -> Unit, onDiscard: () -> Unit) {
     val p = LocalPalette.current
     val haptic = LocalHapticFeedback.current
     val time = remember(m.at) { DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(m.at.toLong())) }
@@ -334,7 +334,7 @@ private fun Message(m: MessageRow, onLong: () -> Unit, onReact: (String) -> Unit
                 Line.UNREADABLE -> Text(stringResource(R.string.sealed_unreadable), color = p.warn, style = MaterialTheme.typography.bodySmall)
                 Line.MESSAGE -> if (m.words.isNotEmpty()) Text(m.words, color = p.text)
             }
-            m.attached?.let { a -> Text("📎 ${a.name}", color = p.mention, style = MaterialTheme.typography.bodySmall) }
+            m.attached?.let { a -> AttachmentView(a, session) }
             if (m.edited) Text(stringResource(R.string.edited), style = MaterialTheme.typography.labelSmall, color = p.muted)
             when (val d = m.delivery) {
                 Delivery.Sent -> {}

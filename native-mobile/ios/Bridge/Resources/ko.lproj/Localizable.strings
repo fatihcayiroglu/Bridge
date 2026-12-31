@@ -283,3 +283,6 @@
 "pictures_choose" = "사진을 열 장까지 고르기";
 "picture_unreadable" = "이 사진을 읽을 수 없습니다";
 "pictures_sending" = "사진을 보내는 중…";
+"file_open" = "파일 열기";
+"file_no_app" = "이 휴대폰에는 이 파일을 열 앱이 없습니다";
+"file_unavailable" = "파일을 열 수 없습니다";

@@ -246,7 +246,7 @@ private struct MessageLine: View {
                 case .message:
                     if !m.words.isEmpty { Text(m.words).foregroundStyle(palette.text).textSelection(.enabled) }
                 }
-                if let a = m.attached { Text("📎 \(a.name)").font(.caption).foregroundStyle(palette.mention) }
+                if let a = m.attached { AttachmentView(a: a) }
                 if m.edited { Text(String(localized: "edited")).font(.caption2).foregroundStyle(palette.muted) }
                 delivery
                 if !m.reactions.isEmpty {

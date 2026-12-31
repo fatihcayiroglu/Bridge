@@ -283,3 +283,6 @@
 "pictures_choose" = "Bis zu zehn Fotos auswählen";
 "picture_unreadable" = "Dieses Foto konnte nicht gelesen werden";
 "pictures_sending" = "Fotos werden gesendet…";
+"file_open" = "Datei öffnen";
+"file_no_app" = "Keine App auf diesem Telefon öffnet diese Datei";
+"file_unavailable" = "Die Datei konnte nicht geöffnet werden";

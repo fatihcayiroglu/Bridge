@@ -54,7 +54,10 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
    server's own page in the browser, as the desktop does, since the server may ask for proof that somebody is no machine
    (`account_page` in `bridge-mobile/src/address.rs`, 2026-12-31).
 4. Servers, categories as headings, channels; unread only for direct messages.
-5. Read, older pages, write, reply, edit, delete, react, copy, send again or discard what failed; attachments are named, not opened or sent; no voice messages or stickers.
+5. Read, older pages, write, reply, edit, delete, react, copy, send again or discard what failed. 2026-12-31: a picture or a sticker
+   is drawn in the conversation, and any other file opens in the system's viewer (Android) or preview (iOS), fetched with the
+   sign-in only from the server's own uploads (`bridge-mobile/src/attachments.rs`, tested against a real server); pictures go
+   to a channel (S8). Other files are not sent, and voice messages are neither played nor recorded.
 7. Staying signed in, signing out here; signing in with another device both ways (this phone shows a code as squares and
    letters, or lets another in by its typed code after the password or an app's code). The list of devices (2026-12-30):
    where the account is signed in, marking a session as one's own device under a name (the password or an app's code

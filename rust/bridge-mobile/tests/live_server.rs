@@ -12,8 +12,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use bridge_mobile::{
-    Bridge, Changed, Delivery, Entered, GamePress, Line, Link, Paired, Picture, Place, PlayNotice,
-    RoundPhase, SealedStanding, SealedTrust, Stage, Trouble, Vault, VaultError, Watcher,
+    Attached, Bridge, Changed, Delivery, Entered, GamePress, Line, Link, Paired, Picture, Place,
+    PlayNotice, RoundPhase, SealedStanding, SealedTrust, Stage, Trouble, Vault, VaultError,
+    Watcher,
 };
 use bridge_net::{Api, Proof, Realtime, random_id};
 use tokio::sync::mpsc;
@@ -845,7 +846,24 @@ async fn a_phone_sends_pictures_to_a_channel() {
         let attached = m.attached.as_ref().unwrap();
         assert!(attached.url.starts_with("/uploads/"), "{}", attached.url);
         assert!(attached.kind.starts_with("image/"), "{}", attached.kind);
+        // The phone opens what it sent: a picture it can draw, under a name a file system keeps.
+        let opened = bridge.open_attachment(attached.clone()).await.unwrap();
+        assert!(opened.picture, "{}", opened.kind);
+        assert!(!opened.bytes.is_empty());
+        assert!(!opened.name.contains('/'), "{}", opened.name);
     }
+    let elsewhere = Attached {
+        url: "https://elsewhere.example/uploads/a.png".into(),
+        name: "a.png".into(),
+        kind: "image/png".into(),
+        picture: true,
+    };
+    assert_eq!(
+        bridge.open_attachment(elsewhere).await.unwrap_err(),
+        Trouble::Refused {
+            code: "NOT_AN_UPLOAD".into()
+        }
+    );
 
     let video = Picture {
         name: "clip.mp4".into(),

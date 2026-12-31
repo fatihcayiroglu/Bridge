@@ -1,11 +1,13 @@
 package com.bridge.mobile
 
+import com.bridge.core.Attached
 import com.bridge.core.Bridge
 import com.bridge.core.Changed
 import com.bridge.core.Cue
 import com.bridge.core.ChannelSection
 import com.bridge.core.DirectRow
 import com.bridge.core.Entered
+import com.bridge.core.FileBytes
 import com.bridge.core.Found
 import com.bridge.core.MessageRow
 import com.bridge.core.Frame
@@ -665,6 +667,17 @@ class Session(
     /** Pictures to a channel, the words with the first; nothing goes when one of them is refused. */
     suspend fun sendPictures(place: Place, pictures: List<Picture>, words: String) =
         talkAction(place) { it.sendPictures(place, pictures, words) }
+
+    /**
+     * What a message carries, fetched with this sign-in from this server's uploads. [quiet] for a picture drawn in the
+     * conversation: one that cannot be fetched is left out without a problem shown, as the web does.
+     */
+    suspend fun openAttachment(attached: Attached, quiet: Boolean = false): FileBytes? {
+        val bridge = bridge ?: return null
+        if (quiet) return runCatching { bridge.openAttachment(attached) }.getOrNull()
+        var got: FileBytes? = null
+        return if (attempt { got = bridge.openAttachment(attached) }) got else null
+    }
 
     fun discard(place: Place, id: String) {
         val bridge = bridge ?: return
