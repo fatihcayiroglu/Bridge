@@ -4585,6 +4585,8 @@ const translations: Record<string, string> = {
   "wr_z": "No comprimento",
   "wr_turn": "Girar",
   "wr_remove": "Remover",
+  "wr_undo": "Desfazer",
+  "wr_redo": "Refazer",
   "wr_saved": "A sala foi guardada; todos neste mundo já a veem.",
   "wr_err_outside": "Deixe os objetos pelo menos dois metros dentro da praça.",
   "wr_err_on_spawn": "É aqui que as pessoas aparecem; escolha outro lugar.",

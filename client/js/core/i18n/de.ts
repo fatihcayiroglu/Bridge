@@ -4585,6 +4585,8 @@ const translations: Record<string, string> = {
   "wr_z": "Längs",
   "wr_turn": "Drehen",
   "wr_remove": "Entfernen",
+  "wr_undo": "Rückgängig",
+  "wr_redo": "Wiederholen",
   "wr_saved": "Der Raum ist gespeichert; alle in dieser Welt sehen ihn jetzt.",
   "wr_err_outside": "Dinge müssen mindestens zwei Meter innerhalb des Platzes stehen.",
   "wr_err_on_spawn": "Hier erscheinen Leute; wähle einen anderen Ort.",

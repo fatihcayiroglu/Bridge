@@ -4556,6 +4556,8 @@ const translations: Record<string, string> = {
   "wr_z": "Boyuna",
   "wr_turn": "Döndür",
   "wr_remove": "Kaldır",
+  "wr_undo": "Geri al",
+  "wr_redo": "Yinele",
   "wr_saved": "Oda kaydedildi; bu dünyadaki herkes şimdi görüyor.",
   "wr_err_outside": "Eşyalar meydanın kenarından en az iki metre içeride olmalı.",
   "wr_err_on_spawn": "Burası insanların belirdiği yer; başka bir yer seçin.",

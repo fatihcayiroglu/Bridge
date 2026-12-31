@@ -12,8 +12,8 @@
   import { apiFetch } from '../api-fetch.js';
   import { getAPI } from '../globals.js';
   import {
-    FIXED, INSIDE, KIND_NAMES, MAX_ITEMS, SPAWNS, SQUARE, THEMES, footprint, kindName, problemOf, refusalText, roomOf, snap, themeName,
-    type Item, type Kind, type Room,
+    FIXED, INSIDE, KIND_NAMES, MAX_ITEMS, NO_STEPS, SPAWNS, SQUARE, THEMES, footprint, kindName, problemOf, redo, refusalText,
+    remember, roomOf, snap, themeName, undo, type Item, type Kind, type Room, type Steps, type Theme,
   } from './world-room.ts';
 
   let { channelId, channelName, onClose }: { channelId: string; channelName: string; onClose: () => void } = $props();
@@ -26,6 +26,8 @@
   let may = $state(false);
   let chosen = $state<Kind>('bench');
   let selected = $state<number | null>(null);
+  /** Every change to the room can be undone and redone until the editor closes; keeping it is a change too. */
+  let steps = $state<Steps>(NO_STEPS);
 
   /** Pixels per metre on the drawing. */
   const SCALE = 12;
@@ -53,16 +55,34 @@
     const x = snap((event.clientX - box.left) / box.width * SQUARE * 2 - SQUARE);
     const z = snap((event.clientY - box.top) / box.height * SQUARE * 2 - SQUARE);
     if (Math.abs(x) > INSIDE || Math.abs(z) > INSIDE) return;
+    steps = remember(steps, room);
     room.items = [...room.items, { kind: chosen, x, z, turned: false }];
     selected = room.items.length - 1;
     said = '';
   }
   function change(index: number, part: Partial<Item>): void {
+    steps = remember(steps, room);
     room.items = room.items.map((item, i) => (i === index ? { ...item, ...part } : item));
     said = '';
   }
   function remove(index: number): void {
+    steps = remember(steps, room);
     room.items = room.items.filter((_, i) => i !== index);
+    selected = null;
+    said = '';
+  }
+  function retheme(theme: Theme): void {
+    if (theme === room.theme) return;
+    steps = remember(steps, room);
+    room.theme = theme;
+    said = '';
+  }
+  function step(way: 'back' | 'ahead'): void {
+    if (!may) return;
+    const moved = way === 'back' ? undo(steps, room) : redo(steps, room);
+    if (!moved) return;
+    steps = moved.steps;
+    room = moved.room;
     selected = null;
     said = '';
   }
@@ -82,12 +102,18 @@
       const body = await res.json().catch(() => ({})) as Record<string, unknown>;
       if (res.ok) { room = roomOf(body); said = t('wr_saved'); return; }
       error = refusalText(body.code);
-      if (res.status === 409 && body.current) room = roomOf(body.current as Record<string, unknown>);
+      // Somebody else kept it first: their room is shown, and the steps of this one would undo theirs.
+      if (res.status === 409 && body.current) { room = roomOf(body.current as Record<string, unknown>); steps = NO_STEPS; }
     } catch { error = refusalText(null); } finally { saving = false; }
   }
 
   function onKeydown(e: KeyboardEvent): void {
-    if (e.key === 'Escape') onClose();
+    if (e.key === 'Escape') { onClose(); return; }
+    // In a field its own undo is the field's.
+    if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const key = e.key.toLowerCase();
+    if (key === 'z' && !e.shiftKey) { e.preventDefault(); step('back'); } else if ((key === 'z' && e.shiftKey) || key === 'y') { e.preventDefault(); step('ahead'); }
   }
 </script>
 
@@ -106,7 +132,7 @@
     {:else}
       <div class="wr-body">
         <label class="wr-row">{t('wr_theme')}
-          <select bind:value={room.theme} disabled={!may} onchange={() => { said = ''; }}>
+          <select value={room.theme} disabled={!may} onchange={(e) => retheme((e.currentTarget as HTMLSelectElement).value as Theme)}>
             {#each THEMES as theme (theme)}<option value={theme}>{themeName(theme)}</option>{/each}
           </select>
         </label>
@@ -153,6 +179,8 @@
       <footer class="wr-footer">
         <button type="button" class="btn" onclick={onClose}>{t('close')}</button>
         {#if may}
+          <button type="button" class="btn" disabled={!steps.back.length} aria-keyshortcuts="Control+Z Meta+Z" onclick={() => step('back')}>{t('wr_undo')}</button>
+          <button type="button" class="btn" disabled={!steps.ahead.length} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y" onclick={() => step('ahead')}>{t('wr_redo')}</button>
           <button type="button" class="btn btn-primary" disabled={saving || problems.some(Boolean)} onclick={() => void save()}>
             {saving ? t('ui_saving') : t('save')}
           </button>

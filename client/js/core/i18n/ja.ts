@@ -4585,6 +4585,8 @@ const translations: Record<string, string> = {
   "wr_z": "縦",
   "wr_turn": "回転",
   "wr_remove": "削除",
+  "wr_undo": "元に戻す",
+  "wr_redo": "やり直す",
   "wr_saved": "部屋を保存しました。このワールドの全員にすぐ表示されます。",
   "wr_err_outside": "物は広場の端から 2 メートル以上内側に置いてください。",
   "wr_err_on_spawn": "ここは人が現れる場所です。別の場所を選んでください。",

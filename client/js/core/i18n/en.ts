@@ -4551,6 +4551,8 @@ const translations: Record<string, string> = {
   "wr_z": "Along",
   "wr_turn": "Turn",
   "wr_remove": "Remove",
+  "wr_undo": "Undo",
+  "wr_redo": "Redo",
   "wr_saved": "The room is kept; everyone in this world sees it now.",
   "wr_err_outside": "Keep things at least two metres inside the square.",
   "wr_err_on_spawn": "This is where people appear; choose another place.",

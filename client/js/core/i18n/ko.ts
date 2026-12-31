@@ -4585,6 +4585,8 @@ const translations: Record<string, string> = {
   "wr_z": "세로",
   "wr_turn": "돌리기",
   "wr_remove": "제거",
+  "wr_undo": "실행 취소",
+  "wr_redo": "다시 실행",
   "wr_saved": "방을 저장했습니다. 이 월드의 모든 사람에게 바로 보입니다.",
   "wr_err_outside": "물건은 광장 가장자리에서 2미터 이상 안쪽에 두세요.",
   "wr_err_on_spawn": "사람들이 나타나는 곳입니다. 다른 자리를 고르세요.",

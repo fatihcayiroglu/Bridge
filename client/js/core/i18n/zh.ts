@@ -4585,6 +4585,8 @@ const translations: Record<string, string> = {
   "wr_z": "纵向",
   "wr_turn": "旋转",
   "wr_remove": "移除",
+  "wr_undo": "撤销",
+  "wr_redo": "重做",
   "wr_saved": "房间已保存；这个世界里的每个人现在都能看到。",
   "wr_err_outside": "物品须离广场边缘至少两米。",
   "wr_err_on_spawn": "这里是大家出现的位置；请换个地方。",
