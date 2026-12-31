@@ -52,6 +52,21 @@ describe('the shared text of a page', () => {
         for (const j of order) for (const op of sessions[j]!.ops) applyOp(doc, op);
         return textOf(doc);
       });
+      // Delivery can also interleave sessions at every operation, provided each one's order is kept.
+      for (let order = 0; order < 5; order += 1) {
+        const doc = clone(base);
+        const offsets = sessions.map(() => 0);
+        while (true) {
+          const remaining = offsets.flatMap((from, i) => from < sessions[i]!.ops.length ? [i] : []);
+          if (!remaining.length) break;
+          const i = remaining[Math.floor(random() * remaining.length)]!;
+          applyOp(doc, sessions[i]!.ops[offsets[i]!]!);
+          offsets[i] = offsets[i]! + 1;
+        }
+        expect(decodeDoc(encodeDoc(doc))).toEqual(doc);
+        expect(textOf(compact(doc))).toBe(textOf(doc));
+        results.push(textOf(doc));
+      }
       expect(new Set(results).size).toBe(1);
     }
   });
@@ -66,6 +81,49 @@ describe('the shared text of a page', () => {
     expect(() => applyOp(doc, { t: 'del', r: 'nobody', c: 1, n: 1 })).toThrow('unknown_char');
     applyOp(doc, { t: 'ins', r: 'ann1', c: 60, o: null, s: '' });
     expect(textOf(doc)).toBe('aXbc');
+  });
+
+  it('rejects colliding character ranges without changing the document', () => {
+    const doc = docFromText('abc', 'seed');
+    const inserted = { t: 'ins', r: 'ann1', c: 4, o: ['seed', 1], s: 'XY' } as CrdtOp;
+    applyOp(doc, inserted);
+    // A later insertion splits the run, and a later deletion marks one of its characters.
+    localInsert(doc, 'ben2', 2, '!');
+    localDelete(doc, 1, 1);
+    const before = encodeDoc(doc);
+    applyOp(doc, inserted);
+    expect(encodeDoc(doc)).toBe(before);
+    for (const op of [
+      { t: 'ins', r: 'ann1', c: 4, o: null, s: 'ZZ' },
+      { t: 'ins', r: 'ann1', c: 3, o: null, s: 'aX' },
+      { t: 'ins', r: 'ann1', c: 5, o: null, s: 'YZ' },
+    ] as CrdtOp[]) {
+      expect(() => applyOp(doc, op)).toThrow('bad_op');
+      expect(encodeDoc(doc)).toBe(before);
+    }
+  });
+
+  it('rejects an unknown tail of a deletion without deleting its known prefix', () => {
+    const doc = docFromText('abc', 'seed');
+    const before = encodeDoc(doc);
+    expect(() => applyOp(doc, { t: 'del', r: 'seed', c: 2, n: 3 })).toThrow('unknown_char');
+    expect(encodeDoc(doc)).toBe(before);
+    expect(() => applyOp(doc, { t: 'ins', r: 'ann1', c: 2, o: ['seed', 3], s: 'a' })).toThrow('bad_op');
+    expect(() => applyOp(doc, { t: 'ins', r: 'ann1', c: MAX_CHARS + 4, o: null, s: 'a' })).toThrow('bad_op');
+    expect(encodeDoc(doc)).toBe(before);
+  });
+
+  it('rejects unsafe counter ends and corrupt persisted character identities', () => {
+    const max = Number.MAX_SAFE_INTEGER;
+    expect(parseOp({ t: 'ins', r: 'ann1', c: max - 1, o: null, s: 'ab' })).toBeNull();
+    expect(parseOp({ t: 'del', r: 'ann1', c: max, n: 2 })).toBeNull();
+    expect(parseOp({ t: 'ins', r: 'ann1', c: 3, o: ['seed', 3], s: 'a' })).toBeNull();
+    for (const raw of [
+      { v: 1, clock: 3, sessions: ['seed'], runs: [[0, 1, 'ab'], [0, 2, 'bc']] },
+      { v: 1, clock: 1, sessions: ['seed'], runs: [[0, 1, 'ab']] },
+      { v: 1, clock: max, sessions: ['seed'], runs: [[0, max, 'x']] },
+      { v: 1, clock: 2, sessions: ['seed', 'seed'], runs: [[0, 1, 'a'], [1, 1, 'b']] },
+    ]) expect(decodeDoc(JSON.stringify(raw))).toBeNull();
   });
 
   it('orders two insertions at one place by their ids, the later first', () => {

@@ -65,7 +65,36 @@ function splitAt(doc: CrdtDoc, at: number, offset: number): number {
   return at + 1;
 }
 
-function hasChar(doc: CrdtDoc, r: string, c: number): boolean { return locate(doc, r, c) !== null; }
+/** The exclusive end must also be representable: deletion walks to it one run at a time. */
+function validRange(c: number, n: number): boolean {
+  return Number.isSafeInteger(c) && c > 0 && Number.isSafeInteger(n) && n > 0
+    && c <= Number.MAX_SAFE_INTEGER - n;
+}
+
+function overlapOf(run: Run, r: string, c: number, n: number): [number, number] | null {
+  if (run.r !== r) return null;
+  const from = Math.max(run.c, c);
+  const to = Math.min(run.c + run.s.length, c + n);
+  return from < to ? [from, to] : null;
+}
+
+/** A retry must cover exactly the already known characters with the same contents.
+ * A partially reused range would make lookup and subsequent deletion ambiguous. */
+function isReplay(doc: CrdtDoc, op: Extract<CrdtOp, { t: 'ins' }>): boolean {
+  let covered = 0;
+  for (const run of doc.runs) {
+    const overlap = overlapOf(run, op.r, op.c, op.s.length);
+    if (!overlap) continue;
+    const [from, to] = overlap;
+    if (run.s.slice(from - run.c, to - run.c) !== op.s.slice(from - op.c, to - op.c)) {
+      throw new CrdtError('bad_op');
+    }
+    covered += to - from;
+  }
+  if (covered === 0) return false;
+  if (covered !== op.s.length) throw new CrdtError('bad_op');
+  return true;
+}
 
 function charCount(doc: CrdtDoc): number { return doc.runs.reduce((n, run) => n + run.s.length, 0); }
 
@@ -73,7 +102,10 @@ function charCount(doc: CrdtDoc): number { return doc.runs.reduce((n, run) => n 
 export function applyOp(doc: CrdtDoc, op: CrdtOp): void {
   if (op.t === 'ins') {
     if (!op.s) return;
-    if (hasChar(doc, op.r, op.c)) return; // already here
+    // A Lamport id cannot precede its own origin or jump an unbounded distance beyond the known clock.
+    if (!validRange(op.c, op.s.length) || op.s.length > MAX_OP_TEXT
+        || (op.o && op.c <= op.o[1]) || op.c - doc.clock > MAX_CHARS) throw new CrdtError('bad_op');
+    if (isReplay(doc, op)) return;
     if (charCount(doc) + op.s.length > MAX_CHARS) throw new CrdtError('too_big');
     let pos = 0;
     let after: Run | null = null;
@@ -96,6 +128,14 @@ export function applyOp(doc: CrdtDoc, op: CrdtOp): void {
     return;
   }
   // A deletion: every character of the range must be here (it was seen by whoever deleted it).
+  if (!validRange(op.c, op.n) || op.n > MAX_CHARS) throw new CrdtError('bad_op');
+  // Check the whole range before splitting or marking any runs. A rejected deletion must be atomic.
+  let covered = 0;
+  for (const run of doc.runs) {
+    const overlap = overlapOf(run, op.r, op.c, op.n);
+    if (overlap) covered += overlap[1] - overlap[0];
+  }
+  if (covered !== op.n) throw new CrdtError('unknown_char');
   let c = op.c;
   const end = op.c + op.n;
   while (c < end) {
@@ -200,17 +240,18 @@ export function parseOp(raw: unknown): CrdtOp | null {
   const c = counter(o.c);
   if (c === null) return null;
   if (o.t === 'ins') {
-    if (typeof o.s !== 'string' || o.s.length === 0 || o.s.length > MAX_OP_TEXT || o.s.includes('\u0000')) return null;
+    if (typeof o.s !== 'string' || o.s.length > MAX_OP_TEXT || !validRange(c, o.s.length) || o.s.includes('\u0000')) return null;
     let origin: CharId | null = null;
     if (o.o !== null) {
       if (!Array.isArray(o.o) || o.o.length !== 2 || typeof o.o[0] !== 'string' || !REPLICA.test(o.o[0]) || counter(o.o[1]) === null) return null;
       origin = [o.o[0], o.o[1] as number];
+      if (c <= origin[1]) return null;
     }
     return { t: 'ins', r: o.r, c, o: origin, s: o.s };
   }
   if (o.t === 'del') {
     const n = counter(o.n);
-    if (n === null || n > MAX_CHARS) return null;
+    if (n === null || n > MAX_CHARS || !validRange(c, n)) return null;
     return { t: 'del', r: o.r, c, n };
   }
   return null;
@@ -244,17 +285,26 @@ export function decodeDoc(text: string): CrdtDoc | null {
     const raw = JSON.parse(text) as { v?: unknown; clock?: unknown; sessions?: unknown; runs?: unknown };
     if (raw.v !== 1 || !Number.isSafeInteger(raw.clock) || (raw.clock as number) < 0 || !Array.isArray(raw.sessions) || !Array.isArray(raw.runs)) return null;
     const sessions = raw.sessions as unknown[];
-    if (!sessions.every((s) => typeof s === 'string' && REPLICA.test(s))) return null;
+    if (!sessions.every((s) => typeof s === 'string' && REPLICA.test(s)) || new Set(sessions).size !== sessions.length) return null;
     let chars = 0;
     const runs: Run[] = [];
+    const ranges = new Map<number, Array<[number, number]>>();
     for (const one of raw.runs as unknown[]) {
       if (!Array.isArray(one) || one.length < 3) return null;
       const [i, c, s, d] = one as [unknown, unknown, unknown, unknown];
       if (!Number.isSafeInteger(i) || (i as number) < 0 || (i as number) >= sessions.length) return null;
-      if (!Number.isSafeInteger(c) || (c as number) < 1 || typeof s !== 'string' || s.length === 0) return null;
+      if (typeof s !== 'string' || !validRange(c as number, s.length) || (c as number) + s.length - 1 > (raw.clock as number)
+          || (d !== undefined && d !== 1)) return null;
+      const range: [number, number] = [c as number, (c as number) + s.length];
+      const seen = ranges.get(i as number);
+      if (seen) seen.push(range); else ranges.set(i as number, [range]);
       chars += s.length;
       if (chars > MAX_CHARS) return null;
       runs.push({ r: sessions[i as number] as string, c: c as number, s, d: d === 1 });
+    }
+    for (const seen of ranges.values()) {
+      seen.sort((a, b) => a[0] - b[0]);
+      for (let j = 1; j < seen.length; j += 1) if (seen[j]![0] < seen[j - 1]![1]) return null;
     }
     return { runs, clock: raw.clock as number };
   } catch {
