@@ -5,6 +5,7 @@
      keyboard and a screen reader. The editor reads a hole as the server does and names the first thing in the way; every
      change can be undone and redone, and earlier versions can be brought back. -->
 <script lang="ts">
+  import ParkourCourses from './ParkourCourses.svelte';
   import { onMount } from 'svelte';
   import { apiFetch } from '../../api-fetch.ts';
   import { getAPI } from '../../globals.ts';
@@ -23,6 +24,8 @@
   type Earlier = { version: number; name: string; holes: number; savedAt: number };
 
   const serverId = $derived(String(store.serverId || ''));
+  let parkour = $state(false);
+  let parkourDrawing = $state(false);
   let courses = $state<CourseRow[]>([]);
   let may = $state(false);
   let loading = $state(true);
@@ -225,6 +228,17 @@
 
 <svelte:window onkeydown={onKeydown} />
 
+{#if !editing}
+  <div class="gc-head">
+    <button type="button" class="btn" disabled={parkourDrawing || busy} aria-pressed={!parkour} onclick={() => { parkour = false; }}>Mini Golf</button>
+    <button type="button" class="btn" disabled={busy} aria-pressed={parkour} onclick={() => { parkour = true; }}>Parkour Party</button>
+  </div>
+{/if}
+{#if parkour}
+  {#key serverId}
+    <ParkourCourses {ask} {serverId} bind:drawing={parkourDrawing} />
+  {/key}
+{:else}
 <section class="gc" data-testid="golf-courses">
   <header class="gc-head">
     <div>
@@ -393,6 +407,7 @@
     </footer>
   {/if}
 </section>
+{/if}
 
 <style>
   .gc { display: flex; flex-direction: column; gap: var(--space-3); }

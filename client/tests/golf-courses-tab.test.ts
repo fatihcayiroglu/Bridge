@@ -87,6 +87,41 @@ describe('GolfCoursesTab', () => {
   });
   afterEach(() => { cleanup(); });
 
+  it('creates a playable parkour course and keeps local edits on a version conflict', async () => {
+    replies['GET '] = [200, { courses: [], may: { change: true } }];
+    replies['GET ?game=parkour-party'] = [200, { game: 'parkour-party', courses: [], may: { change: true } }];
+    replies['POST '] = body => [201, { ...body, id: 'r1', version: 1 }];
+    replies['PUT /r1'] = [409, { code: 'CHANGED' }];
+    render(GolfCoursesTab, { props: { store: { serverId: 's1' } as never } });
+    await press('Parkour Party');
+    await press('New course');
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
+    await fireEvent.input(screen.getByLabelText('Course name'), { target: { value: 'Roofs' } });
+    await press('Add platform');
+    await press('Save');
+    await waitFor(() => expect(asked('GET ?game=parkour-party')).toHaveLength(2));
+    expect(asked('POST ')[0]?.body).toMatchObject({
+      name: 'Roofs', game: 'parkour-party',
+      platforms: [{ kind: 'checkpoint' }, { kind: 'plain' }, { kind: 'finish' }],
+    });
+    await fireEvent.input(screen.getByLabelText('Course name'), { target: { value: 'Harbour roofs' } });
+    await press('Save');
+    expect((await screen.findByRole('alert')).textContent).toContain('course changed');
+    expect(asked('PUT /r1')[0]?.body).toMatchObject({ name: 'Harbour roofs', version: 1 });
+    expect((screen.getByLabelText('Course name') as HTMLInputElement).value).toBe('Harbour roofs');
+  });
+
+  it('uses parkour permissions even if the previous golf list allowed changes', async () => {
+    replies['GET '] = [200, { courses: [], may: { change: true } }];
+    replies['GET ?game=parkour-party'] = [200, { game: 'parkour-party', courses: [ROW], may: { change: false } }];
+    render(GolfCoursesTab, { props: { store: { serverId: 's1' } as never } });
+    await screen.findByRole('button', { name: 'New course' });
+    await press('Parkour Party');
+    expect(await screen.findByText('Harbour')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'New course' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+
   it('shows a member the courses to choose from, without anything to change them with', async () => {
     replies['GET '] = [200, { courses: [ROW], may: { change: false } }];
     render(GolfCoursesTab, { props: { store: { serverId: 's1' } as never } });
