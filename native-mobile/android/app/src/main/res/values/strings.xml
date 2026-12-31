@@ -296,4 +296,11 @@
     <string name="event_not_going" formatted="false">Not going</string>
     <string name="event_people">Coming: %1$s</string>
     <string name="event_place" formatted="false">Place</string>
+    <string name="inbox" formatted="false">Notifications</string>
+    <string name="inbox_all" formatted="false">All</string>
+    <string name="inbox_mentions" formatted="false">Mentions</string>
+    <string name="inbox_replies" formatted="false">Replies</string>
+    <string name="inbox_directs" formatted="false">Private messages</string>
+    <string name="inbox_read_all" formatted="false">Mark all as read</string>
+    <string name="inbox_none" formatted="false">Nothing new</string>
 </resources>

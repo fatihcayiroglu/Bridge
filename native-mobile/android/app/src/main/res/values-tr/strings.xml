@@ -296,4 +296,11 @@
     <string name="event_not_going" formatted="false">Katılmıyorum</string>
     <string name="event_people">Gelecekler: %1$s</string>
     <string name="event_place" formatted="false">Yer</string>
+    <string name="inbox" formatted="false">Bildirimler</string>
+    <string name="inbox_all" formatted="false">Tümü</string>
+    <string name="inbox_mentions" formatted="false">Bahsetmeler</string>
+    <string name="inbox_replies" formatted="false">Yanıtlar</string>
+    <string name="inbox_directs" formatted="false">Özel mesajlar</string>
+    <string name="inbox_read_all" formatted="false">Tümünü okundu say</string>
+    <string name="inbox_none" formatted="false">Yeni bildirim yok</string>
 </resources>

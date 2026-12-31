@@ -294,3 +294,10 @@
 "event_not_going" = "Je n’y vais pas";
 "event_people" = "Présents : %1$@";
 "event_place" = "Lieu";
+"inbox" = "Notifications";
+"inbox_all" = "Tout";
+"inbox_mentions" = "Mentions";
+"inbox_replies" = "Réponses";
+"inbox_directs" = "Messages privés";
+"inbox_read_all" = "Tout marquer comme lu";
+"inbox_none" = "Rien de nouveau";

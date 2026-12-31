@@ -628,7 +628,7 @@ fn whole(messages: Vec<Message>) -> Page {
 }
 
 impl State {
-    fn place(&self, id: &str) -> Option<Place> {
+    pub(crate) fn place(&self, id: &str) -> Option<Place> {
         if let Some(open) = self.open.as_ref().filter(|open| open.id() == id) {
             return Some(open.clone());
         }

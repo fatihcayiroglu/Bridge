@@ -296,4 +296,11 @@
     <string name="event_not_going" formatted="false">불참</string>
     <string name="event_people">참석 예정: %1$s</string>
     <string name="event_place" formatted="false">장소</string>
+    <string name="inbox" formatted="false">알림</string>
+    <string name="inbox_all" formatted="false">전체</string>
+    <string name="inbox_mentions" formatted="false">멘션</string>
+    <string name="inbox_replies" formatted="false">답장</string>
+    <string name="inbox_directs" formatted="false">개인 메시지</string>
+    <string name="inbox_read_all" formatted="false">모두 읽음으로 표시</string>
+    <string name="inbox_none" formatted="false">새 알림이 없습니다</string>
 </resources>

@@ -169,6 +169,9 @@ fun HomeScreen(app: BridgeApplication, session: Session, me: Person, open: (Rout
     Scaffold(
         topBar = {
             Bar(stringResource(R.string.app_name), back = null, session = session) {
+                IconButton(onClick = { open(Route.Inbox) }) {
+                    Icon(Icons.Filled.Notifications, contentDescription = stringResource(R.string.inbox))
+                }
                 IconButton(onClick = { open(Route.Settings) }) {
                     Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings))
                 }

@@ -545,6 +545,28 @@ final class Session: ObservableObject {
     }
 
     /// A link that lets someone into the server; nil where the server did not make one, and says why.
+    /// Mentions, replies and direct messages that wait for this account; nil where it could not be read.
+    func inbox(_ filter: InboxFilter) async -> InboxView? {
+        guard let bridge else { return nil }
+        var view: InboxView?
+        let ok = await attempt { view = try await bridge.inbox(filter: filter) }
+        return ok ? view : nil
+    }
+
+    /// One thing is read, or with a nil id everything; the inbox as it is then.
+    func inboxRead(_ id: String?, _ filter: InboxFilter) async -> InboxView? {
+        guard let bridge else { return nil }
+        var view: InboxView?
+        let ok = await attempt {
+            if let id {
+                view = try await bridge.inboxRead(id: id, filter: filter)
+            } else {
+                view = try await bridge.inboxReadAll(filter: filter)
+            }
+        }
+        return ok ? view : nil
+    }
+
     /// A server's events still to come, the soonest first; nil where they could not be read (the problem says why).
     func events(_ serverId: String) async -> [EventRow]? {
         guard let bridge else { return nil }

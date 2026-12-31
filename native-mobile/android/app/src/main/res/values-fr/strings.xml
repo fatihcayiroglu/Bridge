@@ -296,4 +296,11 @@
     <string name="event_not_going" formatted="false">Je n’y vais pas</string>
     <string name="event_people">Présents : %1$s</string>
     <string name="event_place" formatted="false">Lieu</string>
+    <string name="inbox" formatted="false">Notifications</string>
+    <string name="inbox_all" formatted="false">Tout</string>
+    <string name="inbox_mentions" formatted="false">Mentions</string>
+    <string name="inbox_replies" formatted="false">Réponses</string>
+    <string name="inbox_directs" formatted="false">Messages privés</string>
+    <string name="inbox_read_all" formatted="false">Tout marquer comme lu</string>
+    <string name="inbox_none" formatted="false">Rien de nouveau</string>
 </resources>

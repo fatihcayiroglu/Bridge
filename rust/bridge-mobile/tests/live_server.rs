@@ -12,9 +12,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use bridge_mobile::{
-    Answer, Attached, Bridge, Changed, Delivery, Entered, EventRow, GamePress, Line, Link, Paired,
-    Picture, Place, PlayNotice, RoundPhase, SealedStanding, SealedTrust, Stage, Trouble, Vault,
-    VaultError, Watcher,
+    Answer, Attached, Bridge, Changed, Delivery, Entered, EventRow, GamePress, InboxFilter, Line,
+    Link, Paired, Picture, Place, PlayNotice, RoundPhase, SealedStanding, SealedTrust, Stage,
+    Trouble, Vault, VaultError, Watcher,
 };
 use bridge_net::{Api, Proof, Realtime, random_id};
 use tokio::sync::mpsc;
@@ -902,6 +902,92 @@ async fn a_phone_sends_pictures_to_a_channel() {
     assert!(
         matches!(refused, Err(Trouble::Refused { .. })),
         "{refused:?}"
+    );
+}
+
+/// A phone reads the inbox: a mention leads to its channel and leaves the inbox once it is read.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phone_reads_its_inbox() {
+    let base = base();
+    let owner = person(&base, "inbox").await;
+    let other = person(&base, "mentioner").await;
+    let server = owner
+        .api
+        .create_server(&owner.token, "Gelen kutusu")
+        .await
+        .unwrap();
+    let channel = owner
+        .api
+        .create_channel(&owner.token, &server.id, "genel")
+        .await
+        .unwrap();
+    let code = owner
+        .api
+        .create_invite(&owner.token, &server.id)
+        .await
+        .unwrap();
+    other.api.use_invite(&other.token, &code).await.unwrap();
+    let (writer, _events) = Realtime::connect(&base, &other.token, T).await.unwrap();
+    writer.join_channel(&channel.id).await.unwrap();
+    writer
+        .send_message(
+            &server.id,
+            &channel.id,
+            &format!("<@{}> bakar misin", owner.id),
+            None,
+            T,
+        )
+        .await
+        .unwrap();
+
+    let keys = Arc::new(Keys::default());
+    let (bridge, mut told) = phone(&base, &keys);
+    let Entered::In { .. } = bridge
+        .sign_in(owner.name.clone(), owner.password.clone())
+        .await
+        .unwrap()
+    else {
+        panic!("no second step on this account")
+    };
+    until(&mut told, |c| *c == Changed::Link { link: Link::Online }).await;
+    // What is noticed is written after the message is taken.
+    let mut inbox = bridge.inbox(InboxFilter::Mentions).await.unwrap();
+    for _ in 0..50 {
+        if !inbox.rows.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        inbox = bridge.inbox(InboxFilter::Mentions).await.unwrap();
+    }
+    let mention = inbox
+        .rows
+        .iter()
+        .find(|r| r.kind == "mention")
+        .expect("the mention is in the inbox")
+        .clone();
+    assert!(inbox.mentions >= 1);
+    assert_eq!(
+        mention.place,
+        Some(Place::Channel {
+            server_id: server.id.clone(),
+            channel_id: channel.id.clone(),
+        })
+    );
+    assert!(mention.words.contains("bakar misin"), "{}", mention.words);
+    assert!(
+        mention
+            .said_in
+            .as_deref()
+            .is_some_and(|s| s.contains("genel"))
+    );
+
+    let after = bridge
+        .inbox_read(mention.id.clone(), InboxFilter::Mentions)
+        .await
+        .unwrap();
+    assert!(
+        after.rows.iter().all(|r| r.id != mention.id),
+        "read, it leaves the inbox"
     );
 }
 

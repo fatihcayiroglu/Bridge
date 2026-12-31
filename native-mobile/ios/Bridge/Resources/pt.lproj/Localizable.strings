@@ -294,3 +294,10 @@
 "event_not_going" = "Não vou";
 "event_people" = "Virão: %1$@";
 "event_place" = "Local";
+"inbox" = "Notificações";
+"inbox_all" = "Tudo";
+"inbox_mentions" = "Menções";
+"inbox_replies" = "Respostas";
+"inbox_directs" = "Mensagens privadas";
+"inbox_read_all" = "Marcar tudo como lido";
+"inbox_none" = "Nada de novo";

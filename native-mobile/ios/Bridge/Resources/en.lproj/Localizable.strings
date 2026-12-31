@@ -294,3 +294,10 @@
 "event_not_going" = "Not going";
 "event_people" = "Coming: %1$@";
 "event_place" = "Place";
+"inbox" = "Notifications";
+"inbox_all" = "All";
+"inbox_mentions" = "Mentions";
+"inbox_replies" = "Replies";
+"inbox_directs" = "Private messages";
+"inbox_read_all" = "Mark all as read";
+"inbox_none" = "Nothing new";

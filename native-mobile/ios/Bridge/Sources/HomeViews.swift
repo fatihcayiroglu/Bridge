@@ -43,6 +43,8 @@ enum Route: Hashable {
     case letIn
     /// Where the account is signed in, and which sessions are the person's devices.
     case devices
+    /// Mentions, replies and direct messages that wait for this account.
+    case inbox
 }
 
 struct HomeView: View {
@@ -145,7 +147,10 @@ struct HomeView: View {
     }
 
     private var settings: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            NavigationLink(value: Route.inbox) {
+                Image(systemName: "bell").accessibilityLabel(String(localized: "inbox"))
+            }
             NavigationLink(value: Route.settings) {
                 Image(systemName: "gearshape").accessibilityLabel(String(localized: "settings"))
             }
@@ -161,6 +166,7 @@ struct HomeView: View {
         case .settings: SettingsView(look: $look)
         case .letIn: LetInView()
         case .devices: DevicesView()
+        case .inbox: InboxScreen(open: { route in path.append(route) })
         }
     }
 }

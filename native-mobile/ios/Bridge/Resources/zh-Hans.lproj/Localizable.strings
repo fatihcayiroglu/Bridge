@@ -294,3 +294,10 @@
 "event_not_going" = "不参加";
 "event_people" = "预计参加:%1$@";
 "event_place" = "地点";
+"inbox" = "通知";
+"inbox_all" = "全部";
+"inbox_mentions" = "提及";
+"inbox_replies" = "回复";
+"inbox_directs" = "私信";
+"inbox_read_all" = "全部标为已读";
+"inbox_none" = "没有新通知";

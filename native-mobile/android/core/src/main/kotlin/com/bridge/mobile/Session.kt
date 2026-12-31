@@ -11,6 +11,8 @@ import com.bridge.core.Entered
 import com.bridge.core.EventRow
 import com.bridge.core.FileBytes
 import com.bridge.core.Found
+import com.bridge.core.InboxFilter
+import com.bridge.core.InboxView
 import com.bridge.core.MessageRow
 import com.bridge.core.Frame
 import com.bridge.core.GameInfo
@@ -513,6 +515,21 @@ class Session(
     }
 
     /** A link that lets someone into the server; null where the server did not make one, and says why. */
+    /** Mentions, replies and direct messages that wait for this account; null where it could not be read. */
+    suspend fun inbox(filter: InboxFilter): InboxView? {
+        val bridge = bridge ?: return null
+        var view: InboxView? = null
+        return if (attempt { view = bridge.inbox(filter) }) view else null
+    }
+
+    /** One thing is read, or with a null id everything; the inbox as it is then. */
+    suspend fun inboxRead(id: String?, filter: InboxFilter): InboxView? {
+        val bridge = bridge ?: return null
+        var view: InboxView? = null
+        val ok = attempt { view = if (id == null) bridge.inboxReadAll(filter) else bridge.inboxRead(id, filter) }
+        return if (ok) view else null
+    }
+
     /** A server's events still to come, the soonest first; null where they could not be read (the problem says why). */
     suspend fun events(serverId: String): List<EventRow>? {
         val bridge = bridge ?: return null

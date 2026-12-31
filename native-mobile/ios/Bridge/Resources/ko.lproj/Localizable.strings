@@ -294,3 +294,10 @@
 "event_not_going" = "불참";
 "event_people" = "참석 예정: %1$@";
 "event_place" = "장소";
+"inbox" = "알림";
+"inbox_all" = "전체";
+"inbox_mentions" = "멘션";
+"inbox_replies" = "답장";
+"inbox_directs" = "개인 메시지";
+"inbox_read_all" = "모두 읽음으로 표시";
+"inbox_none" = "새 알림이 없습니다";

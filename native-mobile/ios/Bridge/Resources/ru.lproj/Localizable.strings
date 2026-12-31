@@ -294,3 +294,10 @@
 "event_not_going" = "Не приду";
 "event_people" = "Придут: %1$@";
 "event_place" = "Место";
+"inbox" = "Уведомления";
+"inbox_all" = "Все";
+"inbox_mentions" = "Упоминания";
+"inbox_replies" = "Ответы";
+"inbox_directs" = "Личные сообщения";
+"inbox_read_all" = "Отметить всё прочитанным";
+"inbox_none" = "Ничего нового";

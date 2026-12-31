@@ -44,6 +44,8 @@ sealed interface Route {
     data object Devices : Route
     /** A server's events still to come, and this account's answers. */
     data class Events(val serverId: String, val name: String) : Route
+    /** Mentions, replies and direct messages that wait for this account. */
+    data object Inbox : Route
 }
 
 class MainActivity : ComponentActivity() {
@@ -123,6 +125,7 @@ fun BridgeApp(app: BridgeApplication, session: Session) {
                 Route.LetIn -> LetInScreen(app.scope, session, back = { stack.removeAt(stack.lastIndex) })
                 Route.Devices -> DevicesScreen(app.scope, session, back = { stack.removeAt(stack.lastIndex) })
                 is Route.Events -> EventsScreen(session, top.serverId, top.name, back = { stack.removeAt(stack.lastIndex) })
+                Route.Inbox -> InboxScreen(session, open = { stack.add(it) }, back = { stack.removeAt(stack.lastIndex) })
             }
         }
     }

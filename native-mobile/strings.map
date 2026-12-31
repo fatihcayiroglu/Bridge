@@ -297,3 +297,10 @@ event_maybe EventMaybe
 event_not_going EventNotGoing
 event_people EventPeople
 event_place EventPlace
+inbox Notifications
+inbox_all NoticesAll
+inbox_mentions NoticesMentions
+inbox_replies NoticesReplies
+inbox_directs NoticesPrivate
+inbox_read_all NoticesReadAll
+inbox_none NoticesNone

@@ -294,3 +294,10 @@
 "event_not_going" = "Katılmıyorum";
 "event_people" = "Gelecekler: %1$@";
 "event_place" = "Yer";
+"inbox" = "Bildirimler";
+"inbox_all" = "Tümü";
+"inbox_mentions" = "Bahsetmeler";
+"inbox_replies" = "Yanıtlar";
+"inbox_directs" = "Özel mesajlar";
+"inbox_read_all" = "Tümünü okundu say";
+"inbox_none" = "Yeni bildirim yok";

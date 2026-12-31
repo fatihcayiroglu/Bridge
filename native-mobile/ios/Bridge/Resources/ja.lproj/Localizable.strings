@@ -294,3 +294,10 @@
 "event_not_going" = "参加しない";
 "event_people" = "参加予定: %1$@";
 "event_place" = "場所";
+"inbox" = "通知";
+"inbox_all" = "すべて";
+"inbox_mentions" = "メンション";
+"inbox_replies" = "返信";
+"inbox_directs" = "プライベートメッセージ";
+"inbox_read_all" = "すべて既読にする";
+"inbox_none" = "新しい通知はありません";
