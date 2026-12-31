@@ -191,9 +191,13 @@ impl WrittenSource for CameraFeed {
     }
 
     fn next_written(&mut self) -> Option<Written> {
+        self.next_written_until(&AtomicBool::new(false))
+    }
+
+    fn next_written_until(&mut self, stop: &AtomicBool) -> Option<Written> {
         let mut state = self.0.state();
         loop {
-            if state.ended {
+            if state.ended || stop.load(Ordering::Acquire) {
                 return None;
             }
             if let Some(one) = state.kept.pop_front() {
@@ -202,7 +206,7 @@ impl WrittenSource for CameraFeed {
             state = self
                 .0
                 .came
-                .wait_timeout(state, Duration::from_millis(250))
+                .wait_timeout(state, Duration::from_millis(50))
                 .unwrap_or_else(PoisonError::into_inner)
                 .0;
         }
@@ -708,6 +712,31 @@ mod tests {
             "what was kept in H.264 is of no use, and it ended"
         );
         assert!(!feed.begin(Codec::Vp8, Arc::new(AtomicBool::new(false))));
+    }
+
+    #[test]
+    fn a_static_screen_can_change_codec_without_a_new_picture() {
+        let screen = Arc::new(Camera::default());
+        let stopping = Arc::new(AtomicBool::new(false));
+        let mut feed = CameraFeed(screen.clone());
+        assert!(feed.begin(Codec::H264, Arc::new(AtomicBool::new(true))));
+        let (entered, waiting) = std::sync::mpsc::channel();
+        let (returned, ready) = std::sync::mpsc::channel();
+        let stop = stopping.clone();
+        let thread = std::thread::spawn(move || {
+            entered.send(()).unwrap();
+            assert!(feed.next_written_until(&stop).is_none());
+            returned.send(feed).unwrap();
+        });
+        waiting.recv_timeout(Duration::from_secs(1)).unwrap();
+        assert!(ready.recv_timeout(Duration::from_millis(100)).is_err(), "no picture yet");
+        stopping.store(true, Ordering::Release);
+        let mut recovered = ready.recv_timeout(Duration::from_secs(1)).expect("cancelled without a frame");
+        thread.join().unwrap();
+        assert!(recovered.begin(Codec::Vp8, Arc::new(AtomicBool::new(true))));
+        assert_eq!(screen.ask().unwrap().codec, VideoCodec::Vp8);
+        assert!(screen.written(Codec::Vp8, vec![1], true, Duration::from_millis(67)));
+        assert_eq!(recovered.next_written().unwrap().data, vec![1]);
     }
 
     #[test]

@@ -97,6 +97,11 @@ pub trait WrittenSource: Send {
     fn begin(&mut self, codec: Codec, whole: Arc<AtomicBool>) -> bool;
     /// Blocks until the next picture; `None` when the pictures have ended (the camera was stopped or taken).
     fn next_written(&mut self) -> Option<Written>;
+    /// Waits for a picture or cancellation of this transport. A source that can wait indefinitely
+    /// (a static screen) overrides this so codec renegotiation can retrieve it without a new frame.
+    fn next_written_until(&mut self, stop: &AtomicBool) -> Option<Written> {
+        if stop.load(std::sync::atomic::Ordering::Acquire) { None } else { self.next_written() }
+    }
     /// The size of the pictures, in pixels.
     fn size(&self) -> (u32, u32);
 }
