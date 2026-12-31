@@ -220,4 +220,11 @@
     <string name="search_field" formatted="false">Buscar…</string>
     <string name="search_none" formatted="false">Sin resultados</string>
     <string name="search_short" formatted="false">Busca con al menos dos letras.</string>
+    <string name="saved" formatted="false">Guardados</string>
+    <string name="saved_empty" formatted="false">Aún no hay nada guardado</string>
+    <string name="saved_unavailable" formatted="false">Mensaje guardado que ya no es accesible</string>
+    <string name="saved_remove" formatted="false">Eliminar de guardados</string>
+    <string name="save_for_later" formatted="false">Guardar para más tarde</string>
+    <string name="saved_added" formatted="false">Mensaje añadido a tu lista de Guardados.</string>
+    <string name="saved_already" formatted="false">Este mensaje ya está en tu lista de Guardados.</string>
 </resources>

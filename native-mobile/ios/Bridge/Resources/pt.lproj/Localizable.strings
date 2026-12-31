@@ -218,3 +218,10 @@
 "search_field" = "Pesquisar…";
 "search_none" = "Sem resultados";
 "search_short" = "Pesquise com pelo menos duas letras.";
+"saved" = "Salvos";
+"saved_empty" = "Nada salvo ainda";
+"saved_unavailable" = "Mensagem salva que não está mais acessível";
+"saved_remove" = "Remover dos salvos";
+"save_for_later" = "Salvar para depois";
+"saved_added" = "Mensagem adicionada à sua lista de Salvos.";
+"saved_already" = "Esta mensagem já está na sua lista de Salvos.";

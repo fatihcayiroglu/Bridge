@@ -218,3 +218,10 @@
 "search_field" = "Rechercher…";
 "search_none" = "Aucun résultat";
 "search_short" = "Cherchez avec au moins deux lettres.";
+"saved" = "Enregistrés";
+"saved_empty" = "Rien d’enregistré pour le moment";
+"saved_unavailable" = "Message enregistré qui n’est plus accessible";
+"saved_remove" = "Retirer des éléments enregistrés";
+"save_for_later" = "Enregistrer pour plus tard";
+"saved_added" = "Message ajouté à votre liste Enregistrés.";
+"saved_already" = "Ce message figure déjà dans votre liste Enregistrés.";

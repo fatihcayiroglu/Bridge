@@ -220,4 +220,11 @@
     <string name="search_field" formatted="false">搜索…</string>
     <string name="search_none" formatted="false">未找到结果</string>
     <string name="search_short" formatted="false">请至少输入两个字符。</string>
+    <string name="saved" formatted="false">已保存</string>
+    <string name="saved_empty" formatted="false">暂无已保存内容</string>
+    <string name="saved_unavailable" formatted="false">已无法访问的已保存消息</string>
+    <string name="saved_remove" formatted="false">从已保存中移除</string>
+    <string name="save_for_later" formatted="false">稍后保存</string>
+    <string name="saved_added" formatted="false">消息已添加到你的已保存列表。</string>
+    <string name="saved_already" formatted="false">此消息已在你的已保存列表中。</string>
 </resources>

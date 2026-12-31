@@ -220,4 +220,11 @@
     <string name="search_field" formatted="false">Suchen…</string>
     <string name="search_none" formatted="false">Keine Ergebnisse</string>
     <string name="search_short" formatted="false">Suche mit mindestens zwei Buchstaben.</string>
+    <string name="saved" formatted="false">Gespeichert</string>
+    <string name="saved_empty" formatted="false">Noch nichts gespeichert</string>
+    <string name="saved_unavailable" formatted="false">Gespeicherte Nachricht, die nicht mehr zugänglich ist</string>
+    <string name="saved_remove" formatted="false">Aus „Gespeichert“ entfernen</string>
+    <string name="save_for_later" formatted="false">Für später speichern</string>
+    <string name="saved_added" formatted="false">Nachricht zu deiner Liste „Gespeichert“ hinzugefügt.</string>
+    <string name="saved_already" formatted="false">Diese Nachricht ist bereits in deiner Liste „Gespeichert“.</string>
 </resources>

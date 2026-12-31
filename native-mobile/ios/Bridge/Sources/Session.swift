@@ -531,6 +531,29 @@ final class Session: ObservableObject {
         return found
     }
 
+    /// Saves a message for later: true when saved now, false when it was saved already, nil where it was not taken.
+    func save(_ place: Place, _ id: String) async -> Bool? {
+        guard let bridge else { return nil }
+        var created: Bool?
+        await attempt { created = try await bridge.save(place: place, messageId: id) }
+        return created
+    }
+
+    /// The saved messages, newest first; nil where the server did not give them, and says why.
+    func saved() async -> [SavedRow]? {
+        guard let bridge else { return nil }
+        var rows: [SavedRow]?
+        await attempt { rows = try await bridge.saved() }
+        return rows
+    }
+
+    /// Takes a saved message away from the list; the message stays where it was written.
+    @discardableResult
+    func unsave(_ id: String) async -> Bool {
+        guard let bridge else { return false }
+        return await attempt { try await bridge.unsave(id: id) }
+    }
+
     func loadPeople() async { await peopleAction { try await $0.loadPeople() } }
 
     /// Each step is decided again by the server; the lists are read again after it.

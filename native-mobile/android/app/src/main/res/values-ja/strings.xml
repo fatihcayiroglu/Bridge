@@ -220,4 +220,11 @@
     <string name="search_field" formatted="false">検索…</string>
     <string name="search_none" formatted="false">結果が見つかりません</string>
     <string name="search_short" formatted="false">2文字以上で検索してください。</string>
+    <string name="saved" formatted="false">保存済み</string>
+    <string name="saved_empty" formatted="false">まだ保存されたものはありません</string>
+    <string name="saved_unavailable" formatted="false">アクセスできなくなった保存済みメッセージ</string>
+    <string name="saved_remove" formatted="false">保存済みから削除</string>
+    <string name="save_for_later" formatted="false">後で読むために保存</string>
+    <string name="saved_added" formatted="false">メッセージを保存済み一覧に追加しました。</string>
+    <string name="saved_already" formatted="false">このメッセージはすでに保存済み一覧にあります。</string>
 </resources>

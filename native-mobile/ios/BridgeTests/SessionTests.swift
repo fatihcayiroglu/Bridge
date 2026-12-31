@@ -162,6 +162,12 @@ final class SessionTests: XCTestCase {
         XCTAssertFalse(pinning)
         let found = await session.search(serverId: "s", words: "words")
         XCTAssertNil(found)
+        let saved = await session.save(.channel(serverId: "s", channelId: "c"), "m")
+        XCTAssertNil(saved)
+        let list = await session.saved()
+        XCTAssertNil(list)
+        let unsaved = await session.unsave("x")
+        XCTAssertFalse(unsaved)
     }
 
     func testSigningOutEverywhereNeedsASignInFirst() async {

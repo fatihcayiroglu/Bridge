@@ -220,4 +220,11 @@
     <string name="search_field" formatted="false">검색…</string>
     <string name="search_none" formatted="false">결과 없음</string>
     <string name="search_short" formatted="false">두 글자 이상으로 검색하세요.</string>
+    <string name="saved" formatted="false">저장됨</string>
+    <string name="saved_empty" formatted="false">아직 저장된 항목이 없습니다</string>
+    <string name="saved_unavailable" formatted="false">더 이상 접근할 수 없는 저장된 메시지</string>
+    <string name="saved_remove" formatted="false">저장 목록에서 제거</string>
+    <string name="save_for_later" formatted="false">나중을 위해 저장</string>
+    <string name="saved_added" formatted="false">메시지가 저장 목록에 추가되었습니다.</string>
+    <string name="saved_already" formatted="false">이 메시지는 이미 저장 목록에 있습니다.</string>
 </resources>

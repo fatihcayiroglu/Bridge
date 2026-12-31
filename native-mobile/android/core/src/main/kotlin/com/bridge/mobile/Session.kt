@@ -19,6 +19,7 @@ import com.bridge.core.PeopleView
 import com.bridge.core.Person
 import com.bridge.core.Place
 import com.bridge.core.PlayView
+import com.bridge.core.SavedRow
 import com.bridge.core.SealedTrouble
 import com.bridge.core.SealedTrust
 import com.bridge.core.ServerRow
@@ -479,6 +480,28 @@ class Session(
         var found: List<Found>? = null
         attempt { found = bridge.search(serverId, words) }
         return found
+    }
+
+    /** Saves a message for later: true when saved now, false when it was saved already, null where it was not taken. */
+    suspend fun save(place: Place, id: String): Boolean? {
+        val bridge = bridge ?: return null
+        var created: Boolean? = null
+        attempt { created = bridge.save(place, id) }
+        return created
+    }
+
+    /** The saved messages, newest first; null where the server did not give them, and says why. */
+    suspend fun saved(): List<SavedRow>? {
+        val bridge = bridge ?: return null
+        var rows: List<SavedRow>? = null
+        attempt { rows = bridge.saved() }
+        return rows
+    }
+
+    /** Takes a saved message away from the list; the message stays where it was written. */
+    suspend fun unsave(id: String): Boolean {
+        val bridge = bridge ?: return false
+        return attempt { bridge.unsave(id) }
     }
 
     suspend fun loadPeople() = peopleAction { it.loadPeople() }

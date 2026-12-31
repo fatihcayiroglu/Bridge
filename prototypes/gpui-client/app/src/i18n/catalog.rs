@@ -12349,7 +12349,7 @@ pub static CATALOG: [Entry; 2039] = [
         Msg::SavedRemove,
         Some("sav_remove"),
         [
-            "Saved listesinden kaldır",
+            "Kaydedilenlerden kaldır",
             "Remove from saved",
             "Eliminar de guardados",
             "Удалить из сохранённых",
@@ -12381,7 +12381,7 @@ pub static CATALOG: [Entry; 2039] = [
         Msg::SavedAdded,
         Some("ui_mesaj_saved_listene_eklendi"),
         [
-            "Mesaj Saved listene eklendi.",
+            "Mesaj kaydedilenlere eklendi.",
             "Message added to your Saved list.",
             "Mensaje añadido a tu lista de Guardados.",
             "Сообщение добавлено в список сохранённых.",
@@ -12397,7 +12397,7 @@ pub static CATALOG: [Entry; 2039] = [
         Msg::SavedAlready,
         Some("ui_bu_mesaj_zaten_saved_listende"),
         [
-            "Bu mesaj zaten Saved listende.",
+            "Bu mesaj zaten kaydedilenlerde.",
             "This message is already in your Saved list.",
             "Este mensaje ya está en tu lista de Guardados.",
             "Это сообщение уже в списке сохранённых.",

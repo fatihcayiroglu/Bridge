@@ -92,6 +92,7 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
     var chosen by remember(place.key) { mutableStateOf<MessageRow?>(null) }
     var sealedStep by remember(place.key) { mutableStateOf<String?>(null) }
     var showPinned by remember(place.key) { mutableStateOf(false) }
+    var notice by remember(place.key) { mutableStateOf<Int?>(null) }
     val sealedHere = talk.sealed && talk.standing == SealedStanding.ACTIVE
     val list = rememberLazyListState()
     val newestFirst = talk.messages.asReversed()
@@ -163,6 +164,9 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
                     }
                 }
             }
+            notice?.let {
+                Text(stringResource(it), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite })
+            }
             (problem ?: talk.trouble?.shown())?.let {
                 Text(it.text(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite })
             }
@@ -208,6 +212,19 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
                 }
                 if (!talk.sealed) TextButton(onClick = { answering = m; editing = null; chosen = null }) { Text(stringResource(R.string.reply)) }
                 if (m.line == Line.MESSAGE) TextButton(onClick = { clipboard.setText(AnnotatedString(m.words)); chosen = null }) { Text(stringResource(R.string.copy_text)) }
+                // An encrypted message is not kept by the server in words it can read, so it is not saved there.
+                if (!talk.sealed && m.delivery is Delivery.Sent && m.line == Line.MESSAGE) {
+                    TextButton(onClick = {
+                        chosen = null
+                        scope.launch {
+                            notice = when (session.save(place, m.id)) {
+                                true -> R.string.saved_added
+                                false -> R.string.saved_already
+                                null -> null
+                            }
+                        }
+                    }) { Text(stringResource(R.string.save_for_later)) }
+                }
                 if (place is Place.Channel && m.delivery is Delivery.Sent) {
                     TextButton(onClick = { chosen = null; scope.launch { session.pin(place, m.id, pinned = true) } }) { Text(stringResource(R.string.pin)) }
                 }

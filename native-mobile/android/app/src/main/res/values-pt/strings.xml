@@ -220,4 +220,11 @@
     <string name="search_field" formatted="false">Pesquisar…</string>
     <string name="search_none" formatted="false">Sem resultados</string>
     <string name="search_short" formatted="false">Pesquise com pelo menos duas letras.</string>
+    <string name="saved" formatted="false">Salvos</string>
+    <string name="saved_empty" formatted="false">Nada salvo ainda</string>
+    <string name="saved_unavailable" formatted="false">Mensagem salva que não está mais acessível</string>
+    <string name="saved_remove" formatted="false">Remover dos salvos</string>
+    <string name="save_for_later" formatted="false">Salvar para depois</string>
+    <string name="saved_added" formatted="false">Mensagem adicionada à sua lista de Salvos.</string>
+    <string name="saved_already" formatted="false">Esta mensagem já está na sua lista de Salvos.</string>
 </resources>

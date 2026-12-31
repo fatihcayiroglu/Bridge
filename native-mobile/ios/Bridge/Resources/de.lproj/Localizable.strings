@@ -218,3 +218,10 @@
 "search_field" = "Suchen…";
 "search_none" = "Keine Ergebnisse";
 "search_short" = "Suche mit mindestens zwei Buchstaben.";
+"saved" = "Gespeichert";
+"saved_empty" = "Noch nichts gespeichert";
+"saved_unavailable" = "Gespeicherte Nachricht, die nicht mehr zugänglich ist";
+"saved_remove" = "Aus „Gespeichert“ entfernen";
+"save_for_later" = "Für später speichern";
+"saved_added" = "Nachricht zu deiner Liste „Gespeichert“ hinzugefügt.";
+"saved_already" = "Diese Nachricht ist bereits in deiner Liste „Gespeichert“.";

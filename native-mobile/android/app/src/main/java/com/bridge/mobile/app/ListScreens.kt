@@ -64,6 +64,7 @@ import com.bridge.core.Face
 import com.bridge.core.Found
 import com.bridge.core.Person
 import com.bridge.core.Place
+import com.bridge.core.SavedRow
 import com.bridge.core.ServerRow
 import com.bridge.mobile.Session
 import kotlinx.coroutines.launch
@@ -284,6 +285,7 @@ fun ServerScreen(session: Session, server: ServerRow, open: (Route) -> Unit, bac
 @Composable
 fun SettingsScreen(app: BridgeApplication, session: Session, open: (Route) -> Unit, back: () -> Unit) {
     val look by app.look.collectAsStateWithLifecycle()
+    var showSaved by rememberSaveable { mutableStateOf(false) }
     Scaffold(topBar = { Bar(stringResource(R.string.settings), back, session) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.theme), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
@@ -306,11 +308,51 @@ fun SettingsScreen(app: BridgeApplication, session: Session, open: (Route) -> Un
             OutlinedButton(onClick = { open(Route.Devices) }, modifier = Modifier.padding(top = 12.dp)) {
                 Text(stringResource(R.string.sessions))
             }
+            OutlinedButton(onClick = { showSaved = true }, modifier = Modifier.padding(top = 12.dp)) {
+                Text(stringResource(R.string.saved))
+            }
             Button(onClick = { app.scope.launch { session.signOut() } }, modifier = Modifier.padding(top = 12.dp)) {
                 Text(stringResource(R.string.sign_out))
             }
         }
     }
+    if (showSaved) SavedDialog(session) { showSaved = false }
+}
+
+/** The saved messages, newest first; each can be taken away from the list. */
+@Composable
+private fun SavedDialog(session: Session, close: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var rows by remember { mutableStateOf<List<SavedRow>?>(null) }
+    LaunchedEffect(Unit) { rows = session.saved() }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(stringResource(R.string.saved)) },
+        text = {
+            val shown = rows
+            when {
+                shown == null -> Text(stringResource(R.string.loading))
+                shown.isEmpty() -> Text(stringResource(R.string.saved_empty))
+                else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(shown, key = { it.id }) { row ->
+                        Column {
+                            if (row.from.isNotEmpty()) Text(row.from, style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                if (row.unavailable) stringResource(R.string.saved_unavailable) else row.preview,
+                                maxLines = 4,
+                                overflow = TextOverflow.Ellipsis,
+                                color = if (row.unavailable) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
+                            )
+                            TextButton(onClick = { scope.launch { if (session.unsave(row.id)) rows = session.saved() } }) {
+                                Text(stringResource(R.string.saved_remove))
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.close)) } },
+    )
 }
 
 private fun Look.label(): Int = when (this) {

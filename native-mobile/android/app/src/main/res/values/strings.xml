@@ -220,4 +220,11 @@
     <string name="search_field" formatted="false">Search…</string>
     <string name="search_none" formatted="false">No results</string>
     <string name="search_short" formatted="false">Search for at least two letters.</string>
+    <string name="saved" formatted="false">Saved</string>
+    <string name="saved_empty" formatted="false">Nothing saved yet</string>
+    <string name="saved_unavailable" formatted="false">Saved message that is no longer accessible</string>
+    <string name="saved_remove" formatted="false">Remove from saved</string>
+    <string name="save_for_later" formatted="false">Save for later</string>
+    <string name="saved_added" formatted="false">Message added to your Saved list.</string>
+    <string name="saved_already" formatted="false">This message is already in your Saved list.</string>
 </resources>

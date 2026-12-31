@@ -220,4 +220,11 @@
     <string name="search_field" formatted="false">Ara…</string>
     <string name="search_none" formatted="false">Eşleşme bulunamadı</string>
     <string name="search_short" formatted="false">En az iki harfle ara.</string>
+    <string name="saved" formatted="false">Kaydedilenler</string>
+    <string name="saved_empty" formatted="false">Henüz kayıt yok</string>
+    <string name="saved_unavailable" formatted="false">Artık erişilemeyen kaydedilmiş mesaj</string>
+    <string name="saved_remove" formatted="false">Kaydedilenlerden kaldır</string>
+    <string name="save_for_later" formatted="false">Sonra oku</string>
+    <string name="saved_added" formatted="false">Mesaj kaydedilenlere eklendi.</string>
+    <string name="saved_already" formatted="false">Bu mesaj zaten kaydedilenlerde.</string>
 </resources>

@@ -220,4 +220,11 @@
     <string name="search_field" formatted="false">Поиск…</string>
     <string name="search_none" formatted="false">Нет результатов</string>
     <string name="search_short" formatted="false">Введите не менее двух букв.</string>
+    <string name="saved" formatted="false">Сохранённое</string>
+    <string name="saved_empty" formatted="false">Пока ничего не сохранено</string>
+    <string name="saved_unavailable" formatted="false">Сохранённое сообщение, которое больше недоступно</string>
+    <string name="saved_remove" formatted="false">Удалить из сохранённых</string>
+    <string name="save_for_later" formatted="false">Сохранить на потом</string>
+    <string name="saved_added" formatted="false">Сообщение добавлено в список сохранённых.</string>
+    <string name="saved_already" formatted="false">Это сообщение уже в списке сохранённых.</string>
 </resources>

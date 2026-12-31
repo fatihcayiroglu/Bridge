@@ -218,3 +218,10 @@
 "search_field" = "検索…";
 "search_none" = "結果が見つかりません";
 "search_short" = "2文字以上で検索してください。";
+"saved" = "保存済み";
+"saved_empty" = "まだ保存されたものはありません";
+"saved_unavailable" = "アクセスできなくなった保存済みメッセージ";
+"saved_remove" = "保存済みから削除";
+"save_for_later" = "後で読むために保存";
+"saved_added" = "メッセージを保存済み一覧に追加しました。";
+"saved_already" = "このメッセージはすでに保存済み一覧にあります。";

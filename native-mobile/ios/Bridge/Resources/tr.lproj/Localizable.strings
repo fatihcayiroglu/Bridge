@@ -218,3 +218,10 @@
 "search_field" = "Ara…";
 "search_none" = "Eşleşme bulunamadı";
 "search_short" = "En az iki harfle ara.";
+"saved" = "Kaydedilenler";
+"saved_empty" = "Henüz kayıt yok";
+"saved_unavailable" = "Artık erişilemeyen kaydedilmiş mesaj";
+"saved_remove" = "Kaydedilenlerden kaldır";
+"save_for_later" = "Sonra oku";
+"saved_added" = "Mesaj kaydedilenlere eklendi.";
+"saved_already" = "Bu mesaj zaten kaydedilenlerde.";

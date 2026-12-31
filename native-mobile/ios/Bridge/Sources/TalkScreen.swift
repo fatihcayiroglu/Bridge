@@ -14,6 +14,7 @@ struct TalkScreen: View {
     @State private var beginning = false
     @State private var comparing = false
     @State private var showingPinned = false
+    @State private var notice: String?
 
     private var talk: TalkView? { session.talks[place.key] }
     private var sealed: Bool { talk?.sealed == true }
@@ -43,6 +44,10 @@ struct TalkScreen: View {
                 .onChange(of: talk?.messages.last?.id) { _, last in
                     if let last { withAnimation { reader.scrollTo(last, anchor: .bottom) } }
                 }
+            }
+            if let notice {
+                Text(notice).foregroundStyle(.secondary).font(.footnote).padding(.horizontal)
+                    .accessibilityAddTraits(.updatesFrequently)
             }
             if let problem = session.problem ?? talk?.trouble.map(Problem.init) {
                 Text(problem.text).foregroundStyle(palette.bad).font(.footnote).padding(.horizontal)
@@ -117,6 +122,18 @@ struct TalkScreen: View {
         }
         if m.line == .message {
             Button(String(localized: "copy_text")) { UIPasteboard.general.string = m.words }
+        }
+        // An encrypted message is not kept by the server in words it can read, so it is not saved there.
+        if !sealed, m.delivery == .sent, m.line == .message {
+            Button(String(localized: "save_for_later")) {
+                Task {
+                    switch await session.save(place, m.id) {
+                    case true?: notice = String(localized: "saved_added")
+                    case false?: notice = String(localized: "saved_already")
+                    case nil: notice = nil
+                    }
+                }
+            }
         }
         if case .channel(let serverId, let channelId) = place, m.delivery == .sent {
             Button(String(localized: "pin")) {

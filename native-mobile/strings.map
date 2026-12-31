@@ -221,3 +221,10 @@ search SearchPanel
 search_field SearchPlaceholder
 search_none SearchNoResults
 search_short SearchTooShort
+saved Saved
+saved_empty SavedEmpty
+saved_unavailable SavedUnavailable
+saved_remove SavedRemove
+save_for_later SaveForLater
+saved_added SavedAdded
+saved_already SavedAlready

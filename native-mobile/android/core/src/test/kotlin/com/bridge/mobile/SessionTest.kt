@@ -115,6 +115,9 @@ class SessionTest {
         assertNull(session.pinned(channel))
         assertTrue(!session.pin(channel, "m", pinned = true))
         assertNull(session.search("s", "words"))
+        assertNull(session.save(channel, "m"))
+        assertNull(session.saved())
+        assertTrue(!session.unsave("x"))
         session.close()
         scope.cancel()
     }

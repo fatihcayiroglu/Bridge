@@ -218,3 +218,10 @@
 "search_field" = "검색…";
 "search_none" = "결과 없음";
 "search_short" = "두 글자 이상으로 검색하세요.";
+"saved" = "저장됨";
+"saved_empty" = "아직 저장된 항목이 없습니다";
+"saved_unavailable" = "더 이상 접근할 수 없는 저장된 메시지";
+"saved_remove" = "저장 목록에서 제거";
+"save_for_later" = "나중을 위해 저장";
+"saved_added" = "메시지가 저장 목록에 추가되었습니다.";
+"saved_already" = "이 메시지는 이미 저장 목록에 있습니다.";

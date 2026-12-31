@@ -3,11 +3,11 @@
 
 use std::time::Duration;
 
-use bridge_net::SearchQuery;
+use bridge_net::{SavedDestination, SavedKind, SearchQuery};
 
 use crate::Trouble;
 use crate::bridge::Bridge;
-use crate::views::MessageRow;
+use crate::views::{MessageRow, Place};
 
 /// A message found by a search, with the channel it is in, so that the screen can open it there.
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -15,6 +15,18 @@ pub struct Found {
     pub channel_id: String,
     pub channel: String,
     pub row: MessageRow,
+}
+
+/// A message this person saved for later, as the server keeps it: a few of its words and who wrote it.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct SavedRow {
+    pub id: String,
+    pub preview: String,
+    pub from: String,
+    /// Deleted since, or no longer this person's to read; shown, so that it can be taken away.
+    pub unavailable: bool,
+    /// Where it was written: `channel`, `dm` or `group`.
+    pub kind: String,
 }
 
 /// What is shorter than this finds too much to be of use, as on the desktop.
@@ -75,5 +87,51 @@ impl Bridge {
                 row: MessageRow::of(&hit.message, &me),
             })
             .collect())
+    }
+
+    /// Saves a message for later; false where it was saved already.
+    pub async fn save(&self, place: Place, message_id: String) -> Result<bool, Trouble> {
+        let (kind, id) = match &place {
+            Place::Channel { channel_id, .. } => (SavedKind::Channel, channel_id),
+            Place::Direct { dm_id, .. } => (SavedKind::Dm, dm_id),
+            Place::Group { group_id } => (SavedKind::Group, group_id),
+        };
+        let inner = self.inner();
+        let session = inner.session()?;
+        inner.heard(
+            inner
+                .api
+                .save_message(&session, kind, id, &message_id)
+                .await,
+        )
+    }
+
+    /// The saved messages, newest first.
+    pub async fn saved(&self) -> Result<Vec<SavedRow>, Trouble> {
+        let inner = self.inner();
+        let session = inner.session()?;
+        let items = inner.heard(inner.api.saved_messages(&session).await)?;
+        Ok(items
+            .into_iter()
+            .map(|item| SavedRow {
+                kind: match item.destination {
+                    Some(SavedDestination::Dm { .. }) => "dm",
+                    Some(SavedDestination::Gdm { .. }) => "group",
+                    _ => "channel",
+                }
+                .into(),
+                id: item.id,
+                preview: item.preview,
+                from: item.sender.map(|s| s.display_name).unwrap_or_default(),
+                unavailable: item.unavailable,
+            })
+            .collect())
+    }
+
+    /// Takes a saved message away from the list; the message itself stays where it was written.
+    pub async fn unsave(&self, id: String) -> Result<(), Trouble> {
+        let inner = self.inner();
+        let session = inner.session()?;
+        inner.heard(inner.api.saved_remove(&session, &id).await)
     }
 }

@@ -735,7 +735,7 @@ async fn a_phone_signs_out_everywhere() {
 }
 
 /// A phone pins a message of a channel and finds it in the pinned list, finds it again by its words in the
-/// server, and takes the pin away.
+/// server, takes the pin away, and saves the message for later.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_phone_pins_and_finds_a_message() {
     let base = base();
@@ -828,6 +828,28 @@ async fn a_phone_pins_and_finds_a_message() {
         .await
         .unwrap();
     assert!(bridge.pinned(channel.id.clone()).await.unwrap().is_empty());
+
+    // Saved for later: once, with a few of its words; taken away again, the message stays.
+    assert!(bridge.saved().await.unwrap().is_empty());
+    assert!(bridge.save(place.clone(), id.clone()).await.unwrap());
+    assert!(
+        !bridge.save(place.clone(), id.clone()).await.unwrap(),
+        "saved already"
+    );
+    let saved = bridge.saved().await.unwrap();
+    assert_eq!(saved.len(), 1);
+    assert!(saved[0].preview.contains("pusula"), "{:?}", saved[0]);
+    assert_eq!(saved[0].kind, "channel");
+    assert!(!saved[0].unavailable);
+    bridge.unsave(saved[0].id.clone()).await.unwrap();
+    assert!(bridge.saved().await.unwrap().is_empty());
+    assert!(
+        bridge
+            .talk(place.clone())
+            .messages
+            .iter()
+            .any(|m| m.id == id)
+    );
 }
 
 /// A phone joins a server by the link of an invite that someone else made, and finds it among its servers;

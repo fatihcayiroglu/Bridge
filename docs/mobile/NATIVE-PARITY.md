@@ -97,5 +97,6 @@ desktop's (`invite_code` and `Bridge::join_by_invite` in `bridge-mobile/src/brid
 person's invite against a real server in `live_server.rs`). Discover, making invitations and onboarding are not there.
 ¹² Pinned messages and search (2026-12-31): the pinned messages of a channel, pinning from a message's menu and taking a
 pin away from the list; searching the messages of a server by its words and opening the channel of what was found
-(`bridge-mobile/src/find.rs`; a phone pinned, found and unpinned a message against a real server in `live_server.rs`). Not
-there: threads, forum, saved messages, polls, events, pages and tasks, the inbox.
+and saving a message for later, with the list of saved ones in the settings (`bridge-mobile/src/find.rs`; a phone pinned,
+found, unpinned and saved a message against a real server in `live_server.rs`). Not there: threads, forum, reminders on
+saved messages, polls, events, pages and tasks, the inbox.

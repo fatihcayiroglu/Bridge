@@ -220,4 +220,11 @@
     <string name="search_field" formatted="false">Rechercher…</string>
     <string name="search_none" formatted="false">Aucun résultat</string>
     <string name="search_short" formatted="false">Cherchez avec au moins deux lettres.</string>
+    <string name="saved" formatted="false">Enregistrés</string>
+    <string name="saved_empty" formatted="false">Rien d’enregistré pour le moment</string>
+    <string name="saved_unavailable" formatted="false">Message enregistré qui n’est plus accessible</string>
+    <string name="saved_remove" formatted="false">Retirer des éléments enregistrés</string>
+    <string name="save_for_later" formatted="false">Enregistrer pour plus tard</string>
+    <string name="saved_added" formatted="false">Message ajouté à votre liste Enregistrés.</string>
+    <string name="saved_already" formatted="false">Ce message figure déjà dans votre liste Enregistrés.</string>
 </resources>

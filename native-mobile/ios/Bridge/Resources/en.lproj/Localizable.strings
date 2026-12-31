@@ -218,3 +218,10 @@
 "search_field" = "Search…";
 "search_none" = "No results";
 "search_short" = "Search for at least two letters.";
+"saved" = "Saved";
+"saved_empty" = "Nothing saved yet";
+"saved_unavailable" = "Saved message that is no longer accessible";
+"saved_remove" = "Remove from saved";
+"save_for_later" = "Save for later";
+"saved_added" = "Message added to your Saved list.";
+"saved_already" = "This message is already in your Saved list.";

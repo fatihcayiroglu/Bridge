@@ -222,6 +222,7 @@ private struct ChannelLine: View {
 struct SettingsView: View {
     @Binding var look: Look
     @EnvironmentObject private var session: Session
+    @State private var showingSaved = false
 
     var body: some View {
         Form {
@@ -231,8 +232,51 @@ struct SettingsView: View {
             .pickerStyle(.inline)
             NavigationLink(String(localized: "pair_enter"), value: Route.letIn)
             NavigationLink(String(localized: "sessions"), value: Route.devices)
+            Button(String(localized: "saved")) { showingSaved = true }
             Button(String(localized: "sign_out"), role: .destructive) { Task { await session.signOut() } }
         }
         .navigationTitle(String(localized: "settings"))
+        .sheet(isPresented: $showingSaved) { SavedSheet() }
+    }
+}
+
+/// The saved messages, newest first; each can be taken away from the list.
+private struct SavedSheet: View {
+    @EnvironmentObject private var session: Session
+    @Environment(\.dismiss) private var dismiss
+    @State private var rows: [SavedRow]?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let rows {
+                    if rows.isEmpty { Text(String(localized: "saved_empty")).foregroundStyle(.secondary) }
+                    ForEach(rows, id: \.id) { row in
+                        VStack(alignment: .leading, spacing: 2) {
+                            if !row.from.isEmpty { Text(row.from).font(.headline) }
+                            if row.unavailable {
+                                Text(String(localized: "saved_unavailable")).foregroundStyle(.secondary)
+                            } else {
+                                Text(row.preview).lineLimit(4)
+                            }
+                        }
+                        .swipeActions {
+                            Button(String(localized: "saved_remove"), role: .destructive) {
+                                Task { if await session.unsave(row.id) { self.rows = await session.saved() } }
+                            }
+                        }
+                    }
+                } else {
+                    Text(String(localized: "loading")).foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle(String(localized: "saved"))
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(String(localized: "close")) { dismiss() }
+                }
+            }
+            .task { rows = await session.saved() }
+        }
     }
 }
