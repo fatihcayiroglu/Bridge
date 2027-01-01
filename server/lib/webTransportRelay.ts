@@ -21,18 +21,21 @@
 
 import net from 'net';
 import { createHash, timingSafeEqual } from 'crypto';
+import { createRequire } from 'module';
 import { Duplex } from 'stream';
 import type { Server as SocketIOServer } from 'socket.io';
 import logger from './logger';
 
-// Engine.IO's own pieces: its WebTransport transport and session, and the packet framing it reads WebTransport with.
-const engineIo = require('engine.io') as {
+// Engine.IO's own pieces resolved through socket.io's declared dependency graph (no separate direct package).
+const fromSocketIo = createRequire(require.resolve('socket.io'));
+const fromEngineIo = createRequire(fromSocketIo.resolve('engine.io'));
+const engineIo = fromSocketIo('engine.io') as {
   Socket: new (...args: unknown[]) => EngineSocketLike;
   transports: { webtransport: new (...args: unknown[]) => unknown };
 };
 const { Socket: EngineSocket } = engineIo;
 const WebTransport = engineIo.transports.webtransport;
-const { createPacketDecoderStream } = require('engine.io-parser') as {
+const { createPacketDecoderStream } = fromEngineIo('engine.io-parser') as {
   createPacketDecoderStream: (maxPayload: number, binaryType: 'nodebuffer') => TransformStream<Uint8Array, { type: string; data?: unknown }>;
 };
 
