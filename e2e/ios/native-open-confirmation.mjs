@@ -39,6 +39,8 @@ export async function verifyNativeOpenConfirmation({ command, native, nativeCont
   assert.equal(facts.expectedButtons, true, 'Expected English simulator Open/Cancel OS confirmation');
   await native('alert', { action: 'accept', buttonLabel: 'Open' });
   facts.openButtonAccepted = true;
+  await until(async () => (await alerts()).length === 0, 'native OS alert dismissed after Open', 15_000);
+  facts.nativeAlertDismissed = true;
   await until(async () => {
     const active = await native('activeAppInfo');
     if (active.bundleId !== bundle) return false;

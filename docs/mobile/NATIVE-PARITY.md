@@ -37,7 +37,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | A5 | Messages: read, older ones, write, edit, delete, reply, react, attachments, voice messages, stickers | built⁵ | built⁵ |
 | A6 | Direct messages with end-to-end encryption, group messages, requests, blocked people | built⁹ | built⁹ |
 | A7 | Threads, forum, pinned, saved, polls, events, pages and tasks, inbox, search | built¹² | built¹² |
-| A8 | Voice, video, stage, looking at a shared screen, sharing one's own, soundboard, spatial voice, captions | built²¹ (voice, stage, soundboard, camera, others' cameras and screens, spatial voice in the world; screen sender added, build pending) | built²¹ (voice, stage, soundboard, camera, others' cameras and screens in H.264, spatial voice in the world) |
+| A8 | Voice, video, stage, looking at a shared screen, sharing one's own, soundboard, spatial voice, captions | built²¹ (voice, stage, soundboard, camera, MediaProjection screen sender, others' cameras and screens, spatial voice in the world; CI-verified) | built²¹ (voice, stage, soundboard, camera, ReplayKit Broadcast Upload Extension H.264 screen sender, others' cameras and screens in H.264, spatial voice in the world; CI-verified) |
 | A9 | One-to-one calls | built²² (sound, and pictures in a video call) | built²² (sound, and pictures in a video call in H.264) |
 | A10 | Friends, profile, presence, privacy, notification rules, quiet hours | built⁹ | built⁹ |
 | A10b | Sounds of messages, mentions, calls and the connection, with the line said to the screen reader (web `core/cues`, desktop `cues.rs`; the notes are in `cue-tones.ts`) | built⁸ | built⁸ |

@@ -4067,10 +4067,9 @@ async fn two_phones_race_mini_karts_on_a_track_their_community_drew() {
 
     phone_a.start_round_on(Some(course.id.clone()));
     eventually(&mut told_b, || {
-        phone_b
-            .play()
-            .playing
-            .is_some_and(|m| m.phase == RoundPhase::Playing && m.course.as_deref() == Some("Harbour"))
+        phone_b.play().playing.is_some_and(|m| {
+            m.phase == RoundPhase::Playing && m.course.as_deref() == Some("Harbour")
+        })
     })
     .await;
     phone_a.leave_world();

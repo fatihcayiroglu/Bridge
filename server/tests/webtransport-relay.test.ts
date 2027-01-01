@@ -250,7 +250,15 @@ describe('relayed sessions', () => {
 });
 
 describe('without the relay', () => {
-  it('offers WebSocket alone', () => {
+  it('offers WebSocket alone and serves GET /api/transport with cache header', async () => {
+    const express = (await import('express')).default;
+    const supertest = (await import('supertest')).default;
+    const transportRouter = (await import('../routes/transport')).default;
+    const app = express().use('/api/transport', transportRouter);
+    const res = await supertest(app).get('/api/transport').expect(200);
+    expect(res.headers['cache-control']).toBe('public, max-age=300');
+    expect(res.body).toMatchObject({ protocolVersion: 1, transports: expect.arrayContaining(['websocket']) });
+
     jest.isolateModules(() => {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const fresh = require('../lib/webTransportRelay') as typeof import('../lib/webTransportRelay');

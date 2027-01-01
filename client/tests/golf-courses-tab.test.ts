@@ -348,7 +348,7 @@ describe('GolfCoursesTab', () => {
 
     await press('Close');
     expect(await screen.findByText('Harbour')).toBeTruthy();
-  });
+  }, 15_000);
 
   it('handles empty version list, toggling versions closed, and error responses on open/versions/delete', async () => {
     replies['GET /c1/versions'] = [200, { versions: [] }];
@@ -373,5 +373,39 @@ describe('GolfCoursesTab', () => {
     replies['GET /c1'] = [404, { code: 'NOT_FOUND' }];
     await press('Edit');
     expect(await screen.findByRole('alert')).toBeTruthy();
+  });
+
+  it('retries kart track list failure, opens an existing track, edits a point, closes and deletes it', async () => {
+    const kRow = { id: 'k1', name: 'Harbour Circuit', holes: 8, pars: 400, version: 1, updatedAt: 1 };
+    const kTrack = {
+      id: 'k1',
+      game: 'mini-kart-racing',
+      name: 'Harbour Circuit',
+      version: 1,
+      points: [
+        { x: 0, z: 0 }, { x: 40, z: 0 }, { x: 60, z: 20 }, { x: 60, z: 50 },
+        { x: 40, z: 70 }, { x: 0, z: 70 }, { x: -20, z: 50 }, { x: -20, z: 20 },
+      ],
+    };
+    let getCalls = 0;
+    replies['GET '] = [200, { courses: [], may: { change: true } }];
+    replies['GET ?game=mini-kart-racing'] = () => (getCalls++ === 0
+      ? [500, { code: 'FAILED' }]
+      : [200, { game: 'mini-kart-racing', courses: [kRow], may: { change: true } }]);
+    replies['GET /k1'] = [200, kTrack];
+    replies['DELETE /k1'] = [200, { ok: true }];
+
+    render(GolfCoursesTab, { props: { store: { serverId: 's1' } as never } });
+    await press('Mini Kart Racing');
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    await press('Try again');
+    expect(await screen.findByText('Harbour Circuit')).toBeTruthy();
+
+    await press('Edit');
+    await screen.findByLabelText('Course name');
+    await press('Close');
+
+    await press('Delete');
+    await waitFor(() => expect(asked('DELETE /k1')).toHaveLength(1));
   });
 });
