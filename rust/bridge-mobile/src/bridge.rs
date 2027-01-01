@@ -114,6 +114,9 @@ pub(crate) struct Inner {
     pub(crate) rings: Mutex<crate::ring::Rings>,
     /// What the phone keeps of its conversations (`kept.rs`).
     pub(crate) history: Mutex<Option<Arc<bridge_core::store::EncryptedLocalStore>>>,
+    /// The page being written (`page_edit.rs`), held across its sends, and what a screen reads of it.
+    pub(crate) pages: tokio::sync::Mutex<Option<crate::page_edit::Editing>>,
+    page_view: Mutex<Option<crate::page_edit::PageEditView>>,
 }
 
 /// One server, and whoever is signed in there.
@@ -148,6 +151,12 @@ impl State {
 }
 
 impl Inner {
+    pub(crate) fn page_view(&self) -> MutexGuard<'_, Option<crate::page_edit::PageEditView>> {
+        self.page_view
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
     pub(crate) fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -646,6 +655,8 @@ impl Inner {
                     crate::spawn(async move { this.servers().await });
                 } else if event == "channel:activity" {
                     self.channel_activity(&payload);
+                } else if event == "channel:pages" {
+                    self.page_event(&payload);
                 } else if event.starts_with("channel:") {
                     let server = payload.get("serverId").and_then(|id| id.as_str());
                     let known = |id: &&str| self.state().channels.contains_key(*id);
@@ -926,6 +937,8 @@ impl Bridge {
             calls: Mutex::default(),
             rings: Mutex::default(),
             history: Mutex::default(),
+            pages: tokio::sync::Mutex::default(),
+            page_view: Mutex::default(),
         }))))
     }
 

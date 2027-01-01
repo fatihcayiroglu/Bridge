@@ -36,7 +36,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | A4 | Servers, categories, channels, unread | built⁴ | built⁴ |
 | A5 | Messages: read, older ones, write, edit, delete, reply, react, attachments, voice messages, stickers | built⁵ | built⁵ |
 | A6 | Direct messages with end-to-end encryption, group messages, requests, blocked people | built⁹ | built⁹ |
-| A7 | Threads, forum, pinned, saved, polls, events, pages and tasks, inbox, search | built¹² | built¹² |
+| A7 | Threads, forum, pinned, saved, polls, events, pages (read, and written together with others) and tasks, inbox, search | built¹² | built¹² |
 | A8 | Voice, video, stage, looking at a shared screen, sharing one's own, soundboard, spatial voice, captions | built²¹ (voice, stage, soundboard, camera, MediaProjection screen sender, others' cameras and screens, spatial voice in the world; CI-verified) | built²¹ (voice, stage, soundboard, camera, ReplayKit Broadcast Upload Extension H.264 screen sender, others' cameras and screens in H.264, spatial voice in the world; CI-verified) |
 | A9 | One-to-one calls | built²² (sound, and pictures in a video call) | built²² (sound, and pictures in a video call in H.264) |
 | A10 | Friends, profile, presence, privacy, notification rules, quiet hours | built⁹ | built⁹ |
@@ -46,7 +46,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | A13 | Marketplace: packages and bots, installing with the permissions shown | part¹⁹ | part¹⁹ |
 | A14 | Activities, the ten games, Bridge World (off by default, as everywhere) | built¹⁰ | built¹⁰ |
 | A15 | Themes, text size, density, reduced motion, ten languages, right words for a screen reader | built⁶ | built⁶ |
-| A16 | Moving over: signed-in account, drafts and local store of the Capacitor app | none | none |
+| A16 | Moving over: signed-in account, drafts and local store of the Capacitor app | none | none | Pages are written on the phone too (2027-01-01, `bridge-mobile/src/page_edit.rs`), together with whoever types in them at the same moment: the web's shared text (ADR-0020) in Rust, equal to the web's step by step, what is typed sent a quarter of a second after, what others type taken in when the channel's room says so, the caret kept next to its letter; a phone and another device typed in one page against a real server (`a_phone_and_another_device_write_one_page_together`). The Android and iOS screens are compiled in CI, not tried on a phone; iOS's field does not yet report its caret.
 
 ### Where a row is only partly there (2026-12-27, `native-mobile/`)
 

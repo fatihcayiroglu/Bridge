@@ -335,6 +335,16 @@
 "pages" = "Sayfalar";
 "tasks" = "Görevler";
 "no_pages" = "Bu kanalda henüz sayfa yok.";
+"page_title" = "Başlık";
+"page_text" = "Metin";
+"page_saving" = "Kaydediliyor…";
+"page_refused" = "Topluluğun kuralları bu metne izin vermiyor.";
+"page_too_long" = "Bu sayfa, bir sayfanın olabileceğinden uzun olurdu.";
+"page_title_taken" = "Bu başlıkta bir sayfa zaten var.";
+"page_gone" = "Bu sayfa artık yok ya da artık buraya yazamazsın.";
+"page_not_sent" = "Yazdıklarının bir kısmı gönderilemedi ve saklanmadı.";
+"page_together" = "Bu sayfadaki herkes seninle aynı anda yazabilir.";
+"page_failed" = "Olmadı. Biraz sonra yeniden dene.";
 "no_tasks" = "Bu kanalda henüz görev yok.";
 "task_title" = "Ne yapılacak?";
 "task_add" = "Ekle";

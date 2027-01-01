@@ -337,6 +337,16 @@
     <string name="pages" formatted="false">Pages</string>
     <string name="tasks" formatted="false">Tasks</string>
     <string name="no_pages" formatted="false">There are no pages in this channel yet.</string>
+    <string name="page_title" formatted="false">Title</string>
+    <string name="page_text" formatted="false">Text</string>
+    <string name="page_saving" formatted="false">Saving…</string>
+    <string name="page_refused" formatted="false">The rules of this community do not allow this text.</string>
+    <string name="page_too_long" formatted="false">This page would be longer than a page may be.</string>
+    <string name="page_title_taken" formatted="false">There is already a page with this title.</string>
+    <string name="page_gone" formatted="false">This page is gone, or you can no longer write in it.</string>
+    <string name="page_not_sent" formatted="false">Some of what you typed could not be sent, so it was not kept.</string>
+    <string name="page_together" formatted="false">Everyone in this page can type at the same time as you.</string>
+    <string name="page_failed" formatted="false">That did not work. Try again in a moment.</string>
     <string name="no_tasks" formatted="false">There are no tasks in this channel yet.</string>
     <string name="task_title" formatted="false">What is to be done?</string>
     <string name="task_add" formatted="false">Add</string>

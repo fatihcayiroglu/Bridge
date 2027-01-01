@@ -337,6 +337,16 @@
     <string name="pages" formatted="false">ページ</string>
     <string name="tasks" formatted="false">タスク</string>
     <string name="no_pages" formatted="false">このチャンネルにはまだページがありません。</string>
+    <string name="page_title" formatted="false">タイトル</string>
+    <string name="page_text" formatted="false">本文</string>
+    <string name="page_saving" formatted="false">保存中…</string>
+    <string name="page_refused" formatted="false">このコミュニティのルールでは、この文章は許可されていません。</string>
+    <string name="page_too_long" formatted="false">このページは許可された長さを超えてしまいます。</string>
+    <string name="page_title_taken" formatted="false">このタイトルのページはすでにあります。</string>
+    <string name="page_gone" formatted="false">このページは削除されたか、書き込めなくなりました。</string>
+    <string name="page_not_sent" formatted="false">入力した内容の一部を送信できず、保存されませんでした。</string>
+    <string name="page_together" formatted="false">このページの全員が同時に書き込めます。</string>
+    <string name="page_failed" formatted="false">うまくいきませんでした。しばらくしてからもう一度お試しください。</string>
     <string name="no_tasks" formatted="false">このチャンネルにはまだタスクがありません。</string>
     <string name="task_title" formatted="false">何をしますか？</string>
     <string name="task_add" formatted="false">追加</string>

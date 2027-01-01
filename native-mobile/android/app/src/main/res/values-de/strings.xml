@@ -337,6 +337,16 @@
     <string name="pages" formatted="false">Seiten</string>
     <string name="tasks" formatted="false">Aufgaben</string>
     <string name="no_pages" formatted="false">In diesem Kanal gibt es noch keine Seiten.</string>
+    <string name="page_title" formatted="false">Titel</string>
+    <string name="page_text" formatted="false">Text</string>
+    <string name="page_saving" formatted="false">Wird gespeichert …</string>
+    <string name="page_refused" formatted="false">Die Regeln dieser Community erlauben diesen Text nicht.</string>
+    <string name="page_too_long" formatted="false">Diese Seite wäre länger, als eine Seite sein darf.</string>
+    <string name="page_title_taken" formatted="false">Eine Seite mit diesem Titel gibt es schon.</string>
+    <string name="page_gone" formatted="false">Diese Seite gibt es nicht mehr, oder du kannst nicht mehr darin schreiben.</string>
+    <string name="page_not_sent" formatted="false">Ein Teil deiner Eingabe konnte nicht gesendet werden und wurde nicht gespeichert.</string>
+    <string name="page_together" formatted="false">Alle auf dieser Seite können gleichzeitig mit dir schreiben.</string>
+    <string name="page_failed" formatted="false">Das hat nicht geklappt. Versuch es gleich noch einmal.</string>
     <string name="no_tasks" formatted="false">In diesem Kanal gibt es noch keine Aufgaben.</string>
     <string name="task_title" formatted="false">Was ist zu tun?</string>
     <string name="task_add" formatted="false">Hinzufügen</string>

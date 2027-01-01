@@ -337,6 +337,16 @@
     <string name="pages" formatted="false">Páginas</string>
     <string name="tasks" formatted="false">Tareas</string>
     <string name="no_pages" formatted="false">Aún no hay páginas en este canal.</string>
+    <string name="page_title" formatted="false">Título</string>
+    <string name="page_text" formatted="false">Texto</string>
+    <string name="page_saving" formatted="false">Guardando…</string>
+    <string name="page_refused" formatted="false">Las reglas de esta comunidad no permiten este texto.</string>
+    <string name="page_too_long" formatted="false">Esta página sería más larga de lo permitido.</string>
+    <string name="page_title_taken" formatted="false">Ya hay una página con este título.</string>
+    <string name="page_gone" formatted="false">Esta página ya no existe o ya no puedes escribir en ella.</string>
+    <string name="page_not_sent" formatted="false">Parte de lo que escribiste no se pudo enviar y no se guardó.</string>
+    <string name="page_together" formatted="false">Todos en esta página pueden escribir a la vez que tú.</string>
+    <string name="page_failed" formatted="false">No funcionó. Inténtalo de nuevo en un momento.</string>
     <string name="no_tasks" formatted="false">Aún no hay tareas en este canal.</string>
     <string name="task_title" formatted="false">¿Qué hay que hacer?</string>
     <string name="task_add" formatted="false">Añadir</string>

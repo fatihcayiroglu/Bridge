@@ -39,6 +39,8 @@ pub enum Changed {
     Talk {
         place: Place,
     },
+    /// The page being written changed (`page_edit.rs`): read [`crate::Bridge::page_editing`] again.
+    PageEdit,
     /// The server ended the sign-in.
     SignedOut,
     /// A sound is due ([`crate::cue_sound`]); `from` names who wrote, for the words a screen reader says.

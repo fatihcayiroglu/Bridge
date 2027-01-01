@@ -1,6 +1,6 @@
-//! The pages and tasks of a channel on the phone (A7): the pages are read, the tasks are added and ticked off. A task
-//! changed by somebody else in the meantime is not changed over them: the list is read again and the phone shows it
-//! as it is now. Writing pages stays on the web and the desktop.
+//! The pages and tasks of a channel on the phone (A7): the pages are read here and written in `page_edit.rs`,
+//! together with whoever types in them; the tasks are added and ticked off. A task changed by somebody else in the
+//! meantime is not changed over them: the list is read again and the phone shows it as it is now.
 
 use bridge_net::{ChannelNotes, TASK_TITLE_MAX, TaskPart};
 

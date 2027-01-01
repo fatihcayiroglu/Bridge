@@ -337,6 +337,16 @@
     <string name="pages" formatted="false">Sayfalar</string>
     <string name="tasks" formatted="false">Görevler</string>
     <string name="no_pages" formatted="false">Bu kanalda henüz sayfa yok.</string>
+    <string name="page_title" formatted="false">Başlık</string>
+    <string name="page_text" formatted="false">Metin</string>
+    <string name="page_saving" formatted="false">Kaydediliyor…</string>
+    <string name="page_refused" formatted="false">Topluluğun kuralları bu metne izin vermiyor.</string>
+    <string name="page_too_long" formatted="false">Bu sayfa, bir sayfanın olabileceğinden uzun olurdu.</string>
+    <string name="page_title_taken" formatted="false">Bu başlıkta bir sayfa zaten var.</string>
+    <string name="page_gone" formatted="false">Bu sayfa artık yok ya da artık buraya yazamazsın.</string>
+    <string name="page_not_sent" formatted="false">Yazdıklarının bir kısmı gönderilemedi ve saklanmadı.</string>
+    <string name="page_together" formatted="false">Bu sayfadaki herkes seninle aynı anda yazabilir.</string>
+    <string name="page_failed" formatted="false">Olmadı. Biraz sonra yeniden dene.</string>
     <string name="no_tasks" formatted="false">Bu kanalda henüz görev yok.</string>
     <string name="task_title" formatted="false">Ne yapılacak?</string>
     <string name="task_add" formatted="false">Ekle</string>

@@ -337,6 +337,16 @@
     <string name="pages" formatted="false">页面</string>
     <string name="tasks" formatted="false">任务</string>
     <string name="no_pages" formatted="false">此频道暂无页面。</string>
+    <string name="page_title" formatted="false">标题</string>
+    <string name="page_text" formatted="false">正文</string>
+    <string name="page_saving" formatted="false">正在保存…</string>
+    <string name="page_refused" formatted="false">此社区的规则不允许这段文字。</string>
+    <string name="page_too_long" formatted="false">此页面将超过允许的长度。</string>
+    <string name="page_title_taken" formatted="false">已有同名页面。</string>
+    <string name="page_gone" formatted="false">此页面已不存在，或你已无法编辑。</string>
+    <string name="page_not_sent" formatted="false">你输入的部分内容未能发送，因此未保存。</string>
+    <string name="page_together" formatted="false">此页面中的所有人都可以与你同时输入。</string>
+    <string name="page_failed" formatted="false">操作失败，请稍后重试。</string>
     <string name="no_tasks" formatted="false">此频道暂无任务。</string>
     <string name="task_title" formatted="false">要做什么？</string>
     <string name="task_add" formatted="false">添加</string>

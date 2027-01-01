@@ -40,7 +40,10 @@ in, and nothing is lost or written over, while the rules of the channel still ho
 
 ## Not decided here
 
-- Typing together on the native clients. They save whole, and the server follows (point 5).
+- Typing together on the desktop. It saves whole, and the server follows (point 5). The phones type together since
+  2027-01-01: `rust/bridge-net/src/page_crdt.rs` is the same CRDT in Rust (counting UTF-16 units as JavaScript does,
+  checked step by step against the web's code by `rust/bridge-net/tests/page_crdt.rs`), `live_page.rs` the same
+  exchange as `live-page.ts`, and `rust/bridge-mobile/src/page_edit.rs` what Android and iOS write with.
 - Showing where the others' carets are, and who is typing.
 - Pages in end-to-end encrypted channels: there the server cannot read the text, so it cannot run the rules or order
   the changes the same way. Such a channel still has no pages.

@@ -13,9 +13,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use bridge_mobile::{
     Answer, Attached, Bridge, CallEnd, Changed, Delivery, Entered, EventRow, GamePress,
-    InboxFilter, Line, Link, Opened, PackageWhole, Paired, Picture, Place, PlayNotice, PushService,
-    RingEnd, RingPhase, RoundPhase, SealedStanding, SealedTrust, Stage, Trouble, Vault, VaultError,
-    VideoCodec, Watcher, opened_notice,
+    InboxFilter, Line, Link, Opened, PackageWhole, PageEditStatus, Paired, Picture, Place,
+    PlayNotice, PushService, RingEnd, RingPhase, RoundPhase, SealedStanding, SealedTrust, Stage,
+    Trouble, Vault, VaultError, VideoCodec, Watcher, opened_notice,
 };
 use bridge_net::{Api, Realtime, random_id};
 use tokio::sync::mpsc;
@@ -1601,7 +1601,12 @@ async fn a_phone_registers_for_pushed_notices_and_a_tap_leads_to_the_conversatio
     // A group of the friend's with this person in it: the notice of it leads there, with its name above.
     let group = friend
         .api
-        .gdm_create(&friend.token, "Bildirim grubu", "", &[me.id.clone()])
+        .gdm_create(
+            &friend.token,
+            "Bildirim grubu",
+            "",
+            std::slice::from_ref(&me.id),
+        )
         .await
         .expect("a group");
     let notice: HashMap<String, String> = [("type", "gdm"), ("groupId", group.id.as_str())]
@@ -4157,18 +4162,21 @@ fn h264_units(d: &[u8]) -> Vec<Vec<u8>> {
     out
 }
 
+/// What a camera writer took, by number: how it was written, whether it stands for itself, and its bytes.
+type Written = HashMap<u32, (VideoCodec, bool, Vec<u8>)>;
+
 /// The app's writer of a camera: about 30 pictures a second in what is asked, one that stands for itself when asked
 /// and every two seconds; gives back what was taken, by number.
 fn camera_writer(
     phone: Arc<Bridge>,
     writing: Arc<std::sync::atomic::AtomicBool>,
-) -> std::thread::JoinHandle<HashMap<u32, (VideoCodec, bool, Vec<u8>)>> {
+) -> std::thread::JoinHandle<Written> {
     std::thread::spawn(move || {
         let mut n = 0u32;
         let mut sent = HashMap::new();
         while writing.load(std::sync::atomic::Ordering::Relaxed) {
             if let Some(ask) = phone.camera_ask() {
-                let whole = ask.whole || n % 60 == 0;
+                let whole = ask.whole || n.is_multiple_of(60);
                 let data = match ask.codec {
                     VideoCodec::Vp8 => vp8_picture(n, whole),
                     VideoCodec::H264 => h264_picture(n, whole),
@@ -4399,7 +4407,7 @@ async fn the_camera_of_one_phone_is_seen_on_another_as_its_system_wrote_it() {
                 let mut sent = HashMap::new();
                 while writing.load(std::sync::atomic::Ordering::Relaxed) {
                     if let Some(ask) = phone.camera_ask() {
-                        let whole = ask.whole || n % 60 == 0;
+                        let whole = ask.whole || n.is_multiple_of(60);
                         let data = match ask.codec {
                             VideoCodec::Vp8 => vp8_picture(n, whole),
                             VideoCodec::H264 => h264_picture(n, whole),
@@ -4533,16 +4541,16 @@ async fn the_camera_of_one_phone_is_seen_on_another_as_its_system_wrote_it() {
     while std::time::Instant::now() < until {
         assert!(share.written(ask.codec, ask.turn, data(n), true, 33));
         n += 1;
-        if let Some(video) = found(&phone_b) {
-            if phone_b.call_pictures().iter().any(|p| {
+        if let Some(video) = found(&phone_b)
+            && phone_b.call_pictures().iter().any(|p| {
                 p.producer_id == video.producer_id
                     && p.whole
                     && p.codec == ask.codec
                     && picture_number(p.codec, &p.data).is_some()
-            }) {
-                received = true;
-                break;
-            }
+            })
+        {
+            received = true;
+            break;
         }
         tokio::time::sleep(Duration::from_millis(33)).await;
     }
@@ -4581,9 +4589,9 @@ async fn the_camera_of_one_phone_is_seen_on_another_as_its_system_wrote_it() {
 /// How loud each ear is, as the root of the mean square.
 fn ears_of(stereo: &[i16]) -> (f64, f64) {
     let (mut left, mut right, mut n) = (0.0, 0.0, 0.0);
-    for pair in stereo.chunks_exact(2) {
-        left += f64::from(pair[0]).powi(2);
-        right += f64::from(pair[1]).powi(2);
+    for &[l, r] in stereo.as_chunks::<2>().0 {
+        left += f64::from(l).powi(2);
+        right += f64::from(r).powi(2);
         n += 1.0;
     }
     ((left / n).sqrt(), (right / n).sqrt())
@@ -4731,4 +4739,84 @@ async fn in_the_world_a_voice_is_heard_as_near_as_its_speaker_stands() {
     phone_b.leave_call().await;
     phone_a.sign_out().await.unwrap();
     phone_b.sign_out().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phone_and_another_device_write_one_page_together() {
+    let base = base();
+    let ada = person(&base, "ada").await;
+    let ben = person(&base, "ben").await;
+    let server = ada.api.create_server(&ada.token, "Sayfa").await.unwrap();
+    let channel = ada
+        .api
+        .create_channel(&ada.token, &server.id, "notlar")
+        .await
+        .unwrap();
+    let code = ada.api.create_invite(&ada.token, &server.id).await.unwrap();
+    ben.api.use_invite(&ben.token, &code).await.unwrap();
+    let page = ada
+        .api
+        .page_save(&ada.token, &channel.id, None, "Plan", "Merhaba")
+        .await
+        .unwrap();
+
+    let (phone_a, mut told_a) = phone(&base, &Arc::new(Keys::default()));
+    phone_a
+        .sign_in(ada.name.clone(), ada.password.clone())
+        .await
+        .unwrap();
+    eventually(&mut told_a, || phone_a.link() == Link::Online).await;
+    let opened = phone_a
+        .open_page(channel.id.clone(), page.id.clone())
+        .await
+        .unwrap();
+    assert_eq!(
+        (opened.title.as_str(), opened.text.as_str()),
+        ("Plan", "Merhaba")
+    );
+    assert!(opened.may_write);
+
+    // Ben types at the start on another device, as the desktop does, while the phone types at the end.
+    let mut desk =
+        bridge_net::live_page::LivePage::open(&ben.api, &ben.token, &channel.id, &page.id)
+            .await
+            .unwrap();
+    phone_a
+        .edit_page("Merhaba dünya 🌍".into(), Some(16))
+        .await
+        .unwrap();
+    assert!(desk.edit(">> Merhaba"));
+    let (sent, _) = desk.flush(&ben.api, &ben.token).await;
+    assert_eq!(sent, bridge_net::live_page::LiveStatus::Saved);
+
+    eventually(&mut told_a, || {
+        phone_a.page_editing().is_some_and(|v| {
+            v.text == ">> Merhaba dünya 🌍" && v.status == PageEditStatus::Saved && v.pending == 0
+        })
+    })
+    .await;
+    // The phone's caret stayed after the globe, three further on.
+    assert_eq!(phone_a.page_editing().unwrap().caret, Some(19));
+
+    desk.heard(&ben.api, &ben.token, u64::MAX).await.unwrap();
+    assert_eq!(desk.text(), ">> Merhaba dünya 🌍");
+    let kept = ada
+        .api
+        .page(&ada.token, &channel.id, &page.id)
+        .await
+        .unwrap();
+    assert_eq!(kept.body, ">> Merhaba dünya 🌍");
+
+    // A new title goes after the words; Ben reads it.
+    phone_a.retitle_page("Plan 2027".into()).await.unwrap();
+    let left = phone_a.close_page().await.unwrap();
+    assert_eq!((left.pending, left.status), (0, PageEditStatus::Saved));
+    assert!(phone_a.page_editing().is_none());
+    let kept = ben
+        .api
+        .page(&ben.token, &channel.id, &page.id)
+        .await
+        .unwrap();
+    assert_eq!(kept.title, "Plan 2027");
+    phone_a.sign_out().await.unwrap();
 }

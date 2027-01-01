@@ -335,6 +335,16 @@
 "pages" = "Pages";
 "tasks" = "Tasks";
 "no_pages" = "There are no pages in this channel yet.";
+"page_title" = "Title";
+"page_text" = "Text";
+"page_saving" = "Saving…";
+"page_refused" = "The rules of this community do not allow this text.";
+"page_too_long" = "This page would be longer than a page may be.";
+"page_title_taken" = "There is already a page with this title.";
+"page_gone" = "This page is gone, or you can no longer write in it.";
+"page_not_sent" = "Some of what you typed could not be sent, so it was not kept.";
+"page_together" = "Everyone in this page can type at the same time as you.";
+"page_failed" = "That did not work. Try again in a moment.";
 "no_tasks" = "There are no tasks in this channel yet.";
 "task_title" = "What is to be done?";
 "task_add" = "Add";

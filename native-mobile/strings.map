@@ -338,6 +338,16 @@ notes_tasks NotesAndTasks
 pages Pages
 tasks Tasks
 no_pages NoPages
+page_title PageTitle
+page_text PageText
+page_saving PageSaving
+page_refused PageRefused
+page_too_long PageTooLong
+page_title_taken PageTaken
+page_gone PageGone
+page_not_sent PageNotSent
+page_together PageTogether
+page_failed PagesFailed
 no_tasks NoTasks
 task_title TaskTitle
 task_add TaskAdd

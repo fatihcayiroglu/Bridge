@@ -178,6 +178,8 @@ final class Session: ObservableObject {
     @Published var stageSaid: StageSaid?
     /// Who played a sound of the soundboard in the call last, until the screen has said it.
     @Published var soundHeard: SoundHeard?
+    /// The page being written, as the core last said (rust/bridge-mobile/src/page_edit.rs); nil when none is open.
+    @Published private(set) var pageEdit: PageEditView?
     /// A call between two people, as the core last said.
     @Published private(set) var ring: RingView?
     /// Why the last call between two people ended, when it was not hung up here.
@@ -240,6 +242,7 @@ final class Session: ObservableObject {
             if let end = bridge.ringEnded() { ringEnded = end }
             settleCallAudio()
         case .talk(let place): talks[place.key] = bridge.talk(place: place)
+        case .pageEdit: pageEdit = bridge.pageEditing()
         case .signedOut: signedOut(.signedOut)
         case .sound(let cue, let from): onSound?(cue, from)
         case .notice(let from, let words, let data): onNotice?(from, words, data)
@@ -258,6 +261,7 @@ final class Session: ObservableObject {
         stageSaid = nil
         soundHeard = nil
         ring = nil
+        pageEdit = nil
         settleCallAudio()
         devices = Devices()
         play = nil
@@ -757,6 +761,34 @@ final class Session: ObservableObject {
         var page: PageView?
         let ok = await attempt { page = try await bridge.pageOf(channelId: channelId, id: id) }
         return ok ? page : nil
+    }
+
+    /// Opens a page to write in, together with whoever else types in it; false where it could not be opened.
+    func openPage(_ channelId: String, _ id: String) async -> Bool {
+        guard let bridge else { return false }
+        return await attempt { pageEdit = try await bridge.openPage(channelId: channelId, pageId: id) }
+    }
+
+    /// The field now reads `text`; answers the page as the core has it then, with what others typed meanwhile.
+    func editPage(_ text: String, caret: UInt32?) async -> PageEditView? {
+        guard let bridge else { return nil }
+        var view: PageEditView?
+        let ok = await attempt { view = try await bridge.editPage(text: text, caret: caret) }
+        if ok, let view { pageEdit = view }
+        return ok ? view : nil
+    }
+
+    func retitlePage(_ title: String) async {
+        guard let bridge else { return }
+        _ = await attempt { pageEdit = try await bridge.retitlePage(title: title) }
+    }
+
+    /// Sends what waits and closes the page; answers how it was left (pending above zero: some was not sent).
+    func closePage() async -> PageEditView? {
+        guard let bridge else { return nil }
+        let left = await bridge.closePage()
+        pageEdit = nil
+        return left
     }
 
     private func notesStep(_ step: (Bridge) async throws -> NotesView) async -> NotesView? {

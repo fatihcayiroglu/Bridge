@@ -3,6 +3,7 @@ package com.bridge.mobile
 import com.bridge.core.Answer
 import com.bridge.core.Attached
 import com.bridge.core.Bridge
+import com.bridge.core.PageEditView
 import com.bridge.core.CourseRow
 import com.bridge.core.Authenticator
 import com.bridge.core.SecurityView
@@ -192,6 +193,9 @@ class Session(
     /** Who played a sound of the soundboard in the call last, until the screen has said it. */
     private val _soundHeard = MutableStateFlow<SoundHeard?>(null)
     val soundHeard: StateFlow<SoundHeard?> = _soundHeard.asStateFlow()
+    /** The page being written, as the core last said (rust/bridge-mobile/src/page_edit.rs); null when none is open. */
+    private val _pageEdit = MutableStateFlow<PageEditView?>(null)
+    val pageEdit: StateFlow<PageEditView?> = _pageEdit.asStateFlow()
     /** A call between two people, as the core last said. */
     private val _ring = MutableStateFlow<RingView?>(null)
     val ring: StateFlow<RingView?> = _ring.asStateFlow()
@@ -242,6 +246,7 @@ class Session(
                 bridge.ringEnded()?.let { _ringEnded.value = it }
             }
             is Changed.Talk -> _talks.update { it + (what.place.key to bridge.talk(what.place)) }
+            is Changed.PageEdit -> _pageEdit.value = bridge.pageEditing()
             is Changed.SignedOut -> signedOut(Shown(Problem.SignedOut))
             is Changed.Sound -> onSound?.invoke(what.cue, what.from)
             is Changed.Notice -> onNotice?.invoke(what.from, what.words, what.data)
@@ -261,6 +266,7 @@ class Session(
         _stageSaid.value = null
         _soundHeard.value = null
         _ring.value = null
+        _pageEdit.value = null
         _link.value = Link.RESTING
         _screen.value = Screen.SignIn(bridge?.address() ?: kept.read().orEmpty(), problem)
     }
@@ -714,6 +720,35 @@ class Session(
         val bridge = bridge ?: return null
         var page: PageView? = null
         return if (attempt { page = bridge.pageOf(channelId, id) }) page else null
+    }
+
+    /** Opens a page to write in, together with whoever else types in it; false where it could not be opened. */
+    suspend fun openPage(channelId: String, id: String): Boolean {
+        val bridge = bridge ?: return false
+        return attempt { _pageEdit.value = bridge.openPage(channelId, id) }
+    }
+
+    /**
+     * The field now reads `text`, the caret `caret` UTF-16 units in. Answers the page as the core has it then, with
+     * what others typed meanwhile; null where it was refused (the problem says why).
+     */
+    suspend fun editPage(text: String, caret: Int?): PageEditView? {
+        val bridge = bridge ?: return null
+        var view: PageEditView? = null
+        return if (attempt { view = bridge.editPage(text, caret?.toUInt()) }) view.also { _pageEdit.value = it } else null
+    }
+
+    suspend fun retitlePage(title: String): Boolean {
+        val bridge = bridge ?: return false
+        return attempt { _pageEdit.value = bridge.retitlePage(title) }
+    }
+
+    /** Sends what waits and closes the page; answers how it was left (pending above zero: some was not sent). */
+    suspend fun closePage(): PageEditView? {
+        val bridge = bridge ?: return null
+        val left = bridge.closePage()
+        _pageEdit.value = null
+        return left
     }
 
     private suspend fun notesStep(step: suspend (Bridge) -> NotesView): NotesView? {

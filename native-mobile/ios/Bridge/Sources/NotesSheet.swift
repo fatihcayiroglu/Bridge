@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The pages and tasks of a channel (A7): the pages are read, the tasks are added and ticked off. Writing pages stays
-/// on the web and the desktop.
+/// The pages and tasks of a channel (A7): the pages are read and written, together with whoever else types in them at
+/// the same moment (rust/bridge-mobile/src/page_edit.rs); the tasks are added and ticked off.
 struct NotesSheet: View {
     let channelId: String
     @EnvironmentObject private var session: Session
@@ -61,7 +61,9 @@ struct NotesSheet: View {
                             Text(String(localized: "no_pages")).foregroundStyle(.secondary)
                         }
                         ForEach(notes.pages, id: \.id) { head in
-                            NavigationLink(head.title) { PageReader(channelId: channelId, id: head.id, title: head.title) }
+                            NavigationLink(head.title) {
+                                PageReader(channelId: channelId, id: head.id, title: head.title, mayWrite: notes.mayWrite)
+                            }
                         }
                     }
                 }
@@ -84,8 +86,10 @@ private struct PageReader: View {
     let channelId: String
     let id: String
     let title: String
+    let mayWrite: Bool
     @EnvironmentObject private var session: Session
     @State private var page: PageView?
+    @State private var writing = false
 
     var body: some View {
         ScrollView {
@@ -95,6 +99,117 @@ private struct PageReader: View {
                 .textSelection(.enabled)
         }
         .navigationTitle(page?.title ?? title)
+        .toolbar {
+            if mayWrite {
+                ToolbarItem(placement: .primaryAction) {
+                    Button(String(localized: "edit")) { writing = true }
+                }
+            }
+        }
+        .sheet(isPresented: $writing, onDismiss: {
+            Task { page = await session.page(channelId, id) }
+        }) {
+            PageWriter(channelId: channelId, id: id)
+        }
         .task(id: id) { page = await session.page(channelId, id) }
+    }
+}
+
+/// Writing a page: what is typed goes at once (the core sends it a moment later), and what others type comes in
+/// whenever this field is not waiting on a change of its own.
+private struct PageWriter: View {
+    let channelId: String
+    let id: String
+    @EnvironmentObject private var session: Session
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @State private var title = ""
+    /// The text this field and the core last agreed on: what others type is taken in only from there.
+    @State private var known: String?
+    /// The newest text not yet handed to the core, and whether a hand-over is going on.
+    @State private var waiting: String?
+    @State private var handing = false
+    @State private var unsent = false
+
+    private var status: String {
+        switch session.pageEdit?.status {
+        case .sending: String(localized: "page_saving")
+        case .offline: String(localized: "offline_waiting")
+        case .refused: String(localized: "page_refused")
+        case .tooLong: String(localized: "page_too_long")
+        case .titleTaken: String(localized: "page_title_taken")
+        case .gone: String(localized: "page_gone")
+        case .error: String(localized: "page_failed")
+        default: String(localized: "saved")
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField(String(localized: "page_title"), text: $title)
+                    .disabled(session.pageEdit?.mayWrite != true)
+                Section {
+                    TextEditor(text: $text)
+                        .frame(minHeight: 240)
+                        .disabled(session.pageEdit?.mayWrite != true)
+                        .accessibilityLabel(String(localized: "page_text"))
+                } footer: {
+                    VStack(alignment: .leading) {
+                        Text(status).accessibilityAddTraits(.updatesFrequently)
+                        Text(String(localized: "page_together"))
+                    }
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(String(localized: "close")) { Task { await done() } }
+                }
+            }
+            .alert(String(localized: "page_not_sent"), isPresented: $unsent) {
+                Button(String(localized: "close")) { dismiss() }
+            }
+        }
+        .task(id: id) {
+            guard await session.openPage(channelId, id), let now = session.pageEdit else {
+                dismiss()
+                return
+            }
+            text = now.text
+            title = now.title
+            known = now.text
+        }
+        .onChange(of: text) { _, next in
+            guard known != nil, next != known else { return }
+            waiting = next
+            Task { await hand() }
+        }
+        .onChange(of: session.pageEdit?.text) { _, next in
+            guard let next, let was = known, text == was, next != was else { return }
+            text = next
+            known = next
+        }
+    }
+
+    /// Hands the newest text to the core, one change at a time.
+    private func hand() async {
+        guard !handing else { return }
+        handing = true
+        while let next = waiting {
+            waiting = nil
+            guard let now = await session.editPage(next, caret: nil) else { continue }
+            if text == next {
+                known = now.text
+                if now.text != next { text = now.text }
+            }
+        }
+        handing = false
+    }
+
+    private func done() async {
+        let trimmed = title.trimmingCharacters(in: .whitespaces)
+        if !trimmed.isEmpty, trimmed != session.pageEdit?.title { await session.retitlePage(trimmed) }
+        let left = await session.closePage()
+        if let left, left.pending > 0 { unsent = true } else { dismiss() }
     }
 }
