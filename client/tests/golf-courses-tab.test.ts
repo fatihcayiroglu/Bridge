@@ -196,4 +196,51 @@ describe('GolfCoursesTab', () => {
     render(GolfCoursesTab, { props: { store: { serverId: 's1' } as never } });
     expect(await screen.findByRole('alert')).toBeTruthy();
   });
+
+  it('edits parkour platform motion, undoes/redoes, deletes a parkour course, and retries on load failure', async () => {
+    const pRow = { id: 'p1', name: 'Skyline', holes: 2, pars: 0, version: 1, updatedAt: 1 };
+    const pCourse = {
+      id: 'p1',
+      game: 'parkour-party',
+      name: 'Skyline',
+      version: 1,
+      platforms: [
+        { x: 0, z: 0, w: 5, d: 4, top: 0, kind: 'checkpoint', move: null },
+        { x: 7, z: 0, w: 5, d: 4, top: 0, kind: 'finish', move: null },
+      ],
+    };
+    let getCalls = 0;
+    replies['GET '] = [200, { courses: [], may: { change: true } }];
+    replies['GET ?game=parkour-party'] = () => (getCalls++ === 0
+      ? [500, { code: 'FAILED' }]
+      : [200, { game: 'parkour-party', courses: [pRow], may: { change: true } }]);
+    replies['GET /p1'] = [200, pCourse];
+    replies['DELETE /p1'] = [200, { ok: true }];
+
+    render(GolfCoursesTab, { props: { store: { serverId: 's1' } as never } });
+    await press('Parkour Party');
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    await press('Try again');
+    expect(await screen.findByText('Skyline')).toBeTruthy();
+
+    await press('Edit');
+    await screen.findByLabelText('Course name');
+    await press('Add platform');
+    await fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'checkpoint' } });
+    await fireEvent.change(screen.getByLabelText('Height'), { target: { value: '1.5' } });
+    const motion = screen.getByLabelText('Motion axis') as HTMLSelectElement;
+    await fireEvent.change(motion, { target: { value: 'x' } });
+    const amp = await screen.findByLabelText('Amplitude') as HTMLInputElement;
+    await fireEvent.change(amp, { target: { value: '3' } });
+    const period = screen.getByLabelText('Period (s)') as HTMLInputElement;
+    await fireEvent.change(period, { target: { value: '5' } });
+    await fireEvent.change(motion, { target: { value: '' } });
+    await press('Undo');
+    await press('Redo');
+    await press('Remove');
+    await press('Close');
+
+    await press('Delete');
+    await waitFor(() => expect(asked('DELETE /p1')).toHaveLength(1));
+  });
 });

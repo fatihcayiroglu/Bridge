@@ -77,4 +77,19 @@ describe('tasks that wait for a connection', () => {
     expect(shown).toEqual([{ ...tasks[0], done: true, title: 'A!' }, tasks[1]]);
     expect(tasks[0]!.done).toBe(false);
   });
+
+  it('handles empty ids, missing records, and invalid change payloads safely', async () => {
+    expect(await readWaitingTasks('', 'c1')).toEqual([]);
+    expect(await keepWaitingTask('', 's', 'c1', add('k1', 'A'))).toBe(false);
+    expect(await keepWaitingTask('me', 's', '', add('k1', 'A'))).toBe(false);
+    expect(await keepWaitingTask('me', 's', 'c1', null as unknown as WaitingStep)).toBe(false);
+    expect(await keepWaitingTask('me', 's', 'c1', { kind: 'change', key: 'k', id: 't', version: 1, change: null } as unknown as WaitingStep)).toBe(false);
+    expect(await keepWaitingTask('me', 's', 'c1', { kind: 'change', key: 'k', id: 't', version: 1, change: { dueAt: Number.NaN } } as unknown as WaitingStep)).toBe(false);
+    await dropWaitingTask('', 'c1', 'k1');
+    await dropWaitingTask('me', 'never-created', 'k1');
+    await dropChannelTasks('', 'c1');
+    await dropTaskWaitOutside('', 's', []);
+    expect(alreadyChanged({ title: '' }, task('t1', ''))).toBe(true);
+    expect(alreadyChanged({ assigneeId: null }, task('t1', 'A', 'me', { assigneeId: undefined }))).toBe(true);
+  });
 });

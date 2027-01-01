@@ -54,14 +54,19 @@ final class SampleHandler: RPBroadcastSampleHandler, @unchecked Sendable {
         tearDown()
     }
 
+    private struct SendableImageBuffer: @unchecked Sendable {
+        let value: CVImageBuffer
+    }
+
     override func processSampleBuffer(_ sampleBuffer: CMSampleBuffer, with sampleBufferType: RPSampleBufferType) {
         // Carry screen video only; never capture app or microphone audio without explicit consent.
         guard sampleBufferType == .video, let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         let at = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
         let rawWidth = CVPixelBufferGetWidth(pixels)
         let rawHeight = CVPixelBufferGetHeight(pixels)
+        let box = SendableImageBuffer(value: pixels)
         queue.async { [weak self] in
-            self?.encodeFrame(pixels: pixels, at: at, rawWidth: rawWidth, rawHeight: rawHeight)
+            self?.encodeFrame(pixels: box.value, at: at, rawWidth: rawWidth, rawHeight: rawHeight)
         }
     }
 
