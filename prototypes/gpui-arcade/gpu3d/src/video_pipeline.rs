@@ -138,8 +138,8 @@ pub fn pq_oetf(nits: f32) -> f32 {
 /// Converts linear ITU-R BT.2020 RGB to linear ITU-R BT.709 RGB (D65 white point preserved).
 pub fn bt2020_to_bt709(rgb: [f32; 3]) -> [f32; 3] {
     let r = 1.660_491 * rgb[0] - 0.587_641 * rgb[1] - 0.072_850 * rgb[2];
-    let g = -0.124_550 * rgb[0] + 1.132_900 * rgb[1] - 0.008_349 * rgb[2];
-    let b = -0.018_151 * rgb[0] - 0.100_579 * rgb[1] + 1.118_730 * rgb[2];
+    let g = -0.124_550 * rgb[0] + 1.132_9 * rgb[1] - 0.008_349 * rgb[2];
+    let b = -0.018_151 * rgb[0] - 0.100_579 * rgb[1] + 1.118_73 * rgb[2];
     [r.max(0.0), g.max(0.0), b.max(0.0)]
 }
 
