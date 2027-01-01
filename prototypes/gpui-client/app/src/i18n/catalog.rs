@@ -2139,7 +2139,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2097] = [
+pub static CATALOG: [Entry; 2100] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -7409,6 +7409,22 @@ pub static CATALOG: [Entry; 2097] = [
         ],
     ),
     e(
+        Msg::PhoneCameraFailed,
+        None,
+        [
+            "Kamera açılamadı",
+            "The camera could not be turned on",
+            "No se pudo activar la cámara",
+            "Не удалось включить камеру",
+            "カメラをオンにできませんでした",
+            "카메라를 켜지 못했습니다",
+            "无法打开摄像头",
+            "Não foi possível ligar a câmera",
+            "Die Kamera konnte nicht eingeschaltet werden",
+            "La caméra n’a pas pu être activée",
+        ],
+    ),
+    e(
         Msg::PhoneScreenOn,
         None,
         [
@@ -7454,22 +7470,6 @@ pub static CATALOG: [Entry; 2097] = [
             "O compartilhamento de tela falhou ou foi interrompido",
             "Bildschirmfreigabe fehlgeschlagen oder unterbrochen",
             "Le partage d’écran a échoué ou a été interrompu",
-        ],
-    ),
-    e(
-        Msg::PhoneCameraFailed,
-        None,
-        [
-            "Kamera açılamadı",
-            "The camera could not be turned on",
-            "No se pudo activar la cámara",
-            "Не удалось включить камеру",
-            "カメラをオンにできませんでした",
-            "카메라를 켜지 못했습니다",
-            "无法打开摄像头",
-            "Não foi possível ligar a câmera",
-            "Die Kamera konnte nicht eingeschaltet werden",
-            "La caméra n’a pas pu être activée",
         ],
     ),
     e(

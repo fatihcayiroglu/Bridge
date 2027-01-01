@@ -59,7 +59,7 @@
     saved = false; error = '';
   }
   function add() {
-    const last = draft.platforms.at(-1);
+    const last = draft.platforms[draft.platforms.length - 1];
     if (!last || draft.platforms.length >= L.platforms) return;
     change(() => {
       const next = platform(Math.min(L.maxX - 5, last.x + last.w + 2), 'finish');

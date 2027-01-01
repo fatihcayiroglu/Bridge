@@ -99,7 +99,10 @@ describe('GolfCoursesTab', () => {
     await fireEvent.input(screen.getByLabelText('Course name'), { target: { value: 'Roofs' } });
     await press('Add platform');
     await press('Save');
-    await waitFor(() => expect(asked('GET ?game=parkour-party')).toHaveLength(2));
+    await waitFor(() => {
+      expect(asked('GET ?game=parkour-party')).toHaveLength(2);
+      expect((screen.getByLabelText('Course name') as HTMLInputElement).disabled).toBe(false);
+    });
     expect(asked('POST ')[0]?.body).toMatchObject({
       name: 'Roofs', game: 'parkour-party',
       platforms: [{ kind: 'checkpoint' }, { kind: 'plain' }, { kind: 'finish' }],

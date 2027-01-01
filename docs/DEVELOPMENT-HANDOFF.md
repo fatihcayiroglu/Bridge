@@ -59,6 +59,34 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `electron/`; tests that use a second loopback address fail there and pass in CI.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2027-01-01 (antigravity): iOS ReplayKit, GPU video/HDR10, local background effects, desktop cue volume, and CI readiness
+
+- **iOS ReplayKit screen sharing** (`native-mobile/ios/BridgeBroadcast/`, `native-mobile/ios/Shared/ScreenBroadcastProtocol.swift`,
+  `native-mobile/ios/Bridge/Sources/ScreenShare.swift`, `VideoCall.swift`, `Session.swift`, `project.yml`): Broadcast Upload Extension
+  (`com.bridge.app.next.broadcast`) encoding H.264 Baseline via VideoToolbox and streaming length-prefixed Annex B frames over an App Group
+  (`group.com.bridge.app.next`) Unix domain socket to the call-bound `ScreenShare` handle in `bridge-mobile`, failing closed when no call is armed
+  and revoking on call leave/end/sign-out. XCTest coverage added for sizing, framing, socket IPC, keyframe control, and stop revocation (macOS
+  simulator build/test runs in CI).
+- **Android screen sharing & Rust media verification**: fixed `missing_debug_implementations` and `clippy::redundant-closure` on `ScreenShare`
+  in `rust/bridge-mobile/src/video.rs`; verified `cargo clippy --locked -p bridge-mobile --tests --examples -- -D warnings` and live two-phone
+  tests against a real PostgreSQL + Redis + mediasoup 3.34.0 server (camera + screen share, Parkour Party community course, spatial voice).
+- **GPU video pipeline, shared textures & HDR10** (D13-05-07, D13-05-10, D17-02-04; `prototypes/gpui-arcade/gpu3d/src/video_pipeline.rs`):
+  `SharedTextureHandle` + bounded LRU `SharedTexturePool`, WGSL I420/NV12 to RGBA8 shaders (BT.601/709/2020 limited & full range) with CPU
+  reference fallback, and `HdrCapabilities` + ST.2084 PQ EOTF/OETF + BT.2020→BT.709 gamut map + ACES HDR10-to-SDR tone-mapping (GPU & CPU parity
+  verified in `bridge-gpu3d` tests, clippy clean).
+- **Local background blur & virtual background** (D16-06-09; `prototypes/gpui-client/bridge-voice/src/video/background.rs`): optional,
+  off-by-default, 100% local `BackgroundProcessor` with separable box blur, solid virtual color, custom virtual image, per-frame timing
+  telemetry, and automatic budget-guard fallback to `Off`.
+- **Desktop cue volume control** (`prototypes/gpui-client/app/src/cues.rs`, `ui/notices.rs`): accessible `- / volume% / +` controls in
+  Notifications settings persisted to `cues.json`.
+- **CI & regression fixes**: `prototypes/gpui-client/app/src/i18n/catalog.rs` (update `CATALOG` array length `2097` → `2100` for the 3
+  `PhoneScreen*` entries added in `cd72602b`), `server/routes/gameCourses.ts` (`requireServerManager` recognized by static tenant-isolation inventory),
+  `server/tests/social-world-games.test.ts` (pass community `course` setup via `parseSetup` for Mini Golf & Parkour Party replays),
+  `client/js/core/server-settings/tabs/ParkourCourses.svelte` (avoid ES2022 `.at(-1)` for `svelte-check` browser target),
+  `client/tests/golf-courses-tab.test.ts` (wait for post-save `busy` reload to clear before next edit).
+- **Register (`REGISTER.tsv`)**: moved D13-05-07, D13-05-10, D16-06-09, D17-02-04 (`none` → `tested`), D10-05-45/46 & D10-19-16/17
+  (`implemented` → `tested` after 56/56 Matrix/IRC tests), and D10-20-03 & D10-07-12 (`none` → `partial` with world room & course editor evidence).
+
 ## Batch of 2026-12-28, late (duet): typing together, dashboards, Studio, shortcuts, media budgets
 
 - **Typing together in channel pages** (D10-11-11, D10-12-11, D10-11-01; [ADR-0020](ADR-0020-pages-typed-together.md),

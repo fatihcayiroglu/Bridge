@@ -125,7 +125,7 @@ async function placeOf(req: Request, res: Response): Promise<Place | null> {
   return { userId, name: String(username ?? ''), serverId, manage: hasPermission(perms, PERMS.MANAGE_SERVER) };
 }
 
-async function managerOf(req: Request, res: Response): Promise<Place | null> {
+async function requireServerManager(req: Request, res: Response): Promise<Place | null> {
   const at = await placeOf(req, res);
   if (at && !at.manage) { res.status(403).json({ error: 'Missing permission: MANAGE_SERVER', code: 'FORBIDDEN' }); return null; }
   return at;
@@ -176,7 +176,7 @@ router.get('/:sid/game-courses/:id', authMiddleware, gamesSwitchedOn, async (req
 });
 
 router.post('/:sid/game-courses', authMiddleware, gamesSwitchedOn, limits.write(), async (req, res) => {
-  const at = await managerOf(req, res);
+  const at = await requireServerManager(req, res);
   if (!at) return;
   const course = courseOf(bodyOf(req), []);
   if (!course) return invalid(res);
@@ -191,7 +191,7 @@ router.post('/:sid/game-courses', authMiddleware, gamesSwitchedOn, limits.write(
 });
 
 router.put('/:sid/game-courses/:id', authMiddleware, gamesSwitchedOn, limits.write(), async (req, res) => {
-  const at = await managerOf(req, res);
+  const at = await requireServerManager(req, res);
   if (!at) return;
   const body = bodyOf(req);
   const course = courseOf(body, ['version']);
@@ -208,7 +208,7 @@ router.put('/:sid/game-courses/:id', authMiddleware, gamesSwitchedOn, limits.wri
 });
 
 router.delete('/:sid/game-courses/:id', authMiddleware, gamesSwitchedOn, limits.write(), async (req, res) => {
-  const at = await managerOf(req, res);
+  const at = await requireServerManager(req, res);
   if (!at) return;
   const id = String(req.params.id);
   const gone = await GameCourses.remove(at.serverId, id);

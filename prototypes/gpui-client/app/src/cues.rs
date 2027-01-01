@@ -432,6 +432,16 @@ impl AppState {
         self.keep_cues();
     }
 
+    pub fn set_cue_volume(&mut self, volume: u8) {
+        self.cues.volume = volume.min(100);
+        self.keep_cues();
+    }
+
+    pub fn step_cue_volume(&mut self, delta: i8) {
+        let next = (i16::from(self.cues.volume) + i16::from(delta)).clamp(0, 100) as u8;
+        self.set_cue_volume(next);
+    }
+
     /// A sample of a cue, as it sounds at the chosen loudness.
     pub fn try_cue(&self, kind: CueKind) -> Vec<Command> {
         vec![sound(kind, self.cues.volume.max(30))]
@@ -715,11 +725,19 @@ mod tests {
         s.keep_cues_in(file.clone());
         s.toggle_cue(CueKind::VoiceJoin);
         s.toggle_cue_announce();
+        s.step_cue_volume(15);
+        assert_eq!(s.cues.volume, 75);
+        s.step_cue_volume(50);
+        assert_eq!(s.cues.volume, 100);
+        s.set_cue_volume(30);
         let mut later = AppState::default();
         later.keep_cues_in(file.clone());
         assert!(!later.cues.sounds(CueKind::VoiceJoin));
         assert!(later.cues.sounds(CueKind::Call));
         assert!(!later.cues.announce);
+        assert_eq!(later.cues.volume, 30);
+        later.step_cue_volume(-50);
+        assert_eq!(later.cues.volume, 0);
         std::fs::write(&file, r#"{"volume": 900, "sound": {"call": "yes"}}"#).unwrap();
         let mut odd = AppState::default();
         odd.keep_cues_in(file);
