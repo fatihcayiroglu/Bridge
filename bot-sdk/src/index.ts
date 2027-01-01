@@ -951,3 +951,8 @@ export class PaginationHelper<T> {
     };
   }
 }
+
+// ── The whole API (D10-40-03) ───────────────────────────────────────────────
+// Every operation of docs/api/openapi.yaml, typed: see api.ts.
+export { BridgeApi, BridgeCallError, pathOf, API_VERSION, OPERATIONS } from './api';
+export type { BridgeApiOptions, CallArgs, OperationName, Operations, Schemas } from './api';
