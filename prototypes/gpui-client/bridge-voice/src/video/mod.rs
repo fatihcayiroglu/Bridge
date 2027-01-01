@@ -12,6 +12,7 @@
 //! `macos-vp8` and a static libvpx. Elsewhere the
 //! session's video calls return `VoiceError::Video` (WORKSTREAM-G3.md, request R7 from G4).
 
+pub mod background;
 #[cfg(vp8_codec)]
 pub mod codec;
 #[cfg(vp8_codec)]
