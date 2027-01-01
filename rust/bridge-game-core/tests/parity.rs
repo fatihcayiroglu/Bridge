@@ -2189,12 +2189,101 @@ fn tower_full_game_replays_typescript_drops_exactly() {
 #[test]
 fn kart_race_replays_typescript_inputs_exactly() {
     for run in load("kart-race.json").as_array().expect("array") {
+        replay_kart(run, None);
+    }
+}
+
+/// A community's track of the vectors as the server's door reads it, held to the same limits.
+fn built_track(raw: &Value) -> kart::Track {
+    let points = raw["points"]
+        .as_array()
+        .expect("points")
+        .iter()
+        .map(|p| Vec2::new(f(&p["x"]), f(&p["z"])))
+        .collect();
+    kart::check_track(raw["name"].as_str().expect("name"), points)
+        .expect("a track that can be raced")
+}
+
+#[test]
+fn kart_race_on_a_built_track_replays_typescript_inputs_exactly() {
+    let built = load("kart-built.json");
+    for run in built["races"].as_array().expect("races") {
+        let track = built_track(&run["course"]);
+        replay_kart(run, Some(track));
+        // The track goes with the view, as TypeScript sends it.
+        let view = &run["view"]["course"];
+        let seed = u32::try_from(run["seed"].as_u64().expect("seed")).expect("u32");
+        let n = usize::try_from(run["n"].as_u64().expect("n")).expect("usize");
+        let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let race = Race::on_track(&refs, &mut Rng::new(seed), built_track(&run["course"]));
+        let course = race
+            .view("p0")
+            .course
+            .expect("a built track goes with the view");
+        assert_eq!(course.name, view["name"].as_str().expect("name"));
+        let want = view["points"].as_array().expect("points");
+        assert_eq!(course.points.len(), want.len());
+        for (got, want) in course.points.iter().zip(want) {
+            close(got.x, f(&want["x"]), 0.0, "point x");
+            close(got.z, f(&want["z"]), 0.0, "point z");
+        }
+        // The grid stands where TypeScript puts it.
+        for (k, want) in race
+            .karts
+            .iter()
+            .zip(run["start"].as_array().expect("start"))
+        {
+            assert_eq!(k.id, want[0].as_str().expect("id"));
+            close(k.pos.x, f(&want[1]), 0.0, "grid x");
+            close(k.pos.z, f(&want[2]), 0.0, "grid z");
+            close(k.heading, f(&want[3]), 0.0, "grid heading");
+        }
+    }
+    // The grids of eight karts on two tracks, built from the same corners TypeScript stood them on.
+    let corners = [
+        built["races"][0]["course"]["points"].clone(),
+        serde_json::json!([{"x": 0, "z": 0}, {"x": 30, "z": 20}, {"x": 0, "z": 40}, {"x": -30, "z": 20}]),
+    ];
+    let names: Vec<String> = (0..8).map(|i| format!("p{i}")).collect();
+    let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+    for (i, (grid, points)) in built["grids"]
+        .as_array()
+        .expect("grids")
+        .iter()
+        .zip(&corners)
+        .enumerate()
+    {
+        let track = built_track(&serde_json::json!({ "name": "Grid", "points": points }));
+        let race = Race::on_track(&refs, &mut Rng::new(12), track);
+        for (k, want) in race.karts.iter().zip(grid.as_array().expect("grid")) {
+            assert_eq!(k.id, want[0].as_str().expect("id"), "grid {i}");
+            close(k.pos.x, f(&want[1]), 0.0, &format!("grid {i} x"));
+            close(k.pos.z, f(&want[2]), 0.0, &format!("grid {i} z"));
+            close(k.heading, f(&want[3]), 0.0, &format!("grid {i} heading"));
+        }
+    }
+    assert!(
+        Race::new(&["a", "b"], &mut Rng::new(1))
+            .view("a")
+            .course
+            .is_none(),
+        "the usual circuit goes with no view"
+    );
+}
+
+fn replay_kart(run: &Value, built: Option<kart::Track>) {
+    {
         let seed = u32::try_from(run["seed"].as_u64().expect("seed")).expect("u32");
         let n = usize::try_from(run["n"].as_u64().expect("n")).expect("usize");
         let ticks = run["ticks"].as_u64().expect("ticks");
         let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
         let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-        let mut race = Race::new(&refs, &mut Rng::new(seed));
+        let mut race = match built {
+            None => Race::new(&refs, &mut Rng::new(seed)),
+            Some(track) => Race::on_track(&refs, &mut Rng::new(seed), track),
+        };
         let grid: Vec<String> = race.karts.iter().map(|k| k.id.clone()).collect();
         assert_eq!(grid, ids(&run["grid"]), "seed {seed} grid");
         let log = run["log"].as_array().expect("log");

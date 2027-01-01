@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { Rng, resolveCircleBox, collideCircles, segmentHitsBox } from '../kit.ts';
 import { atan2, cos, sin } from '../trig.ts';
 import { landBlock, towerGame, towerScene, craneX } from '../tower.ts';
-import { trackDistance, kartGame, kartScene, TRACK } from '../kart.ts';
+import { trackDistance, kartGame, kartScene, TRACK, parseKartTrack } from '../kart.ts';
 import { lastOneGame, lastOneScene } from '../lastone.ts';
 import { hideSeekGame, hideSeekScene } from '../hideseek.ts';
 import { footballGame, footballScene } from '../football.ts';
@@ -583,9 +583,12 @@ write('tower-game.json', [towerRun(4, 2, 20000), towerRun(15, 4, 20000), towerRu
 // turns, with seeded noise; inputs are quantised to eighths and logged when they change. Rounds
 // cover the countdown, barrier hits, kart collisions, three laps and the finishing order, a
 // driver who idles so the 30 s grace ends the race, and a driver leaving mid-race.
-function kartRun(seed, n, ticks, opts = {}) {
+function kartRun(seed, n, ticks, opts = {}, built = null) {
   const players = Array.from({ length: n }, (_, i) => `p${i}`);
-  const s = kartGame.create(players, new Rng(seed));
+  const setup = built === null ? null : kartGame.parseSetup({ course: built });
+  const s = setup === null ? kartGame.create(players, new Rng(seed)) : kartGame.create(players, new Rng(seed), setup);
+  const track = s.track;
+  const start = s.karts.map(k => [k.id, k.pos.x, k.pos.z, k.heading]);
   const grid = s.karts.map(k => k.id);
   const noise = new Rng((seed ^ 0x9b05688c) >>> 0);
   const q = v => Math.round(Math.max(-1, Math.min(1, v)) * 8) / 8 + 0; // no -0: JSON cannot carry it
@@ -600,8 +603,8 @@ function kartRun(seed, n, ticks, opts = {}) {
     if (opts.leave && t === opts.leave.t) { kartGame.remove(s, opts.leave.id); log.push([t, opts.leave.id, 'leave', 0, 0, 0]); }
     for (const k of s.karts) {
       if (k.id === opts.idle) continue;
-      const near = Math.hypot(TRACK[k.next].x - k.pos.x, TRACK[k.next].z - k.pos.z) < 9;
-      const target = TRACK[near ? (k.next + 1) % TRACK.length : k.next];
+      const near = Math.hypot(track[k.next].x - k.pos.x, track[k.next].z - k.pos.z) < 9;
+      const target = track[near ? (k.next + 1) % track.length : k.next];
       let diff = Math.atan2(target.z - k.pos.z, target.x - k.pos.x) - k.heading;
       while (diff > Math.PI) diff -= 2 * Math.PI;
       while (diff < -Math.PI) diff += 2 * Math.PI;
@@ -620,9 +623,35 @@ function kartRun(seed, n, ticks, opts = {}) {
   }
   const scene = kartScene(kartGame.view(s, 'p0'));
   return { seed, n, ticks, opts, grid, log, frames, result: kartGame.result(s),
-    scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud, rot: scene.prims.slice(0, 24).map(p => p.r ?? 0) } };
+    scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud, rot: scene.prims.slice(0, 24).map(p => p.r ?? 0) },
+    ...(built === null ? {} : { course: built, view: kartGame.view(s, 'p0'), start }) };
 }
 write('kart-race.json', [kartRun(6, 2, 7000), kartRun(23, 5, 7000, { idle: 'p3' }), kartRun(41, 8, 7000, { leave: { t: 500, id: 'p5' } })]);
+// Mini Kart Racing on tracks a community built (D10-20-02): a race replayed to the bit, and what `parseKartTrack` takes
+// and refuses, for the Rust door's reading of the same setups.
+const TRACK_BUILT = { name: ' Harbour Square ', points: [
+  { x: 0, z: 0 }, { x: 44, z: -6 }, { x: 60, z: 18 }, { x: 42, z: 46 }, { x: 10, z: 50 }, { x: -12, z: 30 },
+] };
+const startRace = (points) => kartRun(12, 8, 1, {}, { name: 'Grid', points }).start;
+write('kart-built.json', { races: [kartRun(9, 4, 7000, { leave: { t: 700, id: 'p2' } }, TRACK_BUILT), kartRun(31, 2, 7000, {}, { name: 'Usual', points: TRACK.map(p => ({ ...p })) })],
+  grids: [startRace(TRACK_BUILT.points), startRace([{ x: 0, z: 0 }, { x: 30, z: 20 }, { x: 0, z: 40 }, { x: -30, z: 20 }])] });
+const pts = (...p) => ({ name: 'Made', points: p.map(([x, z]) => ({ x, z })) });
+const kartTracks = [
+  TRACK_BUILT, { name: 'Usual', points: TRACK.map(p => ({ ...p })) }, pts([0, 0], [40, 0], [40, 30], [0, 30]),
+  pts([0, 0], [40, 0], [20, 30]), pts([0, 0], [5, 0], [5, 30], [0, 30]), pts([0, 0], [8, 0], [8, 30], [0, 30]),
+  pts([0, 0], [100, 0], [100, 30], [0, 30]), pts([0, 0], [80, 0], [80, 30], [0, 30]), pts([0, 0], [40, 0], [40, 30], [0, 30], [-10, 6]),
+  pts([0, 0], [40, 0], [40, 30], [0, 30], [-12, 5]), pts([0, 0], [40, 0], [10, 12], [0, 40], [-20, 20]),
+  pts([0, 0], [40, 0], [40, 10], [10, 10], [10, 40], [-20, 40], [-20, 0]), pts([0, 0], [30, 0], [60, 30], [90, 30], [90, 0], [60, 0], [30, 30], [0, 30]),
+  pts([0, 0], [40, 0], [40, 30], [0, 30.5]), pts([-120, -120], [120, -120], [120, 120], [-120, 120]), pts([-120.5, 0], [40, 0], [40, 30], [0, 30]),
+  pts(...Array.from({ length: 24 }, (_, i) => [Math.round(60 * Math.cos(i * Math.PI / 12) * 1000) / 1000, Math.round(60 * Math.sin(i * Math.PI / 12) * 1000) / 1000])),
+  pts(...Array.from({ length: 25 }, (_, i) => [Math.round(60 * Math.cos(i * Math.PI / 12.5) * 1000) / 1000, Math.round(60 * Math.sin(i * Math.PI / 12.5) * 1000) / 1000])),
+  { ...pts([0, 0], [40, 0], [40, 30], [0, 30]), name: '' }, { ...pts([0, 0], [40, 0], [40, 30], [0, 30]), name: 'x'.repeat(40) },
+  { ...pts([0, 0], [40, 0], [40, 30], [0, 30]), name: 'x'.repeat(41) }, { ...pts([0, 0], [40, 0], [40, 30], [0, 30]), name: 'Bell\u0007' },
+  { ...pts([0, 0], [40, 0], [40, 30], [0, 30]), by: 'x' }, { name: 'Odd', points: [{ x: 0, z: 0, y: 1 }, { x: 40, z: 0 }, { x: 40, z: 30 }, { x: 0, z: 30 }] },
+  { name: 'Text', points: [{ x: '0', z: 0 }, { x: 40, z: 0 }, { x: 40, z: 30 }, { x: 0, z: 30 }] }, { name: 'Flat', points: 'square' },
+  'Square', null, [], { points: [] },
+];
+write('kart-tracks.json', kartTracks.map(raw => ({ raw, course: parseKartTrack(raw) })));
 
 // 17. The registry: every module's id, title, limits, input rate and control scheme, in order.
 write('catalog.json', GAME_MODULES.map(m => ({ id: m.id, title: m.title, minPlayers: m.minPlayers, maxPlayers: m.maxPlayers,

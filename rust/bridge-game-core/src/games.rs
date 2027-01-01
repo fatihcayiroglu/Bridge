@@ -301,6 +301,7 @@ pub enum Game {
 enum Built {
     Golf(golf::Course),
     Parkour(parkour::Course),
+    Kart(kart::Track),
 }
 
 impl Game {
@@ -331,6 +332,15 @@ impl Game {
         Self::made("parkour-party", players, seed, Some(Built::Parkour(course)))
     }
 
+    /// Mini Kart Racing on a community's track, already held to its limits by [`kart::check_track`].
+    pub fn kart_on_track(
+        players: &[&str],
+        seed: u32,
+        track: kart::Track,
+    ) -> Result<Game, &'static str> {
+        Self::made("mini-kart-racing", players, seed, Some(Built::Kart(track)))
+    }
+
     fn made(
         id: &str,
         players: &[&str],
@@ -348,6 +358,9 @@ impl Game {
             }
             Some(Built::Parkour(course)) => {
                 return Ok(Game::Parkour(Parkour::on_course(players, &mut rng, course)));
+            }
+            Some(Built::Kart(track)) => {
+                return Ok(Game::Kart(Race::on_track(players, &mut rng, track)));
             }
             None => {}
         }

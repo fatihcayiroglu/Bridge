@@ -6,7 +6,7 @@ import { Rng, segmentHitsBox, resolveCircleBox, collideCircles } from '../games/
 import { golfGame, golfScene, HOLES, parseCourse, reachable, COURSE_LIMITS } from '../games/golf.ts';
 import { poolGame, resolveShot, rack } from '../games/pool.ts';
 import { towerGame, landBlock } from '../games/tower.ts';
-import { kartGame, TRACK, trackDistance } from '../games/kart.ts';
+import { kartGame, kartScene, TRACK, trackDistance, parseKartTrack, trackProblem, segmentsSquared, TRACK_LIMITS } from '../games/kart.ts';
 import { parkourGame, parkourScene, COURSE, parseParkourCourse, wirePlatform, jumpable, COURSE_LIMITS as PARKOUR_LIMITS } from '../games/parkour.ts';
 import { footballGame, PITCH } from '../games/football.ts';
 import { hideSeekGame } from '../games/hideseek.ts';
@@ -257,6 +257,75 @@ test('kart racing: countdown holds karts, shortcuts do not count, three laps fin
   }
   assert.equal(kartGame.result(s).finished, true);
   assert.equal(s.finishOrder.length, 2, 'both karts completed three laps');
+});
+
+const builtTrack = (over = {}) => ({ name: 'Harbour Square', points: [
+  { x: 0, z: 0 }, { x: 40, z: 0 }, { x: 40, z: 30 }, { x: 0, z: 30 },
+], ...over });
+
+test('kart tracks: the circuit every server has can be built, and a built one is read strictly', () => {
+  assert.ok(parseKartTrack({ name: 'Harbour Loop', points: TRACK.map(p => ({ ...p })) }), 'the usual circuit is a track');
+  const read = parseKartTrack(builtTrack({ name: '  Square  ' }));
+  assert.equal(read.name, 'Square');
+  assert.deepEqual(read.points, builtTrack().points);
+  assert.deepEqual(JSON.parse(JSON.stringify(read)), { name: 'Square', points: builtTrack().points });
+  const pts = (...p) => builtTrack({ points: p.map(([x, z]) => ({ x, z })) });
+  const cases = [
+    [pts([0, 0], [40, 0], [20, 30]), 'points'],
+    [pts([0, 0], [5, 0], [5, 30], [0, 30]), 'short'],
+    [pts([0, 0], [100, 0], [100, 30], [0, 30]), 'long'],
+    [pts([0, 0], [40, 0], [40, 30], [0, 30], [-10, 6]), 'start'],
+    [pts([0, 0], [40, 0], [10, 12], [0, 40], [-20, 20]), 'sharp'],
+    [pts([0, 0], [40, 0], [40, 10], [10, 10], [10, 40], [-20, 40], [-20, 0]), 'close'],
+    [pts([0, 0], [30, 0], [60, 30], [90, 30], [90, 0], [60, 0], [30, 30], [0, 30]), 'close'], // a figure of eight
+  ];
+  for (const [raw, why] of cases) {
+    assert.equal(trackProblem(raw.points), why, JSON.stringify(raw.points));
+    assert.equal(parseKartTrack(raw), null);
+  }
+  for (const bad of [
+    null, [], {}, { name: 'x' }, { ...builtTrack(), extra: 1 }, builtTrack({ name: '' }), builtTrack({ name: 'a'.repeat(TRACK_LIMITS.name + 1) }),
+    builtTrack({ name: 'a\u0007' }), builtTrack({ points: 'square' }), pts([0, 0], [40, 0], [40, 30], [0, NaN]),
+    pts([0, 0], [40, 0], [40, 30], [0, 130]), builtTrack({ points: [{ x: 0, z: 0, y: 1 }, { x: 40, z: 0 }, { x: 40, z: 30 }, { x: 0, z: 30 }] }),
+    builtTrack({ points: Array.from({ length: TRACK_LIMITS.points + 1 }, (_, i) => ({ x: i, z: 0 })) }),
+  ]) assert.equal(parseKartTrack(bad), null, JSON.stringify(bad)?.slice(0, 90));
+  // Stretches that cross are as near as can be; those apart are as far as their nearest ends.
+  assert.equal(segmentsSquared({ x: 0, z: 0 }, { x: 10, z: 10 }, { x: 0, z: 10 }, { x: 10, z: 0 }), 0);
+  assert.equal(segmentsSquared({ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 0, z: 5 }, { x: 10, z: 5 }), 25);
+});
+
+test('kart tracks: the host chooses one, the grid stands on its last stretch, everybody sees it, and three laps finish on it', () => {
+  const c = clock();
+  const m = new GameMatch(kartGame, 'kart1', c.now, () => 4);
+  const ga = m.join('alice');
+  m.join('bob');
+  assert.throws(() => m.start('alice', ga, { course: builtTrack({ points: [] }) }), /invalid_setup/);
+  m.start('alice', ga, { course: builtTrack() });
+  const view = m.snapshot('bob').view;
+  assert.deepEqual(view.course, { name: 'Harbour Square', points: builtTrack().points });
+  assert.ok(kartScene(view).prims.length > builtTrack().points.length * 2);
+  const plain = kartGame.view(kartGame.create(['a', 'b'], new Rng(1)), 'a');
+  assert.equal(plain.course, undefined, 'the usual circuit goes with no view');
+  const track = parseKartTrack(builtTrack());
+  const s = kartGame.create(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], new Rng(3), { course: track });
+  for (const k of s.karts) {
+    assert.ok(trackDistance(k.pos, track.points).d <= TRACK_LIMITS.minSegment / 2, 'on the road');
+    assert.ok(k.pos.z >= 3 - 1e-9 && k.pos.z <= 12 + 1e-9 && Math.abs(k.pos.x) <= 1.6 + 1e-9, 'on the last stretch, behind the line');
+    assert.ok(Math.abs(k.heading - -Math.PI / 2) < 1e-9, 'facing the first corner');
+  }
+  const bot = (kart) => {
+    const t = track.points[kart.next];
+    const want = Math.atan2(t.z - kart.pos.z, t.x - kart.pos.x);
+    let d = want - kart.heading; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+    return stick(Math.max(-1, Math.min(1, d * 2)), -1);
+  };
+  const two = kartGame.create(['a', 'b'], new Rng(7), { course: track });
+  for (let i = 0; i < 20 * 300 && !kartGame.result(two).finished; i++) {
+    for (const kk of two.karts) kartGame.apply(two, kk.id, bot(kk));
+    kartGame.tick(two, 0.05);
+  }
+  assert.equal(kartGame.result(two).finished, true);
+  assert.equal(two.finishOrder.length, 2, 'both karts completed three laps of the built track');
 });
 
 test('parkour: gravity, landing, jump, fall respawn at checkpoint, finish podium', () => {

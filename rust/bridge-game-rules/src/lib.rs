@@ -203,6 +203,34 @@ pub fn parse_parkour_course(raw: &Value) -> Option<parkour::Course> {
     parkour::check_course(c["name"].as_str()?, platforms).ok()
 }
 
+/// `parseSetup` of Mini Kart Racing, as strictly as `parseKartTrack` in kart.ts reads a track.
+pub fn parse_kart_track(raw: &Value) -> Option<kart::Track> {
+    let m = exact(raw, &["course"])?;
+    let c = exact(&m["course"], &["name", "points"])?;
+    let points = c["points"].as_array()?;
+    if points.len() > kart::limits::POINTS {
+        return None;
+    }
+    let points = points
+        .iter()
+        .map(|p| {
+            let p = exact(p, &["x", "z"])?;
+            Some(bridge_game_core::kit::Vec2::new(
+                p["x"].as_f64()?,
+                p["z"].as_f64()?,
+            ))
+        })
+        .collect::<Option<Vec<_>>>()?;
+    kart::check_track(c["name"].as_str()?, points).ok()
+}
+
+fn wire_points(points: impl IntoIterator<Item = (f64, f64)>) -> Vec<Value> {
+    points
+        .into_iter()
+        .map(|(x, z)| json!({"x": x, "z": z}))
+        .collect()
+}
+
 fn wire_platform(p: &parkour::WirePlatform) -> Value {
     json!({
         "x": p.x, "z": p.z, "w": p.w, "d": p.d, "top": p.top,
@@ -270,10 +298,16 @@ pub fn wire_view(view: View) -> Value {
                 block
             }),
         }),
-        View::Kart(v) => json!({
-            "viewer": v.viewer, "time": v.time, "laps": kart::LAPS, "ranking": v.ranking,
-            "karts": v.karts.iter().map(|k| json!({"id": k.id, "x": k.x, "z": k.z, "h": k.h, "lap": k.lap, "finished": k.finished, "speed": k.speed})).collect::<Vec<_>>(),
-        }),
+        View::Kart(v) => {
+            let mut view = json!({
+                "viewer": v.viewer, "time": v.time, "laps": kart::LAPS, "ranking": v.ranking,
+                "karts": v.karts.iter().map(|k| json!({"id": k.id, "x": k.x, "z": k.z, "h": k.h, "lap": k.lap, "finished": k.finished, "speed": k.speed})).collect::<Vec<_>>(),
+            });
+            if let Some(c) = &v.course {
+                view["course"] = json!({"name": c.name, "points": wire_points(c.points.iter().map(|p| (p.x, p.z)))});
+            }
+            view
+        }
         View::Parkour(v) => {
             let mut view = json!({
                 "viewer": v.viewer, "time": v.time, "podium": v.podium,
@@ -343,7 +377,8 @@ impl Rules {
         Self::with_setup(id, players, seed, None)
     }
 
-    /// `setup` is the host's choice as `parseSetup` reads it: a community's course, for mini golf and Parkour Party.
+    /// `setup` is the host's choice as `parseSetup` reads it: a community's course, for mini golf, Parkour Party and
+    /// Mini Kart Racing.
     pub fn with_setup(
         id: &str,
         players: &[&str],
@@ -360,6 +395,9 @@ impl Rules {
                 seed,
                 parse_parkour_course(raw).ok_or("invalid_setup")?,
             )?,
+            Some(raw) if id == "mini-kart-racing" => {
+                Game::kart_on_track(players, seed, parse_kart_track(raw).ok_or("invalid_setup")?)?
+            }
             Some(_) => return Err("invalid_setup"),
         };
         let id = game.info().id;
@@ -474,6 +512,58 @@ mod tests {
                 (None, want) => panic!("case {i}: refused, but TypeScript reads {want}"),
             }
         }
+    }
+
+    #[test]
+    fn kart_tracks_are_read_as_strictly_as_in_typescript() {
+        let cases: Value = serde_json::from_str(include_str!(
+            "../../bridge-game-core/vectors/kart-tracks.json"
+        ))
+        .expect("vectors");
+        for (i, case) in cases.as_array().expect("cases").iter().enumerate() {
+            let read = parse_kart_track(&json!({"course": case["raw"]}));
+            match (&read, &case["course"]) {
+                (None, Value::Null) => {}
+                (Some(track), want) => {
+                    let points = wire_points(track.points().iter().map(|p| (p.x, p.z)));
+                    let got = json!({"name": track.name(), "points": points});
+                    assert!(alike(&got, want), "case {i}: {got} is not {want}");
+                }
+                (None, want) => panic!("case {i}: refused, but TypeScript reads {want}"),
+            }
+        }
+        assert!(parse_kart_track(&json!({"course": cases[0]["raw"], "more": 1})).is_none());
+    }
+
+    #[test]
+    fn mini_kart_racing_takes_a_track_and_its_view_carries_it() {
+        let cases: Value = serde_json::from_str(include_str!(
+            "../../bridge-game-core/vectors/kart-tracks.json"
+        ))
+        .expect("vectors");
+        let setup = json!({"course": cases[0]["raw"]});
+        let rules =
+            Rules::with_setup("mini-kart-racing", &["a", "b"], 3, Some(&setup)).expect("a track");
+        let view = rules.view("a");
+        assert_eq!(view["course"]["name"], "Harbour Square");
+        assert!(alike(&view["course"]["points"], &cases[0]["raw"]["points"]));
+        assert_eq!(
+            Rules::with_setup(
+                "mini-kart-racing",
+                &["a", "b"],
+                3,
+                Some(&json!({"course": cases[3]["raw"]}))
+            )
+            .err(),
+            Some("invalid_setup")
+        );
+        assert!(
+            Rules::new("mini-kart-racing", &["a", "b"], 3)
+                .expect("kart")
+                .view("a")
+                .get("course")
+                .is_none()
+        );
     }
 
     #[test]
