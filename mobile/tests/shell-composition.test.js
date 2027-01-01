@@ -243,7 +243,36 @@ describeIfBuilt('mobil kabuk — satır içi betikler geçerli JavaScript', () =
       expect(() => new (require('node:vm').Script)(code)).not.toThrow();
       expect(code).not.toMatch(/etiketine nonce/);
     }
-    expect(inline.some((code) => code.includes("var THEMES = ['dark', 'light', 'amoled', 'aurora', 'midnight'];"))).toBe(true);
+    // Check the behaviour, not today's spelling of the theme array. All saved choices must
+    // survive the shell build, including the high-contrast theme and the first paint before body.
+    const boot = inline.filter((code) => code.includes('bridge:theme:v1') && code.includes('data-theme'));
+    expect(boot).toHaveLength(1);
+    /** @param {string|null} saved @param {string[]} system */
+    const runTheme = (saved, system = []) => {
+      const root = { setAttribute: jest.fn(), style: { colorScheme: '' } };
+      const body = { setAttribute: jest.fn(), classList: { toggle: jest.fn() } };
+      /** @type {Record<string, () => void>} */
+      const listeners = {};
+      new (require('node:vm').Script)(boot[0]).runInNewContext({
+        localStorage: { getItem: (key) => key === 'bridge:theme:v1' ? saved : null },
+        document: { documentElement: root, body, addEventListener: (event, callback) => { listeners[event] = callback; } },
+        window: { matchMedia: (query) => ({ matches: system.includes(query) }) },
+      });
+      return { root, body, ready: listeners.DOMContentLoaded };
+    };
+    for (const theme of ['dark', 'light', 'amoled', 'aurora', 'midnight', 'contrast']) {
+      const { root, body, ready } = runTheme(theme);
+      expect(root.setAttribute).toHaveBeenCalledWith('data-theme', theme);
+      expect(root.style.colorScheme).toBe(theme === 'light' ? 'light' : 'dark');
+      expect(body.setAttribute).not.toHaveBeenCalled();
+      ready();
+      expect(body.setAttribute).toHaveBeenCalledWith('data-theme', theme);
+      expect(body.classList.toggle).toHaveBeenCalledWith('theme-light', theme === 'light');
+    }
+    expect(runTheme(null, ['(prefers-contrast: more)']).root.setAttribute).toHaveBeenCalledWith('data-theme', 'contrast');
+    expect(runTheme('unknown', ['(forced-colors: active)']).root.setAttribute).toHaveBeenCalledWith('data-theme', 'contrast');
+    expect(runTheme(null, ['(prefers-color-scheme: light)']).root.setAttribute).toHaveBeenCalledWith('data-theme', 'light');
+    expect(runTheme('unknown').root.setAttribute).toHaveBeenCalledWith('data-theme', 'dark');
   });
 
   // Tema betiğindeki "// <body> henüz yok" yorumu gövde ifadesini yanıltıyordu: betiğin kuyruğu

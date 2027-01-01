@@ -30,17 +30,41 @@ impl ColorMatrix {
         // BT.709:  Kr = 0.2126, Kb = 0.0722
         // BT.2020: Kr = 0.2627, Kb = 0.0593
         match self {
-            Self::Bt601Limited => [16.0 / 255.0, 255.0 / 219.0, -0.391762, 1.596027, -0.812968, 2.017232],
+            Self::Bt601Limited => [
+                16.0 / 255.0,
+                255.0 / 219.0,
+                -0.391762,
+                1.596027,
+                -0.812968,
+                2.017232,
+            ],
             Self::Bt601Full => [0.0, 1.0, -0.344136, 1.402, -0.714136, 1.772],
-            Self::Bt709Limited => [16.0 / 255.0, 255.0 / 219.0, -0.213249, 1.792741, -0.532909, 2.112402],
+            Self::Bt709Limited => [
+                16.0 / 255.0,
+                255.0 / 219.0,
+                -0.213249,
+                1.792741,
+                -0.532909,
+                2.112402,
+            ],
             Self::Bt709Full => [0.0, 1.0, -0.187324, 1.5748, -0.468124, 1.8556],
-            Self::Bt2020Limited => [16.0 / 255.0, 255.0 / 219.0, -0.187082, 1.678674, -0.650424, 2.141772],
+            Self::Bt2020Limited => [
+                16.0 / 255.0,
+                255.0 / 219.0,
+                -0.187082,
+                1.678674,
+                -0.650424,
+                2.141772,
+            ],
             Self::Bt2020Full => [0.0, 1.0, -0.164553, 1.4746, -0.571353, 1.8814],
         }
     }
 
     pub const fn is_limited(self) -> bool {
-        matches!(self, Self::Bt601Limited | Self::Bt709Limited | Self::Bt2020Limited)
+        matches!(
+            self,
+            Self::Bt601Limited | Self::Bt709Limited | Self::Bt2020Limited
+        )
     }
 }
 
@@ -58,10 +82,18 @@ impl HdrCapabilities {
         let f10 = adapter.get_texture_format_features(wgpu::TextureFormat::Rgb10a2Unorm);
         let f16 = adapter.get_texture_format_features(wgpu::TextureFormat::Rgba16Float);
         Self {
-            rgb10a2_renderable: f10.allowed_usages.contains(wgpu::TextureUsages::RENDER_ATTACHMENT),
-            rgb10a2_sampleable: f10.allowed_usages.contains(wgpu::TextureUsages::TEXTURE_BINDING),
-            rgba16f_renderable: f16.allowed_usages.contains(wgpu::TextureUsages::RENDER_ATTACHMENT),
-            rgba16f_sampleable: f16.allowed_usages.contains(wgpu::TextureUsages::TEXTURE_BINDING),
+            rgb10a2_renderable: f10
+                .allowed_usages
+                .contains(wgpu::TextureUsages::RENDER_ATTACHMENT),
+            rgb10a2_sampleable: f10
+                .allowed_usages
+                .contains(wgpu::TextureUsages::TEXTURE_BINDING),
+            rgba16f_renderable: f16
+                .allowed_usages
+                .contains(wgpu::TextureUsages::RENDER_ATTACHMENT),
+            rgba16f_sampleable: f16
+                .allowed_usages
+                .contains(wgpu::TextureUsages::TEXTURE_BINDING),
         }
     }
 
@@ -354,7 +386,8 @@ impl SharedTexturePool {
         if self.max_textures == 0 || bytes > self.max_bytes {
             return;
         }
-        while self.entries.len() >= self.max_textures || self.pooled_bytes + bytes > self.max_bytes {
+        while self.entries.len() >= self.max_textures || self.pooled_bytes + bytes > self.max_bytes
+        {
             let Some(evicted) = self.entries.pop_front() else {
                 break;
             };
@@ -620,7 +653,12 @@ impl GpuVideoConverter {
             &device,
             "nv12",
             NV12_SHADER,
-            &[uniform_entry(0), tex_entry(1), tex_entry(2), sampler_entry(3)],
+            &[
+                uniform_entry(0),
+                tex_entry(1),
+                tex_entry(2),
+                sampler_entry(3),
+            ],
         );
         let (hdr10_layout, hdr10_pipeline) = build_pipeline(
             &device,
@@ -659,9 +697,33 @@ impl GpuVideoConverter {
         let uniform: [f32; 8] = [p[0], p[1], p[2], p[3], p[4], p[5], 0.0, 0.0];
         write_floats(&self.queue, &self.params_buf, &uniform);
 
-        let y_tex = upload_plane(&self.device, &self.queue, y_plane, width, height, wgpu::TextureFormat::R8Unorm, 1);
-        let u_tex = upload_plane(&self.device, &self.queue, u_plane, width / 2, height / 2, wgpu::TextureFormat::R8Unorm, 1);
-        let v_tex = upload_plane(&self.device, &self.queue, v_plane, width / 2, height / 2, wgpu::TextureFormat::R8Unorm, 1);
+        let y_tex = upload_plane(
+            &self.device,
+            &self.queue,
+            y_plane,
+            width,
+            height,
+            wgpu::TextureFormat::R8Unorm,
+            1,
+        );
+        let u_tex = upload_plane(
+            &self.device,
+            &self.queue,
+            u_plane,
+            width / 2,
+            height / 2,
+            wgpu::TextureFormat::R8Unorm,
+            1,
+        );
+        let v_tex = upload_plane(
+            &self.device,
+            &self.queue,
+            v_plane,
+            width / 2,
+            height / 2,
+            wgpu::TextureFormat::R8Unorm,
+            1,
+        );
         let y_view = y_tex.create_view(&wgpu::TextureViewDescriptor::default());
         let u_view = u_tex.create_view(&wgpu::TextureViewDescriptor::default());
         let v_view = v_tex.create_view(&wgpu::TextureViewDescriptor::default());
@@ -679,14 +741,35 @@ impl GpuVideoConverter {
             label: Some("i420-bg"),
             layout: &self.i420_layout,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: self.params_buf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&y_view) },
-                wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&u_view) },
-                wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(&v_view) },
-                wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::Sampler(&self.sampler) },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: self.params_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&y_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(&u_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(&v_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
             ],
         });
-        run_fullscreen_pass(&self.device, &self.queue, &self.i420_pipeline, &bg, out.view());
+        run_fullscreen_pass(
+            &self.device,
+            &self.queue,
+            &self.i420_pipeline,
+            &bg,
+            out.view(),
+        );
         out
     }
 
@@ -702,8 +785,24 @@ impl GpuVideoConverter {
         let uniform: [f32; 8] = [p[0], p[1], p[2], p[3], p[4], p[5], 0.0, 0.0];
         write_floats(&self.queue, &self.params_buf, &uniform);
 
-        let y_tex = upload_plane(&self.device, &self.queue, y_plane, width, height, wgpu::TextureFormat::R8Unorm, 1);
-        let uv_tex = upload_plane(&self.device, &self.queue, uv_plane, width / 2, height / 2, wgpu::TextureFormat::Rg8Unorm, 2);
+        let y_tex = upload_plane(
+            &self.device,
+            &self.queue,
+            y_plane,
+            width,
+            height,
+            wgpu::TextureFormat::R8Unorm,
+            1,
+        );
+        let uv_tex = upload_plane(
+            &self.device,
+            &self.queue,
+            uv_plane,
+            width / 2,
+            height / 2,
+            wgpu::TextureFormat::Rg8Unorm,
+            2,
+        );
         let y_view = y_tex.create_view(&wgpu::TextureViewDescriptor::default());
         let uv_view = uv_tex.create_view(&wgpu::TextureViewDescriptor::default());
 
@@ -720,13 +819,31 @@ impl GpuVideoConverter {
             label: Some("nv12-bg"),
             layout: &self.nv12_layout,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: self.params_buf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&y_view) },
-                wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&uv_view) },
-                wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::Sampler(&self.sampler) },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: self.params_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&y_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(&uv_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
             ],
         });
-        run_fullscreen_pass(&self.device, &self.queue, &self.nv12_pipeline, &bg, out.view());
+        run_fullscreen_pass(
+            &self.device,
+            &self.queue,
+            &self.nv12_pipeline,
+            &bg,
+            out.view(),
+        );
         out
     }
 
@@ -767,12 +884,27 @@ impl GpuVideoConverter {
             label: Some("hdr10-bg"),
             layout: &self.hdr10_layout,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: self.hdr_buf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&hdr_view) },
-                wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Sampler(&self.sampler) },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: self.hdr_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&hdr_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
             ],
         });
-        run_fullscreen_pass(&self.device, &self.queue, &self.hdr10_pipeline, &bg, out.view());
+        run_fullscreen_pass(
+            &self.device,
+            &self.queue,
+            &self.hdr10_pipeline,
+            &bg,
+            out.view(),
+        );
         out
     }
 
@@ -785,7 +917,9 @@ impl GpuVideoConverter {
             usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let mut enc = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        let mut enc = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
         enc.copy_texture_to_buffer(
             handle.texture().as_image_copy(),
             wgpu::TexelCopyBufferInfo {
@@ -1029,7 +1163,9 @@ mod tests {
         let (w, h) = (8u32, 8u32);
         let y: Vec<u8> = (0..w * h).map(|i| 16 + ((i * 3) % 219) as u8).collect();
         let u: Vec<u8> = (0..(w / 2) * (h / 2)).map(|i| 64 + (i * 7) as u8).collect();
-        let v: Vec<u8> = (0..(w / 2) * (h / 2)).map(|i| 192 - (i * 5) as u8).collect();
+        let v: Vec<u8> = (0..(w / 2) * (h / 2))
+            .map(|i| 192 - (i * 5) as u8)
+            .collect();
         let mut uv = Vec::with_capacity(u.len() * 2);
         for (&cu, &cv) in u.iter().zip(v.iter()) {
             uv.push(cu);
@@ -1056,8 +1192,12 @@ mod tests {
         };
         let (w, h) = (16u32, 16u32);
         let y: Vec<u8> = (0..w * h).map(|i| 16 + ((i * 5) % 219) as u8).collect();
-        let u: Vec<u8> = (0..(w / 2) * (h / 2)).map(|i| 80 + (i % 96) as u8).collect();
-        let v: Vec<u8> = (0..(w / 2) * (h / 2)).map(|i| 180 - (i % 96) as u8).collect();
+        let u: Vec<u8> = (0..(w / 2) * (h / 2))
+            .map(|i| 80 + (i % 96) as u8)
+            .collect();
+        let v: Vec<u8> = (0..(w / 2) * (h / 2))
+            .map(|i| 180 - (i % 96) as u8)
+            .collect();
         let mut uv = Vec::with_capacity(u.len() * 2);
         for (&cu, &cv) in u.iter().zip(v.iter()) {
             uv.push(cu);

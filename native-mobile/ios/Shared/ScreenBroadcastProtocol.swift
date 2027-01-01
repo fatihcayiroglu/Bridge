@@ -211,7 +211,8 @@ final class BroadcastSocketClient: @unchecked Sendable {
     }
 
     static func connect(path: String) -> BroadcastSocketClient? {
-        guard var (addr, length) = BroadcastSocketIO.makeAddress(path: path) else { return nil }
+        guard let (address, length) = BroadcastSocketIO.makeAddress(path: path) else { return nil }
+        var addr = address
         let fd = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { return nil }
         BroadcastSocketIO.disableSigpipe(fd)
@@ -287,7 +288,8 @@ final class BroadcastSocketServer: @unchecked Sendable {
     }
 
     static func bind(path: String) -> BroadcastSocketServer? {
-        guard var (addr, length) = BroadcastSocketIO.makeAddress(path: path) else { return nil }
+        guard let (address, length) = BroadcastSocketIO.makeAddress(path: path) else { return nil }
+        var addr = address
         _ = Darwin.unlink(path)
         let fd = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { return nil }

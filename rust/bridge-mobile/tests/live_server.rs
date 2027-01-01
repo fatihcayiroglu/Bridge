@@ -3768,7 +3768,13 @@ async fn two_phones_play_parkour_on_a_course_their_community_drew() {
         .unwrap();
     eventually(&mut told_a, || phone_a.link() == Link::Online).await;
     eventually(&mut told_b, || phone_b.link() == Link::Online).await;
-    assert!(phone_b.game_courses(server.id.clone()).await.unwrap().is_empty());
+    assert!(
+        phone_b
+            .game_courses(server.id.clone())
+            .await
+            .unwrap()
+            .is_empty()
+    );
     let courses = phone_b
         .courses_for_game(server.id.clone(), "parkour-party".into())
         .await
@@ -3805,9 +3811,10 @@ async fn two_phones_play_parkour_on_a_course_their_community_drew() {
 
     phone_a.start_round_on(Some(course.id.clone()));
     eventually(&mut told_b, || {
-        phone_b.play().playing.is_some_and(|m| {
-            m.phase == RoundPhase::Playing && m.course.as_deref() == Some("Roofs")
-        })
+        phone_b
+            .play()
+            .playing
+            .is_some_and(|m| m.phase == RoundPhase::Playing && m.course.as_deref() == Some("Roofs"))
     })
     .await;
     phone_a.leave_world();
@@ -4052,16 +4059,28 @@ async fn the_camera_of_one_phone_is_seen_on_another_as_its_system_wrote_it() {
     let unused = phone_a.prepare_screen().expect("unused consent");
     assert!(phone_a.start_camera(320, 240).await.unwrap().is_some());
     assert!(share.start(320, 240).await.unwrap());
-    assert!(!unused.start(320, 240).await.unwrap(), "cannot replace an active share");
-    assert!(phone_a.call().is_some_and(|call| call.screen && call.camera));
+    assert!(
+        !unused.start(320, 240).await.unwrap(),
+        "cannot replace an active share"
+    );
+    assert!(
+        phone_a
+            .call()
+            .is_some_and(|call| call.screen && call.camera)
+    );
     let ask = share.ask().unwrap();
     let data = |n| match ask.codec {
         VideoCodec::Vp8 => vp8_picture(n, true),
         VideoCodec::H264 => h264_picture(n, true),
     };
     assert!(!share.written(ask.codec, ask.turn.wrapping_add(1), data(0), true, 33));
-    let found = |phone: &Bridge| phone.call().and_then(|call|
-        call.videos.into_iter().find(|v| v.user_id == ada.id && v.screen));
+    let found = |phone: &Bridge| {
+        phone.call().and_then(|call| {
+            call.videos
+                .into_iter()
+                .find(|v| v.user_id == ada.id && v.screen)
+        })
+    };
     let until = std::time::Instant::now() + Duration::from_secs(20);
     let mut n = 0;
     let mut received = false;
@@ -4069,8 +4088,12 @@ async fn the_camera_of_one_phone_is_seen_on_another_as_its_system_wrote_it() {
         assert!(share.written(ask.codec, ask.turn, data(n), true, 33));
         n += 1;
         if let Some(video) = found(&phone_b) {
-            if phone_b.call_pictures().iter().any(|p| p.producer_id == video.producer_id && p.whole
-                && p.codec == ask.codec && picture_number(p.codec, &p.data).is_some()) {
+            if phone_b.call_pictures().iter().any(|p| {
+                p.producer_id == video.producer_id
+                    && p.whole
+                    && p.codec == ask.codec
+                    && picture_number(p.codec, &p.data).is_some()
+            }) {
                 received = true;
                 break;
             }
@@ -4081,14 +4104,26 @@ async fn the_camera_of_one_phone_is_seen_on_another_as_its_system_wrote_it() {
     share.stop().await;
     assert!(share.ask().is_none());
     assert!(!share.written(ask.codec, ask.turn, data(0), true, 33));
-    assert!(phone_a.call().is_some_and(|call| !call.screen && call.camera));
+    assert!(
+        phone_a
+            .call()
+            .is_some_and(|call| !call.screen && call.camera)
+    );
     eventually(&mut told_b, || found(&phone_b).is_none()).await;
     phone_a.stop_camera().await;
-    let stale = phone_a.prepare_screen().expect("consent requested before leaving");
+    let stale = phone_a
+        .prepare_screen()
+        .expect("consent requested before leaving");
     phone_a.leave_call().await;
-    phone_a.join_call(server.id.clone(), voice.id.clone()).await.unwrap();
+    phone_a
+        .join_call(server.id.clone(), voice.id.clone())
+        .await
+        .unwrap();
     eventually(&mut told_a, || joined(&phone_a, &ben.id)).await;
-    assert!(!stale.start(320, 240).await.unwrap(), "old consent must not cross calls");
+    assert!(
+        !stale.start(320, 240).await.unwrap(),
+        "old consent must not cross calls"
+    );
     assert!(phone_a.call().is_some_and(|call| !call.screen));
     phone_a.leave_call().await;
     phone_b.leave_call().await;

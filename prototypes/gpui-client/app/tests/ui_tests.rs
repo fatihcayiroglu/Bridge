@@ -3265,6 +3265,7 @@ mod world {
 mod presses {
     use super::*;
     use bridge_gpui_client::{
+        i18n::{self, Locale, Msg},
         messaging::{Cmd as MsgCmd, ConvKey, Event as MsgEvent},
         notifications,
         state::Panel,
@@ -3818,7 +3819,8 @@ mod presses {
         h.cx.simulate_input("Nerede?");
         h.keys("enter");
         assert!(h.drain().is_empty());
-        assert!(alerts(&mut h).iter().any(|a| a.contains("2-10")));
+        let needed = i18n::text(Locale::Tr, Msg::PollOptionsNeeded);
+        assert!(alerts(&mut h).contains(&needed.to_string()));
         let options = field(&mut h, "Seçenekler, her satırda bir tane (Shift+Enter)").unwrap();
         h.ask(options, Action::Focus);
         h.cx.simulate_input("ev");

@@ -106,7 +106,9 @@ impl Bridge {
         let session = inner.session()?;
         let all = match game.as_str() {
             "mini-golf" => inner.heard(inner.api.game_courses(&session, &server_id).await)?,
-            "parkour-party" => inner.heard(inner.api.parkour_courses(&session, &server_id).await)?,
+            "parkour-party" => {
+                inner.heard(inner.api.parkour_courses(&session, &server_id).await)?
+            }
             _ => return Ok(Vec::new()),
         };
         Ok(all

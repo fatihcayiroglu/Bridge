@@ -174,7 +174,9 @@ pub(crate) fn spawn_written_sender(
             while !stop2.load(Ordering::Acquire) {
                 let Some(one) = source.next_written_until(&stop2) else {
                     // A codec change cancels the old transport, even when a static screen has no new frame.
-                    if stop2.load(Ordering::Acquire) { break; }
+                    if stop2.load(Ordering::Acquire) {
+                        break;
+                    }
                     return;
                 };
                 if stop2.load(Ordering::Acquire) {

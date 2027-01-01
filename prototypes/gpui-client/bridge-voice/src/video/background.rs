@@ -117,7 +117,11 @@ impl BackgroundProcessor {
                     *vp = blend_byte(*vp, bv, m);
                 }
             }
-            BackgroundEffect::VirtualImage { width, height, data } => {
+            BackgroundEffect::VirtualImage {
+                width,
+                height,
+                data,
+            } => {
                 let expected = I420Frame::byte_len(*width, *height);
                 if *width >= 2 && *height >= 2 && data.len() == expected {
                     let (bw, bh) = (*width as usize, *height as usize);
@@ -307,7 +311,10 @@ mod tests {
         assert_eq!(frame.y()[center_idx], center_before);
         // Interior background pixel (6, 6) is smoothed toward checkerboard mean (~125)
         let bg_px = frame.y()[6 * 64 + 6];
-        assert!((110..=145).contains(&bg_px), "expected blurred background near 125, got {bg_px}");
+        assert!(
+            (110..=145).contains(&bg_px),
+            "expected blurred background near 125, got {bg_px}"
+        );
         assert_eq!(proc.stats().frames_processed, 1);
         assert!(!proc.stats().auto_disabled_for_budget);
     }
@@ -315,7 +322,11 @@ mod tests {
     #[test]
     fn virtual_color_and_virtual_image_replace_only_background() {
         let mut proc = BackgroundProcessor::new(
-            BackgroundEffect::VirtualColor { y: 40, u: 200, v: 90 },
+            BackgroundEffect::VirtualColor {
+                y: 40,
+                u: 200,
+                v: 90,
+            },
             Duration::from_millis(50),
         );
         let mut frame = checkerboard_frame(64, 48);
@@ -341,10 +352,8 @@ mod tests {
 
     #[test]
     fn budget_guard_auto_disables_when_frame_budget_is_exceeded() {
-        let mut proc = BackgroundProcessor::new(
-            BackgroundEffect::Blur { radius: 8 },
-            Duration::ZERO,
-        );
+        let mut proc =
+            BackgroundProcessor::new(BackgroundEffect::Blur { radius: 8 }, Duration::ZERO);
         let mut frame = checkerboard_frame(64, 48);
         for _ in 0..5 {
             proc.process(&mut frame);

@@ -100,7 +100,11 @@ pub trait WrittenSource: Send {
     /// Waits for a picture or cancellation of this transport. A source that can wait indefinitely
     /// (a static screen) overrides this so codec renegotiation can retrieve it without a new frame.
     fn next_written_until(&mut self, stop: &AtomicBool) -> Option<Written> {
-        if stop.load(std::sync::atomic::Ordering::Acquire) { None } else { self.next_written() }
+        if stop.load(std::sync::atomic::Ordering::Acquire) {
+            None
+        } else {
+            self.next_written()
+        }
     }
     /// The size of the pictures, in pixels.
     fn size(&self) -> (u32, u32);

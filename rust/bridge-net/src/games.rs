@@ -203,7 +203,9 @@ impl Api {
                 !(2..=40).contains(&r.platforms) || !(1..r.platforms).contains(&r.checkpoints)
             })
         {
-            return Err(crate::ApiError::Decode("invalid parkour course list".into()));
+            return Err(crate::ApiError::Decode(
+                "invalid parkour course list".into(),
+            ));
         }
         Ok(answer
             .courses
@@ -241,10 +243,7 @@ impl Api {
             ("parkour-party", None, Some(_)) => Vec::new(),
             _ => return Err(crate::ApiError::Decode("unexpected course layout".into())),
         };
-        let pars = holes
-            .iter()
-            .filter_map(|h| h["par"].as_u64())
-            .sum::<u64>();
+        let pars = holes.iter().filter_map(|h| h["par"].as_u64()).sum::<u64>();
         Ok(GameCourse {
             id: kept.id,
             name: kept.name,

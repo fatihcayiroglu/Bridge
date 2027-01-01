@@ -363,8 +363,12 @@ impl Inner {
         };
         self.kept_up();
         if let Some(call) = &call {
-            if let Some(camera) = &call.camera { camera.end(); }
-            if let Some(screen) = &call.screen { screen.end(); }
+            if let Some(camera) = &call.camera {
+                camera.end();
+            }
+            if let Some(screen) = &call.screen {
+                screen.end();
+            }
         }
         if let Some(session) = call.and_then(|call| call.session) {
             crate::spawn(async move { session.close_local().await });
@@ -620,7 +624,7 @@ impl Bridge {
             people,
             videos: inner.call_videos(&stats, &call.pictures),
             camera: call.camera.is_some(),
-                screen: call.screen.is_some(),
+            screen: call.screen.is_some(),
         })
     }
 

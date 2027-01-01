@@ -59,6 +59,17 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `electron/`; tests that use a second loopback address fail there and pass in CI.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2027-01-01 (codex): PR #774 failing-gate remediation
+
+- At `1ba8ccef`, PR #774 had 8 completed workflows, 5 failing. All 16,288 server unit tests passed, but the branch gate was 89.78% (required 90%).
+- Applied the exact rustfmt hunks in the Rust / GPUI runner logs across nine files, without changing the format check.
+- The GPUI keyboard poll test expected ASCII `2-10` but the Turkish accessibility string had changed to an en dash. It now checks the actual localized validation alert, still requiring no vote/create command to be sent for invalid input.
+- The Android shell test now executes the packaged inline theme bootstrap for all six themes (including contrast), system preferences and invalid saved values, instead of matching an obsolete five-item source literal.
+- Native iOS warnings-as-errors: immutable socket address length is bound with `let`; the address alone remains mutable for the pointer API.
+- The Self-host Compose artifact showed Cargo unable to load `bridge-voice/Cargo.toml` through the phone workspace. Copy the voice crate and its workspace manifest into the existing WASM build stage; runtime image unchanged.
+- Added unit coverage for game-course permission gating, strict parsing, tenant scope, version conflicts, audit behavior and transactional persistence/error paths; the real PostgreSQL integration suite stays unchanged. The CI artifact showed 142 branches across the two files had zero unit coverage.
+- Local evidence: 33 route and 12 repository cases executed using the fetched production source with test-only in-memory dependencies and a local Express harness; six saved themes and four fallback/system cases executed in Node. The complete Jest, Rust, Xcode and Docker gates are NOT claimed locally; the PR CI must verify these. No coverage thresholds, feature security rules, or workflows were changed.
+
 ## Batch of 2027-01-01 (antigravity): iOS ReplayKit, GPU video/HDR10, local background effects, desktop cue volume, and CI readiness
 
 - **iOS ReplayKit screen sharing** (`native-mobile/ios/BridgeBroadcast/`, `native-mobile/ios/Shared/ScreenBroadcastProtocol.swift`,

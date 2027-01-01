@@ -118,7 +118,9 @@ impl Camera {
 
     fn ask(&self) -> Option<CameraAsk> {
         let state = self.state();
-        if state.ended { return None; }
+        if state.ended {
+            return None;
+        }
         Some(CameraAsk {
             codec: state.codec?.into(),
             whole: state
@@ -134,7 +136,14 @@ impl Camera {
         self.written_at(None, codec, data, whole, lasts)
     }
 
-    fn written_at(&self, turn: Option<u32>, codec: Codec, data: Vec<u8>, whole: bool, lasts: Duration) -> bool {
+    fn written_at(
+        &self,
+        turn: Option<u32>,
+        codec: Codec,
+        data: Vec<u8>,
+        whole: bool,
+        lasts: Duration,
+    ) -> bool {
         let mut state = self.state();
         if state.ended
             || turn.is_some_and(|turn| turn != state.turn)
@@ -398,18 +407,29 @@ impl std::fmt::Debug for ScreenShare {
 impl ScreenShare {
     fn current(&self, inner: &Inner) -> bool {
         inner.calls().now.as_ref().is_some_and(|call| {
-            !call.listening && call.session.as_ref().is_some_and(|s| Arc::ptr_eq(s, &self.session))
-                && call.screen.as_ref().is_some_and(|s| Arc::ptr_eq(s, &self.feed))
+            !call.listening
+                && call
+                    .session
+                    .as_ref()
+                    .is_some_and(|s| Arc::ptr_eq(s, &self.session))
+                && call
+                    .screen
+                    .as_ref()
+                    .is_some_and(|s| Arc::ptr_eq(s, &self.feed))
         })
     }
 
     // The slot stays occupied until the transport has stopped, so late cleanup cannot stop a newer share.
     async fn clear(inner: Arc<Inner>, session: Arc<bridge_voice::VoiceSession>, feed: Arc<Camera>) {
         let owns = |call: &crate::call::Call| {
-            call.session.as_ref().is_some_and(|s| Arc::ptr_eq(s, &session))
+            call.session
+                .as_ref()
+                .is_some_and(|s| Arc::ptr_eq(s, &session))
                 && call.screen.as_ref().is_some_and(|s| Arc::ptr_eq(s, &feed))
         };
-        if !inner.calls().now.as_ref().is_some_and(&owns) { return; }
+        if !inner.calls().now.as_ref().is_some_and(&owns) {
+            return;
+        }
         let _ = session.stop_video(VideoKind::Screen).await;
         {
             let mut calls = inner.calls();
@@ -426,29 +446,47 @@ impl ScreenShare {
     /// Start only after the system returned capture consent. No source can be moved to a different call.
     pub async fn start(&self, width: u32, height: u32) -> Result<bool, Trouble> {
         let _serial = self.lifecycle.lock().await;
-        if self.used.swap(true, Ordering::AcqRel) || self.feed.state().ended
-            || !(16..=1920).contains(&width) || !(16..=1920).contains(&height) {
+        if self.used.swap(true, Ordering::AcqRel)
+            || self.feed.state().ended
+            || !(16..=1920).contains(&width)
+            || !(16..=1920).contains(&height)
+        {
             return Ok(false);
         }
-        let Some(inner) = self.inner.upgrade() else { return Ok(false); };
+        let Some(inner) = self.inner.upgrade() else {
+            return Ok(false);
+        };
         self.feed.state().size = (width, height);
         {
             let mut calls = inner.calls();
-            let Some(call) = calls.now.as_mut() else { return Ok(false); };
-            if call.listening || call.screen.is_some()
-                || !call.session.as_ref().is_some_and(|s| Arc::ptr_eq(s, &self.session)) {
+            let Some(call) = calls.now.as_mut() else {
+                return Ok(false);
+            };
+            if call.listening
+                || call.screen.is_some()
+                || !call
+                    .session
+                    .as_ref()
+                    .is_some_and(|s| Arc::ptr_eq(s, &self.session))
+            {
                 return Ok(false);
             }
             call.screen = Some(self.feed.clone());
         }
-        let started = self.session.start_written_video_until(
-            VideoKind::Screen,
-            Box::new(CameraFeed(self.feed.clone())),
-            || self.feed.state().ended || !self.current(&inner),
-        ).await;
+        let started = self
+            .session
+            .start_written_video_until(
+                VideoKind::Screen,
+                Box::new(CameraFeed(self.feed.clone())),
+                || self.feed.state().ended || !self.current(&inner),
+            )
+            .await;
         if matches!(&started, Ok(Some(_))) {
             let until = std::time::Instant::now() + Duration::from_secs(2);
-            while std::time::Instant::now() < until && self.current(&inner) && !self.feed.state().ended {
+            while std::time::Instant::now() < until
+                && self.current(&inner)
+                && !self.feed.state().ended
+            {
                 if self.feed.ask().is_some() {
                     inner.tell(Changed::Call);
                     return Ok(true);
@@ -458,27 +496,57 @@ impl ScreenShare {
         }
         self.feed.end();
         Self::clear(inner, self.session.clone(), self.feed.clone()).await;
-        if started.is_err() { Err(Trouble::Unexpected) } else { Ok(false) }
+        if started.is_err() {
+            Err(Trouble::Unexpected)
+        } else {
+            Ok(false)
+        }
     }
 
     /// The codec and keyframe requested, or None once this share has ended.
     pub fn ask(&self) -> Option<CameraAsk> {
         let inner = self.inner.upgrade()?;
-        if !self.current(&inner) || self.session.stats().video_sources_ended.iter().any(|key| key == "screen") {
+        if !self.current(&inner)
+            || self
+                .session
+                .stats()
+                .video_sources_ended
+                .iter()
+                .any(|key| key == "screen")
+        {
             return None;
         }
         self.feed.ask()
     }
 
     /// Reject pictures from a stopped share, a previous codec, or a different call.
-    pub fn written(&self, codec: VideoCodec, turn: u32, data: Vec<u8>, whole: bool, lasts_ms: u32) -> bool {
-        let Some(inner) = self.inner.upgrade() else { return false; };
-        if !self.current(&inner) { return false; }
-        self.feed.written_at(Some(turn), codec.into(), data, whole, Duration::from_millis(u64::from(lasts_ms)))
+    pub fn written(
+        &self,
+        codec: VideoCodec,
+        turn: u32,
+        data: Vec<u8>,
+        whole: bool,
+        lasts_ms: u32,
+    ) -> bool {
+        let Some(inner) = self.inner.upgrade() else {
+            return false;
+        };
+        if !self.current(&inner) {
+            return false;
+        }
+        self.feed.written_at(
+            Some(turn),
+            codec.into(),
+            data,
+            whole,
+            Duration::from_millis(u64::from(lasts_ms)),
+        )
     }
 
     /// Revoking capture immediately rejects any later frames, even if transport cleanup takes longer.
-    pub fn revoke(&self) { self.feed.end(); }
+    pub fn revoke(&self) {
+        self.feed.end();
+    }
 
     /// Release the transport after revocation.
     pub async fn stop(&self) {
@@ -509,7 +577,9 @@ impl Bridge {
         let inner = self.inner_arc();
         let calls = inner.calls();
         let call = calls.now.as_ref()?;
-        if call.listening || call.screen.is_some() { return None; }
+        if call.listening || call.screen.is_some() {
+            return None;
+        }
         Some(Arc::new(ScreenShare {
             inner: Arc::downgrade(inner),
             session: call.session.clone()?,
@@ -737,9 +807,14 @@ mod tests {
             returned.send(feed).unwrap();
         });
         waiting.recv_timeout(Duration::from_secs(1)).unwrap();
-        assert!(ready.recv_timeout(Duration::from_millis(100)).is_err(), "no picture yet");
+        assert!(
+            ready.recv_timeout(Duration::from_millis(100)).is_err(),
+            "no picture yet"
+        );
         stopping.store(true, Ordering::Release);
-        let mut recovered = ready.recv_timeout(Duration::from_secs(1)).expect("cancelled without a frame");
+        let mut recovered = ready
+            .recv_timeout(Duration::from_secs(1))
+            .expect("cancelled without a frame");
         thread.join().unwrap();
         assert!(recovered.begin(Codec::Vp8, Arc::new(AtomicBool::new(true))));
         assert_eq!(screen.ask().unwrap().codec, VideoCodec::Vp8);
