@@ -15,6 +15,7 @@ import { router as dmRouter }               from '../routes/dm';
 import serverGifsRouter                     from '../routes/serverGifs';
 import scheduledRouter                      from '../routes/scheduled';
 import healthRouter, { iceConfigHandler }  from '../routes/health';
+import transportRouter from '../routes/transport';
 import { swaggerRouter }                    from '../lib/swagger';
 import mediaRouter                          from '../routes/media';
 import customEmojiRouter                    from '../routes/customEmoji';
@@ -152,6 +153,8 @@ export function setupRoutes(app: Application): void {
   mountApi('/servers/:id/gifs', serverGifsRouter);
   mountApi('/scheduled', scheduledRouter);
   mountApi('/health', healthRouter);
+  // D10-05-02: whether this server offers WebTransport beside WebSocket.
+  mountApi('/transport', transportRouter);
   // Sprint 120: I7 — /api/rtc/ice-config yalnızca bu endpoint'i açar.
   // Önceden tüm healthRouter /api/rtc'ye mount ediliyordu; bu /api/rtc/stats,
   // /api/rtc/ready gibi istenmeyen path'leri açıyordu.

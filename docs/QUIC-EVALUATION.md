@@ -42,9 +42,9 @@ The ranges are of four to six runs on one machine; the QUIC numbers spread more 
 
 ## What it would take, and what stays open
 
-- **No HTTP/3 server in the stack.** Node has no stable QUIC or HTTP/3 server, so the server side would be a new
-  component: a Rust sidecar with quinn (and `h3` with WebTransport for browsers) next to the Node server, or a proxy in
-  front of it. This is an architecture decision and is not made here.
+- **No HTTP/3 server in the stack.** Node has no stable QUIC or HTTP/3 server, so the server side is a new component.
+  Since 2027-01-01 it is the Rust door of docs/WEBTRANSPORT.md (`rust/bridge-webtransport`, WebTransport on quinn),
+  which carries Socket.IO's stream to the Node server over loopback; off unless the operator runs it.
 - **UDP on the host.** QUIC needs UDP 443 open to the server, and some networks block it; WebSocket stays the
   default and the fallback either way. The transport choice that already exists in the client
   (`client/staging/bridge-core/transport/transport-negotiation.ts`: WebSocket always offered, another transport only

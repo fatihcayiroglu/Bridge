@@ -266,6 +266,49 @@
         }
       }
     },
+    "/transport": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "The transports this server offers",
+        "description": "WebSocket always; WebTransport too when the operator runs the WebTransport door beside the server (D10-05-02). A browser tries WebTransport only where it is offered.",
+        "operationId": "get_transport",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The protocol version and the transports offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "protocolVersion",
+                    "transports"
+                  ],
+                  "properties": {
+                    "protocolVersion": {
+                      "type": "integer",
+                      "example": 1
+                    },
+                    "transports": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "websocket",
+                          "webtransport"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health/regions": {
       "get": {
         "tags": [
