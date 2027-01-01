@@ -44,7 +44,7 @@ RUN('real PostgreSQL — server event recurrence (099)', () => {
   });
 
   it('CONTROL: half-set, unknown or out-of-range rules are refused by the database', async () => {
-    const start = new Date('2027-01-01T10:00:00Z');
+    const start = new Date(Date.now() + 365 * 86_400_000);
     for (const [id, freq, count] of [['h1', 'weekly', null], ['h2', null, 3], ['h3', 'yearly', 3], ['h4', 'daily', 1], ['h5', 'daily', 53]] as const) {
       await expect(insert(id, start, freq, count)).rejects.toThrow(/server_events_recurrence_valid|check constraint/i);
     }
