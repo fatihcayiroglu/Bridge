@@ -478,7 +478,8 @@ final class SessionTests: XCTestCase {
     }
 
     func testReplayKitBroadcastSocketRoundTripAndStop() throws {
-        let path = NSTemporaryDirectory() + "bridge-screen-\(UUID().uuidString.prefix(8)).sock"
+        // iOS Simulator's NSTemporaryDirectory() exceeds the 104-byte sockaddr_un.sun_path limit.
+        let path = "/tmp/br-\(UUID().uuidString.prefix(8)).sock"
         let server = try XCTUnwrap(BroadcastSocketServer.bind(path: path))
         defer { server.close() }
 

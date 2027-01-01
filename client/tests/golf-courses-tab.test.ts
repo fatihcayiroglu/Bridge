@@ -243,4 +243,83 @@ describe('GolfCoursesTab', () => {
     await press('Delete');
     await waitFor(() => expect(asked('DELETE /p1')).toHaveLength(1));
   });
+
+  it('draws walls, slopes, tee and cup on the map, reorders and removes holes, and handles keyboard undo/redo', async () => {
+    render(GolfCoursesTab, { props: { store: { serverId: 's1' } as never } });
+    await press('New course');
+    const svg = await screen.findByRole('img');
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 480, height: 240, right: 480, bottom: 240, x: 0, y: 0, toJSON: () => ({}) });
+
+    // Draw a wall and a slope via pointer events, plus pointercancel
+    await fireEvent.pointerDown(svg, { clientX: 120, clientY: 24, pointerId: 1 });
+    await fireEvent.pointerMove(svg, { clientX: 168, clientY: 72, pointerId: 1 });
+    await fireEvent.pointerUp(svg, { pointerId: 1 });
+    await fireEvent.pointerDown(svg, { clientX: 120, clientY: 24, pointerId: 1 });
+    await fireEvent.pointerCancel(svg, { pointerId: 1 });
+
+    await fireEvent.click(screen.getByLabelText('Slope'));
+    await fireEvent.pointerDown(svg, { clientX: 240, clientY: 48, pointerId: 2 });
+    await fireEvent.pointerMove(svg, { clientX: 312, clientY: 120, pointerId: 2 });
+    await fireEvent.pointerUp(svg, { pointerId: 2 });
+
+    // Place tee and cup via pointer events
+    await fireEvent.click(screen.getByLabelText('Tee'));
+    await fireEvent.pointerDown(svg, { clientX: 48, clientY: 120, pointerId: 3 });
+    await fireEvent.click(screen.getByLabelText('Cup'));
+    await fireEvent.pointerDown(svg, { clientX: 432, clientY: 120, pointerId: 4 });
+
+    // Edit hole metadata (name, width, par), tee/cup coordinates, and slope pull before removing
+    await fireEvent.change(screen.getByLabelText('Hole name'), { target: { value: 'Fairway' } });
+    await fireEvent.change(screen.getAllByLabelText('Width')[0]!, { target: { value: '22' } });
+    await fireEvent.change(screen.getByLabelText('Par'), { target: { value: '4' } });
+    await fireEvent.change(screen.getAllByLabelText('Across')[0]!, { target: { value: '2.5' } });
+    await fireEvent.change(screen.getAllByLabelText('Along')[0]!, { target: { value: '5.5' } });
+    await fireEvent.change(screen.getByLabelText('Pull across'), { target: { value: '1.5' } });
+    await fireEvent.change(screen.getByLabelText('Pull along'), { target: { value: '-0.5' } });
+    const removeButtons = screen.getAllByRole('button', { name: 'Remove' });
+    await fireEvent.click(removeButtons[removeButtons.length - 1]!); // remove slope
+    await fireEvent.click(removeButtons[0]!); // remove wall
+
+    // Add hole 2, reorder earlier/later, switch tabs, and remove hole
+    await press('Add a hole');
+    await press('Earlier');
+    await press('Later');
+    await fireEvent.click(screen.getByRole('tab', { name: 'Hole 1' }));
+    await press('Remove this hole');
+
+    // Keyboard Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y outside input, and ignored inside input
+    await fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    await fireEvent.keyDown(window, { key: 'z', ctrlKey: true, shiftKey: true });
+    await fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
+    const nameInput = screen.getByLabelText('Course name');
+    await fireEvent.keyDown(nameInput, { key: 'z', ctrlKey: true });
+
+    await press('Close');
+    expect(await screen.findByText('Harbour')).toBeTruthy();
+  });
+
+  it('handles empty version list, toggling versions closed, and error responses on open/versions/delete', async () => {
+    replies['GET /c1/versions'] = [200, { versions: [] }];
+    render(GolfCoursesTab, { props: { store: { serverId: 's1' } as never } });
+    await press('Edit');
+    await press('Earlier versions');
+    expect(await screen.findByTestId('golf-course-versions')).toBeTruthy();
+    await press('Earlier versions'); // toggle closed
+    expect(screen.queryByTestId('golf-course-versions')).toBeNull();
+
+    // Error on versions fetch
+    replies['GET /c1/versions'] = [500, { code: 'FAILED' }];
+    await press('Earlier versions');
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    await press('Close');
+
+    // Error on delete and open
+    replies['DELETE /c1'] = [403, { code: 'FORBIDDEN' }];
+    await press('Delete');
+    expect(await screen.findByRole('alert')).toBeTruthy();
+
+    replies['GET /c1'] = [404, { code: 'NOT_FOUND' }];
+    await press('Edit');
+    expect(await screen.findByRole('alert')).toBeTruthy();
+  });
 });
