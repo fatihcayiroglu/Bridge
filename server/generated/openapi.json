@@ -8407,6 +8407,106 @@
         "operationId": "delete_channel_form"
       }
     },
+    "/channels/{cid}/forms/{id}/versions": {
+      "get": {
+        "tags": [
+          "Channels"
+        ],
+        "summary": "The earlier versions of a form, the newest first (its maker or a moderator; at most 20)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Each version, its title, how many questions it had and when it was made"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not theirs"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "operationId": "get_channels_cid_forms_id_versions"
+      }
+    },
+    "/channels/{cid}/forms/{id}/versions/{version}": {
+      "get": {
+        "tags": [
+          "Channels"
+        ],
+        "summary": "One earlier version of a form, to be brought back by saving it again (its maker or a moderator)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The version"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not theirs"
+          },
+          "404": {
+            "description": "No such version"
+          }
+        },
+        "operationId": "get_channels_cid_forms_id_versions_version"
+      }
+    },
     "/channels/{cid}/forms/{id}/response": {
       "put": {
         "tags": [
@@ -12009,6 +12109,106 @@
           }
         },
         "operationId": "delete_servers_sid_dashboards_id"
+      }
+    },
+    "/servers/{sid}/dashboards/{id}/versions": {
+      "get": {
+        "tags": [
+          "Stats"
+        ],
+        "summary": "The earlier versions of a dashboard, the newest first (at most 20)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Each version, its name, how many tiles it had and when it was made"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not a member, or without MANAGE_SERVER"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "operationId": "get_servers_sid_dashboards_id_versions"
+      }
+    },
+    "/servers/{sid}/dashboards/{id}/versions/{version}": {
+      "get": {
+        "tags": [
+          "Stats"
+        ],
+        "summary": "One earlier version of a dashboard, to be brought back by saving it again",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The version"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not a member, or without MANAGE_SERVER"
+          },
+          "404": {
+            "description": "No such version"
+          }
+        },
+        "operationId": "get_servers_sid_dashboards_id_versions_version"
       }
     },
     "/servers/{sid}/stats": {
@@ -18704,6 +18904,106 @@
           }
         },
         "operationId": "get_channel_whiteboard_svg"
+      }
+    },
+    "/channels/{cid}/whiteboards/{id}/versions": {
+      "get": {
+        "tags": [
+          "Channels"
+        ],
+        "summary": "The earlier versions of a whiteboard, the newest first (at most 20)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Each version, its title, how many strokes it had and when it was saved"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not a member, or the channel's history may not be read"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "operationId": "get_channels_cid_whiteboards_id_versions"
+      }
+    },
+    "/channels/{cid}/whiteboards/{id}/versions/{version}": {
+      "get": {
+        "tags": [
+          "Channels"
+        ],
+        "summary": "One earlier version of a whiteboard, to be opened in a drawing session and saved again",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The version with its strokes"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not a member, or the channel's history may not be read"
+          },
+          "404": {
+            "description": "No such version"
+          }
+        },
+        "operationId": "get_channels_cid_whiteboards_id_versions_version"
       }
     },
     "/servers/{sid}/workspace/files": {

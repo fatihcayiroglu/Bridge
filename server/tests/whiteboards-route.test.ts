@@ -3,7 +3,7 @@ import express from 'express';
 import request from 'supertest';
 
 const mockPerms = new Map<string, number>();
-const mockBoards = { list: jest.fn(), find: jest.fn(), create: jest.fn(), change: jest.fn(), remove: jest.fn() };
+const mockBoards = { list: jest.fn(), find: jest.fn(), create: jest.fn(), change: jest.fn(), remove: jest.fn(), versions: jest.fn(), version: jest.fn() };
 
 jest.mock('../middleware/auth', () => ({
   authMiddleware: (req: { user?: unknown; headers: Record<string, string> }, _res: unknown, next: () => void) => {
@@ -47,7 +47,7 @@ it('is closed to who may not read the channel, and to channels of another commun
   mockPerms.set('blind', PERMS.VIEW_CHANNELS);
   for (const who of ['stranger', 'blind', 'broken']) {
     for (const [method, path, body] of [
-      ['get', '/c/whiteboards'], ['get', '/c/whiteboards/b'], ['get', '/c/whiteboards/b/svg'],
+      ['get', '/c/whiteboards'], ['get', '/c/whiteboards/b'], ['get', '/c/whiteboards/b/svg'], ['get', '/c/whiteboards/b/versions'], ['get', '/c/whiteboards/b/versions/1'],
       ['post', '/c/whiteboards', { title: 'x', strokes: [] }], ['put', '/c/whiteboards/b', { title: 'x', version: 1 }], ['delete', '/c/whiteboards/b'],
     ] as const) {
       expect((await call(method, path, body as object | undefined, who)).status).toBe(403);
@@ -127,4 +127,30 @@ it('refuses a change without its version or with bad strokes, and says when it c
   expect(res.body).toMatchObject({ code: 'CHANGED', current: { version: 3 } });
   mockBoards.find.mockResolvedValue(null);
   expect((await call('delete', '/c/whiteboards/b')).status).toBe(404);
+});
+
+it('gives who may read the channel the earlier versions of a board and one of them, not to be kept by anybody in between', async () => {
+  mockPerms.set('reader', READER);
+  const LIST = [{ version: 1, title: 'Plan', strokeCount: 1, savedAt: 1 }];
+  mockBoards.versions.mockResolvedValue(LIST);
+  const listed = await call('get', '/c/whiteboards/b/versions', undefined, 'reader');
+  expect(listed.body).toEqual({ versions: LIST });
+  expect(listed.headers['cache-control']).toBe('private, no-store');
+  expect(mockBoards.versions).toHaveBeenCalledWith('c', 'b');
+  const ONE = { version: 1, title: 'Plan', strokes: [STROKE], savedAt: 1 };
+  mockBoards.version.mockResolvedValue(ONE);
+  const one = await call('get', '/c/whiteboards/b/versions/1', undefined, 'reader');
+  expect(one.body).toEqual(ONE);
+  expect(one.headers['cache-control']).toBe('private, no-store');
+  expect(mockBoards.version).toHaveBeenCalledWith('c', 'b', 1);
+});
+
+it('says when there is no such board or version, and asks nothing for a version that cannot be', async () => {
+  mockBoards.versions.mockResolvedValue(null);
+  expect((await call('get', '/c/whiteboards/b/versions')).status).toBe(404);
+  mockBoards.version.mockResolvedValue(null);
+  expect((await call('get', '/c/whiteboards/b/versions/7')).status).toBe(404);
+  mockBoards.version.mockClear();
+  for (const bad of ['0', '-3', 'x', '2.5']) expect((await call('get', `/c/whiteboards/b/versions/${bad}`)).status).toBe(404);
+  expect(mockBoards.version).not.toHaveBeenCalled();
 });

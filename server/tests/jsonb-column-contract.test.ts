@@ -155,6 +155,8 @@ describe('JSONB kolon sozlesmesi', () => {
      'GameCourseRepository.change — ham INSERT, onceki parkurun layout degeri JSON.stringify ile $4::jsonb olarak yazilir (migration 147)'],
     ['community_dashboards.tiles',
      'DashboardRepository.create/change — ham INSERT ve UPDATE, deger JSON.stringify(tiles) ile $4::jsonb olarak yazilir (migration 141)'],
+    ['whiteboard_versions.strokes',
+     'WhiteboardRepository.change — ham INSERT, onceki tahtanin strokes degeri JSON.stringify ile $5::jsonb olarak yazilir (migration 149)'],
     ['dashboard_versions.tiles',
      'DashboardRepository.change — ham INSERT, onceki panonun tiles degeri JSON.stringify ile $5::jsonb olarak yazilir (migration 148)'],
     ['channel_form_versions.questions',

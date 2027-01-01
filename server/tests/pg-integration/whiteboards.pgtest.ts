@@ -79,6 +79,38 @@ RUN('whiteboards of a channel', () => {
     await call('owner', 'delete', `/${made.id}`).expect(404);
   });
 
+  test('each change keeps the board as it was, the newest twenty, for whoever may look at it (D10-20-10)', async () => {
+    const made = (await call('anna', 'post', '', BOARD).expect(201)).body;
+    expect((await call('anna', 'get', `/${made.id}/versions`).expect(200)).body.versions).toEqual([]);
+    // The same again keeps nothing, nor does a late change.
+    await call('anna', 'put', `/${made.id}`, { title: 'Plan', version: 1 }).expect(200);
+    await call('anna', 'put', `/${made.id}`, { title: 'Plan v2', version: 1, strokes: [STROKE] }).expect(200);
+    await call('anna', 'put', `/${made.id}`, { title: 'Late', version: 1 }).expect(409);
+    expect((await call('owner', 'get', `/${made.id}/versions`).expect(200)).body.versions)
+      .toEqual([{ version: 1, title: 'Plan', strokeCount: 2, savedAt: made.updatedAt }]);
+    expect((await call('anna', 'get', `/${made.id}/versions/1`).expect(200)).body)
+      .toEqual({ version: 1, title: 'Plan', strokes: made.strokes, savedAt: made.updatedAt });
+    await call('anna', 'get', `/${made.id}/versions/2`).expect(404);
+    await call('anna', 'get', `/${made.id}/versions/x`).expect(404);
+    await call('outside', 'get', `/${made.id}/versions`).expect(403);
+    await call('outside', 'get', `/${made.id}/versions/1`).expect(403);
+    await call('owner', 'get', `/${made.id}/versions`, {}, C2).expect(404);
+    await call('owner', 'get', `/${made.id}/versions/1`, {}, C2).expect(404);
+    let version = 2;
+    for (let i = 0; i < 25; i += 1) version = (await call('anna', 'put', `/${made.id}`, { title: `P${i}`, version }).expect(200)).body.version;
+    const kept = (await call('anna', 'get', `/${made.id}/versions`)).body.versions as Array<{ version: number }>;
+    expect(kept).toHaveLength(20);
+    expect([kept[0]!.version, kept.at(-1)!.version]).toEqual([version - 1, version - 20]);
+    await call('anna', 'delete', `/${made.id}`).expect(200);
+    expect(await q('SELECT 1 FROM whiteboard_versions WHERE "boardId" = $1', [made.id])).toEqual([]);
+    // Those of a board go with its channel too.
+    const other = (await call('anna', 'post', '', BOARD, C2).expect(201)).body;
+    await call('anna', 'put', `/${other.id}`, { title: 'Again', version: 1 }, C2).expect(200);
+    expect(await q('SELECT version FROM whiteboard_versions WHERE "boardId" = $1', [other.id])).toEqual([{ version: 1 }]);
+    await q('DELETE FROM channels WHERE _id = $1', [C2]);
+    expect(await q('SELECT 1 FROM whiteboard_versions WHERE "boardId" = $1', [other.id])).toEqual([]);
+  });
+
   test('so many for a channel, even when saved at once; they go with the channel and keep no name of a closed account', async () => {
     const all = await Promise.all(Array.from({ length: BOARDS_PER_CHANNEL_MAX + 3 }, (_, i) => call('owner', 'post', '', { title: `B${i}`, strokes: [] })));
     expect(all.filter((r) => r.status === 201)).toHaveLength(BOARDS_PER_CHANNEL_MAX);

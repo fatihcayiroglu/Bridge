@@ -124,6 +124,46 @@ describe('Draw Together page, saved whiteboards', () => {
     expect(sends('draw:save-board')).toEqual([{ channelId: 'c1', title: 'Retro' }]);
   });
 
+  it('lets the host see the earlier versions of a board changed before, and open one to save it again (D10-20-10)', () => {
+    deliver({ type: 'draw-together:boards', boards: [BOARD, { ...BOARD, id: 'b1', title: 'New', version: 1 }], may: { save: true, manage: false } });
+    const rows = [...document.querySelectorAll('#board-list > .board-row')];
+    // Only a board changed at least once has earlier versions.
+    expect(rows[1]!.querySelectorAll('button')).toHaveLength(2);
+    const earlier = [...rows[0]!.querySelectorAll('button')].at(-1)!;
+    expect(earlier.textContent).toBe('Sürümler');
+    expect(earlier.getAttribute('aria-label')).toBe('Sürümler: Plan');
+    earlier.click();
+    expect(sent).toContainEqual({ type: 'draw-together:list-board-versions', channelId: 'c1', sessionId: 's1', boardId: BOARD.id });
+    const place = document.querySelector<HTMLElement>('.board-versions')!;
+    expect(place.hidden).toBe(true);
+    // An answer for another board, or with no board, goes nowhere.
+    deliver({ type: 'draw-together:board-versions', boardId: 'other', versions: [{ version: 1, title: 'x', strokeCount: 1, savedAt: 1 }] });
+    deliver({ type: 'draw-together:board-versions', versions: [] });
+    expect(place.hidden).toBe(true);
+    deliver({ type: 'draw-together:board-versions', boardId: BOARD.id, versions: [{ version: 1, title: '<b>Old</b>', strokeCount: 4, savedAt: 1 }] });
+    expect(place.hidden).toBe(false);
+    expect(place.textContent).toContain('Sürüm 1 · 4 çizgi');
+    expect(place.querySelector('b')).toBeNull();
+    place.querySelector('button')!.click();
+    expect(sends('draw:open-board')).toEqual([{ channelId: 'c1', boardId: BOARD.id, version: 1 }]);
+    // Opened, it is drawn from the board as it is now, so saving it keeps it as the board's next version.
+    deliver({ type: 'draw-together:board-opened', boardId: BOARD.id, title: 'Plan', version: 2, earlier: 1, byUserId: 'me' });
+    expect($('board-status').textContent).toBe('“Plan”, 1. sürümüyle açıldı; saklamak için kaydet.');
+    sent.length = 0;
+    $('board-save-btn').click();
+    expect(sends('draw:save-board')).toEqual([{ channelId: 'c1', title: 'Plan', boardId: BOARD.id, version: 2 }]);
+  });
+
+  it('says when a board has no earlier versions yet, or they could not be read', () => {
+    deliver({ type: 'draw-together:boards', boards: [BOARD], may: { save: true, manage: false } });
+    deliver({ type: 'draw-together:board-versions', boardId: BOARD.id, versions: [] });
+    expect(document.querySelector<HTMLElement>('.board-versions')!.textContent).toBe('Henüz önceki sürüm yok.');
+    deliver({ type: 'draw-together:board-versions', boardId: BOARD.id, versions: [], failed: true });
+    expect(document.querySelector<HTMLElement>('.board-versions')!.hidden).toBe(true);
+    expect($('board-status').textContent).toBe('Sürümler yüklenemedi.');
+    expect($('board-status').classList.contains('error')).toBe(true);
+  });
+
   it('an unknown error code reads as a plain failure', () => {
     deliver({ type: 'draw-together:board-error', code: '<b>x</b>' });
     expect($('board-status').textContent).toBe('Tahta kaydedilemedi.');

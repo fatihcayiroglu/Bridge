@@ -21,7 +21,8 @@
 //   C→S  draw:cursor        Cursor pozisyonu
 //   S→C  draw:ended         Oturum bitti (son katılımcı veya activity:ended)
 //   C→S  draw:save-board    Çizimi kanalın bir tahtası olarak kaydet (D10-11-07; yazma yetkisi)
-//   C→S  draw:open-board    Kayıtlı bir tahtayı oturuma aç (host; tuvalin yerini alır)
+//   C→S  draw:open-board    Kayıtlı bir tahtayı, ya da { version } ile önceki bir sürümünü oturuma aç (host; tuvalin
+//                           yerini alır; önceki sürüm tahtanın bugünkü sürümünden yeniden kaydedilince geri gelir, D10-20-10)
 //   S→C  draw:board-saved   Tahta kaydedildi (odadaki herkese: başlık, sürüm, çizgi sayısı)
 //   S→C  draw:board-opened  Tahta açıldı (ardından draw:state gelir)
 //   S→C  draw:board-error   Kaydedilemedi/açılamadı: { code }
@@ -651,13 +652,18 @@ export function registerDrawTogetherHandlers(
     io.to(drawRoom(channelId)).emit('draw:board-saved', { board: summary, byUserId: user._id, displayName: user.displayName });
   });
 
-  onCanvasMutation('draw:open-board', async (data: { channelId: string; boardId?: unknown }) => {
+  onCanvasMutation('draw:open-board', async (data: { channelId: string; boardId?: unknown; version?: unknown }) => {
     const { channelId } = data;
     if (!validDrawId(data.boardId)) { boardError('INVALID'); return; }
+    if (data.version !== undefined && (!Number.isSafeInteger(data.version) || (data.version as number) < 1)) { boardError('INVALID'); return; }
     const boardId = data.boardId;
     if (!(await rightsIn(channelId)).read) { boardError('FORBIDDEN'); return; }
-    const board = await Whiteboards.find(channelId, boardId);
-    if (!board) { boardError('NOT_FOUND'); return; }
+    const current = await Whiteboards.find(channelId, boardId);
+    if (!current) { boardError('NOT_FOUND'); return; }
+    // An earlier version is drawn in place of the board as it is; saving it again keeps it, from the board's own version.
+    const earlier = data.version === undefined ? null : await Whiteboards.version(channelId, boardId, data.version as number);
+    if (data.version !== undefined && !earlier) { boardError('NOT_FOUND'); return; }
+    const board = earlier ? { ...current, title: earlier.title, strokes: earlier.strokes } : current;
     const opened = await drawStore.withLock(channelId, async () => {
       const session = await drawStore.get(channelId);
       if (!session || !session.participants.has(socket.id)) return null;
@@ -675,7 +681,9 @@ export function registerDrawTogetherHandlers(
     });
     if (!opened) return;
     const room = drawRoom(channelId);
-    io.to(room).emit('draw:board-opened', { boardId, title: board.title, version: board.version, byUserId: user._id });
+    io.to(room).emit('draw:board-opened', {
+      boardId, title: board.title, version: current.version, ...(earlier ? { earlier: earlier.version } : {}), byUserId: user._id,
+    });
     io.to(room).emit('draw:state', serializeSession(opened));
   });
 

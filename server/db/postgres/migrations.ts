@@ -1595,6 +1595,17 @@ const EXTRA_TABLES: string[] = [
   PRIMARY KEY ("formId", version)
 )`,
   `CREATE INDEX IF NOT EXISTS idx_channel_form_versions_channel ON channel_form_versions("channelId")`,
+  // Migration 149 — earlier versions of a channel's saved whiteboards (D10-20-10), SQL only (WhiteboardRepository).
+  `CREATE TABLE IF NOT EXISTS whiteboard_versions (
+  "channelId" TEXT NOT NULL REFERENCES channels(_id) ON DELETE CASCADE,
+  "boardId" TEXT NOT NULL,
+  version INTEGER NOT NULL CHECK (version >= 1),
+  title TEXT NOT NULL CHECK (char_length(title) BETWEEN 1 AND 80),
+  strokes JSONB NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(strokes) = 'array' AND jsonb_array_length(strokes) <= 1000),
+  "savedAt" BIGINT NOT NULL,
+  PRIMARY KEY ("boardId", version)
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_whiteboard_versions_channel ON whiteboard_versions("channelId")`,
   // 145: sessions the owner marked as their own device (D10-04-12). A record for the owner; no sign-in rule changes.
   `CREATE TABLE IF NOT EXISTS trusted_sessions (
     "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
