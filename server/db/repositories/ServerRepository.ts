@@ -271,8 +271,11 @@ class ServerRepository {
             ['world_rooms', 'channelId'],
             // Its earlier versions (migration 146), likewise.
             ['world_room_versions', 'channelId'],
-            // Whiteboards a channel keeps (migration 143); their FK to channels would remove them too.
+            // Whiteboards a channel keeps (migration 143) and their earlier versions (migration 149); their FK to channels would remove them too.
             ['channel_whiteboards', 'channelId'],
+            ['whiteboard_versions', 'channelId'],
+            // Earlier versions of a channel's forms (migration 148), likewise.
+            ['channel_form_versions', 'channelId'],
           ];
           for (const [table, col] of byChannel) {
             if (has(table, col))
