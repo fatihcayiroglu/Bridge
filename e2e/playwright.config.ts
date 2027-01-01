@@ -166,8 +166,9 @@ export default defineConfig({
       // burada da calistirmak, giris/kayit formlarini OTURUM ACIKKEN taramak
       // demekti — iki proje birbirinin varsayimini bozuyordu.
       // `media-automation.spec.ts` de sahte medya bayraklarina ihtiyac duyar;
-      // yalnizca `voice-media` projesinde kosar.
-      testIgnore: [/remote-storage\.spec\.ts/, /global\.setup\.ts/, /a11y\.smoke\.spec\.ts/, /voice-media\.spec\.ts/, /media-automation\.spec\.ts/, /live-captions\.spec\.ts/, /mobile\.spec\.ts/, /visual-review\.spec\.ts/, /overlay-family\.spec\.ts/, /perf-probe\.spec\.ts/, /perf-benchmark\.spec\.ts/, /a11y-keyboard-journeys\.spec\.ts/],
+      // yalnizca `voice-media` projesinde kosar. `cross-browser-voice.spec.ts` de oyle: iki kisilik gorusme Chromium'da
+      // sahte mikrofonla `voice-media` projesinde, Firefox'ta kendi projesinde kosar.
+      testIgnore: [/remote-storage\.spec\.ts/, /global\.setup\.ts/, /a11y\.smoke\.spec\.ts/, /voice-media\.spec\.ts/, /cross-browser-voice\.spec\.ts/, /media-automation\.spec\.ts/, /live-captions\.spec\.ts/, /mobile\.spec\.ts/, /visual-review\.spec\.ts/, /overlay-family\.spec\.ts/, /perf-probe\.spec\.ts/, /perf-benchmark\.spec\.ts/, /a11y-keyboard-journeys\.spec\.ts/],
     },
     // S3-remote project runs only against an isolated real MinIO service.
     {
@@ -205,7 +206,7 @@ export default defineConfig({
           ],
         },
       },
-      testMatch: /(voice-media|media-automation|live-captions)\.spec\.ts/,
+      testMatch: /(voice-media|media-automation|live-captions|cross-browser-voice)\.spec\.ts/,
     },
     {
       // ── GORSEL INCELEME URETICISI ────────────────────────────────────────
