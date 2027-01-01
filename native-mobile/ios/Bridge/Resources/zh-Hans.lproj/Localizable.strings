@@ -483,6 +483,7 @@
 "sound_search" = "搜索声音";
 "sound_players" = "播放过音效的人";
 "ring_start" = "呼叫 %1$@";
+"ring_start_video" = "与 %1$@ 进行视频通话";
 "ring_incoming" = "%1$@ 正在呼叫你…";
 "ring_accept" = "接听通话";
 "ring_decline" = "拒接通话";

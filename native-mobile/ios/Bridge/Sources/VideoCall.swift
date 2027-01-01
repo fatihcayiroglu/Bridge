@@ -478,3 +478,72 @@ struct VideoSection: View {
         }
     }
 }
+
+/// The camera of this phone and the other's pictures in a video call between two people; the camera goes off when
+/// this is left, as in a channel's call.
+struct RingPictures: View {
+    let ring: RingView
+    @EnvironmentObject private var session: Session
+    @State private var writer: CameraWriter?
+    @State private var reader: PictureReader?
+    @State private var trouble: CameraTrouble?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let trouble { Text(trouble.text).foregroundStyle(.red) }
+            Button(ring.camera ? String(localized: "call_camera_off") : String(localized: "call_camera_on")) {
+                Task { await toggle() }
+            }
+            .buttonStyle(.bordered)
+            if ring.camera, let writer {
+                CameraPreview(writer: writer)
+                    .aspectRatio(4 / 3, contentMode: .fit)
+                    .accessibilityLabel(String(localized: "call_kind_camera"))
+            }
+            ForEach(ring.videos, id: \.producerId) { video in
+                let label = ring.name + " · "
+                    + (video.screen ? String(localized: "call_kind_screen") : String(localized: "call_kind_camera"))
+                Text(label).font(.caption)
+                if video.unreadable {
+                    Text(String(localized: "call_video_unreadable")).foregroundStyle(.secondary)
+                } else if let reader {
+                    PictureTile(producerId: video.producerId, reader: reader)
+                        .aspectRatio(4 / 3, contentMode: .fit)
+                        .accessibilityLabel(label)
+                }
+            }
+        }
+        .onAppear {
+            if reader == nil { reader = session.pictureReader() }
+        }
+        .onDisappear {
+            writer?.stop()
+            reader?.close()
+            reader = nil
+            Task { await session.stopCamera() }
+        }
+    }
+
+    private func toggle() async {
+        trouble = nil
+        if ring.camera {
+            writer?.stop()
+            await session.stopCamera()
+            return
+        }
+        guard await AVCaptureDevice.requestAccess(for: .video) else {
+            trouble = .notAllowed
+            return
+        }
+        guard await session.startCamera(width: 640, height: 480) != nil else {
+            trouble = .failed
+            return
+        }
+        let made = writer ?? session.cameraWriter()
+        writer = made
+        if let problem = made?.start() {
+            trouble = problem
+            await session.stopCamera()
+        }
+    }
+}

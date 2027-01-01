@@ -483,6 +483,7 @@
 "sound_search" = "サウンドを検索";
 "sound_players" = "サウンドを再生した人";
 "ring_start" = "%1$@さんに発信";
+"ring_start_video" = "%1$@ とビデオ通話を開始";
 "ring_incoming" = "%1$@さんから着信中…";
 "ring_accept" = "通話に応答";
 "ring_decline" = "通話を拒否";

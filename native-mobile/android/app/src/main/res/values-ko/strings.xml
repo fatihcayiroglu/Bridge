@@ -485,6 +485,7 @@
     <string name="sound_search" formatted="false">사운드 검색</string>
     <string name="sound_players" formatted="false">사운드를 재생한 사람</string>
     <string name="ring_start">%1$s 님에게 전화</string>
+    <string name="ring_start_video">%1$s 영상 통화 시작</string>
     <string name="ring_incoming">%1$s 님이 전화를 걸고 있습니다…</string>
     <string name="ring_accept" formatted="false">통화 수락</string>
     <string name="ring_decline" formatted="false">통화 거절</string>

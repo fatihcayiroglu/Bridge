@@ -483,6 +483,7 @@
 "sound_search" = "Rechercher des sons";
 "sound_players" = "Qui a lancé des sons";
 "ring_start" = "Appeler %1$@";
+"ring_start_video" = "Démarrer un appel vidéo avec %1$@";
 "ring_incoming" = "%1$@ vous appelle…";
 "ring_accept" = "Accepter l’appel";
 "ring_decline" = "Refuser l’appel";

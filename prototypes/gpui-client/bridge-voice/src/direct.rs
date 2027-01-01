@@ -3,7 +3,9 @@
 //! the signals on (`dm:call:offer`, `answer`, `ice`), so what is sent here is what a browser on the
 //! other side understands.
 //!
-//! [`LocalMedia`] is what this person sends: recorded and encoded once, whoever many there are.
+//! [`LocalMedia`] is what this person sends: recorded and encoded once, whoever many there are. Its pictures are
+//! encoded here with libvpx (`cfg(vp8_codec)`), or, on a phone, written by the phone's own system and only carried
+//! (feature `outside-codec`, [`LocalMedia::start_written`]).
 
 use std::sync::{
     Arc, Mutex,
@@ -81,6 +83,8 @@ pub struct LocalMedia {
     audio: Arc<TrackLocalStaticSample>,
     #[cfg(vp8_codec)]
     pictures: Option<Pictures>,
+    #[cfg(feature = "outside-codec")]
+    written: Option<WrittenPictures>,
     stats: Arc<Mutex<VoiceStats>>,
     stop: Arc<AtomicBool>,
 }
@@ -104,6 +108,32 @@ struct Showing {
 #[cfg(vp8_codec)]
 impl Showing {
     /// Nothing of it is sent after this, even if the camera still has to give its last picture.
+    fn end(self) {
+        self.stop.store(true, Ordering::Release);
+        self.writer.abort();
+    }
+}
+
+/// The pictures of a call on a phone, which its system writes in one codec chosen before the call. Nothing is sent
+/// while the camera is off: there is no encoder here to write black with.
+#[cfg(feature = "outside-codec")]
+struct WrittenPictures {
+    codec: crate::video::Codec,
+    track: Arc<TrackLocalStaticSample>,
+    keyframe: Arc<AtomicBool>,
+    now: Mutex<Option<WrittenShowing>>,
+}
+
+#[cfg(feature = "outside-codec")]
+struct WrittenShowing {
+    kind: VideoKind,
+    stop: Arc<AtomicBool>,
+    writer: tokio::task::JoinHandle<()>,
+    left: Arc<crate::video::rtc::Left>,
+}
+
+#[cfg(feature = "outside-codec")]
+impl WrittenShowing {
     fn end(self) {
         self.stop.store(true, Ordering::Release);
         self.writer.abort();
@@ -146,6 +176,8 @@ impl LocalMedia {
                 keyframe: Arc::default(),
                 now: Mutex::default(),
             }),
+            #[cfg(feature = "outside-codec")]
+            written: None,
             stats: Arc::default(),
             stop: Arc::default(),
         };
@@ -162,8 +194,125 @@ impl LocalMedia {
         Arc::new(media)
     }
 
+    /// A call whose pictures the system of this phone writes in `codec` and reads itself ([`crate::video::outside`]),
+    /// or, with none, a call with sound only. `source` is read from now on.
+    #[cfg(feature = "outside-codec")]
+    pub fn start_written(
+        source: Box<dyn AudioSource>,
+        codec: Option<crate::video::Codec>,
+    ) -> Arc<Self> {
+        let audio = Arc::new(TrackLocalStaticSample::new(
+            opus_capability(),
+            "mic".into(),
+            "bridge-gpui".into(),
+        ));
+        let written = codec.map(|codec| WrittenPictures {
+            codec,
+            track: Arc::new(TrackLocalStaticSample::new(
+                crate::session::video_capability(codec),
+                "camera".into(),
+                "bridge-gpui".into(),
+            )),
+            keyframe: Arc::default(),
+            now: Mutex::default(),
+        });
+        let media = Self {
+            audio,
+            #[cfg(vp8_codec)]
+            pictures: None,
+            written,
+            stats: Arc::default(),
+            stop: Arc::default(),
+        };
+        spawn_sender(
+            source,
+            media.audio.clone(),
+            Arc::default(),
+            media.stats.clone(),
+            media.stop.clone(),
+        );
+        Arc::new(media)
+    }
+
+    /// The codec of the pictures that this phone's system writes, in a call that has them.
+    #[cfg(feature = "outside-codec")]
+    pub fn written_codec(&self) -> Option<crate::video::Codec> {
+        self.written.as_ref().map(|w| w.codec)
+    }
+
+    /// Shows what the system of this phone writes, the camera or a screen, in place of what was shown before.
+    #[cfg(feature = "outside-codec")]
+    pub fn show_written(
+        &self,
+        kind: VideoKind,
+        source: Box<dyn crate::video::outside::WrittenSource>,
+    ) -> Result<()> {
+        let Some(written) = &self.written else {
+            return Err(VoiceError::Video("this call has no pictures".into()));
+        };
+        let mut now = written.now.lock().unwrap();
+        if let Some(before) = now.take() {
+            before.end();
+        }
+        if self.stop.load(Ordering::Acquire) {
+            return Err(VoiceError::Video("the call has ended".into()));
+        }
+        let key = kind.producer_key();
+        {
+            let mut stats = self.stats.lock().unwrap();
+            stats.video_sources_ended.retain(|ended| ended != key);
+            stats.video_producers.clear();
+            stats.video_producers.insert(key.into(), key.into());
+        }
+        written.keyframe.store(true, Ordering::Release);
+        let (stop, left) = (Arc::new(AtomicBool::new(false)), Arc::default());
+        let writer = crate::video::rtc::spawn_written_sender(
+            (kind, written.codec),
+            key.into(),
+            (source, Arc::clone(&left)),
+            written.track.clone(),
+            written.keyframe.clone(),
+            self.stats.clone(),
+            stop.clone(),
+        );
+        *now = Some(WrittenShowing {
+            kind,
+            stop,
+            writer,
+            left,
+        });
+        Ok(())
+    }
+
     /// Whether pictures can be sent and received.
     pub fn has_pictures(&self) -> bool {
+        !self.video_codecs().is_empty()
+    }
+
+    /// The codecs of the pictures that this side sends and reads, for the connection.
+    fn video_codecs(&self) -> Vec<crate::video::Codec> {
+        let mut codecs = self.written_codecs();
+        if self.encoded_here() && !codecs.contains(&crate::video::Codec::Vp8) {
+            codecs.push(crate::video::Codec::Vp8);
+        }
+        codecs
+    }
+
+    /// What the system of this phone reads, and what it writes in this call.
+    fn written_codecs(&self) -> Vec<crate::video::Codec> {
+        #[cfg(feature = "outside-codec")]
+        if let Some(written) = &self.written {
+            // What the system reads is what the other side may send; what it writes must be among them too.
+            return [crate::video::Codec::H264, crate::video::Codec::Vp8]
+                .into_iter()
+                .filter(|codec| crate::video::outside::reads(*codec) || *codec == written.codec)
+                .collect();
+        }
+        Vec::new()
+    }
+
+    /// Whether libvpx here encodes the pictures of this call.
+    fn encoded_here(&self) -> bool {
         #[cfg(vp8_codec)]
         return self.pictures.is_some();
         #[cfg(not(vp8_codec))]
@@ -172,7 +321,7 @@ impl LocalMedia {
 
     /// Show the camera or a screen, in place of what was shown before.
     pub fn show(&self, kind: VideoKind, source: Box<dyn VideoSource>) -> Result<()> {
-        if !self.has_pictures() {
+        if !self.encoded_here() {
             return Err(VoiceError::Video("this call has no pictures".into()));
         }
         self.put(Some(kind), source);
@@ -181,12 +330,37 @@ impl LocalMedia {
 
     /// Show nothing.
     pub fn hide(&self) {
+        #[cfg(feature = "outside-codec")]
+        if let Some(written) = &self.written {
+            if let Some(before) = written.now.lock().unwrap().take() {
+                before.end();
+            }
+        } else {
+            self.put_black();
+        }
+        #[cfg(not(feature = "outside-codec"))]
+        self.put_black();
+    }
+
+    fn put_black(&self) {
         #[cfg(vp8_codec)]
         self.put(None, Box::new(Black));
     }
 
     /// What is shown. `None` as well once the camera is gone or the screen is no longer shared.
     pub fn showing(&self) -> Option<VideoKind> {
+        #[cfg(feature = "outside-codec")]
+        if let Some(written) = &self.written {
+            let now = written.now.lock().unwrap();
+            let showing = now.as_ref()?;
+            if showing.left.refused.load(Ordering::Acquire) {
+                return None;
+            }
+            let kind = showing.kind;
+            let stats = self.stats.lock().unwrap();
+            let ended = stats.video_sources_ended.iter();
+            return (!ended.into_iter().any(|key| key == kind.producer_key())).then_some(kind);
+        }
         #[cfg(vp8_codec)]
         {
             let pictures = self.pictures.as_ref()?;
@@ -243,6 +417,12 @@ impl LocalMedia {
     /// Let go of the microphone and the camera.
     pub fn end(&self) {
         self.stop.store(true, Ordering::Release);
+        #[cfg(feature = "outside-codec")]
+        if let Some(written) = &self.written
+            && let Some(now) = written.now.lock().unwrap().take()
+        {
+            now.end();
+        }
         #[cfg(vp8_codec)]
         if let Some(pictures) = &self.pictures
             && let Some(now) = pictures.now.lock().unwrap().take()
@@ -288,12 +468,14 @@ impl DirectCall {
     ) -> Result<Arc<Self>> {
         let mut m = MediaEngine::default();
         // In a call without pictures, those that the other side offers are declined in the answer.
-        #[cfg(vp8_codec)]
-        if local.has_pictures() {
+        for codec in local.video_codecs() {
             m.register_codec(
                 RTCRtpCodecParameters {
-                    capability: crate::session::video_capability(crate::video::Codec::Vp8),
-                    payload_type: crate::sdp::VP8_PT,
+                    capability: crate::session::video_capability(codec),
+                    payload_type: match codec {
+                        crate::video::Codec::Vp8 => crate::sdp::VP8_PT,
+                        crate::video::Codec::H264 => crate::sdp::H264_PT,
+                    },
                     ..Default::default()
                 },
                 RTPCodecType::Video,
@@ -359,13 +541,23 @@ impl DirectCall {
                 self.stop.clone(),
             ));
         }
+        #[cfg(feature = "outside-codec")]
+        if let Some(written) = &local.written {
+            let track = written.track.clone() as Arc<dyn TrackLocal + Send + Sync>;
+            let sender = self.pc.add_track(track).await?;
+            drop(crate::video::rtc::spawn_rtcp_reader(
+                sender,
+                written.keyframe.clone(),
+                self.stop.clone(),
+            ));
+        }
         Ok(())
     }
 
     fn listen(&self, remote: Remote, signals: UnboundedSender<(String, CallSignal)>) {
         let (candidate_of, state_of) = (remote.id.clone(), remote.id.clone());
         let (stats, stop) = (self.stats.clone(), self.stop.clone());
-        #[cfg(vp8_codec)]
+        #[cfg(video_rtp)]
         let pc = Arc::downgrade(&self.pc);
         self.pc.on_track(Box::new(move |track, _, _| {
             let (stats, stop) = (stats.clone(), stop.clone());
@@ -375,7 +567,7 @@ impl DirectCall {
                 tokio::spawn(receive_audio(track, id, sink, stats, stop));
                 return Box::pin(async {});
             }
-            #[cfg(vp8_codec)]
+            #[cfg(video_rtp)]
             if let Some(sink) = remote.pictures.clone() {
                 let (pc, kind) = (pc.clone(), VideoKind::Camera);
                 tokio::spawn(async move {

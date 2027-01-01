@@ -158,7 +158,8 @@ struct TalkScreen: View {
         }
     }
 
-    /// A call to the person of a direct conversation, with sound only (ring.rs).
+    /// A call to the person of a direct conversation, with sound, or with pictures too (ring.rs).
+    @ToolbarContentBuilder
     private var ringing: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             if case .direct(_, let userId) = place, session.ring == nil {
@@ -167,6 +168,16 @@ struct TalkScreen: View {
                 } label: {
                     Image(systemName: "phone")
                         .accessibilityLabel(String(format: String(localized: "ring_start"), title))
+                }
+            }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            if case .direct(_, let userId) = place, session.ring == nil {
+                Button {
+                    Task { await session.ringPerson(userId: userId, name: title, video: true) }
+                } label: {
+                    Image(systemName: "video")
+                        .accessibilityLabel(String(format: String(localized: "ring_start_video"), title))
                 }
             }
         }

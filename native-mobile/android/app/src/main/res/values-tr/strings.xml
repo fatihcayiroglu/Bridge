@@ -485,6 +485,7 @@
     <string name="sound_search" formatted="false">Ses ara</string>
     <string name="sound_players" formatted="false">Ses çalanlar</string>
     <string name="ring_start">%1$s kişisini ara</string>
+    <string name="ring_start_video">%1$s ile görüntülü arama başlat</string>
     <string name="ring_incoming">%1$s sizi arıyor…</string>
     <string name="ring_accept" formatted="false">Aramayı kabul et</string>
     <string name="ring_decline" formatted="false">Aramayı reddet</string>

@@ -1045,11 +1045,11 @@ class Session(
         _call.value = bridge.call()
     }
 
-    /** Calls somebody, with sound only; a call in a voice channel is left first. */
-    suspend fun ringPerson(userId: String, name: String) {
+    /** Calls somebody, with pictures when [video]; a call in a voice channel is left first. */
+    suspend fun ringPerson(userId: String, name: String, video: Boolean = false) {
         val bridge = bridge ?: return
         _ringEnded.value = null
-        attempt { bridge.ringPerson(userId, name) }
+        attempt { bridge.ringPerson(userId, name, video) }
         _ring.value = bridge.ring()
         _call.value = bridge.call()
     }
@@ -1096,6 +1096,7 @@ class Session(
         var codec: VideoCodec? = null
         attempt { codec = bridge.startCamera(width.toUInt(), height.toUInt()) }
         _call.value = bridge.call()
+        _ring.value = bridge.ring()
         return codec
     }
 
@@ -1103,6 +1104,7 @@ class Session(
         val bridge = bridge ?: return
         bridge.stopCamera()
         _call.value = bridge.call()
+        _ring.value = bridge.ring()
     }
 
     /** Bound to the present call before the system's capture dialog is opened. */

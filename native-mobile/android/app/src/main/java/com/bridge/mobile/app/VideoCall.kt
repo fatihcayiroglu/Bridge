@@ -20,10 +20,25 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.util.Size
 import android.view.Surface
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.bridge.core.VideoCodec
 import com.bridge.mobile.Session
 import java.util.concurrent.Executor
+
+/** A camera, for a video call: Material's "videocam", which the icons of this app's build leave out. */
+val VideoCallIcon: ImageVector by lazy {
+    ImageVector.Builder(name = "VideoCall", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+        .addPath(
+            PathParser().parsePathString("M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z").toNodes(),
+            fill = SolidColor(Color.Black),
+        )
+        .build()
+}
 
 /** The codecs of the pictures in their system's names. */
 private fun VideoCodec.mime(): String = when (this) {

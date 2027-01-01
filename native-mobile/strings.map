@@ -488,6 +488,7 @@ sound_search SoundSearch
 sound_players SoundPlayers
 # Calls between two people (ring.rs).
 ring_start CallStart
+ring_start_video CallStartVideo
 ring_incoming CallIncoming
 ring_accept CallAccept
 ring_decline CallDecline

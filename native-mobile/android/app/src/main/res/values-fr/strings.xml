@@ -485,6 +485,7 @@
     <string name="sound_search" formatted="false">Rechercher des sons</string>
     <string name="sound_players" formatted="false">Qui a lancé des sons</string>
     <string name="ring_start">Appeler %1$s</string>
+    <string name="ring_start_video">Démarrer un appel vidéo avec %1$s</string>
     <string name="ring_incoming">%1$s vous appelle…</string>
     <string name="ring_accept" formatted="false">Accepter l’appel</string>
     <string name="ring_decline" formatted="false">Refuser l’appel</string>

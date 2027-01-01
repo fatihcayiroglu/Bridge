@@ -485,6 +485,7 @@
     <string name="sound_search" formatted="false">サウンドを検索</string>
     <string name="sound_players" formatted="false">サウンドを再生した人</string>
     <string name="ring_start">%1$sさんに発信</string>
+    <string name="ring_start_video">%1$s とビデオ通話を開始</string>
     <string name="ring_incoming">%1$sさんから着信中…</string>
     <string name="ring_accept" formatted="false">通話に応答</string>
     <string name="ring_decline" formatted="false">通話を拒否</string>

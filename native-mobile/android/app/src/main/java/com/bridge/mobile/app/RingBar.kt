@@ -47,7 +47,8 @@ fun rememberCallAsk(then: () -> Unit): ManagedActivityResultLauncher<Array<Strin
 
 /**
  * A call between two people (rust/bridge-mobile/src/ring.rs), above whatever is open: it rings there, is answered or
- * declined there, and is hung up there.
+ * declined there, and is hung up there. In a video call the camera is turned on there, and the other's pictures are
+ * shown there.
  */
 @Composable
 fun RingBar(scope: CoroutineScope, session: Session) {
@@ -57,6 +58,7 @@ fun RingBar(scope: CoroutineScope, session: Session) {
     val answer = rememberCallAsk {
         scope.launch {
             val name = session.ring.value?.name.orEmpty()
+            PhoneCodecs.tell(session)
             session.answerRing()
             if (session.ring.value != null) CallService.start(context, name)
         }
@@ -100,6 +102,9 @@ fun RingBar(scope: CoroutineScope, session: Session) {
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     ) { Text(stringResource(R.string.ring_end)) }
                 }
+            }
+            if (now.video && (now.phase == RingPhase.TALKING || now.phase == RingPhase.CONNECTING)) {
+                CameraAndPictures(scope, session, now.camera, now.videos, mapOf(now.userId to now.name))
             }
         }
     }

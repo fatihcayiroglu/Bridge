@@ -485,6 +485,7 @@
     <string name="sound_search" formatted="false">Поиск звуков</string>
     <string name="sound_players" formatted="false">Кто включал звуки</string>
     <string name="ring_start">Позвонить %1$s</string>
+    <string name="ring_start_video">Начать видеозвонок: %1$s</string>
     <string name="ring_incoming">%1$s звонит вам…</string>
     <string name="ring_accept" formatted="false">Принять звонок</string>
     <string name="ring_decline" formatted="false">Отклонить звонок</string>

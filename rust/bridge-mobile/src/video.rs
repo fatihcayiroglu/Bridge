@@ -10,6 +10,8 @@
 //!   that stands for itself.
 //! * The others' pictures are taken with [`Bridge::call_pictures`], as they came; [`crate::CallView`] lists whose
 //!   pictures there are, and which of them this phone cannot read.
+//! * The same camera and the same pictures serve a call between two people with pictures (`ring.rs`), whose
+//!   connection goes straight to the other side; [`crate::RingView`] lists the other's pictures there.
 
 use std::{
     collections::{HashMap, VecDeque},
@@ -102,21 +104,21 @@ pub(crate) struct Camera {
 }
 
 #[derive(Debug, Default)]
-struct CameraState {
+pub(crate) struct CameraState {
     codec: Option<Codec>,
     whole: Option<Arc<AtomicBool>>,
     turn: u32,
-    size: (u32, u32),
+    pub(crate) size: (u32, u32),
     kept: VecDeque<Written>,
     ended: bool,
 }
 
 impl Camera {
-    fn state(&self) -> std::sync::MutexGuard<'_, CameraState> {
+    pub(crate) fn state(&self) -> std::sync::MutexGuard<'_, CameraState> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn ask(&self) -> Option<CameraAsk> {
+    pub(crate) fn ask(&self) -> Option<CameraAsk> {
         let state = self.state();
         if state.ended {
             return None;
@@ -183,7 +185,7 @@ impl Camera {
 }
 
 /// The session's side of the camera.
-struct CameraFeed(Arc<Camera>);
+pub(crate) struct CameraFeed(pub(crate) Arc<Camera>);
 
 impl WrittenSource for CameraFeed {
     fn begin(&mut self, codec: Codec, whole: Arc<AtomicBool>) -> bool {
@@ -255,7 +257,7 @@ impl Pictures {
     }
 
     /// Whose pictures came, and in which codec.
-    fn seen(&self) -> Vec<(String, VideoKind, Codec)> {
+    pub(crate) fn seen(&self) -> Vec<(String, VideoKind, Codec)> {
         self.kept()
             .iter()
             .filter_map(|(producer, one)| Some((producer.clone(), one.kind?, one.codec?)))
@@ -264,9 +266,21 @@ impl Pictures {
 }
 
 /// The session's side of the others' pictures.
-struct PictureSink {
+pub(crate) struct PictureSink {
     pictures: Arc<Pictures>,
     inner: std::sync::Weak<Inner>,
+    /// What the screen is told when somebody's pictures begin or end: the call's, or the call between two people's.
+    changed: Changed,
+}
+
+impl PictureSink {
+    pub(crate) fn new(inner: &Arc<Inner>, pictures: Arc<Pictures>, changed: Changed) -> Self {
+        Self {
+            pictures,
+            inner: Arc::downgrade(inner),
+            changed,
+        }
+    }
 }
 
 impl VideoSink for PictureSink {
@@ -313,7 +327,7 @@ impl VideoSink for PictureSink {
         };
         if let Some(inner) = self.inner.upgrade() {
             inner.tell(match first {
-                true => Changed::Call,
+                true => self.changed.clone(),
                 false => Changed::CallPicture,
             });
         }
@@ -323,7 +337,7 @@ impl VideoSink for PictureSink {
     fn on_video_ended(&self, producer_id: &str) {
         self.pictures.kept().remove(producer_id);
         if let Some(inner) = self.inner.upgrade() {
-            inner.tell(Changed::Call);
+            inner.tell(self.changed.clone());
         }
     }
 }
@@ -353,13 +367,23 @@ impl Inner {
         session: Arc<bridge_voice::VoiceSession>,
         pictures: Arc<Pictures>,
     ) {
-        let sink = Arc::new(PictureSink {
-            pictures,
-            inner: Arc::downgrade(self),
-        });
+        let sink = Arc::new(PictureSink::new(self, pictures, Changed::Call));
         crate::spawn(async move {
             let _ = session.attach_video(sink).await;
         });
+    }
+
+    /// The camera on now: the call's, or else the call between two people's.
+    fn camera_now(&self) -> Option<Arc<Camera>> {
+        let camera = self.call_video().and_then(|(_, _, camera)| camera);
+        camera.or_else(|| self.ring_camera())
+    }
+
+    /// The others' pictures now: the call's, or else the call between two people's.
+    fn pictures_now(&self) -> Option<Arc<Pictures>> {
+        self.call_video()
+            .map(|(_, pictures, _)| pictures)
+            .or_else(|| self.ring_pictures())
     }
 
     /// Whose pictures there are, for [`crate::CallView`].
@@ -610,16 +634,17 @@ impl Bridge {
         camera.state().size = (width.clamp(16, 4096), height.clamp(16, 4096));
         let session = {
             let mut calls = inner.calls();
-            let Some(call) = calls.now.as_mut() else {
-                return Ok(None);
-            };
-            let Some(session) = call.session.clone() else {
-                return Ok(None);
-            };
-            if let Some(old) = call.camera.replace(camera.clone()) {
-                old.end();
-            }
-            session
+            calls.now.as_mut().and_then(|call| {
+                let session = call.session.clone()?;
+                if let Some(old) = call.camera.replace(camera.clone()) {
+                    old.end();
+                }
+                Some(session)
+            })
+        };
+        let Some(session) = session else {
+            // No call in a channel: the call between two people, if it has pictures.
+            return Ok(inner.start_ring_camera(camera).await);
         };
         let ours = {
             let inner = inner.clone();
@@ -678,6 +703,8 @@ impl Bridge {
         let (session, camera) = {
             let mut calls = inner.calls();
             let Some(call) = calls.now.as_mut() else {
+                drop(calls);
+                inner.stop_ring_camera();
                 return;
             };
             (call.session.clone(), call.camera.take())
@@ -693,8 +720,7 @@ impl Bridge {
 
     /// What the camera's writer is asked for now; `None` when the camera is off or not yet sending.
     pub fn camera_ask(&self) -> Option<CameraAsk> {
-        let (_, _, camera) = self.inner_arc().call_video()?;
-        camera?.ask()
+        self.inner_arc().camera_now()?.ask()
     }
 
     /// A picture the camera's writer wrote, in the codec [`Bridge::camera_ask`] gave; `lasts_ms` until the next one.
@@ -706,7 +732,7 @@ impl Bridge {
         whole: bool,
         lasts_ms: u32,
     ) -> bool {
-        let Some((_, _, Some(camera))) = self.inner_arc().call_video() else {
+        let Some(camera) = self.inner_arc().camera_now() else {
             return false;
         };
         camera.written(
@@ -721,14 +747,14 @@ impl Bridge {
     /// begins with one that stands for itself.
     pub fn call_pictures(&self) -> Vec<CallPicture> {
         self.inner_arc()
-            .call_video()
-            .map(|(_, pictures, _)| pictures.take())
+            .pictures_now()
+            .map(|pictures| pictures.take())
             .unwrap_or_default()
     }
 
     /// Asks the sender of these pictures for one that stands for itself: the reader lost its way.
     pub fn ask_whole_picture(&self, producer_id: String) {
-        let Some((_, pictures, _)) = self.inner_arc().call_video() else {
+        let Some(pictures) = self.inner_arc().pictures_now() else {
             return;
         };
         if let Some(one) = pictures.kept().get_mut(&producer_id) {
@@ -829,6 +855,7 @@ mod tests {
         let sink = PictureSink {
             pictures: pictures.clone(),
             inner: std::sync::Weak::new(),
+            changed: Changed::Call,
         };
         assert!(sink.reads_itself());
         assert!(sink.on_written("p1", VideoKind::Camera, Codec::Vp8, &[1], true));

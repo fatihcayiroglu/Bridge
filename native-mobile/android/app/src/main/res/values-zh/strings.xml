@@ -485,6 +485,7 @@
     <string name="sound_search" formatted="false">搜索声音</string>
     <string name="sound_players" formatted="false">播放过音效的人</string>
     <string name="ring_start">呼叫 %1$s</string>
+    <string name="ring_start_video">与 %1$s 进行视频通话</string>
     <string name="ring_incoming">%1$s 正在呼叫你…</string>
     <string name="ring_accept" formatted="false">接听通话</string>
     <string name="ring_decline" formatted="false">拒接通话</string>

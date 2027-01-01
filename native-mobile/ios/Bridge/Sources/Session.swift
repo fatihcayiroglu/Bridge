@@ -1160,6 +1160,7 @@ final class Session: ObservableObject {
         var codec: VideoCodec?
         await attempt { codec = try await bridge.startCamera(width: width, height: height) }
         call = bridge.call()
+        ring = bridge.ring()
         return codec
     }
 
@@ -1167,6 +1168,7 @@ final class Session: ObservableObject {
         guard let bridge else { return }
         await bridge.stopCamera()
         call = bridge.call()
+        ring = bridge.ring()
     }
 
     /// Arms a call-bound ReplayKit broadcast socket before presenting the system broadcast picker.
@@ -1268,12 +1270,13 @@ final class Session: ObservableObject {
 
     func hushSoundsOf(_ userId: String, hushed: Bool) { bridge?.hushSoundsOf(userId: userId, hushed: hushed) }
 
-    /// Calls somebody, with sound only; a call in a voice channel is left first.
-    func ringPerson(userId: String, name: String) async {
+    /// Calls somebody, with pictures too when `video`; a call in a voice channel is left first.
+    func ringPerson(userId: String, name: String, video: Bool = false) async {
         guard let bridge else { return }
         ringEnded = nil
         callHears = await AVAudioApplication.requestRecordPermission()
-        await attempt { try await bridge.ringPerson(userId: userId, name: name) }
+        if video { PhoneCodecs.tell(bridge) }
+        await attempt { try await bridge.ringPerson(userId: userId, name: name, video: video) }
         ring = bridge.ring()
         call = bridge.call()
         if !callHears { bridge.setRingMuted(muted: true) }
@@ -1283,6 +1286,7 @@ final class Session: ObservableObject {
     func answerRing() async {
         guard let bridge else { return }
         callHears = await AVAudioApplication.requestRecordPermission()
+        PhoneCodecs.tell(bridge)
         await bridge.answerRing()
         ring = bridge.ring()
         call = bridge.call()

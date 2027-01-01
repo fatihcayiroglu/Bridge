@@ -483,6 +483,7 @@
 "sound_search" = "Ses ara";
 "sound_players" = "Ses çalanlar";
 "ring_start" = "%1$@ kişisini ara";
+"ring_start_video" = "%1$@ ile görüntülü arama başlat";
 "ring_incoming" = "%1$@ sizi arıyor…";
 "ring_accept" = "Aramayı kabul et";
 "ring_decline" = "Aramayı reddet";

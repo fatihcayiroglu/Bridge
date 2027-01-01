@@ -103,11 +103,13 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
     var showChannelNotices by rememberSaveable { mutableStateOf(false) }
     val ringing by session.ring.collectAsStateWithLifecycle()
     val callContext = LocalContext.current
-    // A call to the person of a direct conversation, with sound only (ring.rs).
+    // A call to the person of a direct conversation, with sound, or with pictures too (ring.rs).
+    var withVideo by remember { mutableStateOf(false) }
     val ask = rememberCallAsk {
         val direct = place as? Place.Direct ?: return@rememberCallAsk
         scope.launch {
-            session.ringPerson(direct.userId, title)
+            if (withVideo) PhoneCodecs.tell(session)
+            session.ringPerson(direct.userId, title, withVideo)
             if (session.ring.value != null) CallService.start(callContext, title)
         }
     }
@@ -179,8 +181,17 @@ fun TalkScreen(scope: CoroutineScope, session: Session, place: Place, title: Str
                         }
                     }
                     if (place is Place.Direct && ringing == null) {
-                        IconButton(onClick = { ask.launch(callPermissions()) }) {
+                        IconButton(onClick = {
+                            withVideo = false
+                            ask.launch(callPermissions())
+                        }) {
                             Icon(Icons.Filled.Call, contentDescription = stringResource(R.string.ring_start, title))
+                        }
+                        IconButton(onClick = {
+                            withVideo = true
+                            ask.launch(callPermissions())
+                        }) {
+                            Icon(VideoCallIcon, contentDescription = stringResource(R.string.ring_start_video, title))
                         }
                     }
                     if (step != null) {

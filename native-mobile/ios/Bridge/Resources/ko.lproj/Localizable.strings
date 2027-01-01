@@ -483,6 +483,7 @@
 "sound_search" = "사운드 검색";
 "sound_players" = "사운드를 재생한 사람";
 "ring_start" = "%1$@ 님에게 전화";
+"ring_start_video" = "%1$@ 영상 통화 시작";
 "ring_incoming" = "%1$@ 님이 전화를 걸고 있습니다…";
 "ring_accept" = "통화 수락";
 "ring_decline" = "통화 거절";

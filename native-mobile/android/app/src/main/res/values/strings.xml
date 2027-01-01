@@ -485,6 +485,7 @@
     <string name="sound_search" formatted="false">Search sounds</string>
     <string name="sound_players" formatted="false">Who played sounds</string>
     <string name="ring_start">Call %1$s</string>
+    <string name="ring_start_video">Start a video call with %1$s</string>
     <string name="ring_incoming">%1$s is calling you…</string>
     <string name="ring_accept" formatted="false">Accept call</string>
     <string name="ring_decline" formatted="false">Decline call</string>

@@ -116,7 +116,8 @@ extension RingEnd {
 }
 
 /// A call between two people (rust/bridge-mobile/src/ring.rs), above whatever is open: it rings there, is answered or
-/// declined there, and is hung up there.
+/// declined there, and is hung up there. In a video call the camera is turned on there, and the other's pictures
+/// are shown there.
 struct RingBar: View {
     @EnvironmentObject private var session: Session
 
@@ -140,6 +141,9 @@ struct RingBar: View {
                         Button(String(localized: "ring_end"), role: .destructive) { Task { await session.hangUp() } }
                             .buttonStyle(.borderedProminent)
                     }
+                }
+                if ring.video && (ring.phase == .talking || ring.phase == .connecting) {
+                    RingPictures(ring: ring)
                 }
             }
             .padding()

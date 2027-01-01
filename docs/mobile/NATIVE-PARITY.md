@@ -38,7 +38,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | A6 | Direct messages with end-to-end encryption, group messages, requests, blocked people | built⁹ | built⁹ |
 | A7 | Threads, forum, pinned, saved, polls, events, pages and tasks, inbox, search | built¹² | built¹² |
 | A8 | Voice, video, stage, looking at a shared screen, sharing one's own, soundboard, spatial voice, captions | built²¹ (voice, stage, soundboard, camera, others' cameras and screens, spatial voice in the world; screen sender added, build pending) | built²¹ (voice, stage, soundboard, camera, others' cameras and screens in H.264, spatial voice in the world) |
-| A9 | One-to-one calls | built²² (sound only) | built²² (sound only) |
+| A9 | One-to-one calls | built²² (sound, and pictures in a video call) | built²² (sound, and pictures in a video call in H.264) |
 | A10 | Friends, profile, presence, privacy, notification rules, quiet hours | built⁹ | built⁹ |
 | A10b | Sounds of messages, mentions, calls and the connection, with the line said to the screen reader (web `core/cues`, desktop `cues.rs`; the notes are in `cue-tones.ts`) | built⁸ | built⁸ |
 | A11 | Discover, invitations, joining, onboarding | built¹¹ | built¹¹ |
@@ -246,8 +246,16 @@ decline, mute, hang up; a second ring while one goes on is declined so its calle
 from phone to phone by the desktop's engine (`bridge_voice::direct`), after the server's word on relays. Two phones'
 cores, live against a real server (`live_server.rs`): a declined call, then an answered one in which a 330 Hz tone said
 into one is heard at 300–360 Hz by the other while its app is behind others, then hung up. No ring reaches a phone whose
-app is closed (that needs pushed calls: Firebase on Android, PushKit and CallKit on iOS), there are no pictures, and no
-call was made on a phone with a microphone.
+app is closed (that needs pushed calls: Firebase on Android, PushKit and CallKit on iOS), and no call was made on a
+phone with a microphone. Video calls (2027-01-01): a call started as a video call, or rung as one by the web or the
+desktop, carries pictures both ways on the same connection (`bridge_voice::direct::LocalMedia::start_written`): the
+phone's own system writes the camera, in VP8 where it can, which the desktop reads too, else in H.264, which browsers
+read, and reads what comes onto a tile, as in a channel's call (note ²¹). Two phones' cores, live against a real server
+(`in_a_video_call_between_two_phones_each_sees_the_camera_of_the_other`): rung as a video call, answered, each turns
+the camera on, 45 of the one's H.264 pictures and 15 of the other's come back unit for unit, the camera goes off, and
+it ends with the call. The Android and iOS screens (the camera and the other's picture under the call's bar, a second
+button for a video call) are compiled in CI; no camera of a phone was tried, the pictures of the test are synthetic,
+and an iPhone's H.264 cannot be shown by the desktop, which reads VP8 alone.
 
 ²³ Notices of the phone's own (2026-12-31, `bridge-mobile/src/bridge.rs` `Changed::Notice`): a direct or group message
 that comes while the app is behind others yet still connected (only a call or a ring keeps it so, S10) is shown as the

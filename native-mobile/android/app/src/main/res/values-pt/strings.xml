@@ -485,6 +485,7 @@
     <string name="sound_search" formatted="false">Buscar sons</string>
     <string name="sound_players" formatted="false">Quem tocou sons</string>
     <string name="ring_start">Ligar para %1$s</string>
+    <string name="ring_start_video">Iniciar videochamada com %1$s</string>
     <string name="ring_incoming">%1$s está ligando para você…</string>
     <string name="ring_accept" formatted="false">Aceitar chamada</string>
     <string name="ring_decline" formatted="false">Recusar chamada</string>

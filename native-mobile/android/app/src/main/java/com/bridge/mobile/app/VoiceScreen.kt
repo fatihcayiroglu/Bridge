@@ -42,6 +42,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bridge.core.CallEnd
 import com.bridge.core.CallPerson
+import com.bridge.core.CallVideo
 import com.bridge.core.CallView
 import com.bridge.core.ScreenShare
 import android.graphics.SurfaceTexture
@@ -151,6 +152,21 @@ internal fun CallEnd.text(): String = stringResource(
 /** The camera of this phone and the others' pictures; the camera goes off when this screen is left. */
 @Composable
 private fun Videos(scope: CoroutineScope, session: Session, call: CallView) {
+    CameraAndPictures(scope, session, call.camera, call.videos, call.people.associate { it.userId to it.name })
+}
+
+/**
+ * The camera of this phone and the others' pictures in a call, a channel's or one between two people (`names`: who
+ * is who). The camera goes off when this is left.
+ */
+@Composable
+internal fun CameraAndPictures(
+    scope: CoroutineScope,
+    session: Session,
+    camera: Boolean,
+    videos: List<CallVideo>,
+    names: Map<String, String>,
+) {
     val context = LocalContext.current
     val writer = remember { CameraWriter(context.applicationContext, session) }
     val reader = remember { PictureReader(session) }
@@ -168,14 +184,13 @@ private fun Videos(scope: CoroutineScope, session: Session, call: CallView) {
     OutlinedButton(onClick = {
         trouble = null
         when {
-            call.camera -> scope.launch(Dispatchers.IO) { writer.stop() }
+            camera -> scope.launch(Dispatchers.IO) { writer.stop() }
             writer.allowed() -> writer.start { trouble = it }
             else -> askCamera.launch(Manifest.permission.CAMERA)
         }
-    }) { Text(stringResource(if (call.camera) R.string.call_camera_off else R.string.call_camera_on)) }
-    if (call.camera) PictureTile(stringResource(R.string.call_kind_camera)) { writer.showOn(it) }
-    val names = call.people.associate { it.userId to it.name }
-    call.videos.forEach { video ->
+    }) { Text(stringResource(if (camera) R.string.call_camera_off else R.string.call_camera_on)) }
+    if (camera) PictureTile(stringResource(R.string.call_kind_camera)) { writer.showOn(it) }
+    videos.forEach { video ->
         key(video.producerId) {
             val label = (names[video.userId] ?: "") + " · " +
                 stringResource(if (video.screen) R.string.call_kind_screen else R.string.call_kind_camera)
