@@ -52,6 +52,7 @@ const golf = { name: 'Harbour', holes: [{
 const platform = (x: number, top: number, kind = 'plain') => ({ x, z: -2, w: 4, d: 4, top, move: null, kind });
 const parkour = { game: 'parkour-party', name: 'Roofs',
   platforms: [platform(-4, 0, 'checkpoint'), platform(3, 1), platform(9, 1.5, 'finish')] };
+const kart = { game: 'mini-kart-racing', name: 'Loop', points: [{ x: 0, z: 0 }, { x: 40, z: 0 }, { x: 40, z: 30 }, { x: 0, z: 30 }] };
 const kept = { id: 'course', serverId: 'community', game: 'mini-golf', name: 'Harbour', version: 1, holes: golf.holes };
 type Method = 'get' | 'post' | 'put' | 'delete';
 const call = (method: Method, suffix = '', body?: unknown, who = 'manager') => {
@@ -108,6 +109,8 @@ describe('course access', () => {
       game: 'parkour-party', courses: [{ id: 'course' }], may: { change: true },
     });
     expect(mockCourses.list).toHaveBeenLastCalledWith('community', 'parkour-party');
+    expect((await call('get', '?game=mini-kart-racing')).body.game).toBe('mini-kart-racing');
+    expect(mockCourses.list).toHaveBeenLastCalledWith('community', 'mini-kart-racing');
     expect(mockPermissions).toHaveBeenLastCalledWith('manager', 'community', null);
     mockPermissions.mockRejectedValueOnce(new Error('down'));
     expect((await call('get')).body.may).toEqual({ change: false });
@@ -125,6 +128,8 @@ describe('course creation and editing', () => {
     { name: 'missing', platforms: parkour.platforms }, { name: 'bad', holes: [] },
     { ...golf, holes: [{ ...golf.holes[0], walls: [{ x: 0, z: 6, w: 18, d: 1 }] }] },
     { ...parkour, platforms: [platform(-4, 0, 'checkpoint'), platform(40, 2, 'finish')] },
+    { ...kart, points: kart.points.slice(0, 3) }, { ...kart, points: [...kart.points.slice(0, 3), { x: 0, z: 4 }] },
+    { name: 'Loop', points: kart.points }, { ...kart, platforms: parkour.platforms },
   ])('refuses a malformed or unreachable course before writing (%p)', async (body) => {
     const res = await call('post', '', body);
     expect(res.status).toBe(400);
@@ -150,6 +155,10 @@ describe('course creation and editing', () => {
     expect(mockAudit).toHaveBeenLastCalledWith(expect.objectContaining({
       extra: { game: 'parkour-party', name: 'Roofs', parts: 3 },
     }));
+    mockCourses.create.mockResolvedValue({ ok: true, value: { ...kept, game: 'mini-kart-racing', name: 'Loop' } });
+    expect((await call('post', '', kart)).status).toBe(201);
+    expect(mockCourses.create).toHaveBeenLastCalledWith('community', { game: 'mini-kart-racing', name: 'Loop', layout: kart.points }, 'manager');
+    expect(mockAudit).toHaveBeenLastCalledWith(expect.objectContaining({ extra: { game: 'mini-kart-racing', name: 'Loop', parts: 4 } }));
   });
 
   it.each([['full', 'FULL'], ['name_taken', 'NAME_TAKEN']])('maps a repository %s refusal without auditing', async (why, code) => {

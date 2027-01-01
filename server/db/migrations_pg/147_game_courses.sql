@@ -1,13 +1,15 @@
 -- Migration 147: courses a community builds for its games (D10-10-20, D10-20-02): Mini Golf courses of one to nine holes
--- of walls and slopes (games/golf.ts `parseCourse`), and Parkour Party courses of two to forty platforms
--- (games/parkour.ts `parseParkourCourse`). Each is checked by the server before it is kept, so that every cup can be
--- reached from its tee and every finish from the start; the host of a round chooses one. `layout` is the holes or the
--- platforms as they were built. Each change keeps the course as it was before it (D10-20-10), the newest 20 a course.
+-- of walls and slopes (games/golf.ts `parseCourse`), Parkour Party courses of two to forty platforms
+-- (games/parkour.ts `parseParkourCourse`), and Mini Kart Racing tracks of four to twenty-four corners (games/kart.ts
+-- `parseKartTrack`). Each is checked by the server before it is kept, so that every cup can be reached from its tee,
+-- every finish from the start and every stretch of a track raced; the host of a round chooses one. `layout` is the
+-- holes, the platforms or the corners as they were built. Each change keeps the course as it was before it (D10-20-10),
+-- the newest 20 a course.
 -- Read and written only in SQL by db/repositories/GameCourseRepository.ts.
 CREATE TABLE IF NOT EXISTS game_courses (
   _id TEXT PRIMARY KEY,
   "serverId" TEXT NOT NULL REFERENCES servers(_id) ON DELETE CASCADE,
-  game TEXT NOT NULL CHECK (game IN ('mini-golf', 'parkour-party')),
+  game TEXT NOT NULL CHECK (game IN ('mini-golf', 'parkour-party', 'mini-kart-racing')),
   name TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 40),
   layout JSONB NOT NULL CHECK (jsonb_typeof(layout) = 'array' AND jsonb_array_length(layout) BETWEEN 1 AND 40),
   version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),

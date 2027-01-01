@@ -3779,13 +3779,13 @@ async fn social_exec(
         Cmd::Courses {
             generation,
             server_id,
-            parkour,
+            game,
         } => Event::Courses {
             generation,
-            result: if parkour {
-                api.parkour_courses(token, &server_id).await
-            } else {
-                api.game_courses(token, &server_id).await
+            result: match game {
+                "parkour-party" => api.parkour_courses(token, &server_id).await,
+                "mini-kart-racing" => api.kart_courses(token, &server_id).await,
+                _ => api.game_courses(token, &server_id).await,
             }
             .map_err(|e| err_text(&e)),
         },

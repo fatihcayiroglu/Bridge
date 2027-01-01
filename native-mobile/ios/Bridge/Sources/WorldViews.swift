@@ -386,7 +386,8 @@ private struct GameList: View {
 private struct CoursesPanel: View {
     let serverId: String
     let game: GameInfo
-    private var parkour: Bool { game.id == "parkour-party" }
+    /// Mini Golf lists each course with its holes and par; the other games by name, beside their own.
+    private var named: Bool { game.id != "mini-golf" }
     @State private var loading = false
     @EnvironmentObject private var session: Session
     @State private var open = false
@@ -412,9 +413,9 @@ private struct CoursesPanel: View {
         .disabled(loading)
         if open, let courses {
             VStack(alignment: .leading, spacing: 4) {
-                Button(parkour ? game.title : String(localized: "game_course_plain")) { open = false; session.startRoundOn(nil) }
+                Button(named ? game.title : String(localized: "game_course_plain")) { open = false; session.startRoundOn(nil) }
                 ForEach(courses, id: \.id) { course in
-                    Button(parkour ? course.name : String(format: String(localized: "game_course_row"), course.name, String(course.holes), String(course.pars))) {
+                    Button(named ? course.name : String(format: String(localized: "game_course_row"), course.name, String(course.holes), String(course.pars))) {
                         open = false
                         session.startRoundOn(course.id)
                     }

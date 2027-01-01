@@ -39,6 +39,16 @@ describe('course decoding and isolation', () => {
     expect(builtOf('mini-golf', '', [hole])).toBeNull();
     expect(builtOf('mini-golf', 'Harbour', [])).toBeNull();
     expect(builtOf('parkour-party', 'Roofs', [platform(0, 0), platform(30, 0, 'finish')])).toBeNull();
+    const corners = [{ x: 0, z: 0 }, { x: 40, z: 0 }, { x: 40, z: 30 }, { x: 0, z: 30 }];
+    expect(builtOf('mini-kart-racing', ' Loop ', corners)).toEqual({ game: 'mini-kart-racing', name: 'Loop', layout: corners });
+    expect(builtOf('mini-kart-racing', 'Loop', corners.slice(0, 3))).toBeNull();
+  });
+
+  it('lists a track with its corners and the length of its lap, to the nearest unit', async () => {
+    const corners = [{ x: 0, z: 0 }, { x: 40, z: 0 }, { x: 40, z: 30.4 }, { x: 0, z: 30.4 }];
+    mockQuery.mockResolvedValueOnce(rows({ ...row, _id: 'c3', game: 'mini-kart-racing', name: 'Loop', layout: corners }, { ...row, _id: 'c4', game: 'mini-kart-racing', layout: corners.slice(1) }));
+    expect(await GameCourses.list('s3', 'mini-kart-racing')).toEqual([{ id: 'c3', name: 'Loop', points: 4, lap: 141, version: 1, updatedAt: 20 }]);
+    expect(mockQuery).toHaveBeenLastCalledWith(expect.stringContaining('WHERE "serverId" = $1 AND game = $2'), ['s3', 'mini-kart-racing']);
   });
 
   it('lists only valid rows, with separate kinds and parameterized community scope', async () => {

@@ -150,7 +150,7 @@ pub enum Cmd {
     Courses {
         generation: u64,
         server_id: String,
-        parkour: bool,
+        game: &'static str,
     },
     Cups {
         generation: u64,
@@ -711,7 +711,7 @@ impl AppState {
             list: None,
         });
         s(Cmd::Courses {
-            parkour: game_id == "parkour-party",
+            game: game_id,
             generation,
             server_id: server_id.clone(),
         })

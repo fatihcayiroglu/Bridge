@@ -160,7 +160,8 @@ pub fn items(l: Locale, state: &AppState) -> Vec<Item> {
             add(GAME + 3, tx(label), start, Tone::Plain);
         }
         if game.can_choose_course() {
-            let parkour = game.state.info.id == "parkour-party";
+            // Mini Golf lists each course with its holes and par; the other games by name, beside their own.
+            let named = game.state.info.id != "mini-golf";
             let open = world
                 .courses
                 .as_ref()
@@ -177,7 +178,7 @@ pub fn items(l: Locale, state: &AppState) -> Vec<Item> {
             add(COURSES, tx(label), Act::Courses, tone);
             if let Some(list) = open.and_then(|c| c.list.as_ref()) {
                 let plain = Act::Send(WorldCommand::GameStartOn { course: None });
-                let built_in = if parkour {
+                let built_in = if named {
                     game.state.info.title.to_owned()
                 } else {
                     tx(Msg::WorldCoursePlain)
@@ -190,7 +191,7 @@ pub fn items(l: Locale, state: &AppState) -> Vec<Item> {
                         ("holes", holes.as_str()),
                         ("par", par.as_str()),
                     ];
-                    let label = if parkour {
+                    let label = if named {
                         course.name.clone()
                     } else {
                         i18n::textf(l, Msg::WorldCourseRow, &words)

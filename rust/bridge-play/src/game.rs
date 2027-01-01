@@ -318,9 +318,13 @@ impl GameUi {
             && connected >= self.state.info.min_players
     }
 
-    /// The host of Mini Golf or Parkour Party may start it on a course of the community (D10-20-02).
+    /// The host of Mini Golf, Parkour Party or Mini Kart Racing may start it on a course of the community (D10-20-02).
     pub fn can_choose_course(&self) -> bool {
-        self.can_start() && matches!(self.state.info.id, "mini-golf" | "parkour-party")
+        self.can_start()
+            && matches!(
+                self.state.info.id,
+                "mini-golf" | "parkour-party" | "mini-kart-racing"
+            )
     }
 
     /// The name of the community's course being played; `None` on the built-in course.
@@ -328,6 +332,7 @@ impl GameUi {
         match &self.state.view {
             Some(View::Golf(v)) => v.course.as_ref().map(|c| c.name.as_str()),
             Some(View::Parkour(v)) => v.course.as_ref().map(|c| c.name.as_str()),
+            Some(View::Kart(v)) => v.course.as_ref().map(|c| c.name.as_str()),
             _ => None,
         }
     }

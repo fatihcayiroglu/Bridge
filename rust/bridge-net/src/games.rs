@@ -219,6 +219,46 @@ impl Api {
             .collect())
     }
 
+    /// The Mini Kart Racing tracks of a community (D10-20-02). As for Parkour Party, both the game's response tag and its
+    /// own row schema are required, so that a server that ignores the game filter never offers another game's courses.
+    pub async fn kart_courses(&self, token: &str, server_id: &str) -> Result<Vec<GameCourse>> {
+        #[derive(Deserialize)]
+        struct Track {
+            id: String,
+            name: String,
+            points: u32,
+            lap: u32,
+        }
+        #[derive(Deserialize)]
+        struct Tracks {
+            game: String,
+            courses: Vec<Track>,
+        }
+        let path = format!(
+            "/servers/{}/game-courses?game=mini-kart-racing",
+            url_encode(server_id)
+        );
+        let answer: Tracks = self.get(&path, token).await?;
+        if answer.game != "mini-kart-racing"
+            || answer
+                .courses
+                .iter()
+                .any(|r| !(4..=24).contains(&r.points) || r.lap == 0)
+        {
+            return Err(crate::ApiError::Decode("invalid kart track list".into()));
+        }
+        Ok(answer
+            .courses
+            .into_iter()
+            .map(|r| GameCourse {
+                id: r.id,
+                name: r.name,
+                holes: 0,
+                pars: 0,
+            })
+            .collect())
+    }
+
     /// Save a community course. The server validates the layout for the requested game.
     pub async fn create_game_course(
         &self,
@@ -233,14 +273,17 @@ impl Api {
             game: String,
             holes: Option<Vec<serde_json::Value>>,
             platforms: Option<Vec<serde_json::Value>>,
+            points: Option<Vec<serde_json::Value>>,
         }
         let path = format!("/servers/{}/game-courses", url_encode(server_id));
         let kept: Kept = self
             .mutate(Method::POST, &path, token, course.clone())
             .await?;
-        let holes = match (kept.game.as_str(), kept.holes, kept.platforms) {
-            ("mini-golf", Some(holes), None) => holes,
-            ("parkour-party", None, Some(_)) => Vec::new(),
+        let holes = match (kept.game.as_str(), kept.holes, kept.platforms, kept.points) {
+            ("mini-golf", Some(holes), None, None) => holes,
+            ("parkour-party", None, Some(_), None) | ("mini-kart-racing", None, None, Some(_)) => {
+                Vec::new()
+            }
             _ => return Err(crate::ApiError::Decode("unexpected course layout".into())),
         };
         let pars = holes.iter().filter_map(|h| h["par"].as_u64()).sum::<u64>();

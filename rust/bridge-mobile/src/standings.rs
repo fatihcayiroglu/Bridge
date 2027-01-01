@@ -33,7 +33,7 @@ pub struct ResultsView {
     pub mine: Vec<OwnGame>,
 }
 
-/// A community course (zero golf statistics for Parkour Party), as the host of a round chooses one.
+/// A community course (zero golf statistics for Parkour Party and Mini Kart Racing), as the host of a round chooses one.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct CourseRow {
     pub id: String,
@@ -108,6 +108,9 @@ impl Bridge {
             "mini-golf" => inner.heard(inner.api.game_courses(&session, &server_id).await)?,
             "parkour-party" => {
                 inner.heard(inner.api.parkour_courses(&session, &server_id).await)?
+            }
+            "mini-kart-racing" => {
+                inner.heard(inner.api.kart_courses(&session, &server_id).await)?
             }
             _ => return Ok(Vec::new()),
         };

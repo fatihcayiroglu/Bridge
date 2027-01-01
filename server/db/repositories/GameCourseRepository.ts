@@ -1,19 +1,20 @@
-// server/db/repositories/GameCourseRepository.ts — courses a community builds for Mini Golf and Parkour Party
-// (migration 147, D10-20-02). Raw parameterized SQL only. What is kept was read by the game's own reader (`parseCourse`
-// in lib/social-world/games/golf.ts, `parseParkourCourse` in parkour.ts); what is read is read again by it, so that a
-// row changed by hand never reaches a round as it is.
+// server/db/repositories/GameCourseRepository.ts — courses a community builds for Mini Golf, Parkour Party and Mini Kart
+// Racing (migration 147, D10-20-02). Raw parameterized SQL only. What is kept was read by the game's own reader
+// (`parseCourse` in lib/social-world/games/golf.ts, `parseParkourCourse` in parkour.ts, `parseKartTrack` in kart.ts); what
+// is read is read again by it, so that a row changed by hand never reaches a round as it is.
 import { v4 as uuidv4 } from 'uuid';
 import { withTransaction } from '../postgres/transaction';
 import { pool } from '../postgres/pool';
 import { parseCourse } from '../../lib/social-world/games/golf';
 import { parseParkourCourse, wirePlatform } from '../../lib/social-world/games/parkour';
+import { parseKartTrack } from '../../lib/social-world/games/kart';
 
 /** How many courses a community keeps of each game, and how many earlier versions a course. */
 export const COURSES_MAX = 25;
 export const COURSE_VERSIONS_KEPT = 20;
 
 /** The games a community builds courses for. */
-export const COURSE_GAMES = ['mini-golf', 'parkour-party'] as const;
+export const COURSE_GAMES = ['mini-golf', 'parkour-party', 'mini-kart-racing'] as const;
 export type CourseGame = (typeof COURSE_GAMES)[number];
 export const isCourseGame = (v: unknown): v is CourseGame => (COURSE_GAMES as readonly unknown[]).includes(v);
 
@@ -22,7 +23,7 @@ export interface Built { game: CourseGame; name: string; layout: readonly unknow
 
 interface Kind {
   /** What the parts are called in a body and a reply. */
-  key: 'holes' | 'platforms';
+  key: 'holes' | 'platforms' | 'points';
   /** The course as a round reads it, its parts as they are built, and what a list says of it; null where it does not hold. */
   read(name: unknown, layout: unknown): { name: string; layout: unknown[]; about: Record<string, number> } | null;
 }
@@ -48,10 +49,24 @@ const KINDS: Record<CourseGame, Kind> = {
       };
     },
   },
+  'mini-kart-racing': {
+    key: 'points',
+    read(name, layout) {
+      const track = parseKartTrack({ name, points: layout });
+      if (!track) return null;
+      const points = track.points.map(p => ({ x: p.x, z: p.z }));
+      // How long a lap is, to the nearest unit.
+      const lap = Math.round(points.reduce((sum, p, i) => {
+        const q = points[(i + 1) % points.length]!;
+        return sum + Math.hypot(q.x - p.x, q.z - p.z);
+      }, 0));
+      return { name: track.name, layout: points, about: { points: points.length, lap } };
+    },
+  },
 };
 
 /** The parts of a course as a body or a row has them, under the game's own name for them. */
-export const partsKey = (game: CourseGame): 'holes' | 'platforms' => KINDS[game].key;
+export const partsKey = (game: CourseGame): 'holes' | 'platforms' | 'points' => KINDS[game].key;
 
 /** A body's course for `game`, read as strictly as a round reads it; null where it does not hold. */
 export function builtOf(game: CourseGame, name: unknown, layout: unknown): Built | null {
@@ -60,8 +75,11 @@ export function builtOf(game: CourseGame, name: unknown, layout: unknown): Built
 }
 
 export interface KeptCourse { id: string; serverId: string; game: CourseGame; name: string; version: number; createdAt: number; updatedAt: number;
-  holes?: readonly unknown[]; platforms?: readonly unknown[] }
-/** A course in a list: what a host needs to choose it (Mini Golf: holes and pars; Parkour Party: platforms and checkpoints). */
+  holes?: readonly unknown[]; platforms?: readonly unknown[]; points?: readonly unknown[] }
+/**
+ * A course in a list: what a host needs to choose it (Mini Golf: holes and pars; Parkour Party: platforms and checkpoints;
+ * Mini Kart Racing: corners and the length of a lap).
+ */
 export type CourseRow = { id: string; name: string; version: number; updatedAt: number } & Record<string, number | string>;
 export type Saved = { ok: true; value: KeptCourse } | { ok: false; why: 'not_found' | 'full' | 'name_taken' } | { ok: false; why: 'changed'; value: KeptCourse };
 

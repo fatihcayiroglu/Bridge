@@ -449,7 +449,8 @@ private fun Match(session: Session, match: MatchView, serverId: String) {
 /** The game courses the community drew (D10-20-02): the host starts the round on one of them. */
 @Composable
 private fun Courses(session: Session, serverId: String, game: GameInfo) {
-    val parkour = game.id == "parkour-party"
+    // Mini Golf lists each course with its holes and par; the other games by name, beside their own.
+    val named = game.id != "mini-golf"
     var open by rememberSaveable(serverId, game.id) { mutableStateOf(false) }
     var courses by remember(serverId, game.id) { mutableStateOf<List<CourseRow>?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -468,10 +469,10 @@ private fun Courses(session: Session, serverId: String, game: GameInfo) {
     val list = courses
     if (open && list != null) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = { open = false; session.startRoundOn(null) }) { Text(if (parkour) game.title else stringResource(R.string.game_course_plain)) }
+            TextButton(onClick = { open = false; session.startRoundOn(null) }) { Text(if (named) game.title else stringResource(R.string.game_course_plain)) }
             list.forEach { course ->
                 TextButton(onClick = { open = false; session.startRoundOn(course.id) }) {
-                    Text(if (parkour) course.name else stringResource(R.string.game_course_row, course.name, course.holes.toString(), course.pars.toString()))
+                    Text(if (named) course.name else stringResource(R.string.game_course_row, course.name, course.holes.toString(), course.pars.toString()))
                 }
             }
         }

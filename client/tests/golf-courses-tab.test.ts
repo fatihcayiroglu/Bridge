@@ -114,6 +114,58 @@ describe('GolfCoursesTab', () => {
     expect((screen.getByLabelText('Course name') as HTMLInputElement).value).toBe('Harbour roofs');
   });
 
+  it('builds a Mini Kart Racing track from the usual circuit, says what is in the way, undoes and saves it', async () => {
+    replies['GET '] = [200, { courses: [], may: { change: true } }];
+    replies['GET ?game=mini-kart-racing'] = [200, { game: 'mini-kart-racing', courses: [], may: { change: true } }];
+    replies['POST '] = body => [201, { ...body, id: 'k1', version: 1 }];
+    render(GolfCoursesTab, { props: { store: { serverId: 's1' } as never } });
+    await press('Mini Kart Racing');
+    await press('New course');
+    // The other games wait while a track is being drawn.
+    expect((screen.getByRole('button', { name: 'Mini Golf' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole('img').querySelectorAll('circle')).toHaveLength(10);
+    expect(screen.getByText(/A lap is \d+ long/)).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
+    await fireEvent.input(screen.getByLabelText('Course name'), { target: { value: 'Harbour' } });
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(false);
+    // The last corner moved next to the start leaves no room for the grid.
+    await press('Corner 10');
+    const x = screen.getByLabelText('Across') as HTMLInputElement;
+    await fireEvent.change(x, { target: { value: '-10' } });
+    const z = screen.getByLabelText('Along') as HTMLInputElement;
+    await fireEvent.change(z, { target: { value: '2' } });
+    expect((await screen.findByText(/at least 13 long/)).getAttribute('role')).toBe('status');
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
+    await press('Undo');
+    await press('Undo');
+    await waitFor(() => expect(screen.queryByText(/at least 13 long/)).toBeNull());
+    await press('Add a corner');
+    expect(screen.getByRole('img').querySelectorAll('circle')).toHaveLength(11);
+    await press('Remove');
+    await press('Save');
+    await waitFor(() => expect(asked('POST ')).toHaveLength(1));
+    const kept = asked('POST ')[0]!.body as { game: string; name: string; points: unknown[] };
+    expect(kept.game).toBe('mini-kart-racing');
+    expect(kept.name).toBe('Harbour');
+    expect(kept.points).toHaveLength(10);
+    await waitFor(() => expect(asked('GET ?game=mini-kart-racing')).toHaveLength(2));
+    expect(await screen.findByText('The course is kept; hosts can choose it now.')).toBeTruthy();
+  });
+
+  it('lists the tracks with the length of a lap, for a member to look at only', async () => {
+    replies['GET '] = [200, { courses: [], may: { change: true } }];
+    replies['GET ?game=mini-kart-racing'] = [200, { game: 'mini-kart-racing', courses: [{ id: 'k1', name: 'Loop', points: 4, lap: 140, version: 1, updatedAt: 1 }], may: { change: false } }];
+    replies['GET /k1'] = [200, { id: 'k1', game: 'mini-kart-racing', name: 'Loop', version: 1, points: [{ x: 0, z: 0 }, { x: 40, z: 0 }, { x: 40, z: 30 }, { x: 0, z: 30 }] }];
+    render(GolfCoursesTab, { props: { store: { serverId: 's1' } as never } });
+    await press('Mini Kart Racing');
+    expect(await screen.findByText('A lap is 140 long')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'New course' })).toBeNull();
+    await press('Look');
+    expect(await screen.findByText('A lap is 140 long')).toBeTruthy();
+    expect((screen.getByLabelText('Course name') as HTMLInputElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
   it('uses parkour permissions even if the previous golf list allowed changes', async () => {
     replies['GET '] = [200, { courses: [], may: { change: true } }];
     replies['GET ?game=parkour-party'] = [200, { game: 'parkour-party', courses: [ROW], may: { change: false } }];

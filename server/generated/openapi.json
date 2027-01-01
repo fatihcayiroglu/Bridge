@@ -17600,14 +17600,15 @@
               "type": "string",
               "enum": [
                 "mini-golf",
-                "parkour-party"
+                "parkour-party",
+                "mini-kart-racing"
               ]
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "Each course with its holes and par, or its platforms and checkpoints, and whether the caller may change them"
+            "description": "Each course with its holes and par, its platforms and checkpoints, or its corners and the length of a lap, and whether the caller may change them"
           },
           "400": {
             "description": "INVALID: a game without courses"

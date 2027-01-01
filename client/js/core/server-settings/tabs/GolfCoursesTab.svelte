@@ -6,6 +6,7 @@
      change can be undone and redone, and earlier versions can be brought back. -->
 <script lang="ts">
   import ParkourCourses from './ParkourCourses.svelte';
+  import KartTracks from './KartTracks.svelte';
   import { onMount } from 'svelte';
   import { apiFetch } from '../../api-fetch.ts';
   import { getAPI } from '../../globals.ts';
@@ -24,8 +25,9 @@
   type Earlier = { version: number; name: string; holes: number; savedAt: number };
 
   const serverId = $derived(String(store.serverId || ''));
-  let parkour = $state(false);
-  let parkourDrawing = $state(false);
+  /** Whose courses are shown: Mini Golf's here, or those of another game in its own editor. */
+  let game = $state<'golf' | 'parkour' | 'kart'>('golf');
+  let otherDrawing = $state(false);
   let courses = $state<CourseRow[]>([]);
   let may = $state(false);
   let loading = $state(true);
@@ -230,13 +232,19 @@
 
 {#if !editing}
   <div class="gc-head">
-    <button type="button" class="btn" disabled={parkourDrawing || busy} aria-pressed={!parkour} onclick={() => { parkour = false; }}>Mini Golf</button>
-    <button type="button" class="btn" disabled={busy} aria-pressed={parkour} onclick={() => { parkour = true; }}>Parkour Party</button>
+    {#each [['golf', 'Mini Golf'], ['parkour', 'Parkour Party'], ['kart', 'Mini Kart Racing']] as const as [which, name] (which)}
+      <button type="button" class="btn" disabled={busy || (otherDrawing && game !== which)} aria-pressed={game === which}
+        onclick={() => { game = which; }}>{name}</button>
+    {/each}
   </div>
 {/if}
-{#if parkour}
+{#if game === 'parkour'}
   {#key serverId}
-    <ParkourCourses {ask} {serverId} bind:drawing={parkourDrawing} />
+    <ParkourCourses {ask} {serverId} bind:drawing={otherDrawing} />
+  {/key}
+{:else if game === 'kart'}
+  {#key serverId}
+    <KartTracks {ask} {serverId} bind:drawing={otherDrawing} />
   {/key}
 {:else}
 <section class="gc" data-testid="golf-courses">

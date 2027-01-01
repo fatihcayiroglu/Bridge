@@ -28,6 +28,7 @@ const hole = (change: object = {}) => ({
 });
 const COURSE = { name: 'Harbour', holes: [hole(), hole({ name: 'Second', par: 2 })] };
 const plat = (x: number, top: number, kind = 'plain', move: object | null = null) => ({ x, z: -2, w: 4, d: 4, top, move, kind });
+const SQUARE = { game: 'mini-kart-racing', name: 'Harbour', points: [{ x: 0, z: 0 }, { x: 40, z: 0 }, { x: 40, z: 30 }, { x: 0, z: 30 }] };
 const ROOFS = { game: 'parkour-party', name: 'Harbour', platforms: [
   plat(-4, 0, 'checkpoint'), plat(3, 1), plat(9, 1.5, 'plain', { axis: 'z', amp: 2, period: 4 }), plat(15, 2, 'finish'),
 ] };
@@ -158,6 +159,31 @@ RUN('Mini Golf courses of a community', () => {
     expect(earlier.platforms).toHaveLength(4);
     const audit = await q('SELECT action, extra FROM audit_logs WHERE "serverId" = $1 AND "targetId" = $2', [S, made.id]);
     expect(audit.map((a) => a.action).sort()).toEqual(['GAME_COURSE_CHANGED', 'GAME_COURSE_CREATED']);
+  });
+
+  test('Mini Kart Racing tracks: built and listed apart from the other games, refused where a stretch cannot be raced', async () => {
+    const roofs = (await call('owner', 'post', '', ROOFS).expect(201)).body;
+    const made = (await call('owner', 'post', '', SQUARE).expect(201)).body;
+    expect(made).toMatchObject({ game: 'mini-kart-racing', name: 'Harbour', version: 1, points: SQUARE.points });
+    const list = (await call('anna', 'get', '?game=mini-kart-racing').expect(200)).body;
+    expect(list).toEqual({ game: 'mini-kart-racing', courses: [{ id: made.id, name: 'Harbour', points: 4, lap: 140, version: 1, updatedAt: made.updatedAt }], may: { change: false } });
+    expect((await call('anna', 'get', '?game=parkour-party').expect(200)).body.courses.map((c: { id: string }) => c.id)).toEqual([roofs.id]);
+    const pts = (...p: Array<[number, number]>) => ({ ...SQUARE, points: p.map(([x, z]) => ({ x, z })) });
+    for (const bad of [
+      pts([0, 0], [40, 0], [20, 30]),                                        // three corners
+      pts([0, 0], [40, 0], [40, 10], [10, 10], [10, 40], [-20, 40], [-20, 0]), // stretches too near
+      pts([0, 0], [40, 0], [10, 12], [0, 40], [-20, 20]),                    // a turn too sharp
+      pts([0, 0], [40, 0], [40, 30], [0, 30], [-10, 6]),                     // no room for the grid
+      { ...SQUARE, platforms: ROOFS.platforms }, { name: 'Loop', points: SQUARE.points },
+    ]) expect((await call('owner', 'post', '', bad).expect(400)).body.code).toBe('INVALID');
+    await call('owner', 'put', `/${made.id}`, { ...ROOFS, version: 1 }).expect(404);
+    const changed = (await call('owner', 'put', `/${made.id}`, { ...pts([0, 0], [50, 0], [50, 30], [0, 30]), name: 'Longer', version: 1 }).expect(200)).body;
+    expect(changed).toMatchObject({ game: 'mini-kart-racing', name: 'Longer', version: 2 });
+    const { versions } = (await call('anna', 'get', `/${made.id}/versions`).expect(200)).body;
+    expect(versions).toEqual([{ version: 1, name: 'Harbour', parts: 4, points: 4, savedAt: made.updatedAt }]);
+    expect((await call('anna', 'get', `/${made.id}/versions/1`).expect(200)).body.points).toEqual(SQUARE.points);
+    // The database refuses a game that has no courses.
+    await expect(q('INSERT INTO game_courses (_id, "serverId", game, name, layout, "createdAt", "updatedAt") VALUES ($1, $2, \'escape-room\', \'x\', \'[1]\'::jsonb, 1, 1)', [`${P}bad`, S])).rejects.toThrow();
   });
 
   test('so many earlier versions; so many courses, even when made at once; they go with the community', async () => {
