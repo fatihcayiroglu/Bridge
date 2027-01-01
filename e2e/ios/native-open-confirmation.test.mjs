@@ -15,6 +15,9 @@ function scenario(options = {}) {
         actions.push([method, route, body]);
         if (route === '/appium/settings') return null;
         if (route === '/elements') {
+          if (body?.value?.includes('XCUIElementTypeButton')) {
+            return options.unhittableOpen ? [] : [{ ELEMENT: 'native-open-btn' }];
+          }
           lookups += 1;
           if (accepted && !options.stuckAlert) return [];
           if (options.preexisting || (lookups > 1 && !options.noAlert)) return [{ ELEMENT: 'native-alert' }];
@@ -98,6 +101,7 @@ for (const [name, options] of [
   ['no observed system confirmation', { noAlert: true }],
   ['a confirmation naming another app', { wrongApp: true }],
   ['an unknown native confirmation action', { wrongButtons: true }],
+  ['an Open button that never becomes hittable', { unhittableOpen: true }],
   ['an alert that never dismisses after Open', { stuckAlert: true }],
   ['a cold restart immediately after Open', { coldRestart: true }],
   ['a restart during WebView discovery', { lateRestart: true }],

@@ -21,7 +21,7 @@ async function open(page: Page, tab?: string): Promise<void> {
   await page.waitForLoadState('networkidle', { timeout: 1500 }).catch(() => undefined);
   await page.waitForTimeout(250);
 }
-type Button = { index: number; name: string; off: boolean; plain: boolean; leaves: string };
+type Button = { index: number; name: string; off: boolean; plain: boolean; leaves: string; pressed: boolean };
 /** The buttons of the tab that is open, by their place; the list of tabs is not among them. With `press`, that one is pressed. */
 const buttons = (page: Page, press = -1) => page.locator(WINDOW).evaluate((front, which): Button[] => {
   const all = [...front.querySelectorAll<HTMLButtonElement>('button, [role="switch"], a[href]')]
@@ -39,6 +39,7 @@ const buttons = (page: Page, press = -1) => page.locator(WINDOW).evaluate((front
       index, name: (one.getAttribute('aria-label') || one.textContent || one.title || '').replace(/\s+/g, ' ').trim().slice(0, 60),
       off: one.disabled || one.getAttribute('aria-disabled') === 'true', plain: look.cursor === 'pointer' && look.opacity === '1',
       leaves: link?.target === '_blank' ? link.href : '',
+      pressed: one.getAttribute('aria-pressed') === 'true',
     };
   });
 }, press);
@@ -83,7 +84,8 @@ test('every button of every tab answers', async ({ page, request }) => {
       if (await no.isVisible().catch(() => false)) await no.click();
       return does;
     };
-    for (const one of await buttons(page)) {
+    const ordered = (await buttons(page)).sort((a, b) => Number(a.pressed) - Number(b.pressed));
+    for (const one of ordered) {
       if (one.off) { if (one.plain) dead.push(`${tab}: "${one.name}" cannot be pressed and does not look like it`); continue; }
       if (!one.name) { dead.push(`${tab}: a button without a name (${one.index})`); continue; }
       // What leaves Bridge is not followed here.

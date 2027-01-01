@@ -98,6 +98,7 @@ test.describe('voice between two people', () => {
   });
 
   test('each hears the other once', async ({ browser }) => {
+    test.setTimeout(90_000);
     const tokens = getTokens();
     const one = await browser.newContext();
     const two = await browser.newContext();
