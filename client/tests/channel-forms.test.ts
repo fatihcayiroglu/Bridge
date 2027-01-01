@@ -254,4 +254,41 @@ describe('the forms of a channel', () => {
     render(FormsPart, { channelId: 'c1', changed: 0 });
     expect(await screen.findByRole('alert')).toBeTruthy();
   });
+
+  it('undoes and redoes what was changed in a form being made, and saves what is shown (D10-20-09)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      replies[`PUT ${B}/f1`] = [200, { id: 'f1' }];
+      render(FormsPart, { channelId: 'c1', changed: 0 });
+      await press(/^Edit/);
+      await screen.findByRole('button', { name: 'Undo' });
+      const undo = () => screen.getByRole('button', { name: 'Undo' }) as HTMLButtonElement;
+      const redo = () => screen.getByRole('button', { name: 'Redo' }) as HTMLButtonElement;
+      expect(undo().disabled && redo().disabled).toBe(true);
+      const title = screen.getByLabelText('Name of the form') as HTMLInputElement;
+      for (const word of ['P', 'Pi', 'Pic']) { await fireEvent.input(title, { target: { value: word } }); vi.advanceTimersByTime(100); }
+      vi.advanceTimersByTime(2_000);
+      await press('+ Add a question');
+      expect(screen.getAllByRole('group')).toHaveLength(6);
+      await waitFor(() => expect(undo().disabled).toBe(false));
+      await fireEvent.click(undo());
+      await waitFor(() => expect(screen.getAllByRole('group')).toHaveLength(5));
+      expect((screen.getByLabelText('Name of the form') as HTMLInputElement).value).toBe('Pic');
+      await fireEvent.click(undo());
+      await waitFor(() => expect((screen.getByLabelText('Name of the form') as HTMLInputElement).value).toBe('Picnic'));
+      expect(undo().disabled).toBe(true);
+      await fireEvent.click(redo());
+      await waitFor(() => expect((screen.getByLabelText('Name of the form') as HTMLInputElement).value).toBe('Pic'));
+      await fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
+      await waitFor(() => expect(screen.getAllByRole('group')).toHaveLength(6));
+      await fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+      await waitFor(() => expect(screen.getAllByRole('group')).toHaveLength(5));
+      await press('Save the form');
+      await waitFor(() => expect(asked(`PUT ${B}/f1`)).toHaveLength(1));
+      expect(asked(`PUT ${B}/f1`)[0]!.body).toMatchObject({ title: 'Pic' });
+      expect(asked(`PUT ${B}/f1`)[0]!.body.questions).toHaveLength(5);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

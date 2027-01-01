@@ -10,6 +10,7 @@
   import { confirmProductAction } from '../../product-dialog.ts';
   import { localeTag, percent, t } from '../../i18n/reactive.svelte.ts';
   import { isStillCurrentServer, type ServerSettingsStore } from '../stores/serverSettingsStore.ts';
+  import { editHistory, undoKeys } from '../../undo/edit-history.svelte.ts';
 
   let { store }: { store: ServerSettingsStore } = $props();
 
@@ -42,6 +43,12 @@
   let figures = $state<Record<string, unknown>>({});
   let reading = $state(false);
   let reads = 0;
+  // Every change of the dashboard being put together can be undone and redone (D10-20-09); its version is the server's.
+  const history = editHistory(
+    () => (editing ? { name: editing.name, tiles: editing.tiles } : null),
+    (was) => { if (editing && was) { editing.name = was.name; editing.tiles = was.tiles; } },
+  );
+  const onKeydown = undoKeys(history);
 
   const open = $derived(dashboards.find((d) => d.id === openId) ?? null);
   const zone = (): string => encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
@@ -104,8 +111,8 @@
   }
 
   function show(board: Dashboard): void { openId = board.id; editing = null; error = ''; notice = ''; figures = {}; void readFigures(board); }
-  function startNew(): void { openId = null; editing = { id: null, name: '', tiles: [], version: 0 }; error = ''; notice = ''; }
-  function edit(board: Dashboard): void { editing = { id: board.id, name: board.name, tiles: structuredClone($state.snapshot(board.tiles)) as Tile[], version: board.version }; error = ''; notice = ''; }
+  function startNew(): void { openId = null; editing = { id: null, name: '', tiles: [], version: 0 }; error = ''; notice = ''; history.reset(); }
+  function edit(board: Dashboard): void { editing = { id: board.id, name: board.name, tiles: structuredClone($state.snapshot(board.tiles)) as Tile[], version: board.version }; error = ''; notice = ''; history.reset(); }
 
   function addTile(): void {
     if (!editing || editing.tiles.length >= TILES_MAX) return;
@@ -175,6 +182,8 @@
   onMount(() => { void load(); });
 </script>
 
+<svelte:window onkeydown={(e) => { if (editing) onKeydown(e); }} />
+
 <section class="dash" aria-labelledby="dash-title">
   <header class="dash-head">
     <h3 id="dash-title">{t('dash_title')}</h3>
@@ -217,6 +226,8 @@
       </div>
       <div class="dash-row dash-foot">
         <button type="button" onclick={() => { editing = null; error = ''; }}>{t('cancel')}</button>
+        <button type="button" disabled={!history.canUndo} aria-keyshortcuts="Control+Z Meta+Z" onclick={() => history.undo()}>{t('wr_undo')}</button>
+        <button type="button" disabled={!history.canRedo} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y" onclick={() => history.redo()}>{t('wr_redo')}</button>
         <button type="submit" class="primary" disabled={busy}>{busy ? t('ui_saving') : t('save')}</button>
       </div>
     </form>

@@ -184,4 +184,42 @@ describe('DashboardsTab', () => {
     render(DashboardsTab, { props: { store: { serverId: 's1' } as never } });
     expect((await screen.findByRole('alert')).textContent).toBe('Dashboards need the permission to manage the server.');
   });
+
+  it('undoes and redoes what was changed in a dashboard being put together, and saves what is shown (D10-20-09)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      replies['PUT /servers/s1/dashboards/d1'] = (body) => [200, { ...BOARD, ...body, version: 2 }];
+      render(DashboardsTab, { props: { store: { serverId: 's1' } as never } });
+      await press('Weekly');
+      await press('Edit');
+      const undo = () => screen.getByRole('button', { name: 'Undo' }) as HTMLButtonElement;
+      const redo = () => screen.getByRole('button', { name: 'Redo' }) as HTMLButtonElement;
+      expect(undo().disabled && redo().disabled).toBe(true);
+      const name = screen.getByLabelText('Name') as HTMLInputElement;
+      for (const word of ['W', 'We', 'Week']) { await fireEvent.input(name, { target: { value: word } }); vi.advanceTimersByTime(100); }
+      vi.advanceTimersByTime(2_000);
+      await press('Remove Members');
+      await waitFor(() => expect(undo().disabled).toBe(false));
+      await fireEvent.click(undo());
+      await screen.findByRole('button', { name: 'Remove Members' });
+      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Week');
+      await fireEvent.click(undo());
+      await waitFor(() => expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Weekly'));
+      expect(undo().disabled).toBe(true);
+      await fireEvent.click(redo());
+      await waitFor(() => expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Week'));
+      await fireEvent.keyDown(window, { key: 'z', ctrlKey: true, shiftKey: true });
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove Members' })).toBeNull());
+      await fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+      await screen.findByRole('button', { name: 'Remove Members' });
+      await press('Save');
+      await waitFor(() => expect(asked('PUT /servers/s1/dashboards/d1')).toHaveLength(1));
+      const kept = asked('PUT /servers/s1/dashboards/d1')[0]!.body as { name: string; tiles: unknown[]; version: number };
+      expect(kept.name).toBe('Week');
+      expect(kept.tiles).toHaveLength(BOARD.tiles.length);
+      expect(kept.version).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -4,6 +4,7 @@
   import { t } from '../i18n/reactive.svelte.ts';
   import { BridgeRegistry } from '../bridge-registry.js';
   import { confirmProductAction } from '../product-dialog.ts';
+  import { editHistory, undoKeys } from '../undo/edit-history.svelte.ts';
   import {
     KINDS, answersToSend, blankDraft, blankQuestion, draftOf, hasOptions, kindName, refusalOf, toSend,
     type Answer, type Draft, type Form, type FormRow, type Kind, type Result,
@@ -24,6 +25,10 @@
   let busy = $state(false);
   let problem = $state('');
   let said = $state('');
+  // Every change of the form being made can be undone and redone (D10-20-09).
+  const history = editHistory(() => draft, (was) => { draft = was; });
+  const onKeydown = undoKeys(history);
+  function edit(d: Draft): void { draft = d; view = 'edit'; history.reset(); }
 
   const base = (): string => `/api/channels/${encodeURIComponent(channelId)}/forms`;
   async function ask(method: string, path = '', body?: object): Promise<Reply> {
@@ -55,7 +60,7 @@
     const r = await ask('GET', `/${encodeURIComponent(id)}`);
     if (!ok(r)) return fail(r);
     form = r.body as unknown as Form;
-    if (then === 'edit') { draft = draftOf(form); view = 'edit'; return; }
+    if (then === 'edit') { edit(draftOf(form)); return; }
     given = { ...(form.mine?.answers ?? {}) };
     view = 'answer';
   }
@@ -144,12 +149,14 @@
   const share = (n: number, of: number): string => (of ? `${Math.round((n / of) * 100)}%` : '0%');
 </script>
 
+<svelte:window onkeydown={(e) => { if (view === 'edit') onKeydown(e); }} />
+
 <section class="fm" aria-label={t('fm_title', 'Formlar')}>
   {#if problem}<p class="fm-problem" role="alert">{problem}</p>{/if}
   <p class="fm-said" role="status" aria-live="polite">{said}</p>
 
   {#if view === 'list'}
-    {#if may.write}<div class="fm-row"><button type="button" class="main" onclick={() => { draft = blankDraft(); view = 'edit'; problem = ''; said = ''; }}>{t('fm_new', '+ Yeni form')}</button></div>{/if}
+    {#if may.write}<div class="fm-row"><button type="button" class="main" onclick={() => { edit(blankDraft()); problem = ''; said = ''; }}>{t('fm_new', '+ Yeni form')}</button></div>{/if}
     {#if loaded && !rows.length}<p class="fm-muted">{t('fm_none', 'Bu kanalda henüz form yok.')}</p>{/if}
     <ul class="fm-list">
       {#each rows as row (row.id)}
@@ -196,6 +203,8 @@
       <div class="fm-row">
         <button type="button" disabled={draft.questions.length >= 30} onclick={() => { draft!.questions = [...draft!.questions, blankQuestion()]; }}>{t('fm_add_question', '+ Soru ekle')}</button>
         <button type="button" onclick={back}>{t('cancel')}</button>
+        <button type="button" disabled={!history.canUndo} aria-keyshortcuts="Control+Z Meta+Z" onclick={() => history.undo()}>{t('wr_undo')}</button>
+        <button type="button" disabled={!history.canRedo} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y" onclick={() => history.redo()}>{t('wr_redo')}</button>
         <button type="submit" class="main" disabled={busy || !draft.title.trim()}>{t('fm_save', 'Formu kaydet')}</button>
       </div>
     </form>
