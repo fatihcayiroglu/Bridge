@@ -404,6 +404,28 @@ struct VideoSection: View {
             Button(call.camera ? String(localized: "call_camera_off") : String(localized: "call_camera_on")) {
                 Task { await toggle() }
             }
+            if session.screenShareStatus == .failed {
+                Text(String(localized: "call_screen_failed")).foregroundStyle(.red)
+            }
+            if call.screen || session.screenShareStatus == .sharing {
+                HStack {
+                    Text(String(localized: "call_screen_sharing")).foregroundStyle(.secondary)
+                    Spacer()
+                    Button(String(localized: "call_screen_off"), role: .destructive) {
+                        session.stopScreenShare()
+                    }
+                }
+            } else {
+                HStack {
+                    Text(String(localized: "call_screen_on"))
+                    Spacer()
+                    BroadcastPickerButton {
+                        session.armScreenShare()
+                    }
+                    .frame(width: 44, height: 44)
+                    .accessibilityLabel(String(localized: "call_screen_on"))
+                }
+            }
             if call.camera, let writer {
                 CameraPreview(writer: writer)
                     .aspectRatio(4 / 3, contentMode: .fit)

@@ -9,6 +9,10 @@
 	<!-- Pushed notices (S1). Development in builds from here; a release is signed with the owner's production key. -->
 	<key>aps-environment</key>
 	<string>development</string>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.bridge.app.next</string>
+	</array>
 	<key>keychain-access-groups</key>
 	<array>
 		<string>$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)</string>

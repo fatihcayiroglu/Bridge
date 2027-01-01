@@ -20,6 +20,7 @@ targets:
     platform: iOS
     sources:
       - path: Bridge/Sources
+      - path: Shared
       - path: Bridge/Resources
       - path: Bridge/Bridge.entitlements
         buildPhase: none
@@ -38,6 +39,8 @@ targets:
     dependencies:
       - framework: Core/BridgeCoreFFI.xcframework
         embed: false
+      - target: BridgeBroadcast
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.bridge.app.next
@@ -59,6 +62,31 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         OTHER_LDFLAGS: [-lc++]
         LOCALIZATION_PREFERS_STRING_CATALOGS: NO
+  BridgeBroadcast:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: BridgeBroadcast/SampleHandler.swift
+      - path: Shared
+      - path: BridgeBroadcast/BridgeBroadcast.entitlements
+        buildPhase: none
+    info:
+      path: BridgeBroadcast/Info.plist
+      properties:
+        CFBundleDisplayName: Bridge
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+          RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bridge.app.next.broadcast
+        CODE_SIGN_ENTITLEMENTS: BridgeBroadcast/BridgeBroadcast.entitlements
+        PRODUCT_NAME: BridgeBroadcast
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
   BridgeTests:
     type: bundle.unit-test
     platform: iOS
@@ -74,6 +102,7 @@ schemes:
     build:
       targets:
         Bridge: all
+        BridgeBroadcast: all
         BridgeTests: [test]
     # The live test reads BRIDGE_DEV_URL, _USER and _PASSWORD; xcodebuild hands them on as TEST_RUNNER_BRIDGE_DEV_*.
     test:

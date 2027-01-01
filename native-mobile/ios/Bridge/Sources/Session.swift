@@ -182,6 +182,9 @@ final class Session: ObservableObject {
     @Published private(set) var ring: RingView?
     /// Why the last call between two people ended, when it was not hung up here.
     @Published var ringEnded: RingEnd?
+    /// Status of the call-bound ReplayKit screen share.
+    @Published private(set) var screenShareStatus: ScreenShareStatus = .idle
+    private var screenReceiver: ScreenBroadcastReceiver?
     private var callAudio: CallAudio?
     private var callHears = false
     /// The microphone was asked for since the stage was entered.
@@ -225,6 +228,7 @@ final class Session: ObservableObject {
         case .play: play = bridge.play()
         case .call:
             call = bridge.call()
+            if call == nil { stopScreenShare() }
             if let end = bridge.callEnded() { callEnded = end }
             lookAtStage(bridge)
             if let heard = bridge.soundHeard() { soundHeard = heard }
@@ -243,6 +247,7 @@ final class Session: ObservableObject {
     }
 
     private func signedOut(_ problem: Problem?) {
+        stopScreenShare()
         servers = []
         channels = [:]
         directs = []
@@ -1132,6 +1137,7 @@ final class Session: ObservableObject {
     }
 
     func leaveCall() async {
+        stopScreenShare()
         guard let bridge else { return }
         await bridge.leaveCall()
         call = nil
@@ -1161,6 +1167,39 @@ final class Session: ObservableObject {
         guard let bridge else { return }
         await bridge.stopCamera()
         call = bridge.call()
+    }
+
+    /// Arms a call-bound ReplayKit broadcast socket before presenting the system broadcast picker.
+    /// Leaving the call or signing out revokes and closes the receiver immediately.
+    func armScreenShare() {
+        stopScreenShare()
+        guard let bridge, let share = bridge.prepareScreen() else {
+            screenShareStatus = .failed
+            return
+        }
+        guard let receiver = ScreenBroadcastReceiver(share: share, onStatus: { [weak self] status in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.screenShareStatus = status
+                if status == .idle || status == .failed {
+                    self.screenReceiver = nil
+                    self.call = self.bridge?.call()
+                }
+            }
+        }) else {
+            share.revoke()
+            screenShareStatus = .failed
+            return
+        }
+        screenReceiver = receiver
+        receiver.begin()
+    }
+
+    func stopScreenShare() {
+        let receiver = screenReceiver
+        screenReceiver = nil
+        receiver?.stop()
+        screenShareStatus = .idle
     }
 
     /// The camera's writer, which hands what VideoToolbox wrote to the core from its own queue.

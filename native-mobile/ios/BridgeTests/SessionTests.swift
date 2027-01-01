@@ -447,4 +447,75 @@ final class SessionTests: XCTestCase {
         await again.signOut()
         XCTAssertTrue(vault.all.isEmpty)
     }
+
+    func testReplayKitBroadcastSizingAndFramingValidation() {
+        let portrait = BroadcastSizing.fit(width: 1179, height: 2556)
+        XCTAssertEqual(portrait.height, 1280)
+        XCTAssertEqual(portrait.width % 2, 0)
+        XCTAssertEqual(portrait.height % 2, 0)
+        XCTAssertLessThanOrEqual(portrait.width, 1280)
+
+        let tiny = BroadcastSizing.fit(width: 3, height: 5)
+        XCTAssertEqual(tiny.width, 16)
+        XCTAssertEqual(tiny.height, 16)
+
+        let handshake = BroadcastHandshake(width: 720, height: 1280)
+        XCTAssertEqual(BroadcastHandshake.decode(handshake.encode()), handshake)
+        XCTAssertNil(BroadcastHandshake.decode([0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 2, 0]))
+        XCTAssertNil(BroadcastHandshake.decode(BroadcastHandshake(width: 4000, height: 2000).encode()))
+
+        let payload = Data([0x00, 0x00, 0x00, 0x01, 0x67, 0x42, 0xe0, 0x1f])
+        let frame = BroadcastFrame(whole: true, lastsMs: 33, data: payload)
+        let header = frame.encodeHeader()
+        XCTAssertNotNil(header)
+        let decoded = BroadcastFrame.decodeHeader(header!)
+        XCTAssertEqual(decoded?.whole, true)
+        XCTAssertEqual(decoded?.lastsMs, 33)
+        XCTAssertEqual(decoded?.length, payload.count)
+
+        let empty = BroadcastFrame(whole: false, lastsMs: 33, data: Data())
+        XCTAssertNil(empty.encodeHeader())
+    }
+
+    func testReplayKitBroadcastSocketRoundTripAndStop() throws {
+        let path = NSTemporaryDirectory() + "bridge-screen-\(UUID().uuidString.prefix(8)).sock"
+        let server = try XCTUnwrap(BroadcastSocketServer.bind(path: path))
+        defer { server.close() }
+
+        let received = expectation(description: "handshake and frame received")
+        let clientStopped = expectation(description: "client observed stop control")
+        let sample = Data([0x00, 0x00, 0x00, 0x01, 0x65, 0x88, 0x84])
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            guard let fd = server.acceptConnection(),
+                  let hsBytes = BroadcastSocketIO.readExact(fd, count: BroadcastHandshake.byteCount),
+                  let hs = BroadcastHandshake.decode(hsBytes),
+                  hs.width == 720, hs.height == 1280,
+                  let hdrBytes = BroadcastSocketIO.readExact(fd, count: BroadcastFrame.headerByteCount),
+                  let hdr = BroadcastFrame.decodeHeader(hdrBytes),
+                  hdr.whole == true, hdr.length == sample.count,
+                  let body = BroadcastSocketIO.readExact(fd, count: hdr.length),
+                  Data(body) == sample else {
+                return
+            }
+            server.sendControl(.requestKeyframe)
+            received.fulfill()
+            server.close()
+        }
+
+        let client = try XCTUnwrap(BroadcastSocketClient.connect(path: path))
+        defer { client.close() }
+        XCTAssertTrue(client.sendHandshake(width: 720, height: 1280))
+        XCTAssertTrue(client.sendFrame(BroadcastFrame(whole: true, lastsMs: 33, data: sample)))
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            let first = client.readControl()
+            let second = client.readControl()
+            if first == .requestKeyframe && (second == .stopBroadcast || second == nil) {
+                clientStopped.fulfill()
+            }
+        }
+
+        wait(for: [received, clientStopped], timeout: 5)
+    }
 }

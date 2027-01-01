@@ -233,8 +233,12 @@ consent and a separate foreground service (`ScreenShareService.kt`). Revocation 
 producer; the camera can remain on. The service exposes a stop action and releases the virtual display and encoder.
 The sender uses the negotiated system codec with a bounded capture size. A live two-core test for separate screen and
 camera producers and stale consent has been added, but it and the Android assembly/lint and actual device capture
-have not yet run. iOS still needs ReplayKit capture and delivery from its broadcast extension; captions and a system
-call bar (Android's call style, iOS's CallKit) remain open.
+have not yet run. iOS screen sharing (2027-01-01): a ReplayKit Broadcast Upload Extension (`BridgeBroadcast`,
+`com.bridge.app.next.broadcast`) encodes screen video in H.264 Baseline via VideoToolbox and streams length-prefixed
+Annex B frames over an App Group (`group.com.bridge.app.next`) Unix domain socket to the main app's call-bound
+`ScreenBroadcastReceiver` (`ScreenShare.swift`) and `bridge-mobile` `ScreenShare`, failing closed when no call is armed
+and stopping immediately on call end, sign-out, or broadcast finish; XcodeGen/simulator build, XCTest, and real-device
+capture are pending. Captions and a system call bar (Android's call style, iOS's CallKit) remain open.
 
 ²² Calls between two people (2026-12-31, `bridge-mobile/src/ring.rs`): the server's `dm:call` protocol as the web and the
 desktop speak it, with sound only: call from a direct conversation, be rung above whatever screen is open, answer,

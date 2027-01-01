@@ -387,6 +387,14 @@ pub struct ScreenShare {
     used: AtomicBool,
 }
 
+impl std::fmt::Debug for ScreenShare {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ScreenShare")
+            .field("used", &self.used.load(Ordering::Relaxed))
+            .finish_non_exhaustive()
+    }
+}
+
 impl ScreenShare {
     fn current(&self, inner: &Inner) -> bool {
         inner.calls().now.as_ref().is_some_and(|call| {
@@ -401,7 +409,7 @@ impl ScreenShare {
             call.session.as_ref().is_some_and(|s| Arc::ptr_eq(s, &session))
                 && call.screen.as_ref().is_some_and(|s| Arc::ptr_eq(s, &feed))
         };
-        if !inner.calls().now.as_ref().is_some_and(|call| owns(call)) { return; }
+        if !inner.calls().now.as_ref().is_some_and(&owns) { return; }
         let _ = session.stop_video(VideoKind::Screen).await;
         {
             let mut calls = inner.calls();
