@@ -3,7 +3,7 @@ import express from 'express';
 import request from 'supertest';
 
 const mockPerms = new Map<string, number>();
-const mockDashboards = { list: jest.fn(), find: jest.fn(), create: jest.fn(), change: jest.fn(), remove: jest.fn() };
+const mockDashboards = { list: jest.fn(), find: jest.fn(), create: jest.fn(), change: jest.fn(), remove: jest.fn(), versions: jest.fn(), version: jest.fn() };
 
 jest.mock('../middleware/auth', () => ({
   authMiddleware: (req: { user?: unknown; headers: Record<string, string> }, _res: unknown, next: () => void) => {
@@ -39,7 +39,7 @@ beforeEach(() => { jest.resetAllMocks(); mockPerms.clear(); });
 it('is only for who may see the figures of the community', async () => {
   mockPerms.set('member', PERMS.VIEW_CHANNELS | PERMS.SEND_MESSAGES);
   for (const who of ['stranger', 'member', 'broken']) {
-    for (const [method, path, body] of [['get', '/s/dashboards'], ['post', '/s/dashboards', BOARD], ['put', '/s/dashboards/d', { ...BOARD, version: 1 }], ['delete', '/s/dashboards/d']] as const) {
+    for (const [method, path, body] of [['get', '/s/dashboards'], ['post', '/s/dashboards', BOARD], ['put', '/s/dashboards/d', { ...BOARD, version: 1 }], ['delete', '/s/dashboards/d'], ['get', '/s/dashboards/d/versions'], ['get', '/s/dashboards/d/versions/1']] as const) {
       expect((await call(method, path, body as object | undefined, who)).status).toBe(403);
     }
   }
@@ -92,4 +92,29 @@ it('removes one, and says when there is none', async () => {
   expect((await call('delete', '/s/dashboards/d')).body).toEqual({ ok: true });
   expect(mockDashboards.remove).toHaveBeenCalledWith('s', 'd');
   expect((await call('delete', '/s/dashboards/x')).status).toBe(404);
+});
+
+it('gives the earlier versions of one and one of them, not to be kept by anybody in between', async () => {
+  const LIST = [{ version: 1, name: 'Weekly', tiles: 2, savedAt: 1 }];
+  mockDashboards.versions.mockResolvedValue(LIST);
+  const listed = await call('get', '/s/dashboards/d/versions');
+  expect(listed.body).toEqual({ versions: LIST });
+  expect(listed.headers['cache-control']).toBe('private, no-store');
+  expect(mockDashboards.versions).toHaveBeenCalledWith('s', 'd');
+  const ONE = { version: 1, name: 'Weekly', tiles: BOARD.tiles, savedAt: 1 };
+  mockDashboards.version.mockResolvedValue(ONE);
+  const one = await call('get', '/s/dashboards/d/versions/1');
+  expect(one.body).toEqual(ONE);
+  expect(one.headers['cache-control']).toBe('private, no-store');
+  expect(mockDashboards.version).toHaveBeenCalledWith('s', 'd', 1);
+});
+
+it('says when there is no such dashboard or version, and asks nothing for a version that cannot be', async () => {
+  mockDashboards.versions.mockResolvedValue(null);
+  expect((await call('get', '/s/dashboards/d/versions')).status).toBe(404);
+  mockDashboards.version.mockResolvedValue(null);
+  expect((await call('get', '/s/dashboards/d/versions/4')).status).toBe(404);
+  mockDashboards.version.mockClear();
+  for (const bad of ['0', '-2', 'x', '1.5']) expect((await call('get', `/s/dashboards/d/versions/${bad}`)).status).toBe(404);
+  expect(mockDashboards.version).not.toHaveBeenCalled();
 });

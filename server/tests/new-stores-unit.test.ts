@@ -25,7 +25,7 @@ import { PersonalNotes, NOTES_MAX, NOTE_VERSIONS_KEPT } from '../db/repositories
 import { Automations, KEEP_RUNS } from '../db/repositories/AutomationRepository';
 import ChannelPages, { PAGES_MAX, TASKS_MAX, VERSIONS_KEPT } from '../db/repositories/ChannelPageRepository';
 import { COLLECTIONS_MAX, HISTORY_MAX } from '../lib/mediaLibrary';
-import { FORMS_PER_CHANNEL } from '../lib/channelForms';
+import { FORMS_PER_CHANNEL, FORM_VERSIONS_KEPT } from '../lib/channelForms';
 import { PENDING_MAX } from '../lib/handoff';
 
 const rows = (...r: Array<Record<string, unknown>>): Result => ({ rows: r, rowCount: r.length });
@@ -159,14 +159,57 @@ describe('the channel forms store', () => {
     expect(mockSeen.filter(([s]) => /^SELECT/.test(s))).toHaveLength(2);
   });
 
+  it('keeps the form as it was when what it asks or how changes, in the same statement; opening or closing keeps nothing', async () => {
+    mockAnswer = () => rows(ROW);
+    mockSeen.length = 0;
+    await ChannelForms.update('f', 'c', { closed: true }, 9);
+    expect(mockSeen[0]![0]).toMatch(/^UPDATE channel_forms/);
+    mockSeen.length = 0;
+    await ChannelForms.update('f', 'c', { title: 'New', closed: true }, 9);
+    const [sql, params] = mockSeen[0]!;
+    expect(sql).toMatch(/^WITH b AS/);
+    expect(sql).toContain('INSERT INTO channel_form_versions');
+    expect(sql).toContain('WHERE (b.title IS DISTINCT FROM $4)');
+    expect(sql).toContain(`version <= (SELECT version FROM kept) - ${FORM_VERSIONS_KEPT}`);
+    expect(sql).not.toContain('closed IS DISTINCT');
+    expect(sql).not.toContain('NOT EXISTS');
+    expect(params).toEqual(['f', 'c', 9, 'New', true]);
+    mockSeen.length = 0;
+    // New questions, and a form made named again, keep a version only when the change itself is made.
+    await ChannelForms.update('f', 'c', { questions: [], anonymous: false });
+    expect(mockSeen[0]![0]).toContain('b.questions IS DISTINCT FROM $4::jsonb OR b.anonymous IS DISTINCT FROM $5');
+    expect(mockSeen[0]![0].match(/NOT EXISTS/g)).toHaveLength(2);
+  });
+
+  it('lists the earlier versions of a form of the channel and reads one as it was', async () => {
+    mockAnswer = () => rows();
+    expect(await ChannelForms.versions('f', 'c')).toBeNull();
+    expect(await ChannelForms.version('f', 'c', 1)).toBeNull();
+    mockAnswer = () => rows({ _id: 'f', version: null, title: null, questions: null, savedAt: null });
+    expect(await ChannelForms.versions('f', 'c')).toEqual([]);
+    mockAnswer = () => rows({ _id: 'f', version: 2, title: 'Old', questions: '3', savedAt: '7' });
+    expect(await ChannelForms.versions('f', 'c')).toEqual([{ version: 2, title: 'Old', questions: 3, savedAt: 7 }]);
+    expect(mockSeen.at(-1)![1]).toEqual(['f', 'c', FORM_VERSIONS_KEPT]);
+    mockAnswer = () => rows({ version: '2', title: 'Old', description: null, questions: null, anonymous: true, savedAt: '7' });
+    expect(await ChannelForms.version('f', 'c', 2)).toEqual({ version: 2, title: 'Old', description: '', questions: [], anonymous: true, savedAt: 7 });
+    expect(mockSeen.at(-1)![1]).toEqual(['f', 'c', 2]);
+  });
+
   it('removes, reads, keeps and withdraws an answer, and lists every answer with the name the person has now', async () => {
     mockAnswer = () => ({ rows: [], rowCount: null });
     expect(await ChannelForms.remove('f', 'c')).toBe(false);
     expect(await ChannelForms.answer('f', 'u', {})).toBe(false);
     expect(await ChannelForms.withdraw('f', 'u')).toBe(false);
     expect(await ChannelForms.answersOf('f', 'u')).toBeNull();
-    mockAnswer = () => ({ rows: [{ answers: { a: 'x' }, updatedAt: '4', userId: 'u', name: null }], rowCount: 1 });
+    mockAnswer = () => rows({ n: 0 });
+    expect(await ChannelForms.remove('f', 'c')).toBe(false);
+    mockAnswer = () => rows({ n: 1 });
     expect(await ChannelForms.remove('f', 'c')).toBe(true);
+    // The form and its earlier versions go in one statement, those of this channel only.
+    expect(mockSeen.at(-1)![0]).toMatch(/^WITH gone AS \(DELETE FROM channel_forms WHERE _id = \$1 AND "channelId" = \$2 RETURNING _id\)/);
+    expect(mockSeen.at(-1)![0]).toContain('DELETE FROM channel_form_versions WHERE "formId" IN (SELECT _id FROM gone) AND "channelId" = $2');
+    expect(mockSeen.at(-1)![1]).toEqual(['f', 'c']);
+    mockAnswer = () => ({ rows: [{ answers: { a: 'x' }, updatedAt: '4', userId: 'u', name: null }], rowCount: 1 });
     expect(await ChannelForms.answer('f', 'u', { a: 'x' })).toBe(true);
     expect(await ChannelForms.withdraw('f', 'u')).toBe(true);
     expect(await ChannelForms.answersOf('f', 'u')).toEqual({ answers: { a: 'x' }, updatedAt: 4 });

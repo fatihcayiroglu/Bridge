@@ -11,7 +11,7 @@ let mockRefusal: object | null = null;
 const mockPerms = new Map<string, number>();
 const mockForms = {
   list: jest.fn(), create: jest.fn(), get: jest.fn(), update: jest.fn(), remove: jest.fn(), answersOf: jest.fn(),
-  answer: jest.fn(), withdraw: jest.fn(), responses: jest.fn(),
+  answer: jest.fn(), withdraw: jest.fn(), responses: jest.fn(), versions: jest.fn(), version: jest.fn(),
 };
 const mockCheck = jest.fn();
 
@@ -85,6 +85,7 @@ describe('who may', () => {
     ['get', '/c/forms', undefined], ['post', '/c/forms', { title: 'T', questions: QUESTIONS }], ['get', '/c/forms/f', undefined],
     ['put', '/c/forms/f', { title: 'T' }], ['delete', '/c/forms/f', undefined], ['put', '/c/forms/f/response', { answers: {} }],
     ['delete', '/c/forms/f/response', undefined], ['get', '/c/forms/f/results', undefined], ['get', '/c/forms/f/results.csv', undefined],
+    ['get', '/c/forms/f/versions', undefined], ['get', '/c/forms/f/versions/1', undefined],
   ] as const;
 
   it.each(ALL)('%s %s is refused to strangers, to those who cannot read back, elsewhere and in a channel that ended', async (method, path, body: object | undefined) => {
@@ -208,6 +209,43 @@ describe('changing and removing a form', () => {
     mockForms.update.mockResolvedValueOnce(null);
     expect((await call('put', '/c/forms/f', { title: 'T' })).status).toBe(404);
     expect(said).not.toHaveBeenCalled();
+  });
+});
+
+describe('earlier versions of a form', () => {
+  beforeEach(() => { mockForms.get.mockResolvedValue(FORM); });
+
+  it('are for its maker or a moderator, not to be kept by anybody in between', async () => {
+    for (const path of ['/c/forms/f/versions', '/c/forms/f/versions/1']) {
+      expect((await call('get', path, undefined, 'ben')).body.code).toBe('NOT_YOURS');
+    }
+    expect(mockForms.versions).not.toHaveBeenCalled();
+    expect(mockForms.version).not.toHaveBeenCalled();
+    const LIST = [{ version: 2, title: 'Picnic', questions: 3, savedAt: 5 }];
+    mockForms.versions.mockResolvedValue(LIST);
+    const res = await call('get', '/c/forms/f/versions');
+    expect(res.body).toEqual({ versions: LIST });
+    expect(res.headers['cache-control']).toBe('private, no-store');
+    expect(mockForms.versions).toHaveBeenCalledWith('f', 'c');
+    mockPerms.set('mod', mockAll | PERMS.MANAGE_MESSAGES);
+    const ONE = { version: 2, title: 'Picnic', description: '', questions: QUESTIONS, anonymous: false, savedAt: 5 };
+    mockForms.version.mockResolvedValue(ONE);
+    expect((await call('get', '/c/forms/f/versions/2', undefined, 'mod')).body).toEqual(ONE);
+    expect(mockForms.version).toHaveBeenCalledWith('f', 'c', 2);
+  });
+
+  it('says when there is no such form or version, and asks nothing for a version that cannot be', async () => {
+    mockForms.versions.mockResolvedValue(null);
+    expect((await call('get', '/c/forms/f/versions')).status).toBe(404);
+    mockForms.version.mockResolvedValue(null);
+    expect((await call('get', '/c/forms/f/versions/3')).status).toBe(404);
+    mockForms.version.mockClear();
+    for (const bad of ['0', '-1', 'x', '1.5']) expect((await call('get', `/c/forms/f/versions/${bad}`)).status).toBe(404);
+    expect(mockForms.version).not.toHaveBeenCalled();
+    mockForms.get.mockResolvedValue(null);
+    expect((await call('get', '/c/forms/f/versions')).status).toBe(404);
+    expect((await call('get', '/c/forms/f/versions/1')).status).toBe(404);
+    nothingWritten();
   });
 });
 

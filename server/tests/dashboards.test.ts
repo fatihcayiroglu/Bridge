@@ -12,7 +12,7 @@ jest.mock('../db/postgres/pool', () => ({ pool: { query: mockQuery, connect: jes
 jest.mock('../db/postgres/transaction', () => ({ withTransaction: async (fn: (c: unknown) => unknown) => fn(mockClient) }));
 
 import { channelsOf, nameOf, tileOf, tilesOf, DASHBOARDS_MAX, NAME_MAX, NOTE_MAX, TILES_MAX, TOP_MAX } from '../lib/dashboards';
-import { Dashboards } from '../db/repositories/DashboardRepository';
+import { DASHBOARD_VERSIONS_KEPT, Dashboards } from '../db/repositories/DashboardRepository';
 
 const ROW = { _id: 'd', serverId: 's', name: 'Weekly', tiles: [{ id: 'a', kind: 'members' }, { id: 'b', kind: 'gone' }], version: '2', createdAt: '1', updatedAt: '3' };
 const rows = (...r: Array<Record<string, unknown>>): Result => ({ rows: r, rowCount: r.length });
@@ -89,18 +89,42 @@ describe('the dashboards store', () => {
     expect(mockSeen.some(([sql]) => sql.startsWith('UPDATE'))).toBe(false);
     mockAnswer = (sql) => (/^SELECT/.test(sql) ? rows(ROW) : /^UPDATE/.test(sql) ? rows({ ...ROW, name: 'Daily', version: 3 }) : undefined);
     expect(await Dashboards.change('s', 'd', 2, 'Daily', [], 9)).toEqual({ ok: true, value: expect.objectContaining({ name: 'Daily', version: 3 }) });
-    expect(mockSeen.at(-1)![1]).toEqual(['d', 's', 'Daily', '[]', 9]);
+    expect(mockSeen.find(([sql]) => sql.startsWith('UPDATE'))![1]).toEqual(['d', 's', 'Daily', '[]', 9]);
+    // What it was is kept as its earlier version first, and the versions beyond twenty go after.
+    const kept = mockSeen.findIndex(([sql]) => sql.startsWith('INSERT INTO dashboard_versions'));
+    expect(kept).toBeGreaterThan(-1);
+    expect(kept).toBeLessThan(mockSeen.findIndex(([sql]) => sql.startsWith('UPDATE')));
+    expect(mockSeen[kept]![1]).toEqual(['s', 'd', 2, ROW.name, JSON.stringify(ROW.tiles), Number(ROW.updatedAt)]);
+    expect(mockSeen.at(-1)).toEqual([expect.stringMatching(/^DELETE FROM dashboard_versions/), ['d', 2 - DASHBOARD_VERSIONS_KEPT]]);
     mockAnswer = (sql) => { if (/^UPDATE/.test(sql)) throw Object.assign(new Error('dup'), { code: '23505' }); return /^SELECT/.test(sql) ? rows(ROW) : undefined; };
     expect(await Dashboards.change('s', 'd', 2, 'Taken', [])).toEqual({ ok: false, why: 'name_taken' });
     mockAnswer = (sql) => { if (/^UPDATE/.test(sql)) throw new Error('down'); return /^SELECT/.test(sql) ? rows(ROW) : undefined; };
     await expect(Dashboards.change('s', 'd', 2, 'X', [])).rejects.toThrow('down');
   });
 
+  it('lists the earlier versions of one of this community, the newest first, and reads one as it was', async () => {
+    mockAnswer = () => rows();
+    expect(await Dashboards.versions('s', 'd')).toBeNull();
+    expect(await Dashboards.version('s', 'd', 1)).toBeNull();
+    mockAnswer = (sql) => (/FROM community_dashboards/.test(sql) && !/dashboard_versions/.test(sql)
+      ? rows(ROW) : rows({ version: '1', name: 'Old', tiles: ROW.tiles, savedAt: '4' }));
+    expect(await Dashboards.versions('s', 'd')).toEqual([{ version: 1, name: 'Old', tiles: 1, savedAt: 4 }]);
+    expect(mockSeen.at(-1)![1]).toEqual(['d', 's', DASHBOARD_VERSIONS_KEPT]);
+    // A tile this server no longer knows is left out, as for a dashboard.
+    expect(await Dashboards.version('s', 'd', 1)).toEqual({ version: 1, name: 'Old', tiles: [{ id: 'a', kind: 'members' }], savedAt: 4 });
+    expect(mockSeen.at(-1)![1]).toEqual(['d', 's', 1]);
+  });
+
   it('removes one of this community only', async () => {
-    mockAnswer = () => ({ rows: [], rowCount: 1 });
+    mockAnswer = () => rows({ n: 1 });
     expect(await Dashboards.remove('s', 'd')).toBe(true);
-    expect(mockSeen.at(-1)).toEqual(['DELETE FROM community_dashboards WHERE _id = $1 AND "serverId" = $2', ['d', 's']]);
-    mockAnswer = () => ({ rows: [], rowCount: 0 });
+    // The dashboard and its earlier versions go in one statement, those of this community only.
+    expect(mockSeen.at(-1)![0]).toMatch(/^WITH gone AS \(DELETE FROM community_dashboards WHERE _id = \$1 AND "serverId" = \$2 RETURNING _id\)/);
+    expect(mockSeen.at(-1)![0]).toContain('DELETE FROM dashboard_versions WHERE "dashboardId" IN (SELECT _id FROM gone) AND "serverId" = $2');
+    expect(mockSeen.at(-1)![1]).toEqual(['d', 's']);
+    mockAnswer = () => rows({ n: 0 });
+    expect(await Dashboards.remove('s', 'x')).toBe(false);
+    mockAnswer = () => rows();
     expect(await Dashboards.remove('s', 'x')).toBe(false);
   });
 });

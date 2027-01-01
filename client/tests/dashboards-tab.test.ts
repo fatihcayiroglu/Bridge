@@ -222,4 +222,48 @@ describe('DashboardsTab', () => {
       vi.useRealTimers();
     }
   });
+
+  it('lists the earlier versions of a dashboard and brings one back as a step that can be undone, kept when saved (D10-20-10)', async () => {
+    const OLD = { version: 1, name: 'Monday', tiles: [{ id: 'n', kind: 'note', text: 'Old note' }], savedAt: Date.UTC(2026, 11, 30, 9) };
+    replies['GET /servers/s1/dashboards/d1/versions'] = [200, { versions: [{ version: 1, name: 'Monday', tiles: 1, savedAt: OLD.savedAt }] }];
+    replies['GET /servers/s1/dashboards/d1/versions/1'] = [200, OLD];
+    replies['PUT /servers/s1/dashboards/d1'] = (body) => [200, { ...BOARD, ...body, version: 2 }];
+    render(DashboardsTab, { props: { store: { serverId: 's1' } as never } });
+    await press('Weekly');
+    await press('Edit');
+    await press('Earlier versions');
+    const list = await screen.findByTestId('dashboard-versions');
+    expect(list.textContent).toContain('Version 1');
+    expect(list.textContent).toContain('Monday, 1 tiles');
+    await press('Edit this version');
+    await waitFor(() => expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Monday'));
+    expect(screen.queryByTestId('dashboard-versions')).toBeNull();
+    expect((screen.getByRole('status')).textContent).toContain('as it was in that version');
+    expect(screen.queryByRole('button', { name: 'Remove Members' })).toBeNull();
+    // Only asked; nothing is kept until it is saved, and then from the version the editor was opened at.
+    expect(sent.filter((s) => s.what.startsWith('PUT'))).toEqual([]);
+    const undo = screen.getByRole('button', { name: 'Undo' }) as HTMLButtonElement;
+    await waitFor(() => expect(undo.disabled).toBe(false));
+    await fireEvent.click(undo);
+    await waitFor(() => expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Weekly'));
+    await fireEvent.click(screen.getByRole('button', { name: 'Redo' }));
+    await waitFor(() => expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Monday'));
+    await press('Save');
+    await waitFor(() => expect(asked('PUT /servers/s1/dashboards/d1')).toHaveLength(1));
+    expect(asked('PUT /servers/s1/dashboards/d1')[0]!.body).toEqual({ name: 'Monday', tiles: OLD.tiles, version: 1 });
+  });
+
+  it('says so when there are no earlier versions yet, and offers none for a dashboard not yet saved', async () => {
+    replies['GET /servers/s1/dashboards/d1/versions'] = [200, { versions: [] }];
+    render(DashboardsTab, { props: { store: { serverId: 's1' } as never } });
+    await press('New dashboard');
+    expect(screen.queryByRole('button', { name: 'Earlier versions' })).toBeNull();
+    await press('Cancel');
+    await press('Weekly');
+    await press('Edit');
+    await press('Earlier versions');
+    expect((await screen.findByTestId('dashboard-versions')).textContent).toContain('No earlier versions yet.');
+    await press('Earlier versions');
+    await waitFor(() => expect(screen.queryByTestId('dashboard-versions')).toBeNull());
+  });
 });

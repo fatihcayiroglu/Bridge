@@ -1,7 +1,8 @@
 <!-- client/js/core/server-settings/tabs/DashboardsTab.svelte — dashboards of a community (D10-20-07).
      Who may see the figures of a community puts dashboards together from tiles (server/routes/dashboards.ts). A tile
      only names what it shows: the figures are read when the dashboard is looked at, from the same places as the
-     Analytics tab and with the rights of whoever looks; a channel's tasks come from the channel itself. -->
+     Analytics tab and with the rights of whoever looks; a channel's tasks come from the channel itself. Each change keeps
+     the dashboard as it was (D10-20-10); an earlier version is brought back into the editor and kept only when saved. -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { apiFetch } from '../../api-fetch.ts';
@@ -43,6 +44,9 @@
   let figures = $state<Record<string, unknown>>({});
   let reading = $state(false);
   let reads = 0;
+  type Earlier = { version: number; name: string; tiles: number; savedAt: number };
+  /** The earlier versions of the dashboard being changed, when they are shown. */
+  let versions = $state<Earlier[] | null>(null);
   // Every change of the dashboard being put together can be undone and redone (D10-20-09); its version is the server's.
   const history = editHistory(
     () => (editing ? { name: editing.name, tiles: editing.tiles } : null),
@@ -111,8 +115,27 @@
   }
 
   function show(board: Dashboard): void { openId = board.id; editing = null; error = ''; notice = ''; figures = {}; void readFigures(board); }
-  function startNew(): void { openId = null; editing = { id: null, name: '', tiles: [], version: 0 }; error = ''; notice = ''; history.reset(); }
-  function edit(board: Dashboard): void { editing = { id: board.id, name: board.name, tiles: structuredClone($state.snapshot(board.tiles)) as Tile[], version: board.version }; error = ''; notice = ''; history.reset(); }
+  function startNew(): void { openId = null; editing = { id: null, name: '', tiles: [], version: 0 }; versions = null; error = ''; notice = ''; history.reset(); }
+  function edit(board: Dashboard): void { editing = { id: board.id, name: board.name, tiles: structuredClone($state.snapshot(board.tiles)) as Tile[], version: board.version }; versions = null; error = ''; notice = ''; history.reset(); }
+
+  async function showVersions(): Promise<void> {
+    if (!editing?.id) return;
+    if (versions) { versions = null; return; }
+    const a = await ask('GET', `${base()}/${encodeURIComponent(editing.id)}/versions`);
+    if (!ok(a)) { error = why(a); return; }
+    versions = Array.isArray(a.body.versions) ? a.body.versions as Earlier[] : [];
+  }
+  /** That version in the editor, as a step that can be undone; kept only when saved, as any change, from the version it was opened at. */
+  async function bringBack(version: number): Promise<void> {
+    if (!editing?.id) return;
+    const a = await ask('GET', `${base()}/${encodeURIComponent(editing.id)}/versions/${version}`);
+    if (!ok(a) || !editing) { error = why(a); return; }
+    editing.name = String(a.body.name ?? '');
+    editing.tiles = (Array.isArray(a.body.tiles) ? a.body.tiles : []) as Tile[];
+    versions = null; error = '';
+    notice = t('dash_version_back');
+  }
+  const when = (at: number): string => new Intl.DateTimeFormat(localeTag(), { dateStyle: 'medium', timeStyle: 'short' }).format(at);
 
   function addTile(): void {
     if (!editing || editing.tiles.length >= TILES_MAX) return;
@@ -224,8 +247,23 @@
         <label>{t('dash_add_what')}<select bind:value={adding}>{#each KINDS as kind (kind)}<option value={kind} disabled={kind === 'tasks' && !channels.length}>{kindName(kind)}</option>{/each}</select></label>
         <button type="button" disabled={editing.tiles.length >= TILES_MAX} onclick={addTile}>{t('dash_add')}</button>
       </div>
+      {#if versions}
+        <section class="dash-versions" aria-label={t('pg_versions')} data-testid="dashboard-versions">
+          {#if !versions.length}<p class="dash-muted">{t('gc_no_versions')}</p>{/if}
+          <ul>
+            {#each versions as one (one.version)}
+              <li>
+                <span>{t('pg_version', undefined, { version: one.version, date: when(one.savedAt) })}
+                  <small>{t('dash_version_row', undefined, { name: one.name, n: one.tiles })}</small></span>
+                <button type="button" onclick={() => void bringBack(one.version)}>{t('pg_bring_back')}</button>
+              </li>
+            {/each}
+          </ul>
+        </section>
+      {/if}
       <div class="dash-row dash-foot">
-        <button type="button" onclick={() => { editing = null; error = ''; }}>{t('cancel')}</button>
+        <button type="button" onclick={() => { editing = null; versions = null; error = ''; }}>{t('cancel')}</button>
+        {#if editing.id}<button type="button" aria-expanded={!!versions} onclick={() => void showVersions()}>{t('pg_versions')}</button>{/if}
         <button type="button" disabled={!history.canUndo} aria-keyshortcuts="Control+Z Meta+Z" onclick={() => history.undo()}>{t('wr_undo')}</button>
         <button type="button" disabled={!history.canRedo} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y" onclick={() => history.redo()}>{t('wr_redo')}</button>
         <button type="submit" class="primary" disabled={busy}>{busy ? t('ui_saving') : t('save')}</button>
@@ -294,6 +332,9 @@
   .dash-head, .dash-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .dash-head h3, .dash-row h4 { margin: 0; flex: 1; }
   .dash-muted { color: var(--text-muted); margin: 0; }
+  .dash-versions ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+  .dash-versions li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+  .dash-versions small { display: block; color: var(--text-muted); }
   .dash-error { color: var(--danger, #e5484d); margin: 0; }
   .dash-notice { color: var(--success, #30a46c); margin: 0; }
   .dash-list, .dash-tiles { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }

@@ -1571,6 +1571,30 @@ const EXTRA_TABLES: string[] = [
   PRIMARY KEY ("courseId", version)
 )`,
   `CREATE INDEX IF NOT EXISTS idx_game_course_versions_saved_by ON game_course_versions("savedBy")`,
+  // Migration 148 — earlier versions of dashboards and forms (D10-20-10), SQL only (DashboardRepository, ChannelFormRepository).
+  // They refer to the community and the channel, so that each migration can be undone by itself.
+  `CREATE TABLE IF NOT EXISTS dashboard_versions (
+  "serverId" TEXT NOT NULL REFERENCES servers(_id) ON DELETE CASCADE,
+  "dashboardId" TEXT NOT NULL,
+  version INTEGER NOT NULL CHECK (version >= 1),
+  name TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 60),
+  tiles JSONB NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(tiles) = 'array' AND jsonb_array_length(tiles) <= 24),
+  "savedAt" BIGINT NOT NULL,
+  PRIMARY KEY ("dashboardId", version)
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_dashboard_versions_server ON dashboard_versions("serverId")`,
+  `CREATE TABLE IF NOT EXISTS channel_form_versions (
+  "channelId" TEXT NOT NULL REFERENCES channels(_id) ON DELETE CASCADE,
+  "formId" TEXT NOT NULL,
+  version INTEGER NOT NULL CHECK (version >= 1),
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  questions JSONB NOT NULL CHECK (jsonb_typeof(questions) = 'array'),
+  anonymous BOOLEAN NOT NULL DEFAULT FALSE,
+  "savedAt" BIGINT NOT NULL,
+  PRIMARY KEY ("formId", version)
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_channel_form_versions_channel ON channel_form_versions("channelId")`,
   // 145: sessions the owner marked as their own device (D10-04-12). A record for the owner; no sign-in rule changes.
   `CREATE TABLE IF NOT EXISTS trusted_sessions (
     "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,

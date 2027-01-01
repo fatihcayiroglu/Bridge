@@ -60,6 +60,33 @@
  *       401: { description: 'Not signed in' }
  *       403: { description: 'Not a member, or without MANAGE_SERVER' }
  *       404: { description: 'Not found' }
+ * /servers/{sid}/dashboards/{id}/versions:
+ *   get:
+ *     tags: [Stats]
+ *     summary: The earlier versions of a dashboard, the newest first (at most 20)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - { name: sid, in: path, required: true, schema: { type: string } }
+ *       - { name: id, in: path, required: true, schema: { type: string } }
+ *     responses:
+ *       200: { description: 'Each version, its name, how many tiles it had and when it was made' }
+ *       401: { description: 'Not signed in' }
+ *       403: { description: 'Not a member, or without MANAGE_SERVER' }
+ *       404: { description: 'Not found' }
+ * /servers/{sid}/dashboards/{id}/versions/{version}:
+ *   get:
+ *     tags: [Stats]
+ *     summary: One earlier version of a dashboard, to be brought back by saving it again
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - { name: sid, in: path, required: true, schema: { type: string } }
+ *       - { name: id, in: path, required: true, schema: { type: string } }
+ *       - { name: version, in: path, required: true, schema: { type: integer } }
+ *     responses:
+ *       200: { description: 'The version' }
+ *       401: { description: 'Not signed in' }
+ *       403: { description: 'Not a member, or without MANAGE_SERVER' }
+ *       404: { description: 'No such version' }
  */
 
 import express, { type Request, type Response } from 'express';
@@ -135,6 +162,25 @@ router.delete('/:sid/dashboards/:id', authMiddleware, limits.write(), async (req
   if (!serverId) return;
   if (!await Dashboards.remove(serverId, String(req.params.id))) return res.status(404).json({ error: 'Not found' });
   return res.json({ ok: true });
+});
+
+router.get('/:sid/dashboards/:id/versions', authMiddleware, async (req, res) => {
+  const serverId = await requireDashboardManager(req, res);
+  if (!serverId) return;
+  const versions = await Dashboards.versions(serverId, String(req.params.id));
+  if (!versions) return res.status(404).json({ error: 'Not found' });
+  res.setHeader('Cache-Control', 'private, no-store');
+  return res.json({ versions });
+});
+
+router.get('/:sid/dashboards/:id/versions/:version', authMiddleware, async (req, res) => {
+  const serverId = await requireDashboardManager(req, res);
+  if (!serverId) return;
+  const version = Number(req.params.version);
+  const earlier = Number.isSafeInteger(version) && version >= 1 ? await Dashboards.version(serverId, String(req.params.id), version) : null;
+  if (!earlier) return res.status(404).json({ error: 'No such version' });
+  res.setHeader('Cache-Control', 'private, no-store');
+  return res.json(earlier);
 });
 
 export default router;

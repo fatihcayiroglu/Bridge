@@ -304,6 +304,8 @@ class ServerRepository {
           'channel_categories', 'moderation_appeals', 'audit_logs', 'audit_log_cuts', 'voice_messages', 'threads',
           'thread_messages', 'webhooks', 'podcast_settings', 'podcast_episodes',
           'sticker_packs', 'bots', 'community_dashboards',
+          // Their earlier versions (migration 148); the FK to servers would remove them too.
+          'dashboard_versions',
           // Mini Golf courses (migration 147); their earlier versions go with them by FK CASCADE.
           'game_courses',
         ];
@@ -320,7 +322,8 @@ class ServerRepository {
           await del('automation_runs', 'DELETE FROM automation_runs WHERE "serverId"=$1');
         if (has('automation_workflows', 'serverId'))
           await del('automation_workflows', 'DELETE FROM automation_workflows WHERE "serverId"=$1');
-        // Channel forms (migration 135): the answers go with the form by FK CASCADE.
+        // Channel forms (migration 135): the answers go with the form by FK CASCADE, their earlier versions (migration
+        // 148) with the channel by theirs.
         if (has('channel_forms', 'serverId'))
           await del('channel_forms', 'DELETE FROM channel_forms WHERE "serverId"=$1');
         // Media library (migration 136): a playlist shared to one of this

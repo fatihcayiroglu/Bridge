@@ -13,6 +13,8 @@ export const OPTION_MAX = 100;
 export const SHORT_MAX = 300;
 export const LONG_MAX = 4000;
 export const FORMS_PER_CHANNEL = 50;
+/** How many earlier versions of a form are kept (migration 148). */
+export const FORM_VERSIONS_KEPT = 20;
 export const QUESTION_KINDS = ['short', 'long', 'choice', 'choices', 'scale'] as const;
 export type QuestionKind = typeof QUESTION_KINDS[number];
 

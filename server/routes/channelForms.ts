@@ -9,6 +9,10 @@
  *   get: { tags: [Channels], summary: A form and the caller's own answer, responses: { '200': { description: The form }, '404': { description: Not found } } }
  *   put: { tags: [Channels], summary: Change a form (its maker or a moderator), responses: { '200': { description: The form }, '409': { description: Questions change only before anyone answered } } }
  *   delete: { tags: [Channels], summary: Remove a form and its answers (its maker or a moderator), responses: { '204': { description: Removed } } }
+ * /channels/{cid}/forms/{id}/versions:
+ *   get: { tags: [Channels], summary: The earlier versions of a form, the newest first (its maker or a moderator; at most 20), responses: { '200': { description: Each version, its title, how many questions it had and when it was made }, '403': { description: Not theirs }, '404': { description: Not found } } }
+ * /channels/{cid}/forms/{id}/versions/{version}:
+ *   get: { tags: [Channels], summary: One earlier version of a form, to be brought back by saving it again (its maker or a moderator), responses: { '200': { description: The version }, '403': { description: Not theirs }, '404': { description: No such version } } }
  * /channels/{cid}/forms/{id}/response:
  *   put: { tags: [Channels], summary: Answer, or change the caller's answer, while the form is open, responses: { '200': { description: The answer kept }, '400': { description: An answer that cannot be }, '409': { description: Closed } } }
  *   delete: { tags: [Channels], summary: Withdraw the caller's answer, responses: { '204': { description: Withdrawn } } }
@@ -100,6 +104,30 @@ router.put('/:cid/forms/:id', authMiddleware, limits.write(), async (req: Reques
   if (!kept) return res.status(404).json({ error: 'Not found' });
   announce(req, at.channelId, form.id);
   res.json(shown(kept));
+});
+
+// What a form asked before each change, for its maker or a moderator, who may bring one back by saving it as any change.
+router.get('/:cid/forms/:id/versions', authMiddleware, limits.api(), async (req: Request, res: Response) => {
+  const at = await placeOf(req, res, 'read'); if (!at) return;
+  const form = await ChannelForms.get(String(req.params.id), at.channelId);
+  if (!form) return res.status(404).json({ error: 'Not found' });
+  if (!runs(form, at.userId, (await mayOf(at)).moderate)) return res.status(403).json({ error: 'Not yours', code: 'NOT_YOURS' });
+  const versions = await ChannelForms.versions(form.id, at.channelId);
+  if (!versions) return res.status(404).json({ error: 'Not found' });
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.json({ versions });
+});
+
+router.get('/:cid/forms/:id/versions/:version', authMiddleware, limits.api(), async (req: Request, res: Response) => {
+  const at = await placeOf(req, res, 'read'); if (!at) return;
+  const form = await ChannelForms.get(String(req.params.id), at.channelId);
+  if (!form) return res.status(404).json({ error: 'Not found' });
+  if (!runs(form, at.userId, (await mayOf(at)).moderate)) return res.status(403).json({ error: 'Not yours', code: 'NOT_YOURS' });
+  const version = Number(req.params.version);
+  const earlier = Number.isSafeInteger(version) && version >= 1 ? await ChannelForms.version(form.id, at.channelId, version) : null;
+  if (!earlier) return res.status(404).json({ error: 'No such version' });
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.json(earlier);
 });
 
 router.delete('/:cid/forms/:id', authMiddleware, limits.write(), async (req: Request, res: Response) => {
