@@ -68,14 +68,16 @@ pub(crate) struct State {
     /// Of the first step, while a code is waited for.
     challenge: Option<String>,
     link: Option<Link>,
-    servers: Vec<Server>,
-    channels: HashMap<String, ChannelList>,
-    directs: Vec<DmConversation>,
-    groups: Vec<GroupDm>,
+    /// Started with no network, on the grant of the last sign-in (`offline.rs`): read only until the server takes it.
+    pub(crate) away: bool,
+    pub(crate) servers: Vec<Server>,
+    pub(crate) channels: HashMap<String, ChannelList>,
+    pub(crate) directs: Vec<DmConversation>,
+    pub(crate) groups: Vec<GroupDm>,
     pub(crate) talks: HashMap<String, Talk>,
     /// Which conversation is looked at.
     pub(crate) open: Option<Place>,
-    line: Option<JoinHandle<()>>,
+    pub(crate) line: Option<JoinHandle<()>>,
     /// The code this device shows to be let in by another (`pairing.rs`).
     pub(crate) pairing: Option<bridge_net::PairingOffer>,
     /// The code this device looked up to let another in, and the request it was bound to.
@@ -99,7 +101,7 @@ pub(crate) struct Inner {
     /// The app is in front of a person.
     awake: watch::Sender<bool>,
     /// The live connection is wanted: the app is in front, or a call goes on behind it (`call.rs`).
-    keep: watch::Sender<bool>,
+    pub(crate) keep: watch::Sender<bool>,
     /// What was heard lately, and whether a lost connection was said (crate::cues).
     cues: Mutex<(crate::cues::Gate, bool)>,
     /// What draws the world (`play.rs`); apart from the state, so that drawing holds nothing up.
@@ -131,7 +133,7 @@ fn now() -> f64 {
     since.map_or(0.0, |d| d.as_millis() as f64)
 }
 
-fn pause(attempt: u32) -> Duration {
+pub(crate) fn pause(attempt: u32) -> Duration {
     Duration::from_secs(1 << attempt.min(5))
 }
 
@@ -237,7 +239,18 @@ impl Inner {
     }
 
     pub(crate) fn session(&self) -> Result<String, Trouble> {
-        self.state().session.clone().ok_or(Trouble::SignedOut)
+        let state = self.state();
+        match (&state.session, state.away) {
+            (Some(session), _) => Ok(session.clone()),
+            // Started with no network: nothing is done on the server until it takes the sign-in again.
+            (None, true) => Err(Trouble::Offline),
+            (None, false) => Err(Trouble::SignedOut),
+        }
+    }
+
+    /// The name of the sign-in in the vault.
+    pub(crate) fn kept_name(&self) -> String {
+        self.kept.clone()
     }
 
     pub(crate) fn me(&self) -> String {
@@ -258,7 +271,7 @@ impl Inner {
             .ok_or(Trouble::Offline)
     }
 
-    fn link(&self, link: Link) {
+    pub(crate) fn link(&self, link: Link) {
         let old = self.state().link.replace(link);
         if old != Some(link) {
             self.tell(Changed::Link { link });
@@ -301,8 +314,9 @@ impl Inner {
     }
 
     /// The server took the sign-in back.
-    fn over(&self) {
+    pub(crate) fn over(&self) {
         let _ = self.vault.erase(self.kept.clone());
+        self.forget_grant();
         self.close_kept(true);
         if self.forget() {
             self.tell(Changed::SignedOut);
@@ -310,7 +324,7 @@ impl Inner {
     }
 
     /// Nothing of the person stays in memory. Whether somebody was signed in.
-    fn forget(&self) -> bool {
+    pub(crate) fn forget(&self) -> bool {
         // The device's file stays sealed on the phone; only the courier of this sign-in goes.
         self.home().courier = None;
         self.call_gone();
@@ -324,7 +338,7 @@ impl Inner {
         if let Some(live) = live {
             crate::spawn(async move { live.disconnect().await });
         }
-        old.session.is_some()
+        old.session.is_some() || old.away
     }
 
     pub(crate) fn enter(self: &Arc<Self>, session: Session) -> Person {
@@ -338,12 +352,14 @@ impl Inner {
         }
         self.open_sealed();
         self.open_kept();
+        self.keep_grant();
         person
     }
 
     async fn servers(&self) -> Result<(), Trouble> {
         let session = self.session()?;
         let servers = self.heard(self.api.servers(&session).await)?;
+        self.keep_servers(&servers);
         self.state().servers = servers;
         self.tell(Changed::Servers);
         Ok(())
@@ -353,6 +369,7 @@ impl Inner {
         let session = self.session()?;
         let both = tokio::try_join!(self.api.dm_list(&session), self.api.gdm_list(&session));
         let (directs, groups) = self.heard(both)?;
+        self.keep_directs(&directs, &groups);
         {
             let mut state = self.state();
             for (id, sealed) in directs.iter().map(|d| (&d.id, d.encrypted)) {
@@ -370,6 +387,7 @@ impl Inner {
     async fn channels(&self, server_id: &str) -> Result<(), Trouble> {
         let session = self.session()?;
         let list = self.heard(self.api.channel_list(&session, server_id).await)?;
+        self.keep_channels(server_id, &list);
         self.state().channels.insert(server_id.into(), list);
         self.tell(Changed::Channels {
             server_id: server_id.into(),
@@ -383,7 +401,28 @@ impl Inner {
     }
 
     pub(crate) async fn page(&self, place: &Place, older: bool) -> Result<(), Trouble> {
-        let session = self.session()?;
+        let session = match self.session() {
+            Ok(session) => session,
+            // Started with no network: what this phone kept of it, said to be as it was then.
+            Err(Trouble::Offline) => {
+                let kept = if older {
+                    vec![]
+                } else {
+                    self.kept_messages(place)
+                };
+                let me = self.me();
+                self.talk(place, |talk| {
+                    talk.loading = false;
+                    if !older {
+                        talk.show_kept(&kept, &me);
+                    }
+                    talk.trouble = Some(Trouble::Offline);
+                    true
+                });
+                return Err(Trouble::Offline);
+            }
+            Err(trouble) => return Err(trouble),
+        };
         let mut from = None;
         let mut begun = false;
         self.talk(place, |talk| {
@@ -513,6 +552,8 @@ impl Inner {
 
     /// The connection is there (again): what was missed, and what waited for it.
     async fn caught_up(self: Arc<Self>) {
+        // The sign-in may have been renewed since: the grant follows it.
+        self.keep_grant();
         let _ = tokio::join!(self.servers(), self.directs(), self.unread_snapshot());
         let open = self.state().open.clone();
         if let Some(place) = open {
@@ -903,9 +944,19 @@ impl Bridge {
             Ok(session) => Ok(Some(self.0.enter(session))),
             Err(ApiError::SessionEnded) => {
                 let _ = self.0.vault.erase(self.0.kept.clone());
+                self.0.forget_grant();
                 Ok(None)
             }
-            Err(e) => Err(e.into()),
+            Err(e) => {
+                let trouble = Trouble::from(e);
+                // No network: the lists and conversations kept here, read only, where the grant allows it.
+                if trouble == Trouble::Offline
+                    && let Ok(person) = self.0.enter_offline(&cookie)
+                {
+                    return Ok(Some(person));
+                }
+                Err(trouble)
+            }
         }
     }
 
@@ -945,7 +996,19 @@ impl Bridge {
     /// Here at once, and on the server. Without a connection the server learns of it when the
     /// refresh cookie runs out; nothing of it is left on this device.
     pub async fn sign_out(&self) -> Result<(), Trouble> {
+        if self.0.state().away {
+            // Started with no network: here only; the server ends the sign-in when it runs out.
+            self.0.close_kept(true);
+            self.0.forget();
+            self.0.forget_grant();
+            return self
+                .0
+                .vault
+                .erase(self.0.kept.clone())
+                .map_err(|_| Trouble::VaultClosed);
+        }
         let session = self.0.session()?;
+        self.0.forget_grant();
         self.0.close_kept(true);
         self.0.forget();
         let erased = self.0.vault.erase(self.0.kept.clone());
@@ -960,6 +1023,7 @@ impl Bridge {
         let session = self.0.session()?;
         self.0
             .heard(self.0.api.sign_out_everywhere(&session).await)?;
+        self.0.forget_grant();
         self.0.close_kept(true);
         self.0.forget();
         self.0

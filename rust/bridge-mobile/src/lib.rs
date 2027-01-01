@@ -22,6 +22,7 @@ mod market;
 mod message_links;
 mod notes;
 mod notices;
+mod offline;
 mod packages;
 mod pairing;
 mod people;

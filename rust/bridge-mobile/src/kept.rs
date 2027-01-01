@@ -80,6 +80,11 @@ impl Inner {
             .clone()
     }
 
+    /// The encrypted copy of this person, where it is open.
+    pub(crate) fn kept_store(&self) -> Option<Arc<EncryptedLocalStore>> {
+        self.history()
+    }
+
     pub(crate) fn has_history(&self) -> bool {
         self.history().is_some()
     }

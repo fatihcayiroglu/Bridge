@@ -54,7 +54,15 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
    was read is kept on the phone, encrypted with a key in the system's vault, in the same bounded history as the web and the desktop
    (`bridge-mobile/src/kept.rs`, 200 messages a conversation, 30 days), and shown, said to be as it was, when a conversation is
    opened while the server cannot be reached; end-to-end encrypted conversations keep their own store; signing out erases it
-   (tested against a real server behind a relay that is cut). Starting the app with no network at all still asks for it.
+   (tested against a real server behind a relay that is cut). 2027-01-01: the app also starts with no network at all
+   (`bridge-mobile/src/offline.rs`, as the web's `offline-session.ts`): after each sign-in the server took, a grant bound
+   by its digest to the sign-in in the vault is kept in the same encrypted copy, with the lists the server last gave
+   (servers, the channels of each one looked at, direct and group conversations). Started without the network, the phone
+   opens that copy only with the same sign-in, a grant younger than a week and a clock that has not gone back behind it,
+   shows the lists and the kept conversations read only, sends nothing, asks the server again by itself and goes on once it
+   takes the sign-in, or signs out here once it refuses it. Tested against a real server behind a relay that is cut and
+   mended: opened with no network on yesterday's grant, refused with another sign-in in the vault, back on the server once
+   the network is, nothing opened after signing out. Not tried on a phone.
 2. The sign-in, in Android Keystore (AES-256-GCM) and the iOS Keychain (this device only); there is no local store yet.
 3. Sign-in and the second step with an app's or a recovery code. Making an account and setting a forgotten password anew open the
    server's own page in the browser, as the desktop does, since the server may ask for proof that somebody is no machine

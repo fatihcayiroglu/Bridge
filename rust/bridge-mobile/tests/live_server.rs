@@ -3086,7 +3086,7 @@ async fn one_phone_calls_another_and_they_talk_until_one_hangs_up() {
 }
 
 /// A relay in front of the server, which can be cut as a lost network is: the phone's connections end and no new one
-/// gets through.
+/// gets through, until it is mended.
 struct Relay {
     at: String,
     cut: Arc<std::sync::atomic::AtomicBool>,
@@ -3106,11 +3106,16 @@ impl Relay {
         let open = Arc::new(std::sync::Mutex::new(Vec::new()));
         let (gone, kept) = (cut.clone(), open.clone());
         std::thread::spawn(move || {
-            while !gone.load(std::sync::atomic::Ordering::Relaxed) {
+            loop {
                 let Ok((client, _)) = listener.accept() else {
                     std::thread::sleep(Duration::from_millis(10));
                     continue;
                 };
+                if gone.load(std::sync::atomic::Ordering::Relaxed) {
+                    // No network: the connection ends at once.
+                    let _ = client.shutdown(std::net::Shutdown::Both);
+                    continue;
+                }
                 client.set_nonblocking(false).unwrap();
                 let Ok(server) = std::net::TcpStream::connect(&target) else {
                     continue;
@@ -3137,6 +3142,160 @@ impl Relay {
             let _ = stream.shutdown(std::net::Shutdown::Both);
         }
     }
+
+    fn mend(&self) {
+        self.cut.store(false, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn with_no_network_at_all_the_app_opens_as_it_was_and_goes_on_once_it_can() {
+    let base = base();
+    let ada = person(&base, "ada").await;
+    let ben = person(&base, "ben").await;
+    let server = ada.api.create_server(&ada.token, "Kıyı").await.unwrap();
+    let channel = ada
+        .api
+        .create_channel(&ada.token, &server.id, "liman")
+        .await
+        .unwrap();
+    let code = ada.api.create_invite(&ada.token, &server.id).await.unwrap();
+    ben.api.use_invite(&ben.token, &code).await.unwrap();
+    let (rt, _events) = Realtime::connect(&base, &ben.token, T).await.unwrap();
+    rt.join_channel(&channel.id).await.unwrap();
+    rt.send_message(&server.id, &channel.id, "Vapur 9'da", None, T)
+        .await
+        .unwrap();
+
+    let relay = Relay::start(&base);
+    let dir = std::env::temp_dir()
+        .join(format!("bridge-offline-{}", &random_id("d")[2..14]))
+        .to_string_lossy()
+        .to_string();
+    let keys = Arc::new(Keys::default());
+    let place = Place::Channel {
+        server_id: server.id.clone(),
+        channel_id: channel.id.clone(),
+    };
+    {
+        // Used the day before: the lists and the conversation read.
+        let (phone, mut told) = phone(&relay.at, &keys);
+        phone.keep_sealed_in(dir.clone());
+        phone
+            .sign_in(ada.name.clone(), ada.password.clone())
+            .await
+            .unwrap();
+        eventually(&mut told, || phone.link() == Link::Online).await;
+        phone.load_servers().await.unwrap();
+        phone.load_channels(server.id.clone()).await.unwrap();
+        phone.load_directs().await.unwrap();
+        phone.open(place.clone()).await.unwrap();
+        phone.leave().await;
+    }
+    let kept_sign_in = keys
+        .0
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|(name, _)| name.starts_with("sign-in "))
+        .map(|(name, value)| (name.clone(), value.clone()))
+        .expect("the sign-in is in the vault");
+
+    // The next morning there is no network at all.
+    relay.cut();
+    let (early, _) = crate_phone(&relay.at, &keys, &dir);
+    let me = early
+        .resume()
+        .await
+        .unwrap()
+        .expect("opened on the grant of yesterday's sign-in");
+    assert_eq!(me.id, ada.id);
+    assert_eq!(early.link(), Link::Offline);
+    let servers = early.servers();
+    assert!(
+        servers
+            .iter()
+            .any(|s| s.id == server.id && s.name == "Kıyı")
+    );
+    let channels = early.channels(server.id.clone());
+    assert!(
+        channels
+            .iter()
+            .flat_map(|s| &s.channels)
+            .any(|c| c.id == channel.id && c.name == "liman")
+    );
+    assert_eq!(early.load_servers().await, Err(Trouble::Offline));
+    assert_eq!(
+        early.servers().len(),
+        servers.len(),
+        "the kept list stays when the server cannot be asked"
+    );
+    assert_eq!(early.open(place.clone()).await, Err(Trouble::Offline));
+    let talk = early.talk(place.clone());
+    assert!(talk.kept, "said to be as it was when last read here");
+    assert!(talk.messages.iter().any(|m| m.words == "Vapur 9'da"));
+    assert_eq!(
+        early
+            .send(place.clone(), "Geliyorum".into(), None)
+            .await
+            .err(),
+        Some(Trouble::Offline),
+        "not sent while the server cannot be reached"
+    );
+    early.leave().await;
+
+    // Another sign-in in the vault than the one the grant was given for opens nothing.
+    drop(early);
+    keys.0
+        .lock()
+        .unwrap()
+        .insert(kept_sign_in.0.clone(), "another".into());
+    let (other, _) = crate_phone(&relay.at, &keys, &dir);
+    assert_eq!(other.resume().await, Err(Trouble::Offline));
+    assert!(other.me().is_none());
+    drop(other);
+    keys.0
+        .lock()
+        .unwrap()
+        .insert(kept_sign_in.0.clone(), kept_sign_in.1.clone());
+
+    // Opened again with no network, then the network comes back: the server is read again by itself.
+    let (phone, mut told) = crate_phone(&relay.at, &keys, &dir);
+    assert!(phone.resume().await.unwrap().is_some());
+    assert_eq!(phone.link(), Link::Offline);
+    relay.mend();
+    eventually(&mut told, || phone.link() == Link::Online).await;
+    phone.load_servers().await.unwrap();
+    phone.open(place.clone()).await.unwrap();
+    assert!(!phone.talk(place.clone()).kept, "from the server again");
+    phone.leave().await;
+
+    // Signed out here: nothing opens without the network any more.
+    phone.sign_out().await.unwrap();
+    relay.cut();
+    let (gone, _) = crate_phone(&relay.at, &keys, &dir);
+    assert_eq!(gone.resume().await, Ok(None), "nobody is signed in here");
+    assert!(
+        !keys
+            .0
+            .lock()
+            .unwrap()
+            .keys()
+            .any(|n| n.starts_with("offline ")),
+        "the grant's pointer is gone from the vault"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A phone at `base` with `keys`, keeping its copies in `dir`.
+fn crate_phone(
+    base: &str,
+    keys: &Arc<Keys>,
+    dir: &str,
+) -> (Arc<Bridge>, mpsc::UnboundedReceiver<Changed>) {
+    let (phone, told) = phone(base, keys);
+    phone.keep_sealed_in(dir.to_owned());
+    (phone, told)
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
