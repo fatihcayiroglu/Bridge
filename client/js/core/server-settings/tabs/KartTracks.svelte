@@ -150,8 +150,8 @@
       <polygon points={line} class="road" stroke-width={TRACK_HALF_WIDTH * 2} />
       <polygon points={line} class="centre" />
       {#each draft.points as p, i (i)}
-        <circle cx={p.x} cy={p.z} r="1.6" class={i === 0 ? 'start' : 'corner'} stroke={i === selected ? '#f59e0b' : 'none'} stroke-width="0.6" />
-        <text x={p.x} y={p.z} dominant-baseline="middle" text-anchor="middle" font-size="1.6" fill="white">{i + 1}</text>
+        <circle cx={p.x} cy={p.z} r="1.6" class={i === 0 ? 'start' : 'corner'} stroke={i === selected ? 'var(--accent)' : 'none'} stroke-width="0.6" />
+        <text x={p.x} y={p.z} dominant-baseline="middle" text-anchor="middle" font-size="1.6" fill="var(--text-on-solid)">{i + 1}</text>
       {/each}
     </svg>
     <p>{t('kt_lap', undefined, { n: lap })}</p>
@@ -194,10 +194,10 @@
   fieldset,input { min-width:0; max-width:100%; color:inherit }
   input { padding:8px; background:var(--bg-2); border:1px solid var(--border); border-radius:6px }
   svg { width:100%; height:240px; background:var(--bg-2) }
-  .road { fill:none; stroke:#475569; stroke-linejoin:round }
-  .centre { fill:none; stroke:#e2e8f0; stroke-width:0.3; stroke-dasharray:1 1 }
-  .corner { fill:#1d4ed8 }
-  .start { fill:#15803d }
+  .road { fill:none; stroke:var(--text-muted); stroke-linejoin:round }
+  .centre { fill:none; stroke:var(--text-primary); stroke-width:0.3; stroke-dasharray:1 1 }
+  .corner { fill:var(--brand) }
+  .start { fill:var(--green) }
   small { color:var(--text-muted) }
   button[aria-pressed=true] { outline:2px solid currentColor; outline-offset:1px }
   strong { overflow-wrap:anywhere }
