@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// The pages and tasks of a channel (A7): the pages are read and written, together with whoever else types in them at
 /// the same moment (rust/bridge-mobile/src/page_edit.rs); the tasks are added and ticked off.
@@ -115,15 +116,18 @@ private struct PageReader: View {
     }
 }
 
-/// Writing a page: what is typed goes at once (the core sends it a moment later), and what others type comes in
-/// whenever this field is not waiting on a change of its own.
+/// Writing a page: what is typed goes at once (the core sends it a moment later), with where the caret is, so that the
+/// others see it; what others type comes in whenever this field is not waiting on a change of its own, and the caret
+/// stays next to its letter.
 private struct PageWriter: View {
     let channelId: String
     let id: String
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
-    @State private var title = ""
+    /// Where the caret is, in UTF-16 units as the core counts them.
+    @State private var caret = 0
+    @State private var title = "
     /// The text this field and the core last agreed on: what others type is taken in only from there.
     @State private var known: String?
     /// The newest text not yet handed to the core, and whether a hand-over is going on.
@@ -150,7 +154,7 @@ private struct PageWriter: View {
                 TextField(String(localized: "page_title"), text: $title)
                     .disabled(session.pageEdit?.mayWrite != true)
                 Section {
-                    TextEditor(text: $text)
+                    PageTextView(text: $text, caret: $caret)
                         .frame(minHeight: 240)
                         .disabled(session.pageEdit?.mayWrite != true)
                         .accessibilityLabel(String(localized: "page_text"))
@@ -194,6 +198,7 @@ private struct PageWriter: View {
         }
         .onChange(of: session.pageEdit?.text) { _, next in
             guard let next, let was = known, text == was, next != was else { return }
+            caret = min(Int(session.pageEdit?.caret ?? UInt32(caret)), next.utf16.count)
             text = next
             known = next
         }
@@ -205,10 +210,13 @@ private struct PageWriter: View {
         handing = true
         while let next = waiting {
             waiting = nil
-            guard let now = await session.editPage(next, caret: nil) else { continue }
+            guard let now = await session.editPage(next, caret: UInt32(min(caret, next.utf16.count))) else { continue }
             if text == next {
                 known = now.text
-                if now.text != next { text = now.text }
+                if now.text != next {
+                    caret = min(Int(now.caret ?? UInt32(now.text.utf16.count)), now.text.utf16.count)
+                    text = now.text
+                }
             }
         }
         handing = false
@@ -219,5 +227,48 @@ private struct PageWriter: View {
         if !trimmed.isEmpty, trimmed != session.pageEdit?.title { await session.retitlePage(trimmed) }
         let left = await session.closePage()
         if let left, left.pending > 0 { unsent = true } else { dismiss() }
+    }
+}
+
+/// The field a page is written in: a text view that says where its caret is, in UTF-16 units as the core counts them,
+/// and puts it back next to its letter when what others type comes in.
+private struct PageTextView: UIViewRepresentable {
+    @Binding var text: String
+    @Binding var caret: Int
+    @Environment(\.isEnabled) private var enabled
+
+    func makeUIView(context: Context) -> UITextView {
+        let view = UITextView()
+        view.delegate = context.coordinator
+        view.font = UIFont.preferredFont(forTextStyle: .body)
+        view.adjustsFontForContentSizeCategory = true
+        view.backgroundColor = .clear
+        view.accessibilityLabel = String(localized: "page_text")
+        return view
+    }
+
+    func updateUIView(_ view: UITextView, context: Context) {
+        view.isEditable = enabled
+        guard view.text != text else { return }
+        view.text = text
+        let at = max(0, min(caret, (text as NSString).length))
+        view.selectedRange = NSRange(location: at, length: 0)
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    final class Coordinator: NSObject, UITextViewDelegate {
+        var parent: PageTextView
+
+        init(_ parent: PageTextView) { self.parent = parent }
+
+        func textViewDidChangeSelection(_ view: UITextView) {
+            parent.caret = view.selectedRange.location
+        }
+
+        func textViewDidChange(_ view: UITextView) {
+            parent.caret = view.selectedRange.location
+            parent.text = view.text
+        }
     }
 }

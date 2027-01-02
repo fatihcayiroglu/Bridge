@@ -46,7 +46,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | A13 | Marketplace: packages and bots, installing with the permissions shown | part¹⁹ | part¹⁹ |
 | A14 | Activities, the ten games, Bridge World (off by default, as everywhere) | built¹⁰ | built¹⁰ |
 | A15 | Themes, text size, density, reduced motion, ten languages, right words for a screen reader | built⁶ | built⁶ |
-| A16 | Moving over: signed-in account, drafts and local store of the Capacitor app | none | none | Pages are written on the phone too (2027-01-01, `bridge-mobile/src/page_edit.rs`), together with whoever types in them at the same moment: the web's shared text (ADR-0020) in Rust, equal to the web's step by step, what is typed sent a quarter of a second after, what others type taken in when the channel's room says so, the caret kept next to its letter; a phone and another device typed in one page against a real server (`a_phone_and_another_device_write_one_page_together`). The Android and iOS screens are compiled in CI, not tried on a phone; iOS's field does not yet report its caret.
+| A16 | Moving over: signed-in account, drafts and local store of the Capacitor app | none | none |
 
 ### Where a row is only partly there (2026-12-27, `native-mobile/`)
 
@@ -140,7 +140,7 @@ count and one's own choice, a vote given, changed or taken back where the poll a
 against a real server). Both apps have a channel poll form with 2–10 answers, multiple choice, vote changes and optional expiry. Native creation checks are pending. A saved message is brought back to mind in an hour, a
 day or a week, or the reminder taken away (2026-12-31, set and taken away against a real server). The pages of a channel
 are read and its tasks added and ticked off, those still to do first; a task changed by somebody else meanwhile is not
-changed over them (2026-12-31, `notes.rs`, against a real server); writing pages stays on the web and the desktop. The
+changed over them (2026-12-31, `notes.rs`, against a real server). Pages are written on the phone too (2027-01-01, `bridge-mobile/src/page_edit.rs`), together with whoever types in them at the same moment: the web's shared text (ADR-0020) in Rust, equal to the web's step by step, what is typed sent a quarter of a second after, what others type taken in when the channel's room says so, the caret kept next to its letter; a phone and another device typed in one page against a real server (`a_phone_and_another_device_write_one_page_together`). The Android and iOS screens are compiled in CI, not tried on a phone; both fields say where their caret is as they are typed in (iOS since 2027-01-02, a text view that counts it in UTF-16 units as the core does), and the others writing are listed by line and column. The
 answers to a channel's message are opened as a thread, begun on first use, read and answered; a forum's posts are listed,
 pinned ones first, opened, answered and begun with a title and, where wanted, a first message; a locked thread is only
 read (2026-12-31, `threads.rs`, against a real server, an answer sent twice written once). Both apps expose pin/unpin and lock/unlock controls when the server reports permission to manage posts. Native build and live permission checks for these controls are pending.
