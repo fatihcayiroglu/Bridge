@@ -12,7 +12,7 @@ import { Rng, resolveCircleBox, collideCircles, segmentHitsBox } from '../kit.ts
 import { atan2, cos, sin } from '../trig.ts';
 import { landBlock, towerGame, towerScene, craneX } from '../tower.ts';
 import { trackDistance, kartGame, kartScene, TRACK, parseKartTrack } from '../kart.ts';
-import { lastOneGame, lastOneScene } from '../lastone.ts';
+import { lastOneGame, lastOneScene, parseLastOneFloor } from '../lastone.ts';
 import { hideSeekGame, hideSeekScene } from '../hideseek.ts';
 import { footballGame, footballScene } from '../football.ts';
 import { dodgeballGame, dodgeScene } from '../dodgeball.ts';
@@ -66,9 +66,12 @@ write('tower.json', towers);
 write('kart-track.json', Array.from({ length: 300 }, () => { const p = { x: g.range(-25, 55), z: g.range(-15, 50) }; return { p, ...trackDistance(p) }; }));
 
 // 5. Full Last One Standing simulations with scripted, seeded inputs.
-function lastOneRun(seed, n, ticks) {
+function lastOneRun(seed, n, ticks, built = null) {
   const players = Array.from({ length: n }, (_, i) => `p${i}`);
-  const s = lastOneGame.create(players, new Rng(seed));
+  const setup = built === null ? null : lastOneGame.parseSetup({ course: built });
+  const s = setup === null ? lastOneGame.create(players, new Rng(seed)) : lastOneGame.create(players, new Rng(seed), setup);
+  const start = s.players.map(p => [p.id, p.pos.x, p.pos.z, p.facing]);
+  const scene = lastOneScene(lastOneGame.view(s, 'p0')).prims.length;
   const inputs = new Rng((seed ^ 0x5bd1e995) >>> 0);
   const frames = [];
   for (let t = 1; t <= ticks; t++) {
@@ -87,9 +90,26 @@ function lastOneRun(seed, n, ticks) {
     }
     if (finished) break;
   }
-  return { seed, n, ticks, frames, result: lastOneGame.result(s) };
+  return { seed, n, ticks, frames, result: lastOneGame.result(s),
+    ...(built === null ? {} : { course: built, start, view: { course: lastOneGame.view(s, 'p0').course }, scene }) };
 }
 write('lastone.json', [lastOneRun(7, 4, 400), lastOneRun(99, 8, 400), lastOneRun(12345, 16, 300)]);
+// Last One Standing on floors a community built (D10-20-02): rounds replayed to the bit, where each runner starts, and
+// what `parseLastOneFloor` takes and refuses, for the Rust door's reading of the same setups.
+const square = (side, gap = () => false) => Array.from({ length: side }, (_, j) => Array.from({ length: side }, (_, i) => (gap(i, j) ? '.' : '#')).join(''));
+const FLOOR_CROSS = { name: ' Crossroads ', rows: square(12, (i, j) => (i < 4 || i > 7) && (j < 4 || j > 7)) };
+const FLOOR_HOLES = { name: 'Swiss', rows: square(16, (i, j) => (i * 7 + j * 3) % 5 === 0 && i > 0 && j > 0 && i < 15 && j < 15 && (i + j) % 2 === 1) };
+write('lastone-built.json', [lastOneRun(5, 4, 400, FLOOR_CROSS), lastOneRun(77, 16, 300, FLOOR_HOLES), lastOneRun(8, 2, 400, { name: 'Full', rows: square(10) })]);
+const lastOneFloors = [
+  FLOOR_CROSS, FLOOR_HOLES, { name: 'Full', rows: square(10) }, { name: 'Wide', rows: square(20) }, { name: 'Small', rows: square(9) },
+  { name: 'Big', rows: square(21) }, { name: 'Ring', rows: square(10, (i, j) => (i === 1 || i === 8 || j === 1 || j === 8) && i > 0 && j > 0 && i < 9 && j < 9) },
+  { name: 'Thin', rows: square(10, (i, j) => j % 2 === 1) }, { name: 'Fifty', rows: square(10, (_, j) => j >= 5) }, { name: 'Forty-nine', rows: square(10, (i, j) => j < 5 || (j === 5 && i === 0)) },
+  { name: 'Ragged', rows: [...square(10).slice(0, 9), '#########'] }, { name: 'Letters', rows: [...square(10).slice(0, 9), '#########x'] },
+  { name: 'Number', rows: [...square(10).slice(0, 9), 7] }, { name: '', rows: square(10) }, { name: 'x'.repeat(40), rows: square(10) },
+  { name: 'x'.repeat(41), rows: square(10) }, { name: 'Bell\u0007', rows: square(10) }, { name: 'Extra', rows: square(10), by: 'x' },
+  { name: 'Text', rows: square(10).join('\n') }, 'Square', null, [], { rows: square(10) },
+];
+write('lastone-floors.json', lastOneFloors.map(raw => ({ raw, course: parseLastOneFloor(raw) })));
 
 // 6. Full Hide & Seek simulations. Hiders wander on a seeded stream; seekers chase the
 // nearest hider (squared distance, no hypot, so both languages pick the same target) and

@@ -42,6 +42,16 @@ describe('course decoding and isolation', () => {
     const corners = [{ x: 0, z: 0 }, { x: 40, z: 0 }, { x: 40, z: 30 }, { x: 0, z: 30 }];
     expect(builtOf('mini-kart-racing', ' Loop ', corners)).toEqual({ game: 'mini-kart-racing', name: 'Loop', layout: corners });
     expect(builtOf('mini-kart-racing', 'Loop', corners.slice(0, 3))).toBeNull();
+    const full = Array.from({ length: 10 }, () => '#'.repeat(10));
+    expect(builtOf('last-one-standing', ' Square ', full)).toEqual({ game: 'last-one-standing', name: 'Square', layout: full });
+    expect(builtOf('last-one-standing', 'Square', full.slice(1))).toBeNull();
+    expect(builtOf('last-one-standing', 'Split', [...full.slice(0, 5), '.'.repeat(10), ...full.slice(6)])).toBeNull();
+  });
+
+  it('lists a floor with its side and its tiles', async () => {
+    const floor = ['....######', ...Array.from({ length: 9 }, () => '#'.repeat(10))];
+    mockQuery.mockResolvedValueOnce(rows({ ...row, _id: 'c5', game: 'last-one-standing', name: 'Corner', layout: floor }, { ...row, _id: 'c6', game: 'last-one-standing', layout: floor.slice(1) }));
+    expect(await GameCourses.list('s3', 'last-one-standing')).toEqual([{ id: 'c5', name: 'Corner', side: 10, tiles: 96, version: 1, updatedAt: 20 }]);
   });
 
   it('lists a track with its corners and the length of its lap, to the nearest unit', async () => {

@@ -17644,14 +17644,15 @@
               "enum": [
                 "mini-golf",
                 "parkour-party",
-                "mini-kart-racing"
+                "mini-kart-racing",
+                "last-one-standing"
               ]
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "Each course with its holes and par, its platforms and checkpoints, or its corners and the length of a lap, and whether the caller may change them"
+            "description": "Each course with its holes and par, its platforms and checkpoints, its corners and the length of a lap, or the side and tiles of its floor, and whether the caller may change them"
           },
           "400": {
             "description": "INVALID: a game without courses"
@@ -17672,7 +17673,7 @@
         "tags": [
           "Activity"
         ],
-        "summary": "Build a course (MANAGE_SERVER): for Mini Golf one to nine holes whose cups can be reached from their tees, for Parkour Party two to forty platforms whose checkpoints and finishes can be reached from the start (D10-20-02)",
+        "summary": "Build a course (MANAGE_SERVER): for Mini Golf one to nine holes whose cups can be reached from their tees, for Parkour Party two to forty platforms whose checkpoints and finishes can be reached from the start, for Mini Kart Racing four to twenty-four corners of a track that can be raced, for Last One Standing ten to twenty rows of at least fifty tiles that can all be run to (D10-20-02)",
         "security": [
           {
             "bearerAuth": []

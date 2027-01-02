@@ -224,6 +224,21 @@ pub fn parse_kart_track(raw: &Value) -> Option<kart::Track> {
     kart::check_track(c["name"].as_str()?, points).ok()
 }
 
+/// `parseSetup` of Last One Standing, as strictly as `parseLastOneFloor` in lastone.ts reads a floor.
+pub fn parse_last_one_floor(raw: &Value) -> Option<lastone::Floor> {
+    let m = exact(raw, &["course"])?;
+    let c = exact(&m["course"], &["name", "rows"])?;
+    let rows = c["rows"].as_array()?;
+    if rows.len() > lastone::GRID_MAX {
+        return None;
+    }
+    let rows = rows
+        .iter()
+        .map(|r| r.as_str().map(str::to_owned))
+        .collect::<Option<Vec<_>>>()?;
+    lastone::check_floor(c["name"].as_str()?, rows).ok()
+}
+
 fn wire_points(points: impl IntoIterator<Item = (f64, f64)>) -> Vec<Value> {
     points
         .into_iter()
@@ -338,10 +353,16 @@ pub fn wire_view(view: View) -> Value {
             "levers": v.levers, "cooldown": v.cooldown, "event": v.event, "clues": v.clues, "plates": v.plates,
             "players": v.players.iter().map(|p| json!({"id": p.id, "x": p.x, "z": p.z, "f": p.f})).collect::<Vec<_>>(),
         }),
-        View::LastOne(v) => json!({
-            "viewer": v.viewer, "time": v.time, "limit": lastone::TIME_LIMIT, "event": v.event, "tiles": v.tiles,
-            "players": v.players.iter().map(|p| json!({"id": p.id, "x": p.x, "y": p.y, "z": p.z, "f": p.f, "out": p.out})).collect::<Vec<_>>(),
-        }),
+        View::LastOne(v) => {
+            let mut out = json!({
+                "viewer": v.viewer, "time": v.time, "limit": lastone::TIME_LIMIT, "event": v.event, "tiles": v.tiles,
+                "players": v.players.iter().map(|p| json!({"id": p.id, "x": p.x, "y": p.y, "z": p.z, "f": p.f, "out": p.out})).collect::<Vec<_>>(),
+            });
+            if let Some(c) = &v.course {
+                out["course"] = json!({"name": c.name});
+            }
+            out
+        }
     }
 }
 
@@ -377,8 +398,8 @@ impl Rules {
         Self::with_setup(id, players, seed, None)
     }
 
-    /// `setup` is the host's choice as `parseSetup` reads it: a community's course, for mini golf, Parkour Party and
-    /// Mini Kart Racing.
+    /// `setup` is the host's choice as `parseSetup` reads it: a community's course, for mini golf, Parkour Party,
+    /// Mini Kart Racing and Last One Standing.
     pub fn with_setup(
         id: &str,
         players: &[&str],
@@ -398,6 +419,11 @@ impl Rules {
             Some(raw) if id == "mini-kart-racing" => {
                 Game::kart_on_track(players, seed, parse_kart_track(raw).ok_or("invalid_setup")?)?
             }
+            Some(raw) if id == "last-one-standing" => Game::last_one_on_floor(
+                players,
+                seed,
+                parse_last_one_floor(raw).ok_or("invalid_setup")?,
+            )?,
             Some(_) => return Err("invalid_setup"),
         };
         let id = game.info().id;
@@ -560,6 +586,58 @@ mod tests {
         assert!(
             Rules::new("mini-kart-racing", &["a", "b"], 3)
                 .expect("kart")
+                .view("a")
+                .get("course")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn last_one_floors_are_read_as_strictly_as_in_typescript() {
+        let cases: Value = serde_json::from_str(include_str!(
+            "../../bridge-game-core/vectors/lastone-floors.json"
+        ))
+        .expect("vectors");
+        for (i, case) in cases.as_array().expect("cases").iter().enumerate() {
+            let read = parse_last_one_floor(&json!({"course": case["raw"]}));
+            match (&read, &case["course"]) {
+                (None, Value::Null) => {}
+                (Some(floor), want) => {
+                    let got = json!({"name": floor.name(), "rows": floor.rows()});
+                    assert_eq!(&got, want, "case {i}");
+                }
+                (None, want) => panic!("case {i}: refused, but TypeScript reads {want}"),
+            }
+        }
+        assert!(parse_last_one_floor(&json!({"course": cases[0]["raw"], "more": 1})).is_none());
+    }
+
+    #[test]
+    fn last_one_standing_takes_a_floor_and_its_view_names_it() {
+        let cases: Value = serde_json::from_str(include_str!(
+            "../../bridge-game-core/vectors/lastone-floors.json"
+        ))
+        .expect("vectors");
+        let setup = json!({"course": cases[0]["raw"]});
+        let rules =
+            Rules::with_setup("last-one-standing", &["a", "b"], 3, Some(&setup)).expect("a floor");
+        let view = rules.view("a");
+        assert_eq!(view["course"]["name"], "Crossroads");
+        let gaps = view["tiles"]
+            .as_array()
+            .expect("tiles")
+            .iter()
+            .filter(|t| t.as_f64() == Some(-1.0))
+            .count();
+        assert_eq!(gaps, 64);
+        let refused = json!({"course": cases[4]["raw"]});
+        assert_eq!(
+            Rules::with_setup("last-one-standing", &["a", "b"], 3, Some(&refused)).err(),
+            Some("invalid_setup")
+        );
+        assert!(
+            Rules::new("last-one-standing", &["a", "b"], 3)
+                .expect("last one")
                 .view("a")
                 .get("course")
                 .is_none()

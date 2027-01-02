@@ -5,7 +5,7 @@
  * Anyone standing on a missing tile falls and is eliminated; the last player
  * on the board wins, or the last ones if they fall together. All tile and fall state is computed on the server.
  */
-import { at, type Vec2, collideCircles, dist, norm, parseStick, round4, steer, sub, type StickInput, Rng } from './kit';
+import { at, type Vec2, collideCircles, dist, exactKeys, norm, parseStick, round4, steer, sub, type StickInput, Rng } from './kit';
 import type { GameModule, GameResult } from './match';
 import { type Prim, type Scene, avatar, box, colorFor } from './scene';
 import { atan2, cos, sin } from './trig';
@@ -25,10 +25,63 @@ const TIME_LIMIT = 180;
 /** Out of sight below the board. Falling on for a whole round led to heights no client draws. */
 const GONE_BELOW = -40;
 
+/**
+ * A floor a community built (D10-20-02): a square of ten to twenty rows, `#` a tile and `.` a gap from the start, with at
+ * least fifty tiles, every one reachable from every other by running (no gap to jump at the start), so that sixteen
+ * runners each find a tile of their own and nobody begins cut off.
+ */
+export const FLOOR_LIMITS = Object.freeze({ min: GRID.min, max: GRID.max, tiles: 50, name: 40 });
+
+/** A floor as the rules run it; sent anywhere (to the Rust rules, in a vector) it goes as it was built. */
+export interface LastOneFloor { readonly name: string; readonly rows: readonly string[]; toJSON(): unknown }
+
+const named = (v: unknown, most: number): v is string =>
+  typeof v === 'string' && v.trim().length > 0 && v.length <= most && !/[\u0000-\u001f\u007f]/.test(v);
+
+/**
+ * The first thing that keeps rows from being a floor, or null when they are one: `size` (not a square of ten to twenty
+ * rows of `#` and `.`), `few` (under fifty tiles) or `apart` (a tile that cannot be reached by running from the others).
+ */
+export function floorProblem(rows: readonly string[]): 'size' | 'few' | 'apart' | null {
+  const side = rows.length;
+  if (side < FLOOR_LIMITS.min || side > FLOOR_LIMITS.max || !rows.every(r => r.length === side && /^[#.]+$/.test(r))) return 'size';
+  const solid: boolean[] = [];
+  for (const r of rows) for (const c of r) solid.push(c === '#');
+  const count = solid.filter(Boolean).length;
+  if (count < FLOOR_LIMITS.tiles) return 'few';
+  const seen = new Array<boolean>(solid.length).fill(false);
+  const first = solid.indexOf(true);
+  const todo = [first];
+  seen[first] = true;
+  let reached = 0;
+  while (todo.length) {
+    const k = todo.pop() as number;
+    reached++;
+    const i = k % side, j = Math.floor(k / side);
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const ni = i + di, nj = j + dj;
+      if (ni < 0 || nj < 0 || ni >= side || nj >= side) continue;
+      const n = nj * side + ni;
+      if (solid[n] && !seen[n]) { seen[n] = true; todo.push(n); }
+    }
+  }
+  return reached === count ? null : 'apart';
+}
+
+/** What a host may choose, `{ name, rows }`, read strictly: anything else is no floor at all. */
+export function parseLastOneFloor(raw: unknown): LastOneFloor | null {
+  if (!exactKeys(raw, ['name', 'rows']) || !named(raw.name, FLOOR_LIMITS.name)) return null;
+  if (!Array.isArray(raw.rows) || raw.rows.length > FLOOR_LIMITS.max || !raw.rows.every(r => typeof r === 'string')) return null;
+  const rows = [...raw.rows] as string[];
+  if (floorProblem(rows) !== null) return null;
+  const name = raw.name.trim();
+  return { name, rows, toJSON: () => ({ name, rows: [...rows] }) };
+}
+
 /** 0 = solid, >0 = seconds since stepped on (cracking), -1 = gone. */
 type Tile = number;
 interface LPlayer { id: string; pos: Vec2; vel: Vec2; input: StickInput; facing: number; air: number; jumpCd: number; shoveCd: number; y: number; vy: number; outAt: number | null; jumpHeld: boolean; actionHeld: boolean }
-export interface LastOneState { tiles: Tile[]; players: LPlayer[]; time: number; done: boolean; event: string }
+export interface LastOneState { tiles: Tile[]; players: LPlayer[]; time: number; done: boolean; event: string; floorName: string | null }
 
 /** Sixteen runners used up the hundred tiles of a small match in under three seconds. */
 export function sideFor(players: number): number {
@@ -85,16 +138,39 @@ function aliveCount(s: LastOneState): number { return s.players.filter(p => p.ou
 
 export const lastOneGame: GameModule<LastOneState, StickInput> = {
   id: 'last-one-standing', title: 'Last One Standing', minPlayers: 2, maxPlayers: 16, realtime: true, maxInputsPerSecond: 30,
-  create(players, rng: Rng) {
+  create(players, rng: Rng, setup?: unknown) {
+    const floor = (setup as { course?: LastOneFloor } | undefined)?.course ?? null;
     const ring = rng.shuffle([...players]);
-    const side = sideFor(ring.length);
+    const side = floor ? floor.rows.length : sideFor(ring.length);
+    const tiles: Tile[] = floor ? floor.rows.flatMap(r => [...r].map(c => (c === '#' ? 0 : -1))) : new Array(side * side).fill(0);
     const radius = side * GRID.size * 0.32;
+    const half = (side * GRID.size) / 2;
+    const taken = new Set<number>();
     const ps: LPlayer[] = ring.map((id, i) => {
       const a = (i / ring.length) * Math.PI * 2;
-      return { id, pos: { x: cos(a) * radius, z: sin(a) * radius }, vel: { x: 0, z: 0 }, input: { kind: 'stick', x: 0, z: 0, jump: false, action: false },
+      let pos = { x: cos(a) * radius, z: sin(a) * radius };
+      if (floor) {
+        // On a built floor each runner starts on the middle of the free tile nearest their place on the ring.
+        let best = -1, bestD = Infinity;
+        for (let k = 0; k < tiles.length; k++) {
+          if (at(tiles, k) < 0 || taken.has(k)) continue;
+          const cx = -half + ((k % side) + 0.5) * GRID.size, cz = -half + (Math.floor(k / side) + 0.5) * GRID.size;
+          const d = (cx - pos.x) * (cx - pos.x) + (cz - pos.z) * (cz - pos.z);
+          if (d < bestD) { best = k; bestD = d; }
+        }
+        taken.add(best);
+        pos = { x: -half + ((best % side) + 0.5) * GRID.size, z: -half + (Math.floor(best / side) + 0.5) * GRID.size };
+      }
+      return { id, pos, vel: { x: 0, z: 0 }, input: { kind: 'stick', x: 0, z: 0, jump: false, action: false },
         facing: a + Math.PI, air: 0, jumpCd: 0, shoveCd: 0, y: 0, vy: 0, outAt: null, jumpHeld: false, actionHeld: false };
     });
-    return { tiles: new Array(side * side).fill(0), players: ps, time: 0, done: false, event: 'keep moving!' };
+    return { tiles, players: ps, time: 0, done: false, event: 'keep moving!', floorName: floor ? floor.name : null };
+  },
+  /** `{ course }`, a floor already read by `parseLastOneFloor`, or nothing for the square floor every server has. */
+  parseSetup(raw: unknown): { course: LastOneFloor } | null {
+    if (!exactKeys(raw, ['course'])) return null;
+    const course = parseLastOneFloor(raw.course);
+    return course ? { course } : null;
   },
   parseInput: parseStick,
   apply(s, player, input) { const p = s.players.find(x => x.id === player); if (!p) throw new Error('not_in_round'); p.input = input; },
@@ -113,12 +189,14 @@ export const lastOneGame: GameModule<LastOneState, StickInput> = {
     return { finished: true, winners: s.players.filter(p => fell(p) === last).map(p => p.id), scores, reason: 'survival' };
   },
   view(s, viewer) {
-    return { viewer, time: round4(s.time), limit: TIME_LIMIT, event: s.event, tiles: s.tiles.map(t => (t < 0 ? -1 : t > 0 ? 1 : 0)),
+    const view: LastOneView = { viewer, time: round4(s.time), limit: TIME_LIMIT, event: s.event, tiles: s.tiles.map(t => (t < 0 ? -1 : t > 0 ? 1 : 0)),
       players: s.players.map(p => ({ id: p.id, x: round4(p.pos.x), y: round4(p.y), z: round4(p.pos.z), f: round4(p.facing), out: p.outAt !== null })) };
+    if (s.floorName !== null) view.course = { name: s.floorName };
+    return view;
   },
 };
 
-export interface LastOneView { viewer: string; time: number; limit: number; event: string; tiles: number[]; players: { id: string; x: number; y: number; z: number; f: number; out: boolean }[] }
+export interface LastOneView { viewer: string; time: number; limit: number; event: string; tiles: number[]; players: { id: string; x: number; y: number; z: number; f: number; out: boolean }[]; course?: { name: string } }
 
 export function lastOneScene(v: LastOneView): Scene {
   const prims: Prim[] = [box(0, -14, 0, 80, 0.5, 80, [0.15, 0.2, 0.4])];

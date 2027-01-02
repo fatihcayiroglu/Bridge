@@ -186,6 +186,29 @@ RUN('Mini Golf courses of a community', () => {
     await expect(q('INSERT INTO game_courses (_id, "serverId", game, name, layout, "createdAt", "updatedAt") VALUES ($1, $2, \'escape-room\', \'x\', \'[1]\'::jsonb, 1, 1)', [`${P}bad`, S])).rejects.toThrow();
   });
 
+  test('Last One Standing floors: built and listed apart from the other games, refused where a tile cannot be run to', async () => {
+    const rows = (gap: (i: number, j: number) => boolean = () => false, side = 12) =>
+      Array.from({ length: side }, (_, j) => Array.from({ length: side }, (_, i) => (gap(i, j) ? '.' : '#')).join(''));
+    const CROSS = { game: 'last-one-standing', name: 'Crossroads', rows: rows((i, j) => (i < 4 || i > 7) && (j < 4 || j > 7)) };
+    const made = (await call('owner', 'post', '', CROSS).expect(201)).body;
+    expect(made).toMatchObject({ game: 'last-one-standing', name: 'Crossroads', version: 1, rows: CROSS.rows });
+    const list = (await call('anna', 'get', '?game=last-one-standing').expect(200)).body;
+    expect(list).toEqual({ game: 'last-one-standing', courses: [{ id: made.id, name: 'Crossroads', side: 12, tiles: 80, version: 1, updatedAt: made.updatedAt }], may: { change: false } });
+    expect((await call('anna', 'get', '?game=mini-kart-racing').expect(200)).body.courses.map((c: { id: string }) => c.id)).not.toContain(made.id);
+    for (const bad of [
+      { ...CROSS, rows: rows(() => false, 9) },                           // too small
+      { ...CROSS, rows: rows((_, j) => j % 2 === 1, 10) },                // tiles cut apart
+      { ...CROSS, rows: rows((_, j) => j > 3, 12) },                      // under fifty tiles
+      { ...CROSS, rows: [...CROSS.rows.slice(1), '##########x#'] },        // not a tile or a gap
+      { ...CROSS, points: SQUARE.points }, { name: 'Crossroads', rows: CROSS.rows },
+    ]) expect((await call('owner', 'post', '', bad).expect(400)).body.code).toBe('INVALID');
+    const changed = (await call('owner', 'put', `/${made.id}`, { ...CROSS, rows: rows(), name: 'Plain', version: 1 }).expect(200)).body;
+    expect(changed).toMatchObject({ game: 'last-one-standing', name: 'Plain', version: 2 });
+    const { versions } = (await call('anna', 'get', `/${made.id}/versions`).expect(200)).body;
+    expect(versions).toEqual([{ version: 1, name: 'Crossroads', parts: 12, rows: 12, savedAt: made.updatedAt }]);
+    expect((await call('anna', 'get', `/${made.id}/versions/1`).expect(200)).body.rows).toEqual(CROSS.rows);
+  });
+
   test('so many earlier versions; so many courses, even when made at once; they go with the community', async () => {
     const made = (await call('owner', 'post', '', COURSE).expect(201)).body;
     let version = 1;

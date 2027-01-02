@@ -179,12 +179,88 @@ fn kart_track_distance_matches() {
 #[test]
 fn last_one_standing_simulation_matches() {
     for run in load("lastone.json").as_array().expect("array") {
+        replay_last_one(run, None);
+    }
+}
+
+/// A floor as `parseLastOneFloor` reads the vector's own.
+fn built_floor(raw: &Value) -> lastone::Floor {
+    let rows = raw["rows"]
+        .as_array()
+        .expect("rows")
+        .iter()
+        .map(|r| r.as_str().expect("row").to_owned())
+        .collect();
+    lastone::check_floor(raw["name"].as_str().expect("name"), rows).expect("a floor to run on")
+}
+
+/// D10-20-02: rounds on floors a community built replay to the bit, every runner starts where
+/// TypeScript stands them, and the view names the floor.
+#[test]
+fn last_one_standing_on_a_built_floor_matches() {
+    for run in load("lastone-built.json").as_array().expect("array") {
+        let seed = u32::try_from(run["seed"].as_u64().expect("seed")).expect("u32");
+        let n = usize::try_from(run["n"].as_u64().expect("n")).expect("usize");
+        let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let game = LastOne::on_floor(&refs, &mut Rng::new(seed), built_floor(&run["course"]));
+        for (p, want) in game
+            .players
+            .iter()
+            .zip(run["start"].as_array().expect("start"))
+        {
+            assert_eq!(p.id, want[0].as_str().expect("id"), "seed {seed} start");
+            close(p.pos.x, f(&want[1]), 0.0, "start x");
+            close(p.pos.z, f(&want[2]), 0.0, "start z");
+            close(p.facing, f(&want[3]), 0.0, "start facing");
+        }
+        let view = game.view("p0");
+        let rows: String = run["course"]["rows"]
+            .as_array()
+            .expect("rows")
+            .iter()
+            .map(|r| r.as_str().expect("row"))
+            .collect();
+        assert_eq!(view.tiles.len(), rows.len());
+        for (got, c) in view.tiles.iter().zip(rows.chars()) {
+            close(
+                *got,
+                if c == '#' { 0.0 } else { -1.0 },
+                0.0,
+                "a gap from the start",
+            );
+        }
+        assert_eq!(
+            view.course.as_ref().map(|c| c.name.as_str()),
+            run["view"]["course"]["name"].as_str()
+        );
+        assert_eq!(
+            lastone::scene(&view).prims.len(),
+            usize::try_from(run["scene"].as_u64().expect("prims")).expect("usize"),
+            "seed {seed}: a gap from the start is drawn as no tile"
+        );
+        replay_last_one(run, Some(built_floor(&run["course"])));
+    }
+    assert!(
+        LastOne::new(&["a", "b"], &mut Rng::new(1))
+            .view("a")
+            .course
+            .is_none(),
+        "the square floor goes with no name"
+    );
+}
+
+fn replay_last_one(run: &Value, floor: Option<lastone::Floor>) {
+    {
         let seed = u32::try_from(run["seed"].as_u64().expect("seed")).expect("u32");
         let n = usize::try_from(run["n"].as_u64().expect("n")).expect("usize");
         let ticks = run["ticks"].as_u64().expect("ticks");
         let ids: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
         let refs: Vec<&str> = ids.iter().map(String::as_str).collect();
-        let mut game = LastOne::new(&refs, &mut Rng::new(seed));
+        let mut game = match floor {
+            None => LastOne::new(&refs, &mut Rng::new(seed)),
+            Some(floor) => LastOne::on_floor(&refs, &mut Rng::new(seed), floor),
+        };
         let mut inputs = Rng::new(seed ^ 0x5bd1_e995);
         let frames = run["frames"].as_array().expect("frames");
         let mut next_frame = 0;

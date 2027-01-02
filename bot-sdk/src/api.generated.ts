@@ -1463,7 +1463,7 @@ export interface Operations {
   /** GET /servers/{sid}/events/{eid}: Etkinlik detayı */
   getServersSidEventsEid: { params: { sid: string | number; eid: string | number }; query: Record<string, never>; body: never; bodyRequired: false; response: unknown };
   /** GET /servers/{sid}/game-courses: The courses of a community for one game, by name (Mini Golf unless the game is given) */
-  getServersSidGameCourses: { params: { sid: string | number }; query: { game?: "mini-golf" | "parkour-party" | "mini-kart-racing" }; body: never; bodyRequired: false; response: unknown };
+  getServersSidGameCourses: { params: { sid: string | number }; query: { game?: "mini-golf" | "parkour-party" | "mini-kart-racing" | "last-one-standing" }; body: never; bodyRequired: false; response: unknown };
   /** GET /servers/{sid}/game-courses/{id}: One course with its holes */
   getServersSidGameCoursesId: { params: { sid: string | number; id: string | number }; query: Record<string, never>; body: never; bodyRequired: false; response: unknown };
   /** GET /servers/{sid}/game-courses/{id}/versions: The earlier versions of a course, the newest first (at most 20) */
@@ -1956,7 +1956,7 @@ export interface Operations {
   postServersSidEvents: { params: { sid: string | number }; query: Record<string, never>; body: { title: string; description?: string; startTime: string; endTime?: string; type: "voice" | "stage" | "external"; location?: string; channelId?: string }; bodyRequired: true; response: unknown };
   /** POST /servers/{sid}/events/{eid}/rsvp: Etkinliğe katıl (RSVP) */
   postServersSidEventsEidRsvp: { params: { sid: string | number; eid: string | number }; query: Record<string, never>; body: unknown; bodyRequired: false; response: unknown };
-  /** POST /servers/{sid}/game-courses: Build a course (MANAGE_SERVER): for Mini Golf one to nine holes whose cups can be reached from their tees, for Parkour Party two to forty platforms whose checkpoints and finishes can be reached from the start (D10-20-02) */
+  /** POST /servers/{sid}/game-courses: Build a course (MANAGE_SERVER): for Mini Golf one to nine holes whose cups can be reached from their tees, for Parkour Party two to forty platforms whose checkpoints and finishes can be reached from the start, for Mini Kart Racing four to twenty-four corners of a track that can be raced, for Last One Standing ten to twenty rows of at least fifty tiles that can all be run to (D10-20-02) */
   postServersSidGameCourses: { params: { sid: string | number }; query: Record<string, never>; body: unknown; bodyRequired: false; response: unknown };
   /** POST /servers/{sid}/gifs/all: GIF favoriye ekle */
   postServersSidGifsAll: { params: { sid: string | number }; query: Record<string, never>; body: { url: string; title?: string }; bodyRequired: true; response: unknown };

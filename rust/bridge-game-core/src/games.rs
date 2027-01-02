@@ -302,6 +302,7 @@ enum Built {
     Golf(golf::Course),
     Parkour(parkour::Course),
     Kart(kart::Track),
+    LastOne(lastone::Floor),
 }
 
 impl Game {
@@ -341,6 +342,21 @@ impl Game {
         Self::made("mini-kart-racing", players, seed, Some(Built::Kart(track)))
     }
 
+    /// Last One Standing on a community's floor, already held to its limits by
+    /// [`lastone::check_floor`].
+    pub fn last_one_on_floor(
+        players: &[&str],
+        seed: u32,
+        floor: lastone::Floor,
+    ) -> Result<Game, &'static str> {
+        Self::made(
+            "last-one-standing",
+            players,
+            seed,
+            Some(Built::LastOne(floor)),
+        )
+    }
+
     fn made(
         id: &str,
         players: &[&str],
@@ -361,6 +377,9 @@ impl Game {
             }
             Some(Built::Kart(track)) => {
                 return Ok(Game::Kart(Race::on_track(players, &mut rng, track)));
+            }
+            Some(Built::LastOne(floor)) => {
+                return Ok(Game::LastOne(LastOne::on_floor(players, &mut rng, floor)));
             }
             None => {}
         }
