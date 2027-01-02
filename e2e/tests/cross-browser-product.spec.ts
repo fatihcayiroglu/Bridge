@@ -423,16 +423,20 @@ test.describe('çapraz tarayıcı — kayıp avatar dosyası', () => {
     await expect(drawn).toBeVisible({ timeout: 30_000 });
     await expect(drawn).toHaveJSProperty('complete', true, { timeout: 15_000 });
     await expect(drawn, 'the picture came back empty or broken').not.toHaveJSProperty('naturalWidth', 0, { timeout: 15_000 });
-    // Kept by the server, at a protected address.
-    const listed = await request.get(`${BASE_URL}/api/channels/${channelId}/messages`, { headers: { Authorization: `Bearer ${token}` } });
-    expect(listed.status()).toBe(200);
-    const body = await listed.json() as { messages?: Array<{ fileName?: string; fileUrl?: string }> } | Array<{ fileName?: string; fileUrl?: string }>;
-    const messages = Array.isArray(body) ? body : (body.messages ?? []);
-    const kept = messages.find((one) => one.fileName === name);
-    expect(kept?.fileUrl, 'the server keeps the picture').toMatch(/^\/uploads\//);
+    // Kept by the server, at a protected address (the composer renders an optimistic blob: preview while uploading).
+    let fileUrl = '';
+    await expect.poll(async () => {
+      const listed = await request.get(`${BASE_URL}/api/channels/${channelId}/messages`, { headers: { Authorization: `Bearer ${token}` } });
+      if (listed.status() !== 200) return '';
+      const body = await listed.json() as { messages?: Array<{ fileName?: string; fileUrl?: string }> } | Array<{ fileName?: string; fileUrl?: string }>;
+      const messages = Array.isArray(body) ? body : (body.messages ?? []);
+      const kept = messages.find((one) => one.fileName === name);
+      fileUrl = kept?.fileUrl ?? '';
+      return fileUrl;
+    }, { message: 'the server keeps the picture', timeout: 15_000 }).toMatch(/^\/uploads\//);
     const stranger = await playwrightRequest.newContext({ baseURL: BASE_URL, storageState: { cookies: [], origins: [] } });
     try {
-      const outside = await stranger.get(`${BASE_URL}${kept!.fileUrl}`);
+      const outside = await stranger.get(`${BASE_URL}${fileUrl}`);
       expect(outside.status(), 'nobody signed out sees it').toBe(401);
     } finally {
       await stranger.dispose();

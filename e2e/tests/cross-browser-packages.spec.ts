@@ -79,8 +79,7 @@ async function open(browser: Browser, locale = 'en', theme = 'light', size = { w
   }, [locale, theme]);
   const page = await context.newPage();
   await settleFirefoxCoopSwap(page);
-  await page.goto('/');
-  await loginViaUI(page, shelf.reader.username, shelf.reader.password);
+  await loginViaUI(page, shelf.reader.username, shelf.reader.password, BASE);
   await expect(page.locator('#app')).toBeVisible({ timeout: 25_000 });
   return page;
 }

@@ -690,13 +690,50 @@ pub fn capture_block<T: Copy>(
         .callback_trace
         .as_ref()
         .map(|trace| (&trace.capture, ring.buffer().capacity() - ring.slots()));
+    let ch = channels.max(1);
     let mut peak = 0f32;
     let mut dropped = 0u64;
-    for frame in data.chunks(channels.max(1)) {
-        let s = frame.iter().map(|&x| to_f32(x)).sum::<f32>() / frame.len() as f32;
+    let mut full = false;
+    let mut push_sample = |s: f32| {
         peak = peak.max(s.abs());
-        if ring.push(s).is_err() {
+        if !full {
+            if ring.push(s).is_err() {
+                full = true;
+                dropped += 1;
+            }
+        } else {
             dropped += 1;
+        }
+    };
+    match ch {
+        1 => {
+            for &x in data {
+                push_sample(to_f32(x));
+            }
+        }
+        2 => {
+            let mut iter = data.chunks_exact(2);
+            for frame in &mut iter {
+                push_sample((to_f32(frame[0]) + to_f32(frame[1])) * 0.5);
+            }
+            if let Some(&x) = iter.remainder().first() {
+                push_sample(to_f32(x));
+            }
+        }
+        _ => {
+            let inv = 1.0 / ch as f32;
+            for frame in data.chunks(ch) {
+                let mut sum = 0f32;
+                for &x in frame {
+                    sum += to_f32(x);
+                }
+                let scale = if frame.len() == ch {
+                    inv
+                } else {
+                    1.0 / frame.len() as f32
+                };
+                push_sample(sum * scale);
+            }
         }
     }
     controls
