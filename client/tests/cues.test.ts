@@ -347,6 +347,21 @@ describe('the player', () => {
     expect(ctx.started).toHaveLength(3 * pass);
   });
 
+  it('ring repeats do not exhaust the notification sound budget', () => {
+    player.unlock();
+    player.startRing('call-1', 'Ada is calling');
+
+    // Calls must still ring repeatedly, but their passes cannot count as
+    // separate notifications and silence an unrelated incoming message.
+    const ringNotes = cueScore('call').notes.length;
+    vi.advanceTimersByTime(8000);
+    expect(ctx.started).toHaveLength(5 * ringNotes);
+    const beforeMessage = ctx.started.length;
+    const outcome = player.cue({ kind: 'message' }, 'Message from Bo');
+    expect(outcome.sound).toBe(true);
+    expect(ctx.started).toHaveLength(beforeMessage + cueScore('message').notes.length);
+  });
+
   it('does not repeat a ringing call after the person mutes its volume', () => {
     player.unlock();
     player.startRing('call-1', 'Ada is calling');
