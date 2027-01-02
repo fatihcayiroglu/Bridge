@@ -318,8 +318,8 @@ impl GameUi {
             && connected >= self.state.info.min_players
     }
 
-    /// The host of Mini Golf, Parkour Party, Mini Kart Racing, Last One Standing, Hide & Seek or Mini Football may start
-    /// it on a course of the community (D10-20-02).
+    /// The host of Mini Golf, Parkour Party, Mini Kart Racing, Last One Standing, Hide & Seek, Mini Football or Dodgeball
+    /// Arena may start it on a course of the community (D10-20-02).
     pub fn can_choose_course(&self) -> bool {
         self.can_start()
             && matches!(
@@ -330,6 +330,7 @@ impl GameUi {
                     | "last-one-standing"
                     | "hide-and-seek"
                     | "mini-football"
+                    | "dodgeball-arena"
             )
     }
 
@@ -342,6 +343,7 @@ impl GameUi {
             Some(View::LastOne(v)) => v.course.as_ref().map(|c| c.name.as_str()),
             Some(View::HideSeek(v)) => v.course.as_ref().map(|c| c.name.as_str()),
             Some(View::Football(v)) => v.course.as_ref().map(|c| c.name.as_str()),
+            Some(View::Dodgeball(v)) => v.court.as_ref().map(|c| c.name.as_str()),
             _ => None,
         }
     }

@@ -185,10 +185,10 @@
   .fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr)); gap:10px }
   label { display:grid; gap:4px; min-width:0 }
   input { min-width:0; max-width:100%; color:inherit; padding:8px; background:var(--bg-2); border:1px solid var(--border); border-radius:6px }
-  .grid { display:grid; grid-template-columns:repeat(var(--side), minmax(0, 1fr)); gap:2px; width:min(100%, 420px); aspect-ratio:1; background:var(--bg-2); padding:2px }
+  .grid { display:grid; grid-template-columns:repeat(var(--side, 14), minmax(0, 1fr)); gap:2px; width:min(100%, 420px); aspect-ratio:1; background:var(--bg-2); padding:2px }
   .grid button { min-width:0; min-height:0; padding:0; border:0; border-radius:2px; background:var(--text-muted); cursor:pointer }
   .grid button.gap { background:transparent; outline:1px dashed var(--border); outline-offset:-1px }
-  .grid button:focus-visible { outline:2px solid var(--accent); outline-offset:1px; z-index:1 }
+  .grid button:focus-visible { outline:2px solid var(--accent); outline-offset:-2px }
   .grid button:disabled { cursor:default }
   .hint, small { color:var(--text-muted) }
   strong { overflow-wrap:anywhere }

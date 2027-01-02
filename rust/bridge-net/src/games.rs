@@ -375,6 +375,47 @@ impl Api {
             .collect())
     }
 
+    /// The Dodgeball Arena courts of a community (D10-20-02), held to the game's response tag and its own row schema as
+    /// the other games are: a length of 16 to 40, a width of 12 to 24, and one to nine balls.
+    pub async fn court_courses(&self, token: &str, server_id: &str) -> Result<Vec<GameCourse>> {
+        #[derive(Deserialize)]
+        struct Court {
+            id: String,
+            name: String,
+            length: f64,
+            width: f64,
+            balls: u32,
+        }
+        #[derive(Deserialize)]
+        struct Courts {
+            game: String,
+            courses: Vec<Court>,
+        }
+        let path = format!(
+            "/servers/{}/game-courses?game=dodgeball-arena",
+            url_encode(server_id)
+        );
+        let answer: Courts = self.get(&path, token).await?;
+        let out_of_bounds = |r: &Court| {
+            !(16.0..=40.0).contains(&r.length)
+                || !(12.0..=24.0).contains(&r.width)
+                || !(1..=9).contains(&r.balls)
+        };
+        if answer.game != "dodgeball-arena" || answer.courses.iter().any(out_of_bounds) {
+            return Err(crate::ApiError::Decode("invalid court list".into()));
+        }
+        Ok(answer
+            .courses
+            .into_iter()
+            .map(|r| GameCourse {
+                id: r.id,
+                name: r.name,
+                holes: 0,
+                pars: 0,
+            })
+            .collect())
+    }
+
     /// Save a community course. The server validates the layout for the requested game.
     pub async fn create_game_course(
         &self,
@@ -393,6 +434,7 @@ impl Api {
             rows: Option<Vec<serde_json::Value>>,
             pieces: Option<Vec<serde_json::Value>>,
             pitch: Option<Vec<serde_json::Value>>,
+            court: Option<Vec<serde_json::Value>>,
         }
         let path = format!("/servers/{}/game-courses", url_encode(server_id));
         let kept: Kept = self
@@ -404,6 +446,7 @@ impl Api {
             kept.rows.is_some(),
             kept.pieces.is_some(),
             kept.pitch.is_some(),
+            kept.court.is_some(),
         ];
         let others = |only: Option<usize>| {
             parts
@@ -418,6 +461,7 @@ impl Api {
             ("last-one-standing", None) if others(Some(2)) => Vec::new(),
             ("hide-and-seek", None) if others(Some(3)) => Vec::new(),
             ("mini-football", None) if others(Some(4)) => Vec::new(),
+            ("dodgeball-arena", None) if others(Some(5)) => Vec::new(),
             _ => return Err(crate::ApiError::Decode("unexpected course layout".into())),
         };
         let pars = holes.iter().filter_map(|h| h["par"].as_u64()).sum::<u64>();

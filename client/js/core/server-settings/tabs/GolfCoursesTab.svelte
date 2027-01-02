@@ -10,6 +10,7 @@
   import LastOneFloors from './LastOneFloors.svelte';
   import HideSeekMazes from './HideSeekMazes.svelte';
   import FootballPitches from './FootballPitches.svelte';
+  import DodgeballCourts from './DodgeballCourts.svelte';
   import { onMount } from 'svelte';
   import { apiFetch } from '../../api-fetch.ts';
   import { getAPI } from '../../globals.ts';
@@ -29,7 +30,7 @@
 
   const serverId = $derived(String(store.serverId || ''));
   /** Whose courses are shown: Mini Golf's here, or those of another game in its own editor. */
-  let game = $state<'golf' | 'parkour' | 'kart' | 'lastone' | 'hideseek' | 'football'>('golf');
+  let game = $state<'golf' | 'parkour' | 'kart' | 'lastone' | 'hideseek' | 'football' | 'dodgeball'>('golf');
   let otherDrawing = $state(false);
   let courses = $state<CourseRow[]>([]);
   let may = $state(false);
@@ -235,7 +236,7 @@
 
 {#if !editing}
   <div class="gc-head">
-    {#each [['golf', 'Mini Golf'], ['parkour', 'Parkour Party'], ['kart', 'Mini Kart Racing'], ['lastone', 'Last One Standing'], ['hideseek', 'Hide & Seek 3D'], ['football', 'Mini Football']] as const as [which, name] (which)}
+    {#each [['golf', 'Mini Golf'], ['parkour', 'Parkour Party'], ['kart', 'Mini Kart Racing'], ['lastone', 'Last One Standing'], ['hideseek', 'Hide & Seek 3D'], ['football', 'Mini Football'], ['dodgeball', 'Dodgeball Arena']] as const as [which, name] (which)}
       <button type="button" class="btn" disabled={busy || (otherDrawing && game !== which)} aria-pressed={game === which}
         onclick={() => { game = which; }}>{name}</button>
     {/each}
@@ -260,6 +261,10 @@
 {:else if game === 'football'}
   {#key serverId}
     <FootballPitches {ask} {serverId} bind:drawing={otherDrawing} />
+  {/key}
+{:else if game === 'dodgeball'}
+  {#key serverId}
+    <DodgeballCourts {ask} {serverId} bind:drawing={otherDrawing} />
   {/key}
 {:else}
 <section class="gc" data-testid="golf-courses">
