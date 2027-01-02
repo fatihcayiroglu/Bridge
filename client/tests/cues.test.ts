@@ -188,6 +188,30 @@ describe('when a cue sounds', () => {
     expect(burst.decide({ kind: 'mention' }, prefs(), QUIET, BURST_MS + 100).sound).toBe(true);
   });
 
+  it('does not keep a cue muted when the device clock moves backwards', () => {
+    const gate = new CueGate();
+    expect(gate.decide({ kind: 'message' }, prefs(), QUIET, 10_000).sound).toBe(true);
+    expect(gate.decide({ kind: 'message' }, prefs(), QUIET, 10_100).sound).toBe(false);
+
+    // NTP/manual clock adjustment: timestamps recorded in the future no longer count.
+    expect(gate.decide({ kind: 'message' }, prefs(), QUIET, 5_000).sound).toBe(true);
+    expect(gate.decide({ kind: 'message' }, prefs(), QUIET, 5_100).sound).toBe(false);
+    expect(gate.decide({ kind: 'message' }, prefs(), QUIET, 5_000 + SAME_CUE_MS).sound).toBe(true);
+  });
+
+  it('clears burst entries from the future after a backward clock adjustment', () => {
+    const gate = new CueGate();
+    const kinds: CueKind[] = ['message', 'mention', 'voiceJoin', 'voiceLeave'];
+    for (let i = 0; i < kinds.length; i++) {
+      expect(gate.decide({ kind: kinds[i]! }, prefs(), QUIET, 20_000 + i * 10).sound).toBe(true);
+    }
+    expect(gate.decide({ kind: 'connectBack' }, prefs(), QUIET, 20_100).sound).toBe(false);
+
+    // Without dropping future entries, the four old sounds block the next ten seconds.
+    expect(gate.decide({ kind: 'connectBack' }, prefs(), QUIET, 4_000).sound).toBe(true);
+    expect(gate.decide({ kind: 'connectLost' }, prefs(), QUIET, 4_100).sound).toBe(true);
+  });
+
   it('vibrates only for what touches the person, and only if they want it', () => {
     expect(new CueGate().decide({ kind: 'mention' }, prefs(), QUIET, 0).vibrate).toBe(false);
     expect(new CueGate().decide({ kind: 'mention' }, prefs({ vibrate: true }), QUIET, 0).vibrate).toBe(true);
