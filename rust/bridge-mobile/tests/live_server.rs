@@ -4304,6 +4304,104 @@ async fn three_phones_play_hide_and_seek_in_a_maze_their_community_built() {
     }
 }
 
+/// D10-20-02: a community builds a Mini Football pitch; a phone lists it for that game only, and two phones play a
+/// match on it against a real server, the pitch's measures in what each is sent.
+#[tokio::test]
+async fn two_phones_play_mini_football_on_a_pitch_their_community_built() {
+    let base = base();
+    let ada = person(&base, "ada").await;
+    let ben = person(&base, "ben").await;
+    let server = ada.api.create_server(&ada.token, "Çayır").await.unwrap();
+    let voice = ada
+        .api
+        .create_channel_of_kind(&ada.token, &server.id, "Yeşil", "voice")
+        .await
+        .unwrap();
+    let code = ada.api.create_invite(&ada.token, &server.id).await.unwrap();
+    ben.api.use_invite(&ben.token, &code).await.unwrap();
+    let yard =
+        serde_json::json!({ "game": "mini-football", "name": "Backyard", "pitch": [24, 14, 4] });
+    let course = ada
+        .api
+        .create_game_course(&ada.token, &server.id, &yard)
+        .await
+        .unwrap();
+    let wide_goal =
+        serde_json::json!({ "game": "mini-football", "name": "Wide", "pitch": [24, 12, 9] });
+    assert!(
+        ada.api
+            .create_game_course(&ada.token, &server.id, &wide_goal)
+            .await
+            .is_err(),
+        "a goal not narrower than the pitch is refused"
+    );
+    let mut phones: Vec<_> = (0..2)
+        .map(|_| phone(&base, &Arc::new(Keys::default())))
+        .collect();
+    for ((p, told), who) in phones.iter_mut().zip([&ada, &ben]) {
+        p.sign_in(who.name.clone(), who.password.clone())
+            .await
+            .unwrap();
+        eventually(told, || p.link() == Link::Online).await;
+    }
+    let courses = phones[1]
+        .0
+        .courses_for_game(server.id.clone(), "mini-football".into())
+        .await
+        .unwrap();
+    assert_eq!(courses.len(), 1);
+    assert_eq!(courses[0].id, course.id);
+    assert_eq!(courses[0].name, "Backyard");
+    assert!(
+        phones[1]
+            .0
+            .courses_for_game(server.id.clone(), "hide-and-seek".into())
+            .await
+            .unwrap()
+            .is_empty(),
+        "a pitch is no maze"
+    );
+
+    for (p, told) in &mut phones {
+        p.enter_world(server.id.clone(), voice.id.clone())
+            .await
+            .unwrap();
+        eventually(told, || p.play().stage == Stage::World).await;
+    }
+    for (p, told) in &mut phones {
+        p.go_to_game("mini-football".into(), false);
+        after_walking(told, || p.play().stage == Stage::Game).await;
+    }
+    {
+        let (host, told) = &mut phones[0];
+        eventually(told, || {
+            host.play()
+                .playing
+                .is_some_and(|m| m.players.len() == 2 && m.can_choose_course)
+        })
+        .await;
+    }
+    assert!(
+        !phones[1].0.play().playing.unwrap().can_choose_course,
+        "only the host chooses"
+    );
+    phones[0].0.start_round_on(Some(course.id.clone()));
+    for (p, told) in &mut phones {
+        eventually(told, || {
+            p.play().playing.is_some_and(|m| {
+                m.phase == RoundPhase::Playing && m.course.as_deref() == Some("Backyard")
+            })
+        })
+        .await;
+    }
+    for (p, _) in &phones {
+        p.leave_world();
+    }
+    for (p, _) in &phones {
+        p.sign_out().await.unwrap();
+    }
+}
+
 /// A picture as libvpx would write it, the frame's number inside: one that stands for itself begins with the key
 /// frame's start code and size, as the server's reader looks for them.
 fn vp8_picture(n: u32, whole: bool) -> Vec<u8> {

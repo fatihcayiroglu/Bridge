@@ -116,6 +116,7 @@ impl Bridge {
                 inner.heard(inner.api.floor_courses(&session, &server_id).await)?
             }
             "hide-and-seek" => inner.heard(inner.api.maze_courses(&session, &server_id).await)?,
+            "mini-football" => inner.heard(inner.api.pitch_courses(&session, &server_id).await)?,
             _ => return Ok(Vec::new()),
         };
         Ok(all
