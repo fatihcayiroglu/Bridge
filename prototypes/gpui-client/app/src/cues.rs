@@ -442,9 +442,12 @@ impl AppState {
         self.set_cue_volume(next);
     }
 
-    /// A sample of a cue, as it sounds at the chosen loudness.
+    /// A sample of a cue, at the chosen loudness; a muted device stays silent.
     pub fn try_cue(&self, kind: CueKind) -> Vec<Command> {
-        vec![sound(kind, self.cues.volume.max(30))]
+        if self.cues.volume == 0 {
+            return Vec::new();
+        }
+        vec![sound(kind, self.cues.volume)]
     }
 
     fn keep_cues(&mut self) {
@@ -714,6 +717,35 @@ mod tests {
             sounded(&s.take_cues(t0 + SAME_CUE, true)),
             ["bridge-cue:voiceLeave"]
         );
+    }
+
+    #[test]
+    fn cue_preview_uses_the_chosen_volume_and_never_unmutes() {
+        let mut s = AppState::default();
+        s.set_cue_volume(20);
+        let commands = s.try_cue(CueKind::Message);
+        assert_eq!(commands.len(), 1);
+        match &commands[0] {
+            Command::Note(crate::notes::Cmd::Sound { url, percent, .. }) => {
+                assert_eq!(url, "bridge-cue:message");
+                assert_eq!(*percent, percent_of(20), "preview must not boost quiet sound");
+            }
+            _ => panic!("expected a sound preview"),
+        }
+
+        s.set_cue_volume(0);
+        assert!(
+            s.try_cue(CueKind::Message).is_empty(),
+            "preview must not play a sound when the chosen volume is zero"
+        );
+
+        s.set_cue_volume(100);
+        match &s.try_cue(CueKind::Message)[0] {
+            Command::Note(crate::notes::Cmd::Sound { percent, .. }) => {
+                assert_eq!(*percent, 100);
+            }
+            _ => panic!("expected a sound preview"),
+        }
     }
 
     #[test]
