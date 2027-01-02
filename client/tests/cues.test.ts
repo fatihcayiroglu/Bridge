@@ -223,6 +223,8 @@ describe('the player', () => {
   let ctx: ReturnType<typeof fakeContext>;
   let kept: CuePrefs;
   let player: CuePlayer;
+  let currentDevice = { ...QUIET };
+  let priorityContacts = new Set<string>();
   const vibrate = vi.fn();
   let now = 0;
 
@@ -231,9 +233,18 @@ describe('the player', () => {
     document.body.innerHTML = '';
     ctx = fakeContext('suspended');
     kept = prefs();
+    currentDevice = { ...QUIET };
+    priorityContacts = new Set<string>();
     now = 100_000;
     vibrate.mockReset();
-    player = new CuePlayer({ context: () => ctx, prefs: () => kept, device: () => QUIET, now: () => now, vibrate });
+    player = new CuePlayer({
+      context: () => ctx,
+      prefs: () => kept,
+      device: () => currentDevice,
+      priority: () => priorityContacts,
+      now: () => now,
+      vibrate,
+    });
   });
   afterEach(() => { player.stopRing(); vi.useRealTimers(); });
 
@@ -303,6 +314,50 @@ describe('the player', () => {
     const before = ctx.started.length;
     vi.advanceTimersByTime(2000);
     expect(ctx.started).toHaveLength(before);
+  });
+
+  it('rechecks DND, quiet hours and priority contacts while a call is ringing', () => {
+    player.unlock();
+    player.startRing('call-1', 'Ada is calling', { from: 'ada' });
+    const pass = cueScore('call').notes.length;
+    expect(ctx.started).toHaveLength(pass);
+
+    // Turning on DND after the first ring must silence the following passes.
+    currentDevice.dnd = true;
+    vi.advanceTimersByTime(2000);
+    expect(ctx.started).toHaveLength(pass);
+    expect(player.ringing).toBe('call-1');
+
+    // Priority contacts are allowed through DND without starting another call.
+    priorityContacts.add('ada');
+    vi.advanceTimersByTime(2000);
+    expect(ctx.started).toHaveLength(2 * pass);
+
+    // The same live check must also respect a quiet-hours window.
+    priorityContacts.delete('ada');
+    currentDevice.dnd = false;
+    currentDevice.quietEnabled = true;
+    now = new Date(2027, 0, 2, 23, 30).getTime();
+    vi.advanceTimersByTime(2000);
+    expect(ctx.started).toHaveLength(2 * pass);
+
+    // At the end of quiet hours, the unanswered call can resume.
+    now = new Date(2027, 0, 3, 8, 30).getTime();
+    vi.advanceTimersByTime(2000);
+    expect(ctx.started).toHaveLength(3 * pass);
+  });
+
+  it('does not repeat a ringing call after the person mutes its volume', () => {
+    player.unlock();
+    player.startRing('call-1', 'Ada is calling');
+    const pass = cueScore('call').notes.length;
+    kept.volume = 0;
+    vi.advanceTimersByTime(2000);
+    expect(ctx.started).toHaveLength(pass);
+
+    kept.volume = 40;
+    vi.advanceTimersByTime(2000);
+    expect(ctx.started).toHaveLength(2 * pass);
   });
 
   it('vibrates a phone that is allowed to', () => {
