@@ -33,17 +33,36 @@ export function normalizeNotificationDevicePolicy(value: unknown): NotificationD
 }
 
 export function loadNotificationDevicePolicy(): NotificationDevicePolicy {
-  if (typeof localStorage === 'undefined') return { ...DEFAULT_NOTIFICATION_DEVICE_POLICY };
-  try { return normalizeNotificationDevicePolicy(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')); }
-  catch { return { ...DEFAULT_NOTIFICATION_DEVICE_POLICY }; }
+  // Even evaluating the localStorage property can throw SecurityError (for
+  // example in a sandboxed iframe or a browser with denied storage).
+  try {
+    if (typeof localStorage === 'undefined') return { ...DEFAULT_NOTIFICATION_DEVICE_POLICY };
+    return normalizeNotificationDevicePolicy(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null'));
+  } catch {
+    return { ...DEFAULT_NOTIFICATION_DEVICE_POLICY };
+  }
 }
 
 async function postPolicyToServiceWorker(policy: NotificationDevicePolicy): Promise<void> {
-  if (!('serviceWorker' in navigator)) return;
   try {
-    const reg = await navigator.serviceWorker.ready;
-    const target = navigator.serviceWorker.controller ?? reg.active ?? reg.waiting;
-    target?.postMessage({ type: 'SET_NOTIFICATION_POLICY', notificationPolicy: policy });
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    const sw = navigator.serviceWorker;
+    if (!sw) return;
+    const message = { type: 'SET_NOTIFICATION_POLICY', notificationPolicy: policy };
+
+    // A controlling worker can receive updates immediately. Waiting on
+    // serviceWorker.ready when there is no registration never settles, which
+    // would leave the Notifications settings save operation pending forever.
+    if (sw.controller) {
+      sw.controller.postMessage(message);
+      return;
+    }
+    // getRegistration resolves even when this origin has no active worker.
+    // Keep the older ready fallback for runtimes that lack getRegistration.
+    const reg = typeof sw.getRegistration === 'function'
+      ? await sw.getRegistration()
+      : await sw.ready;
+    (reg?.active ?? reg?.waiting)?.postMessage(message);
   } catch { /* service worker may be unavailable in this runtime */ }
 }
 
