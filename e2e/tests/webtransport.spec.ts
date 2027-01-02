@@ -26,9 +26,9 @@ test.describe('WebTransport real-browser negotiation and data transfer (D10-05-0
     const token = getTokens().alice;
 
     const result = await page.evaluate(async ({ wtUrl, certHashB64, authToken }) => {
-      const decodeB64 = (b64: string): Uint8Array => {
+      const decodeB64 = (b64: string): Uint8Array<ArrayBuffer> => {
         const bin = atob(b64);
-        const bytes = new Uint8Array(bin.length);
+        const bytes = new Uint8Array(new ArrayBuffer(bin.length));
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         return bytes;
       };
@@ -121,9 +121,9 @@ test.describe('WebTransport real-browser negotiation and data transfer (D10-05-0
 
     const baseOrigin = new URL(WT_URL).origin;
     const errors = await page.evaluate(async ({ origin, wtUrl, certHashB64 }) => {
-      const decodeB64 = (b64: string): Uint8Array => {
+      const decodeB64 = (b64: string): Uint8Array<ArrayBuffer> => {
         const bin = atob(b64);
-        const bytes = new Uint8Array(bin.length);
+        const bytes = new Uint8Array(new ArrayBuffer(bin.length));
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         return bytes;
       };
@@ -135,7 +135,8 @@ test.describe('WebTransport real-browser negotiation and data transfer (D10-05-0
       }).WebTransport;
 
       const goodHash = decodeB64(certHashB64);
-      const badHash = new Uint8Array(goodHash);
+      const badHash = new Uint8Array(new ArrayBuffer(goodHash.length));
+      badHash.set(goodHash);
       badHash[0] = (badHash[0]! ^ 0xff) & 0xff;
 
       let badPathRejected = false;
