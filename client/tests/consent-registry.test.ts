@@ -61,4 +61,34 @@ describe('consent registry (D10-37-12)', () => {
     clearAccountConsents('u-legacy', store);
     expect(listGrantedConsents('u-legacy', store)).toEqual([]);
   });
+
+  it('ignores non-array payloads and malformed entries, and supports default storage and timestamps', () => {
+    const store = memoryStorage();
+    store.setItem('bridge.consents.v1.u-edge', JSON.stringify({ not: 'an-array' }));
+    expect(listGrantedConsents('u-edge', store)).toEqual([]);
+
+    store.setItem('bridge.consents.v1.u-edge', JSON.stringify([
+      null,
+      'bad',
+      { id: 'unknown_id', granted: true, updatedAt: 1 },
+      { id: 'external_embeds', granted: 'yes', updatedAt: 1 },
+      { id: 'external_embeds', granted: true, updatedAt: 'now' },
+      { id: 'external_embeds', granted: true, updatedAt: 42 },
+    ]));
+    expect(listGrantedConsents('u-edge', store)).toEqual([
+      { id: 'external_embeds', granted: true, updatedAt: 42, scope: 'account' },
+    ]);
+
+    const revoked = revokeConsent('u-edge', 'external_embeds', store);
+    expect(revoked.granted).toBe(false);
+    expect(revoked.updatedAt).toBeGreaterThan(0);
+
+    // Exercise default localStorage / Date.now() parameters
+    clearAccountConsents('u-default');
+    const granted = grantConsent('u-default', 'diagnostics_export');
+    expect(granted.granted).toBe(true);
+    expect(listGrantedConsents('u-default').map((r) => r.id)).toEqual(['diagnostics_export']);
+    clearAccountConsents('u-default');
+    expect(listConsents('u-default').every((r) => !r.granted)).toBe(true);
+  });
 });

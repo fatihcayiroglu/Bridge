@@ -45,8 +45,20 @@
 'use strict';
 
 const { spawn } = require('child_process');
+const os = require('os');
 const path = require('path');
 const fs = require('fs');
+
+function defaultE2eMediaIp() {
+  for (const addrs of Object.values(os.networkInterfaces())) {
+    for (const addr of addrs || []) {
+      if (addr.family === 'IPv4' && !addr.internal && addr.address) {
+        return addr.address;
+      }
+    }
+  }
+  return '127.0.0.1';
+}
 
 const SERVER_DIR = path.join(__dirname, '..', 'server');
 const ENTRY = path.join(SERVER_DIR, 'dist', 'index.js');
@@ -137,10 +149,12 @@ const env = {
   // ── SFU ADRESI: TARAYICI VE SUNUCU AYNI MAKINEDE ────────────────────────
   // Duyurulan adres yoksa mediasoup 0.0.0.0'i ICE adayi olarak verir ve
   // tarayici baglanamaz: `voice-media` projesinde RTP hic akmadi (olculdu:
-  // 8 test, P2 medya dogrulamasi). Uretimde bu deger dagitimin isidir ve
-  // tanimsizsa sunucu uyarir; burada tarayicilar ayni makinededir.
-  MEDIASOUP_LISTEN_IP: process.env.MEDIASOUP_LISTEN_IP || '127.0.0.1',
-  MEDIASOUP_ANNOUNCED_IP: process.env.MEDIASOUP_ANNOUNCED_IP || '127.0.0.1',
+  // 8 test, P2 medya dogrulamasi). Ayrica Firefox'un nICEr ICE yigini
+  // 127.0.0.1 loopback adaylarini reddedebiliyor; makinenin yerel (non-internal)
+  // IPv4 adresi varsa onu duyurmak hem Chromium hem Firefox icin deterministik
+  // ICE baglantisi saglar (yoksa 127.0.0.1'e duser).
+  MEDIASOUP_LISTEN_IP: process.env.MEDIASOUP_LISTEN_IP || defaultE2eMediaIp(),
+  MEDIASOUP_ANNOUNCED_IP: process.env.MEDIASOUP_ANNOUNCED_IP || defaultE2eMediaIp(),
 
   // ── HIZ SINIRLARI: YALNIZCA VERIM, YALNIZCA E2E ─────────────────────────
   // OLCULEN SORUN: uygulama her acilista 17 API cagrisi yapar. Kuresel sinir

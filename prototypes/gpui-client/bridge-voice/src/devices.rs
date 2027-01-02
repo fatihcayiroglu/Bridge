@@ -712,11 +712,11 @@ pub fn capture_block<T: Copy>(
             }
         }
         2 => {
-            let mut iter = data.chunks_exact(2);
-            for frame in &mut iter {
-                push_sample((to_f32(frame[0]) + to_f32(frame[1])) * 0.5);
+            let (pairs, rem) = data.as_chunks::<2>();
+            for &[l, r] in pairs {
+                push_sample((to_f32(l) + to_f32(r)) * 0.5);
             }
-            if let Some(&x) = iter.remainder().first() {
+            if let Some(&x) = rem.first() {
                 push_sample(to_f32(x));
             }
         }

@@ -110,19 +110,25 @@ test.describe('voice between two people', () => {
       a.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning' || m.text().includes('SFU')) logsA.push(`[${m.type()}] ${m.text()}`); });
       b.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning' || m.text().includes('SFU')) logsB.push(`[${m.type()}] ${m.text()}`); });
       const diag = async (page: Page, label: string, logs: string[]) => {
-        const info = await page.evaluate(async () => {
-          const pcs = ((window as unknown as { __pcs?: RTCPeerConnection[] }).__pcs ?? []);
-          const pcStates = pcs.map((pc) => ({
-            conn: pc.connectionState,
-            ice: pc.iceConnectionState,
-            gather: pc.iceGatheringState,
-            sig: pc.signalingState,
-            senders: pc.getSenders().map((s) => ({ kind: s.track?.kind ?? null, ready: s.track?.readyState ?? null })),
-            receivers: pc.getReceivers().map((r) => ({ kind: r.track?.kind ?? null, ready: r.track?.readyState ?? null })),
-          }));
-          return { pcCount: pcs.length, pcStates };
-        });
-        return `${label}: heard=${JSON.stringify(await heard(page))} info=${JSON.stringify(info)} logs=${JSON.stringify(logs.slice(-10))}`;
+        const snapshot = (async () => {
+          const info = await page.evaluate(async () => {
+            const pcs = ((window as unknown as { __pcs?: RTCPeerConnection[] }).__pcs ?? []);
+            const pcStates = pcs.map((pc) => ({
+              conn: pc.connectionState,
+              ice: pc.iceConnectionState,
+              gather: pc.iceGatheringState,
+              sig: pc.signalingState,
+              senders: pc.getSenders().map((s) => ({ kind: s.track?.kind ?? null, ready: s.track?.readyState ?? null })),
+              receivers: pc.getReceivers().map((r) => ({ kind: r.track?.kind ?? null, ready: r.track?.readyState ?? null })),
+            }));
+            return { pcCount: pcs.length, pcStates };
+          });
+          return `${label}: info=${JSON.stringify(info)} logs=${JSON.stringify(logs.slice(-10))}`;
+        })();
+        return Promise.race([
+          snapshot,
+          new Promise<string>((resolve) => setTimeout(() => resolve(`${label}: diag-timeout logs=${JSON.stringify(logs.slice(-10))}`), 5_000)),
+        ]);
       };
 
       await enter(a, serverId, channel);
