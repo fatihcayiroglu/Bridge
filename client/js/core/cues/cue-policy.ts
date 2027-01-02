@@ -141,9 +141,11 @@ export class CueGate {
     let sound = prefs.sound[kind] && prefs.volume > 0 && !silenced;
     if (sound && kind !== 'call') {
       const before = this.last.get(kind);
-      if (before !== undefined && now - before < SAME_CUE_MS) sound = false;
+      // Wall-clock corrections must not turn a future timestamp into an indefinite mute.
+      if (before !== undefined && now >= before && now - before < SAME_CUE_MS) sound = false;
     }
-    this.recent = this.recent.filter(at => now - at < BURST_MS);
+    // Drop entries from the future after a system clock rollback, as well as expired ones.
+    this.recent = this.recent.filter(at => now >= at && now - at < BURST_MS);
     if (sound && kind !== 'call' && this.recent.length >= BURST_SOUNDS) sound = false;
     if (sound) {
       this.last.set(kind, now);
