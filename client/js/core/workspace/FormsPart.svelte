@@ -1,9 +1,11 @@
 <script lang="ts">
   // client/js/core/workspace/FormsPart.svelte — the forms of a channel (D10-20-06): the list, making or changing one,
-  // answering it, and what came of it for its maker. Each view asks the server; what may be done comes from it.
-  import { t } from '../i18n/reactive.svelte.ts';
+  // answering it, and what came of it for its maker. Each view asks the server; what may be done comes from it. Each
+  // change of what a form asks keeps it as it was (D10-20-10); an earlier version comes back into the editor, kept when saved.
+  import { localeTag, t } from '../i18n/reactive.svelte.ts';
   import { BridgeRegistry } from '../bridge-registry.js';
   import { confirmProductAction } from '../product-dialog.ts';
+  import { editHistory, undoKeys } from '../undo/edit-history.svelte.ts';
   import {
     KINDS, answersToSend, blankDraft, blankQuestion, draftOf, hasOptions, kindName, refusalOf, toSend,
     type Answer, type Draft, type Form, type FormRow, type Kind, type Result,
@@ -24,6 +26,14 @@
   let busy = $state(false);
   let problem = $state('');
   let said = $state('');
+  // Every change of the form being made can be undone and redone (D10-20-09).
+  const history = editHistory(() => draft, (was) => { draft = was; });
+  const onKeydown = undoKeys(history);
+  function edit(d: Draft): void { draft = d; view = 'edit'; versions = null; history.reset(); }
+  type Earlier = { version: number; title: string; questions: number; savedAt: number };
+  /** The earlier versions of the form being changed, when they are shown. */
+  let versions = $state<Earlier[] | null>(null);
+  const when = (at: number): string => new Intl.DateTimeFormat(localeTag(), { dateStyle: 'medium', timeStyle: 'short' }).format(at);
 
   const base = (): string => `/api/channels/${encodeURIComponent(channelId)}/forms`;
   async function ask(method: string, path = '', body?: object): Promise<Reply> {
@@ -55,7 +65,7 @@
     const r = await ask('GET', `/${encodeURIComponent(id)}`);
     if (!ok(r)) return fail(r);
     form = r.body as unknown as Form;
-    if (then === 'edit') { draft = draftOf(form); view = 'edit'; return; }
+    if (then === 'edit') { edit(draftOf(form)); return; }
     given = { ...(form.mine?.answers ?? {}) };
     view = 'answer';
   }
@@ -69,6 +79,26 @@
     if (!ok(r)) return fail(r, body.questions);
     said = t('fm_saved', 'Form kaydedildi.');
     back();
+  }
+
+  async function showVersions(): Promise<void> {
+    if (!draft?.id) return;
+    if (versions) { versions = null; return; }
+    const r = await ask('GET', `/${encodeURIComponent(draft.id)}/versions`);
+    if (!ok(r)) return fail(r);
+    versions = Array.isArray(r.body.versions) ? r.body.versions as Earlier[] : [];
+  }
+  /** That version in the editor, as a step that can be undone; kept only when saved, as any change. */
+  async function bringBack(version: number): Promise<void> {
+    if (!draft?.id) return;
+    const id = draft.id;
+    const r = await ask('GET', `/${encodeURIComponent(id)}/versions/${version}`);
+    if (!ok(r)) return fail(r);
+    if (draft?.id !== id) return;
+    const was = r.body as unknown as Pick<Form, 'title' | 'description' | 'anonymous' | 'questions'>;
+    draft = draftOf({ id, closed: false, runs: true, mine: null, title: String(was.title ?? ''), description: String(was.description ?? ''), anonymous: was.anonymous === true, questions: Array.isArray(was.questions) ? was.questions : [] });
+    versions = null; problem = '';
+    said = t('fm_version_back');
   }
 
   async function answer(): Promise<void> {
@@ -144,12 +174,14 @@
   const share = (n: number, of: number): string => (of ? `${Math.round((n / of) * 100)}%` : '0%');
 </script>
 
+<svelte:window onkeydown={(e) => { if (view === 'edit') onKeydown(e); }} />
+
 <section class="fm" aria-label={t('fm_title', 'Formlar')}>
   {#if problem}<p class="fm-problem" role="alert">{problem}</p>{/if}
   <p class="fm-said" role="status" aria-live="polite">{said}</p>
 
   {#if view === 'list'}
-    {#if may.write}<div class="fm-row"><button type="button" class="main" onclick={() => { draft = blankDraft(); view = 'edit'; problem = ''; said = ''; }}>{t('fm_new', '+ Yeni form')}</button></div>{/if}
+    {#if may.write}<div class="fm-row"><button type="button" class="main" onclick={() => { edit(blankDraft()); problem = ''; said = ''; }}>{t('fm_new', '+ Yeni form')}</button></div>{/if}
     {#if loaded && !rows.length}<p class="fm-muted">{t('fm_none', 'Bu kanalda henüz form yok.')}</p>{/if}
     <ul class="fm-list">
       {#each rows as row (row.id)}
@@ -193,9 +225,26 @@
           </li>
         {/each}
       </ol>
+      {#if versions}
+        <section class="fm-versions" aria-label={t('pg_versions')} data-testid="form-versions">
+          {#if !versions.length}<p class="fm-muted">{t('gc_no_versions')}</p>{/if}
+          <ul>
+            {#each versions as one (one.version)}
+              <li>
+                <span>{t('pg_version', undefined, { version: one.version, date: when(one.savedAt) })}
+                  <small>{t('fm_version_row', undefined, { title: one.title, n: one.questions })}</small></span>
+                <button type="button" onclick={() => void bringBack(one.version)}>{t('pg_bring_back')}</button>
+              </li>
+            {/each}
+          </ul>
+        </section>
+      {/if}
       <div class="fm-row">
         <button type="button" disabled={draft.questions.length >= 30} onclick={() => { draft!.questions = [...draft!.questions, blankQuestion()]; }}>{t('fm_add_question', '+ Soru ekle')}</button>
         <button type="button" onclick={back}>{t('cancel')}</button>
+        {#if draft.id}<button type="button" aria-expanded={!!versions} onclick={() => void showVersions()}>{t('pg_versions')}</button>{/if}
+        <button type="button" disabled={!history.canUndo} aria-keyshortcuts="Control+Z Meta+Z" onclick={() => history.undo()}>{t('wr_undo')}</button>
+        <button type="button" disabled={!history.canRedo} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y" onclick={() => history.redo()}>{t('wr_redo')}</button>
         <button type="submit" class="main" disabled={busy || !draft.title.trim()}>{t('fm_save', 'Formu kaydet')}</button>
       </div>
     </form>
@@ -251,6 +300,9 @@
   .fm-list li { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-control); }
   .fm-list small, .fm-muted { display: block; color: var(--text-muted); font-size: var(--text-sm); margin: 0; }
   .fm-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .fm-versions ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+  .fm-versions li { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+  .fm-versions small { display: block; color: var(--text-muted); }
   .fm-edit { display: grid; gap: 10px; }
   label { display: grid; gap: 4px; color: var(--text-secondary); font-size: var(--text-sm); }
   .fm-check { display: flex; gap: 6px; align-items: center; color: var(--text-primary); }

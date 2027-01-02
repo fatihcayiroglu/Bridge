@@ -19,6 +19,7 @@
   import AdminFeedback from './AdminFeedback.svelte';
   import AdminLabs from './AdminLabs.svelte';
   import AdminIncidents from './AdminIncidents.svelte';
+  import AdminInfrastructure from './AdminInfrastructure.svelte';
   import { refusalText } from './role-names.ts';
   import LogReportView from '../core/LogReportView.svelte';
   import type { LogReport } from '../core/log-report.ts';
@@ -29,7 +30,7 @@
   const API = getAPI();
 
   // ── State ──────────────────────────────────────────────────────
-  type Tab = 'stats' | 'users' | 'servers' | 'roles' | 'ip-bans' | 'logs' | 'broadcast' | 'reaction-roles' | 'marketplace' | 'feedback' | 'labs' | 'incidents';
+  type Tab = 'stats' | 'users' | 'servers' | 'roles' | 'ip-bans' | 'logs' | 'broadcast' | 'reaction-roles' | 'marketplace' | 'feedback' | 'labs' | 'incidents' | 'infrastructure';
 
   // What the person may do (GET /api/admin/me). The server refuses the rest; the panel only leaves it out.
   let me = $state<{ owner: boolean; capabilities: string[] }>({ owner: false, capabilities: [] });
@@ -124,6 +125,7 @@
     { id: 'feedback' as const,       icon: '💬', label: t('adm_feedback_tab', 'Feedback'),      needs: 'feedback.read' },
     { id: 'labs' as const,           icon: '🧪', label: t('lab_title', 'Labs'),                 needs: 'infrastructure.read' },
     { id: 'incidents' as const,      icon: '🚦', label: t('ainc_tab', 'Olaylar'),               needs: 'infrastructure.read' },
+    { id: 'infrastructure' as const, icon: '🏗️', label: t('adm_infra_tab', 'Altyapı'),          needs: 'infrastructure.read' },
   ].filter((tab) => may(tab.needs)));
 
   // ── Utils ─────────────────────────────────────────────────────
@@ -844,6 +846,11 @@
       {:else if activeTab === 'incidents'}
         <h2 class="section-title">🚦 {t('ainc_tab', 'Olaylar')}</h2>
         <AdminIncidents request={rolesRequest} canManage={may('incidents.manage')} notify={toast}
+          guard={(run) => handled(t('adm_op_failed', 'İşlem başarısız'), run, rolesEpoch)} />
+
+      {:else if activeTab === 'infrastructure'}
+        <h2 class="section-title">🏗️ {t('adm_infra_tab', 'Altyapı')}</h2>
+        <AdminInfrastructure request={(path, init) => adminFetch(rolesEpoch, `${API}${path}`, init)}
           guard={(run) => handled(t('adm_op_failed', 'İşlem başarısız'), run, rolesEpoch)} />
 
       {:else if activeTab === 'feedback'}

@@ -1,10 +1,14 @@
 // server/db/repositories/WhiteboardRepository.ts — whiteboards a channel keeps (migration 143, D10-11-07).
-// Read and written only in SQL. A board's strokes name nobody; who saved it is kept until their account goes.
+// Read and written only in SQL. A board's strokes name nobody; who saved it is kept until their account goes. Each change
+// keeps the board as it was among its earlier versions (migration 149, D10-20-10), the newest BOARD_VERSIONS_KEPT.
 
 import { v4 as uuidv4 } from 'uuid';
 import { withTransaction } from '../postgres/transaction';
 import { pool } from '../postgres/pool';
 import { BOARDS_PER_CHANNEL_MAX, strokeOf, type BoardStroke } from '../../lib/whiteboards';
+
+/** How many earlier versions of a board are kept. */
+export const BOARD_VERSIONS_KEPT = 20;
 
 export interface BoardSummary { id: string; channelId: string; title: string; strokeCount: number; version: number; createdBy: string | null; createdAt: number; updatedAt: number }
 export interface Board extends BoardSummary { strokes: BoardStroke[] }
@@ -62,15 +66,47 @@ class WhiteboardRepository {
       if (before.version !== from) return { ok: false, why: 'changed', value: before };
       const next = strokes ?? before.strokes;
       if (before.title === title && JSON.stringify(before.strokes) === JSON.stringify(next)) return { ok: true, value: before };
+      // As it is in the database, a stroke this server can no longer read included: it is left out only when read.
+      await client.query(
+        `INSERT INTO whiteboard_versions ("channelId", "boardId", version, title, strokes, "savedAt") VALUES ($1, $2, $3, $4, $5::jsonb, $6)
+         ON CONFLICT ("boardId", version) DO NOTHING`, [channelId, id, before.version, row.title, JSON.stringify(row.strokes ?? []), before.updatedAt]);
       const { rows: [saved] } = await client.query(
         `UPDATE channel_whiteboards SET title = $3, strokes = $4::jsonb, version = version + 1, "updatedAt" = $5
          WHERE _id = $1 AND "channelId" = $2 RETURNING *`, [id, channelId, title, JSON.stringify(next), now]);
+      await client.query('DELETE FROM whiteboard_versions WHERE "boardId" = $1 AND version <= $2', [id, before.version - BOARD_VERSIONS_KEPT]);
       return { ok: true, value: boardOf(saved!) };
     });
   }
 
+  /** The earlier versions of a board of this channel, the newest first; null when there is no such board. */
+  async versions(channelId: string, id: string): Promise<Array<{ version: number; title: string; strokeCount: number; savedAt: number }> | null> {
+    const { rows } = await pool.query(
+      `SELECT b._id, v.version, v.title, jsonb_array_length(v.strokes) AS "strokeCount", v."savedAt"
+       FROM channel_whiteboards b LEFT JOIN whiteboard_versions v ON v."boardId" = b._id AND v."channelId" = b."channelId"
+       WHERE b._id = $1 AND b."channelId" = $2 ORDER BY v.version DESC NULLS LAST LIMIT $3`, [id, channelId, BOARD_VERSIONS_KEPT]);
+    if (!rows.length) return null;
+    return rows.filter((row: Row) => row.version != null).map((row: Row) => ({
+      version: Number(row.version), title: String(row.title), strokeCount: Number(row.strokeCount), savedAt: Number(row.savedAt),
+    }));
+  }
+
+  /** One earlier version of a board of this channel, as it was; null when there is none. A stroke that can no longer be read is left out. */
+  async version(channelId: string, id: string, version: number): Promise<{ version: number; title: string; strokes: BoardStroke[]; savedAt: number } | null> {
+    const { rows: [row] } = await pool.query(
+      `SELECT v.version, v.title, v.strokes, v."savedAt" FROM whiteboard_versions v JOIN channel_whiteboards b ON b._id = v."boardId"
+       WHERE v."boardId" = $1 AND v."channelId" = $2 AND b."channelId" = $2 AND v.version = $3`, [id, channelId, version]);
+    if (!row) return null;
+    const { strokes } = boardOf({ ...row, _id: id, channelId });
+    return { version: Number(row.version), title: String(row.title), strokes, savedAt: Number(row.savedAt) };
+  }
+
+  /** Removes a board of this channel and its earlier versions, in one statement. */
   async remove(channelId: string, id: string): Promise<boolean> {
-    return ((await pool.query('DELETE FROM channel_whiteboards WHERE _id = $1 AND "channelId" = $2', [id, channelId])).rowCount ?? 0) > 0;
+    const { rows } = await pool.query(
+      `WITH gone AS (DELETE FROM channel_whiteboards WHERE _id = $1 AND "channelId" = $2 RETURNING _id),
+       earlier AS (DELETE FROM whiteboard_versions WHERE "boardId" IN (SELECT _id FROM gone) AND "channelId" = $2)
+       SELECT count(*)::int AS n FROM gone`, [id, channelId]);
+    return Number(rows[0]?.n ?? 0) > 0;
   }
 }
 

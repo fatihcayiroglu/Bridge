@@ -12,7 +12,7 @@ vi.mock('../js/core/notifications/web-push-client.ts', () => push);
 import NotificationsTab from '../js/core/settings/tabs/NotificationsTab.svelte';
 import { BridgeRegistry } from '../js/core/bridge-registry.ts';
 import { CUE_KINDS } from '../js/core/cues/cue-tones.ts';
-import { CUE_PREFS_KEY, loadCuePrefs } from '../js/core/cues/cue-policy.ts';
+import { CUE_PREFS_KEY, DEFAULT_CUE_PREFS, loadCuePrefs, saveCuePrefs } from '../js/core/cues/cue-policy.ts';
 
 const card = () => document.querySelector<HTMLElement>('[data-testid="cue-sounds-card"]')!;
 const kept = () => JSON.parse(localStorage.getItem(CUE_PREFS_KEY) ?? 'null');
@@ -33,6 +33,27 @@ describe('Sounds', () => {
       expect(toggle.getAttribute('aria-checked')).toBe('true');
       expect(toggle.getAttribute('aria-label')).toBeTruthy();
       expect(row.querySelector('button:not([role])')!.getAttribute('aria-label')).toContain(toggle.getAttribute('aria-label')!);
+    }
+  });
+
+  it('works when the browser denies access to the localStorage property', () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    const onChange = vi.fn();
+    globalThis.addEventListener('bridge:cue-prefs', onChange);
+    try {
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        get: () => { throw new DOMException('Storage blocked', 'SecurityError'); },
+      });
+
+      expect(loadCuePrefs()).toEqual(DEFAULT_CUE_PREFS);
+      const updated = saveCuePrefs({ ...DEFAULT_CUE_PREFS, volume: 35 });
+      expect(updated.volume).toBe(35);
+      expect(onChange).toHaveBeenCalledTimes(1);
+    } finally {
+      globalThis.removeEventListener('bridge:cue-prefs', onChange);
+      if (original) Object.defineProperty(globalThis, 'localStorage', original);
+      else Reflect.deleteProperty(globalThis, 'localStorage');
     }
   });
 

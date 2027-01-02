@@ -100,3 +100,41 @@ export function refusalText(code: unknown): string {
     default: return t('wr_err_failed');
   }
 }
+
+/** How many steps back the editor keeps (D10-20-09). */
+export const STEPS_KEPT = 50;
+/** What can be gone back to, and gone forward to again after that. */
+export interface Steps { back: Look[]; ahead: Look[] }
+/** What a step changes: the version is the server's, never undone. */
+export type Look = Pick<Room, 'theme' | 'items'>;
+export const NO_STEPS: Steps = { back: [], ahead: [] };
+const lookOf = (room: Look): Look => ({ theme: room.theme, items: room.items.map((item) => ({ ...item })) });
+const same = (a: Look, b: Look): boolean => a.theme === b.theme && JSON.stringify(a.items) === JSON.stringify(b.items);
+
+/** Before a change: the room as it was can be gone back to, and what was undone before cannot be redone any more. */
+export function remember(steps: Steps, before: Room): Steps {
+  const look = lookOf(before);
+  const last = steps.back[steps.back.length - 1];
+  if (last && same(last, look)) return { back: steps.back, ahead: [] };
+  return { back: [...steps.back, look].slice(-STEPS_KEPT), ahead: [] };
+}
+
+/** The room one step back, keeping its version; null where there is nothing to go back to. */
+export function undo(steps: Steps, now: Room): { steps: Steps; room: Room } | null {
+  const look = steps.back[steps.back.length - 1];
+  if (!look) return null;
+  return {
+    steps: { back: steps.back.slice(0, -1), ahead: [...steps.ahead, lookOf(now)] },
+    room: { ...lookOf(look), version: now.version },
+  };
+}
+
+/** What was undone, again. */
+export function redo(steps: Steps, now: Room): { steps: Steps; room: Room } | null {
+  const look = steps.ahead[steps.ahead.length - 1];
+  if (!look) return null;
+  return {
+    steps: { back: [...steps.back, lookOf(now)].slice(-STEPS_KEPT), ahead: steps.ahead.slice(0, -1) },
+    room: { ...lookOf(look), version: now.version },
+  };
+}

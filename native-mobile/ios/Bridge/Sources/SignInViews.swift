@@ -29,6 +29,12 @@ struct SignInView: View {
         self.busy = busy
     }
 
+    @Environment(\.openURL) private var openURL
+
+    private func open(_ page: AccountPage) {
+        if let url = session.accountPageOf(typed: address, page: page) { openURL(url) }
+    }
+
     private func go() {
         guard !busy else { return }
         Task { await session.signIn(typed: address, name: name, password: password) }
@@ -70,6 +76,14 @@ struct SignInView: View {
                 Button(String(localized: "pair_open")) { session.pairWithAnother(typed: address) }
                     .frame(maxWidth: .infinity)
                     .disabled(busy)
+                // Made and set anew on the server's page, in the browser: it may ask for proof that somebody is no machine.
+                HStack {
+                    Button(String(localized: "create_account")) { open(.register) }
+                    Spacer()
+                    Button(String(localized: "forgot_password")) { open(.forgot) }
+                }
+                .font(.footnote)
+                .disabled(busy)
             }
             .textFieldStyle(.roundedBorder)
             .disabled(busy)

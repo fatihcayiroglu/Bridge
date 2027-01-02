@@ -141,6 +141,7 @@ impl Rng {
 
 /// Axis-aligned box on the floor plane.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "wire", derive(serde::Deserialize))]
 pub struct Box2 {
     pub x: f64,
     pub z: f64,

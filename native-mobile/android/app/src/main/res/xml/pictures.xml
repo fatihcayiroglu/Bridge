@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the folder where the camera app puts the one picture it takes for a message (S8), and the one where the
+     last attachment opened from a message waits for the app that shows it (A5). -->
+<paths>
+    <cache-path name="camera" path="camera/" />
+    <cache-path name="opened" path="opened/" />
+</paths>

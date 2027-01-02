@@ -63,7 +63,7 @@ export class CuePlayer {
 
   /** The person touched the page: from now on sound is allowed. */
   unlock(): void {
-    if (!this.ctx) this.ctx = this.deps.context();
+    if (!this.ctx || this.ctx.state === 'closed') this.ctx = this.deps.context();
     if (this.ctx?.state === 'suspended') void this.ctx.resume?.().catch(() => {});
   }
 
@@ -114,9 +114,25 @@ export class CuePlayer {
     let stopPass = playScore(ctx, score, prefs.volume);
     const every = Math.max(scoreLength(score), score.repeatAfter ?? 2) * 1000;
     const loop = setInterval(() => {
+      // Settings may change while a call is ringing. Re-evaluate the same
+      // priority-contact, DND and quiet-hours policy used for its first ring.
       const again = this.deps.prefs();
-      if (!again.sound.call) return;
-      stopPass = playScore(ctx, score, again.volume);
+      // Ring repeats must not consume CueGate's shared notification burst budget.
+      // A call only needs its live sound setting and attention policy rechecked.
+      const allowed = again.sound.call && again.volume > 0
+        && !silencedFor(this.deps.device(), opts.from, this.deps.priority(), new Date(this.deps.now()));
+      if (!allowed) {
+        stopPass(); // also cancel notes still scheduled by the previous pass
+        return;
+      }
+      // The browser can close an AudioContext (for example after a device change).
+      // Reuse the current context after the next user gesture unlocks a fresh one.
+      const liveCtx = this.audio();
+      if (!liveCtx) {
+        stopPass();
+        return;
+      }
+      stopPass = playScore(liveCtx, score, again.volume);
     }, every);
     const timer = setTimeout(() => this.stopRing(id), RING_MAX_MS);
     this.ring = { id, timer, loop, stopNow: () => stopPass() };
@@ -168,12 +184,20 @@ export class CuePlayer {
       shown.textContent = text;
       shown.dataset.kind = kind;
       shown.hidden = false;
+    } else {
+      // A previous visible cue must not linger when this cue is spoken only.
+      shown.hidden = true;
+      shown.textContent = '';
+      delete shown.dataset.kind;
     }
     if (outcome.announce) {
       // A call is said at once; the rest waits until the screen reader is quiet.
       said.setAttribute('aria-live', kind === 'call' ? 'assertive' : 'polite');
       said.textContent = '';
       said.textContent = text;
+    } else {
+      // Do not leave old announcement text exposed when the new cue is visual only.
+      said.textContent = '';
     }
     if (this.lineTimer) clearTimeout(this.lineTimer);
     this.lineTimer = setTimeout(() => {

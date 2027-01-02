@@ -29,15 +29,33 @@ pub enum Changed {
     /// The world of a voice channel or its match (`play.rs`): read [`crate::Bridge::play`] again. The picture
     /// itself changes all the time; a screen asks for it as often as it draws.
     Play,
+    /// The voice call (`call.rs`): read [`crate::Bridge::call`] again. Who is talking changes all the time; a screen
+    /// asks again as often as it shows it.
+    Call,
+    /// One of the others' pictures came in the call: take them with [`crate::Bridge::call_pictures`].
+    CallPicture,
+    /// A call between two people (`ring.rs`): read [`crate::Bridge::ring`] again.
+    Ring,
     Talk {
         place: Place,
     },
+    /// The page being written changed (`page_edit.rs`): read [`crate::Bridge::page_editing`] again.
+    PageEdit,
     /// The server ended the sign-in.
     SignedOut,
     /// A sound is due ([`crate::cue_sound`]); `from` names who wrote, for the words a screen reader says.
     Sound {
         cue: crate::Cue,
         from: String,
+    },
+    /// A direct or group message came while the app is behind others yet still connected (a call keeps it so): the
+    /// app shows it as a notice of the system's own, as the Capacitor app did with its local notifications. `words`
+    /// is empty for an encrypted conversation and for a message without words; `data` is shaped as a pushed
+    /// notice's, so that a tap goes where [`crate::opened_notice`] leads.
+    Notice {
+        from: String,
+        words: String,
+        data: std::collections::HashMap<String, String>,
     },
 }
 
@@ -126,15 +144,18 @@ pub struct ServerRow {
     pub name: String,
     pub face: Face,
     pub mine: bool,
+    /// One of its channels has messages from others that this account has not read.
+    pub unread: bool,
 }
 
 impl ServerRow {
-    pub(crate) fn of(s: &Server, me: Option<&str>) -> Self {
+    pub(crate) fn of(s: &Server, me: Option<&str>, unread: bool) -> Self {
         ServerRow {
             id: s.id.clone(),
             name: s.name.clone(),
             face: Face::new(&s.name, None, s.icon_url.as_deref()),
             mine: me.is_some() && s.owner_id.as_deref() == me,
+            unread,
         }
     }
 }
@@ -148,6 +169,8 @@ pub struct ChannelRow {
     pub topic: Option<String>,
     /// Messages can be read and written in it here.
     pub writes: bool,
+    /// It has messages from others that this account has not read; never for a silenced channel or server.
+    pub unread: bool,
 }
 
 /// Channels under one heading; the first may have none.
@@ -247,7 +270,7 @@ impl Quote {
     }
 }
 
-/// A file, a picture or a sticker of a message. `url` is for [`crate::Bridge::file`].
+/// A file, a picture or a sticker of a message. `url` is for [`crate::Bridge::open_attachment`].
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct Attached {
     pub url: String,
@@ -348,4 +371,6 @@ pub struct TalkView {
     pub older: bool,
     /// The last page could not be loaded.
     pub trouble: Option<crate::Trouble>,
+    /// What is shown is as it was when last read on this phone: the server could not be reached (`kept.rs`).
+    pub kept: bool,
 }

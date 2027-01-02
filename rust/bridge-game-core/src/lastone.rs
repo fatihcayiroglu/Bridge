@@ -26,6 +26,93 @@ pub const TIME_LIMIT: f64 = 180.0;
 /// Out of sight below the board. Falling on for a whole round led to heights no client draws.
 const GONE_BELOW: f64 = -40.0;
 
+/// What a floor built by a community may hold (`FLOOR_LIMITS` in lastone.ts): a square of ten to
+/// twenty rows, at least fifty tiles, a name of at most forty UTF-16 units.
+pub mod limits {
+    pub const TILES: usize = 50;
+    pub const NAME: usize = 40;
+}
+
+/// A floor a community built (D10-20-02): rows of `#` (a tile) and `.` (a gap from the start).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Floor {
+    name: String,
+    rows: Vec<String>,
+}
+
+impl Floor {
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn rows(&self) -> &[String] {
+        &self.rows
+    }
+}
+
+/// A small count as a float; every count here is a few hundred at most.
+fn float(n: usize) -> f64 {
+    u32::try_from(n).map_or(f64::NAN, f64::from)
+}
+
+/// The first thing that keeps rows from being a floor, as `floorProblem` in lastone.ts: `size`,
+/// `few` or `apart`.
+pub fn floor_problem(rows: &[String]) -> Option<&'static str> {
+    let side = rows.len();
+    let square = (GRID_MIN..=GRID_MAX).contains(&side)
+        && rows
+            .iter()
+            .all(|r| r.len() == side && r.bytes().all(|b| b == b'#' || b == b'.'));
+    if !square {
+        return Some("size");
+    }
+    let solid: Vec<bool> = rows
+        .iter()
+        .flat_map(|r| r.bytes().map(|b| b == b'#'))
+        .collect();
+    let count = solid.iter().filter(|s| **s).count();
+    if count < limits::TILES {
+        return Some("few");
+    }
+    let mut seen = vec![false; solid.len()];
+    let first = solid.iter().position(|s| *s)?;
+    let mut todo = vec![first];
+    seen[first] = true;
+    let mut reached = 0;
+    while let Some(k) = todo.pop() {
+        reached += 1;
+        let (i, j) = (k % side, k / side);
+        let near = [
+            (i + 1 < side).then(|| k + 1),
+            (i > 0).then(|| k - 1),
+            (j + 1 < side).then(|| k + side),
+            (j > 0).then(|| k - side),
+        ];
+        for n in near.into_iter().flatten() {
+            if solid[n] && !seen[n] {
+                seen[n] = true;
+                todo.push(n);
+            }
+        }
+    }
+    (reached != count).then_some("apart")
+}
+
+/// A floor as `parseLastOneFloor` reads it, the rows already strings.
+pub fn check_floor(name: &str, rows: Vec<String>) -> Result<Floor, &'static str> {
+    let trimmed = name.trim();
+    let named = !trimmed.is_empty()
+        && name.encode_utf16().count() <= limits::NAME
+        && !name.chars().any(|c| c <= '\u{1f}' || c == '\u{7f}');
+    if !named || floor_problem(&rows).is_some() {
+        return Err("invalid_floor");
+    }
+    Ok(Floor {
+        name: trimmed.to_owned(),
+        rows,
+    })
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct StickState {
     pub dir: Vec2,
@@ -59,6 +146,8 @@ pub struct LastOne {
     pub done: bool,
     /// The latest notable thing that happened (a shove, a fall), shown in the HUD.
     pub event: String,
+    /// The name of the community's floor; `None` on the square floor every server has.
+    pub floor_name: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -89,6 +178,16 @@ pub struct View {
     /// Below zero: gone; above: cracking.
     pub tiles: Vec<f64>,
     pub players: Vec<ViewPlayer>,
+    /// Only a floor of a community's own, by name: its shape is in `tiles`.
+    #[cfg_attr(feature = "wire", serde(default))]
+    pub course: Option<ViewFloor>,
+}
+
+/// A community's floor as a view names it.
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "wire", derive(serde::Deserialize))]
+pub struct ViewFloor {
+    pub name: String,
 }
 
 pub fn side_for(players: usize) -> usize {
@@ -118,22 +217,66 @@ pub fn tile_at(p: Vec2, side: usize) -> Option<usize> {
 
 impl LastOne {
     pub fn new(players: &[&str], rng: &mut Rng) -> Self {
+        Self::made(players, rng, None)
+    }
+
+    /// Last One Standing on a community's floor, already held to its limits by [`check_floor`]
+    /// (`lastOneGame.create(roster, rng, { course })`): each runner starts on the middle of the
+    /// free tile nearest their place on the ring.
+    pub fn on_floor(players: &[&str], rng: &mut Rng, floor: Floor) -> Self {
+        Self::made(players, rng, Some(floor))
+    }
+
+    fn made(players: &[&str], rng: &mut Rng, floor: Option<Floor>) -> Self {
         let mut ring: Vec<String> = players.iter().map(|s| (*s).to_owned()).collect();
         rng.shuffle(&mut ring);
-        let side = side_for(ring.len());
-        #[allow(clippy::cast_precision_loss)]
-        let radius = side as f64 * GRID_SIZE * 0.32;
-        #[allow(clippy::cast_precision_loss)]
-        let count = ring.len() as f64;
+        let side = floor
+            .as_ref()
+            .map_or_else(|| side_for(ring.len()), |f| f.rows.len());
+        let tiles: Vec<f64> = match &floor {
+            Some(f) => f
+                .rows
+                .iter()
+                .flat_map(|r| r.bytes().map(|b| if b == b'#' { 0.0 } else { -1.0 }))
+                .collect(),
+            None => vec![0.0; side * side],
+        };
+        let radius = float(side) * GRID_SIZE * 0.32;
+        let half = (float(side) * GRID_SIZE) / 2.0;
+        let centre = |k: usize| {
+            Vec2::new(
+                -half + (float(k % side) + 0.5) * GRID_SIZE,
+                -half + (float(k / side) + 0.5) * GRID_SIZE,
+            )
+        };
+        let count = float(ring.len());
+        let mut taken = vec![false; tiles.len()];
         let players = ring
             .into_iter()
             .enumerate()
             .map(|(i, id)| {
-                #[allow(clippy::cast_precision_loss)]
-                let a = (i as f64 / count) * PI * 2.0;
+                let a = (float(i) / count) * PI * 2.0;
+                let mut pos = Vec2::new(js_cos(a) * radius, js_sin(a) * radius);
+                if floor.is_some() {
+                    let mut best: Option<(usize, f64)> = None;
+                    for (k, t) in tiles.iter().enumerate() {
+                        if *t < 0.0 || taken[k] {
+                            continue;
+                        }
+                        let c = centre(k);
+                        let d = (c.x - pos.x) * (c.x - pos.x) + (c.z - pos.z) * (c.z - pos.z);
+                        if best.is_none_or(|(_, b)| d < b) {
+                            best = Some((k, d));
+                        }
+                    }
+                    if let Some((k, _)) = best {
+                        taken[k] = true;
+                        pos = centre(k);
+                    }
+                }
                 Player {
                     id,
-                    pos: Vec2::new(js_cos(a) * radius, js_sin(a) * radius),
+                    pos,
                     vel: Vec2::ZERO,
                     input: StickState::default(),
                     facing: a + PI,
@@ -149,11 +292,12 @@ impl LastOne {
             })
             .collect();
         Self {
-            tiles: vec![0.0; side * side],
+            tiles,
             players,
             time: 0.0,
             done: false,
             event: "keep moving!".to_owned(),
+            floor_name: floor.map(|f| f.name),
         }
     }
 
@@ -348,6 +492,10 @@ impl LastOne {
                     out: p.out_at.is_some(),
                 })
                 .collect(),
+            course: self
+                .floor_name
+                .as_ref()
+                .map(|name| ViewFloor { name: name.clone() }),
         }
     }
 }

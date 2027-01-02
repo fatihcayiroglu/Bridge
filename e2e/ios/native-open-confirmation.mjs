@@ -37,8 +37,17 @@ export async function verifyNativeOpenConfirmation({ command, native, nativeCont
   facts.expectedButtons = Array.isArray(buttons) && buttons.length === 2 &&
     buttons.filter(value => value === 'Open').length === 1 && buttons.includes('Cancel');
   assert.equal(facts.expectedButtons, true, 'Expected English simulator Open/Cancel OS confirmation');
+  await until(async () => {
+    const openButtons = await command('POST', '/elements', {
+      using: '-ios predicate string',
+      value: 'type == "XCUIElementTypeButton" AND label == "Open" AND hittable == 1',
+    });
+    return Array.isArray(openButtons) && openButtons.length === 1;
+  }, 'native OS Open button hittable', 15_000);
   await native('alert', { action: 'accept', buttonLabel: 'Open' });
   facts.openButtonAccepted = true;
+  await until(async () => (await alerts()).length === 0, 'native OS alert dismissed after Open', 15_000);
+  facts.nativeAlertDismissed = true;
   await until(async () => {
     const active = await native('activeAppInfo');
     if (active.bundleId !== bundle) return false;
@@ -57,6 +66,7 @@ export async function verifyNativeOpenConfirmation({ command, native, nativeCont
       targetListed: !!document.querySelector(`.ch-item[data-id="${cid}"]`),
       anyChannelActive: !!document.querySelector('.ch-item.active'),
       linksNotTaken: globalThis.__bridgePendingDeepLinks?.length ?? null,
+      appPlugin: !!globalThis.Capacitor?.Plugins?.App,
       pageVisible: document.visibilityState === 'visible',
       online: navigator.onLine === true,
       intents: globalThis.__bridgeNavigationIntentV1?.status() ?? null,

@@ -22,7 +22,7 @@
   height: 4px; background: var(--bg-5); border-radius: 2px; overflow: hidden;
 }
 .upload-progress-fill {
-  height: 100%; background: linear-gradient(90deg, var(--brand), #a78bfa);
+  height: 100%; background: linear-gradient(90deg, var(--brand), var(--purple));
   border-radius: 2px; transition: width 0.3s ease;
 }
 
@@ -42,7 +42,7 @@
 /* ── TRANSLATION ─────────────────────────────────────── */
 .msg-translation {
   margin-top: 6px; padding: 6px 10px;
-  background: rgba(79,142,247,0.08); border-left: 3px solid var(--brand);
+  background: var(--brand-bg-low); border-left: 3px solid var(--brand);
   border-radius: 0 var(--r-sm) var(--r-sm) 0; font-size: var(--text-sm-p);
   color: var(--text-2); line-height: 1.4; animation: msgIn 0.2s ease;
 }

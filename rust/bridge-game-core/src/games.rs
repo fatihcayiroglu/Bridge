@@ -297,16 +297,138 @@ pub enum Game {
     LastOne(LastOne),
 }
 
+/// A course a community built, for the game it was built for.
+enum Built {
+    Golf(golf::Course),
+    Parkour(parkour::Course),
+    Kart(kart::Track),
+    LastOne(lastone::Floor),
+    HideSeek(hideseek::Maze),
+    Football(football::BuiltPitch),
+    Dodgeball(dodgeball::BuiltCourt),
+}
+
 impl Game {
     /// Starts `id` for `players` from `seed`, as the match host does
     /// (`module.create(roster, new Rng(seed))`). Rejects an unknown id and a
     /// player count outside the game's limits.
     pub fn new(id: &str, players: &[&str], seed: u32) -> Result<Game, &'static str> {
+        Self::made(id, players, seed, None)
+    }
+
+    /// Mini golf on a community's course, already held to its limits by [`golf::check_course`]
+    /// (`module.create(roster, new Rng(seed), { course })`).
+    pub fn golf_on_course(
+        players: &[&str],
+        seed: u32,
+        course: golf::Course,
+    ) -> Result<Game, &'static str> {
+        Self::made("mini-golf", players, seed, Some(Built::Golf(course)))
+    }
+
+    /// Parkour Party on a community's course, already held to its limits by
+    /// [`parkour::check_course`].
+    pub fn parkour_on_course(
+        players: &[&str],
+        seed: u32,
+        course: parkour::Course,
+    ) -> Result<Game, &'static str> {
+        Self::made("parkour-party", players, seed, Some(Built::Parkour(course)))
+    }
+
+    /// Mini Kart Racing on a community's track, already held to its limits by [`kart::check_track`].
+    pub fn kart_on_track(
+        players: &[&str],
+        seed: u32,
+        track: kart::Track,
+    ) -> Result<Game, &'static str> {
+        Self::made("mini-kart-racing", players, seed, Some(Built::Kart(track)))
+    }
+
+    /// Last One Standing on a community's floor, already held to its limits by
+    /// [`lastone::check_floor`].
+    pub fn last_one_on_floor(
+        players: &[&str],
+        seed: u32,
+        floor: lastone::Floor,
+    ) -> Result<Game, &'static str> {
+        Self::made(
+            "last-one-standing",
+            players,
+            seed,
+            Some(Built::LastOne(floor)),
+        )
+    }
+
+    /// Hide & Seek in a community's maze, already held to its limits by [`hideseek::check_maze`].
+    pub fn hide_seek_in_maze(
+        players: &[&str],
+        seed: u32,
+        maze: hideseek::Maze,
+    ) -> Result<Game, &'static str> {
+        Self::made("hide-and-seek", players, seed, Some(Built::HideSeek(maze)))
+    }
+
+    /// Mini Football on a community's pitch, already held to its limits by [`football::check_pitch`].
+    pub fn football_on_pitch(
+        players: &[&str],
+        seed: u32,
+        pitch: football::BuiltPitch,
+    ) -> Result<Game, &'static str> {
+        Self::made("mini-football", players, seed, Some(Built::Football(pitch)))
+    }
+
+    /// Dodgeball Arena on a community's court, already held to its limits by [`dodgeball::check_court`].
+    pub fn dodgeball_on_court(
+        players: &[&str],
+        seed: u32,
+        court: dodgeball::BuiltCourt,
+    ) -> Result<Game, &'static str> {
+        Self::made(
+            "dodgeball-arena",
+            players,
+            seed,
+            Some(Built::Dodgeball(court)),
+        )
+    }
+
+    fn made(
+        id: &str,
+        players: &[&str],
+        seed: u32,
+        course: Option<Built>,
+    ) -> Result<Game, &'static str> {
         let info = lookup(id).ok_or("unknown_game")?;
         if players.len() < info.min_players || players.len() > info.max_players {
             return Err("bad_player_count");
         }
         let mut rng = Rng::new(seed);
+        match course {
+            Some(Built::Golf(course)) => {
+                return Ok(Game::Golf(Golf::on_course(players, &mut rng, course)));
+            }
+            Some(Built::Parkour(course)) => {
+                return Ok(Game::Parkour(Parkour::on_course(players, &mut rng, course)));
+            }
+            Some(Built::Kart(track)) => {
+                return Ok(Game::Kart(Race::on_track(players, &mut rng, track)));
+            }
+            Some(Built::LastOne(floor)) => {
+                return Ok(Game::LastOne(LastOne::on_floor(players, &mut rng, floor)));
+            }
+            Some(Built::HideSeek(maze)) => {
+                return Ok(Game::HideSeek(HideSeek::in_maze(players, &mut rng, maze)));
+            }
+            Some(Built::Football(pitch)) => {
+                return Ok(Game::Football(Football::on_pitch(players, &mut rng, pitch)));
+            }
+            Some(Built::Dodgeball(court)) => {
+                return Ok(Game::Dodgeball(Dodgeball::on_court(
+                    players, &mut rng, court,
+                )));
+            }
+            None => {}
+        }
         Ok(match info.id {
             "mini-golf" => Game::Golf(Golf::new(players, &mut rng)),
             "eight-ball-pool" => Game::Pool(Pool::new([players[0], players[1]], &mut rng)),

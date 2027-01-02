@@ -1535,6 +1535,78 @@ const EXTRA_TABLES: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_channel_whiteboards_created_by ON channel_whiteboards ("createdBy")`,
   // Migration 144 — members of a role shown apart in the member list (D11-07-07); presentation only, never a right.
   `ALTER TABLE roles ADD COLUMN IF NOT EXISTS hoist BOOLEAN NOT NULL DEFAULT FALSE`,
+  // Migration 146 — earlier versions of a world's room (D10-20-10), SQL only (WorldRoomRepository).
+  `CREATE TABLE IF NOT EXISTS world_room_versions (
+  "channelId" TEXT NOT NULL REFERENCES channels(_id) ON DELETE CASCADE,
+  version INTEGER NOT NULL CHECK (version >= 1),
+  theme TEXT NOT NULL CHECK (theme IN ('classic', 'night', 'garden', 'festival', 'winter')),
+  decor JSONB NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(decor) = 'array' AND jsonb_array_length(decor) <= 24),
+  "savedBy" TEXT REFERENCES users(_id) ON DELETE SET NULL,
+  "savedAt" BIGINT NOT NULL,
+  PRIMARY KEY ("channelId", version)
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_world_room_versions_saved_by ON world_room_versions("savedBy")`,
+  // Migration 147 — courses a community builds for Mini Golf, Parkour Party, Mini Kart Racing, Last One Standing, Hide &
+  // Seek, Mini Football and Dodgeball Arena (D10-20-02) and their earlier versions,
+  // SQL only (GameCourseRepository).
+  `CREATE TABLE IF NOT EXISTS game_courses (
+  _id TEXT PRIMARY KEY,
+  "serverId" TEXT NOT NULL REFERENCES servers(_id) ON DELETE CASCADE,
+  game TEXT NOT NULL CHECK (game IN ('mini-golf', 'parkour-party', 'mini-kart-racing', 'last-one-standing', 'hide-and-seek', 'mini-football', 'dodgeball-arena')),
+  name TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 40),
+  layout JSONB NOT NULL CHECK (jsonb_typeof(layout) = 'array' AND jsonb_array_length(layout) BETWEEN 1 AND 40),
+  version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+  "updatedBy" TEXT REFERENCES users(_id) ON DELETE SET NULL,
+  "createdAt" BIGINT NOT NULL,
+  "updatedAt" BIGINT NOT NULL
+)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_game_courses_name ON game_courses ("serverId", game, lower(name))`,
+  `CREATE INDEX IF NOT EXISTS idx_game_courses_updated_by ON game_courses("updatedBy")`,
+  `CREATE TABLE IF NOT EXISTS game_course_versions (
+  "courseId" TEXT NOT NULL REFERENCES game_courses(_id) ON DELETE CASCADE,
+  version INTEGER NOT NULL CHECK (version >= 1),
+  name TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 40),
+  layout JSONB NOT NULL CHECK (jsonb_typeof(layout) = 'array' AND jsonb_array_length(layout) BETWEEN 1 AND 40),
+  "savedBy" TEXT REFERENCES users(_id) ON DELETE SET NULL,
+  "savedAt" BIGINT NOT NULL,
+  PRIMARY KEY ("courseId", version)
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_game_course_versions_saved_by ON game_course_versions("savedBy")`,
+  // Migration 148 — earlier versions of dashboards and forms (D10-20-10), SQL only (DashboardRepository, ChannelFormRepository).
+  // They refer to the community and the channel, so that each migration can be undone by itself.
+  `CREATE TABLE IF NOT EXISTS dashboard_versions (
+  "serverId" TEXT NOT NULL REFERENCES servers(_id) ON DELETE CASCADE,
+  "dashboardId" TEXT NOT NULL,
+  version INTEGER NOT NULL CHECK (version >= 1),
+  name TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 60),
+  tiles JSONB NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(tiles) = 'array' AND jsonb_array_length(tiles) <= 24),
+  "savedAt" BIGINT NOT NULL,
+  PRIMARY KEY ("dashboardId", version)
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_dashboard_versions_server ON dashboard_versions("serverId")`,
+  `CREATE TABLE IF NOT EXISTS channel_form_versions (
+  "channelId" TEXT NOT NULL REFERENCES channels(_id) ON DELETE CASCADE,
+  "formId" TEXT NOT NULL,
+  version INTEGER NOT NULL CHECK (version >= 1),
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  questions JSONB NOT NULL CHECK (jsonb_typeof(questions) = 'array'),
+  anonymous BOOLEAN NOT NULL DEFAULT FALSE,
+  "savedAt" BIGINT NOT NULL,
+  PRIMARY KEY ("formId", version)
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_channel_form_versions_channel ON channel_form_versions("channelId")`,
+  // Migration 149 — earlier versions of a channel's saved whiteboards (D10-20-10), SQL only (WhiteboardRepository).
+  `CREATE TABLE IF NOT EXISTS whiteboard_versions (
+  "channelId" TEXT NOT NULL REFERENCES channels(_id) ON DELETE CASCADE,
+  "boardId" TEXT NOT NULL,
+  version INTEGER NOT NULL CHECK (version >= 1),
+  title TEXT NOT NULL CHECK (char_length(title) BETWEEN 1 AND 80),
+  strokes JSONB NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(strokes) = 'array' AND jsonb_array_length(strokes) <= 1000),
+  "savedAt" BIGINT NOT NULL,
+  PRIMARY KEY ("boardId", version)
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_whiteboard_versions_channel ON whiteboard_versions("channelId")`,
   // 145: sessions the owner marked as their own device (D10-04-12). A record for the owner; no sign-in rule changes.
   `CREATE TABLE IF NOT EXISTS trusted_sessions (
     "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,

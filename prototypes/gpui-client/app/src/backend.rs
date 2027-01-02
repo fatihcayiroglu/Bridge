@@ -545,6 +545,7 @@ impl TalkControl {
             .set_filters(bridge_voice::processing::Filters {
                 echo: !prefs.echo_off,
                 noise: !prefs.noise_off,
+                gain: !prefs.gain_off,
             });
         let volumes = prefs.volumes.iter();
         let volumes = volumes.map(|(user, percent)| (user.clone(), f32::from(*percent) / 100.));
@@ -3775,6 +3776,23 @@ async fn social_exec(
                 result: (api.tournaments(token, &of).await).map_err(|e| err_text(&e)),
             }
         }
+        Cmd::Courses {
+            generation,
+            server_id,
+            game,
+        } => Event::Courses {
+            generation,
+            result: match game {
+                "parkour-party" => api.parkour_courses(token, &server_id).await,
+                "mini-kart-racing" => api.kart_courses(token, &server_id).await,
+                "last-one-standing" => api.floor_courses(token, &server_id).await,
+                "hide-and-seek" => api.maze_courses(token, &server_id).await,
+                "mini-football" => api.pitch_courses(token, &server_id).await,
+                "dodgeball-arena" => api.court_courses(token, &server_id).await,
+                _ => api.game_courses(token, &server_id).await,
+            }
+            .map_err(|e| err_text(&e)),
+        },
         Cmd::Games {
             generation,
             server_id,
@@ -5516,6 +5534,7 @@ mod tests {
         let music = super::VoicePrefs {
             echo_off: true,
             noise_off: true,
+            gain_off: true,
             ..super::VoicePrefs::default()
         };
         gate.apply_preferences(&music, true);
@@ -5529,7 +5548,8 @@ mod tests {
             gate.controls.filters(),
             Filters {
                 echo: false,
-                noise: true
+                noise: true,
+                gain: true,
             }
         );
     }

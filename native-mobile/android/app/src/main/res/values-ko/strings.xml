@@ -13,6 +13,8 @@
     <string name="verify" formatted="false">확인</string>
     <string name="back" formatted="false">뒤로</string>
     <string name="sign_out" formatted="false">로그아웃</string>
+    <string name="sign_out_everywhere" formatted="false">모든 곳에서 로그아웃</string>
+    <string name="sign_out_everywhere_hint" formatted="false">이 기기를 포함한 모든 기기의 세션이 종료됩니다.</string>
     <string name="sign_in_missing" formatted="false">사용자 이름과 비밀번호가 필요합니다.</string>
     <string name="wrong_credentials" formatted="false">사용자 이름 또는 비밀번호가 올바르지 않습니다.</string>
     <string name="wrong_code" formatted="false">코드가 올바르지 않습니다.</string>
@@ -59,9 +61,12 @@
     <string name="theme_midnight" formatted="false">미드나이트</string>
     <string name="theme_aurora" formatted="false">오로라</string>
     <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="theme_contrast" formatted="false">고대비</string>
     <string name="second_factor" formatted="false">인증 앱의 코드나 백업 코드가 필요합니다.</string>
     <string name="pair_code" formatted="false">다른 기기의 코드</string>
     <string name="pair_open" formatted="false">다른 기기로 로그인</string>
+    <string name="create_account" formatted="false">계정 만들기</string>
+    <string name="forgot_password" formatted="false">비밀번호를 잊으셨나요?</string>
     <string name="pair_help" formatted="false">로그인되어 있는 기기의 카메라로 스캔하거나 설정 › 보안에 코드를 입력하세요. 그런 다음 그곳에서 허용하세요.</string>
     <string name="pair_getting" formatted="false">코드를 받는 중…</string>
     <string name="pair_waiting" formatted="false">다른 기기의 허용을 기다리는 중입니다.</string>
@@ -157,6 +162,11 @@
     <string name="world_watch_ended" formatted="false">모두 나가서 구경하던 게임이 닫혔습니다</string>
     <string name="game_start" formatted="false">게임 시작</string>
     <string name="game_again" formatted="false">다시 하기</string>
+    <string name="game_course">코스: %1$s</string>
+    <string name="game_course_choose" formatted="false">코스 고르기</string>
+    <string name="game_course_plain" formatted="false">모든 서버에 있는 세 홀</string>
+    <string name="game_course_row">%1$s: %2$s개 홀, 파 %3$s</string>
+    <string name="game_courses_failed" formatted="false">코스를 읽지 못했습니다. 다시 시도하세요</string>
     <string name="game_leave" formatted="false">게임 나가기</string>
     <string name="game_join" formatted="false">참가해서 플레이</string>
     <string name="game_main" formatted="false">플레이 또는 점프</string>
@@ -205,4 +215,352 @@
     <string name="sealed_write" formatted="false">암호화된 메시지</string>
     <string name="message_deleted" formatted="false">삭제된 메시지</string>
     <string name="sealed_not_sent" formatted="false">암호화된 대화로 보내지 않았으며, 암호화 없이도 보내지 않았습니다.</string>
+    <string name="join_server" formatted="false">서버 참여</string>
+    <string name="invite_field" formatted="false">초대 코드</string>
+    <string name="close" formatted="false">닫기</string>
+    <string name="pinned_messages" formatted="false">고정된 메시지</string>
+    <string name="pins_empty" formatted="false">아직 고정된 메시지가 없습니다</string>
+    <string name="pin" formatted="false">고정</string>
+    <string name="unpin" formatted="false">고정 해제</string>
+    <string name="search" formatted="false">검색</string>
+    <string name="search_field" formatted="false">검색…</string>
+    <string name="search_none" formatted="false">결과 없음</string>
+    <string name="search_short" formatted="false">두 글자 이상으로 검색하세요.</string>
+    <string name="saved" formatted="false">저장됨</string>
+    <string name="saved_empty" formatted="false">아직 저장된 항목이 없습니다</string>
+    <string name="saved_unavailable" formatted="false">더 이상 접근할 수 없는 저장된 메시지</string>
+    <string name="saved_remove" formatted="false">저장 목록에서 제거</string>
+    <string name="save_for_later" formatted="false">나중을 위해 저장</string>
+    <string name="saved_added" formatted="false">메시지가 저장 목록에 추가되었습니다.</string>
+    <string name="saved_already" formatted="false">이 메시지는 이미 저장 목록에 있습니다.</string>
+    <string name="share_out" formatted="false">공유</string>
+    <string name="app_lock_setting" formatted="false">지문, 얼굴 또는 화면 잠금으로 잠그기</string>
+    <string name="app_locked" formatted="false">Bridge가 잠겨 있습니다</string>
+    <string name="app_unlock" formatted="false">잠금 해제</string>
+    <string name="notices_server" formatted="false">이 서버의 알림</string>
+    <string name="notices_every" formatted="false">모든 메시지</string>
+    <string name="notices_mentions" formatted="false">멘션만</string>
+    <string name="notices_silent" formatted="false">음소거</string>
+    <string name="profile" formatted="false">프로필</string>
+    <string name="profile_name" formatted="false">표시 이름</string>
+    <string name="profile_bio" formatted="false">자기소개</string>
+    <string name="profile_pronouns" formatted="false">인칭대명사</string>
+    <string name="dm_from" formatted="false">나에게 DM을 보낼 수 있는 사람</string>
+    <string name="dm_everyone" formatted="false">모두</string>
+    <string name="dm_friends" formatted="false">친구만</string>
+    <string name="dm_nobody" formatted="false">아무도 허용 안 함</string>
+    <string name="profile_hidden" formatted="false">온라인 상태 숨기기</string>
+    <string name="invite_people" formatted="false">사람 초대</string>
+    <string name="server_name" formatted="false">서버 이름</string>
+    <string name="server_leave" formatted="false">서버 나가기</string>
+    <string name="world_wave" formatted="false">손 흔들기</string>
+    <string name="world_cheer" formatted="false">환호하기</string>
+    <string name="world_dance" formatted="false">춤추기</string>
+    <string name="world_sit" formatted="false">앉기</string>
+    <string name="world_stand" formatted="false">일어서기</string>
+    <string name="world_remove">%1$s님을 월드에서 내보내기</string>
+    <string name="world_report_harassment" formatted="false">신고: 괴롭힘</string>
+    <string name="world_report_name" formatted="false">신고: 불쾌한 이름</string>
+    <string name="world_report_disruption" formatted="false">신고: 방해 행위</string>
+    <string name="world_report_other" formatted="false">신고: 기타</string>
+    <string name="world_reported" formatted="false">신고가 관리자에게 전달되었습니다</string>
+    <string name="world_err_report" formatted="false">신고를 보내지 못했습니다</string>
+    <string name="world_look" formatted="false">내 아바타 바꾸기</string>
+    <string name="world_look_done" formatted="false">아바타 완료</string>
+    <string name="world_part_skin">피부: %1$s/%2$s</string>
+    <string name="world_part_hair">머리 모양: %1$s/%2$s</string>
+    <string name="world_part_hair_color">머리 색: %1$s/%2$s</string>
+    <string name="world_part_top">상의: %1$s/%2$s</string>
+    <string name="world_part_bottom">하의: %1$s/%2$s</string>
+    <string name="world_part_hat">모자: %1$s/%2$s</string>
+    <string name="games_results" formatted="false">결과와 업적</string>
+    <string name="games_ranking" formatted="false">이 커뮤니티의 순위</string>
+    <string name="games_nobody_played" formatted="false">아직 끝난 라운드가 없습니다.</string>
+    <string name="games_rank">%1$s. %2$s: %4$s판 중 %3$s승</string>
+    <string name="games_own" formatted="false">내 게임</string>
+    <string name="games_record">%1$s: %3$s판 중 %2$s승</string>
+    <string name="cups_title" formatted="false">토너먼트</string>
+    <string name="cup_none" formatted="false">아직 토너먼트가 없습니다.</string>
+    <string name="cup_open">참가 접수 중, %2$s명 중 %1$s명</string>
+    <string name="cup_running" formatted="false">진행 중</string>
+    <string name="cup_winner">우승: %1$s</string>
+    <string name="cup_leave_ask" formatted="false">토너먼트에서 나갈까요? 이미 시작했다면 상대가 다음 라운드로 올라갑니다:</string>
+    <string name="join" formatted="false">참여</string>
+    <string name="leave" formatted="false">나가기</string>
+    <string name="picture_take" formatted="false">사진 찍기</string>
+    <string name="pictures_choose" formatted="false">사진을 열 장까지 고르기</string>
+    <string name="picture_unreadable" formatted="false">이 사진을 읽을 수 없습니다</string>
+    <string name="pictures_sending" formatted="false">사진을 보내는 중…</string>
+    <string name="file_open" formatted="false">파일 열기</string>
+    <string name="file_no_app" formatted="false">이 휴대폰에는 이 파일을 열 앱이 없습니다</string>
+    <string name="file_unavailable" formatted="false">파일을 열 수 없습니다</string>
+    <string name="channel_unread" formatted="false">새 메시지가 있습니다</string>
+    <string name="events" formatted="false">이벤트</string>
+    <string name="events_none" formatted="false">이벤트가 없습니다.</string>
+    <string name="event_going" formatted="false">참석</string>
+    <string name="event_maybe" formatted="false">관심 있음</string>
+    <string name="event_not_going" formatted="false">불참</string>
+    <string name="event_people">참석 예정: %1$s</string>
+    <string name="event_place" formatted="false">장소</string>
+    <string name="inbox" formatted="false">알림</string>
+    <string name="inbox_all" formatted="false">전체</string>
+    <string name="inbox_mentions" formatted="false">멘션</string>
+    <string name="inbox_replies" formatted="false">답장</string>
+    <string name="inbox_directs" formatted="false">개인 메시지</string>
+    <string name="inbox_read_all" formatted="false">모두 읽음으로 표시</string>
+    <string name="inbox_none" formatted="false">새 알림이 없습니다</string>
+    <string name="polls" formatted="false">설문</string>
+    <string name="poll_new" formatted="false">새 설문</string>
+    <string name="poll_create" formatted="false">투표 만들기</string>
+    <string name="poll_question" formatted="false">설문 질문</string>
+    <string name="poll_options_needed" formatted="false">선택지가 한 줄에 하나씩 2~10개 필요합니다.</string>
+    <string name="poll_changeable" formatted="false">투표 변경 가능</string>
+    <string name="poll_duration" formatted="false">설문 기간</string>
+    <string name="poll_no_end" formatted="false">기한 없음</string>
+    <string name="poll_load_failed" formatted="false">설문을 불러오지 못했습니다.</string>
+    <string name="polls_none" formatted="false">이 채널에는 아직 설문이 없습니다.</string>
+    <string name="poll_votes">%1$s표</string>
+    <string name="poll_closed" formatted="false">투표 종료</string>
+    <string name="poll_ends">종료: %1$s</string>
+    <string name="poll_several" formatted="false">복수 선택</string>
+    <string name="poll_fixed" formatted="false">이 설문에서는 투표 변경이 비활성화되어 있습니다.</string>
+    <string name="poll_mine" formatted="false">내 투표</string>
+    <string name="poll_take_back" formatted="false">내 투표 취소</string>
+    <string name="remind" formatted="false">알림 설정</string>
+    <string name="remind_remove" formatted="false">알림 제거</string>
+    <string name="reminded_at">알림 완료 · %1$s</string>
+    <string name="reminder" formatted="false">알림</string>
+    <string name="one_hour" formatted="false">1시간</string>
+    <string name="one_day" formatted="false">24시간</string>
+    <string name="seven_days" formatted="false">7일</string>
+    <string name="notes_tasks" formatted="false">메모와 할 일</string>
+    <string name="pages" formatted="false">페이지</string>
+    <string name="tasks" formatted="false">할 일</string>
+    <string name="no_pages" formatted="false">이 채널에는 아직 페이지가 없습니다.</string>
+    <string name="page_title" formatted="false">제목</string>
+    <string name="page_text" formatted="false">본문</string>
+    <string name="page_saving" formatted="false">저장 중…</string>
+    <string name="page_refused" formatted="false">이 커뮤니티의 규칙에서 허용하지 않는 글입니다.</string>
+    <string name="page_too_long" formatted="false">이 페이지는 허용된 길이보다 길어집니다.</string>
+    <string name="page_title_taken" formatted="false">이 제목의 페이지가 이미 있습니다.</string>
+    <string name="page_gone" formatted="false">이 페이지가 삭제되었거나 더 이상 쓸 수 없습니다.</string>
+    <string name="page_not_sent" formatted="false">입력한 내용 일부를 보내지 못해 저장되지 않았습니다.</string>
+    <string name="page_together" formatted="false">이 페이지의 모든 사람이 동시에 입력할 수 있습니다.</string>
+    <string name="page_others_here" formatted="false">여기서 함께 쓰는 사람</string>
+    <string name="page_caret_at">%1$s: %2$s행 %3$s열</string>
+    <string name="page_failed" formatted="false">실패했습니다. 잠시 후 다시 시도하세요.</string>
+    <string name="no_tasks" formatted="false">이 채널에는 아직 할 일이 없습니다.</string>
+    <string name="task_title" formatted="false">무엇을 해야 하나요?</string>
+    <string name="task_add" formatted="false">추가</string>
+    <string name="due_date" formatted="false">기한</string>
+    <string name="thread_title" formatted="false">스레드</string>
+    <string name="reply_in_thread" formatted="false">스레드에서 답장</string>
+    <string name="reply_count">답장 %1$s개</string>
+    <string name="forum_new_post" formatted="false">새 게시물</string>
+    <string name="forum_create_post" formatted="false">게시물 만들기</string>
+    <string name="forum_post_title" formatted="false">게시물 제목</string>
+    <string name="forum_first_message" formatted="false">첫 메시지(선택 사항)</string>
+    <string name="forum_empty" formatted="false">이 포럼에는 아직 게시물이 없습니다.</string>
+    <string name="forum_pinned" formatted="false">고정됨</string>
+    <string name="forum_locked" formatted="false">잠김</string>
+    <string name="forum_lock" formatted="false">잠그기</string>
+    <string name="forum_unlock" formatted="false">잠금 해제</string>
+    <string name="forum_load_failed" formatted="false">포럼 게시물을 불러오지 못했습니다.</string>
+    <string name="bots_listed" formatted="false">봇 카탈로그</string>
+    <string name="bots_none" formatted="false">카탈로그에 봇이 없습니다.</string>
+    <string name="bot_add" formatted="false">서버에 추가</string>
+    <string name="bot_add_ask">%1$s을(를) 추가할까요? 요청 권한: %2$s</string>
+    <string name="bot_remove" formatted="false">서버에서 제거</string>
+    <string name="bot_scope_commands" formatted="false">자신의 명령어 받기</string>
+    <string name="bot_scope_reply" formatted="false">명령어에 답하기</string>
+    <string name="pkg_title" formatted="false">마켓플레이스</string>
+    <string name="pkg_kind_theme" formatted="false">테마</string>
+    <string name="pkg_kind_game" formatted="false">게임</string>
+    <string name="pkg_kind_template" formatted="false">커뮤니티 템플릿</string>
+    <string name="pkg_search" formatted="false">패키지 검색</string>
+    <string name="pkg_none" formatted="false">아직 패키지가 없습니다</string>
+    <string name="pkg_more">더 보기 (%1$s/%2$s)</string>
+    <string name="pkg_by">게시자: %1$s</string>
+    <string name="pkg_verified">%1$s 도메인으로 확인됨</string>
+    <string name="pkg_not_verified" formatted="false">게시자가 확인되지 않았습니다</string>
+    <string name="pkg_whole" formatted="false">이 기기에서 서명 확인됨: 게시자가 서명한 패키지와 정확히 같습니다</string>
+    <string name="pkg_changed" formatted="false">서명이 올바르지 않아 패키지를 사용하지 않았습니다</string>
+    <string name="pkg_unchecked" formatted="false">패키지를 가져오지 못해 서명을 확인할 수 없습니다</string>
+    <string name="pkg_wants" formatted="false">다음을 허용합니다</string>
+    <string name="pkg_wants_nothing" formatted="false">권한을 요청하지 않습니다</string>
+    <string name="pkg_install" formatted="false">설치</string>
+    <string name="pkg_remove" formatted="false">제거</string>
+    <string name="pkg_installed" formatted="false">설치됨</string>
+    <string name="pkg_use_template" formatted="false">이 템플릿으로 커뮤니티 만들기</string>
+    <string name="pkg_community_name" formatted="false">새 커뮤니티 이름</string>
+    <string name="pkg_created" formatted="false">커뮤니티를 만들었습니다</string>
+    <string name="pkg_blocked">중지됨: %1$s</string>
+    <string name="pkg_not_available" formatted="false">이 패키지는 더 이상 설치할 수 없습니다</string>
+    <string name="pkg_key_changed" formatted="false">게시자의 키가 바뀌었습니다</string>
+    <string name="pkg_key_changed_about">게시자가 키를 갱신할 때 생기지만, 다른 사람이 행세할 때도 생깁니다. 확실하지 않으면 먼저 게시자에게 물어보세요. 새 키: %1$s</string>
+    <string name="pkg_accept_key" formatted="false">새 키 수락</string>
+    <string name="pkg_elsewhere" formatted="false">계정에 설치됩니다. 테마와 게임은 웹과 컴퓨터의 Bridge에서 사용됩니다.</string>
+    <string name="pkg_needs_community" formatted="false">플러그인을 설치하려면 관리하는 커뮤니티를 먼저 여세요</string>
+    <string name="pkg_games_off" formatted="false">이 서버에서는 게임 연동이 꺼져 있습니다</string>
+    <string name="pkg_newer_bridge" formatted="false">더 새로운 Bridge 버전이 필요합니다</string>
+    <string name="pkg_older_bridge" formatted="false">이 Bridge 버전용이 아닙니다</string>
+    <string name="pkg_only_browser" formatted="false">이 패키지는 브라우저 전용입니다</string>
+    <string name="pkg_too_many" formatted="false">한도에 도달했습니다</string>
+    <string name="pkg_older_version" formatted="false">설치된 버전이 더 새롭습니다</string>
+    <string name="pkg_perm_messages_read" formatted="false">이 커뮤니티의 메시지 읽기</string>
+    <string name="pkg_perm_messages_send" formatted="false">이 커뮤니티에 메시지 쓰기</string>
+    <string name="pkg_perm_messages_delete" formatted="false">이 커뮤니티의 메시지 삭제</string>
+    <string name="pkg_perm_members_read" formatted="false">누가 가입하는지 보기</string>
+    <string name="pkg_perm_roles_assign" formatted="false">다른 사람에 대한 권한이 없는 역할 부여</string>
+    <string name="pkg_perm_presence_write" formatted="false">플레이 중인 내용 표시</string>
+    <string name="pkg_perm_voice_party" formatted="false">음성 채널에서 파티 구성</string>
+    <string name="pkg_perm_unknown">알 수 없는 권한: %1$s</string>
+    <string name="pkg_all_categories" formatted="false">모든 카테고리</string>
+    <string name="pkg_cat_dark" formatted="false">어두운</string>
+    <string name="pkg_cat_light" formatted="false">밝은</string>
+    <string name="pkg_cat_contrast" formatted="false">고대비</string>
+    <string name="pkg_cat_colorful" formatted="false">다채로운</string>
+    <string name="pkg_cat_minimal" formatted="false">미니멀</string>
+    <string name="pkg_cat_other" formatted="false">기타</string>
+    <string name="pkg_cat_moderation" formatted="false">관리</string>
+    <string name="pkg_cat_welcome" formatted="false">환영</string>
+    <string name="pkg_cat_fun" formatted="false">재미</string>
+    <string name="pkg_cat_tools" formatted="false">도구</string>
+    <string name="pkg_cat_integration" formatted="false">연동</string>
+    <string name="pkg_cat_action" formatted="false">액션</string>
+    <string name="pkg_cat_adventure" formatted="false">어드벤처</string>
+    <string name="pkg_cat_board" formatted="false">보드게임</string>
+    <string name="pkg_cat_cards" formatted="false">카드 게임</string>
+    <string name="pkg_cat_puzzle" formatted="false">퍼즐</string>
+    <string name="pkg_cat_racing" formatted="false">레이싱</string>
+    <string name="pkg_cat_role" formatted="false">롤플레잉</string>
+    <string name="pkg_cat_simulation" formatted="false">시뮬레이션</string>
+    <string name="pkg_cat_sports" formatted="false">스포츠</string>
+    <string name="pkg_cat_strategy" formatted="false">전략</string>
+    <string name="pkg_cat_community" formatted="false">커뮤니티</string>
+    <string name="pkg_cat_gaming" formatted="false">게임</string>
+    <string name="pkg_cat_education" formatted="false">교육</string>
+    <string name="pkg_cat_work" formatted="false">업무</string>
+    <string name="pkg_cat_creative" formatted="false">창작</string>
+    <string name="pkg_cat_technology" formatted="false">기술</string>
+    <string name="call_leave" formatted="false">음성 채널 나가기</string>
+    <string name="call_mute" formatted="false">음소거</string>
+    <string name="call_unmute" formatted="false">음소거 해제</string>
+    <string name="call_deafen" formatted="false">헤드셋 음소거</string>
+    <string name="call_undeafen" formatted="false">헤드셋 음소거 해제</string>
+    <string name="call_speaking" formatted="false">말하는 중</string>
+    <string name="call_mic_off" formatted="false">마이크 꺼짐</string>
+    <string name="call_connecting" formatted="false">연결 중…</string>
+    <string name="call_lost" formatted="false">통화 연결이 끊어졌습니다</string>
+    <string name="call_failed" formatted="false">통화 연결을 설정하지 못했습니다</string>
+    <string name="call_not_joined" formatted="false">음성 채널에 연결하지 못했습니다</string>
+    <string name="call_alone" formatted="false">아직 아무도 참여하지 않았습니다</string>
+    <string name="call_on" formatted="false">음성 연결됨</string>
+    <string name="call_channel" formatted="false">음성 채널</string>
+    <string name="call_camera_on" formatted="false">카메라 켜기</string>
+    <string name="call_camera_off" formatted="false">카메라 끄기</string>
+    <string name="call_no_camera" formatted="false">카메라를 찾을 수 없습니다</string>
+    <string name="call_camera_not_allowed" formatted="false">Bridge에 카메라 사용 권한이 없습니다</string>
+    <string name="call_camera_failed" formatted="false">카메라를 켜지 못했습니다</string>
+    <string name="call_screen_on" formatted="false">화면 공유</string>
+    <string name="call_screen_off" formatted="false">공유 중지</string>
+    <string name="call_screen_sharing" formatted="false">화면 공유 중</string>
+    <string name="call_screen_failed" formatted="false">화면 공유에 실패했거나 중단되었습니다</string>
+    <string name="call_video_unreadable" formatted="false">이 휴대폰에서는 이 영상을 표시할 수 없습니다</string>
+    <string name="call_kind_camera" formatted="false">카메라</string>
+    <string name="call_kind_screen" formatted="false">화면</string>
+    <string name="stage_channel" formatted="false">스테이지</string>
+    <string name="stage_live" formatted="false">라이브</string>
+    <string name="stage_leave" formatted="false">스테이지 나가기</string>
+    <string name="stage_listen" formatted="false">청중 되기</string>
+    <string name="stage_hand_up" formatted="false">손 들기</string>
+    <string name="stage_hand_down" formatted="false">손 내리기</string>
+    <string name="stage_speak" formatted="false">발언자 되기</string>
+    <string name="stage_live_start" formatted="false">라이브로 표시</string>
+    <string name="stage_live_end" formatted="false">라이브 종료</string>
+    <string name="stage_topic_change" formatted="false">주제 변경</string>
+    <string name="stage_speakers" formatted="false">발언자</string>
+    <string name="stage_listeners" formatted="false">청중</string>
+    <string name="stage_promote" formatted="false">발언자로 지정</string>
+    <string name="stage_demote" formatted="false">청중으로 변경</string>
+    <string name="stage_you_speak" formatted="false">이제 발언자입니다. 마이크가 음소거되어 있으니 말하려면 해제하세요.</string>
+    <string name="stage_you_listen" formatted="false">이제 청중입니다.</string>
+    <string name="stage_refused" formatted="false">스테이지 작업을 완료하지 못했습니다.</string>
+    <string name="stage_role_refused" formatted="false">스테이지 역할을 바꿀 수 없습니다.</string>
+    <string name="stage_unavailable" formatted="false">이 스테이지에 참여할 수 없습니다.</string>
+    <string name="soundboard" formatted="false">사운드보드</string>
+    <string name="sound_play" formatted="false">재생</string>
+    <string name="sound_played_by">%1$s님이 사운드를 재생했습니다: %2$s</string>
+    <string name="sounds_none" formatted="false">여기에는 사운드가 없습니다.</string>
+    <string name="sounds_not_found" formatted="false">검색과 일치하는 사운드가 없습니다.</string>
+    <string name="sound_locked" formatted="false">이 사운드를 재생할 권한이 없습니다</string>
+    <string name="sound_search" formatted="false">사운드 검색</string>
+    <string name="sound_players" formatted="false">사운드를 재생한 사람</string>
+    <string name="ring_start">%1$s 님에게 전화</string>
+    <string name="ring_start_video">%1$s 영상 통화 시작</string>
+    <string name="ring_incoming">%1$s 님이 전화를 걸고 있습니다…</string>
+    <string name="ring_accept" formatted="false">통화 수락</string>
+    <string name="ring_decline" formatted="false">통화 거절</string>
+    <string name="ring_end" formatted="false">통화 종료</string>
+    <string name="ring_calling">%1$s 님에게 전화하는 중…</string>
+    <string name="ring_active">%1$s 님과 통화 중</string>
+    <string name="ring_declined" formatted="false">통화가 거절되었습니다.</string>
+    <string name="ring_no_answer" formatted="false">응답이 없습니다.</string>
+    <string name="ring_missed" formatted="false">부재중 전화</string>
+    <string name="ring_ended" formatted="false">통화 종료됨</string>
+    <string name="ring_elsewhere" formatted="false">다른 기기에서 전화를 받았습니다.</string>
+    <string name="talk_kept" formatted="false">서버에 연결할 수 없습니다. 이 대화는 이 기기에서 마지막으로 읽었을 때의 모습으로 표시됩니다.</string>
+    <string name="notices_channel">#%1$s 알림</string>
+    <string name="notices_as_server" formatted="false">서버와 같게</string>
+    <string name="quiet_hours" formatted="false">방해 금지 시간</string>
+    <string name="quiet_from">시작 %1$s</string>
+    <string name="quiet_until">종료 %1$s</string>
+    <string name="quiet_about" formatted="false">이 시간에는 메시지 소리가 나지 않습니다. 자정을 넘는 범위는 다음 날까지 이어집니다. 이 기기에서만.</string>
+    <string name="picture_choose" formatted="false">사진 선택</string>
+    <string name="picture_remove" formatted="false">사진 제거</string>
+    <string name="picture_bad" formatted="false">사용할 수 있는 그림이 아닙니다.</string>
+    <string name="notice_no_words" formatted="false">새 메시지</string>
+    <string name="notices_messages" formatted="false">메시지</string>
+    <string name="security" formatted="false">계정 보안</string>
+    <string name="security_load_failed" formatted="false">보안 설정을 불러오지 못했습니다.</string>
+    <string name="password_change" formatted="false">비밀번호 변경</string>
+    <string name="password_new" formatted="false">새 비밀번호</string>
+    <string name="password_repeat" formatted="false">새 비밀번호 다시 입력</string>
+    <string name="passwords_differ" formatted="false">새 비밀번호가 서로 다릅니다.</string>
+    <string name="password_changed" formatted="false">비밀번호를 변경했습니다. 다른 모든 세션이 종료되었습니다.</string>
+    <string name="password_new_length" formatted="false">새 비밀번호는 8~128자여야 합니다.</string>
+    <string name="password_common" formatted="false">공격자가 가장 먼저 시도하는 비밀번호입니다. 다른 비밀번호를 선택하세요.</string>
+    <string name="password_is_name" formatted="false">비밀번호는 사용자 이름과 같을 수 없습니다.</string>
+    <string name="password_leaked" formatted="false">공개된 유출 목록에 있는 비밀번호입니다. 다른 비밀번호를 선택하세요.</string>
+    <string name="password_needed" formatted="false">이 작업을 하려면 비밀번호를 다시 입력하세요.</string>
+    <string name="two_factor" formatted="false">2단계 인증</string>
+    <string name="two_factor_is_on">켜짐. 남은 백업 코드: %1$s개.</string>
+    <string name="two_factor_is_off" formatted="false">꺼짐: 비밀번호만으로 보호됩니다.</string>
+    <string name="two_factor_start" formatted="false">2단계 인증 켜기</string>
+    <string name="two_factor_stop" formatted="false">2단계 인증 끄기</string>
+    <string name="two_factor_key">인증 앱으로 QR 코드를 스캔하거나 이 키를 입력하세요: %1$s. 그런 다음 표시된 코드를 입력하세요.</string>
+    <string name="two_factor_verify" formatted="false">확인</string>
+    <string name="two_factor_hint" formatted="false">인증 앱의 코드 또는 백업 코드를 입력하세요.</string>
+    <string name="backup_codes_new" formatted="false">새 백업 코드 받기</string>
+    <string name="backup_codes_once" formatted="false">이 백업 코드는 다시 표시되지 않으며 이전 코드는 더 이상 쓸 수 없습니다. 각각 한 번만 사용할 수 있습니다. 안전한 곳에 보관하세요.</string>
+    <string name="email_change" formatted="false">주소 변경</string>
+    <string name="email_field" formatted="false">이메일 주소</string>
+    <string name="email_confirmed">%1$s, 확인됨</string>
+    <string name="email_unconfirmed">%1$s, 아직 확인되지 않음</string>
+    <string name="email_resend" formatted="false">확인 메일 다시 보내기</string>
+    <string name="email_sent" formatted="false">확인 메일을 보냈습니다. 링크를 열면 주소가 유효해집니다.</string>
+    <string name="email_none" formatted="false">주소 없음: 잊은 비밀번호를 재설정할 수 없습니다.</string>
+    <string name="passkeys" formatted="false">패스키</string>
+    <string name="passkeys_none" formatted="false">패스키가 없습니다. 웹 버전에서 추가하세요.</string>
+    <string name="passkey_last" formatted="false">이 패스키는 삭제하지 않았습니다. 없으면 계정에 들어가지 못할 수 있습니다. 먼저 비밀번호를 설정하거나 복구 이메일을 인증하거나 다른 곳에 패스키를 추가하세요.</string>
+    <string name="passkey_removed" formatted="false">패스키를 삭제했습니다. 다른 세션은 로그아웃되었습니다.</string>
+    <string name="passkey_never" formatted="false">아직 사용 안 함</string>
+    <string name="passkey_times">추가: %1$s · 마지막 사용: %2$s</string>
+    <string name="passkey_device" formatted="false">기기에 내장됨</string>
+    <string name="passkey_phone" formatted="false">휴대전화 또는 태블릿</string>
+    <string name="passkey_security_key" formatted="false">보안 키</string>
+    <string name="passkey_manager" formatted="false">비밀번호 관리자</string>
+    <string name="passkey_other" formatted="false">패스키</string>
+    <string name="passkey_rename" formatted="false">이름 바꾸기</string>
+    <string name="passkey_remove" formatted="false">제거</string>
 </resources>

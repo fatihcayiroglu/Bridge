@@ -114,7 +114,7 @@ describe('before signing in', () => {
   it('the page and the app know the same languages and themes, in the same order and words', async () => {
     const lists = () => ['#auth-language', '#auth-theme'].map((id) => [...$<HTMLSelectElement>(id).options].map((o) => [o.value, o.text]));
     const page = lists();
-    expect(page.map((l) => l.length)).toEqual([10, 6]);
+    expect(page.map((l) => l.length)).toEqual([10, 7]);
     await screen();
     expect(lists()).toEqual(page);
   });

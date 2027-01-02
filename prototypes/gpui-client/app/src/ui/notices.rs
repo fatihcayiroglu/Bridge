@@ -404,6 +404,30 @@ impl ClientView {
             });
             row().child(toggle).child(sample)
         });
+        let volume = self.state.cues.volume;
+        let vol_label = t(Msg::SoundLoudness);
+        let quieter = self.press(
+            kit::chip("-", false),
+            Press::new("cue-volume-down", format!("{vol_label}: -10%")),
+            cx,
+            |v, _, cx| {
+                v.state.step_cue_volume(-10);
+                cx.notify();
+            },
+        );
+        let louder = self.press(
+            kit::chip("+", false),
+            Press::new("cue-volume-up", format!("{vol_label}: +10%")),
+            cx,
+            |v, _, cx| {
+                v.state.step_cue_volume(10);
+                cx.notify();
+            },
+        );
+        let volume_row = row()
+            .child(kit::quiet(format!("{vol_label}: {volume}%")))
+            .child(quieter)
+            .child(louder);
         let announce = self.state.cues.announce;
         let label = t(Msg::CueAnnounce);
         let press = Press::new("cue-announce", label).on(announce);
@@ -413,6 +437,7 @@ impl ClientView {
         });
         card()
             .child(kit::title(t(Msg::CueTitle)))
+            .child(volume_row)
             .children(rows)
             .child(tell)
     }

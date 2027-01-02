@@ -1,5 +1,5 @@
 //! A fresh account on a test server for the native phones' own live tests (Kotlin and Swift): a person, a
-//! server and a text channel. Prints `BRIDGE_DEV_USER=` and `BRIDGE_DEV_PASSWORD=` lines for `$GITHUB_ENV`.
+//! server, a text channel and a voice channel (whose world the Swift test walks into). Prints `BRIDGE_DEV_USER=` and `BRIDGE_DEV_PASSWORD=` lines for `$GITHUB_ENV`.
 //!
 //! `BRIDGE_DEV_URL=http://127.0.0.1:3000 cargo run -q -p bridge-mobile --example dev_account`
 //!
@@ -27,6 +27,9 @@ async fn main() {
     api.create_channel(&me.token, &server.id, "genel")
         .await
         .expect("a channel");
+    api.create_channel_of_kind(&me.token, &server.id, "Dünya", "voice")
+        .await
+        .expect("a voice channel");
     println!("BRIDGE_DEV_USER={name}");
     println!("BRIDGE_DEV_PASSWORD={password}");
 }

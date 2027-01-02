@@ -19,6 +19,8 @@ use std::task::{Context, Poll, Waker};
 use bridge_game_core::scene::{Scene, Shape};
 use bridge_soft3d::{Camera, Meshes, SKY, Stats, Vert, model, view_projection};
 
+pub mod video_pipeline;
+
 const SHADER: &str = r"
 struct Globals { vp: mat4x4<f32>, light: vec4<f32> };
 @group(0) @binding(0) var<uniform> g: Globals;

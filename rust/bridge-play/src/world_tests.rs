@@ -394,6 +394,34 @@ fn messages_are_read_strictly_and_written_as_the_server_expects() {
 }
 
 #[test]
+fn a_round_of_mini_golf_starts_on_a_course_of_the_community_or_on_the_three_holes() {
+    let on = |course: Option<&str>| {
+        WorldCommand::GameStartOn {
+            course: course.map(str::to_owned),
+        }
+        .wire("c1")
+    };
+    assert_eq!(
+        on(Some("k1")),
+        (
+            "world:game-start",
+            json!({ "channelId": "c1", "course": "k1" })
+        )
+    );
+    assert_eq!(
+        on(None),
+        (
+            "world:game-start",
+            json!({ "channelId": "c1", "course": null })
+        )
+    );
+    assert_eq!(
+        WorldCommand::GameStart.wire("c1"),
+        ("world:game-start", json!({ "channelId": "c1" }))
+    );
+}
+
+#[test]
 fn a_person_who_stands_still_stays_and_costs_no_drawing() {
     let mut ui = world_with(&["bob"], at(4.0, 0.0));
     let mut beats = 0;
@@ -500,4 +528,27 @@ fn steps_go_around_the_things_of_the_room_and_the_server_may_move_this_person() 
         avatar: person("me", at(1.5, 0.0), 0),
     });
     assert_eq!(ui.position(), at(1.5, 0.0));
+}
+
+#[test]
+fn a_voice_is_heard_as_near_as_it_is_and_from_its_side() {
+    use super::{OUT_OF_EARSHOT, heard_from};
+    let me = Vec2::new(0.0, 0.0);
+    let near = heard_from(me, Vec2::new(1.0, 0.0));
+    assert_eq!(near.gain, 1.0, "as sent up to two metres");
+    assert!(
+        (near.pan - 0.4).abs() < 1e-6,
+        "close by there is little side"
+    );
+    let right = heard_from(me, Vec2::new(10.0, 0.0));
+    assert!((right.gain - 0.2).abs() < 1e-6 && (right.pan - 0.8).abs() < 1e-6);
+    let left = heard_from(me, Vec2::new(-10.0, 0.0));
+    assert!((left.pan + 0.8).abs() < 1e-6);
+    let ahead = heard_from(me, Vec2::new(0.0, -20.0));
+    assert!((ahead.gain - 0.1).abs() < 1e-6 && ahead.pan.abs() < 1e-6);
+    assert_eq!(
+        heard_from(me, Vec2::new(0.0, OUT_OF_EARSHOT)).gain,
+        0.0,
+        "out of earshot"
+    );
 }

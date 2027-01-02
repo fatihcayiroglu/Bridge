@@ -7,13 +7,13 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { t } from '../i18n/reactive.svelte.ts';
+  import { localeTag, t } from '../i18n/reactive.svelte.ts';
   import { focusTrap } from '../a11y/focusTrap.ts';
   import { apiFetch } from '../api-fetch.js';
   import { getAPI } from '../globals.js';
   import {
-    FIXED, INSIDE, KIND_NAMES, MAX_ITEMS, SPAWNS, SQUARE, THEMES, footprint, kindName, problemOf, refusalText, roomOf, snap, themeName,
-    type Item, type Kind, type Room,
+    FIXED, INSIDE, KIND_NAMES, MAX_ITEMS, NO_STEPS, SPAWNS, SQUARE, THEMES, footprint, kindName, problemOf, redo, refusalText,
+    remember, roomOf, snap, themeName, undo, type Item, type Kind, type Room, type Steps, type Theme,
   } from './world-room.ts';
 
   let { channelId, channelName, onClose }: { channelId: string; channelName: string; onClose: () => void } = $props();
@@ -26,6 +26,11 @@
   let may = $state(false);
   let chosen = $state<Kind>('bench');
   let selected = $state<number | null>(null);
+  /** Every change to the room can be undone and redone until the editor closes; keeping it is a change too. */
+  let steps = $state<Steps>(NO_STEPS);
+  /** The earlier versions the server keeps, when asked for (D10-20-10). */
+  type Earlier = { version: number; theme: Theme; items: number; savedAt: number };
+  let versions = $state<Earlier[] | null>(null);
 
   /** Pixels per metre on the drawing. */
   const SCALE = 12;
@@ -53,16 +58,34 @@
     const x = snap((event.clientX - box.left) / box.width * SQUARE * 2 - SQUARE);
     const z = snap((event.clientY - box.top) / box.height * SQUARE * 2 - SQUARE);
     if (Math.abs(x) > INSIDE || Math.abs(z) > INSIDE) return;
+    steps = remember(steps, room);
     room.items = [...room.items, { kind: chosen, x, z, turned: false }];
     selected = room.items.length - 1;
     said = '';
   }
   function change(index: number, part: Partial<Item>): void {
+    steps = remember(steps, room);
     room.items = room.items.map((item, i) => (i === index ? { ...item, ...part } : item));
     said = '';
   }
   function remove(index: number): void {
+    steps = remember(steps, room);
     room.items = room.items.filter((_, i) => i !== index);
+    selected = null;
+    said = '';
+  }
+  function retheme(theme: Theme): void {
+    if (theme === room.theme) return;
+    steps = remember(steps, room);
+    room.theme = theme;
+    said = '';
+  }
+  function step(way: 'back' | 'ahead'): void {
+    if (!may) return;
+    const moved = way === 'back' ? undo(steps, room) : redo(steps, room);
+    if (!moved) return;
+    steps = moved.steps;
+    room = moved.room;
     selected = null;
     said = '';
   }
@@ -82,12 +105,46 @@
       const body = await res.json().catch(() => ({})) as Record<string, unknown>;
       if (res.ok) { room = roomOf(body); said = t('wr_saved'); return; }
       error = refusalText(body.code);
-      if (res.status === 409 && body.current) room = roomOf(body.current as Record<string, unknown>);
+      // Somebody else kept it first: their room is shown, and the steps of this one would undo theirs.
+      if (res.status === 409 && body.current) { room = roomOf(body.current as Record<string, unknown>); steps = NO_STEPS; }
     } catch { error = refusalText(null); } finally { saving = false; }
   }
 
+  async function showVersions(): Promise<void> {
+    if (versions) { versions = null; return; }
+    error = '';
+    try {
+      const res = await apiFetch(`${url()}/versions`);
+      const body = await res.json().catch(() => ({})) as Record<string, unknown>;
+      if (!res.ok) { error = refusalText(body.code); return; }
+      versions = Array.isArray(body.versions) ? body.versions as Earlier[] : [];
+    } catch { error = refusalText(null); }
+  }
+  /** That version in the editor, as a step that can be undone; kept only when saved, as any change. */
+  async function bringBack(version: number): Promise<void> {
+    if (!may) return;
+    error = '';
+    try {
+      const res = await apiFetch(`${url()}/versions/${version}`);
+      const body = await res.json().catch(() => ({})) as Record<string, unknown>;
+      if (!res.ok) { error = refusalText(body.code); return; }
+      const earlier = roomOf({ ...body, version: room.version });
+      steps = remember(steps, room);
+      room = earlier;
+      selected = null;
+      versions = null;
+      said = t('wr_version_back');
+    } catch { error = refusalText(null); }
+  }
+  const when = (at: number): string => new Intl.DateTimeFormat(localeTag(), { dateStyle: 'medium', timeStyle: 'short' }).format(at);
+
   function onKeydown(e: KeyboardEvent): void {
-    if (e.key === 'Escape') onClose();
+    if (e.key === 'Escape') { onClose(); return; }
+    // In a field its own undo is the field's.
+    if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const key = e.key.toLowerCase();
+    if (key === 'z' && !e.shiftKey) { e.preventDefault(); step('back'); } else if ((key === 'z' && e.shiftKey) || key === 'y') { e.preventDefault(); step('ahead'); }
   }
 </script>
 
@@ -106,7 +163,7 @@
     {:else}
       <div class="wr-body">
         <label class="wr-row">{t('wr_theme')}
-          <select bind:value={room.theme} disabled={!may} onchange={() => { said = ''; }}>
+          <select value={room.theme} disabled={!may} onchange={(e) => retheme((e.currentTarget as HTMLSelectElement).value as Theme)}>
             {#each THEMES as theme (theme)}<option value={theme}>{themeName(theme)}</option>{/each}
           </select>
         </label>
@@ -148,11 +205,28 @@
           {/each}
         </ol>
       </div>
+      {#if versions}
+        <section class="wr-versions" aria-label={t('pg_versions')} data-testid="world-room-versions">
+          {#if !versions.length}<p class="wr-status">{t('wr_no_versions')}</p>{/if}
+          <ul>
+            {#each versions as one (one.version)}
+              <li>
+                <span>{t('pg_version', undefined, { version: one.version, date: when(one.savedAt) })}
+                  <small>{t('wr_version_items', undefined, { theme: themeName(one.theme), count: one.items })}</small></span>
+                <button type="button" class="btn" onclick={() => void bringBack(one.version)}>{t('pg_bring_back')}</button>
+              </li>
+            {/each}
+          </ul>
+        </section>
+      {/if}
       {#if error}<p class="wr-error" role="alert">{error}</p>{/if}
       {#if said}<p class="wr-said" role="status">{said}</p>{/if}
       <footer class="wr-footer">
         <button type="button" class="btn" onclick={onClose}>{t('close')}</button>
         {#if may}
+          <button type="button" class="btn" aria-expanded={!!versions} onclick={() => void showVersions()}>{t('pg_versions')}</button>
+          <button type="button" class="btn" disabled={!steps.back.length} aria-keyshortcuts="Control+Z Meta+Z" onclick={() => step('back')}>{t('wr_undo')}</button>
+          <button type="button" class="btn" disabled={!steps.ahead.length} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y" onclick={() => step('ahead')}>{t('wr_redo')}</button>
           <button type="button" class="btn btn-primary" disabled={saving || problems.some(Boolean)} onclick={() => void save()}>
             {saving ? t('ui_saving') : t('save')}
           </button>
@@ -195,6 +269,10 @@
   .wr-fixed-key { background: color-mix(in srgb, var(--text-primary) 40%, transparent); }
   .wr-spawn-key { background: color-mix(in srgb, var(--accent, #4fd1c5) 70%, transparent); border-radius: 50%; }
   h3 { margin: 0; font-size: var(--text-sm); }
+  .wr-versions { padding: 0 var(--space-4); max-height: 30vh; overflow: auto; }
+  .wr-versions ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+  .wr-versions li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+  .wr-versions small { display: block; color: var(--text-muted); }
   .wr-list { margin: 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 6px; }
   .wr-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .wr-list li.wr-selected .wr-name { font-weight: 600; }
@@ -203,7 +281,7 @@
   .wr-problem, .wr-error { color: var(--danger); }
   .wr-error, .wr-said { margin: 0 var(--space-4) var(--space-2); font-size: var(--text-sm); }
   .wr-said { color: var(--text-2); }
-  .wr-footer { display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-4); border-top: 1px solid var(--border); }
+  .wr-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); padding: var(--space-4); border-top: 1px solid var(--border); }
   .wr-close:focus-visible, .wr-name:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
   @media (max-width: 700px) {
     .wr-overlay { padding: 0; align-items: flex-end; }

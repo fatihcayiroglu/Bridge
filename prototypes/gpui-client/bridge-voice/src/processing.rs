@@ -1,7 +1,7 @@
-//! Echo cancelling and noise suppression of the microphone (D15-04-12).
+//! Echo cancelling, noise suppression and automatic gain of the microphone (D15-04-12, D14-03-03).
 //!
-//! The algorithms are WebRTC's own (AEC3, its noise suppressor and the high-pass filter AEC3 needs), as browsers run
-//! them under `echoCancellation` and `noiseSuppression`, through `sonora`, a port of them to Rust (BSD-3-Clause, like
+//! The algorithms are WebRTC's own (AEC3, its noise suppressor, the high-pass filter AEC3 needs and its gain controller
+//! AGC2), as browsers run them under `echoCancellation`, `noiseSuppression` and `autoGainControl`, through `sonora`, a port of them to Rust (BSD-3-Clause, like
 //! WebRTC). Nothing here is tuned by us: the defaults are WebRTC's.
 //!
 //! The echo canceller is told what the speaker played ([`Processing::render`]) and then cleans each 20 ms frame of the
@@ -10,8 +10,13 @@
 //! sent comes out later than without the filters, by 7 ms with the noise suppressor, 9 ms with the echo canceller and
 //! 15 ms with both, as measured by `processing_adds_a_few_milliseconds_of_delay`; with both off nothing is delayed.
 //! Both together take about 0.35 ms of a 20 ms frame on one core (`processing_costs_a_small_part_of_each_frame`).
+//!
+//! The gain controller brings a quiet or a loud voice to the same level and stops it at a limiter, in the digital
+//! signal only: the volume of the system's microphone is never changed.
 
-use sonora::config::{EchoCanceller, NoiseSuppression, NoiseSuppressionLevel};
+use sonora::config::{
+    AdaptiveDigital, EchoCanceller, GainController2, NoiseSuppression, NoiseSuppressionLevel,
+};
 use sonora::{AudioProcessing, Config, StreamConfig};
 
 use crate::audio::{FRAME, RATE};
@@ -19,11 +24,13 @@ use crate::audio::{FRAME, RATE};
 /// 10 ms at 48 kHz: the block WebRTC's processing works on.
 pub const BLOCK: usize = RATE as usize / 100;
 
-/// Which filters clean the microphone. Both are on unless the person turns them off, as in browsers.
+/// Which filters clean the microphone. All are on unless the person turns them off, as in browsers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Filters {
     pub echo: bool,
     pub noise: bool,
+    /// The automatic gain: the same level for a quiet and a loud voice.
+    pub gain: bool,
 }
 
 impl Default for Filters {
@@ -31,6 +38,7 @@ impl Default for Filters {
         Self {
             echo: true,
             noise: true,
+            gain: true,
         }
     }
 }
@@ -39,10 +47,11 @@ impl Filters {
     pub const OFF: Self = Self {
         echo: false,
         noise: false,
+        gain: false,
     };
 
     pub fn any(self) -> bool {
-        self.echo || self.noise
+        self.echo || self.noise || self.gain
     }
 }
 
@@ -52,6 +61,13 @@ fn config(filters: Filters) -> Config {
         noise_suppression: filters.noise.then_some(NoiseSuppression {
             level: NoiseSuppressionLevel::Moderate,
             analyze_linear_aec_output_when_available: true,
+        }),
+        // WebRTC's own adaptive digital gain and limiter, as browsers run them; the input volume controller would
+        // change the system's microphone volume, which is the person's.
+        gain_controller2: filters.gain.then(|| GainController2 {
+            input_volume_controller: false,
+            adaptive_digital: Some(AdaptiveDigital::default()),
+            ..Default::default()
         }),
         ..Default::default()
     }
@@ -249,6 +265,7 @@ mod tests {
             Filters {
                 echo: true,
                 noise: false,
+                gain: false,
             },
             12,
             4,
@@ -274,7 +291,11 @@ mod tests {
 
     #[test]
     fn the_near_talker_is_kept_while_the_far_end_is_silent() {
-        let mut p = Processing::new(Filters::default());
+        // The level is the gain controller's to change (`a_quiet_voice_is_raised_and_a_loud_one_is_limited`).
+        let mut p = Processing::new(Filters {
+            gain: false,
+            ..Filters::default()
+        });
         let mut near = Talker::new(210.0, 11);
         let (mut heard, mut sent) = (Vec::new(), Vec::new());
         for i in 0..500 {
@@ -293,11 +314,54 @@ mod tests {
         assert!(loss.abs() < 3.0, "the near talker lost {loss:.1} dB");
     }
 
+    /// A voice of `scale` through the gain controller alone for `seconds`; the energy before and after it, and the
+    /// loudest sample sent, over the last three seconds.
+    fn through_the_gain(scale: f32, seconds: usize) -> (f64, f64, f32) {
+        let mut p = Processing::new(Filters {
+            echo: false,
+            noise: false,
+            gain: true,
+        });
+        let mut voice = Talker::new(180.0, 5);
+        let frames = seconds * 50;
+        let (mut heard, mut sent) = (Vec::new(), Vec::new());
+        for i in 0..frames {
+            let mut mic = [0f32; FRAME];
+            mic.iter_mut().for_each(|s| *s = voice.next() * scale);
+            let raw = mic;
+            p.capture(&mut mic);
+            if i >= frames - 150 {
+                heard.extend_from_slice(&raw);
+                sent.extend_from_slice(&mic);
+            }
+        }
+        let loudest = sent.iter().fold(0f32, |m, s| m.max(s.abs()));
+        (energy(&heard), energy(&sent), loudest)
+    }
+
+    #[test]
+    fn a_quiet_voice_is_raised_and_a_loud_one_is_limited() {
+        // A voice far from the microphone, some 30 dB below a near one: raised by WebRTC's adaptive gain, which moves
+        // at most 6 dB a second.
+        let (heard, sent, _) = through_the_gain(0.03, 12);
+        let raised = db(sent / heard.max(1e-12));
+        assert!(raised > 10.0, "a quiet voice raised by only {raised:.1} dB");
+        // A voice that comes in near full scale is never sent beyond it.
+        let (_, _, loudest) = through_the_gain(1.6, 6);
+        assert!(loudest <= 1.0, "a loud voice was sent at {loudest}");
+        // Without the gain controller the level is as captured.
+        let mut p = Processing::new(Filters::OFF);
+        let mut frame = [0.02f32; FRAME];
+        p.capture(&mut frame);
+        assert!(frame.iter().all(|s| *s == 0.02));
+    }
+
     #[test]
     fn steady_noise_is_lowered_and_the_voice_is_kept() {
         let mut p = Processing::new(Filters {
             echo: false,
             noise: true,
+            gain: false,
         });
         let mut hiss = Talker::new(0.0, 3);
         let mut noise_in = Vec::new();
@@ -371,10 +435,17 @@ mod tests {
             Filters {
                 echo: false,
                 noise: true,
+                gain: false,
             },
             Filters {
                 echo: true,
                 noise: false,
+                gain: false,
+            },
+            Filters {
+                echo: false,
+                noise: false,
+                gain: true,
             },
             Filters::default(),
         ] {
@@ -444,12 +515,14 @@ mod tests {
         p.set(Filters {
             echo: false,
             noise: true,
+            gain: false,
         });
         assert_eq!(
             p.filters(),
             Filters {
                 echo: false,
-                noise: true
+                noise: true,
+                gain: false,
             }
         );
         p.render(&[0.5; FRAME]);

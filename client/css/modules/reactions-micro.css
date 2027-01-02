@@ -4,7 +4,7 @@
 .msg-reactions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; align-items: center; }
 .reaction-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 12px; background: var(--bg-4); border: 1px solid var(--bg-5); cursor: pointer; font-size: var(--text-sm-p); transition: all 0.15s; font-family: inherit; color: var(--text-2); }
 .reaction-pill:hover { background: var(--bg-5); border-color: var(--brand); }
-.reaction-pill.reacted { background: rgba(45,156,219,0.2); border-color: var(--brand); color: var(--brand-ink); }
+.reaction-pill.reacted { background: var(--brand-subtle); border-color: var(--brand); color: var(--brand-ink); }
 .add-reaction-btn { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 12px; background: transparent; border: 1px dashed var(--bg-5); cursor: pointer; font-size: var(--text-sm); color: var(--text-muted); transition: all 0.15s; font-family: inherit; }
 .add-reaction-btn:hover { background: var(--bg-4); border-color: var(--text-muted); color: var(--text-2); }
 .quick-react-picker { display: flex; gap: 4px; background: var(--bg-1); border: 1px solid var(--bg-5); border-radius: var(--r-lg); padding: 6px; box-shadow: var(--shadow); }
@@ -63,13 +63,13 @@
 .reply-preview { font-size: var(--text-sm); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ── REPLY INPUT BAR ───────────────────────────────────────── */
-.reply-bar-active { display: flex; align-items: center; justify-content: space-between; padding: 5px 14px; background: rgba(45,156,219,0.1); border-top: 1px solid var(--brand); font-size: var(--text-sm); color: var(--text-2); }
+.reply-bar-active { display: flex; align-items: center; justify-content: space-between; padding: 5px 14px; background: var(--brand-bg); border-top: 1px solid var(--brand); font-size: var(--text-sm); color: var(--text-2); }
 .reply-bar-active button { background: none; border: none; cursor: pointer; color: var(--text-muted); font-size: var(--text-md); padding: 0 4px; line-height: 1; border-radius: var(--r-sm); }
 .reply-bar-active button:hover { color: var(--red); }
 
 /* ── PIN BADGE ─────────────────────────────────────────────── */
 .pin-badge { font-size: var(--text-xs); opacity: 0.7; margin-left: 4px; }
-.pinned-msg { background: rgba(255, 200, 50, 0.06); border-left: 2px solid #f0b132; padding-left: 8px; }
+.pinned-msg { background: var(--yellow-bg); border-left: 2px solid var(--warning); padding-left: 8px; }
 
 /* ── FILE / IMAGE ATTACHMENT ───────────────────────────────── */
 .file-attach { margin-top: 4px; }
@@ -81,7 +81,7 @@
 .file-link:hover { background: var(--bg-4); }
 
 /* ── IMAGE VIEWER LIGHTBOX ─────────────────────────────────── */
-.img-viewer-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1000; display: flex; align-items: center; justify-content: center; animation: authIn 0.15s ease; }
+.img-viewer-overlay { position: fixed; inset: 0; background: var(--scrim-strong); z-index: 1000; display: flex; align-items: center; justify-content: center; animation: authIn 0.15s ease; }
 .img-viewer-box { position: relative; max-width: 90vw; max-height: 90vh; }
 .img-viewer-box img { max-width: 90vw; max-height: 88vh; border-radius: var(--r-md); display: block; }
 .img-viewer-close { position: absolute; top: -14px; right: -14px; background: var(--bg-1); border: 1px solid var(--bg-5); color: var(--text-1); border-radius: 50%; width: 28px; height: 28px; font-size: var(--text-base); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.15s; }
@@ -91,7 +91,7 @@
 .ch-unread { margin-left: auto; background: var(--red); color: white; font-size: var(--text-2xs); font-weight: 800; padding: 1px 5px; border-radius: 10px; line-height: 1.5; }
 
 /* ── MESSAGE HIGHLIGHT (scroll-to) ────────────────────────── */
-@keyframes msgHighlight { 0% { background: rgba(45,156,219,0.3); } 100% { background: transparent; } }
+@keyframes msgHighlight { 0% { background: var(--brand-subtle); } 100% { background: transparent; } }
 .msg-highlight { animation: msgHighlight 1.5s ease-out; }
 
 /* ── MARKDOWN: CODE BLOCK ──────────────────────────────────── */

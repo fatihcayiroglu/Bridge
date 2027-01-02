@@ -283,6 +283,15 @@ actions!(
         OpenPalette,
         ToggleSidebar,
         OpenModules,
+        OpenModule1,
+        OpenModule2,
+        OpenModule3,
+        OpenModule4,
+        OpenModule5,
+        OpenModule6,
+        OpenModule7,
+        OpenModule8,
+        ToggleRail,
         WatchFull,
         SafeLook,
         OverlayClose
@@ -342,7 +351,17 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("escape", SearchClose, Some(CTX_SEARCH)),
         KeyBinding::new("secondary-k", OpenPalette, r),
         KeyBinding::new("secondary-j", OpenModules, r),
+        // The modules in the order of their list: the liked ones first (D12-04-07).
+        KeyBinding::new("secondary-1", OpenModule1, r),
+        KeyBinding::new("secondary-2", OpenModule2, r),
+        KeyBinding::new("secondary-3", OpenModule3, r),
+        KeyBinding::new("secondary-4", OpenModule4, r),
+        KeyBinding::new("secondary-5", OpenModule5, r),
+        KeyBinding::new("secondary-6", OpenModule6, r),
+        KeyBinding::new("secondary-7", OpenModule7, r),
+        KeyBinding::new("secondary-8", OpenModule8, r),
         KeyBinding::new("secondary-b", ToggleSidebar, r),
+        KeyBinding::new("secondary-shift-b", ToggleRail, r),
         KeyBinding::new("secondary-shift-f", WatchFull, r),
         // The way out of a look nobody can read. It works on every keyboard and in every field.
         KeyBinding::new("secondary-shift-f9", SafeLook, None),
@@ -2916,7 +2935,9 @@ impl ClientView {
             .children((!only).then(|| self.composer_bar(window, cx)));
         let place = appearance::picked;
         let root = self.root_keys(cx);
-        let rail = |side: &str| (place(Pick::RAIL) == side && !only).then(|| self.rail(cx));
+        let folded = self.state.layout.rail_hidden;
+        let rail =
+            |side: &str| (place(Pick::RAIL) == side && !only && !folded).then(|| self.rail(cx));
         let (mut sidebar, mut aside) = (sidebar, aside);
         let before = (place(Pick::SIDEBAR) == "left").then(|| sidebar.take());
         let aside_before = (place(Pick::ASIDE) == "left").then(|| aside.take());
@@ -3298,7 +3319,16 @@ impl ClientView {
             .on_action(
                 cx.listener(|v, _: &OpenModules, w, cx| v.open_menu(menu::Overlay::Modules, w, cx)),
             )
+            .on_action(cx.listener(|v, _: &OpenModule1, _, cx| v.open_nth_module(0, cx)))
+            .on_action(cx.listener(|v, _: &OpenModule2, _, cx| v.open_nth_module(1, cx)))
+            .on_action(cx.listener(|v, _: &OpenModule3, _, cx| v.open_nth_module(2, cx)))
+            .on_action(cx.listener(|v, _: &OpenModule4, _, cx| v.open_nth_module(3, cx)))
+            .on_action(cx.listener(|v, _: &OpenModule5, _, cx| v.open_nth_module(4, cx)))
+            .on_action(cx.listener(|v, _: &OpenModule6, _, cx| v.open_nth_module(5, cx)))
+            .on_action(cx.listener(|v, _: &OpenModule7, _, cx| v.open_nth_module(6, cx)))
+            .on_action(cx.listener(|v, _: &OpenModule8, _, cx| v.open_nth_module(7, cx)))
             .on_action(cx.listener(|v, _: &ToggleSidebar, w, cx| v.toggle_sidebar(w, cx)))
+            .on_action(cx.listener(|v, _: &ToggleRail, _, cx| v.toggle_rail(cx)))
             .on_action(cx.listener(|v, _: &SafeLook, _, cx| v.safe_look(cx)))
             .child(Self::drags(cx))
     }

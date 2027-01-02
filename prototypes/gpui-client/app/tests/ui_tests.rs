@@ -75,6 +75,18 @@ fn setup(cx: &mut TestAppContext) -> Harness<'_> {
 }
 
 fn setup_with(cx: &mut TestAppContext, drafts: Option<DraftOpener>) -> Harness<'_> {
+    setup_channels(
+        cx,
+        drafts,
+        vec![channel("c1", "genel"), channel("c2", "oyun")],
+    )
+}
+
+fn setup_channels(
+    cx: &mut TestAppContext,
+    drafts: Option<DraftOpener>,
+    channels: Vec<Channel>,
+) -> Harness<'_> {
     cx.update(ui::bind_keys);
     let (ui_link, peer) = link();
     let commands = ui_link.commands.clone();
@@ -97,11 +109,7 @@ fn setup_with(cx: &mut TestAppContext, drafts: Option<DraftOpener>) -> Harness<'
     let load_servers = h.drain();
     h.feed(servers_reply(&load_servers, vec![server("s1")]));
     let load_channels = h.drain();
-    h.feed(channels_reply(
-        &load_channels,
-        "s1",
-        vec![channel("c1", "genel"), channel("c2", "oyun")],
-    ));
+    h.feed(channels_reply(&load_channels, "s1", channels));
     assert_eq!(
         h.drain(),
         vec![
@@ -118,6 +126,86 @@ fn setup_with(cx: &mut TestAppContext, drafts: Option<DraftOpener>) -> Harness<'
         ]
     );
     h
+}
+
+/// Where a node of the accessibility tree is drawn: left, top, right, bottom.
+fn drawn(h: &mut Harness, id: u64) -> (f64, f64, f64, f64) {
+    let view = h.view.clone();
+    let tree = h.cx.update(|w, cx| a11y::build_tree(view.read(cx), w, cx));
+    let (_, node) = tree
+        .nodes
+        .iter()
+        .find(|(n, _)| n.0 == id)
+        .unwrap_or_else(|| panic!("node {id} is in the tree"));
+    let b = node
+        .bounds()
+        .unwrap_or_else(|| panic!("node {id} is drawn"));
+    (b.x0, b.y0, b.x1, b.y1)
+}
+
+/// Long names stay inside their columns (D12-07-08, D12-07-09): a channel whose name runs to a hundred letters, and a
+/// message from somebody with a long name and a word longer than the conversation is wide, push neither the channel
+/// list nor the conversation wider than short names do, nor past the window.
+#[gpui::test]
+fn long_names_stay_inside_their_columns(cx: &mut TestAppContext) {
+    let short_cx = cx.clone();
+    let short = {
+        let mut cx = short_cx;
+        let mut h = setup(&mut cx);
+        h.feed(NetEvent::Message(msg("m1", "c1", 1.0, "merhaba")));
+        h.drain();
+        (
+            drawn(&mut h, a11y::CHANNELS.0),
+            drawn(&mut h, a11y::MESSAGES.0),
+        )
+    };
+    let long_channel = "çokuzunbirkanaladı".repeat(6);
+    let mut h = setup_channels(
+        cx,
+        None,
+        vec![channel("c1", &long_channel), channel("c2", "oyun")],
+    );
+    let author = "Şükrü Ağaoğlu Çelikkayalar Yıldırımtepe Öztürkmenoğlu";
+    let word = "ı".repeat(400);
+    let long: Message = serde_json::from_value(json!({
+        "_id": "m1", "channelId": "c1", "userId": "u2", "displayName": author,
+        "username": "sukru_agaoglu_celikkayalar_y", "content": word, "createdAt": 1.0,
+    }))
+    .unwrap();
+    h.feed(NetEvent::Message(long));
+    h.drain();
+    let window = h.cx.update(|w, _| w.viewport_size());
+    let (window_w, window_h) = (f64::from(window.width), f64::from(window.height));
+    let channels = drawn(&mut h, a11y::CHANNELS.0);
+    let messages = drawn(&mut h, a11y::MESSAGES.0);
+    assert_eq!(
+        channels, short.0,
+        "the channel list keeps its place with a long name in it"
+    );
+    assert_eq!(
+        messages, short.1,
+        "the conversation keeps its place with a long name and word in it"
+    );
+    let item = drawn(&mut h, a11y::channel_id(0));
+    assert!(
+        item.0 >= channels.0 && item.2 <= channels.2,
+        "the long channel stays inside the list: {item:?} in {channels:?}"
+    );
+    let row = drawn(&mut h, a11y::message_id(0));
+    assert!(
+        row.0 >= messages.0 - 0.5 && row.2 <= messages.2 + 0.5,
+        "the long message stays inside the conversation: {row:?} in {messages:?}"
+    );
+    for (what, b) in [
+        ("channels", channels),
+        ("messages", messages),
+        ("message", row),
+    ] {
+        assert!(
+            b.2 <= window_w + 0.5 && b.0 >= -0.5,
+            "{what} inside the window: {b:?}, {window_w}x{window_h}"
+        );
+    }
 }
 
 #[gpui::test]
@@ -1480,6 +1568,315 @@ mod forms {
             keystroke: gpui::Keystroke::parse("enter").unwrap(),
         });
         assert!(matches!(&h.drain()[..], [Command::SignIn { username, .. }] if username == "ben"));
+    }
+
+    /// Whatever the window and the theme, nothing of the sign-in screen is drawn past the window's sides, and the
+    /// fields and the button to sign in are in it from top to bottom (D21-01-14, D22-02-01, D22-02-04, D23-01-02,
+    /// D23-03-02, D23-07-02, D29-03-02): from a small window to one of 8K, in each of the nine themes, chosen as a
+    /// person chooses them, by name, on the screen itself. The test window draws at a scale of 2, as a HiDPI screen.
+    #[gpui::test]
+    fn the_sign_in_screen_fits_every_window_in_every_theme(cx: &mut TestAppContext) {
+        use bridge_gpui_client::{
+            i18n::{self, Msg},
+            theme::Theme,
+        };
+        let mut h = signed_out(cx);
+        h.feed(NetEvent::SignInNeeded);
+        let sizes = [
+            (420., 560.),
+            (800., 600.),
+            (1280., 800.),
+            (600., 1000.),
+            (3440., 1440.),
+            (3840., 2160.),
+            (7680., 4320.),
+        ];
+        let press = |h: &mut Harness, label: &str| {
+            let tree = h.tree();
+            let found = tree.nodes.iter().find(|(_, n)| {
+                n.role() == Role::Button && n.label().is_some_and(|l| l.starts_with(label))
+            });
+            let id = found.map(|(id, _)| *id);
+            let id = id.unwrap_or_else(|| panic!("no button {label:?}"));
+            let request = ActionRequest {
+                action: Action::Click,
+                target_tree: TreeId::ROOT,
+                target_node: id,
+                data: None,
+            };
+            let view = h.view.clone();
+            h.cx.update(|window, cx| view.update(cx, |v, cx| v.handle_a11y(request, window, cx)));
+            h.cx.run_until_parked();
+        };
+        for (theme, _, name) in Theme::ALL {
+            press(&mut h, &format!("{}: ", i18n::t(Msg::Theme)));
+            press(&mut h, i18n::t(name));
+            let worn = h.view.read_with(h.cx, |v, _| v.state.looks.edited().theme);
+            assert_eq!(worn, Some(theme), "{name:?} is worn");
+            // The list of themes is closed again, as a person leaves it.
+            press(&mut h, &format!("{}: ", i18n::t(Msg::Theme)));
+            for (wide, high) in sizes {
+                h.cx.simulate_resize(gpui::size(gpui::px(wide), gpui::px(high)));
+                h.cx.run_until_parked();
+                let tree = h.tree();
+                let mut drawn = 0;
+                for (id, node) in &tree.nodes {
+                    let Some(b) = node.bounds() else { continue };
+                    drawn += 1;
+                    assert!(
+                        b.x0 >= -0.5 && b.x1 <= f64::from(wide) + 0.5,
+                        "{theme:?} at {wide}x{high}: {:?} ({id:?}) runs from {} to {}",
+                        node.label(),
+                        b.x0,
+                        b.x1
+                    );
+                }
+                assert!(drawn > 3, "{theme:?} at {wide}x{high}: the screen is drawn");
+                for id in [Field::User.id(), Field::Password.id(), Button::SignIn.id()] {
+                    let b = h.form_node(id).bounds().expect("drawn");
+                    assert!(
+                        b.y0 >= -0.5 && b.y1 <= f64::from(high) + 0.5 && b.x1 - b.x0 > 40.,
+                        "{theme:?} at {wide}x{high}: {id:?} at {b:?} is not wholly in the window"
+                    );
+                }
+            }
+        }
+    }
+
+    /// Signed in, every panel, those of the settings and of the account first, keeps within the window's sides,
+    /// from a small window, a tall one and an ultrawide one to one of 8K (D22-02-01, D22-02-04, D23-03-03, D23-03-07, D23-03-08, D24-05-03, D29-03-02).
+    #[gpui::test]
+    fn every_panel_fits_every_window(cx: &mut TestAppContext) {
+        let mut h = setup(cx);
+        let sizes = [
+            (640., 480.),
+            (900., 640.),
+            (1280., 800.),
+            (600., 1000.),
+            (3440., 1440.),
+            (3840., 2160.),
+            (7680., 4320.),
+        ];
+        let panels = [
+            Panel::Appearance,
+            Panel::Security,
+            Panel::Profile,
+            Panel::NotificationPrefs,
+            Panel::Portability,
+            Panel::Center,
+            Panel::Friends,
+            Panel::Servers,
+            Panel::Search,
+            Panel::Notifications,
+            Panel::Moderation,
+            Panel::Roles,
+            Panel::AutoMod,
+            Panel::Community,
+            Panel::Pins,
+            Panel::Saved,
+            Panel::Games,
+            Panel::Pages,
+            Panel::Polls,
+            Panel::Later,
+            Panel::Events,
+            Panel::Groups,
+            Panel::Stickers,
+            Panel::Sounds,
+            Panel::Bots,
+            Panel::Marketplace,
+            Panel::Appeals,
+            Panel::Members,
+            Panel::Sealed,
+        ];
+        for panel in panels {
+            h.view.update(h.cx, |v, cx| v.toggle_panel(panel, cx));
+            h.cx.run_until_parked();
+            assert_eq!(
+                h.view.read_with(h.cx, |v, _| v.state.active_panel),
+                Some(panel)
+            );
+            for (wide, high) in sizes {
+                h.cx.simulate_resize(gpui::size(gpui::px(wide), gpui::px(high)));
+                h.cx.run_until_parked();
+                let tree = h.tree();
+                let mut drawn = 0;
+                for (id, node) in &tree.nodes {
+                    let Some(b) = node.bounds() else { continue };
+                    drawn += 1;
+                    assert!(
+                        b.x0 >= -0.5 && b.x1 <= f64::from(wide) + 0.5,
+                        "{panel:?} at {wide}x{high}: {:?} ({id:?}) runs from {} to {}",
+                        node.label(),
+                        b.x0,
+                        b.x1
+                    );
+                }
+                assert!(drawn > 3, "{panel:?} at {wide}x{high}: drawn");
+            }
+            h.view.update(h.cx, |v, cx| v.toggle_panel(panel, cx));
+            h.cx.run_until_parked();
+        }
+    }
+
+    /// Text made as small or as large as the look allows, 80 to 160 %, keeps every panel within the window's
+    /// sides (D29-10-07), in a small window and a common one.
+    #[gpui::test]
+    fn text_from_80_to_160_percent_keeps_every_panel_within_the_window(cx: &mut TestAppContext) {
+        use bridge_gpui_client::appearance::{Dial, dial};
+        let mut h = setup(cx);
+        let panels = [
+            Panel::Appearance,
+            Panel::Security,
+            Panel::Profile,
+            Panel::NotificationPrefs,
+            Panel::Portability,
+            Panel::Center,
+            Panel::Friends,
+            Panel::Servers,
+            Panel::Search,
+            Panel::Notifications,
+            Panel::Moderation,
+            Panel::Roles,
+            Panel::AutoMod,
+            Panel::Community,
+            Panel::Pins,
+            Panel::Saved,
+            Panel::Games,
+            Panel::Pages,
+            Panel::Polls,
+            Panel::Later,
+            Panel::Events,
+            Panel::Groups,
+            Panel::Stickers,
+            Panel::Sounds,
+            Panel::Bots,
+            Panel::Marketplace,
+            Panel::Appeals,
+            Panel::Members,
+            Panel::Sealed,
+        ];
+        for size in [80., 160.] {
+            h.view.update(h.cx, |v, cx| {
+                v.state.change_look(|l| l.turn(Dial::TEXT, size));
+                cx.notify();
+            });
+            h.cx.run_until_parked();
+            assert_eq!(dial(Dial::TEXT), size, "the text is at {size} %");
+            for panel in panels {
+                h.view.update(h.cx, |v, cx| v.toggle_panel(panel, cx));
+                h.cx.run_until_parked();
+                for (wide, high) in [(640., 480.), (1280., 800.)] {
+                    h.cx.simulate_resize(gpui::size(gpui::px(wide), gpui::px(high)));
+                    h.cx.run_until_parked();
+                    let tree = h.tree();
+                    let at: std::collections::HashMap<_, _> =
+                        tree.nodes.iter().map(|(id, n)| (*id, n)).collect();
+                    for (id, node) in &tree.nodes {
+                        let Some(b) = node.bounds() else { continue };
+                        // Nor past the sides of what holds it: a word is not cut off at its box's edge.
+                        for child in node.children() {
+                            let Some(c) = at.get(child).and_then(|n| n.bounds()) else {
+                                continue;
+                            };
+                            assert!(
+                                c.x0 >= b.x0 - 0.5 && c.x1 <= b.x1 + 0.5,
+                                "{panel:?} at {size} % in {wide}x{high}: {:?} runs from {} to {}, out of {:?} from {} to {}",
+                                at[child].label(),
+                                c.x0,
+                                c.x1,
+                                node.label(),
+                                b.x0,
+                                b.x1
+                            );
+                        }
+                        assert!(
+                            b.x0 >= -0.5 && b.x1 <= f64::from(wide) + 0.5,
+                            "{panel:?} at {size} % in {wide}x{high}: {:?} ({id:?}) runs from {} to {}",
+                            node.label(),
+                            b.x0,
+                            b.x1
+                        );
+                    }
+                }
+                h.view.update(h.cx, |v, cx| v.toggle_panel(panel, cx));
+                h.cx.run_until_parked();
+            }
+        }
+    }
+
+    /// What a panel only says, its headings and lines, is in the tree too, where it is drawn, and words that a button
+    /// already holds are not said twice (D10-34-03): the games panel, which has nothing to press when games are off,
+    /// says so, and the encryption panel, opened in a channel, says under its heading that the server can read it.
+    #[gpui::test]
+    fn what_a_panel_only_says_is_read_too(cx: &mut TestAppContext) {
+        let mut h = setup(cx);
+        let read = |h: &mut Harness, panel: Panel| {
+            h.view.update(h.cx, |v, cx| v.toggle_panel(panel, cx));
+            h.cx.run_until_parked();
+            let tree = h.tree();
+            let said: Vec<(Role, String)> = tree
+                .nodes
+                .iter()
+                .filter(|(_, n)| matches!(n.role(), Role::Label | Role::Heading))
+                .map(|(_, n)| (n.role(), n.label().unwrap_or_default().to_string()))
+                .collect();
+            let root = tree
+                .nodes
+                .iter()
+                .find(|(id, _)| *id == a11y::ROOT)
+                .unwrap()
+                .1
+                .clone();
+            for (id, node) in &tree.nodes {
+                if matches!(node.role(), Role::Label | Role::Heading) {
+                    assert!(
+                        root.children().contains(id),
+                        "{:?} is reachable",
+                        node.label()
+                    );
+                    assert!(node.bounds().is_some(), "{:?} has a place", node.label());
+                }
+            }
+            let buttons: Vec<_> = tree
+                .nodes
+                .iter()
+                .filter(|(_, n)| n.role() == Role::Button)
+                .filter_map(|(_, n)| n.bounds())
+                .collect();
+            for (_, node) in &tree.nodes {
+                let Some(b) = node.bounds().filter(|_| node.role() == Role::Label) else {
+                    continue;
+                };
+                let inside = buttons
+                    .iter()
+                    .any(|o| b.x0 >= o.x0 && b.x1 <= o.x1 && b.y0 >= o.y0 && b.y1 <= o.y1);
+                assert!(!inside, "{:?} is said by its button already", node.label());
+            }
+            h.view.update(h.cx, |v, cx| v.toggle_panel(panel, cx));
+            h.cx.run_until_parked();
+            said
+        };
+        let games = read(&mut h, Panel::Games);
+        assert!(!games.is_empty(), "the games panel says nothing: {games:?}");
+        let sealed = read(&mut h, Panel::Sealed);
+        assert!(
+            !sealed.is_empty(),
+            "the encryption panel says nothing: {sealed:?}"
+        );
+        let roles =
+            |said: &[(Role, String)], role: Role| said.iter().filter(|(r, _)| *r == role).count();
+        assert!(
+            roles(&sealed, Role::Heading) >= 1 && roles(&sealed, Role::Label) >= 1,
+            "{sealed:?}"
+        );
+        assert!(
+            sealed.iter().any(|(_, w)| w
+                == bridge_gpui_client::i18n::t(bridge_gpui_client::i18n::Msg::SealedPlain)),
+            "a channel is said not to be encrypted end to end: {sealed:?}"
+        );
+        // The groups of the look are headings, as they are drawn.
+        let look = read(&mut h, Panel::Appearance);
+        assert!(roles(&look, Role::Heading) >= 3, "{look:?}");
     }
 
     #[gpui::test]
@@ -2868,6 +3265,7 @@ mod world {
 mod presses {
     use super::*;
     use bridge_gpui_client::{
+        i18n::{self, Locale, Msg},
         messaging::{Cmd as MsgCmd, ConvKey, Event as MsgEvent},
         notifications,
         state::Panel,
@@ -3421,7 +3819,8 @@ mod presses {
         h.cx.simulate_input("Nerede?");
         h.keys("enter");
         assert!(h.drain().is_empty());
-        assert!(alerts(&mut h).iter().any(|a| a.contains("2-10")));
+        let needed = i18n::text(Locale::Tr, Msg::PollOptionsNeeded);
+        assert!(alerts(&mut h).contains(&needed.to_string()));
         let options = field(&mut h, "Seçenekler, her satırda bir tane (Shift+Enter)").unwrap();
         h.ask(options, Action::Focus);
         h.cx.simulate_input("ev");
@@ -5035,6 +5434,122 @@ mod presses {
         );
     }
 
+    /// The share picker with its advanced settings open keeps within the window from a small one to 4K: nothing past
+    /// its sides, the start and the way out always in sight, and no two buttons drawn over each other (D18-03-04,
+    /// D19-11-01, D21-01-14). It is a modal dialog to assistive technology, which is not offered what it covers.
+    #[gpui::test]
+    fn the_share_picker_keeps_its_place_in_every_window(cx: &mut TestAppContext) {
+        use bridge_gpui_client::media::{CaptureChoice, CaptureChoices, CaptureTarget};
+        if !bridge_voice::video::VIDEO_CODEC_BUILT {
+            return;
+        }
+        let mut h = with_messages(cx);
+        in_room(&mut h);
+        let open = h.button("Kamera ve ekran").expect("the button");
+        h.ask(open, Action::Click);
+        let camera = CaptureChoice::new(
+            CaptureTarget::AnyCamera,
+            "Masa kamerası ve adı uzun olan bir aygıt",
+            None,
+        );
+        h.feed(NetEvent::CaptureTargets(CaptureChoices {
+            choices: vec![camera],
+            errors: vec![],
+        }));
+        let advanced = h.button("Gelişmiş ayarlar").expect("the switch");
+        h.ask(advanced, Action::Click);
+        assert!(
+            h.button("1080p").is_some(),
+            "the advanced settings are open"
+        );
+        // A modal dialog: it holds its own buttons, and what it covers is hidden from assistive technology.
+        let (nodes, _) = h.nodes();
+        let (_, dialog) = nodes
+            .iter()
+            .find(|(id, _)| *id == a11y::SHARE_DIALOG)
+            .expect("the picker is a dialog");
+        assert!(dialog.role() == Role::Dialog && dialog.is_modal());
+        let start = h.button("Paylaşmaya başla").unwrap();
+        assert!(dialog.children().contains(&start));
+        let covered = h
+            .button("Bildirimler")
+            .expect("the header is still drawn under it");
+        let (_, covered) = nodes.iter().find(|(id, _)| *id == covered).unwrap();
+        assert!(covered.is_hidden(), "what the picker covers is not offered");
+        for (wide, high) in [
+            (560., 600.),
+            (800., 600.),
+            (1280., 800.),
+            (1920., 1080.),
+            (3840., 2160.),
+        ] {
+            h.cx.simulate_resize(gpui::size(gpui::px(wide), gpui::px(high)));
+            h.cx.run_until_parked();
+            let (nodes, _) = h.nodes();
+            let (wide, high) = (f64::from(wide), f64::from(high));
+            for (id, node) in &nodes {
+                let Some(b) = node.bounds() else { continue };
+                assert!(
+                    b.x0 >= -0.5 && b.x1 <= wide + 0.5,
+                    "{wide}x{high}: {:?} ({id:?}) runs from {} to {}",
+                    node.label(),
+                    b.x0,
+                    b.x1
+                );
+            }
+            for name in ["Paylaşmaya başla", "Vazgeç"] {
+                let id = h
+                    .button(name)
+                    .unwrap_or_else(|| panic!("{name} at {wide}x{high}"));
+                let (_, node) = nodes.iter().find(|(n, _)| *n == id).unwrap();
+                let b = node.bounds().expect("drawn");
+                assert!(
+                    b.y0 >= -0.5 && b.y1 <= high + 0.5,
+                    "{name} at {wide}x{high} is out of sight: {b:?}"
+                );
+            }
+            // The picker's own buttons wholly in the window are never drawn over one another.
+            let own = [
+                "Paylaşmaya başla",
+                "Vazgeç",
+                "Gelişmiş ayarlar",
+                "1080p",
+                "4320p",
+                "Kaynak boyutu",
+                "240",
+                "Otomatik",
+                "İşlemci",
+                "Bridge seçsin",
+                "Ekran kartı",
+            ];
+            let shown: Vec<_> = nodes
+                .iter()
+                .filter(|(_, n)| {
+                    n.role() == Role::Button && n.label().is_some_and(|l| own.contains(&l))
+                })
+                .filter_map(|(_, n)| {
+                    n.bounds()
+                        .map(|b| (n.label().unwrap_or_default().to_string(), b))
+                })
+                .filter(|(_, b)| b.y0 >= 0. && b.y1 <= high && b.x1 - b.x0 > 1. && b.y1 - b.y0 > 1.)
+                .collect();
+            for (i, (a, x)) in shown.iter().enumerate() {
+                for (b, y) in &shown[i + 1..] {
+                    let over = x.x0 < y.x1 - 0.5
+                        && y.x0 < x.x1 - 0.5
+                        && x.y0 < y.y1 - 0.5
+                        && y.y0 < x.y1 - 0.5;
+                    let inside = (x.x0 <= y.x0 && x.x1 >= y.x1 && x.y0 <= y.y0 && x.y1 >= y.y1)
+                        || (y.x0 <= x.x0 && y.x1 >= x.x1 && y.y0 <= x.y0 && y.y1 >= x.y1);
+                    assert!(
+                        !over || inside,
+                        "{wide}x{high}: {a:?} {x:?} and {b:?} {y:?} overlap"
+                    );
+                }
+            }
+        }
+    }
+
     #[gpui::test]
     fn what_is_shared_is_chosen_first_and_looked_for_by_name(cx: &mut TestAppContext) {
         use bridge_gpui_client::media::{
@@ -6204,4 +6719,50 @@ mod presses {
         assert!(!h.view.read_with(h.cx, open));
         assert_eq!(h.focused(), "Mesaj", "typing works again");
     }
+}
+
+/// The keys that fold the navigation away and bring it back (D12-04-08): the sidebar with Ctrl+B (Cmd on a Mac), the
+/// rail of servers and modules with Ctrl+Shift+B; each again brings it back.
+#[gpui::test]
+fn the_navigation_folds_away_and_comes_back_by_its_keys(cx: &mut TestAppContext) {
+    let mut h = setup(cx);
+    let folded = |h: &mut Harness| {
+        h.view.read_with(h.cx, |v, _| {
+            (v.state.layout.sidebar_hidden, v.state.layout.rail_hidden)
+        })
+    };
+    assert_eq!(folded(&mut h), (false, false));
+    h.cx.simulate_keystrokes("secondary-b");
+    assert_eq!(folded(&mut h), (true, false), "the sidebar folds away");
+    h.cx.simulate_keystrokes("secondary-shift-b");
+    assert_eq!(folded(&mut h), (true, true), "the rail too");
+    h.cx.simulate_keystrokes("secondary-b");
+    h.cx.simulate_keystrokes("secondary-shift-b");
+    assert_eq!(folded(&mut h), (false, false), "and both come back");
+}
+
+/// The command key with a number opens the modules from anywhere, in the order of their list (D12-04-07): the
+/// community's, the workspace's, the knowledge's, the media's and the automation's first panel; a module that needs a
+/// voice room says so rather than opening.
+#[gpui::test]
+fn the_number_keys_open_the_modules_from_anywhere(cx: &mut TestAppContext) {
+    let mut h = setup(cx);
+    let panel = |h: &mut Harness| h.view.read_with(h.cx, |v, _| v.state.active_panel);
+    for (key, opened) in [
+        ("secondary-2", Panel::Servers),
+        ("secondary-5", Panel::Events),
+        ("secondary-6", Panel::Pages),
+        ("secondary-7", Panel::Sounds),
+        ("secondary-8", Panel::Bots),
+    ] {
+        h.cx.simulate_keystrokes(key);
+        assert_eq!(panel(&mut h), Some(opened), "{key}");
+    }
+    h.view.update(h.cx, |v, _| v.state.inbox.notice = None);
+    h.cx.simulate_keystrokes("secondary-3");
+    let notice = h.view.read_with(h.cx, |v, _| v.state.inbox.notice.clone());
+    assert!(
+        notice.is_some(),
+        "Play needs a voice room first, and says so"
+    );
 }

@@ -785,9 +785,11 @@ pub struct VoicePrefs {
     pub output_device: Option<String>,
     /// How loud a person is heard, in percent, by user id. Who is not named is heard as sent.
     pub volumes: BTreeMap<String, u8>,
-    /// The microphone's echo canceller and noise suppressor (D15-04-12) are on unless the person turned them off.
+    /// The microphone's echo canceller, noise suppressor (D15-04-12) and automatic gain (D14-03-03) are on unless the
+    /// person turned them off.
     pub echo_off: bool,
     pub noise_off: bool,
+    pub gain_off: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -803,6 +805,38 @@ pub struct AudioDevices {
     pub inputs: Vec<DeviceChoice>,
     pub outputs: Vec<DeviceChoice>,
     pub error: Option<String>,
+}
+
+const DEVICES_EVERY_MS: i64 = 10_000;
+
+/// What to say of the devices between two readings: one that went away and was chosen comes first, since the call
+/// now goes through the system's own; then one that came. Nothing when nothing changed.
+fn device_change(before: &AudioDevices, now: &AudioDevices, prefs: &VoicePrefs) -> Option<String> {
+    let both = |list: &AudioDevices| {
+        list.inputs
+            .iter()
+            .chain(&list.outputs)
+            .map(|d| (d.id.clone(), d.name.clone()))
+            .collect::<Vec<_>>()
+    };
+    let (was, is) = (both(before), both(now));
+    let chosen = [&prefs.input_device, &prefs.output_device];
+    let went = was.iter().find(|(id, _)| {
+        !is.iter().any(|(i, _)| i == id) && chosen.iter().any(|c| c.as_deref() == Some(id))
+    });
+    if let Some((_, name)) = went {
+        return Some(crate::i18n::tf(
+            crate::i18n::Msg::DeviceWent,
+            &[("name", name)],
+        ));
+    }
+    let came = is
+        .iter()
+        .find(|(id, _)| !was.iter().any(|(w, _)| w == id))?;
+    Some(crate::i18n::tf(
+        crate::i18n::Msg::DeviceCame,
+        &[("name", &came.1)],
+    ))
 }
 
 /// Live meters (0–100 peak) and whether the microphone is transmitting now.
@@ -980,6 +1014,8 @@ pub enum NetEvent {
     },
     AudioDevices(AudioDevices),
     AudioLevels(AudioLevels),
+    /// Sound packets come and lost, by person in the voice room, since their sound was taken.
+    Hearing(HashMap<String, (u64, u64)>),
     /// Who else is in the voice channel, and who of them speaks.
     VoicePeople {
         attempt: u64,
@@ -1340,7 +1376,13 @@ pub struct AppState {
     /// Pictures that no message brought: stickers, servers, this person.
     pub(crate) pictures: Vec<String>,
     pub audio_devices: AudioDevices,
+    /// When the devices were last asked for during a call, so that one plugged in or out is noticed (D15-02-03).
+    pub(crate) devices_asked_at: i64,
+    /// The call whose readings `devices_asked_at` counts: a new one starts the count, as its devices were just opened.
+    devices_call: u64,
     pub audio_levels: AudioLevels,
+    /// How well each person in the voice room comes through.
+    pub hearing: crate::hearing::Hearings,
     pub capture_targets: CaptureChoices,
     pub capture_status: CaptureStatus,
     /// Controller Pass in this voice room, as the backend last published it.
@@ -1644,6 +1686,7 @@ impl AppState {
         self.clear_draw_activity_panel();
         self.clear_watch_panel();
         self.control = ControlUi::default();
+        self.hearing.clear();
         self.close_world(None);
     }
 
@@ -1738,7 +1781,7 @@ impl AppState {
                 let notice = world.is_none().then_some(WorldNotice::Failed);
                 self.close_world(notice);
                 self.world = world;
-                if let Some(own) = self.world.as_ref().and_then(WorldUi::own) {
+                if let Some(own) = self.world.as_deref().and_then(bridge_play::WorldUi::own) {
                     self.world_look = own.look;
                 }
                 // The seat in a match waits a while for its player.
@@ -3625,6 +3668,24 @@ impl AppState {
         }
     }
 
+    /// During a call the devices are read again now and then: the system tells no program when one is plugged in or
+    /// out. Each reading runs apart from the call.
+    pub fn devices_due(&mut self, now: i64) -> Vec<Command> {
+        if self.voice.is_none() {
+            return vec![];
+        }
+        if self.devices_call != self.voice_attempt {
+            self.devices_call = self.voice_attempt;
+            self.devices_asked_at = now;
+            return vec![];
+        }
+        if now - self.devices_asked_at < DEVICES_EVERY_MS {
+            return vec![];
+        }
+        self.devices_asked_at = now;
+        vec![Command::ListAudioDevices]
+    }
+
     /// Next input device (default → each device → default). Applies at the next join.
     pub fn cycle_input_device(&mut self) -> Vec<Command> {
         if self.audio_devices.inputs.is_empty() {
@@ -4101,6 +4162,14 @@ impl AppState {
                 vec![]
             }
             NetEvent::AudioDevices(devices) => {
+                // In a call, a device plugged in or out is said; not on the first reading, nor outside a call.
+                if self.voice.is_some()
+                    && !self.audio_devices.inputs.is_empty()
+                    && let Some(words) =
+                        device_change(&self.audio_devices, &devices, &self.voice_prefs)
+                {
+                    self.inbox.notice = Some(words);
+                }
                 // A chosen device that disappeared falls back to the default until it is there again.
                 let keep = |id: &Option<String>, list: &[DeviceChoice]| {
                     id.clone().filter(|id| list.iter().any(|d| &d.id == id))
@@ -4127,6 +4196,12 @@ impl AppState {
                     .is_some_and(|v| v.phase == VoicePhase::Connected)
                 {
                     self.audio_levels = levels;
+                }
+                vec![]
+            }
+            NetEvent::Hearing(counts) => {
+                if self.voice_connected() {
+                    self.hearing.counted(counts);
                 }
                 vec![]
             }
@@ -4179,8 +4254,9 @@ impl AppState {
             }
             NetEvent::VoicePeople { attempt, people } => {
                 if attempt == self.voice_attempt && self.voice_connected() {
+                    // cue_voice_people owns the roster update and compares it to the
+                    // previous snapshot before emitting join/leave announcements.
                     self.cue_voice_people(attempt, &people);
-                    self.voice_people = people;
                 }
                 vec![]
             }
@@ -4895,7 +4971,8 @@ impl AppState {
     }
 
     /// Messages that have not got through yet, and are still tried.
-    pub(crate) fn waiting_to_send(&self) -> usize {
+    /// How many messages wait for the connection to go out, as the control center shows them (D29-06-09).
+    pub fn waiting_to_send(&self) -> usize {
         let logs = self.logs.values().chain(self.inbox.logs.values());
         let rows = logs.flat_map(|log| &log.rows);
         rows.filter(|r| matches!(r.delivery, Delivery::Sending { .. }))
@@ -5148,5 +5225,114 @@ mod moderation_confirmation_tests {
         state.apply(NetEvent::Connection(ConnState::Offline));
         assert!(state.confirm_action.is_none());
         assert!(state.moderation.is_none());
+    }
+}
+
+#[cfg(test)]
+mod device_tests {
+    use super::*;
+
+    fn device(id: &str, name: &str) -> DeviceChoice {
+        DeviceChoice {
+            id: id.into(),
+            name: name.into(),
+            is_default: false,
+        }
+    }
+
+    fn devices(inputs: &[(&str, &str)], outputs: &[(&str, &str)]) -> AudioDevices {
+        AudioDevices {
+            inputs: inputs.iter().map(|(i, n)| device(i, n)).collect(),
+            outputs: outputs.iter().map(|(i, n)| device(i, n)).collect(),
+            ..AudioDevices::default()
+        }
+    }
+
+    #[test]
+    fn during_a_call_the_devices_are_read_every_ten_seconds_from_when_it_began() {
+        let mut s = AppState::default();
+        assert!(s.devices_due(50_000).is_empty(), "no call, nothing read");
+        let joined = |s: &mut AppState| {
+            s.voice_attempt += 1;
+            s.voice = Some(VoiceUi {
+                channel_id: "v1".into(),
+                phase: VoicePhase::Connected,
+                sent_frames: 0,
+                peers: 0,
+                received_rtp: 0,
+                lost_rtp: 0,
+            });
+        };
+        joined(&mut s);
+        assert!(s.devices_due(60_000).is_empty(), "just opened");
+        assert!(s.devices_due(69_999).is_empty());
+        assert_eq!(s.devices_due(70_000), [Command::ListAudioDevices]);
+        assert!(s.devices_due(75_000).is_empty());
+        assert_eq!(s.devices_due(80_000), [Command::ListAudioDevices]);
+        // Another call counts from its own beginning.
+        joined(&mut s);
+        assert!(s.devices_due(81_000).is_empty());
+        assert_eq!(s.devices_due(91_000), [Command::ListAudioDevices]);
+    }
+
+    #[test]
+    fn a_device_plugged_in_or_out_is_said_and_the_chosen_one_gone_first() {
+        let prefs = VoicePrefs {
+            input_device: Some("usb".into()),
+            ..VoicePrefs::default()
+        };
+        let before = devices(
+            &[("mic", "Built-in"), ("usb", "Headset")],
+            &[("spk", "Speakers")],
+        );
+        assert_eq!(device_change(&before, &before, &prefs), None);
+        let came = devices(
+            &[("mic", "Built-in"), ("usb", "Headset"), ("bt", "Earbuds")],
+            &[("spk", "Speakers")],
+        );
+        assert!(
+            device_change(&before, &came, &prefs)
+                .unwrap()
+                .contains("Earbuds")
+        );
+        // The chosen one went away, and another came at the same time: the one the call lost is said.
+        let swapped = devices(
+            &[("mic", "Built-in"), ("bt", "Earbuds")],
+            &[("spk", "Speakers")],
+        );
+        assert!(
+            device_change(&before, &swapped, &prefs)
+                .unwrap()
+                .contains("Headset")
+        );
+        // One that was not chosen going away changes nothing of the call.
+        let fewer = devices(&[("usb", "Headset")], &[("spk", "Speakers")]);
+        assert_eq!(device_change(&before, &fewer, &prefs), None);
+    }
+
+    #[test]
+    fn camera_mic_and_screen_never_enable_without_explicit_action() {
+        let mut state = AppState::default();
+        assert!(state.voice.is_none());
+        assert!(!state.capture_status.camera);
+        assert!(!state.capture_status.screen);
+        assert!(state.capture_status.running.is_empty());
+
+        let me: User = serde_json::from_value(serde_json::json!({
+            "_id": "u1",
+            "username": "ada",
+            "displayName": "Ada"
+        }))
+        .unwrap();
+        let cmds = state.apply(NetEvent::LoggedIn { user: me });
+        assert!(state.voice.is_none());
+        assert!(!state.capture_status.camera);
+        assert!(!state.capture_status.screen);
+        assert!(
+            !cmds
+                .iter()
+                .any(|c| matches!(c, Command::JoinVoice { .. } | Command::Capture { .. })),
+            "login must never auto-enable microphone, camera, or screen capture"
+        );
     }
 }

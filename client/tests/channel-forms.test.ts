@@ -254,4 +254,85 @@ describe('the forms of a channel', () => {
     render(FormsPart, { channelId: 'c1', changed: 0 });
     expect(await screen.findByRole('alert')).toBeTruthy();
   });
+
+  it('undoes and redoes what was changed in a form being made, and saves what is shown (D10-20-09)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      replies[`PUT ${B}/f1`] = [200, { id: 'f1' }];
+      render(FormsPart, { channelId: 'c1', changed: 0 });
+      await press(/^Edit/);
+      await screen.findByRole('button', { name: 'Undo' });
+      const undo = () => screen.getByRole('button', { name: 'Undo' }) as HTMLButtonElement;
+      const redo = () => screen.getByRole('button', { name: 'Redo' }) as HTMLButtonElement;
+      expect(undo().disabled && redo().disabled).toBe(true);
+      const title = screen.getByLabelText('Name of the form') as HTMLInputElement;
+      for (const word of ['P', 'Pi', 'Pic']) { await fireEvent.input(title, { target: { value: word } }); vi.advanceTimersByTime(100); }
+      vi.advanceTimersByTime(2_000);
+      await press('+ Add a question');
+      expect(screen.getAllByRole('group')).toHaveLength(6);
+      await waitFor(() => expect(undo().disabled).toBe(false));
+      await fireEvent.click(undo());
+      await waitFor(() => expect(screen.getAllByRole('group')).toHaveLength(5));
+      expect((screen.getByLabelText('Name of the form') as HTMLInputElement).value).toBe('Pic');
+      await fireEvent.click(undo());
+      await waitFor(() => expect((screen.getByLabelText('Name of the form') as HTMLInputElement).value).toBe('Picnic'));
+      expect(undo().disabled).toBe(true);
+      await fireEvent.click(redo());
+      await waitFor(() => expect((screen.getByLabelText('Name of the form') as HTMLInputElement).value).toBe('Pic'));
+      await fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
+      await waitFor(() => expect(screen.getAllByRole('group')).toHaveLength(6));
+      await fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+      await waitFor(() => expect(screen.getAllByRole('group')).toHaveLength(5));
+      await press('Save the form');
+      await waitFor(() => expect(asked(`PUT ${B}/f1`)).toHaveLength(1));
+      expect(asked(`PUT ${B}/f1`)[0]!.body).toMatchObject({ title: 'Pic' });
+      expect(asked(`PUT ${B}/f1`)[0]!.body.questions).toHaveLength(5);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('lists the earlier versions of a form and brings one back as a step that can be undone, kept when saved (D10-20-10)', async () => {
+    const OLD = { version: 1, title: 'Lunch', description: 'Earlier', anonymous: true, questions: [QS[0]], savedAt: Date.UTC(2026, 11, 30, 9) };
+    replies[`GET ${B}/f1/versions`] = [200, { versions: [{ version: 1, title: 'Lunch', questions: 1, savedAt: OLD.savedAt }] }];
+    replies[`GET ${B}/f1/versions/1`] = [200, OLD];
+    replies[`PUT ${B}/f1`] = [200, { id: 'f1' }];
+    render(FormsPart, { channelId: 'c1', changed: 0 });
+    await press(/^Edit/);
+    await press('Earlier versions');
+    const list = await screen.findByTestId('form-versions');
+    expect(list.textContent).toContain('Version 1');
+    expect(list.textContent).toContain('Lunch, 1 questions');
+    await press('Edit this version');
+    await waitFor(() => expect((screen.getByLabelText('Name of the form') as HTMLInputElement).value).toBe('Lunch'));
+    expect(screen.getAllByRole('group')).toHaveLength(1);
+    expect(screen.queryByTestId('form-versions')).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain('as it was in that version');
+    expect(sent.filter((x) => x.what.startsWith('PUT'))).toEqual([]);
+    const undo = screen.getByRole('button', { name: 'Undo' }) as HTMLButtonElement;
+    await waitFor(() => expect(undo.disabled).toBe(false));
+    await fireEvent.click(undo);
+    await waitFor(() => expect(screen.getAllByRole('group')).toHaveLength(5));
+    await fireEvent.click(screen.getByRole('button', { name: 'Redo' }));
+    await waitFor(() => expect(screen.getAllByRole('group')).toHaveLength(1));
+    await press('Save the form');
+    await waitFor(() => expect(asked(`PUT ${B}/f1`)).toHaveLength(1));
+    expect(asked(`PUT ${B}/f1`)[0]!.body).toMatchObject({ title: 'Lunch', description: 'Earlier', anonymous: true });
+    expect(asked(`PUT ${B}/f1`)[0]!.body.questions).toEqual([expect.objectContaining({ id: 'name', label: 'Name' })]);
+  });
+
+  it('says why earlier versions cannot be shown, and offers none for a form not yet made', async () => {
+    replies[`GET ${B}/f1/versions`] = [403, { code: 'NOT_YOURS' }];
+    render(FormsPart, { channelId: 'c1', changed: 0 });
+    await press('+ New form');
+    expect(screen.queryByRole('button', { name: 'Earlier versions' })).toBeNull();
+    await press('Cancel');
+    await press(/^Edit/);
+    await press('Earlier versions');
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.queryByTestId('form-versions')).toBeNull();
+    replies[`GET ${B}/f1/versions`] = [200, { versions: [] }];
+    await press('Earlier versions');
+    expect((await screen.findByTestId('form-versions')).textContent).toContain('No earlier versions yet.');
+  });
 });

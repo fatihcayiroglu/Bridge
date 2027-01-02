@@ -10,7 +10,6 @@ import { test, expect, type APIRequestContext, type Page } from '@playwright/tes
 import { settleFirefoxCoopSwap } from '../helpers/apiTest';
 import { AxeBuilder } from '@axe-core/playwright';
 import { registerFreshUser, loginViaUI, createTestServer, createTestChannel, sendApiMessage, reloadPage } from '../helpers/bridge';
-import { stallEvidence } from '../helpers/stall-evidence';
 
 const SHOTS = process.env.SURFACES_SHOTS;
 const ONLY = process.env.SURFACES?.split(',');
@@ -142,8 +141,7 @@ async function each(page: Page, action: string, run: (where: string) => Promise<
   for (let at = 0; at < count; at += 1) {
     const tab = tabs.nth(at);
     const id = await tab.getAttribute('data-tab') ?? await tab.getAttribute('id') ?? String(at);
-    // Evidence only on a failed wait (WebKit, Quality Gate 52918745410); the same error is thrown.
-    try { await tab.click(); } catch (error) { await stallEvidence(`${action}:${id}`, page, tab); throw error; }
+    await tab.click();
     await page.waitForTimeout(450);
     await run(`${action}:${id}`);
   }
@@ -173,6 +171,7 @@ LOCALES.forEach((locale, at) => test(`surfaces in ${locale}`, async ({ page, req
         if (SHOTS && at < 2 && width < 7680) await page.screenshot({ path: path.join(SHOTS, `${locale}-${where.replace(/\W+/g, '_')}-${width}.png`) });
       }
       await page.setViewportSize({ width: 1366, height: 768 });
+      await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
     });
     await reloadPage(page);
     await expect(page.locator('#app')).toBeVisible({ timeout: 25_000 });

@@ -112,6 +112,241 @@ describe('the Rust rules decide as the TypeScript rules (ADR-0019)', () => {
     }
   });
 
+  it('mini-golf on a community course: the Rust rules read the same courses and play them alike (D10-20-02)', () => {
+    type Case = { raw: unknown; course: unknown };
+    const cases = JSON.parse(readFileSync(join(__dirname, '../../rust/bridge-game-core/vectors/golf-courses.json'), 'utf8')) as Case[];
+    const ts = GAME_MODULES.find(m => m.id === 'mini-golf')!;
+    const rust = rustModule(rules, ts);
+    // A course the TypeScript rules refuse never reaches the Rust ones; one they read, the Rust ones read alike.
+    for (const { raw, course } of cases) {
+      const setup = ts.parseSetup!({ course: raw });
+      expect(setup === null ? null : plain((setup as { course: unknown }).course)).toEqual(course);
+      if (setup === null) expect(() => rules.create('mini-golf', ['a', 'b'], 1, {}, { course: raw })).toThrow('invalid_setup');
+    }
+    expect(() => rules.create('mini-football', ['a', 'b'], 1, {}, { course: (cases[0] as Case).raw })).toThrow('invalid_setup');
+    const setup = ts.parseSetup!({ course: (cases[0] as Case).raw });
+    for (let m = 0; m < 6; m++) {
+      const r = new Rng(77 + m * 31);
+      const players = Array.from({ length: 2 + r.int(3) }, (_, i) => `c${m}x${i}`);
+      const seed = 1 + r.int(2 ** 31);
+      const a = ts.create(players, new Rng(seed), setup);
+      const b = rust.create(players, new Rng(seed), setup);
+      for (let step = 0; step < 1500 && !(ts.result(a) as { finished: boolean }).finished; step++) {
+        const raw = randomInput(ts, r);
+        const pa = ts.parseInput(raw);
+        if (pa !== null && step % 4 === 0) {
+          const who = players[r.int(players.length)]!;
+          expect([step, refusal(() => rust.apply(b, who, rust.parseInput(raw)))]).toEqual([step, refusal(() => ts.apply(a, who, pa))]);
+        }
+        ts.tick(a, 0.05);
+        rust.tick(b, 0.05);
+        if (step % 25 === 0) expect([step, firstDifference(plain(ts.view(a, players[0]!)), rust.view(b, players[0]!))]).toEqual([step, null]);
+      }
+      expect(firstDifference(plain(ts.result(a)), rust.result(b))).toBeNull();
+    }
+  });
+
+  it('Parkour Party on a community course: the Rust rules read the same courses and run them alike (D10-20-02)', () => {
+    type Case = { raw: unknown; course: unknown };
+    const cases = JSON.parse(readFileSync(join(__dirname, '../../rust/bridge-game-core/vectors/parkour-courses.json'), 'utf8')) as Case[];
+    const ts = GAME_MODULES.find(m => m.id === 'parkour-party')!;
+    const rust = rustModule(rules, ts);
+    for (const { raw, course } of cases) {
+      const setup = ts.parseSetup!({ course: raw });
+      expect(setup === null ? null : plain((setup as { course: unknown }).course)).toEqual(course);
+      if (setup === null) expect(() => rules.create('parkour-party', ['a', 'b'], 1, {}, { course: raw })).toThrow('invalid_setup');
+    }
+    const setup = ts.parseSetup!({ course: (cases[0] as Case).raw });
+    for (let m = 0; m < 4; m++) {
+      const r = new Rng(91 + m * 17);
+      const players = Array.from({ length: 2 + r.int(4) }, (_, i) => `k${m}x${i}`);
+      const seed = 1 + r.int(2 ** 31);
+      const a = ts.create(players, new Rng(seed), setup);
+      const b = rust.create(players, new Rng(seed), setup);
+      for (let step = 0; step < 1200 && !(ts.result(a) as { finished: boolean }).finished; step++) {
+        const raw = randomInput(ts, r);
+        const pa = ts.parseInput(raw);
+        if (pa !== null && step % 3 === 0) {
+          const who = players[r.int(players.length)]!;
+          expect([step, refusal(() => rust.apply(b, who, rust.parseInput(raw)))]).toEqual([step, refusal(() => ts.apply(a, who, pa))]);
+        }
+        ts.tick(a, 0.05);
+        rust.tick(b, 0.05);
+        if (step % 25 === 0) expect([step, firstDifference(plain(ts.view(a, players[0]!)), rust.view(b, players[0]!))]).toEqual([step, null]);
+      }
+      expect(firstDifference(plain(ts.result(a)), rust.result(b))).toBeNull();
+    }
+  });
+
+  it('Mini Kart Racing on a community track: the Rust rules read the same tracks and race them alike (D10-20-02)', () => {
+    type Case = { raw: unknown; course: unknown };
+    const cases = JSON.parse(readFileSync(join(__dirname, '../../rust/bridge-game-core/vectors/kart-tracks.json'), 'utf8')) as Case[];
+    const ts = GAME_MODULES.find(m => m.id === 'mini-kart-racing')!;
+    const rust = rustModule(rules, ts);
+    for (const { raw, course } of cases) {
+      const setup = ts.parseSetup!({ course: raw });
+      expect(setup === null ? null : plain((setup as { course: unknown }).course)).toEqual(course);
+      if (setup === null) expect(() => rules.create('mini-kart-racing', ['a', 'b'], 1, {}, { course: raw })).toThrow('invalid_setup');
+    }
+    const setup = ts.parseSetup!({ course: (cases[0] as Case).raw });
+    for (let m = 0; m < 4; m++) {
+      const r = new Rng(73 + m * 19);
+      const players = Array.from({ length: 2 + r.int(6) }, (_, i) => `k${m}x${i}`);
+      const seed = 1 + r.int(2 ** 31);
+      const a = ts.create(players, new Rng(seed), setup);
+      const b = rust.create(players, new Rng(seed), setup);
+      for (let step = 0; step < 1500 && !(ts.result(a) as { finished: boolean }).finished; step++) {
+        const raw = randomInput(ts, r);
+        const pa = ts.parseInput(raw);
+        if (pa !== null && step % 3 === 0) {
+          const who = players[r.int(players.length)]!;
+          expect([step, refusal(() => rust.apply(b, who, rust.parseInput(raw)))]).toEqual([step, refusal(() => ts.apply(a, who, pa))]);
+        }
+        ts.tick(a, 0.05);
+        rust.tick(b, 0.05);
+        if (step % 25 === 0) expect([step, firstDifference(plain(ts.view(a, players[0]!)), rust.view(b, players[0]!))]).toEqual([step, null]);
+      }
+      expect(firstDifference(plain(ts.result(a)), rust.result(b))).toBeNull();
+    }
+  });
+
+  it('Last One Standing on a community floor: the Rust rules read the same floors and play them alike (D10-20-02)', () => {
+    type Case = { raw: unknown; course: unknown };
+    const cases = JSON.parse(readFileSync(join(__dirname, '../../rust/bridge-game-core/vectors/lastone-floors.json'), 'utf8')) as Case[];
+    const ts = GAME_MODULES.find(m => m.id === 'last-one-standing')!;
+    const rust = rustModule(rules, ts);
+    for (const { raw, course } of cases) {
+      const setup = ts.parseSetup!({ course: raw });
+      expect(setup === null ? null : plain((setup as { course: unknown }).course)).toEqual(course);
+      if (setup === null) expect(() => rules.create('last-one-standing', ['a', 'b'], 1, {}, { course: raw })).toThrow('invalid_setup');
+    }
+    for (const which of [0, 1]) {
+      const setup = ts.parseSetup!({ course: (cases[which] as Case).raw });
+      for (let m = 0; m < 3; m++) {
+        const r = new Rng(41 + m * 23 + which * 7);
+        const players = Array.from({ length: 2 + r.int(15) }, (_, i) => `f${m}x${i}`);
+        const seed = 1 + r.int(2 ** 31);
+        const a = ts.create(players, new Rng(seed), setup);
+        const b = rust.create(players, new Rng(seed), setup);
+        expect(firstDifference(plain(ts.view(a, players[0]!)), rust.view(b, players[0]!))).toBeNull();
+        for (let step = 0; step < 1500 && !(ts.result(a) as { finished: boolean }).finished; step++) {
+          const raw = randomInput(ts, r);
+          const pa = ts.parseInput(raw);
+          if (pa !== null && step % 3 === 0) {
+            const who = players[r.int(players.length)]!;
+            expect([step, refusal(() => rust.apply(b, who, rust.parseInput(raw)))]).toEqual([step, refusal(() => ts.apply(a, who, pa))]);
+          }
+          ts.tick(a, 0.05);
+          rust.tick(b, 0.05);
+          if (step % 25 === 0) expect([step, firstDifference(plain(ts.view(a, players[0]!)), rust.view(b, players[0]!))]).toEqual([step, null]);
+        }
+        expect(firstDifference(plain(ts.result(a)), rust.result(b))).toBeNull();
+      }
+    }
+  });
+
+  it('Hide & Seek in a community maze: the Rust rules read the same mazes and play them alike (D10-20-02)', () => {
+    type Case = { raw: unknown; course: unknown };
+    const cases = JSON.parse(readFileSync(join(__dirname, '../../rust/bridge-game-core/vectors/hideseek-mazes.json'), 'utf8')) as Case[];
+    const ts = GAME_MODULES.find(m => m.id === 'hide-and-seek')!;
+    const rust = rustModule(rules, ts);
+    for (const { raw, course } of cases) {
+      const setup = ts.parseSetup!({ course: raw });
+      expect(setup === null ? null : plain((setup as { course: unknown }).course)).toEqual(course);
+      if (setup === null) expect(() => rules.create('hide-and-seek', ['a', 'b', 'c'], 1, {}, { course: raw })).toThrow('invalid_setup');
+    }
+    for (const which of [0, 1]) {
+      const setup = ts.parseSetup!({ course: (cases[which] as Case).raw });
+      for (let m = 0; m < 3; m++) {
+        const r = new Rng(53 + m * 29 + which * 11);
+        const players = Array.from({ length: 3 + r.int(10) }, (_, i) => `h${m}x${i}`);
+        const seed = 1 + r.int(2 ** 31);
+        const a = ts.create(players, new Rng(seed), setup);
+        const b = rust.create(players, new Rng(seed), setup);
+        for (let step = 0; step < 3000 && !(ts.result(a) as { finished: boolean }).finished; step++) {
+          const raw = randomInput(ts, r);
+          const pa = ts.parseInput(raw);
+          if (pa !== null && step % 3 === 0) {
+            const who = players[r.int(players.length)]!;
+            expect([step, refusal(() => rust.apply(b, who, rust.parseInput(raw)))]).toEqual([step, refusal(() => ts.apply(a, who, pa))]);
+          }
+          ts.tick(a, 0.05);
+          rust.tick(b, 0.05);
+          if (step % 50 === 0) for (const who of players) expect([step, who, firstDifference(plain(ts.view(a, who)), rust.view(b, who))]).toEqual([step, who, null]);
+        }
+        expect(firstDifference(plain(ts.result(a)), rust.result(b))).toBeNull();
+      }
+    }
+  });
+
+  it('Mini Football on a community pitch: the Rust rules read the same pitches and play them alike (D10-20-02)', () => {
+    type Case = { raw: unknown; course: unknown };
+    const cases = JSON.parse(readFileSync(join(__dirname, '../../rust/bridge-game-core/vectors/football-pitches.json'), 'utf8')) as Case[];
+    const ts = GAME_MODULES.find(m => m.id === 'mini-football')!;
+    const rust = rustModule(rules, ts);
+    for (const { raw, course } of cases) {
+      const setup = ts.parseSetup!({ course: raw });
+      expect(setup === null ? null : plain((setup as { course: unknown }).course)).toEqual(course);
+      if (setup === null) expect(() => rules.create('mini-football', ['a', 'b'], 1, {}, { course: raw })).toThrow('invalid_setup');
+    }
+    for (const which of [0, 1]) {
+      const setup = ts.parseSetup!({ course: (cases[which] as Case).raw });
+      for (let m = 0; m < 3; m++) {
+        const r = new Rng(61 + m * 31 + which * 13);
+        const players = Array.from({ length: 2 + r.int(9) }, (_, i) => `b${m}x${i}`);
+        const seed = 1 + r.int(2 ** 31);
+        const a = ts.create(players, new Rng(seed), setup);
+        const b = rust.create(players, new Rng(seed), setup);
+        for (let step = 0; step < 2000 && !(ts.result(a) as { finished: boolean }).finished; step++) {
+          const raw = randomInput(ts, r);
+          const pa = ts.parseInput(raw);
+          if (pa !== null && step % 3 === 0) {
+            const who = players[r.int(players.length)]!;
+            expect([step, refusal(() => rust.apply(b, who, rust.parseInput(raw)))]).toEqual([step, refusal(() => ts.apply(a, who, pa))]);
+          }
+          ts.tick(a, 0.05);
+          rust.tick(b, 0.05);
+          if (step % 25 === 0) expect([step, firstDifference(plain(ts.view(a, players[0]!)), rust.view(b, players[0]!))]).toEqual([step, null]);
+        }
+        expect(firstDifference(plain(ts.result(a)), rust.result(b))).toBeNull();
+      }
+    }
+  });
+
+  it('Dodgeball Arena on a community court: the Rust rules read the same courts and play them alike (D10-20-02)', () => {
+    type Case = { raw: unknown; course: unknown };
+    const cases = JSON.parse(readFileSync(join(__dirname, '../../rust/bridge-game-core/vectors/dodgeball-courts.json'), 'utf8')) as Case[];
+    const ts = GAME_MODULES.find(m => m.id === 'dodgeball-arena')!;
+    const rust = rustModule(rules, ts);
+    for (const { raw, course } of cases) {
+      const setup = ts.parseSetup!({ course: raw });
+      expect(setup === null ? null : plain((setup as { course: unknown }).course)).toEqual(course);
+      if (setup === null) expect(() => rules.create('dodgeball-arena', ['a', 'b'], 1, {}, { course: raw })).toThrow('invalid_setup');
+    }
+    for (const which of [0, 1]) {
+      const setup = ts.parseSetup!({ course: (cases[which] as Case).raw });
+      for (let m = 0; m < 3; m++) {
+        const r = new Rng(67 + m * 29 + which * 11);
+        const players = Array.from({ length: 2 + r.int(9) }, (_, i) => `b${m}x${i}`);
+        const seed = 1 + r.int(2 ** 31);
+        const a = ts.create(players, new Rng(seed), setup);
+        const b = rust.create(players, new Rng(seed), setup);
+        for (let step = 0; step < 2000 && !(ts.result(a) as { finished: boolean }).finished; step++) {
+          const raw = randomInput(ts, r);
+          const pa = ts.parseInput(raw);
+          if (pa !== null && step % 3 === 0) {
+            const who = players[r.int(players.length)]!;
+            expect([step, refusal(() => rust.apply(b, who, rust.parseInput(raw)))]).toEqual([step, refusal(() => ts.apply(a, who, pa))]);
+          }
+          ts.tick(a, 0.05);
+          rust.tick(b, 0.05);
+          if (step % 25 === 0) expect([step, firstDifference(plain(ts.view(a, players[0]!)), rust.view(b, players[0]!))]).toEqual([step, null]);
+        }
+        expect(firstDifference(plain(ts.result(a)), rust.result(b))).toBeNull();
+      }
+    }
+  });
+
   it('Tower Chaos with rigid bodies plays the recorded match to the bit (as natively on every processor)', () => {
     type Kept = { seed: number; players: string[]; waits: number[]; frames: unknown[] };
     const kept = JSON.parse(readFileSync(join(__dirname, '../../rust/bridge-game-core/vectors/tower-physics.json'), 'utf8')) as Kept;

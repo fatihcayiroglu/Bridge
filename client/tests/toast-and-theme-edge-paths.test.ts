@@ -128,6 +128,7 @@ describe('toast queue stays bounded and dismissal is idempotent', () => {
 describe('an explicit theme choice outranks the operating system', () => {
   let mediaListeners: Array<() => void>;
   let matches: boolean;
+  let moreContrast: boolean;
 
   beforeEach(() => {
     localStorage.clear();
@@ -135,11 +136,13 @@ describe('an explicit theme choice outranks the operating system', () => {
     matches = false;
     // `matches` CANLI okunmalıdır: bileşen mount anında bir kez sorgular ve
     // sonra aynı nesneyi dinler. Donmuş bir değer sistem değişimini ölçemezdi.
-    vi.stubGlobal('matchMedia', vi.fn(() => ({
-      get matches() { return matches; },
+    moreContrast = false;
+    // Each system question answers for itself: light is `matches`, more contrast is `moreContrast`, forced colours never.
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+      get matches() { return query === '(prefers-color-scheme: light)' ? matches : query === '(prefers-contrast: more)' ? moreContrast : false; },
       addEventListener: (_event: string, fn: () => void) => { mediaListeners.push(fn); },
       removeEventListener: () => {},
-      get media() { return '(prefers-color-scheme: light)'; },
+      get media() { return query; },
     })));
     document.body.innerHTML = '<button id="btn-theme" type="button"><svg viewBox="0 0 24 24"></svg></button>';
     host = document.createElement('div');
@@ -169,6 +172,28 @@ describe('an explicit theme choice outranks the operating system', () => {
     expect(currentTheme()).toBe('light');
 
     matches = false;
+    mediaListeners.forEach(fn => fn());
+    flushSync();
+    expect(currentTheme()).toBe('dark');
+  });
+
+  it('wears the high-contrast theme while the system asks for more contrast and nothing is chosen', () => {
+    mountManager();
+    localStorage.removeItem(THEME_STORAGE_KEY);
+
+    matches = true;
+    moreContrast = true;
+    mediaListeners.forEach(fn => fn());
+    flushSync();
+    expect(currentTheme()).toBe('contrast');
+
+    moreContrast = false;
+    mediaListeners.forEach(fn => fn());
+    flushSync();
+    expect(currentTheme()).toBe('light');
+
+    BridgeRegistry.call('setTheme', 'dark');
+    moreContrast = true;
     mediaListeners.forEach(fn => fn());
     flushSync();
     expect(currentTheme()).toBe('dark');

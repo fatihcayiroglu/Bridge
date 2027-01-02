@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 @testable import Bridge
 
 private final class MemoryVault: Vault, @unchecked Sendable {
@@ -145,6 +146,107 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(Place.group(groupId: "3").key, "g:3")
     }
 
+    func testAnInviteIsReadFromItsCodeOrItsPastedLink() async {
+        XCTAssertEqual(inviteCode(typed: " https://bridge.example/invite/a1b2_-?x=1 "), "a1b2_-")
+        XCTAssertEqual(inviteCode(typed: "a1b2_-"), "a1b2_-")
+        XCTAssertNil(inviteCode(typed: "a b"))
+        let session = Session(vault: MemoryVault(), defaults: defaults())
+        let joined = await session.joinByInvite("a1b2")
+        XCTAssertNil(joined, "signed in nowhere: no server is joined")
+    }
+
+    func testTheLockIsOffUntilItIsTurnedOnAndCoversNothingThen() async {
+        let kept = defaults()
+        let lock = AppLock(defaults: kept)
+        XCTAssertFalse(lock.on)
+        XCTAssertFalse(lock.locked)
+        lock.leave()
+        XCTAssertFalse(lock.locked, "off: going behind other apps covers nothing")
+        await lock.choose(false)
+        XCTAssertFalse(kept.bool(forKey: "bridge.lock"))
+        kept.set(true, forKey: "bridge.lock")
+        XCTAssertTrue(AppLock(defaults: kept).locked, "on: a new start is covered")
+    }
+
+    func testALinkThatOpensTheAppNamesAPlaceAndNeverASignIn() async {
+        let session = Session(vault: MemoryVault(), defaults: defaults())
+        session.openLink("bridge://auth/callback?token=abc")
+        XCTAssertNil(session.opened, "a sign-in is never read from a link")
+        session.openLink("com.bridge.app://invite/a1b2")
+        XCTAssertEqual(session.opened, .invite(code: "a1b2"))
+        session.followed()
+        XCTAssertNil(session.opened)
+        let led = await session.placeOfLink(.direct(userId: "u1"))
+        XCTAssertNil(led, "signed in nowhere: it leads nowhere")
+    }
+
+    func testPinsAndASearchNeedASignInFirst() async {
+        let session = Session(vault: MemoryVault(), defaults: defaults())
+        let pinned = await session.pinned(serverId: "s", channelId: "c")
+        XCTAssertNil(pinned)
+        let pinning = await session.pin(serverId: "s", channelId: "c", id: "m", pinned: true)
+        XCTAssertFalse(pinning)
+        let found = await session.search(serverId: "s", words: "words")
+        XCTAssertNil(found)
+        let saved = await session.save(.channel(serverId: "s", channelId: "c"), "m")
+        XCTAssertNil(saved)
+        let list = await session.saved()
+        XCTAssertNil(list)
+        let unsaved = await session.unsave("x")
+        XCTAssertFalse(unsaved)
+        let notices = await session.serverNotices("s")
+        XCTAssertNil(notices)
+        let silenced = await session.setServerNotices("s", .silent)
+        XCTAssertFalse(silenced)
+        let profile = await session.profile()
+        XCTAssertNil(profile)
+        let invite = await session.makeInvite("s")
+        XCTAssertNil(invite)
+        let results = await session.gameResults("s")
+        XCTAssertNil(results)
+        let cups = await session.tournaments("s")
+        XCTAssertNil(cups)
+        let left = await session.leaveServer("s")
+        XCTAssertFalse(left)
+        let picture = Picture(name: "a.jpg", kind: "image/jpeg", bytes: Data([1]))
+        let pictures = await session.sendPictures(.channel(serverId: "s", channelId: "c"), [picture], words: "")
+        XCTAssertFalse(pictures)
+        let hidden = await session.setHidden(true)
+        XCTAssertNil(hidden)
+    }
+
+    func testSigningOutEverywhereNeedsASignInFirst() async {
+        let session = Session(vault: MemoryVault(), defaults: defaults())
+        let ended = await session.signOutEverywhere()
+        XCTAssertFalse(ended, "signed in nowhere: nothing ends")
+    }
+
+    func testAnAccountIsMadeAndAPasswordSetAnewOnTheServersOwnPage() {
+        let session = Session(vault: MemoryVault(), defaults: defaults())
+        XCTAssertEqual(session.accountPageOf(typed: "Bridge.Example", page: .register)?.absoluteString,
+                       "https://bridge.example/?auth=register")
+        XCTAssertEqual(session.accountPageOf(typed: "http://localhost:3000", page: .forgot)?.absoluteString,
+                       "http://localhost:3000/?auth=forgot")
+        XCTAssertNil(session.accountPageOf(typed: "http://bridge.example", page: .register))
+        XCTAssertEqual(session.screen, .signIn(address: "http://bridge.example", problem: .addressPlain, busy: false))
+    }
+
+    func testATappedNoticeOpensWhereItsIdsLeadAndNowhereElse() {
+        let session = Session(vault: MemoryVault(), defaults: defaults())
+        session.openNotice(["type": "gdm", "groupId": "g1"])
+        XCTAssertEqual(session.opened, .group(groupId: "g1"))
+        session.followed()
+        session.openNotice(["type": "mention", "serverId": "s1", "channelId": "c1"])
+        XCTAssertEqual(session.opened, .channel(serverId: "s1", channelId: "c1"))
+        session.followed()
+        session.openNotice(["type": "saved:reminder", "url": "/app?saved=1"])
+        XCTAssertNil(session.opened, "a reminder of a saved message has no place")
+        session.openNotice(["type": "dm", "fromUserId": "../x"])
+        XCTAssertNil(session.opened, "what is not an id is not followed")
+        let info: [AnyHashable: Any] = ["type": "dm", "fromUserId": "u1", "aps": ["badge": 1], 7: "seven"]
+        XCTAssertEqual(PushedNotices.ids(info), ["type": "dm", "fromUserId": "u1"])
+    }
+
     func testWithoutAKeptServerTheFirstScreenAsksForOne() async {
         let session = Session(vault: MemoryVault(), defaults: defaults())
         await session.start()
@@ -214,6 +316,32 @@ final class SessionTests: XCTestCase {
         XCTAssertFalse(String(localized: "sealed_unreadable").contains("_"))
     }
 
+    func testEveryWordOfTheStageAndTheSoundboardIsWords() {
+        let refusals: [StageRefusal] = [.unavailable, .roleRefused, .refused]
+        let said: [StageSaid] = [.youSpeak, .youListen]
+        for text in refusals.map(\.text) + said.map(\.text) {
+            XCTAssertFalse(text.isEmpty)
+            XCTAssertFalse(text.contains("_"), "a key, not words: \(text)")
+        }
+        for key in ["stage_channel", "stage_hand_up", "stage_promote", "soundboard", "sound_players", "sounds_none"] {
+            XCTAssertFalse(String(localized: String.LocalizationValue(key)).contains("_"), key)
+        }
+        let played = String(format: String(localized: "sound_played_by"), "Ada", "Pop")
+        XCTAssertTrue(played.contains("Ada") && played.contains("Pop"), played)
+    }
+
+    /// Waits, up to two minutes, until the server answers within two seconds. While the simulator starts, the runner's
+    /// computer can be so busy that a sign-in waits longer than the core does and reads as offline (main, run of
+    /// d9c5db6d), which is no answer of the server's to what is tested here.
+    private func settled(_ url: String) async {
+        for _ in 0..<40 {
+            let began = Date()
+            let seen = reach(url)
+            if seen.contains(" 200 "), Date().timeIntervalSince(began) < 2 { return }
+            try? await Task.sleep(for: .seconds(3))
+        }
+    }
+
     func testAgainstARealServer() async throws {
         let env = ProcessInfo.processInfo.environment
         guard let url = env["BRIDGE_DEV_URL"], !url.isEmpty,
@@ -225,6 +353,7 @@ final class SessionTests: XCTestCase {
         let d = defaults()
         let first = Session(vault: vault, defaults: d)
         await first.start()
+        await settled(url)
         await first.signIn(typed: url, name: user, password: "not the password")
         XCTAssertEqual(first.screen, .signIn(address: url, problem: .wrongPassword, busy: false))
         XCTAssertTrue(vault.all.isEmpty)
@@ -255,7 +384,59 @@ final class SessionTests: XCTestCase {
             try await Task.sleep(nanoseconds: 100_000_000)
         }
         XCTAssertEqual(first.talks[place.key]?.messages.filter { $0.words == words }.count, 1, "sent once, shown once")
+        // A picture taken on this phone goes to the channel and comes back as one that can be opened.
+        let png = UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).pngData { context in
+            UIColor.systemTeal.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 2, height: 2))
+        }
+        let caption = "Resim \(UUID().uuidString)"
+        let pictured = await first.sendPictures(place, [Picture(name: "IMG_0001.png", kind: "image/png", bytes: png)], words: caption)
+        XCTAssertTrue(pictured)
+        var attached: Attached?
+        for _ in 0..<200 {
+            attached = first.talks[place.key]?.messages.first(where: { $0.words == caption })?.attached
+            if attached?.picture == true { break }
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        let picture = try XCTUnwrap(attached, "the picture came back")
+        XCTAssertTrue(picture.picture)
+        XCTAssertTrue(picture.url.hasPrefix("/uploads/"), picture.url)
+        let opened = await first.openAttachment(picture)
+        XCTAssertEqual(opened?.picture, true)
+        XCTAssertFalse(opened?.bytes.isEmpty ?? true)
         await first.leaveTalk()
+
+        // The profile's picture, from this phone's photos, shown at the server's place and taken away again.
+        let withPicture = await first.setProfilePicture(Picture(name: "IMG_0002.png", kind: "image/png", bytes: png))
+        let shown = try XCTUnwrap(withPicture?.picture, "the server keeps the profile's picture")
+        XCTAssertTrue(shown.hasPrefix("/uploads/avatars/"), shown)
+        let withoutPicture = await first.setProfilePicture(nil)
+        XCTAssertNotNil(withoutPicture)
+        XCTAssertNil(withoutPicture?.picture)
+
+        // The world of the voice channel, walked into on this simulator, and the tower's portal walked to: the match
+        // waits there with this phone as its host.
+        let voice = try XCTUnwrap(first.channels[server.id]?.flatMap(\.channels).first(where: { $0.kind == "voice" }),
+                                  "the fixture made a voice channel")
+        await first.enterWorld(serverId: server.id, channelId: voice.id)
+        for _ in 0..<300 {
+            if first.play?.stage == .world { break }
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        XCTAssertEqual(first.play?.stage, .world, "in the world: \(String(describing: first.play?.notice))")
+        let frame = try XCTUnwrap(first.picture(width: 320, height: 180, calm: true), "the world is drawn")
+        XCTAssertEqual(frame.rgba.count, 320 * 180 * 4)
+        first.goToGame("tower-chaos", watch: false)
+        for _ in 0..<900 {
+            if first.play?.stage == .game, first.play?.playing != nil { break }
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        XCTAssertEqual(first.play?.stage, .game, "walked to the tower's portal")
+        XCTAssertEqual(first.play?.playing?.phase, .lobby)
+        XCTAssertEqual(first.play?.playing?.players.first(where: \.you)?.host, true)
+        first.leaveGame()
+        first.leaveWorld()
+        XCTAssertEqual(first.play?.stage, .out)
         let cookie = vault.all.values.first
         first.close()
 
@@ -265,5 +446,77 @@ final class SessionTests: XCTestCase {
         XCTAssertNotEqual(vault.all.values.first, cookie, "a refresh gives a new cookie")
         await again.signOut()
         XCTAssertTrue(vault.all.isEmpty)
+    }
+
+    func testReplayKitBroadcastSizingAndFramingValidation() {
+        let portrait = BroadcastSizing.fit(width: 1179, height: 2556)
+        XCTAssertEqual(portrait.height, 1280)
+        XCTAssertEqual(portrait.width % 2, 0)
+        XCTAssertEqual(portrait.height % 2, 0)
+        XCTAssertLessThanOrEqual(portrait.width, 1280)
+
+        let tiny = BroadcastSizing.fit(width: 3, height: 5)
+        XCTAssertEqual(tiny.width, 16)
+        XCTAssertEqual(tiny.height, 16)
+
+        let handshake = BroadcastHandshake(width: 720, height: 1280)
+        XCTAssertEqual(BroadcastHandshake.decode(handshake.encode()), handshake)
+        XCTAssertNil(BroadcastHandshake.decode([0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 2, 0]))
+        XCTAssertNil(BroadcastHandshake.decode(BroadcastHandshake(width: 4000, height: 2000).encode()))
+
+        let payload = Data([0x00, 0x00, 0x00, 0x01, 0x67, 0x42, 0xe0, 0x1f])
+        let frame = BroadcastFrame(whole: true, lastsMs: 33, data: payload)
+        let header = frame.encodeHeader()
+        XCTAssertNotNil(header)
+        let decoded = BroadcastFrame.decodeHeader(header!)
+        XCTAssertEqual(decoded?.whole, true)
+        XCTAssertEqual(decoded?.lastsMs, 33)
+        XCTAssertEqual(decoded?.length, payload.count)
+
+        let empty = BroadcastFrame(whole: false, lastsMs: 33, data: Data())
+        XCTAssertNil(empty.encodeHeader())
+    }
+
+    func testReplayKitBroadcastSocketRoundTripAndStop() throws {
+        // iOS Simulator's NSTemporaryDirectory() exceeds the 104-byte sockaddr_un.sun_path limit.
+        let path = "/tmp/br-\(UUID().uuidString.prefix(8)).sock"
+        let server = try XCTUnwrap(BroadcastSocketServer.bind(path: path))
+        defer { server.close() }
+
+        let received = expectation(description: "handshake and frame received")
+        let clientStopped = expectation(description: "client observed stop control")
+        let sample = Data([0x00, 0x00, 0x00, 0x01, 0x65, 0x88, 0x84])
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            guard let fd = server.acceptConnection(),
+                  let hsBytes = BroadcastSocketIO.readExact(fd, count: BroadcastHandshake.byteCount),
+                  let hs = BroadcastHandshake.decode(hsBytes),
+                  hs.width == 720, hs.height == 1280,
+                  let hdrBytes = BroadcastSocketIO.readExact(fd, count: BroadcastFrame.headerByteCount),
+                  let hdr = BroadcastFrame.decodeHeader(hdrBytes),
+                  hdr.whole == true, hdr.length == sample.count,
+                  let body = BroadcastSocketIO.readExact(fd, count: hdr.length),
+                  Data(body) == sample else {
+                return
+            }
+            server.sendControl(.requestKeyframe)
+            received.fulfill()
+            server.close()
+        }
+
+        let client = try XCTUnwrap(BroadcastSocketClient.connect(path: path))
+        defer { client.close() }
+        XCTAssertTrue(client.sendHandshake(width: 720, height: 1280))
+        XCTAssertTrue(client.sendFrame(BroadcastFrame(whole: true, lastsMs: 33, data: sample)))
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            let first = client.readControl()
+            let second = client.readControl()
+            if first == .requestKeyframe && (second == .stopBroadcast || second == nil) {
+                clientStopped.fulfill()
+            }
+        }
+
+        wait(for: [received, clientStopped], timeout: 5)
     }
 }

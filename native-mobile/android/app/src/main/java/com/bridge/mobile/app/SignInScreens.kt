@@ -2,6 +2,7 @@ package com.bridge.mobile.app
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -24,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -33,6 +35,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.bridge.core.AccountPage
 import com.bridge.mobile.Screen
 import com.bridge.mobile.Session
 import com.bridge.mobile.Shown
@@ -117,6 +120,16 @@ fun SignInScreen(scope: CoroutineScope, session: Session, screen: Screen.SignIn)
         }
         TextButton(onClick = { session.pairWithAnother(address) }, enabled = !screen.busy, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.pair_open))
+        }
+        // Made and set anew on the server's page, in the browser: it may ask for proof that somebody is no machine.
+        val links = LocalUriHandler.current
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = { session.accountPageOf(address, AccountPage.REGISTER)?.let(links::openUri) }, enabled = !screen.busy) {
+                Text(stringResource(R.string.create_account))
+            }
+            TextButton(onClick = { session.accountPageOf(address, AccountPage.FORGOT)?.let(links::openUri) }, enabled = !screen.busy) {
+                Text(stringResource(R.string.forgot_password))
+            }
         }
     }
 }

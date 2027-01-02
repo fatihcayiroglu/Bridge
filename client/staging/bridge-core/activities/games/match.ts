@@ -27,7 +27,10 @@ export interface GameModule<S, I> {
   readonly realtime: boolean;
   /** Upper bound on accepted intents per player per second. */
   readonly maxInputsPerSecond: number;
-  create(players: readonly string[], rng: Rng): S;
+  /** `setup`, when given, is what `parseSetup` read: the choices of the match's host (a community's course). */
+  create(players: readonly string[], rng: Rng, setup?: unknown): S;
+  /** The host's choices for a round, read as strictly as an input; a game without any has none. */
+  parseSetup?(raw: unknown): unknown;
   /** Strict parse of untrusted input; return null to reject. */
   parseInput(raw: unknown): I | null;
   /** Apply a validated intent from an authenticated player. Throw Error(code) to reject. */
@@ -85,6 +88,8 @@ export class GameMatch<S, I> {
   private clockMs = 0;
   private finalResult: GameResult | null = null;
   private roster: string[] = [];
+  /** What the host chose for the rounds; kept for the next one. */
+  private setup: unknown = undefined;
 
   constructor(module: GameModule<S, I>, id: string, now: () => number, seedSource: () => number, options: MatchOptions = {}) {
     if (typeof id !== 'string' || !ID_PATTERN.test(id)) throw new TypeError('invalid_match_id');
@@ -168,18 +173,29 @@ export class GameMatch<S, I> {
     this.advance();
   }
 
-  start(actor: string, generation: unknown): void {
+  /**
+   * `setup`: what the host chooses for this round and the next ones, read by the game's `parseSetup`; left out, the last
+   * choice stays; null, the game plays without one.
+   */
+  start(actor: string, generation: unknown, setup?: unknown): void {
     this.checkGeneration(actor, generation);
     this.advance();
     if (actor !== this.hostId) throw new Error('host_only');
     if (this.phaseValue === 'playing') throw new Error('match_in_progress');
+    // Nothing keeps the last choice; null goes back to what the game plays with none.
+    let chosen = setup === null ? undefined : this.setup;
+    if (setup !== undefined && setup !== null) {
+      chosen = this.module.parseSetup?.(setup) ?? null;
+      if (chosen === null) throw new Error('invalid_setup');
+    }
     const ready = this.seats.filter(s => s.connected);
     if (ready.length < this.module.minPlayers) throw new Error('not_enough_players');
     // Disconnected lobby seats are dropped rather than given a ghost avatar.
     for (const s of this.seats.filter(seat => !seat.connected)) this.removeSeat(s.id);
     this.roster = ready.slice(0, this.module.maxPlayers).map(s => s.id);
     const rng = new Rng(this.seedSource());
-    this.state = this.module.create(this.roster, rng);
+    this.state = chosen === undefined ? this.module.create(this.roster, rng) : this.module.create(this.roster, rng, chosen);
+    this.setup = chosen;
     this.phaseValue = 'playing';
     this.finalResult = null;
     this.roundNumber++;
@@ -189,13 +205,15 @@ export class GameMatch<S, I> {
   }
 
   /** Restart after a finished round with whoever is still connected. */
-  restart(actor: string, generation: unknown): void {
+  restart(actor: string, generation: unknown, setup?: unknown): void {
     this.checkGeneration(actor, generation);
     if (actor !== this.hostId) throw new Error('host_only');
     if (this.phaseValue !== 'finished') throw new Error('round_not_finished');
+    // A choice that cannot be played leaves the finished round as it was.
+    if (setup !== undefined && setup !== null && (this.module.parseSetup?.(setup) ?? null) === null) throw new Error('invalid_setup');
     this.phaseValue = 'lobby';
     this.state = null;
-    this.start(actor, generation);
+    this.start(actor, generation, setup);
   }
 
   input(actor: string, generation: unknown, sequence: unknown, raw: unknown): void {

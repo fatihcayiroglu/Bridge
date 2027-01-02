@@ -50,7 +50,7 @@
   border-radius: 12px;
   padding: 10px;
   z-index: 200;
-  box-shadow: 0 8px 24px rgba(0,0,0,.4);
+  box-shadow: var(--shadow-lg);
   max-width: 300px;
   max-height: 260px;
   overflow-y: auto;

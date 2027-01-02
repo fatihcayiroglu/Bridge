@@ -20,7 +20,7 @@ jest.mock('../middleware/auth', () => ({
     next();
   },
 }));
-jest.mock('../middleware/rateLimit', () => ({ limits: { write: () => (_q: unknown, _s: unknown, next: () => void) => next(), search: () => (_q: unknown, _s: unknown, next: () => void) => next(), pageChanges: () => (_q: unknown, _s: unknown, next: () => void) => next() } }));
+jest.mock('../middleware/rateLimit', () => ({ limits: { write: () => (_q: unknown, _s: unknown, next: () => void) => next(), search: () => (_q: unknown, _s: unknown, next: () => void) => next(), pageChanges: () => (_q: unknown, _s: unknown, next: () => void) => next(), pageCarets: () => (_q: unknown, _s: unknown, next: () => void) => next() } }));
 jest.mock('../db/repositories', () => ({
   get ChannelPages() { return mockPages; },
   Channels: { findById: async (id: string) => (id === 'c' ? { _id: 'c', serverId: 's' } : null) },
@@ -336,3 +336,30 @@ describe('typing together (D10-11-11)', () => {
   });
 });
 
+describe('where the others are writing (D10-04-05)', () => {
+  it('tells the room where a writer\'s caret is, with who it is, and keeps nothing', async () => {
+    mockPages.findPage.mockResolvedValue({ id: 'p' });
+    expect((await call('post', '/c/pages/p/caret', { replica: 'annann', at: ['bobbob', 7] })).status).toBe(204);
+    expect(said).toHaveBeenLastCalledWith('channel:c', 'channel:page-caret', { channelId: 'c', id: 'p', userId: 'anna', name: 'Anna', replica: 'annann', at: ['bobbob', 7] });
+    expect((await call('post', '/c/pages/p/caret', { replica: 'annann', at: null }, 'nick')).status).toBe(204);
+    expect(said).toHaveBeenLastCalledWith('channel:c', 'channel:page-caret', expect.objectContaining({ userId: 'nick', name: 'Nick', at: null }));
+    expect((await call('post', '/c/pages/p/caret', { replica: 'annann', at: ['bridge-server', 3] })).status).toBe(204);
+    expect((await call('post', '/c/pages/p/caret', { replica: 'annann', gone: true })).status).toBe(204);
+    expect(said).toHaveBeenLastCalledWith('channel:c', 'channel:page-caret', { channelId: 'c', id: 'p', userId: 'anna', name: 'Anna', replica: 'annann', gone: true });
+    for (const f of [mockPages.applyLive, mockPages.changePage, mockPages.createPage]) expect(f).not.toHaveBeenCalled();
+  });
+
+  it('refuses what is not a caret, a page that is not there, and those who may not write', async () => {
+    mockPages.findPage.mockResolvedValue(null);
+    const bad = [{}, { replica: 'no', at: null }, { replica: 'bridge-server', at: null }, { replica: 'annann' }, { replica: 'annann', at: ['bobbob'] },
+      { replica: 'annann', at: ['bobbob', 0] }, { replica: 'annann', at: ['b', 1] }, { replica: 'annann', at: ['bobbob', 1.5] }, { replica: 'annann', at: 'x' },
+      { replica: 'annann', at: null, more: 1 }, { replica: 'annann', gone: 'yes' }, { replica: 'annann', gone: true, at: null }];
+    for (const body of bad) expect([body, (await call('post', '/c/pages/p/caret', body)).status]).toEqual([body, 400]);
+    expect((await call('post', '/c/pages/p/caret', { replica: 'annann', at: null })).status).toBe(404);
+    mockPerms.set('reader', PERMS.VIEW_CHANNELS | PERMS.READ_HISTORY);
+    expect((await call('post', '/c/pages/p/caret', { replica: 'annann', at: null }, 'reader')).status).toBe(403);
+    mockEncrypted = true;
+    expect((await call('post', '/c/pages/p/caret', { replica: 'annann', at: null })).body.code).toBe('CHANNEL_ENCRYPTED');
+    expect(said).not.toHaveBeenCalledWith('channel:c', 'channel:page-caret', expect.anything());
+  });
+});

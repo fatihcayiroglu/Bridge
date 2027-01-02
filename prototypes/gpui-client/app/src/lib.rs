@@ -12,6 +12,7 @@ pub mod desktop;
 pub mod drafts;
 pub mod draw_ui;
 pub mod forms;
+pub mod hearing;
 pub mod i18n;
 pub mod icons;
 pub mod kept;

@@ -86,7 +86,8 @@ pub extern "C" fn rules_create(seed: u32) -> u32 {
             .iter()
             .map(|p| p.as_str().ok_or("bad_request"))
             .collect::<Result<_, _>>()?;
-        Rules::new(game, &players, seed)
+        let setup = v.get("setup").filter(|s| !s.is_null());
+        Rules::with_setup(game, &players, seed, setup)
     });
     match made {
         Err(code) => {

@@ -34,7 +34,9 @@
 
   let theme = $state<ThemeId>('dark');
   let button: HTMLElement | null = null;
-  let mediaQuery: MediaQueryList | null = null;
+  // The system questions that following the system answers, in the order systemTheme() asks them.
+  const SYSTEM_QUERIES = ['(prefers-contrast: more)', '(forced-colors: active)', '(prefers-color-scheme: light)'] as const;
+  let mediaQueries: MediaQueryList[] = [];
 
   /** Düğmenin simgesini ve erişilebilir adını aktif temaya göre günceller. */
   function syncButton(): void {
@@ -101,10 +103,13 @@
     button?.addEventListener('click', onButtonClick);
     syncButton();
 
-    try {
-      mediaQuery = globalThis.matchMedia?.('(prefers-color-scheme: light)') ?? null;
-      mediaQuery?.addEventListener('change', onSystemChange);
-    } catch { /* matchMedia yoksa sistem takibi atlanır */ }
+    // Light or dark, more contrast, and colours the system forces: each one changes what following the system means.
+    for (const query of SYSTEM_QUERIES) {
+      try {
+        const list = globalThis.matchMedia?.(query);
+        if (list) { list.addEventListener('change', onSystemChange); mediaQueries.push(list); }
+      } catch { /* matchMedia yoksa sistem takibi atlanır */ }
+    }
 
     BridgeRegistry.register('getTheme', () => theme);
     BridgeRegistry.register('setTheme', setTheme);
@@ -118,7 +123,8 @@
     document.removeEventListener('bridge:auth-success', onSignIn);
     document.removeEventListener('bridge:look-changed', onLook);
     button?.removeEventListener('click', onButtonClick);
-    mediaQuery?.removeEventListener('change', onSystemChange);
+    for (const list of mediaQueries) list.removeEventListener('change', onSystemChange);
+    mediaQueries = [];
     BridgeRegistry.unregister('getTheme');
     BridgeRegistry.unregister('setTheme');
     BridgeRegistry.unregister('cycleTheme');

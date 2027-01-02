@@ -25,10 +25,15 @@
     emit(event: string, ...args: unknown[]): void;
     connect(): void;
     disconnect(): void;
+    /** Engine.IO's connection, to read which transport carries it. */
+    io?: { engine?: { transport?: { name?: string } } };
   }
   type IoFactory = (url: string, opts: Record<string, unknown>) => SocketLike;
 
   let _socket: SocketLike | null = null;
+  /** D10-05-02: the transports the open connection was asked to try, and whether the door was probed on this page. */
+  let _transportsTried: SocketTransportOptions = { transports: ['websocket', 'polling'] };
+  let _webTransportProbed = false;
   let _socketToken: string | null = null;
   /** Açık bağlantının jetonunu süresi dolmadan yenileyen döngüyü bitirir. */
   let _stopRenewal: (() => void) | null = null;
@@ -70,6 +75,14 @@
   // Faz 7: token yenileme REST katmanıyla ORTAK (tek uçuşlu paylaşılan promise).
   import { refreshAccessToken, wasLastRefreshFailureTransient } from './api-fetch.js';
   import { keepSignedIn } from './socket-token-renewal.ts';
+  import {
+    doorUrl,
+    learnWebTransport,
+    noteConnectedTransport,
+    socketTransports,
+    type KeyValue,
+    type SocketTransportOptions,
+  } from './webtransport-choice.ts';
   import { CONNECTION_LIMIT_UNAVAILABLE, isConnectionAuthorityError } from './socket-authority.ts';
   const log = createLogger('SocketManager');
 
@@ -119,10 +132,48 @@
     );
   }
 
+  function memory(): KeyValue | null {
+    try {
+      return globalThis.localStorage ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  function apiOrigin(): string {
+    try {
+      return new URL(getAPI()).origin;
+    } catch {
+      return location.origin;
+    }
+  }
+
+  /**
+   * D10-05-02: remembers whether WebTransport carried the connection and, when it did not, asks once per page whether
+   * the server offers it and this browser reaches its door, for the next connection. Never holds this one up.
+   */
+  function noteTransport(socket: SocketLike): void {
+    const used = socket.io?.engine?.transport?.name;
+    noteConnectedTransport(apiOrigin(), memory(), _transportsTried, used);
+    if (used === 'webtransport' || _webTransportProbed) return;
+    _webTransportProbed = true;
+    const Transport = (globalThis as { WebTransport?: new (url: string) => { ready: Promise<unknown>; close: () => void } }).WebTransport;
+    void learnWebTransport(apiOrigin(), doorUrl(getAPI(), location.href), {
+      fetchOffer: async () => {
+        const res = await fetch(`${getAPI()}/api/transport`, { headers: { Accept: 'application/json' }, credentials: 'omit' });
+        if (!res.ok) throw new Error(`transport offer ${res.status}`);
+        return res.json();
+      },
+      openTransport: typeof Transport === 'function' ? (url) => new Transport(url) : null,
+      store: memory(),
+    });
+  }
+
   function bindLifecycle(socket: SocketLike, auth: { token: string }, userId: string | undefined): void {
     let authorityUnavailable = false;
     socket.on('connect', () => {
       if (_socket !== socket) return;
+      noteTransport(socket);
       authorityUnavailable = false;
       cancelAuthorityReconnect();
       cancelSocketReady();
@@ -417,9 +468,11 @@
 
     _socketToken = token;
     const auth = { token };
+    // WebSocket, or WebTransport first where this browser reached the server's door before (D10-05-02).
+    _transportsTried = socketTransports(apiOrigin(), memory(), typeof (globalThis as { WebTransport?: unknown }).WebTransport === 'function');
     _socket = io(getAPI(), {
       auth,
-      transports: ['websocket', 'polling'],
+      ..._transportsTried,
     });
     bindLifecycle(_socket, auth, user?._id ?? user?.id);
     log.info('Socket bağlantısı başlatıldı');

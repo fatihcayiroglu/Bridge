@@ -3,6 +3,11 @@
 //! Three original holes, rolling-ball physics with friction, wall rebounds, slope
 //! zones and cup capture. Turn-based: the server simulates every shot; clients
 //! only send an aim angle and power.
+//!
+//! A community may draw a course of its own: [`check_course`] holds it to the same limits as `parseCourse` in
+//! TypeScript, and [`Golf::on_course`] plays it. The view then carries the hole being played ([`ViewCourse`]).
+
+use std::borrow::Cow;
 
 use crate::kit::{Box2, Rng, Vec2, js_cos, js_sin, reflect, resolve_circle_box, round4};
 use crate::protocol::Intent;
@@ -10,7 +15,9 @@ use crate::scene::{Prim, Rgb, Scene, color_for, cube, cylinder, sphere};
 
 /// A slope zone that accelerates the ball by `(ax, az)` while it is inside.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "wire", derive(serde::Deserialize))]
 pub struct Slope {
+    #[cfg_attr(feature = "wire", serde(flatten))]
     pub area: Box2,
     pub ax: f64,
     pub az: f64,
@@ -23,16 +30,18 @@ impl Slope {
     }
 }
 
+/// A hole: one of the three every server has, or one of a community's course.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "wire", derive(serde::Deserialize))]
 pub struct Hole {
-    pub name: &'static str,
+    pub name: Cow<'static, str>,
     pub w: f64,
     pub d: f64,
     pub par: u32,
     pub tee: Vec2,
     pub cup: Vec2,
-    pub walls: &'static [Box2],
-    pub slopes: &'static [Slope],
+    pub walls: Cow<'static, [Box2]>,
+    pub slopes: Cow<'static, [Slope]>,
 }
 
 const fn bx(x: f64, z: f64, w: f64, d: f64) -> Box2 {
@@ -42,46 +51,46 @@ const fn bx(x: f64, z: f64, w: f64, d: f64) -> Box2 {
 /// The course, identical to `HOLES` in TypeScript.
 pub const HOLES: [Hole; 3] = [
     Hole {
-        name: "Lantern Lane",
+        name: Cow::Borrowed("Lantern Lane"),
         w: 24.0,
         d: 10.0,
         par: 2,
         tee: Vec2 { x: 2.0, z: 5.0 },
         cup: Vec2 { x: 21.5, z: 5.0 },
-        walls: &[bx(9.0, 0.0, 1.0, 6.0), bx(15.0, 4.0, 1.0, 6.0)],
-        slopes: &[],
+        walls: Cow::Borrowed(&[bx(9.0, 0.0, 1.0, 6.0), bx(15.0, 4.0, 1.0, 6.0)]),
+        slopes: Cow::Borrowed(&[]),
     },
     Hole {
-        name: "Switchback",
+        name: Cow::Borrowed("Switchback"),
         w: 20.0,
         d: 20.0,
         par: 3,
         tee: Vec2 { x: 2.0, z: 2.0 },
         cup: Vec2 { x: 2.5, z: 17.5 },
-        walls: &[bx(0.0, 9.0, 15.0, 1.2), bx(8.0, 4.0, 1.0, 5.0)],
-        slopes: &[Slope {
+        walls: Cow::Borrowed(&[bx(0.0, 9.0, 15.0, 1.2), bx(8.0, 4.0, 1.0, 5.0)]),
+        slopes: Cow::Borrowed(&[Slope {
             area: bx(15.0, 6.0, 5.0, 8.0),
             ax: 0.0,
             az: 2.2,
-        }],
+        }]),
     },
     Hole {
-        name: "Windmill Ridge",
+        name: Cow::Borrowed("Windmill Ridge"),
         w: 26.0,
         d: 12.0,
         par: 3,
         tee: Vec2 { x: 2.0, z: 6.0 },
         cup: Vec2 { x: 24.0, z: 6.0 },
-        walls: &[
+        walls: Cow::Borrowed(&[
             bx(8.0, 0.0, 1.0, 4.5),
             bx(8.0, 7.5, 1.0, 4.5),
             bx(16.0, 3.0, 2.0, 6.0),
-        ],
-        slopes: &[Slope {
+        ]),
+        slopes: Cow::Borrowed(&[Slope {
             area: bx(18.0, 0.0, 4.0, 12.0),
             ax: 1.4,
             az: 0.0,
-        }],
+        }]),
     },
 ];
 
@@ -94,6 +103,169 @@ const MAX_SPEED: f64 = 16.0;
 const CAPTURE_SPEED: f64 = 5.5;
 const STROKE_LIMIT: u32 = 8;
 const SUBSTEPS: u32 = 6;
+
+/// What a course drawn by a community may hold: `COURSE_LIMITS` in TypeScript.
+pub mod limits {
+    pub const HOLES: usize = 9;
+    pub const NAME: usize = 40;
+    pub const MIN_SIDE: f64 = 8.0;
+    pub const MAX_SIDE: f64 = 40.0;
+    pub const WALLS: usize = 24;
+    pub const SLOPES: usize = 8;
+    pub const MIN_PART: f64 = 0.3;
+    pub const MAX_PULL: f64 = 4.0;
+    pub const MIN_PAR: u32 = 1;
+    pub const MAX_PAR: u32 = 6;
+    /// How far the tee and the cup stay from the rails.
+    pub const MARGIN: f64 = 0.6;
+    /// How far the tee and the cup stay from each other.
+    pub const APART: f64 = 3.0;
+}
+
+/// A community's course; only [`check_course`] makes one, so every course has one to nine holes that can be played.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Course {
+    name: String,
+    holes: Vec<Hole>,
+}
+
+impl Course {
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn holes(&self) -> &[Hole] {
+        &self.holes
+    }
+}
+
+fn named(v: &str) -> bool {
+    !v.trim().is_empty()
+        && v.encode_utf16().count() <= limits::NAME
+        && !v.chars().any(|c| c < ' ' || c == '\u{7f}')
+}
+
+fn within(v: f64, lo: f64, hi: f64) -> bool {
+    v.is_finite() && v >= lo && v <= hi
+}
+
+fn touches(p: Vec2, r: f64, b: Box2) -> bool {
+    let nx = p.x.clamp(b.x, b.x + b.w);
+    let nz = p.z.clamp(b.z, b.z + b.d);
+    (p.x - nx).powi(2) + (p.z - nz).powi(2) < r * r
+}
+
+fn part_fits(b: Box2, w: f64, d: f64) -> bool {
+    within(b.x, 0.0, w - limits::MIN_PART)
+        && within(b.z, 0.0, d - limits::MIN_PART)
+        && within(b.w, limits::MIN_PART, w - b.x)
+        && within(b.d, limits::MIN_PART, d - b.z)
+}
+
+/// Whether a ball could roll from the tee to the cup between the walls: `reachable` in TypeScript.
+pub fn reachable(h: &Hole) -> bool {
+    const CELL: f64 = 0.25;
+    let cols = (h.w / CELL).floor() as usize;
+    let rows = (h.d / CELL).floor() as usize;
+    if cols == 0 || rows == 0 {
+        return false;
+    }
+    let free = |c: usize, r: usize| {
+        let p = Vec2::new((c as f64 + 0.5) * CELL, (r as f64 + 0.5) * CELL);
+        if p.x < BALL_R || p.z < BALL_R || p.x > h.w - BALL_R || p.z > h.d - BALL_R {
+            return false;
+        }
+        !h.walls.iter().any(|b| touches(p, BALL_R, *b))
+    };
+    let index = |p: Vec2| {
+        let c = ((p.x / CELL).floor().max(0.0) as usize).min(cols - 1);
+        let r = ((p.z / CELL).floor().max(0.0) as usize).min(rows - 1);
+        (c, r)
+    };
+    let (sc, sr) = index(h.tee);
+    let (gc, gr) = index(h.cup);
+    if !free(sc, sr) || !free(gc, gr) {
+        return false;
+    }
+    let mut seen = vec![false; cols * rows];
+    let mut queue = vec![sr * cols + sc];
+    seen[sr * cols + sc] = true;
+    let mut at = 0;
+    while at < queue.len() {
+        let here = queue[at];
+        at += 1;
+        let (c, r) = (here % cols, here / cols);
+        if c == gc && r == gr {
+            return true;
+        }
+        let near = [
+            (c + 1 < cols).then(|| (c + 1, r)),
+            c.checked_sub(1).map(|c| (c, r)),
+            (r + 1 < rows).then(|| (c, r + 1)),
+            r.checked_sub(1).map(|r| (c, r)),
+        ];
+        for (nc, nr) in near.into_iter().flatten() {
+            let next = nr * cols + nc;
+            if !seen[next] && free(nc, nr) {
+                seen[next] = true;
+                queue.push(next);
+            }
+        }
+    }
+    false
+}
+
+/// A hole of a community's course held to the limits `parseHole` in TypeScript holds it to; its name trimmed.
+pub fn check_hole(mut h: Hole) -> Result<Hole, &'static str> {
+    use limits::*;
+    if !named(&h.name) || !within(h.w, MIN_SIDE, MAX_SIDE) || !within(h.d, MIN_SIDE, MAX_SIDE) {
+        return Err("invalid_hole");
+    }
+    if !(MIN_PAR..=MAX_PAR).contains(&h.par) {
+        return Err("invalid_hole");
+    }
+    let (w, d) = (h.w, h.d);
+    let inside = |p: Vec2| within(p.x, MARGIN, w - MARGIN) && within(p.z, MARGIN, d - MARGIN);
+    if !inside(h.tee) || !inside(h.cup) || h.tee.dist(h.cup) < APART {
+        return Err("invalid_hole");
+    }
+    if h.walls.len() > WALLS || h.slopes.len() > SLOPES {
+        return Err("invalid_hole");
+    }
+    if !h.walls.iter().all(|b| part_fits(*b, w, d)) {
+        return Err("invalid_hole");
+    }
+    let pulls = |s: &Slope| within(s.ax, -MAX_PULL, MAX_PULL) && within(s.az, -MAX_PULL, MAX_PULL);
+    if !h.slopes.iter().all(|s| part_fits(s.area, w, d) && pulls(s)) {
+        return Err("invalid_hole");
+    }
+    if h.walls
+        .iter()
+        .any(|b| touches(h.tee, BALL_R, *b) || touches(h.cup, CUP_R, *b))
+    {
+        return Err("invalid_hole");
+    }
+    if !reachable(&h) {
+        return Err("unreachable_cup");
+    }
+    h.name = Cow::Owned(h.name.trim().to_owned());
+    Ok(h)
+}
+
+/// A community's course held to the limits of `parseCourse` in TypeScript; its names trimmed.
+pub fn check_course(name: &str, holes: Vec<Hole>) -> Result<Course, &'static str> {
+    if !named(name) || holes.is_empty() || holes.len() > limits::HOLES {
+        return Err("invalid_course");
+    }
+    let holes = holes
+        .into_iter()
+        .map(check_hole)
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Course {
+        name: name.trim().to_owned(),
+        holes,
+    })
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Ball {
@@ -116,6 +288,9 @@ pub struct Golf {
     pub moving: Option<String>,
     pub done: bool,
     pub event: String,
+    pub holes: Cow<'static, [Hole]>,
+    /// The name of a community's course; `None` for the three holes every server has.
+    pub course: Option<String>,
 }
 
 /// Same shape as `GameResult` in `match.ts`; scores in the players' join order.
@@ -152,6 +327,17 @@ pub struct View {
     pub viewer: String,
     /// In turn order.
     pub balls: Vec<ViewBall>,
+    /// A community's course: the hole being played, since no client knows it.
+    #[cfg_attr(feature = "wire", serde(default))]
+    pub course: Option<ViewCourse>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "wire", derive(serde::Deserialize))]
+pub struct ViewCourse {
+    pub name: String,
+    pub count: usize,
+    pub shape: Hole,
 }
 
 /// Advances one ball by `dt`; true while it is still rolling. `simulateBall` in TypeScript.
@@ -164,7 +350,7 @@ pub fn simulate_ball(b: &mut Ball, hole: &Hole, dt: f64) -> bool {
         bx(0.0, hole.d, hole.w, 5.0),
     ];
     for _ in 0..SUBSTEPS {
-        for sl in hole.slopes {
+        for sl in hole.slopes.iter() {
             if sl.contains(b.pos) {
                 b.vel.x += sl.ax * h;
                 b.vel.z += sl.az * h;
@@ -178,7 +364,7 @@ pub fn simulate_ball(b: &mut Ball, hole: &Hole, dt: f64) -> bool {
         }
         b.pos.x += b.vel.x * h;
         b.pos.z += b.vel.z * h;
-        for w in bounds.iter().chain(hole.walls) {
+        for w in bounds.iter().chain(hole.walls.iter()) {
             if let Some(n) = resolve_circle_box(&mut b.pos, BALL_R, *w) {
                 reflect(&mut b.vel, n, 0.72);
             }
@@ -201,9 +387,23 @@ pub fn simulate_ball(b: &mut Ball, hole: &Hole, dt: f64) -> bool {
 
 impl Golf {
     pub fn new(players: &[&str], rng: &mut Rng) -> Self {
+        Self::start(players, rng, Cow::Borrowed(&HOLES), None)
+    }
+
+    /// A round on a community's course, already held to its limits by [`check_course`].
+    pub fn on_course(players: &[&str], rng: &mut Rng, course: Course) -> Self {
+        Self::start(players, rng, Cow::Owned(course.holes), Some(course.name))
+    }
+
+    fn start(
+        players: &[&str],
+        rng: &mut Rng,
+        holes: Cow<'static, [Hole]>,
+        course: Option<String>,
+    ) -> Self {
         let mut order: Vec<String> = players.iter().map(|s| (*s).to_owned()).collect();
         rng.shuffle(&mut order);
-        let tee = HOLES[0].tee;
+        let tee = holes[0].tee;
         let balls = players
             .iter()
             .map(|id| Ball {
@@ -221,7 +421,9 @@ impl Golf {
             balls,
             moving: None,
             done: false,
-            event: format!("hole 1: {}", HOLES[0].name),
+            event: format!("hole 1: {}", holes[0].name),
+            holes,
+            course,
         }
     }
 
@@ -245,12 +447,12 @@ impl Golf {
     /// Next player who has not holed out, or the next hole once everyone has.
     fn next_turn(&mut self) {
         if self.order.iter().all(|id| self.holed(id)) {
-            if self.hole + 1 >= HOLES.len() {
+            if self.hole + 1 >= self.holes.len() {
                 self.done = true;
                 return;
             }
             self.hole += 1;
-            let tee = HOLES[self.hole].tee;
+            let tee = self.holes[self.hole].tee;
             for b in &mut self.balls {
                 b.pos = tee;
                 b.vel = Vec2::ZERO;
@@ -258,7 +460,7 @@ impl Golf {
                 b.strokes.push(0);
             }
             self.turn = 0;
-            self.event = format!("hole {}: {}", self.hole + 1, HOLES[self.hole].name);
+            self.event = format!("hole {}: {}", self.hole + 1, self.holes[self.hole].name);
             return;
         }
         let n = self.order.len();
@@ -300,12 +502,13 @@ impl Golf {
             return;
         };
         let hole = self.hole;
-        let Some(b) = self.ball_mut(&moving) else {
+        let Some(at) = self.balls.iter().position(|b| b.id == moving) else {
             self.moving = None;
             self.next_turn();
             return;
         };
-        if simulate_ball(b, &HOLES[hole], dt) {
+        let b = &mut self.balls[at];
+        if simulate_ball(b, &self.holes[hole], dt) {
             return;
         }
         let event = if b.holed {
@@ -407,6 +610,11 @@ impl Golf {
                     strokes: b.strokes.get(self.hole).copied().unwrap_or(0),
                 })
                 .collect(),
+            course: self.course.as_ref().map(|name| ViewCourse {
+                name: name.clone(),
+                count: self.holes.len(),
+                shape: self.holes[self.hole].clone(),
+            }),
         }
     }
 }
@@ -421,10 +629,13 @@ const FLAG: Rgb = [0.95, 0.2, 0.2];
 
 /// Same scene as `golfScene` in TypeScript.
 pub fn scene(v: &View) -> Scene {
-    let hole = &HOLES[v.hole.min(HOLES.len() - 1)];
+    let hole = match &v.course {
+        Some(c) => &c.shape,
+        None => &HOLES[v.hole.min(HOLES.len() - 1)],
+    };
     let (w, d) = (hole.w, hole.d);
     let mut prims: Vec<Prim> = vec![cube(w / 2.0, -0.1, d / 2.0, w, 0.2, d, GREEN)];
-    for sl in hole.slopes {
+    for sl in hole.slopes.iter() {
         let a = sl.area;
         prims.push(cube(
             a.x + a.w / 2.0,
@@ -442,7 +653,7 @@ pub fn scene(v: &View) -> Scene {
         cube(-0.15, 0.2, d / 2.0, 0.3, 0.4, d, RAIL),
         cube(w + 0.15, 0.2, d / 2.0, 0.3, 0.4, d, RAIL),
     ]);
-    for b in hole.walls {
+    for b in hole.walls.iter() {
         prims.push(cube(
             b.x + b.w / 2.0,
             0.3,
@@ -480,7 +691,7 @@ pub fn scene(v: &View) -> Scene {
             format!(
                 "Hole {}/{} — {} (par {})",
                 v.hole + 1,
-                HOLES.len(),
+                v.course.as_ref().map_or(HOLES.len(), |c| c.count),
                 hole.name,
                 hole.par
             ),

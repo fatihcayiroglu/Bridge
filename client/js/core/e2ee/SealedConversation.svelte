@@ -5,6 +5,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { t } from '../i18n/reactive.svelte.ts';
   import { sealedRuntime, type Phase } from './runtime.ts';
+  import { safetyCodeQr } from './safety-qr.ts';
   import type { Line, Standing, Trouble } from './courier.ts';
 
   interface Props {
@@ -227,8 +228,15 @@
         {#if trust === 'verified'}<span class="sealed-verified">{t('e2w_verified', 'Compared')}</span>{/if}
       {/if}
       {#if showSafety}
+        {@const qr = safetyCodeQr(safetyCode)}
         <div class="sealed-safety">
           <p>{t('e2w_safety_note', 'Compare this code with {name}, best face to face. If it is the same on both sides, mark it as compared.', { name: otherName })}</p>
+          {#if qr}
+            <svg class="sealed-qr" data-testid="sealed-safety-qr" role="img" aria-label={t('e2w_safety', 'Safety code')} viewBox={`0 0 ${qr.size + 8} ${qr.size + 8}`} shape-rendering="crispEdges">
+              <rect width={qr.size + 8} height={qr.size + 8} fill="var(--bg-0)" />
+              <path d={qr.svgPath} fill="var(--text-primary)" />
+            </svg>
+          {/if}
           <p class="sealed-code" data-testid="sealed-safety-code">{safetyCode}</p>
           <button type="button" class="btn btn-primary" onclick={() => void decide('verify')}>{t('e2w_verify', 'The codes are the same')}</button>
         </div>
@@ -260,6 +268,7 @@
   .sealed-more { padding: 8px 16px 14px; display: grid; gap: 8px; }
   .sealed-more summary { cursor: pointer; color: var(--text-muted); font-size: var(--text-sm); min-height: 24px; }
   .sealed-safety, .sealed-admit { display: grid; gap: 6px; justify-items: start; }
+  .sealed-qr { width: 168px; height: 168px; border: 1px solid var(--border-subtle); border-radius: var(--radius-control); }
   .sealed-admit input { min-height: 36px; padding: 6px 10px; border: 1px solid var(--border-subtle); border-radius: var(--radius-control); background: var(--surface-2); color: inherit; font: inherit; }
   .sealed-verified { color: var(--text-success, var(--success)); font-size: var(--text-sm); }
 </style>

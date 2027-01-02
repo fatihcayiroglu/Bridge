@@ -22,7 +22,7 @@ use crate::{Trouble, server_address};
 const T: Duration = Duration::from_secs(10);
 const PAGE: u32 = 50;
 /// What the server takes, in the units it counts in.
-const LONGEST: usize = 2000;
+pub(crate) const LONGEST: usize = 2000;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, uniffi::Error)]
 pub enum VaultError {
@@ -68,14 +68,16 @@ pub(crate) struct State {
     /// Of the first step, while a code is waited for.
     challenge: Option<String>,
     link: Option<Link>,
-    servers: Vec<Server>,
-    channels: HashMap<String, ChannelList>,
-    directs: Vec<DmConversation>,
-    groups: Vec<GroupDm>,
+    /// Started with no network, on the grant of the last sign-in (`offline.rs`): read only until the server takes it.
+    pub(crate) away: bool,
+    pub(crate) servers: Vec<Server>,
+    pub(crate) channels: HashMap<String, ChannelList>,
+    pub(crate) directs: Vec<DmConversation>,
+    pub(crate) groups: Vec<GroupDm>,
     pub(crate) talks: HashMap<String, Talk>,
     /// Which conversation is looked at.
-    open: Option<Place>,
-    line: Option<JoinHandle<()>>,
+    pub(crate) open: Option<Place>,
+    pub(crate) line: Option<JoinHandle<()>>,
     /// The code this device shows to be let in by another (`pairing.rs`).
     pub(crate) pairing: Option<bridge_net::PairingOffer>,
     /// The code this device looked up to let another in, and the request it was bound to.
@@ -84,24 +86,37 @@ pub(crate) struct State {
     pub(crate) people: crate::people::People,
     /// The world of a voice channel and its games (`play.rs`).
     pub(crate) play: crate::play::Play,
+    /// Channels with something not read (`unread.rs`).
+    pub(crate) unread: crate::unread::Unread,
 }
 
 pub(crate) struct Inner {
     pub(crate) api: Api,
     pub(crate) vault: Arc<dyn Vault>,
-    watcher: Arc<dyn Watcher>,
+    pub(crate) watcher: Arc<dyn Watcher>,
     /// The name of the sign-in in the vault.
     kept: String,
     state: Mutex<State>,
     live: watch::Sender<Option<Arc<Realtime>>>,
     /// The app is in front of a person.
     awake: watch::Sender<bool>,
+    /// The live connection is wanted: the app is in front, or a call goes on behind it (`call.rs`).
+    pub(crate) keep: watch::Sender<bool>,
     /// What was heard lately, and whether a lost connection was said (crate::cues).
     cues: Mutex<(crate::cues::Gate, bool)>,
     /// What draws the world (`play.rs`); apart from the state, so that drawing holds nothing up.
     pub(crate) painter: Mutex<crate::play::Painter>,
     /// Encrypted conversations (`sealed_phone.rs`); apart from the state, which their steps outlast.
     pub(crate) sealed: Mutex<crate::sealed_phone::Home>,
+    /// The voice call (`call.rs`); apart from the state, since the microphone and the speaker reach it all the time.
+    pub(crate) calls: Mutex<crate::call::Calls>,
+    /// A call between two people (`ring.rs`).
+    pub(crate) rings: Mutex<crate::ring::Rings>,
+    /// What the phone keeps of its conversations (`kept.rs`).
+    pub(crate) history: Mutex<Option<Arc<bridge_core::store::EncryptedLocalStore>>>,
+    /// The page being written (`page_edit.rs`), held across its sends, and what a screen reads of it.
+    pub(crate) pages: tokio::sync::Mutex<Option<crate::page_edit::Editing>>,
+    page_view: Mutex<Option<crate::page_edit::PageEditView>>,
 }
 
 /// One server, and whoever is signed in there.
@@ -121,7 +136,7 @@ fn now() -> f64 {
     since.map_or(0.0, |d| d.as_millis() as f64)
 }
 
-fn pause(attempt: u32) -> Duration {
+pub(crate) fn pause(attempt: u32) -> Duration {
     Duration::from_secs(1 << attempt.min(5))
 }
 
@@ -136,12 +151,52 @@ impl State {
 }
 
 impl Inner {
+    pub(crate) fn page_view(&self) -> MutexGuard<'_, Option<crate::page_edit::PageEditView>> {
+        self.page_view
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
     pub(crate) fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(crate) fn tell(&self, what: Changed) {
         self.watcher.changed(what);
+    }
+
+    /// Longest the words of a notice shown behind other apps are, as a pushed one's.
+    const NOTICE_WORDS: usize = 200;
+
+    /// A message for this person while the app is behind others ([`Changed::Notice`]).
+    fn notice_behind(&self, place: &Place, message: &bridge_net::Message) {
+        let data: std::collections::HashMap<String, String> = match place {
+            Place::Direct { user_id, .. } => [("type", "dm"), ("fromUserId", user_id.as_str())]
+                .into_iter()
+                .map(|(k, v)| (k.to_owned(), v.to_owned()))
+                .collect(),
+            Place::Group { group_id } => [("type", "gdm"), ("groupId", group_id.as_str())]
+                .into_iter()
+                .map(|(k, v)| (k.to_owned(), v.to_owned()))
+                .collect(),
+            Place::Channel { .. } => return,
+        };
+        let sealed = self.state().talks.get(place.id()).is_some_and(|t| t.sealed);
+        let words = if sealed {
+            String::new()
+        } else {
+            message
+                .content
+                .trim()
+                .chars()
+                .take(Self::NOTICE_WORDS)
+                .collect()
+        };
+        self.tell(Changed::Notice {
+            from: message.author_name.clone(),
+            words,
+            data,
+        });
     }
 
     /// A sound, when the app is in front and the last ones allow it.
@@ -163,7 +218,7 @@ impl Inner {
     /// The connection is gone: a sound once it stays away, and another when it is back.
     fn cue_lost(self: &Arc<Self>) {
         let this = self.clone();
-        tokio::spawn(async move {
+        crate::spawn(async move {
             tokio::time::sleep(crate::cues::LOST_AFTER).await;
             if this.state().link != Some(Link::Offline) {
                 return;
@@ -185,11 +240,29 @@ impl Inner {
         }
     }
 
-    pub(crate) fn session(&self) -> Result<String, Trouble> {
-        self.state().session.clone().ok_or(Trouble::SignedOut)
+    /// Whether the connection is wanted, after the app went in front or behind, or a call began or ended.
+    pub(crate) fn kept_up(&self) {
+        let keep = *self.awake.borrow() || self.call_channel().is_some() || self.ringing();
+        self.keep
+            .send_if_modified(|now| std::mem::replace(now, keep) != keep);
     }
 
-    fn me(&self) -> String {
+    pub(crate) fn session(&self) -> Result<String, Trouble> {
+        let state = self.state();
+        match (&state.session, state.away) {
+            (Some(session), _) => Ok(session.clone()),
+            // Started with no network: nothing is done on the server until it takes the sign-in again.
+            (None, true) => Err(Trouble::Offline),
+            (None, false) => Err(Trouble::SignedOut),
+        }
+    }
+
+    /// The name of the sign-in in the vault.
+    pub(crate) fn kept_name(&self) -> String {
+        self.kept.clone()
+    }
+
+    pub(crate) fn me(&self) -> String {
         let state = self.state();
         state
             .me
@@ -207,7 +280,7 @@ impl Inner {
             .ok_or(Trouble::Offline)
     }
 
-    fn link(&self, link: Link) {
+    pub(crate) fn link(&self, link: Link) {
         let old = self.state().link.replace(link);
         if old != Some(link) {
             self.tell(Changed::Link { link });
@@ -250,26 +323,31 @@ impl Inner {
     }
 
     /// The server took the sign-in back.
-    fn over(&self) {
+    pub(crate) fn over(&self) {
         let _ = self.vault.erase(self.kept.clone());
+        self.forget_grant();
+        self.close_kept(true);
         if self.forget() {
             self.tell(Changed::SignedOut);
         }
     }
 
     /// Nothing of the person stays in memory. Whether somebody was signed in.
-    fn forget(&self) -> bool {
+    pub(crate) fn forget(&self) -> bool {
         // The device's file stays sealed on the phone; only the courier of this sign-in goes.
         self.home().courier = None;
+        self.call_gone();
+        self.ring_gone();
+        self.close_kept(false);
         let old = std::mem::take(&mut *self.state());
         let live = self.live.send_replace(None);
         if let Some(line) = old.line {
             line.abort();
         }
         if let Some(live) = live {
-            tokio::spawn(async move { live.disconnect().await });
+            crate::spawn(async move { live.disconnect().await });
         }
-        old.session.is_some()
+        old.session.is_some() || old.away
     }
 
     pub(crate) fn enter(self: &Arc<Self>, session: Session) -> Person {
@@ -279,15 +357,18 @@ impl Inner {
             let mut state = self.state();
             state.me = Some(session.user);
             state.session = Some(session.token.clone());
-            state.line = Some(tokio::spawn(hold(Arc::downgrade(self), session.token)));
+            state.line = Some(crate::spawn(hold(Arc::downgrade(self), session.token)));
         }
         self.open_sealed();
+        self.open_kept();
+        self.keep_grant();
         person
     }
 
     async fn servers(&self) -> Result<(), Trouble> {
         let session = self.session()?;
         let servers = self.heard(self.api.servers(&session).await)?;
+        self.keep_servers(&servers);
         self.state().servers = servers;
         self.tell(Changed::Servers);
         Ok(())
@@ -297,6 +378,7 @@ impl Inner {
         let session = self.session()?;
         let both = tokio::try_join!(self.api.dm_list(&session), self.api.gdm_list(&session));
         let (directs, groups) = self.heard(both)?;
+        self.keep_directs(&directs, &groups);
         {
             let mut state = self.state();
             for (id, sealed) in directs.iter().map(|d| (&d.id, d.encrypted)) {
@@ -314,15 +396,42 @@ impl Inner {
     async fn channels(&self, server_id: &str) -> Result<(), Trouble> {
         let session = self.session()?;
         let list = self.heard(self.api.channel_list(&session, server_id).await)?;
+        self.keep_channels(server_id, &list);
         self.state().channels.insert(server_id.into(), list);
         self.tell(Changed::Channels {
             server_id: server_id.into(),
         });
+        // What is new in these channels is heard from now on, and what came before is read from the server.
+        if let Ok(rt) = self.live() {
+            let _ = rt.watch_server(server_id).await;
+        }
+        let _ = self.unread_snapshot().await;
         Ok(())
     }
 
-    async fn page(&self, place: &Place, older: bool) -> Result<(), Trouble> {
-        let session = self.session()?;
+    pub(crate) async fn page(&self, place: &Place, older: bool) -> Result<(), Trouble> {
+        let session = match self.session() {
+            Ok(session) => session,
+            // Started with no network: what this phone kept of it, said to be as it was then.
+            Err(Trouble::Offline) => {
+                let kept = if older {
+                    vec![]
+                } else {
+                    self.kept_messages(place)
+                };
+                let me = self.me();
+                self.talk(place, |talk| {
+                    talk.loading = false;
+                    if !older {
+                        talk.show_kept(&kept, &me);
+                    }
+                    talk.trouble = Some(Trouble::Offline);
+                    true
+                });
+                return Err(Trouble::Offline);
+            }
+            Err(trouble) => return Err(trouble),
+        };
         let mut from = None;
         let mut begun = false;
         self.talk(place, |talk| {
@@ -367,11 +476,23 @@ impl Inner {
         let got = self.heard(got);
         let me = self.me();
         let answer = got.as_ref().map(drop).map_err(Clone::clone);
+        match &got {
+            Ok(page) if !older => self.keep_page(place, &page.messages),
+            _ => {}
+        }
+        // Nothing from the server: what this phone kept of it, said to be as it was then.
+        let kept = match &got {
+            Err(_) if !older => self.kept_messages(place),
+            _ => vec![],
+        };
         self.talk(place, |talk| {
             talk.loading = false;
             match got {
                 Ok(page) => talk.page(page, older, &me),
-                Err(trouble) => talk.trouble = Some(trouble),
+                Err(trouble) => {
+                    talk.show_kept(&kept, &me);
+                    talk.trouble = Some(trouble);
+                }
             }
             true
         });
@@ -440,7 +561,9 @@ impl Inner {
 
     /// The connection is there (again): what was missed, and what waited for it.
     async fn caught_up(self: Arc<Self>) {
-        let _ = tokio::join!(self.servers(), self.directs());
+        // The sign-in may have been renewed since: the grant follows it.
+        self.keep_grant();
+        let _ = tokio::join!(self.servers(), self.directs(), self.unread_snapshot());
         let open = self.state().open.clone();
         if let Some(place) = open {
             if let Ok(rt) = self.live() {
@@ -483,13 +606,17 @@ impl Inner {
                 self.cue_back();
                 if generation > 1 {
                     // The server forgot the voice room and the world with the old socket.
+                    self.call_lost();
+                    self.ring_lost();
                     self.play_lost();
-                    tokio::spawn(self.clone().caught_up());
+                    crate::spawn(self.clone().caught_up());
                 }
             }
             RealtimeEvent::Disconnected { .. } => {
                 self.link(Link::Offline);
                 self.cue_lost();
+                self.call_lost();
+                self.ring_lost();
                 self.play_lost();
             }
             RealtimeEvent::SessionEnded => self.over(),
@@ -504,6 +631,14 @@ impl Inner {
                 }
             }
             RealtimeEvent::Other { event, payload } => {
+                self.call_event(&event, &payload);
+                self.stage_event(&event, &payload);
+                self.sound_event(&event, &payload);
+                self.ring_event(&event, &payload);
+                // A page being written hears what others typed in it; the lists of pages hear it as well, below.
+                if event == "channel:pages" {
+                    self.page_event(&payload);
+                }
                 if event.starts_with("world:") {
                     self.world_event(&event, &payload);
                 } else if let Some(event) = messaging::classify(&event, &payload) {
@@ -517,17 +652,21 @@ impl Inner {
                     if let Some(place) = self.place_of(id) {
                         self.state().talks.entry(id.into()).or_default().sealed = true;
                         let this = self.clone();
-                        tokio::spawn(async move { this.settle_sealed(&place, true).await });
+                        crate::spawn(async move { this.settle_sealed(&place, true).await });
                     }
                 } else if event.starts_with("server:") || event == "me:changed" {
                     let this = self.clone();
-                    tokio::spawn(async move { this.servers().await });
+                    crate::spawn(async move { this.servers().await });
+                } else if event == "channel:activity" {
+                    self.channel_activity(&payload);
+                } else if event == "channel:page-caret" {
+                    self.page_caret_event(&payload);
                 } else if event.starts_with("channel:") {
                     let server = payload.get("serverId").and_then(|id| id.as_str());
                     let known = |id: &&str| self.state().channels.contains_key(*id);
                     if let Some(server) = server.filter(known).map(str::to_string) {
                         let this = self.clone();
-                        tokio::spawn(async move { this.channels(&server).await });
+                        crate::spawn(async move { this.channels(&server).await });
                     }
                 }
             }
@@ -536,14 +675,18 @@ impl Inner {
 
     fn arrived(&self, place: &Place, message: &Message) {
         let me = self.me();
+        let mut here = false;
         self.talk(place, |talk| {
             // One that was never opened is loaded whole when it is.
-            let here = talk.loaded || talk.loading;
+            here = talk.loaded || talk.loading;
             if here {
                 talk.arrived(message, &me);
             }
             here
         });
+        if here {
+            self.keep_message(place, message);
+        }
     }
 
     fn message_event(self: &Arc<Self>, event: MessagingEvent) {
@@ -553,8 +696,17 @@ impl Inner {
                 let id = message.dm_id.as_ref().or(message.group_id.as_ref());
                 let place = id.and_then(|id| self.state().place(id));
                 let Some(place) = place else {
+                    // A conversation new to this phone: the list is read again, and the message is then taken as
+                    // any other (its sound and its notice), once.
                     let this = self.clone();
-                    tokio::spawn(async move { this.directs().await });
+                    let id = id.cloned();
+                    crate::spawn(async move {
+                        let _ = this.directs().await;
+                        let known = id.is_some_and(|id| this.state().place(&id).is_some());
+                        if known {
+                            this.message_event(MessagingEvent::Dm(message));
+                        }
+                    });
                     return;
                 };
                 self.arrived(&place, &message);
@@ -567,11 +719,14 @@ impl Inner {
                     let from = message.author_name.clone();
                     self.cue(crate::Cue::Message, from);
                 }
+                if !mine && !*self.awake.borrow() {
+                    self.notice_behind(&place, &message);
+                }
                 if looked_at
                     && !mine
                     && let Ok(rt) = self.live()
                 {
-                    tokio::spawn(async move {
+                    crate::spawn(async move {
                         let _ = match &place {
                             Place::Direct { dm_id, .. } => rt.dm_read(dm_id).await,
                             Place::Group { group_id } => rt.gdm_read(group_id).await,
@@ -597,7 +752,7 @@ impl Inner {
             | MessagingEvent::GroupUpdated(_)
             | MessagingEvent::GroupRemoved { .. } => {
                 let this = self.clone();
-                tokio::spawn(async move { this.directs().await });
+                crate::spawn(async move { this.directs().await });
             }
             _ => {}
         }
@@ -619,7 +774,7 @@ fn whole(messages: Vec<Message>) -> Page {
 }
 
 impl State {
-    fn place(&self, id: &str) -> Option<Place> {
+    pub(crate) fn place(&self, id: &str) -> Option<Place> {
         if let Some(open) = self.open.as_ref().filter(|open| open.id() == id) {
             return Some(open.clone());
         }
@@ -653,6 +808,11 @@ impl State {
         }
     }
 
+    /// Servers whose channels were listed, to be told when what is unread changes.
+    pub(crate) fn listed_servers(&self) -> Vec<String> {
+        self.channels.keys().cloned().collect()
+    }
+
     fn direct_read(&mut self, place: &Place) {
         let directs = self.directs.iter_mut().filter(|d| d.id == place.id());
         directs.for_each(|d| d.unread_count = 0);
@@ -663,7 +823,7 @@ impl State {
 
 /// Holds the live connection for as long as somebody is signed in and the app is looked at.
 async fn hold(inner: Weak<Inner>, session: String) {
-    let Some(mut awake) = inner.upgrade().map(|inner| inner.awake.subscribe()) else {
+    let Some(mut awake) = inner.upgrade().map(|inner| inner.keep.subscribe()) else {
         return;
     };
     let mut attempt = 0;
@@ -682,7 +842,7 @@ async fn hold(inner: Weak<Inner>, session: String) {
                 let rt = Arc::new(rt);
                 this.live.send_replace(Some(rt.clone()));
                 this.link(Link::Online);
-                tokio::spawn(this.clone().caught_up());
+                crate::spawn(this.clone().caught_up());
                 drop(this);
                 follow(&inner, &rt, events, &mut awake, &session).await;
                 rt.disconnect().await;
@@ -774,9 +934,15 @@ impl Bridge {
             state: Mutex::default(),
             live: watch::Sender::new(None),
             awake: watch::Sender::new(true),
+            keep: watch::Sender::new(true),
             cues: Mutex::default(),
             painter: Mutex::default(),
             sealed: Mutex::default(),
+            calls: Mutex::default(),
+            rings: Mutex::default(),
+            history: Mutex::default(),
+            pages: tokio::sync::Mutex::default(),
+            page_view: Mutex::default(),
         }))))
     }
 
@@ -795,9 +961,19 @@ impl Bridge {
             Ok(session) => Ok(Some(self.0.enter(session))),
             Err(ApiError::SessionEnded) => {
                 let _ = self.0.vault.erase(self.0.kept.clone());
+                self.0.forget_grant();
                 Ok(None)
             }
-            Err(e) => Err(e.into()),
+            Err(e) => {
+                let trouble = Trouble::from(e);
+                // No network: the lists and conversations kept here, read only, where the grant allows it.
+                if trouble == Trouble::Offline
+                    && let Ok(person) = self.0.enter_offline(&cookie)
+                {
+                    return Ok(Some(person));
+                }
+                Err(trouble)
+            }
         }
     }
 
@@ -837,12 +1013,40 @@ impl Bridge {
     /// Here at once, and on the server. Without a connection the server learns of it when the
     /// refresh cookie runs out; nothing of it is left on this device.
     pub async fn sign_out(&self) -> Result<(), Trouble> {
+        if self.0.state().away {
+            // Started with no network: here only; the server ends the sign-in when it runs out.
+            self.0.close_kept(true);
+            self.0.forget();
+            self.0.forget_grant();
+            return self
+                .0
+                .vault
+                .erase(self.0.kept.clone())
+                .map_err(|_| Trouble::VaultClosed);
+        }
         let session = self.0.session()?;
+        self.0.forget_grant();
+        self.0.close_kept(true);
         self.0.forget();
         let erased = self.0.vault.erase(self.0.kept.clone());
         let told = self.0.api.sign_out(&session).await;
         erased.map_err(|_| Trouble::VaultClosed)?;
         Ok(told?)
+    }
+
+    /// Here and on every other device of the account. The server ends every session first; without an
+    /// answer from it nothing has ended, and this phone stays signed in so that it can be tried again.
+    pub async fn sign_out_everywhere(&self) -> Result<(), Trouble> {
+        let session = self.0.session()?;
+        self.0
+            .heard(self.0.api.sign_out_everywhere(&session).await)?;
+        self.0.forget_grant();
+        self.0.close_kept(true);
+        self.0.forget();
+        self.0
+            .vault
+            .erase(self.0.kept.clone())
+            .map_err(|_| Trouble::VaultClosed)
     }
 
     pub fn me(&self) -> Option<Person> {
@@ -859,16 +1063,42 @@ impl Bridge {
         self.0
             .awake
             .send_if_modified(|now| std::mem::replace(now, awake) != awake);
+        self.0.kept_up();
     }
 
     pub async fn load_servers(&self) -> Result<(), Trouble> {
-        self.0.servers().await
+        self.0.servers().await?;
+        // Which of them have something not read; a server that cannot tell leaves none marked.
+        let _ = self.0.unread_snapshot().await;
+        Ok(())
+    }
+
+    /// Joins the server of an invite, typed as its code or pasted as its link, as the desktop does;
+    /// gives the server's id, and the list of servers is read again.
+    pub async fn join_by_invite(&self, typed: String) -> Result<String, Trouble> {
+        // What cannot be a code is no invite there, as the server says of a code it does not know.
+        let code = invite_code(&typed).ok_or(Trouble::Gone)?;
+        let session = self.0.session()?;
+        let server = self.0.heard(self.0.api.use_invite(&session, &code).await)?;
+        let id = server
+            .get("_id")
+            .or_else(|| server.get("id"))
+            .and_then(serde_json::Value::as_str)
+            .filter(|id| !id.is_empty())
+            .map(str::to_owned)
+            .ok_or(Trouble::Unexpected)?;
+        self.0.servers().await?;
+        Ok(id)
     }
 
     pub fn servers(&self) -> Vec<ServerRow> {
         let state = self.0.state();
         let me = state.me.as_ref().map(|me| me.id.as_str());
-        state.servers.iter().map(|s| ServerRow::of(s, me)).collect()
+        state
+            .servers
+            .iter()
+            .map(|s| ServerRow::of(s, me, state.unread.server_has(&s.id)))
+            .collect()
     }
 
     pub async fn load_channels(&self, server_id: String) -> Result<(), Trouble> {
@@ -896,6 +1126,7 @@ impl Bridge {
                 kind: channel.kind.clone(),
                 topic: channel.topic.clone().filter(|topic| !topic.is_empty()),
                 writes: channel.is_text() && !channel.is_forum(),
+                unread: state.unread.has(&channel.id),
             };
             if let Some(section) = sections.last_mut() {
                 section.channels.push(row);
@@ -931,8 +1162,22 @@ impl Bridge {
                 talk.put_away();
             }
             state.direct_read(&place);
-            old
+            drop(state);
+            self.0.remember_place(&place);
+            let mut state = self.0.state();
+            let read = match &place {
+                Place::Channel {
+                    channel_id,
+                    server_id,
+                } => state.unread.read(channel_id).then(|| server_id.clone()),
+                _ => None,
+            };
+            (old, read)
         };
+        let (old, read) = old;
+        if let Some(server_id) = read {
+            self.0.tell(Changed::Channels { server_id });
+        }
         self.0.tell(Changed::Directs);
         if let Ok(rt) = self.0.live() {
             if let Some(Place::Channel { channel_id, .. }) = &old {
@@ -1150,6 +1395,50 @@ impl Drop for Bridge {
         let old = std::mem::take(&mut *self.0.state());
         if let Some(line) = old.line {
             line.abort();
+        }
+    }
+}
+
+/// The code of an invite from what was typed: the code itself, or a link that ends in `/invite/<code>`,
+/// held to the same rule as the desktop's (letters, digits, `_` and `-`, at most 32).
+#[uniffi::export]
+pub fn invite_code(typed: &str) -> Option<String> {
+    let typed = typed.trim();
+    let code = match typed.rsplit_once("/invite/") {
+        Some((_, code)) => code.split(['?', '#', '/']).next()?,
+        None => typed,
+    };
+    let ok = (1..=32).contains(&code.len())
+        && code
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+    ok.then(|| code.to_owned())
+}
+
+#[cfg(test)]
+mod invite_tests {
+    use super::invite_code;
+
+    #[test]
+    fn an_invite_is_read_from_its_code_or_its_link() {
+        for typed in [
+            " a1b2_- ",
+            "https://bridge.example/invite/a1b2_-",
+            "bridge://invite/a1b2_-",
+            "https://bridge.example/invite/a1b2_-?x=1",
+            "https://bridge.example/invite/a1b2_-/",
+        ] {
+            assert_eq!(invite_code(typed).as_deref(), Some("a1b2_-"), "{typed}");
+        }
+        for typed in [
+            "",
+            "a b",
+            "https://bridge.example/",
+            "/invite/",
+            "ç",
+            &"a".repeat(33),
+        ] {
+            assert_eq!(invite_code(typed), None, "{typed}");
         }
     }
 }

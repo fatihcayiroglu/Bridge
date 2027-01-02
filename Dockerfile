@@ -22,6 +22,9 @@ COPY rust ./rust
 # though the game rules do not use it.
 COPY prototypes/gpui-arcade/Cargo.toml ./prototypes/gpui-arcade/Cargo.toml
 COPY prototypes/gpui-arcade/soft3d ./prototypes/gpui-arcade/soft3d
+# bridge-mobile also uses the desktop voice transport; Cargo resolves its manifest even for the WASM-only build.
+COPY prototypes/gpui-client/Cargo.toml ./prototypes/gpui-client/Cargo.toml
+COPY prototypes/gpui-client/bridge-voice ./prototypes/gpui-client/bridge-voice
 RUN rustup target add wasm32-unknown-unknown \
  && cd rust && cargo build --locked -p bridge-game-rules --release --target wasm32-unknown-unknown
 

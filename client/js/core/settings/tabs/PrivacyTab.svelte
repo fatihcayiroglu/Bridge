@@ -7,6 +7,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { expectedFromPortablePreview, portableAccountId, verifiedPortablePreview, type PortableProfilePreview } from '../portable-profile-import';
   import { eraseLocalAccount } from '../../local-first/account-erasure';
+  import { grantConsent, revokeConsent } from '../../consent-registry.ts';
   import { isConfirmedAccountDeletion } from '../../api-fetch';
   import type { SettingsStore } from '../stores/settingsStore';
   import { watchUnsaved } from '../unsaved.ts';
@@ -50,6 +51,11 @@
   function toggleAiAssistance(): void {
     aiAssistance = !aiAssistance;
     BridgeRegistry.call('setAiAssistanceEnabled', aiAssistance);
+    const uid = typeof me?.id === 'string' ? me.id : typeof me?._id === 'string' ? me._id : null;
+    if (uid) {
+      if (aiAssistance) grantConsent(uid, 'ai_assistance');
+      else revokeConsent(uid, 'ai_assistance');
+    }
   }
 
   async function exportMyData(portable = false): Promise<void> {

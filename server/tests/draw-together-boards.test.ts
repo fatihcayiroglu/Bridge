@@ -5,7 +5,7 @@ delete process.env.REDIS_URL;
 const findChannel = jest.fn();
 const canViewChannel = jest.fn();
 const resolvePermissions = jest.fn();
-const boards = { find: jest.fn(), create: jest.fn(), change: jest.fn() };
+const boards = { find: jest.fn(), create: jest.fn(), change: jest.fn(), version: jest.fn() };
 
 jest.mock('../db/repositories', () => ({ Channels: { findById: (...a: unknown[]) => findChannel(...a) } }));
 jest.mock('../db/repositories/WhiteboardRepository', () => ({ Whiteboards: boards }));
@@ -179,5 +179,29 @@ describe('draw:open-board', () => {
     expect(codes(a.self)).toEqual(['FORBIDDEN', 'NOT_FOUND', 'INVALID']);
     expect(ioEmissions.filter((e) => e.event === 'draw:state')).toEqual([]);
     expect(drawSessions.get(CH)?.strokes).toHaveLength(2);
+  });
+
+  it('puts an earlier version of a board in place of the drawing, to be kept by saving it again from the board as it is (D10-20-10)', async () => {
+    const { a } = await session();
+    boards.find.mockResolvedValue(BOARD);
+    boards.version.mockResolvedValue({ version: 2, title: 'Old plan', strokes: [BOARD.strokes[0]], savedAt: 5 });
+    await a.trigger('draw:open-board', { channelId: CH, boardId: 'w1', version: 2 });
+    expect(boards.version).toHaveBeenCalledWith(CH, 'w1', 2);
+    const opened = ioEmissions.find((e) => e.event === 'draw:board-opened');
+    // The version to save from is the board's own, so that saving brings the earlier one back.
+    expect(opened?.data).toEqual({ boardId: 'w1', title: 'Old plan', version: 4, earlier: 2, byUserId: 'host' });
+    expect(drawSessions.get(CH)?.strokes).toHaveLength(1);
+  });
+
+  it('opens no earlier version that is not there or cannot be, and asks nothing for one that cannot be', async () => {
+    const { a } = await session();
+    boards.find.mockResolvedValue(BOARD);
+    boards.version.mockResolvedValue(null);
+    await a.trigger('draw:open-board', { channelId: CH, boardId: 'w1', version: 3 });
+    boards.version.mockClear();
+    for (const version of [0, -1, 1.5, '2', null]) await a.trigger('draw:open-board', { channelId: CH, boardId: 'w1', version });
+    expect(boards.version).not.toHaveBeenCalled();
+    expect(codes(a.self)).toEqual(['NOT_FOUND', 'INVALID', 'INVALID', 'INVALID', 'INVALID', 'INVALID']);
+    expect(ioEmissions.filter((e) => e.event === 'draw:state' || e.event === 'draw:board-opened')).toEqual([]);
   });
 });

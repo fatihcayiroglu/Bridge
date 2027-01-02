@@ -6,7 +6,7 @@ import { verifyNativeOpenConfirmation } from './native-open-confirmation.mjs';
 function scenario(options = {}) {
   const facts = {};
   const actions = [];
-  let lookups = 0, processReads = 0, pageReads = 0;
+  let lookups = 0, processReads = 0, pageReads = 0, accepted = false;
   return {
     facts, actions,
     deps: {
@@ -15,7 +15,11 @@ function scenario(options = {}) {
         actions.push([method, route, body]);
         if (route === '/appium/settings') return null;
         if (route === '/elements') {
+          if (body?.value?.includes('XCUIElementTypeButton')) {
+            return options.unhittableOpen ? [] : [{ ELEMENT: 'native-open-btn' }];
+          }
           lookups += 1;
+          if (accepted && !options.stuckAlert) return [];
           if (options.preexisting || (lookups > 1 && !options.noAlert)) return [{ ELEMENT: 'native-alert' }];
           return [];
         }
@@ -33,6 +37,7 @@ function scenario(options = {}) {
         if (name === 'alert' && args.action === 'getButtons') return options.wrongButtons ? ['OK', 'Cancel'] : ['Open', 'Cancel'];
         if (name === 'alert' && args.action === 'accept') {
           assert.deepEqual(args, { action: 'accept', buttonLabel: 'Open' });
+          accepted = true;
           return null;
         }
         throw new Error('Unexpected native method');
@@ -96,6 +101,8 @@ for (const [name, options] of [
   ['no observed system confirmation', { noAlert: true }],
   ['a confirmation naming another app', { wrongApp: true }],
   ['an unknown native confirmation action', { wrongButtons: true }],
+  ['an Open button that never becomes hittable', { unhittableOpen: true }],
+  ['an alert that never dismisses after Open', { stuckAlert: true }],
   ['a cold restart immediately after Open', { coldRestart: true }],
   ['a restart during WebView discovery', { lateRestart: true }],
   ['a visible but incorrect target channel', { wrongTarget: true }],

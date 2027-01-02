@@ -75,7 +75,7 @@
     "check:i18n": "node scripts/check-i18n-parity.js && node scripts/check-i18n-usage.js && node scripts/check-i18n-hardcoded.js && node scripts/check-electron-native-i18n.js",
     "check:source-line-separators": "node scripts/check-source-line-separators.js",
     "validate:openapi": "node scripts/validate-openapi.js",
-    "generate:openapi-runtime": "node scripts/generate-openapi-runtime.js",
+    "generate:openapi-runtime": "node scripts/generate-openapi-runtime.js && node scripts/generate-api-sdk.mjs",
     "typecheck:client:gate": "npx tsc -p client/tsconfig.json --noEmit && npx tsc -p client/tsconfig.strict.json --noEmit && npx tsc -p client/tsconfig.bridge5.json --noEmit && npx svelte-check --tsconfig ./client/tsconfig.json --fail-on-warnings"
   },
   "dependencies": {

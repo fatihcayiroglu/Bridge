@@ -13,6 +13,8 @@
     <string name="verify" formatted="false">验证</string>
     <string name="back" formatted="false">返回</string>
     <string name="sign_out" formatted="false">退出登录</string>
+    <string name="sign_out_everywhere" formatted="false">在所有设备上退出</string>
+    <string name="sign_out_everywhere_hint" formatted="false">所有设备上的会话都会结束，包括本设备。</string>
     <string name="sign_in_missing" formatted="false">需要用户名和密码。</string>
     <string name="wrong_credentials" formatted="false">用户名或密码不正确。</string>
     <string name="wrong_code" formatted="false">该代码不正确。</string>
@@ -59,9 +61,12 @@
     <string name="theme_midnight" formatted="false">午夜</string>
     <string name="theme_aurora" formatted="false">极光</string>
     <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="theme_contrast" formatted="false">高对比度</string>
     <string name="second_factor" formatted="false">这需要身份验证器应用中的代码或备用代码。</string>
     <string name="pair_code" formatted="false">另一台设备上的代码</string>
     <string name="pair_open" formatted="false">使用其他设备登录</string>
+    <string name="create_account" formatted="false">创建账户</string>
+    <string name="forgot_password" formatted="false">忘记密码？</string>
     <string name="pair_help" formatted="false">在已登录的设备上用相机扫描，或在“设置 › 安全”中输入代码，然后在那里允许。</string>
     <string name="pair_getting" formatted="false">正在获取代码…</string>
     <string name="pair_waiting" formatted="false">正在等待另一台设备。</string>
@@ -157,6 +162,11 @@
     <string name="world_watch_ended" formatted="false">你观看的游戏已关闭：所有人都离开了</string>
     <string name="game_start" formatted="false">开始游戏</string>
     <string name="game_again" formatted="false">再玩一次</string>
+    <string name="game_course">球场：%1$s</string>
+    <string name="game_course_choose" formatted="false">选择球场</string>
+    <string name="game_course_plain" formatted="false">每个服务器都有的三个洞</string>
+    <string name="game_course_row">%1$s：%2$s 洞，标准杆 %3$s</string>
+    <string name="game_courses_failed" formatted="false">无法读取球场；请再试一次</string>
     <string name="game_leave" formatted="false">离开游戏</string>
     <string name="game_join" formatted="false">加入并开始玩</string>
     <string name="game_main" formatted="false">操作或跳跃</string>
@@ -205,4 +215,352 @@
     <string name="sealed_write" formatted="false">加密消息</string>
     <string name="message_deleted" formatted="false">已删除的消息</string>
     <string name="sealed_not_sent" formatted="false">未在加密对话中发送，也没有以未加密方式发送。</string>
+    <string name="join_server" formatted="false">加入服务器</string>
+    <string name="invite_field" formatted="false">邀请码</string>
+    <string name="close" formatted="false">关闭</string>
+    <string name="pinned_messages" formatted="false">置顶消息</string>
+    <string name="pins_empty" formatted="false">暂无置顶消息</string>
+    <string name="pin" formatted="false">置顶</string>
+    <string name="unpin" formatted="false">取消置顶</string>
+    <string name="search" formatted="false">搜索</string>
+    <string name="search_field" formatted="false">搜索…</string>
+    <string name="search_none" formatted="false">未找到结果</string>
+    <string name="search_short" formatted="false">请至少输入两个字符。</string>
+    <string name="saved" formatted="false">已保存</string>
+    <string name="saved_empty" formatted="false">暂无已保存内容</string>
+    <string name="saved_unavailable" formatted="false">已无法访问的已保存消息</string>
+    <string name="saved_remove" formatted="false">从已保存中移除</string>
+    <string name="save_for_later" formatted="false">稍后保存</string>
+    <string name="saved_added" formatted="false">消息已添加到你的已保存列表。</string>
+    <string name="saved_already" formatted="false">此消息已在你的已保存列表中。</string>
+    <string name="share_out" formatted="false">分享</string>
+    <string name="app_lock_setting" formatted="false">使用指纹、面容或屏幕锁锁定</string>
+    <string name="app_locked" formatted="false">Bridge 已锁定</string>
+    <string name="app_unlock" formatted="false">解锁</string>
+    <string name="notices_server" formatted="false">此服务器的通知</string>
+    <string name="notices_every" formatted="false">所有消息</string>
+    <string name="notices_mentions" formatted="false">仅提及</string>
+    <string name="notices_silent" formatted="false">静音</string>
+    <string name="profile" formatted="false">个人资料</string>
+    <string name="profile_name" formatted="false">显示名称</string>
+    <string name="profile_bio" formatted="false">关于我</string>
+    <string name="profile_pronouns" formatted="false">人称代词</string>
+    <string name="dm_from" formatted="false">谁可以给我发私信</string>
+    <string name="dm_everyone" formatted="false">所有人</string>
+    <string name="dm_friends" formatted="false">仅好友</string>
+    <string name="dm_nobody" formatted="false">没有人</string>
+    <string name="profile_hidden" formatted="false">隐藏我的在线状态</string>
+    <string name="invite_people" formatted="false">邀请成员</string>
+    <string name="server_name" formatted="false">服务器名称</string>
+    <string name="server_leave" formatted="false">离开服务器</string>
+    <string name="world_wave" formatted="false">挥手</string>
+    <string name="world_cheer" formatted="false">欢呼</string>
+    <string name="world_dance" formatted="false">跳舞</string>
+    <string name="world_sit" formatted="false">坐下</string>
+    <string name="world_stand" formatted="false">站起来</string>
+    <string name="world_remove">将 %1$s 移出世界</string>
+    <string name="world_report_harassment" formatted="false">举报：骚扰</string>
+    <string name="world_report_name" formatted="false">举报：冒犯性名称</string>
+    <string name="world_report_disruption" formatted="false">举报：扰乱秩序</string>
+    <string name="world_report_other" formatted="false">举报：其他</string>
+    <string name="world_reported" formatted="false">举报已发送给管理员</string>
+    <string name="world_err_report" formatted="false">无法发送举报</string>
+    <string name="world_look" formatted="false">更换我的形象</string>
+    <string name="world_look_done" formatted="false">形象完成</string>
+    <string name="world_part_skin">肤色：%1$s/%2$s</string>
+    <string name="world_part_hair">发型：%1$s/%2$s</string>
+    <string name="world_part_hair_color">发色：%1$s/%2$s</string>
+    <string name="world_part_top">上衣：%1$s/%2$s</string>
+    <string name="world_part_bottom">下装：%1$s/%2$s</string>
+    <string name="world_part_hat">帽子：%1$s/%2$s</string>
+    <string name="games_results" formatted="false">战绩与成就</string>
+    <string name="games_ranking" formatted="false">本社区排行</string>
+    <string name="games_nobody_played" formatted="false">这里还没有完成的回合。</string>
+    <string name="games_rank">%1$s. %2$s：%4$s 局 %3$s 胜</string>
+    <string name="games_own" formatted="false">你的游戏</string>
+    <string name="games_record">%1$s：%3$s 局 %2$s 胜</string>
+    <string name="cups_title" formatted="false">锦标赛</string>
+    <string name="cup_none" formatted="false">还没有锦标赛。</string>
+    <string name="cup_open">报名中，%1$s/%2$s 名玩家</string>
+    <string name="cup_running" formatted="false">进行中</string>
+    <string name="cup_winner">冠军：%1$s</string>
+    <string name="cup_leave_ask" formatted="false">退出锦标赛？如果已经开始，你的对手将晋级：</string>
+    <string name="join" formatted="false">加入</string>
+    <string name="leave" formatted="false">离开</string>
+    <string name="picture_take" formatted="false">拍照</string>
+    <string name="pictures_choose" formatted="false">最多选择十张照片</string>
+    <string name="picture_unreadable" formatted="false">无法读取这张照片</string>
+    <string name="pictures_sending" formatted="false">正在发送照片…</string>
+    <string name="file_open" formatted="false">打开文件</string>
+    <string name="file_no_app" formatted="false">此手机上没有能打开此文件的应用</string>
+    <string name="file_unavailable" formatted="false">无法打开文件</string>
+    <string name="channel_unread" formatted="false">有新消息</string>
+    <string name="events" formatted="false">活动</string>
+    <string name="events_none" formatted="false">没有活动。</string>
+    <string name="event_going" formatted="false">参加</string>
+    <string name="event_maybe" formatted="false">感兴趣</string>
+    <string name="event_not_going" formatted="false">不参加</string>
+    <string name="event_people">预计参加:%1$s</string>
+    <string name="event_place" formatted="false">地点</string>
+    <string name="inbox" formatted="false">通知</string>
+    <string name="inbox_all" formatted="false">全部</string>
+    <string name="inbox_mentions" formatted="false">提及</string>
+    <string name="inbox_replies" formatted="false">回复</string>
+    <string name="inbox_directs" formatted="false">私信</string>
+    <string name="inbox_read_all" formatted="false">全部标为已读</string>
+    <string name="inbox_none" formatted="false">没有新通知</string>
+    <string name="polls" formatted="false">投票</string>
+    <string name="poll_new" formatted="false">新建投票</string>
+    <string name="poll_create" formatted="false">创建投票</string>
+    <string name="poll_question" formatted="false">投票问题</string>
+    <string name="poll_options_needed" formatted="false">需要 2 到 10 个选项，每行一个。</string>
+    <string name="poll_changeable" formatted="false">可更改投票</string>
+    <string name="poll_duration" formatted="false">投票时长</string>
+    <string name="poll_no_end" formatted="false">无期限</string>
+    <string name="poll_load_failed" formatted="false">无法加载投票。</string>
+    <string name="polls_none" formatted="false">此频道暂无投票。</string>
+    <string name="poll_votes">%1$s 票</string>
+    <string name="poll_closed" formatted="false">投票已结束</string>
+    <string name="poll_ends">结束时间：%1$s</string>
+    <string name="poll_several" formatted="false">多选</string>
+    <string name="poll_fixed" formatted="false">此投票不允许更改投票。</string>
+    <string name="poll_mine" formatted="false">你的投票</string>
+    <string name="poll_take_back" formatted="false">撤回我的投票</string>
+    <string name="remind" formatted="false">提醒</string>
+    <string name="remind_remove" formatted="false">移除提醒</string>
+    <string name="reminded_at">已提醒 · %1$s</string>
+    <string name="reminder" formatted="false">提醒</string>
+    <string name="one_hour" formatted="false">1 小时</string>
+    <string name="one_day" formatted="false">24 小时</string>
+    <string name="seven_days" formatted="false">7 天</string>
+    <string name="notes_tasks" formatted="false">笔记与任务</string>
+    <string name="pages" formatted="false">页面</string>
+    <string name="tasks" formatted="false">任务</string>
+    <string name="no_pages" formatted="false">此频道暂无页面。</string>
+    <string name="page_title" formatted="false">标题</string>
+    <string name="page_text" formatted="false">正文</string>
+    <string name="page_saving" formatted="false">正在保存…</string>
+    <string name="page_refused" formatted="false">此社区的规则不允许这段文字。</string>
+    <string name="page_too_long" formatted="false">此页面将超过允许的长度。</string>
+    <string name="page_title_taken" formatted="false">已有同名页面。</string>
+    <string name="page_gone" formatted="false">此页面已不存在，或你已无法编辑。</string>
+    <string name="page_not_sent" formatted="false">你输入的部分内容未能发送，因此未保存。</string>
+    <string name="page_together" formatted="false">此页面中的所有人都可以与你同时输入。</string>
+    <string name="page_others_here" formatted="false">也在这里编辑</string>
+    <string name="page_caret_at">%1$s：第 %2$s 行，第 %3$s 列</string>
+    <string name="page_failed" formatted="false">操作失败，请稍后重试。</string>
+    <string name="no_tasks" formatted="false">此频道暂无任务。</string>
+    <string name="task_title" formatted="false">要做什么？</string>
+    <string name="task_add" formatted="false">添加</string>
+    <string name="due_date" formatted="false">截止日期</string>
+    <string name="thread_title" formatted="false">话题</string>
+    <string name="reply_in_thread" formatted="false">在话题中回复</string>
+    <string name="reply_count">%1$s 条回复</string>
+    <string name="forum_new_post" formatted="false">新帖子</string>
+    <string name="forum_create_post" formatted="false">创建帖子</string>
+    <string name="forum_post_title" formatted="false">帖子标题</string>
+    <string name="forum_first_message" formatted="false">首条消息（可选）</string>
+    <string name="forum_empty" formatted="false">此论坛暂无帖子。</string>
+    <string name="forum_pinned" formatted="false">已置顶</string>
+    <string name="forum_locked" formatted="false">已锁定</string>
+    <string name="forum_lock" formatted="false">锁定</string>
+    <string name="forum_unlock" formatted="false">解锁</string>
+    <string name="forum_load_failed" formatted="false">无法加载论坛帖子。</string>
+    <string name="bots_listed" formatted="false">机器人目录</string>
+    <string name="bots_none" formatted="false">目录中没有机器人。</string>
+    <string name="bot_add" formatted="false">添加到服务器</string>
+    <string name="bot_add_ask">添加 %1$s？它请求的权限：%2$s</string>
+    <string name="bot_remove" formatted="false">从服务器移除</string>
+    <string name="bot_scope_commands" formatted="false">接收其命令</string>
+    <string name="bot_scope_reply" formatted="false">回复命令</string>
+    <string name="pkg_title" formatted="false">应用市场</string>
+    <string name="pkg_kind_theme" formatted="false">主题</string>
+    <string name="pkg_kind_game" formatted="false">游戏</string>
+    <string name="pkg_kind_template" formatted="false">社区模板</string>
+    <string name="pkg_search" formatted="false">搜索软件包</string>
+    <string name="pkg_none" formatted="false">这里还没有软件包</string>
+    <string name="pkg_more">显示更多（%1$s/%2$s）</string>
+    <string name="pkg_by">发布者：%1$s</string>
+    <string name="pkg_verified">已通过域名 %1$s 验证</string>
+    <string name="pkg_not_verified" formatted="false">发布者未经验证</string>
+    <string name="pkg_whole" formatted="false">已在此设备上检查签名：软件包与发布者签名的内容完全一致</string>
+    <string name="pkg_changed" formatted="false">签名不正确，未使用该软件包</string>
+    <string name="pkg_unchecked" formatted="false">无法获取软件包，因此无法检查签名</string>
+    <string name="pkg_wants" formatted="false">您允许它</string>
+    <string name="pkg_wants_nothing" formatted="false">不需要任何权限</string>
+    <string name="pkg_install" formatted="false">安装</string>
+    <string name="pkg_remove" formatted="false">移除</string>
+    <string name="pkg_installed" formatted="false">已安装</string>
+    <string name="pkg_use_template" formatted="false">用此模板创建社区</string>
+    <string name="pkg_community_name" formatted="false">新社区的名称</string>
+    <string name="pkg_created" formatted="false">社区已创建</string>
+    <string name="pkg_blocked">已停止：%1$s</string>
+    <string name="pkg_not_available" formatted="false">此软件包已无法安装</string>
+    <string name="pkg_key_changed" formatted="false">发布者的密钥已更改</string>
+    <string name="pkg_key_changed_about">发布者更新密钥时会出现这种情况，但有人冒充发布者时也会出现。如不确定，请先询问发布者。新密钥：%1$s</string>
+    <string name="pkg_accept_key" formatted="false">接受新密钥</string>
+    <string name="pkg_elsewhere" formatted="false">它会安装到你的账号中。主题和游戏在网页版和电脑版 Bridge 中使用。</string>
+    <string name="pkg_needs_community" formatted="false">要安装插件，请先打开您管理的社区</string>
+    <string name="pkg_games_off" formatted="false">此服务器已关闭游戏接口</string>
+    <string name="pkg_newer_bridge" formatted="false">需要更新版本的 Bridge</string>
+    <string name="pkg_older_bridge" formatted="false">不适用于此版本的 Bridge</string>
+    <string name="pkg_only_browser" formatted="false">此软件包仅适用于浏览器</string>
+    <string name="pkg_too_many" formatted="false">已达到上限</string>
+    <string name="pkg_older_version" formatted="false">已安装的版本更新</string>
+    <string name="pkg_perm_messages_read" formatted="false">读取此社区中的消息</string>
+    <string name="pkg_perm_messages_send" formatted="false">在此社区中发送消息</string>
+    <string name="pkg_perm_messages_delete" formatted="false">删除此社区中的消息</string>
+    <string name="pkg_perm_members_read" formatted="false">查看谁加入</string>
+    <string name="pkg_perm_roles_assign" formatted="false">授予对他人没有权限的身份组</string>
+    <string name="pkg_perm_presence_write" formatted="false">显示您正在玩的内容</string>
+    <string name="pkg_perm_voice_party" formatted="false">在语音频道中组队</string>
+    <string name="pkg_perm_unknown">未知权限：%1$s</string>
+    <string name="pkg_all_categories" formatted="false">所有类别</string>
+    <string name="pkg_cat_dark" formatted="false">深色</string>
+    <string name="pkg_cat_light" formatted="false">浅色</string>
+    <string name="pkg_cat_contrast" formatted="false">高对比度</string>
+    <string name="pkg_cat_colorful" formatted="false">多彩</string>
+    <string name="pkg_cat_minimal" formatted="false">简约</string>
+    <string name="pkg_cat_other" formatted="false">其他</string>
+    <string name="pkg_cat_moderation" formatted="false">管理</string>
+    <string name="pkg_cat_welcome" formatted="false">欢迎</string>
+    <string name="pkg_cat_fun" formatted="false">娱乐</string>
+    <string name="pkg_cat_tools" formatted="false">工具</string>
+    <string name="pkg_cat_integration" formatted="false">集成</string>
+    <string name="pkg_cat_action" formatted="false">动作</string>
+    <string name="pkg_cat_adventure" formatted="false">冒险</string>
+    <string name="pkg_cat_board" formatted="false">桌游</string>
+    <string name="pkg_cat_cards" formatted="false">卡牌</string>
+    <string name="pkg_cat_puzzle" formatted="false">益智</string>
+    <string name="pkg_cat_racing" formatted="false">竞速</string>
+    <string name="pkg_cat_role" formatted="false">角色扮演</string>
+    <string name="pkg_cat_simulation" formatted="false">模拟</string>
+    <string name="pkg_cat_sports" formatted="false">体育</string>
+    <string name="pkg_cat_strategy" formatted="false">策略</string>
+    <string name="pkg_cat_community" formatted="false">社区</string>
+    <string name="pkg_cat_gaming" formatted="false">游戏</string>
+    <string name="pkg_cat_education" formatted="false">教育</string>
+    <string name="pkg_cat_work" formatted="false">工作</string>
+    <string name="pkg_cat_creative" formatted="false">创意</string>
+    <string name="pkg_cat_technology" formatted="false">技术</string>
+    <string name="call_leave" formatted="false">离开语音频道</string>
+    <string name="call_mute" formatted="false">静音</string>
+    <string name="call_unmute" formatted="false">取消静音</string>
+    <string name="call_deafen" formatted="false">关闭收听</string>
+    <string name="call_undeafen" formatted="false">恢复收听</string>
+    <string name="call_speaking" formatted="false">正在发言</string>
+    <string name="call_mic_off" formatted="false">麦克风已关闭</string>
+    <string name="call_connecting" formatted="false">正在连接…</string>
+    <string name="call_lost" formatted="false">通话连接已断开</string>
+    <string name="call_failed" formatted="false">无法建立通话连接</string>
+    <string name="call_not_joined" formatted="false">无法连接到语音频道</string>
+    <string name="call_alone" formatted="false">还没有人加入</string>
+    <string name="call_on" formatted="false">语音已连接</string>
+    <string name="call_channel" formatted="false">语音频道</string>
+    <string name="call_camera_on" formatted="false">打开摄像头</string>
+    <string name="call_camera_off" formatted="false">关闭摄像头</string>
+    <string name="call_no_camera" formatted="false">未找到摄像头</string>
+    <string name="call_camera_not_allowed" formatted="false">Bridge 未获准使用摄像头</string>
+    <string name="call_camera_failed" formatted="false">无法打开摄像头</string>
+    <string name="call_screen_on" formatted="false">共享屏幕</string>
+    <string name="call_screen_off" formatted="false">停止共享</string>
+    <string name="call_screen_sharing" formatted="false">正在共享屏幕</string>
+    <string name="call_screen_failed" formatted="false">屏幕共享失败或中断</string>
+    <string name="call_video_unreadable" formatted="false">此手机无法显示该画面</string>
+    <string name="call_kind_camera" formatted="false">摄像头</string>
+    <string name="call_kind_screen" formatted="false">屏幕</string>
+    <string name="stage_channel" formatted="false">舞台</string>
+    <string name="stage_live" formatted="false">直播中</string>
+    <string name="stage_leave" formatted="false">离开舞台</string>
+    <string name="stage_listen" formatted="false">成为听众</string>
+    <string name="stage_hand_up" formatted="false">举手</string>
+    <string name="stage_hand_down" formatted="false">放下手</string>
+    <string name="stage_speak" formatted="false">成为演讲者</string>
+    <string name="stage_live_start" formatted="false">标记为直播</string>
+    <string name="stage_live_end" formatted="false">结束直播</string>
+    <string name="stage_topic_change" formatted="false">更改主题</string>
+    <string name="stage_speakers" formatted="false">演讲者</string>
+    <string name="stage_listeners" formatted="false">听众</string>
+    <string name="stage_promote" formatted="false">设为演讲者</string>
+    <string name="stage_demote" formatted="false">设为听众</string>
+    <string name="stage_you_speak" formatted="false">你现在是演讲者。麦克风已静音，发言请先取消静音。</string>
+    <string name="stage_you_listen" formatted="false">你现在是听众。</string>
+    <string name="stage_refused" formatted="false">舞台操作未完成。</string>
+    <string name="stage_role_refused" formatted="false">无法更改你在舞台上的角色。</string>
+    <string name="stage_unavailable" formatted="false">无法加入此舞台。</string>
+    <string name="soundboard" formatted="false">音效板</string>
+    <string name="sound_play" formatted="false">播放</string>
+    <string name="sound_played_by">%1$s 播放了音效：%2$s</string>
+    <string name="sounds_none" formatted="false">这里没有音效。</string>
+    <string name="sounds_not_found" formatted="false">没有与搜索匹配的声音。</string>
+    <string name="sound_locked" formatted="false">你没有播放此声音的权限</string>
+    <string name="sound_search" formatted="false">搜索声音</string>
+    <string name="sound_players" formatted="false">播放过音效的人</string>
+    <string name="ring_start">呼叫 %1$s</string>
+    <string name="ring_start_video">与 %1$s 进行视频通话</string>
+    <string name="ring_incoming">%1$s 正在呼叫你…</string>
+    <string name="ring_accept" formatted="false">接听通话</string>
+    <string name="ring_decline" formatted="false">拒接通话</string>
+    <string name="ring_end" formatted="false">结束通话</string>
+    <string name="ring_calling">正在呼叫 %1$s…</string>
+    <string name="ring_active">正在与 %1$s 通话</string>
+    <string name="ring_declined" formatted="false">通话被拒绝。</string>
+    <string name="ring_no_answer" formatted="false">无人接听。</string>
+    <string name="ring_missed" formatted="false">未接来电</string>
+    <string name="ring_ended" formatted="false">通话已结束</string>
+    <string name="ring_elsewhere" formatted="false">通话已在其他设备上接听。</string>
+    <string name="talk_kept" formatted="false">无法连接服务器；此对话显示的是在此设备上最后一次阅读时的样子。</string>
+    <string name="notices_channel">#%1$s 的通知</string>
+    <string name="notices_as_server" formatted="false">与服务器相同</string>
+    <string name="quiet_hours" formatted="false">免打扰时段</string>
+    <string name="quiet_from">开始 %1$s</string>
+    <string name="quiet_until">结束 %1$s</string>
+    <string name="quiet_about" formatted="false">此时段内不播放消息提示音；跨越午夜的时段会延续到次日。仅限此设备。</string>
+    <string name="picture_choose" formatted="false">选择图片</string>
+    <string name="picture_remove" formatted="false">移除图片</string>
+    <string name="picture_bad" formatted="false">此文件不是可用的图片。</string>
+    <string name="notice_no_words" formatted="false">新消息</string>
+    <string name="notices_messages" formatted="false">消息</string>
+    <string name="security" formatted="false">账户安全</string>
+    <string name="security_load_failed" formatted="false">无法加载安全设置。</string>
+    <string name="password_change" formatted="false">更改密码</string>
+    <string name="password_new" formatted="false">新密码</string>
+    <string name="password_repeat" formatted="false">再次输入新密码</string>
+    <string name="passwords_differ" formatted="false">两次输入的新密码不一致。</string>
+    <string name="password_changed" formatted="false">密码已更改。其他会话均已结束。</string>
+    <string name="password_new_length" formatted="false">新密码需要 8 到 128 个字符。</string>
+    <string name="password_common" formatted="false">这是攻击者最先尝试的密码之一。请换一个。</string>
+    <string name="password_is_name" formatted="false">密码不能与用户名相同。</string>
+    <string name="password_leaked" formatted="false">此密码出现在已公开的泄露名单中。请换一个。</string>
+    <string name="password_needed" formatted="false">此操作需要重新输入密码。</string>
+    <string name="two_factor" formatted="false">两步验证</string>
+    <string name="two_factor_is_on">已开启。剩余备用码：%1$s。</string>
+    <string name="two_factor_is_off" formatted="false">已关闭：仅由密码保护账户。</string>
+    <string name="two_factor_start" formatted="false">开启两步验证</string>
+    <string name="two_factor_stop" formatted="false">关闭两步验证</string>
+    <string name="two_factor_key">用验证器应用扫描二维码，或输入此密钥：%1$s。然后输入应用显示的代码。</string>
+    <string name="two_factor_verify" formatted="false">验证</string>
+    <string name="two_factor_hint" formatted="false">请输入身份验证器应用中的代码或备用代码。</string>
+    <string name="backup_codes_new" formatted="false">获取新的备用码</string>
+    <string name="backup_codes_once" formatted="false">这些备用码不会再次显示，旧的已失效。每个只能使用一次。请妥善保管。</string>
+    <string name="email_change" formatted="false">更改地址</string>
+    <string name="email_field" formatted="false">邮箱地址</string>
+    <string name="email_confirmed">%1$s，已验证</string>
+    <string name="email_unconfirmed">%1$s，尚未验证</string>
+    <string name="email_resend" formatted="false">重新发送验证邮件</string>
+    <string name="email_sent" formatted="false">验证邮件已发送。打开其中的链接后地址才会生效。</string>
+    <string name="email_none" formatted="false">没有地址：忘记密码后将无法重置。</string>
+    <string name="passkeys" formatted="false">通行密钥</string>
+    <string name="passkeys_none" formatted="false">没有通行密钥。请在网页版中添加。</string>
+    <string name="passkey_last" formatted="false">此通行密钥已保留：没有它，你可能无法进入账户。请先设置密码、验证恢复邮箱，或在其他位置添加通行密钥。</string>
+    <string name="passkey_removed" formatted="false">通行密钥已移除，其他会话已退出登录。</string>
+    <string name="passkey_never" formatted="false">尚未使用</string>
+    <string name="passkey_times">添加：%1$s · 上次使用：%2$s</string>
+    <string name="passkey_device" formatted="false">设备内置</string>
+    <string name="passkey_phone" formatted="false">手机或平板电脑</string>
+    <string name="passkey_security_key" formatted="false">安全密钥</string>
+    <string name="passkey_manager" formatted="false">密码管理器</string>
+    <string name="passkey_other" formatted="false">通行密钥</string>
+    <string name="passkey_rename" formatted="false">重命名</string>
+    <string name="passkey_remove" formatted="false">移除</string>
 </resources>

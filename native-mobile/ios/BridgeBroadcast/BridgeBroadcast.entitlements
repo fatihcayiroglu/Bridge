@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyLists-1.0.dtd">
+<!--
+  ReplayKit Broadcast Upload Extension shares only the app group container used for the live screen-share socket.
+  It holds no Keychain access and reads no sign-in or message store.
+-->
+<plist version="1.0">
+<dict>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.bridge.app.next</string>
+	</array>
+</dict>
+</plist>

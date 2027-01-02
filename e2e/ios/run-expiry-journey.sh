@@ -32,7 +32,7 @@ e2e/ios/node_modules/.bin/appium driver list --installed
 # Raw debug traffic stays outside uploaded artifacts: it can include WebDriver
 # arguments. Preserve only the inspector's application-discovery metadata.
 appium_raw=$(mktemp "${RUNNER_TEMP:-/tmp}/bridge-ios-appium.XXXXXX")
-e2e/ios/node_modules/.bin/appium --address 127.0.0.1 --port 4723 --use-drivers xcuitest --log-level debug --log-no-colors \
+e2e/ios/node_modules/.bin/appium --address 127.0.0.1 --port 4723 --use-drivers xcuitest --keep-alive-timeout 900 --log-level debug --log-no-colors \
   > "$appium_raw" 2>&1 &
 appium_pid=$!
 cleanup_appium() {

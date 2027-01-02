@@ -34,7 +34,8 @@ describe('theme-store persistence and fallback behavior', () => {
     for (const theme of THEMES) expect(isTheme(theme)).toBe(true);
     for (const invalid of [null, 7, '', 'sunset', 'DARK']) expect(isTheme(invalid)).toBe(false);
     expect(nextTheme('dark')).toBe('light');
-    expect(nextTheme('midnight')).toBe('dark');
+    expect(nextTheme('midnight')).toBe('contrast');
+    expect(nextTheme('contrast')).toBe('dark');
   });
 
   it('reads current storage, migrates a valid legacy preference and removes corrupt current values', () => {
@@ -63,8 +64,15 @@ describe('theme-store persistence and fallback behavior', () => {
   });
 
   it('derives the system preference safely and gives an explicit stored preference priority', () => {
-    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })));
+    const asks = (...wanted: string[]) => vi.fn((query: string) => ({ matches: wanted.includes(query) }));
+    vi.stubGlobal('matchMedia', asks('(prefers-color-scheme: light)'));
     expect(systemTheme()).toBe('light');
+    // More contrast, or colours the system forces, outrank light and dark.
+    vi.stubGlobal('matchMedia', asks('(prefers-color-scheme: light)', '(prefers-contrast: more)'));
+    expect(systemTheme()).toBe('contrast');
+    vi.stubGlobal('matchMedia', asks('(forced-colors: active)'));
+    expect(systemTheme()).toBe('contrast');
+    vi.stubGlobal('matchMedia', asks('(prefers-color-scheme: light)'));
     localStorage.setItem(THEME_STORAGE_KEY, 'midnight');
     expect(resolveInitialTheme()).toBe('midnight');
 

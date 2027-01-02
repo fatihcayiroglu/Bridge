@@ -13,7 +13,7 @@ crate-type = ["lib", "cdylib", "staticlib"]
 bridge-net = { path = "../bridge-net" }
 # The same MLS device as the desktop, its rows in a SQLite file of the app (ADR-0016).
 bridge-e2ee = { path = "../bridge-e2ee" }
-bridge-core = { path = "../bridge-core" }
+bridge-core = { path = "../bridge-core", features = ["sqlite"] }
 # The key of the device is made from the system's randomness and wiped from memory after use.
 rand = "0.9"
 zeroize = "1"
@@ -24,7 +24,12 @@ bridge-soft3d = { path = "../../prototypes/gpui-arcade/soft3d" }
 tokio = { version = "1", features = ["rt", "macros", "time", "sync"] }
 thiserror = "2"
 serde_json = "1"
+url = "2"
 uniffi = { version = "=0.33.0", features = ["tokio"] }
+# Voice calls: the desktop's media session (mediasoup signalling, webrtc-rs, Opus), without the desktop's devices and
+# its Linux system libraries. The phones bring the microphone and the speaker (call.rs); the soundboard's files are read
+# by the same reader as the desktop's (`decode`, soundboard.rs).
+bridge-voice = { path = "../../prototypes/gpui-client/bridge-voice", default-features = false, features = ["decode", "outside-codec"] }
 
 # On Android the TLS of `bridge-net` (native-tls) is OpenSSL, which no Android system offers to apps: it is built
 # from source with the core and trusts the system's own roots (native-tls reads /system/etc/security/cacerts).

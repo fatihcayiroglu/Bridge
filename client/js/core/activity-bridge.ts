@@ -65,6 +65,8 @@ export interface ActivityBridgeOptions {
   resolveUserName?(userId: string): string | null;
   /** Draw: the channel's saved whiteboards (D10-11-07), read by the host with the user's own session. */
   listBoards?(): Promise<BoardList>;
+  /** Draw: the earlier versions of a saved board (D10-20-10), read by the host with the user's own session. */
+  listBoardVersions?(boardId: string): Promise<BoardVersions>;
   /** Draw: the host saves a board's SVG for the user (the sandboxed page may not download). */
   downloadBoard?(boardId: string): void;
   /** Draw: the page's labels in the user's language; the page keeps its own words for any left out. */
@@ -74,6 +76,10 @@ export interface ActivityBridgeOptions {
 export interface BoardList {
   boards: Array<{ id: string; title: string; strokeCount: number; version: number; createdBy: string | null; updatedAt: number }>;
   may: { save: boolean; manage: boolean };
+}
+
+export interface BoardVersions {
+  versions: Array<{ version: number; title: string; strokeCount: number; savedAt: number }>;
 }
 
 export interface ActivityBridge {
@@ -240,6 +246,23 @@ export function createActivityBridge(options: ActivityBridgeOptions): ActivityBr
           may: { save: list.may?.save === true, manage: list.may?.manage === true },
         }),
         () => postToPage({ type: 'draw-together:boards', boards: [], may: { save: false, manage: false }, failed: true }),
+      );
+      return;
+    }
+    if (data.type === 'draw-together:list-board-versions') {
+      if (!claimsThisSession(data) || !options.listBoardVersions) return;
+      if (typeof data.boardId !== 'string' || !BOARD_ID_RE.test(data.boardId)) return;
+      const boardId = data.boardId;
+      // As for the list: the host reads, and the page is given only what each version was, never who or anything more.
+      options.listBoardVersions(boardId).then(
+        (got) => postToPage({
+          type: 'draw-together:board-versions',
+          boardId,
+          versions: (Array.isArray(got?.versions) ? got.versions : [])
+            .filter((v) => isRecord(v) && Number.isSafeInteger(v.version) && v.version >= 1)
+            .map((v) => ({ version: v.version, title: String(v.title), strokeCount: Number(v.strokeCount) || 0, savedAt: Number(v.savedAt) || 0 })),
+        }),
+        () => postToPage({ type: 'draw-together:board-versions', boardId, versions: [], failed: true }),
       );
       return;
     }

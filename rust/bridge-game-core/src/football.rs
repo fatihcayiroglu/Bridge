@@ -27,6 +27,121 @@ const KICKOFF_PAUSE: f64 = 2.0;
 
 const TEAM_NAMES: [&str; 2] = ["Blue", "Orange"];
 
+/// The measures of a pitch (`Pitch` in football.ts): half its length and width, half the mouth of a goal, and how
+/// deep a goal is.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Pitch {
+    pub hw: f64,
+    pub hd: f64,
+    pub goal_half: f64,
+    pub goal_depth: f64,
+}
+
+impl Pitch {
+    /// The pitch every server has.
+    pub const USUAL: Pitch = Pitch {
+        hw: HALF_W,
+        hd: HALF_D,
+        goal_half: GOAL_HALF,
+        goal_depth: GOAL_DEPTH,
+    };
+
+    /// From a pitch's length, width and goal, as `pitchOf` in TypeScript.
+    pub fn of([length, width, goal]: [f64; 3]) -> Pitch {
+        Pitch {
+            hw: length / 2.0,
+            hd: width / 2.0,
+            goal_half: goal / 2.0,
+            goal_depth: GOAL_DEPTH,
+        }
+    }
+
+    fn player_area(self) -> Bounds {
+        Bounds {
+            min_x: -self.hw - 1.0,
+            min_z: -self.hd,
+            max_x: self.hw + 1.0,
+            max_z: self.hd,
+        }
+    }
+
+    fn goal_mouth(self) -> Bounds {
+        Bounds {
+            min_x: -self.hw - self.goal_depth,
+            min_z: -self.hd,
+            max_x: self.hw + self.goal_depth,
+            max_z: self.hd,
+        }
+    }
+
+    fn field(self) -> Bounds {
+        Bounds {
+            min_x: -self.hw,
+            min_z: -self.hd,
+            max_x: self.hw,
+            max_z: self.hd,
+        }
+    }
+}
+
+/// What a pitch built by a community may be (`PITCH_LIMITS` in football.ts).
+pub mod limits {
+    pub const NAME: usize = 40;
+    pub const LENGTH: (f64, f64) = (20.0, 50.0);
+    pub const WIDTH: (f64, f64) = (12.0, 30.0);
+    pub const GOAL: (f64, f64) = (3.0, 10.0);
+    /// How much narrower than the pitch a goal is at the least.
+    pub const BESIDE: f64 = 4.0;
+}
+
+/// A pitch a community built (D10-20-02): its name and its length, width and goal.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BuiltPitch {
+    name: String,
+    measures: [f64; 3],
+}
+
+impl BuiltPitch {
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn measures(&self) -> [f64; 3] {
+        self.measures
+    }
+}
+
+/// The first measure out of bounds, as `pitchProblem` in football.ts: `length`, `width` or `goal`.
+pub fn pitch_problem(length: f64, width: f64, goal: f64) -> Option<&'static str> {
+    let within = |v: f64, (lo, hi): (f64, f64)| v.is_finite() && v >= lo && v <= hi;
+    if !within(length, limits::LENGTH) {
+        return Some("length");
+    }
+    if !within(width, limits::WIDTH) {
+        return Some("width");
+    }
+    if !within(goal, limits::GOAL) || goal > width - limits::BESIDE {
+        return Some("goal");
+    }
+    None
+}
+
+/// A pitch as `parseFootballPitch` reads it.
+pub fn check_pitch(name: &str, measures: [f64; 3]) -> Result<BuiltPitch, &'static str> {
+    let trimmed = name.trim();
+    let named = !trimmed.is_empty()
+        && name.encode_utf16().count() <= limits::NAME
+        && !name.chars().any(|c| c <= '\u{1f}' || c == '\u{7f}');
+    let [length, width, goal] = measures;
+    if !named || pitch_problem(length, width, goal).is_some() {
+        return Err("invalid_pitch");
+    }
+    Ok(BuiltPitch {
+        name: trimmed.to_owned(),
+        measures,
+    })
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Player {
     pub id: String,
@@ -57,6 +172,10 @@ pub struct Football {
     pub last_touch: Option<String>,
     pub event: String,
     pub done: bool,
+    /// The measures played on: a community's, or [`Pitch::USUAL`].
+    pub pitch: Pitch,
+    /// The community's pitch, by name and as it was built; `None` on the pitch every server has.
+    pub built: Option<BuiltPitch>,
 }
 
 /// Same shape as `GameResult` in `match.ts`; scores keep the players' order.
@@ -91,29 +210,31 @@ pub struct View {
     pub pause: f64,
     pub ball: Vec2,
     pub players: Vec<ViewPlayer>,
+    /// Only a pitch of a community's own; the pitch every server has is known to every client.
+    #[cfg_attr(feature = "wire", serde(default))]
+    pub course: Option<ViewPitch>,
 }
 
-const PLAYER_AREA: Bounds = Bounds {
-    min_x: -HALF_W - 1.0,
-    min_z: -HALF_D,
-    max_x: HALF_W + 1.0,
-    max_z: HALF_D,
-};
-const GOAL_MOUTH: Bounds = Bounds {
-    min_x: -HALF_W - GOAL_DEPTH,
-    min_z: -HALF_D,
-    max_x: HALF_W + GOAL_DEPTH,
-    max_z: HALF_D,
-};
-const PITCH: Bounds = Bounds {
-    min_x: -HALF_W,
-    min_z: -HALF_D,
-    max_x: HALF_W,
-    max_z: HALF_D,
-};
+/// A community's pitch as a view carries it: its name, and its length, width and goal.
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "wire", derive(serde::Deserialize))]
+pub struct ViewPitch {
+    pub name: String,
+    pub pitch: Vec<f64>,
+}
 
 impl Football {
     pub fn new(players: &[&str], rng: &mut Rng) -> Self {
+        Self::made(players, rng, None)
+    }
+
+    /// Mini Football on a community's pitch, already held to its limits by [`check_pitch`]
+    /// (`footballGame.create(roster, rng, { course })`).
+    pub fn on_pitch(players: &[&str], rng: &mut Rng, built: BuiltPitch) -> Self {
+        Self::made(players, rng, Some(built))
+    }
+
+    fn made(players: &[&str], rng: &mut Rng, built: Option<BuiltPitch>) -> Self {
         let mut order: Vec<String> = players.iter().map(|s| (*s).to_owned()).collect();
         rng.shuffle(&mut order);
         let players = order
@@ -143,6 +264,10 @@ impl Football {
             last_touch: None,
             event: "kick-off".to_owned(),
             done: false,
+            pitch: built
+                .as_ref()
+                .map_or(Pitch::USUAL, |b| Pitch::of(b.measures)),
+            built,
         };
         s.kickoff();
         s
@@ -196,6 +321,7 @@ impl Football {
 
     /// `stepFootball` in TypeScript.
     fn step(&mut self, dt: f64) {
+        let pitch = self.pitch;
         if self.pause > 0.0 {
             self.pause -= dt;
             return;
@@ -209,7 +335,7 @@ impl Football {
             }
             p.pos.x += p.vel.x * dt;
             p.pos.z += p.vel.z * dt;
-            contain_circle(&mut p.pos, &mut p.vel, PLAYER_R, PLAYER_AREA, 0.0);
+            contain_circle(&mut p.pos, &mut p.vel, PLAYER_R, pitch.player_area(), 0.0);
             if p.action && p.cooldown == 0.0 && p.pos.dist(self.ball.pos) <= KICK_REACH {
                 let dir = if p.dir.len() > 0.2 {
                     p.dir.norm()
@@ -254,8 +380,8 @@ impl Football {
         }
         b.pos.x += b.vel.x * dt;
         b.pos.z += b.vel.z * dt;
-        let in_mouth = b.pos.z.abs() < GOAL_HALF - BALL_R;
-        if b.pos.x.abs() > HALF_W + BALL_R && in_mouth {
+        let in_mouth = b.pos.z.abs() < pitch.goal_half - BALL_R;
+        if b.pos.x.abs() > pitch.hw + BALL_R && in_mouth {
             let scoring = if b.pos.x > 0.0 { 0 } else { 1 };
             self.score[scoring] += 1;
             let scorer = self
@@ -277,9 +403,9 @@ impl Football {
         }
         // The goal mouth is open; everywhere else the touchlines and byelines rebound the ball.
         if in_mouth {
-            contain_circle(&mut b.pos, &mut b.vel, BALL_R, GOAL_MOUTH, 0.4);
+            contain_circle(&mut b.pos, &mut b.vel, BALL_R, pitch.goal_mouth(), 0.4);
         } else {
-            contain_circle(&mut b.pos, &mut b.vel, BALL_R, PITCH, 0.7);
+            contain_circle(&mut b.pos, &mut b.vel, BALL_R, pitch.field(), 0.7);
         }
     }
 
@@ -358,6 +484,10 @@ impl Football {
                     goals: p.goals,
                 })
                 .collect(),
+            course: self.built.as_ref().map(|b| ViewPitch {
+                name: b.name.clone(),
+                pitch: b.measures.to_vec(),
+            }),
         }
     }
 }
@@ -370,30 +500,36 @@ const TEAM_COLOURS: [Rgb; 2] = [[0.25, 0.5, 0.95], [0.98, 0.55, 0.15]];
 
 /// Same scene as `footballScene` in TypeScript.
 pub fn scene(v: &View) -> Scene {
+    // A community's pitch is drawn as it was built; one that is not a pitch is drawn as the usual one.
+    let built = v.course.as_ref().and_then(|c| match c.pitch[..] {
+        [length, width, goal] => check_pitch(&c.name, [length, width, goal]).ok(),
+        _ => None,
+    });
+    let p = built.map_or(Pitch::USUAL, |b| Pitch::of(b.measures));
     let mut prims: Vec<Prim> = vec![
         cube(
             0.0,
             -0.1,
             0.0,
-            HALF_W * 2.0 + 4.0,
+            p.hw * 2.0 + 4.0,
             0.2,
-            HALF_D * 2.0 + 4.0,
+            p.hd * 2.0 + 4.0,
             GRASS,
         ),
-        cube(0.0, 0.01, 0.0, 0.15, 0.02, HALF_D * 2.0, LINE),
+        cube(0.0, 0.01, 0.0, 0.15, 0.02, p.hd * 2.0, LINE),
     ];
     for side in [-1.0, 1.0] {
-        let post_x = side * (HALF_W + GOAL_DEPTH / 2.0);
+        let post_x = side * (p.hw + p.goal_depth / 2.0);
         prims.extend([
-            cube(post_x, 1.0, -GOAL_HALF, GOAL_DEPTH, 2.0, 0.15, LINE),
-            cube(post_x, 1.0, GOAL_HALF, GOAL_DEPTH, 2.0, 0.15, LINE),
+            cube(post_x, 1.0, -p.goal_half, p.goal_depth, 2.0, 0.15, LINE),
+            cube(post_x, 1.0, p.goal_half, p.goal_depth, 2.0, 0.15, LINE),
             cube(
-                side * (HALF_W + GOAL_DEPTH),
+                side * (p.hw + p.goal_depth),
                 1.0,
                 0.0,
                 0.15,
                 2.0,
-                GOAL_HALF * 2.0,
+                p.goal_half * 2.0,
                 NET,
             ),
         ]);

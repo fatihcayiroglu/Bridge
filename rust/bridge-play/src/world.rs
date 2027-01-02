@@ -3,8 +3,8 @@
 //! The server decides who is where. [`WorldUi`] keeps what it said, moves this person's avatar ahead
 //! of the answers so that walking feels immediate, and walks the others smoothly between updates.
 //! Nothing here knows a window, a toolkit or a clock: [`WorldUi::tick`] gets the time and the keys.
-//! First written for the desktop client (`prototypes/gpui-client/app/src/world`), whose copy stays
-//! until it uses this one; the tests are the same.
+//! First written for the desktop client, which now uses it too (`prototypes/gpui-client/app/src/world`
+//! adds only what its window shows of the world).
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -58,6 +58,11 @@ pub enum WorldCommand {
     /// Looks on at the game behind a portal without playing.
     Watch(&'static str),
     GameStart,
+    /// Starts a round of Mini Golf on a course of the channel's community, or on the three holes every server has
+    /// (`None`); the next rounds keep it.
+    GameStartOn {
+        course: Option<String>,
+    },
     GameInput {
         sequence: u64,
         intent: Intent,
@@ -89,6 +94,7 @@ impl WorldCommand {
             Self::Portal(game) => ("world:portal", json!({ "game": game })),
             Self::Watch(game) => ("world:game-watch", json!({ "game": game })),
             Self::GameStart => ("world:game-start", json!({})),
+            Self::GameStartOn { course } => ("world:game-start", json!({ "course": course })),
             Self::GameInput { sequence, intent } => (
                 "world:game-input",
                 json!({ "sequence": sequence, "input": game::intent_json(intent) }),
@@ -761,6 +767,13 @@ impl WorldUi {
         world::scene_in(self.position(), &people, &self.room)
     }
 
+    /// Everybody else here, by id, where they are drawn now: for what a client places by where people
+    /// stand, such as the voices it hears from them.
+    pub fn drawn_others(&self) -> impl Iterator<Item = (&str, Vec2)> {
+        let others = self.people.iter().filter(|(id, _)| **id != self.me);
+        others.map(|(id, p)| (id.as_str(), Vec2::new(p.pose.x, p.pose.z)))
+    }
+
     /// Names and where their owners' heads are, for the labels over the picture.
     pub fn labels(&self, hidden: &BTreeSet<String>) -> Vec<(String, [f64; 3])> {
         if let Some(game) = &self.game {
@@ -771,6 +784,42 @@ impl WorldUi {
         shown
             .map(|(_, p)| (p.state.name.clone(), [p.pose.x, 2.55, p.pose.z]))
             .collect()
+    }
+}
+
+/// Where somebody's voice is heard from in the world (the voice rooms of the browser do the same,
+/// `proximity-audio.ts`): as loud as sent up to [`NEAR`] metres, quieter with distance, not at all
+/// from [`OUT_OF_EARSHOT`] on, and to the side where they stand.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Heard {
+    /// 1 is close by, 0 is out of earshot.
+    pub gain: f32,
+    /// -1 is left, 1 is right.
+    pub pan: f32,
+}
+
+/// Heard as sent up to here, in metres …
+pub const NEAR: f64 = 2.0;
+/// … and not at all from here on.
+pub const OUT_OF_EARSHOT: f64 = 40.0;
+/// A voice from the side is still heard a little on the other one.
+const MOST_PAN: f64 = 0.8;
+
+/// How somebody standing `at` is heard by whoever stands at `me`.
+pub fn heard_from(me: Vec2, at: Vec2) -> Heard {
+    let (dx, dz) = (at.x - me.x, at.z - me.z);
+    let far = dx.hypot(dz);
+    let gain = if far >= OUT_OF_EARSHOT {
+        0.0
+    } else {
+        NEAR / far.max(NEAR)
+    };
+    // The camera looks towards -z: what is right in the picture is heard on the right. Close by
+    // there is no side, or stepping past somebody would throw their voice across.
+    let pan = dx / far.max(NEAR) * MOST_PAN;
+    Heard {
+        gain: gain as f32,
+        pan: pan as f32,
     }
 }
 

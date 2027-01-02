@@ -25,12 +25,14 @@ class PrefsAddress(context: Context) : KeptAddress {
 }
 
 /** The themes a phone offers; [System] follows the phone's light or dark. */
-enum class Look { System, Light, Dark, Midnight, Aurora, Amoled }
+enum class Look { System, Light, Dark, Midnight, Aurora, Amoled, Contrast }
 
 class BridgeApplication : Application() {
     /** One session for the whole app: it outlives the activity when the phone turns. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     lateinit var session: Session
+        private set
+    lateinit var lock: AppLock
         private set
 
     private val _look = MutableStateFlow(Look.System)
@@ -42,12 +44,18 @@ class BridgeApplication : Application() {
         _look.value = runCatching { Look.valueOf(prefs.getString("look", null) ?: "System") }.getOrDefault(Look.System)
         // The encrypted conversations live in a folder that backups leave out: the key that opens them stays in the
         // Keystore of this phone, so a copy elsewhere could never be opened.
+        lock = AppLock(this)
         session = Session(scope, KeystoreVault(this), PrefsAddress(this), java.io.File(noBackupFilesDir, "sealed").path)
+        val notices = LocalNotices(this)
+        session.onNotice = { from, words, data -> notices.show(from, words, data) }
         scope.launch { session.start() }
         // Behind other apps there is no live connection; pushed notices say what happens meanwhile.
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) = session.awake(true)
-            override fun onStop(owner: LifecycleOwner) = session.awake(false)
+            override fun onStop(owner: LifecycleOwner) {
+                session.awake(false)
+                lock.leave()
+            }
         })
     }
 

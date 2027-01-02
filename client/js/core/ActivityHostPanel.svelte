@@ -37,7 +37,7 @@ KASITLI SINIRLAR (ürün kararı — Round 8):
   import { onDestroy } from 'svelte';
   import { BridgeRegistry } from './bridge-registry.js';
   import { createLogger } from './logger.js';
-  import { createActivityBridge, type ActivityBridge, type ActivityId, type BoardList } from './activity-bridge.ts';
+  import { createActivityBridge, type ActivityBridge, type ActivityId, type BoardList, type BoardVersions } from './activity-bridge.ts';
   import { apiFetch } from './api-fetch.ts';
   import { t } from './i18n/reactive.svelte.ts';
 
@@ -614,6 +614,13 @@ KASITLI SINIRLAR (ürün kararı — Round 8):
     return res.typed();
   }
 
+  /** D10-20-10: what a saved board was before each change, read with the user's own session. */
+  async function listBoardVersions(channelId: string, boardId: string): Promise<BoardVersions> {
+    const res = await apiFetch<BoardVersions>(`/api/channels/${encodeURIComponent(channelId)}/whiteboards/${encodeURIComponent(boardId)}/versions`);
+    if (!res.ok) throw new Error(`whiteboard versions ${res.status}`);
+    return res.typed();
+  }
+
   /** D10-11-07: a board as an SVG file, fetched with the user's session and saved through a link of this page. */
   async function downloadBoard(channelId: string, boardId: string): Promise<void> {
     const res = await apiFetch(`/api/channels/${encodeURIComponent(channelId)}/whiteboards/${encodeURIComponent(boardId)}/svg`);
@@ -655,6 +662,11 @@ KASITLI SINIRLAR (ürün kararı — Round 8):
       saved: t('draw_board_saved', '{name}, “{title}” tahtasını kaydetti.'),
       opened: t('draw_board_opened', '“{title}” açıldı.'),
       strokes: t('draw_board_strokes', '{count} çizgi'),
+      versions: t('draw_board_versions', 'Sürümler'),
+      versionsNone: t('draw_board_versions_none', 'Henüz önceki sürüm yok.'),
+      versionsFailed: t('draw_board_versions_failed', 'Sürümler yüklenemedi.'),
+      versionRow: t('draw_board_version_row', 'Sürüm {version} · {count} çizgi'),
+      openedEarlier: t('draw_board_opened_earlier', '“{title}”, {version}. sürümüyle açıldı; saklamak için kaydet.'),
       openHostOnly: t('draw_board_host_only', 'Bir tahtayı yalnız oturumu başlatan açabilir.'),
       errTITLE: t('draw_board_err_title', 'Tahtaya 1–80 karakterlik bir ad ver.'),
       errFORBIDDEN: t('draw_board_err_forbidden', 'Bu tahtayı değiştirme iznin yok; yeni tahta olarak kaydedebilirsin.'),
@@ -689,6 +701,7 @@ KASITLI SINIRLAR (ürün kararı — Round 8):
         resolveUserName: (uid: string) => voiceNames.get(uid) ?? null,
         ...(kind === 'draw-together' ? {
           listBoards: () => listBoards(activeChannelId),
+          listBoardVersions: (boardId: string) => listBoardVersions(activeChannelId, boardId),
           downloadBoard: (boardId: string) => { void downloadBoard(activeChannelId, boardId); },
           labels: drawLabels(),
         } : {}),

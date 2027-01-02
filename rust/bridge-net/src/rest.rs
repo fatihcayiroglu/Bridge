@@ -340,8 +340,12 @@ impl Api {
                 body: text.chars().take(500).collect(),
             });
         }
-        let v =
-            serde_json::from_str(if text.is_empty() { "null" } else { &text }).map_err(|e| {
+        let body = if text.is_empty() { "null" } else { &text };
+        // Text typed in JavaScript may hold half of a character (a page typed together, ADR-0020), which JSON writes
+        // as a lone escape that serde refuses: it is read as U+FFFD, one unit where it was one.
+        let v = serde_json::from_str(body)
+            .or_else(|first| serde_json::from_str(&mend_lone_surrogates(body)).map_err(|_| first))
+            .map_err(|e| {
                 ApiError::Decode(format!(
                     "{path}: {e}: {}",
                     text.chars().take(300).collect::<String>()
@@ -1926,5 +1930,84 @@ mod tests {
         }))
         .unwrap();
         assert!(ttl.expires_at_ms > super::Api::now_ms());
+    }
+}
+
+/// JSON as JavaScript writes it, with each `\uD800`–`\uDFFF` escape that is not one half of a pair written as
+/// `\uFFFD`, so that serde reads it; every other byte stays as it was.
+pub fn mend_lone_surrogates(json: &str) -> std::borrow::Cow<'_, str> {
+    if !json.contains("\\u") {
+        return std::borrow::Cow::Borrowed(json);
+    }
+    let bytes = json.as_bytes();
+    let hex = |at: usize| -> Option<u16> {
+        let digits = json.get(at..at + 4)?;
+        digits
+            .bytes()
+            .all(|b| b.is_ascii_hexdigit())
+            .then(|| u16::from_str_radix(digits, 16).ok())
+            .flatten()
+    };
+    // The unit of an escape `\\uXXXX` starting at `at`, if there is one.
+    let escape = |at: usize| -> Option<u16> {
+        (bytes.get(at) == Some(&b'\\') && bytes.get(at + 1) == Some(&b'u'))
+            .then(|| hex(at + 2))
+            .flatten()
+    };
+    let mut out = String::with_capacity(json.len());
+    let mut i = 0;
+    let mut changed = false;
+    while i < bytes.len() {
+        if bytes[i] != b'\\' {
+            let next = json[i..].chars().next().expect("inside the text");
+            out.push(next);
+            i += next.len_utf8();
+            continue;
+        }
+        let Some(unit) = escape(i) else {
+            // Another escape: it and the character it escapes stay as they are.
+            out.push('\\');
+            if let Some(next) = json[i + 1..].chars().next() {
+                out.push(next);
+                i += 1 + next.len_utf8();
+            } else {
+                i += 1;
+            }
+            continue;
+        };
+        let high = (0xD800..0xDC00).contains(&unit);
+        let low = (0xDC00..0xE000).contains(&unit);
+        if high && escape(i + 6).is_some_and(|u| (0xDC00..0xE000).contains(&u)) {
+            out.push_str(&json[i..i + 12]);
+            i += 12;
+        } else if high || low {
+            out.push_str("\\ufffd");
+            changed = true;
+            i += 6;
+        } else {
+            out.push_str(&json[i..i + 6]);
+            i += 6;
+        }
+    }
+    if changed {
+        std::borrow::Cow::Owned(out)
+    } else {
+        std::borrow::Cow::Borrowed(json)
+    }
+}
+
+#[cfg(test)]
+mod mend_tests {
+    use super::mend_lone_surrogates;
+
+    #[test]
+    fn only_a_lone_half_is_mended() {
+        let whole = r#"{"s":"a\ud83d\ude00b","t":"\\ud83d","q":"\""}"#;
+        assert_eq!(mend_lone_surrogates(whole), whole);
+        let lone = r#"["\ud83dx","\ude00","é\ud83d"]"#;
+        let mended = mend_lone_surrogates(lone);
+        assert_eq!(mended, r#"["\ufffdx","\ufffd","é\ufffd"]"#);
+        let v: Vec<String> = serde_json::from_str(&mended).unwrap();
+        assert_eq!(v, ["\u{fffd}x", "\u{fffd}", "é\u{fffd}"]);
     }
 }

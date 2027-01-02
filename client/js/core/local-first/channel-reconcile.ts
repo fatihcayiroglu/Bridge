@@ -26,6 +26,7 @@ import {
 } from './outbox-runtime.ts';
 import { dropPageDraftsOutside } from './page-drafts.ts';
 import { dropPageCacheOutside } from './page-cache.ts';
+import { dropTaskWaitOutside } from './task-wait.ts';
 import { localFirstChannelDraftIds, purgeLocalFirstDraft } from './draft-runtime.ts';
 
 export interface StaleLocalChannels {
@@ -87,7 +88,7 @@ const runtimeDeps: ReconcileDeps = {
   clearDraft: (userId, serverId, channelId) =>
     purgeLocalFirstDraft({ userId, kind: 'channel', serverId, conversationId: channelId }),
   // The pages being written and the pages kept to be read without a connection (page-cache.ts).
-  clearPageDrafts: async (userId, serverId, live) => { await dropPageDraftsOutside(userId, serverId, live); await dropPageCacheOutside(userId, serverId, live); },
+  clearPageDrafts: async (userId, serverId, live) => { await dropPageDraftsOutside(userId, serverId, live); await dropPageCacheOutside(userId, serverId, live); await dropTaskWaitOutside(userId, serverId, live); },
 };
 
 /**

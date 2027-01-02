@@ -111,6 +111,45 @@ impl Events {
     }
 }
 
+/// The event of a voice channel as its world tells it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EventHere {
+    pub title: String,
+    /// When this time of it begins, in milliseconds.
+    pub starts: i64,
+    /// It is under way.
+    pub now: bool,
+}
+
+/// How long an event without an end is taken to last, for its world to say it is under way.
+const WITHOUT_END_MS: i64 = 2 * 60 * 60 * 1000;
+/// How far ahead the world tells of an event.
+const AHEAD_MS: i64 = 24 * 60 * 60 * 1000;
+
+impl EventHere {
+    fn of(event: &ServerEvent, now: i64) -> Option<Self> {
+        let first = utc(&event.starts_at)?.timestamp_millis();
+        let length = event
+            .ends_at
+            .as_deref()
+            .and_then(utc)
+            .map_or(WITHOUT_END_MS, |end| {
+                (end.timestamp_millis() - first).max(0)
+            });
+        // A repeated one: the time still to come, or the one under way when it began less than its length ago.
+        let next = event.next_occurrence_at.as_deref().and_then(utc);
+        let starts = next.map_or(first, |n| n.timestamp_millis());
+        let ends = starts + length;
+        let now_on = starts <= now && now < ends;
+        let soon = starts > now && starts - now <= AHEAD_MS;
+        (now_on || soon).then(|| EventHere {
+            title: event.title.clone(),
+            starts,
+            now: now_on,
+        })
+    }
+}
+
 pub fn event_ref(event: &ServerEvent) -> EventRef {
     EventRef {
         server_id: event.server_id.clone(),
@@ -120,6 +159,12 @@ pub fn event_ref(event: &ServerEvent) -> EventRef {
 
 fn utc(text: &str) -> Option<DateTime<Utc>> {
     Some(DateTime::parse_from_rfc3339(text).ok()?.to_utc())
+}
+
+/// As the form takes it back (`YYYY-MM-DD HH:MM`), in the time of this computer, in every language: the shown
+/// form of a date is the language's ([`at`]), which the form would refuse. What cannot be read stays as it is.
+fn typed(text: &str) -> String {
+    utc(text).map_or_else(|| text.into(), |at| when(at.timestamp_millis()))
 }
 
 /// In the time of this computer. What cannot be read stays as it is.
@@ -157,6 +202,30 @@ pub fn skipped(event: &ServerEvent, now: i64) -> Vec<String> {
 }
 
 impl AppState {
+    /// The world open is of a voice channel of the server looked at: its events are read for it (D10-09-08).
+    fn world_of_this_server(&self) -> bool {
+        let Some(world) = &self.world else {
+            return false;
+        };
+        let server = self.selected_server.as_ref();
+        let channels = server.and_then(|s| self.channels.get(s));
+        channels.is_some_and(|all| all.iter().any(|c| c.id == world.channel_id))
+    }
+
+    /// What the event of this voice channel is to the world open in it: now or within a day, in the time of this
+    /// computer. Events of other channels and those further off are not told there.
+    pub fn event_here(&self, now: i64) -> Option<EventHere> {
+        let world = self.world.as_ref()?;
+        let page = self.social.events.list.items.as_ref()?;
+        let here = page
+            .events
+            .iter()
+            .filter(|e| e.channel_id.as_deref() == Some(world.channel_id.as_str()));
+        let mut found: Vec<EventHere> = here.filter_map(|e| EventHere::of(e, now)).collect();
+        found.sort_by_key(|e| (!e.now, e.starts));
+        found.into_iter().next()
+    }
+
     pub fn open_events(&mut self, now: i64) -> Vec<Command> {
         let events = &mut self.social.events;
         events.stale = true;
@@ -167,7 +236,7 @@ impl AppState {
 
     pub(super) fn events_due(&mut self, now: i64) -> Vec<Command> {
         let server = self.selected_server.clone();
-        if !self.is_panel_open(Panel::Events) {
+        if !self.is_panel_open(Panel::Events) && !self.world_of_this_server() {
             // Nobody tells of changes in a channel this person cannot see yet.
             self.social.events.stale = true;
             return vec![];
@@ -279,8 +348,8 @@ impl AppState {
                 event.title,
                 event.description.unwrap_or_default(),
                 event.location.unwrap_or_default(),
-                at(&event.starts_at),
-                event.ends_at.as_deref().map(at).unwrap_or_default(),
+                typed(&event.starts_at),
+                event.ends_at.as_deref().map(typed).unwrap_or_default(),
                 event.recurrence_count.unwrap_or(TIMES).to_string(),
             ];
         }
@@ -442,6 +511,108 @@ mod tests {
         s
     }
 
+    fn at_ms(text: &str) -> i64 {
+        utc(text).unwrap().timestamp_millis()
+    }
+
+    fn in_channel(id: &str, channel: &str, starts: &str, ends: Option<&str>) -> ServerEvent {
+        serde_json::from_value(
+            json!({"id": id, "server_id": "s1", "title": format!("{id} gecesi"),
+            "channel_id": channel, "starts_at": starts, "ends_at": ends}),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn an_event_is_told_in_its_world_while_it_is_on_and_a_day_before() {
+        let now = at_ms("2027-01-31T18:30:00Z");
+        let on = in_channel(
+            "on",
+            "v1",
+            "2027-01-31T18:00:00Z",
+            Some("2027-01-31T20:00:00Z"),
+        );
+        let here = EventHere::of(&on, now).unwrap();
+        assert!(here.now && here.title == "on gecesi");
+        let soon = in_channel("soon", "v1", "2027-02-01T09:00:00Z", None);
+        assert!(!EventHere::of(&soon, now).unwrap().now);
+        let far = in_channel("far", "v1", "2027-02-03T09:00:00Z", None);
+        assert_eq!(EventHere::of(&far, now), None, "more than a day ahead");
+        let over = in_channel(
+            "over",
+            "v1",
+            "2027-01-31T15:00:00Z",
+            Some("2027-01-31T16:00:00Z"),
+        );
+        assert_eq!(EventHere::of(&over, now), None);
+        // Without an end it is taken to last two hours.
+        let open = in_channel("open", "v1", "2027-01-31T17:00:00Z", None);
+        assert!(EventHere::of(&open, now).unwrap().now);
+        assert_eq!(EventHere::of(&open, at_ms("2027-01-31T19:30:00Z")), None);
+        // A repeated one is told by the time still to come.
+        let mut weekly = in_channel(
+            "weekly",
+            "v1",
+            "2027-01-03T18:00:00Z",
+            Some("2027-01-03T19:00:00Z"),
+        );
+        weekly.next_occurrence_at = Some("2027-01-31T18:00:00Z".into());
+        assert!(EventHere::of(&weekly, now).unwrap().now);
+    }
+
+    #[test]
+    fn the_world_of_a_voice_channel_reads_its_events_and_tells_only_its_own() {
+        let mut s = AppState::default();
+        s.me = Some(serde_json::from_value(json!({"_id": "u1", "username": "u1"})).unwrap());
+        s.conn = Some(ConnState::Online);
+        s.selected_server = Some("s1".into());
+        let channels = json!([
+            {"_id": "c1", "serverId": "s1", "name": "genel"},
+            {"_id": "v1", "serverId": "s1", "name": "lobi", "type": "voice"}
+        ]);
+        s.channels
+            .insert("s1".into(), serde_json::from_value(channels).unwrap());
+        assert!(asked(&s.events_due(NOW)).is_none(), "nothing asks for them");
+        let me = crate::world::AvatarState {
+            user_id: "u1".into(),
+            name: "U1".into(),
+            look: Default::default(),
+            emote: bridge_game_core::avatar::Emote::None,
+            at: bridge_game_core::kit::Vec2::new(0.0, 0.0),
+            sequence: 0,
+        };
+        s.world = crate::world::WorldUi::new(
+            "v1".into(),
+            "u1".into(),
+            1,
+            false,
+            vec![me],
+            Default::default(),
+        );
+        let (generation, _) = asked(&s.events_due(NOW)).expect("the world asks for the events");
+        let now = at_ms("2027-01-31T18:30:00Z");
+        s.apply_social(Event::Events {
+            generation,
+            change: None,
+            made: Ok(false),
+            result: Ok(EventPage {
+                events: vec![
+                    in_channel("elsewhere", "c1", "2027-01-31T18:00:00Z", None),
+                    in_channel("later", "v1", "2027-02-01T08:00:00Z", None),
+                    in_channel("here", "v1", "2027-01-31T18:00:00Z", None),
+                ],
+                people: None,
+            }),
+        });
+        let here = s.event_here(now).unwrap();
+        assert_eq!(
+            here.title, "here gecesi",
+            "the one under way comes first, and only of this channel"
+        );
+        let line = crate::world_ui::event_line(crate::i18n::Locale::En, &here);
+        assert_eq!(line, "Now here: here gecesi");
+    }
+
     fn event() -> ServerEvent {
         serde_json::from_value(json!({"id": "e1", "server_id": "s1", "title": "Turnuva",
             "description": "Getir", "starts_at": "2027-01-31T18:00:00.000Z",
@@ -523,6 +694,14 @@ mod tests {
         answer(&mut s, generation, Some(change), Err("dolu".into()));
         assert_eq!(s.social.events.refused.as_deref(), Some("dolu"));
         assert!(s.social.events.writing.is_some(), "it can be sent again");
+    }
+
+    #[test]
+    fn the_form_of_an_edited_event_is_filled_as_it_reads_it_back_in_every_language() {
+        // The shown form of a date is the language's (31.01.2027 in Turkish); the form takes only its own.
+        let start = "2027-01-31T18:00:00.000Z";
+        assert_eq!(time(&typed(start)), Some(at_ms(start)));
+        assert_eq!(typed("not a time"), "not a time");
     }
 
     #[test]

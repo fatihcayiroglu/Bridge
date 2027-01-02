@@ -11,10 +11,10 @@
   margin-top: 4px;
   padding: 2px 8px;
   border-radius: 4px;
-  background: var(--bg-modifier-hover, rgba(45,156,219,.1));
+  background: var(--bg-modifier-hover, color-mix(in srgb, var(--brand) 10%, transparent));
   transition: background .15s;
 }
-.thread-badge:hover { background: rgba(45,156,219,.2); }
+.thread-badge:hover { background: var(--brand-subtle); }
 .thread-badge-new { display: none; }
 .msg-group:hover .thread-badge-new {
   display: inline-flex;
@@ -30,7 +30,7 @@
   background: var(--bg-secondary, #2f3136);
   border: 1px solid var(--bg-tertiary, #202225);
   border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0,0,0,.4);
+  box-shadow: var(--shadow-lg);
   z-index: 900;
   overflow: hidden;
   max-height: 240px;
@@ -60,7 +60,7 @@
   background: var(--bg-secondary, #2f3136);
   border: 1px solid var(--bg-tertiary, #202225);
   border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0,0,0,.4);
+  box-shadow: var(--shadow-lg);
   z-index: 900;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -85,26 +85,26 @@
   max-width: 95vw;
   overflow: hidden;
   position: relative;
-  box-shadow: 0 16px 48px rgba(0,0,0,.6);
+  box-shadow: var(--shadow-xl);
 }
 .profile-banner {
   height: 80px;
-  background: linear-gradient(135deg, #2d9cdb, #8b5cf6);
+  background: linear-gradient(135deg, var(--brand), var(--purple));
 }
 .profile-close {
   position: absolute;
   top: 10px; right: 12px;
-  background: rgba(0,0,0,.3);
+  background: var(--scrim-soft);
   border: none;
   border-radius: 50%;
   width: 28px; height: 28px;
-  color: #fff;
+  color: var(--text-on-video);
   cursor: pointer;
   font-size: var(--text-base);
   display: flex; align-items: center; justify-content: center;
   transition: background .15s;
 }
-.profile-close:hover { background: rgba(0,0,0,.5); }
+.profile-close:hover { background: var(--scrim); }
 .profile-body {
   display: flex;
   align-items: flex-end;
@@ -178,7 +178,7 @@
   display: none;
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: var(--scrim);
   z-index: 200;
   backdrop-filter: blur(2px);
 }

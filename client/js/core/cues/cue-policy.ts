@@ -60,14 +60,16 @@ export function normalizeCuePrefs(value: unknown): CuePrefs {
   };
 }
 
-export function loadCuePrefs(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): CuePrefs {
-  try { return normalizeCuePrefs(JSON.parse(storage?.getItem(CUE_PREFS_KEY) ?? 'null')); }
+export function loadCuePrefs(storage?: Pick<Storage, 'getItem'>): CuePrefs {
+  // Reading localStorage itself can throw SecurityError in privacy-restricted browsers.
+  try { return normalizeCuePrefs(JSON.parse((storage ?? globalThis.localStorage)?.getItem(CUE_PREFS_KEY) ?? 'null')); }
   catch { return normalizeCuePrefs(null); }
 }
 
-export function saveCuePrefs(prefs: CuePrefs, storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage): CuePrefs {
+export function saveCuePrefs(prefs: CuePrefs, storage?: Pick<Storage, 'setItem'>): CuePrefs {
   const normalized = normalizeCuePrefs(prefs);
-  try { storage?.setItem(CUE_PREFS_KEY, JSON.stringify(normalized)); } catch { /* storage can be off */ }
+  try { (storage ?? globalThis.localStorage)?.setItem(CUE_PREFS_KEY, JSON.stringify(normalized)); }
+  catch { /* storage access can be denied, including the localStorage property getter */ }
   globalThis.dispatchEvent?.(new CustomEvent('bridge:cue-prefs', { detail: normalized }));
   return normalized;
 }
@@ -141,9 +143,11 @@ export class CueGate {
     let sound = prefs.sound[kind] && prefs.volume > 0 && !silenced;
     if (sound && kind !== 'call') {
       const before = this.last.get(kind);
-      if (before !== undefined && now - before < SAME_CUE_MS) sound = false;
+      // Wall-clock corrections must not turn a future timestamp into an indefinite mute.
+      if (before !== undefined && now >= before && now - before < SAME_CUE_MS) sound = false;
     }
-    this.recent = this.recent.filter(at => now - at < BURST_MS);
+    // Drop entries from the future after a system clock rollback, as well as expired ones.
+    this.recent = this.recent.filter(at => now >= at && now - at < BURST_MS);
     if (sound && kind !== 'call' && this.recent.length >= BURST_SOUNDS) sound = false;
     if (sound) {
       this.last.set(kind, now);

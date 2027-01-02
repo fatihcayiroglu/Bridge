@@ -85,6 +85,8 @@ pub const WATCH_PANEL_STATUS: NodeId = NodeId(20);
 pub const THREAD_LIST: NodeId = NodeId(21);
 pub const SEARCH_PANEL: NodeId = NodeId(22);
 pub const PALETTE: NodeId = NodeId(9_000_292);
+/// The share picker, while it is open.
+pub const SHARE_DIALOG: NodeId = NodeId(9_000_294);
 pub const MODERATION_CANCEL: NodeId = NodeId(23);
 pub const MODERATION_CONFIRM: NodeId = NodeId(24);
 
@@ -139,6 +141,73 @@ pub fn world_id(slot: usize) -> NodeId {
 
 pub fn chess_square_id(index: usize) -> NodeId {
     NodeId(CHESS_SQUARE_BASE + index as u64)
+}
+
+/// Words a panel only says, a heading or a line, which are told to assistive technology too.
+const SAID_BASE: u64 = 7_000_000_000;
+
+thread_local! {
+    /// The words of the frame being drawn, headings marked, in the order they are drawn.
+    static SAID: RefCell<Vec<(bool, String)>> = const { RefCell::new(Vec::new()) };
+    /// Where each of them was painted.
+    static SAID_AT: RefCell<std::collections::HashMap<u64, Bounds<Pixels>>> = Default::default();
+}
+
+/// `text` is said where it is drawn: put this in the element that shows it, which is `relative`.
+pub(crate) fn said(heading: bool, text: &str) -> impl IntoElement + use<> {
+    let id = SAID.with_borrow_mut(|all| {
+        all.push((heading, text.to_string()));
+        SAID_BASE + all.len() as u64 - 1
+    });
+    canvas(
+        move |b, _, _| {
+            SAID_AT.with_borrow_mut(|at| at.insert(id, b));
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size_full()
+}
+
+/// A new frame: nothing is said until it is drawn.
+pub(crate) fn begin_said() {
+    SAID.with_borrow_mut(Vec::clear);
+    SAID_AT.with_borrow_mut(std::collections::HashMap::clear);
+}
+
+/// Whether `inner` is drawn within `outer`.
+fn inside(inner: &Rect, outer: &Rect) -> bool {
+    inner.x0 >= outer.x0 - 0.5
+        && inner.x1 <= outer.x1 + 0.5
+        && inner.y0 >= outer.y0 - 0.5
+        && inner.y1 <= outer.y1 + 0.5
+}
+
+/// The words drawn in this frame that no button or message already holds, which would say them twice.
+fn said_nodes(held: &[Rect]) -> Vec<(NodeId, Node)> {
+    let within = inside;
+    let at = SAID_AT.with_borrow(Clone::clone);
+    SAID.with_borrow(|all| {
+        let mut seen = std::collections::HashSet::new();
+        all.iter()
+            .enumerate()
+            .filter_map(|(i, (heading, text))| {
+                let id = SAID_BASE + i as u64;
+                let place = rect(at.get(&id)?);
+                let shown = !text.trim().is_empty() && place.x1 > place.x0;
+                let new = seen.insert((text.clone(), place.x0 as i64, place.y0 as i64));
+                if !shown || !new || held.iter().any(|h| within(&place, h)) {
+                    return None;
+                }
+                let mut node = Node::new(if *heading { Role::Heading } else { Role::Label });
+                node.set_label(text.clone());
+                node.set_bounds(place);
+                Some((NodeId(id), node))
+            })
+            .collect()
+    })
 }
 
 thread_local! {
@@ -814,9 +883,36 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
         }
         nodes.push((PALETTE, field));
     }
-    let presses = v.press_nodes(None);
-    root_children.extend(presses.iter().map(|(id, _)| *id));
+    let mut presses = v.press_nodes(None);
+    // What a panel says besides its buttons: buttons, and the messages, which have nodes of their own, hold theirs.
+    let mut held: Vec<Rect> = presses.iter().filter_map(|(_, n)| n.bounds()).collect();
+    held.extend(b(MESSAGES.0));
+    let mut said = said_nodes(&held);
+    if let Some(frame) = v.picker_frame() {
+        // The share picker is a modal dialog: what it holds is its own, and what it covers is hidden until it closes.
+        let frame = rect(&frame);
+        let within = |n: &Node| n.bounds().is_some_and(|b| inside(&b, &frame));
+        let mut dialog = Node::new(Role::Dialog);
+        dialog.set_modal();
+        dialog.set_label(tx(Msg::ShareTitle));
+        dialog.set_bounds(frame);
+        let mut held = vec![];
+        for (id, node) in presses.iter_mut().chain(said.iter_mut()) {
+            if within(node) {
+                held.push(*id);
+            } else {
+                node.set_hidden();
+            }
+        }
+        dialog.set_children(held);
+        root_children.push(SHARE_DIALOG);
+        nodes.push((SHARE_DIALOG, dialog));
+    } else {
+        root_children.extend(presses.iter().map(|(id, _)| *id));
+        root_children.extend(said.iter().map(|(id, _)| *id));
+    }
     nodes.extend(presses);
+    nodes.extend(said);
     root.set_children(root_children);
     nodes.push((ROOT, root));
 

@@ -318,6 +318,36 @@ impl GameUi {
             && connected >= self.state.info.min_players
     }
 
+    /// The host of Mini Golf, Parkour Party, Mini Kart Racing, Last One Standing, Hide & Seek, Mini Football or Dodgeball
+    /// Arena may start it on a course of the community (D10-20-02).
+    pub fn can_choose_course(&self) -> bool {
+        self.can_start()
+            && matches!(
+                self.state.info.id,
+                "mini-golf"
+                    | "parkour-party"
+                    | "mini-kart-racing"
+                    | "last-one-standing"
+                    | "hide-and-seek"
+                    | "mini-football"
+                    | "dodgeball-arena"
+            )
+    }
+
+    /// The name of the community's course being played; `None` on the built-in course.
+    pub fn course(&self) -> Option<&str> {
+        match &self.state.view {
+            Some(View::Golf(v)) => v.course.as_ref().map(|c| c.name.as_str()),
+            Some(View::Parkour(v)) => v.course.as_ref().map(|c| c.name.as_str()),
+            Some(View::Kart(v)) => v.course.as_ref().map(|c| c.name.as_str()),
+            Some(View::LastOne(v)) => v.course.as_ref().map(|c| c.name.as_str()),
+            Some(View::HideSeek(v)) => v.course.as_ref().map(|c| c.name.as_str()),
+            Some(View::Football(v)) => v.course.as_ref().map(|c| c.name.as_str()),
+            Some(View::Dodgeball(v)) => v.court.as_ref().map(|c| c.name.as_str()),
+            _ => None,
+        }
+    }
+
     /// The round this person plays in, not one they watch.
     pub fn plays(&self) -> bool {
         self.state.phase == Phase::Playing && !self.state.watching

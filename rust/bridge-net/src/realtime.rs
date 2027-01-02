@@ -99,6 +99,8 @@ struct MatchWaiter {
 #[derive(Debug, Default, Clone)]
 struct ExclusiveRooms {
     dm: Option<String>,
+    /// The server whose channels are watched for `channel:activity` (one at a time, as the web does).
+    watched: Option<String>,
     thread: Option<String>,
     groups: BTreeSet<String>,
 }
@@ -267,6 +269,11 @@ impl Shared {
                     }
                     if let Some(thread) = extra.thread {
                         let _ = client.emit("thread:join", json!(thread)).await;
+                    }
+                    if let Some(server) = extra.watched {
+                        let _ = client
+                            .emit("channels:watch", json!({ "serverId": server }))
+                            .await;
                     }
                     for gid in extra.groups {
                         let _ = client.emit("gdm:join", json!(gid)).await;
@@ -515,6 +522,16 @@ impl Realtime {
             .insert(channel_id.to_string());
         self.client
             .emit("channel:join", json!(channel_id))
+            .await
+            .map_err(|e| ApiError::Socket(e.to_string()))
+    }
+
+    /// Hear a content-free `channel:activity` for every channel of this server that this account can view, in place
+    /// of the server watched before. Watched again after a reconnect.
+    pub async fn watch_server(&self, server_id: &str) -> Result<()> {
+        self.shared.rooms.lock().unwrap().watched = Some(server_id.to_string());
+        self.client
+            .emit("channels:watch", json!({ "serverId": server_id }))
             .await
             .map_err(|e| ApiError::Socket(e.to_string()))
     }

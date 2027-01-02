@@ -336,4 +336,64 @@ describe('WorkflowsPanel', () => {
     await click(all('fieldset .row button.danger')[0]!);
     expect(all('fieldset .row input[maxlength="24"]')).toHaveLength(1);
   });
+
+  it('undoes and redoes the changes of the editor, a word typed as one step, and saves what is shown (D10-20-09)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      await start();
+      await click(button('Düzenle'));
+      const undo = () => button('Geri al');
+      const redo = () => button('Yinele');
+      expect(undo().disabled && redo().disabled).toBe(true);
+      const name = document.querySelector('.editor input[maxlength="80"]') as HTMLInputElement;
+      // Typed letter by letter, close together: one step.
+      for (const word of ['G', 'Gr', 'Gre', 'Greet']) { await type(name, word); vi.advanceTimersByTime(100); }
+      vi.advanceTimersByTime(2_000);
+      await click(button('+ Bekle'));
+      expect(all('.block')).toHaveLength(2);
+      expect(undo().disabled).toBe(false);
+      await click(undo());
+      expect(all('.block')).toHaveLength(1);
+      expect(name.value).toBe('Greet');
+      await click(undo());
+      expect(name.value).toBe('Greeter');
+      expect(undo().disabled).toBe(true);
+      await click(redo());
+      expect(name.value).toBe('Greet');
+      // Ctrl+Y outside a field goes ahead, Ctrl+Z back.
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', ctrlKey: true }));
+      await settle();
+      expect(all('.block')).toHaveLength(2);
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }));
+      await settle();
+      expect(all('.block')).toHaveLength(1);
+      // In a field its own undo is the field's; with Alt, or without Ctrl or Cmd, nothing is undone.
+      name.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, altKey: true }));
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z' }));
+      await settle();
+      expect(name.value).toBe('Greet');
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', metaKey: true }));
+      await settle();
+      expect(all('.block')).toHaveLength(2);
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Z', metaKey: true }));
+      await settle();
+      expect(all('.block')).toHaveLength(1);
+      // A change after going back ends what could be redone.
+      vi.advanceTimersByTime(2_000);
+      await type(name, 'Welcomer');
+      expect(redo().disabled).toBe(true);
+      routes[`PUT ${base}/workflows/w1`] = () => answer(200, { workflow: wf({ name: 'Welcomer', version: 3 }) });
+      await click(button('Kaydet'));
+      const sent = bodyOf('PUT', `${base}/workflows/w1`);
+      expect(sent.name).toBe('Welcomer');
+      expect(sent.definition.steps).toHaveLength(1);
+      // Another workflow opened begins with nothing to undo.
+      await click(button('Geri'));
+      await click(button('Düzenle'));
+      expect(button('Geri al').disabled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

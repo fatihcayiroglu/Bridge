@@ -90,6 +90,33 @@
  *       401: { description: 'Not signed in' }
  *       403: { description: 'Not a member, or the channel''s history may not be read' }
  *       404: { description: 'Not found' }
+ * /channels/{cid}/whiteboards/{id}/versions:
+ *   get:
+ *     tags: [Channels]
+ *     summary: The earlier versions of a whiteboard, the newest first (at most 20)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - { name: cid, in: path, required: true, schema: { type: string } }
+ *       - { name: id, in: path, required: true, schema: { type: string } }
+ *     responses:
+ *       200: { description: 'Each version, its title, how many strokes it had and when it was saved' }
+ *       401: { description: 'Not signed in' }
+ *       403: { description: 'Not a member, or the channel''s history may not be read' }
+ *       404: { description: 'Not found' }
+ * /channels/{cid}/whiteboards/{id}/versions/{version}:
+ *   get:
+ *     tags: [Channels]
+ *     summary: One earlier version of a whiteboard, to be opened in a drawing session and saved again
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - { name: cid, in: path, required: true, schema: { type: string } }
+ *       - { name: id, in: path, required: true, schema: { type: string } }
+ *       - { name: version, in: path, required: true, schema: { type: integer } }
+ *     responses:
+ *       200: { description: 'The version with its strokes' }
+ *       401: { description: 'Not signed in' }
+ *       403: { description: 'Not a member, or the channel''s history may not be read' }
+ *       404: { description: 'No such version' }
  */
 
 import express, { type Request, type Response } from 'express';
@@ -155,6 +182,26 @@ router.get('/:cid/whiteboards/:id/svg', authMiddleware, async (req, res) => {
   res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
   res.setHeader('X-Content-Type-Options', 'nosniff');
   return res.send(svgOf(board.strokes, board.title));
+});
+
+// Whoever may look at a board may look at what it was: the same strokes, drawn before.
+router.get('/:cid/whiteboards/:id/versions', authMiddleware, async (req, res) => {
+  const at = await placeOf(req, res);
+  if (!at) return;
+  const versions = await Whiteboards.versions(at.channelId, String(req.params.id));
+  if (!versions) return res.status(404).json({ error: 'Not found' });
+  res.setHeader('Cache-Control', 'private, no-store');
+  return res.json({ versions });
+});
+
+router.get('/:cid/whiteboards/:id/versions/:version', authMiddleware, async (req, res) => {
+  const at = await placeOf(req, res);
+  if (!at) return;
+  const version = Number(req.params.version);
+  const earlier = Number.isSafeInteger(version) && version >= 1 ? await Whiteboards.version(at.channelId, String(req.params.id), version) : null;
+  if (!earlier) return res.status(404).json({ error: 'No such version' });
+  res.setHeader('Cache-Control', 'private, no-store');
+  return res.json(earlier);
 });
 
 router.post('/:cid/whiteboards', authMiddleware, limits.write(), async (req, res) => {

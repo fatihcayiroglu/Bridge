@@ -101,6 +101,7 @@
     amoled: () => t('theme_amoled', 'AMOLED'),
     aurora: () => t('theme_aurora', 'Aurora'),
     midnight: () => t('theme_midnight', 'Gece yarısı'),
+    contrast: () => t('theme_contrast', 'Yüksek karşıtlık'),
   };
   const LAYOUT_LABEL: Record<string, () => string> = {
     classic: () => t('sp_layout_classic', 'Klasik'),
@@ -345,7 +346,7 @@
         <legend>{t('sp_look', 'Görünüm ve düzen')}</legend>
         <label for="space-theme">{t('sp_theme', 'Tema')}</label>
         <select id="space-theme" bind:value={draft.theme}>
-          {#each ['system', 'dark', 'light', 'amoled', 'aurora', 'midnight'] as theme (theme)}<option value={theme}>{THEME_LABEL[theme]()}</option>{/each}
+          {#each ['system', 'dark', 'light', 'amoled', 'aurora', 'midnight', 'contrast'] as theme (theme)}<option value={theme}>{THEME_LABEL[theme]()}</option>{/each}
         </select>
         <label for="space-layout">{t('sp_layout', 'Düzen')}</label>
         <select id="space-layout" bind:value={draft.layout.mode}>

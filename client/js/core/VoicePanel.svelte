@@ -20,6 +20,7 @@
     collectConnectionQuality, unknownConnectionQuality,
     type VoiceConnectionQuality, type ConnectionQuality,
   } from './voice-connection-quality.ts';
+  import { peerConnections as collectPeerConnections } from './voice-diagnostics.ts';
   // Sprint 120: VoicePanel refactor — PTT ve ScreenShare controller'ları
   import VoicePTTController from './VoicePTTController.svelte';
   import VoiceScreenShareController from './VoiceScreenShareController.svelte';
@@ -200,8 +201,7 @@
   });
 
   function peerConnections(): RTCPeerConnection[] {
-    const owner = rtc() as { peers?: Map<unknown, RTCPeerConnection> } | null;
-    return owner?.peers ? [...owner.peers.values()] : [];
+    return collectPeerConnections(rtc() as Parameters<typeof collectPeerConnections>[0]);
   }
 
   async function sampleQuality(): Promise<void> {

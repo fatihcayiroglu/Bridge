@@ -7,6 +7,10 @@ Versiyonlama [Semantic Versioning](https://semver.org/) kurallarını izler.
 
 ## [Unreleased]
 
+### Added
+- `BridgeApi`: every operation of Bridge's API, typed from `docs/api/openapi.yaml` (D10-40-03), with sign-in, CSRF
+  and `BridgeCallError` for refusals.
+
 ### Eklendi
 - `command(…, { permission })` ve `contextCommand(…, { permission })` — komutun gerektirdiği sunucu izni
   (ör. `BAN_MEMBERS`). Denetimi sunucu yapar; izni olmayanın çağrısı bota ulaşmaz.

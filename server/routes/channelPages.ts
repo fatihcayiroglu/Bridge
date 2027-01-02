@@ -348,6 +348,35 @@ router.post('/:cid/pages/:id/changes', authMiddleware, limits.pageChanges(), asy
   return res.json({ seq: written.seq, version: written.page.version, title: written.page.title, tags: written.page.tags, missed: written.missed });
 });
 
+// POST /:cid/pages/:id/caret  { replica, at } or { replica, gone: true } — D10-04-05: where a writer's caret is.
+// `at` names the letter the caret follows in the shared text ([replica, counter], as the changes name letters), or null at
+// the start; it says where, never what is written there. Nothing is kept: the room hears it, with who it is, and a caret
+// nobody hears of again fades on the devices.
+const caretOf = (value: unknown): [string, number] | null | undefined => {
+  if (value === null) return null;
+  if (!Array.isArray(value) || value.length !== 2) return undefined;
+  const [r, c] = value as [unknown, unknown];
+  return typeof r === 'string' && (REPLICA.test(r) || r === SERVER_REPLICA) && Number.isSafeInteger(c) && (c as number) >= 1 ? [r, c as number] : undefined;
+};
+router.post('/:cid/pages/:id/caret', authMiddleware, limits.pageCarets(), async (req, res) => {
+  const at = await placeOf(req, res, 'write');
+  if (!at) return;
+  const body = bodyOf(req);
+  const replica = typeof body.replica === 'string' && REPLICA.test(body.replica) ? body.replica : null;
+  const gone = body.gone === true && Object.keys(body).length === 2;
+  const caret = gone ? null : caretOf(body.at);
+  if (!replica || replica === SERVER_REPLICA || (!gone && (caret === undefined || Object.keys(body).length !== 2))) {
+    return res.status(400).json({ error: 'replica and at ([replica, counter] or null), or gone' });
+  }
+  const id = String(req.params.id);
+  if (!await ChannelPages.findPage(at.channelId, id)) return res.status(404).json({ error: 'Not found' });
+  const io = req.app.get('io') as { to(room: string): { emit(event: string, payload: unknown): void } } | undefined;
+  io?.to(`channel:${at.channelId}`).emit('channel:page-caret', {
+    channelId: at.channelId, id, userId: at.userId, name: await nameOf(at), replica, ...(gone ? { gone: true } : { at: caret }),
+  });
+  return res.status(204).end();
+});
+
 router.delete('/:cid/pages/:id', authMiddleware, limits.write(), async (req, res) => {
   const at = await placeOf(req, res, 'remove');
   if (!at) return;

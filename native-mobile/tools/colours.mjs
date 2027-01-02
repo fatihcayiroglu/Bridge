@@ -12,7 +12,7 @@ const THEME = join(repo, 'prototypes/gpui-client/app/src/theme.rs');
 // The order of `each([...])` in theme.rs.
 const THEMES = ['Dark', 'Light', 'Amoled', 'Aurora', 'Midnight', 'Contrast', 'Minimal', 'Glass', 'Classic'];
 // Those a phone offers: the six themes of the directives (system is Light or Dark).
-export const PHONE_THEMES = ['Light', 'Dark', 'Midnight', 'Aurora', 'Amoled'];
+export const PHONE_THEMES = ['Light', 'Dark', 'Midnight', 'Aurora', 'Amoled', 'Contrast'];
 // What a phone paints, by the names of theme.rs.
 export const PAINTS = ['ground', 'panel', 'raised', 'field', 'line', 'edge', 'text', 'strong', 'muted', 'bad', 'good', 'warn',
   'chosen', 'marked', 'chosenEdge', 'mention', 'live', 'badge', 'onBadge', 'bubble', 'ownBubble'];

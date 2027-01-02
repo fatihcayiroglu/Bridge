@@ -88,7 +88,8 @@ describe('a theme', () => {
   });
   it('keeps only its base when the words could not be read', () => {
     expect(contrast('#ffffff', '#000000')).toBeCloseTo(21);
-    expect(readLook({ theme: 'contrast', colors: { ground: '#101010', text: '#202020', muted: '#ffffff' } })).toEqual({ theme: 'amoled', vars: {}, plain: true });
+    expect(readLook({ theme: 'contrast', colors: { ground: '#101010', text: '#202020', muted: '#ffffff' } })).toEqual({ theme: 'contrast', vars: {}, plain: true });
+    expect(readLook({ theme: 'glass', colors: { ground: '#101010', text: '#202020', muted: '#ffffff' } })).toEqual({ theme: 'midnight', vars: {}, plain: true });
     expect(readLook({ theme: 'dark', colors: { ground: '#ffffff' } }).plain).toBe(true);
     expect(readLook(null)).toEqual({ theme: 'dark', vars: {}, plain: false });
   });

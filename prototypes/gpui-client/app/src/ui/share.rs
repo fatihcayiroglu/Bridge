@@ -164,6 +164,12 @@ impl ClientView {
     }
 
     /// Lets go of every picture, and of a camera that was only looked at.
+    /// Where the share picker is drawn while it is open. It covers the window, so what is under it is not offered.
+    pub(crate) fn picker_frame(&self) -> Option<Bounds<Pixels>> {
+        let frame = self.shell.picker.as_ref()?.frame.get();
+        (frame.size.width > px(0.) && frame.size.height > px(0.)).then_some(frame)
+    }
+
     pub(super) fn end_picker(&mut self, window: &mut Window) {
         if let Some(mut picker) = self.shell.picker.take() {
             for (_, image) in std::mem::take(&mut picker.painted) {

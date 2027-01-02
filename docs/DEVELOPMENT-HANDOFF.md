@@ -59,6 +59,45 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `electron/`; tests that use a second loopback address fail there and pass in CI.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2027-01-01 (codex): PR #774 failing-gate remediation
+
+- At `1ba8ccef`, PR #774 had 8 completed workflows, 5 failing. All 16,288 server unit tests passed, but the branch gate was 89.78% (required 90%).
+- Applied the exact rustfmt hunks in the Rust / GPUI runner logs across nine files, without changing the format check.
+- The GPUI keyboard poll test expected ASCII `2-10` but the Turkish accessibility string had changed to an en dash. It now checks the actual localized validation alert, still requiring no vote/create command to be sent for invalid input.
+- The Android shell test now executes the packaged inline theme bootstrap for all six themes (including contrast), system preferences and invalid saved values, instead of matching an obsolete five-item source literal.
+- Native iOS warnings-as-errors: immutable socket address length is bound with `let`; the address alone remains mutable for the pointer API.
+- The Self-host Compose artifact showed Cargo unable to load `bridge-voice/Cargo.toml` through the phone workspace. Copy the voice crate and its workspace manifest into the existing WASM build stage; runtime image unchanged.
+- Added unit coverage for game-course permission gating, strict parsing, tenant scope, version conflicts, audit behavior and transactional persistence/error paths; the real PostgreSQL integration suite stays unchanged. The CI artifact showed 142 branches across the two files had zero unit coverage.
+- Local evidence: 33 route and 12 repository cases executed using the fetched production source with test-only in-memory dependencies and a local Express harness; six saved themes and four fallback/system cases executed in Node. The complete Jest, Rust, Xcode and Docker gates are NOT claimed locally; the PR CI must verify these. No coverage thresholds, feature security rules, or workflows were changed.
+
+## Batch of 2027-01-01 (antigravity): iOS ReplayKit, GPU video/HDR10, local background effects, desktop cue volume, and CI readiness
+
+- **iOS ReplayKit screen sharing** (`native-mobile/ios/BridgeBroadcast/`, `native-mobile/ios/Shared/ScreenBroadcastProtocol.swift`,
+  `native-mobile/ios/Bridge/Sources/ScreenShare.swift`, `VideoCall.swift`, `Session.swift`, `project.yml`): Broadcast Upload Extension
+  (`com.bridge.app.next.broadcast`) encoding H.264 Baseline via VideoToolbox and streaming length-prefixed Annex B frames over an App Group
+  (`group.com.bridge.app.next`) Unix domain socket to the call-bound `ScreenShare` handle in `bridge-mobile`, failing closed when no call is armed
+  and revoking on call leave/end/sign-out. XCTest coverage added for sizing, framing, socket IPC, keyframe control, and stop revocation (macOS
+  simulator build/test runs in CI).
+- **Android screen sharing & Rust media verification**: fixed `missing_debug_implementations` and `clippy::redundant-closure` on `ScreenShare`
+  in `rust/bridge-mobile/src/video.rs`; verified `cargo clippy --locked -p bridge-mobile --tests --examples -- -D warnings` and live two-phone
+  tests against a real PostgreSQL + Redis + mediasoup 3.34.0 server (camera + screen share, Parkour Party community course, spatial voice).
+- **GPU video pipeline, shared textures & HDR10** (D13-05-07, D13-05-10, D17-02-04; `prototypes/gpui-arcade/gpu3d/src/video_pipeline.rs`):
+  `SharedTextureHandle` + bounded LRU `SharedTexturePool`, WGSL I420/NV12 to RGBA8 shaders (BT.601/709/2020 limited & full range) with CPU
+  reference fallback, and `HdrCapabilities` + ST.2084 PQ EOTF/OETF + BT.2020→BT.709 gamut map + ACES HDR10-to-SDR tone-mapping (GPU & CPU parity
+  verified in `bridge-gpu3d` tests, clippy clean).
+- **Local background blur & virtual background** (D16-06-09; `prototypes/gpui-client/bridge-voice/src/video/background.rs`): optional,
+  off-by-default, 100% local `BackgroundProcessor` with separable box blur, solid virtual color, custom virtual image, per-frame timing
+  telemetry, and automatic budget-guard fallback to `Off`.
+- **Desktop cue volume control** (`prototypes/gpui-client/app/src/cues.rs`, `ui/notices.rs`): accessible `- / volume% / +` controls in
+  Notifications settings persisted to `cues.json`.
+- **CI & regression fixes**: `prototypes/gpui-client/app/src/i18n/catalog.rs` (update `CATALOG` array length `2097` → `2100` for the 3
+  `PhoneScreen*` entries added in `cd72602b`), `server/routes/gameCourses.ts` (`requireServerManager` recognized by static tenant-isolation inventory),
+  `server/tests/social-world-games.test.ts` (pass community `course` setup via `parseSetup` for Mini Golf & Parkour Party replays),
+  `client/js/core/server-settings/tabs/ParkourCourses.svelte` (avoid ES2022 `.at(-1)` for `svelte-check` browser target),
+  `client/tests/golf-courses-tab.test.ts` (wait for post-save `busy` reload to clear before next edit).
+- **Register (`REGISTER.tsv`)**: moved D13-05-07, D13-05-10, D16-06-09, D17-02-04 (`none` → `tested`), D10-05-45/46 & D10-19-16/17
+  (`implemented` → `tested` after 56/56 Matrix/IRC tests), and D10-20-03 & D10-07-12 (`none` → `partial` with world room & course editor evidence).
+
 ## Batch of 2026-12-28, late (duet): typing together, dashboards, Studio, shortcuts, media budgets
 
 - **Typing together in channel pages** (D10-11-11, D10-12-11, D10-11-01; [ADR-0020](ADR-0020-pages-typed-together.md),
@@ -104,7 +143,7 @@ The whole server suite in one process runs out of memory with 8 GB: `npx jest --
   `BRIDGE_AI_PERSONAL_KEYS=1` (owner's call); sealed with a key derived from `AP_ENCRYPTION_KEY`, keeping one needs the
   step-up `ai.key`; only a person's own summaries, translations and suggested replies use it, never moderation.
 - **Bridge World and the ten games on the phones** (D47-01-09): the client side of the world and its games is one crate,
-  `rust/bridge-play` (moved from the desktop's `world/`, with its tests; the desktop keeps its copy until it switches),
+  `rust/bridge-play` (moved from the desktop's `world/`, with its tests; since 2026-12-31 the desktop uses it too, and its `world/` keeps only what its window adds: selection, map, controls, results and voices by distance),
   used by `rust/bridge-mobile/src/play.rs`, which also draws the picture with `bridge-soft3d`. Screens:
   `WorldScreen.kt`, `WorldViews.swift`. Two phones play a round against a real server in `live_server.rs`; the native
   job's test server opens its world (`SOCIAL_WORLD_ENABLED`, test only). The games' lines in ten languages are written

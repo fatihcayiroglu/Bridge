@@ -17,7 +17,7 @@ import type { TextSize, UiDensity } from '../product-preferences.ts';
 export const SPACE_KINDS = ['gaming', 'work', 'study', 'social', 'creator', 'streaming', 'focus', 'minimal', 'custom'] as const;
 export type SpaceKind = typeof SPACE_KINDS[number];
 
-const THEMES = ['dark', 'light', 'amoled', 'aurora', 'midnight'] as const;
+const THEMES = ['dark', 'light', 'amoled', 'aurora', 'midnight', 'contrast'] as const;
 const LAYOUTS = ['classic', 'focus', 'compact'] as const;
 const TEXT_SIZES = ['classic', 'standard', 'large', 'larger'] as const;
 

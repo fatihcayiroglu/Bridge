@@ -19,7 +19,6 @@ import ru from '../../client/js/core/i18n/ru';
 import ja from '../../client/js/core/i18n/ja';
 import ko from '../../client/js/core/i18n/ko';
 import zh from '../../client/js/core/i18n/zh';
-import { stallEvidence } from '../helpers/stall-evidence';
 
 const TEXTS = { tr, en, de, fr, es, pt, ru, ja, ko, zh } as unknown as Record<string, Record<string, string>>;
 const AxeBuilder = require('@axe-core/playwright').default;
@@ -80,8 +79,7 @@ async function open(browser: Browser, locale = 'en', theme = 'light', size = { w
   }, [locale, theme]);
   const page = await context.newPage();
   await settleFirefoxCoopSwap(page);
-  await page.goto('/');
-  await loginViaUI(page, shelf.reader.username, shelf.reader.password);
+  await loginViaUI(page, shelf.reader.username, shelf.reader.password, BASE);
   await expect(page.locator('#app')).toBeVisible({ timeout: 25_000 });
   return page;
 }
@@ -178,8 +176,7 @@ test('a game is agreed to and taken back; a template makes a community', async (
   // Where games of others are switched off, the page says so and offers nothing.
   if (await page.locator('.trust', { hasText: T.mkt_err_games_off! }).count()) await expect(install).toBeDisabled();
   else {
-    // Evidence only on a failed wait (WebKit, Quality Gate 52918745410); the same error is thrown.
-    try { await install.click(); } catch (error) { await stallEvidence('package-install', page, install, page.locator('.packages .detail .ui-actions button')); throw error; }
+    await install.click();
     await expect(asks(page)).toContainText(T.mkt_perm_presence_write!);
     await yes(page, T.mkt_install!);
     await page.getByRole('button', { name: T.mkt_remove!, exact: true }).click();
@@ -190,8 +187,12 @@ test('a game is agreed to and taken back; a template makes a community', async (
   await page.getByRole('button', { name: T.mkt_use_template! }).click();
   const name = `Players ${run()}`;
   await page.locator('.bridge-product-dialog-input').fill(name);
-  await yes(page, T.mkt_use_template!);
-  await expect(page.locator('.toast', { hasText: T.mkt_created! })).toBeVisible();
+  const [createdRes] = await Promise.all([
+    page.waitForResponse((res) => res.request().method() === 'POST' && /\/api\/marketplace\/.+\/use$/.test(res.url()), { timeout: 20_000 }),
+    yes(page, T.mkt_use_template!),
+  ]);
+  expect(createdRes.ok(), `template creation failed with HTTP ${createdRes.status()}`).toBe(true);
+  await expect(page.locator('.toast', { hasText: T.mkt_created! })).toBeVisible({ timeout: 10_000 });
   const servers = await ok<Array<{ _id: string; name: string }>>(await apiRequest(request, 'GET', `${BASE}/api/servers`, undefined, shelf.reader.token), 'servers');
   const made = servers.find((one) => one.name === name)!;
   const channels = await ok<Array<{ name: string; type: string }>>(await apiRequest(request, 'GET', `${BASE}/api/servers/${made._id}/channels`, undefined, shelf.reader.token), 'channels');

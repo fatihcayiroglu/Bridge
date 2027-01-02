@@ -43,7 +43,9 @@ beforeAll(async () => { await __setLocale('en'); });
 // (ServerSettingsModal.svelte gercek AnalyticsTab/BoostTab/AutomationTab
 // bilesenlerini monte eder). Liste bayat kalmisti ve 14 sekmeyi 11
 // sanarak kirmiziya donuyordu.
-const PUBLISHED   = ['general', 'members', 'roles', 'media', 'emoji', 'webhooks', 'audit',
+// D10-20-02: 'courses' EKLENDI — Mini Golf parkurlari icin gercek uclar var (routes/gameCourses.ts,
+// pg-integration/game-courses.pgtest.ts); sekme her uyeye listeyi, yoneticiye duzenleyiciyi gosterir.
+const PUBLISHED   = ['general', 'members', 'roles', 'media', 'emoji', 'courses', 'webhooks', 'audit',
                      'moderation', 'analytics', 'dashboards', 'boost', 'automation', 'workflows', 'health', 'sso', 'plugins'];
 /** Bilerek yayınlanmayanlar — gerekçeler dosya başlığında. */
 const UNPUBLISHED = ['onboarding'];

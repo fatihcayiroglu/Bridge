@@ -67,10 +67,13 @@ const faults = (page: Page) => page.evaluate(() => {
     if (r.left < -1 || r.right > innerWidth + 1) out.push(`leaves the window: ${name(one)}`);
     if (one.scrollWidth > one.clientWidth + 1 && getComputedStyle(one).display !== 'inline') out.push(`words cut: ${name(one)}`);
   }
-  // The rows of the themes are full.
+  // The rows of the themes fill their columns evenly (every row before the last is full, and no row is wider or an orphan on 3+ columns).
   const rows = new Map<number, number>();
   for (const one of front.querySelectorAll('.theme-btn')) { const top = Math.round(one.getBoundingClientRect().top); rows.set(top, (rows.get(top) ?? 0) + 1); }
-  if (new Set(rows.values()).size !== 1) out.push(`themes in rows of ${[...rows.values()].join(' and ')}`);
+  const counts = [...rows.values()];
+  const cols = counts[0] ?? 0;
+  const uneven = counts.some((n, i) => (i < counts.length - 1 ? n !== cols : n > cols || (cols >= 3 && n < 2)));
+  if (!cols || uneven) out.push(`themes in rows of ${counts.join(' and ')}`);
   // The close button lies upon nothing, wherever the page was scrolled to.
   const close = front.querySelector('.settings-close')!.getBoundingClientRect();
   for (const top of close.bottom <= content.getBoundingClientRect().top ? [] : [0, 60, 140, content.scrollHeight]) {

@@ -526,6 +526,32 @@ describe('ThreadPanel — gerçek zamanlı olaylar', () => {
     expect(rows()).toHaveLength(2);
   });
 
+  it('açık thread\'in odasına yeni sokette ve yeniden bağlanınca yeniden katılınır', async () => {
+    // Sunucu oda üyeliğini soketle tutar ve `thread:join`ı ancak hazır sinyalinden sonra alır: dinleyiciyi yeni
+    // sokete bağlamak yetmez, katılma da o soketle yeniden gönderilmezse canlı yanıtlar hiç gelmez.
+    render(ThreadPanel);
+    await openExisting();
+    installSocket();
+    document.dispatchEvent(new Event('bridge:socket-ready'));
+    await flush();
+    expect(socketEmit).toHaveBeenCalledWith('thread:join', 'thr-1');
+
+    socketEmit.mockClear();
+    document.dispatchEvent(new Event('bridge:socket-reconnected'));
+    await flush();
+    expect(socketEmit).toHaveBeenCalledWith('thread:join', 'thr-1');
+    expect(socketEmit.mock.calls.filter(([event]) => event === 'thread:join')).toHaveLength(1);
+  });
+
+  it('kapalı thread için hazır sinyalinde odaya katılınmaz', async () => {
+    render(ThreadPanel);
+    installSocket();
+    document.dispatchEvent(new Event('bridge:socket-ready'));
+    document.dispatchEvent(new Event('bridge:socket-reconnected'));
+    await flush();
+    expect(socketEmit).not.toHaveBeenCalledWith('thread:join', expect.anything());
+  });
+
   it('soket değiştiğinde ESKİ dinleyici sökülür', async () => {
     render(ThreadPanel);
     await openExisting();

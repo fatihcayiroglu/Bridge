@@ -27,6 +27,15 @@
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
+  /* What lies under a window or a picture shown over the app: the same dark veil in every theme, so the page behind
+     reads as set aside. Soft under a control on a picture, strong under a picture viewed alone. */
+  --scrim-soft: rgba(0, 0, 0, 0.3);
+  --scrim: rgba(0, 0, 0, 0.65);
+  --scrim-strong: rgba(0, 0, 0, 0.85);
+  /* The initials on a coloured avatar: every colour of avatar-color.ts is picked so that white reads on it (AA). */
+  --text-on-avatar: #ffffff;
+  /* The thumb of a switch stays white on its track in every theme, as the systems' own switches do. */
+  --control-knob: #ffffff;
 }
 /* The look of a voice channel's world (D10-09-03): the ground of each theme of the square and the things put in it.
    They paint a place, not the interface, so they stay the same in every theme of the app. */
@@ -574,6 +583,61 @@
 }
 
 /* ═══════════════════════════════════════════════════════════
+   HIGH CONTRAST — for weak eyes, and what the system asks for with
+   "more contrast" while nothing is chosen (theme-store.ts). The colours
+   are the desktop's (prototypes/gpui-client/app/src/theme.rs, Contrast):
+   black grounds, white words, lines one can see, and every pair that is
+   read at 7:1 or more (client/tests/theme-contrast-aa.test.ts).
+═══════════════════════════════════════════════════════════ */
+[data-theme="contrast"] {
+  --brand:        hsl(var(--brand-h), 100%, 76%);
+  --brand-ink:    hsl(var(--brand-h), 100%, 82%);
+  --brand-hover:  hsl(var(--brand-h), 100%, 84%);
+  --brand-active: hsl(var(--brand-h), 100%, 70%);
+  --brand-ink-hover: #ffffff;
+  --brand-bg:     hsla(var(--brand-h), 100%, 76%, 0.22);
+  --text-on-solid: #000000;
+  --red:    hsl(357, 100%, 85%);
+  --danger: hsl(357, 100%, 85%);
+  --red-bg: rgba(255, 179, 182, 0.16);
+  --green:  #4ade80;
+  --yellow: #ffd866;
+
+  --bg-0: #000000;
+  --bg-1: #000000;
+  --bg-2: #000000;
+  --bg-rgb: 0,0,0;
+  --bg-3: #0d0d0d;
+  --bg-4: #1a1a1a;
+  --bg-5: #262626;
+
+  --text-primary:  #ffffff;
+  --text-2:        #ececec;
+  --text-muted:    #d6d6d6;
+  --text-disabled: #8a8a8a;
+  --text-link:     hsl(var(--brand-h), 100%, 82%);
+
+  /* Lines are drawn, not hinted: the desktop's line and edge. */
+  --border:        #8a8a8a;
+  --border-strong: #b8b8b8;
+  --border-focus:  #ffffff;
+
+  --msg-hover: #1a1a1a;
+  --scrollbar-track: #000000;
+  --scrollbar-thumb: #b8b8b8;
+
+  --surface-rail:    #000000;
+  --surface-sidebar: #000000;
+  --surface-content: #000000;
+  --surface-members: #000000;
+  --surface-chrome:  #000000;
+
+  --success-text: #ffffff;
+  --warning-text: #ffffff;
+  --danger-text:  #ffffff;
+}
+
+/* ═══════════════════════════════════════════════════════════
    UYUMLULUK ALIAS'LARI  —  Tasarım denetimi (P0)
 
    SORUN: Kod tabanında 231 yerde TANIMSIZ değişken kullanılıyordu
@@ -602,7 +666,8 @@
 [data-theme="light"],
 [data-theme="amoled"],
 [data-theme="aurora"],
-[data-theme="midnight"] {
+[data-theme="midnight"],
+[data-theme="contrast"] {
   /* Metin seviyeleri — 1: birincil, 2: ikincil (zaten var), 3: üçüncül/meta */
   --text-1:         var(--text-primary);
   --text:           var(--text-primary);

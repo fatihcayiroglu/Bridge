@@ -108,6 +108,7 @@
     .board-row .board-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .board-row .board-meta { font-size: 10px; color: #888; flex-shrink: 0; }
     .board-row button, #boards > button { font-size: 11px; padding: 2px 6px; }
+    .board-versions { display: flex; flex-direction: column; gap: 4px; padding-left: 12px; border-left: 2px solid rgba(255,255,255,.08); }
     .sidebar-subtitle { font-size: 11px; font-weight: 600; color: #9ca3af; text-transform: uppercase; letter-spacing: .05em; }
     #board-save { display: flex; flex-direction: column; gap: 4px; }
     #board-status { font-size: 11px; color: #9ca3af; min-height: 1em; }
@@ -310,8 +311,45 @@ function saveBoard(asNew) {
 }
 document.getElementById('board-save-btn').addEventListener('click', () => saveBoard(false));
 document.getElementById('board-save-new-btn').addEventListener('click', () => saveBoard(true));
-function openBoard(boardId) {
-  postToBridgeParent({ type: 'draw-together:send', event: 'draw:open-board', payload: { channelId, boardId } });
+function openBoard(boardId, version) {
+  const payload = { channelId, boardId };
+  if (version) payload.version = version;
+  postToBridgeParent({ type: 'draw-together:send', event: 'draw:open-board', payload });
+}
+// D10-20-10: what a board was before each change, asked of the host; opening one draws it, saving it keeps it.
+function requestBoardVersions(boardId) {
+  postToBridgeParent({ type: 'draw-together:list-board-versions', channelId, sessionId, boardId });
+}
+function renderBoardVersions(d) {
+  if (typeof d.boardId !== 'string') return;
+  const place = Array.from(document.querySelectorAll('.board-versions')).find((el) => el.dataset.boardId === d.boardId);
+  if (!place) return;
+  place.replaceChildren();
+  place.hidden = false;
+  if (d.failed) { boardStatus(L('versionsFailed', 'Sürümler yüklenemedi.'), true); place.hidden = true; return; }
+  const versions = Array.isArray(d.versions) ? d.versions : [];
+  if (!versions.length) {
+    const empty = document.createElement('div');
+    empty.className = 'board-meta';
+    empty.textContent = L('versionsNone', 'Henüz önceki sürüm yok.');
+    place.append(empty);
+    return;
+  }
+  for (const v of versions) {
+    const row = document.createElement('div');
+    row.className = 'board-row';
+    const meta = document.createElement('span');
+    meta.className = 'board-meta';
+    meta.textContent = L('versionRow', 'Sürüm {version} · {count} çizgi', { version: v.version, count: v.strokeCount });
+    meta.title = v.title;
+    const open = document.createElement('button');
+    open.type = 'button'; open.className = 'tool-btn';
+    open.textContent = L('open', 'Aç');
+    open.setAttribute('aria-label', L('open', 'Aç') + ': ' + L('versionRow', 'Sürüm {version} · {count} çizgi', { version: v.version, count: v.strokeCount }));
+    open.onclick = () => openBoard(d.boardId, v.version);
+    row.append(meta, open);
+    place.append(row);
+  }
 }
 function downloadBoard(boardId) {
   postToBridgeParent({ type: 'draw-together:download-board', channelId, sessionId, boardId });
@@ -357,6 +395,20 @@ function renderBoards(d) {
     svg.onclick = () => downloadBoard(b.id);
     row.append(svg);
     list.append(row);
+    // A board changed at least once has earlier versions, which only the host can open.
+    if (isHost && b.version > 1) {
+      const earlier = document.createElement('button');
+      earlier.type = 'button'; earlier.className = 'tool-btn';
+      earlier.textContent = L('versions', 'Sürümler');
+      earlier.setAttribute('aria-label', L('versions', 'Sürümler') + ': ' + b.title);
+      earlier.onclick = () => requestBoardVersions(b.id);
+      row.append(earlier);
+      const versions = document.createElement('div');
+      versions.className = 'board-versions';
+      versions.dataset.boardId = b.id;
+      versions.hidden = true;
+      list.append(versions);
+    }
     if (currentBoard && currentBoard.id === b.id) currentBoard.version = b.version;
   }
 }
@@ -422,6 +474,7 @@ window.addEventListener('message', (e) => {
     case 'draw-together:participant-left':   if (!d.stillPresent) removeParticipant(d.userId); break;
     case 'draw-together:error':       console.warn('[draw-together]', d.message); break;
     case 'draw-together:boards':      renderBoards(d); break;
+    case 'draw-together:board-versions': renderBoardVersions(d); break;
     case 'draw-together:board-saved':
       if (d.board && typeof d.board.id === 'string') {
         if (d.byUserId === myUserId || (currentBoard && currentBoard.id === d.board.id)) {
@@ -434,7 +487,9 @@ window.addEventListener('message', (e) => {
     case 'draw-together:board-opened':
       if (typeof d.boardId === 'string') {
         setCurrentBoard({ id: d.boardId, version: d.version, title: d.title });
-        boardStatus(L('opened', '“{title}” açıldı.', { title: d.title }), false);
+        boardStatus(d.earlier
+          ? L('openedEarlier', '“{title}”, {version}. sürümüyle açıldı; saklamak için kaydet.', { title: d.title, version: d.earlier })
+          : L('opened', '“{title}” açıldı.', { title: d.title }), false);
       }
       break;
     case 'draw-together:board-error': {

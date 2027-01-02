@@ -72,6 +72,8 @@ pub enum Act {
     Usual,
     /// People are heard from where they stand, or all alike.
     Near,
+    /// Opens or closes the game courses the host may choose from.
+    Courses,
 }
 
 /// One button. `slot` names its focus handle and accessibility node.
@@ -99,7 +101,11 @@ const PLACES: usize = MAP + 1;
 const CONTROLS: usize = PLACES + District::ALL.len() + PORTALS.len();
 const CHOICE: usize = CONTROLS + 1;
 const NEAR: usize = CHOICE + Ask::COUNT + 1;
-pub const SLOTS: usize = NEAR + 1;
+/// Reserve a focus slot for every community course allowed by GameCourseRepository.
+const COURSES: usize = NEAR + 1;
+const COURSES_SHOWN: usize = 25;
+const COURSE: usize = COURSES + 1;
+pub const SLOTS: usize = COURSE + 1 + COURSES_SHOWN;
 /// The map in pixels, both ways.
 const MAP_SIDE: f32 = 256.;
 /// How many of the ranking are shown.
@@ -152,6 +158,50 @@ pub fn items(l: Locale, state: &AppState) -> Vec<Item> {
             };
             let start = Act::Send(WorldCommand::GameStart);
             add(GAME + 3, tx(label), start, Tone::Plain);
+        }
+        if game.can_choose_course() {
+            // Mini Golf lists each course with its holes and par; the other games by name, beside their own.
+            let named = game.state.info.id != "mini-golf";
+            let open = world
+                .courses
+                .as_ref()
+                .filter(|c| c.game_id == game.state.info.id);
+            let tone = if open.is_some() {
+                Tone::Chosen
+            } else {
+                Tone::Plain
+            };
+            let label = match open {
+                Some(c) if c.failed => Msg::WorldCoursesFailed,
+                _ => Msg::WorldCourseChoose,
+            };
+            add(COURSES, tx(label), Act::Courses, tone);
+            if let Some(list) = open.and_then(|c| c.list.as_ref()) {
+                let plain = Act::Send(WorldCommand::GameStartOn { course: None });
+                let built_in = if named {
+                    game.state.info.title.to_owned()
+                } else {
+                    tx(Msg::WorldCoursePlain)
+                };
+                add(COURSE, built_in, plain, Tone::Plain);
+                for (i, course) in list.iter().take(COURSES_SHOWN).enumerate() {
+                    let (holes, par) = (course.holes.to_string(), course.pars.to_string());
+                    let words = [
+                        ("name", course.name.as_str()),
+                        ("holes", holes.as_str()),
+                        ("par", par.as_str()),
+                    ];
+                    let label = if named {
+                        course.name.clone()
+                    } else {
+                        i18n::textf(l, Msg::WorldCourseRow, &words)
+                    };
+                    let on = Act::Send(WorldCommand::GameStartOn {
+                        course: Some(course.id.clone()),
+                    });
+                    add(COURSE + 1 + i, label, on, Tone::Plain);
+                }
+            }
         }
         if game.can_follow() {
             add(GAME, tx(Msg::WorldFollowNext), Act::Follow, Tone::Plain);
@@ -356,6 +406,10 @@ pub fn lines(l: Locale, state: &AppState) -> Vec<String> {
     } else if state.world_joining {
         lines.push(tx(Msg::WorldEntering));
     }
+    // The event of this voice channel is held here (D10-09-08).
+    if let Some(event) = state.event_here(crate::ui::now_ms() as i64) {
+        lines.push(event_line(l, &event));
+    }
     let notice = state.world.as_ref().and_then(|w| w.notice);
     if let Some(notice) = notice.or(state.world_notice) {
         lines.push(tx(match notice {
@@ -374,6 +428,19 @@ pub fn lines(l: Locale, state: &AppState) -> Vec<String> {
         }));
     }
     lines
+}
+
+/// The event of the channel whose world is open: under way, or when it begins.
+pub fn event_line(l: Locale, event: &crate::social::EventHere) -> String {
+    if event.now {
+        return i18n::textf(l, Msg::WorldEventNow, &[("title", &event.title)]);
+    }
+    let time = crate::ui::date_of(event.starts);
+    i18n::textf(
+        l,
+        Msg::WorldEventSoon,
+        &[("time", &time), ("title", &event.title)],
+    )
 }
 
 /// How the games ended, as far as it is looked at.
@@ -478,7 +545,7 @@ pub fn hud(l: Locale, state: &AppState) -> Vec<String> {
     let Some(game) = state.world.as_ref().and_then(|w| w.game.as_ref()) else {
         return vec![];
     };
-    let mut lines = game.hud(l);
+    let mut lines = game.hud(bridge_play::Locale::from_tag(l.code()));
     // The usual keys, as the rules write them. The line below the picture has the chosen ones.
     lines.retain(|line| line != i18n::text(l, Msg::HudLastKeys));
     if !game.digits.is_empty() {
@@ -633,7 +700,14 @@ impl ClientView {
         let commands = match item.act {
             Act::Enter => self.state.enter_world(),
             Act::Leave => self.state.leave_world(),
-            Act::Send(command) => self.state.world_command(command),
+            Act::Send(command) => {
+                // A round started on a course closes the list it was chosen from.
+                let starts = matches!(command, WorldCommand::GameStartOn { .. });
+                if let Some(world) = self.state.world.as_mut().filter(|_| starts) {
+                    world.courses = None;
+                }
+                self.state.world_command(command)
+            }
             Act::Press(press) => {
                 if let Some(game) = self.state.world.as_mut().and_then(|w| w.game.as_mut()) {
                     game.press(press);
@@ -659,6 +733,7 @@ impl ClientView {
                 vec![]
             }
             Act::Results => self.state.toggle_game_results(),
+            Act::Courses => self.state.toggle_game_courses(),
             Act::Controls => {
                 if let Some(world) = &mut self.state.world {
                     world.controls = !world.controls;

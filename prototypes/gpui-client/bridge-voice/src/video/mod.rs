@@ -12,23 +12,29 @@
 //! `macos-vp8` and a static libvpx. Elsewhere the
 //! session's video calls return `VoiceError::Video` (WORKSTREAM-G3.md, request R7 from G4).
 
+pub mod background;
 #[cfg(vp8_codec)]
 pub mod codec;
 #[cfg(vp8_codec)]
 pub mod coder;
 pub mod frame;
-#[cfg(vp8_codec)]
+#[cfg(video_rtp)]
 mod frames;
 /// Camera (AVFoundation) and screen (ScreenCaptureKit) of a Mac.
 #[cfg(all(vp8_codec, target_os = "macos"))]
 pub mod macos;
+/// Pictures written and read by the system of a phone; this crate carries them.
+#[cfg(feature = "outside-codec")]
+pub mod outside;
+#[cfg(video_rtp)]
+mod packets;
 pub mod pattern;
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "linux-capture"))]
 pub mod pipewire;
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "linux-capture"))]
 pub mod portal;
 pub mod processing;
-#[cfg(vp8_codec)]
+#[cfg(video_rtp)]
 pub(crate) mod rtc;
 mod speeds;
 /// H.264 and HEVC of a Mac.
@@ -43,6 +49,13 @@ pub mod windows;
 
 /// Whether this build can encode and decode video.
 pub const VIDEO_CODEC_BUILT: bool = cfg!(vp8_codec);
+
+/// Whether pictures are carried at all: by the VP8 codec of this crate, or written by the system of a phone.
+pub const VIDEO_CARRIED: bool = cfg!(video_rtp);
+
+/// What a camera says where the system, or the person through it, does not let this program use it. Each system's
+/// own words for where it is allowed are the program's to give.
+pub const CAMERA_NOT_ALLOWED: &str = "the system does not let this program use the camera";
 
 #[cfg(vp8_codec)]
 pub use codec::{EncodedFrame, EncoderConfig, Vp8Decoder, Vp8Encoder, libvpx_version};
@@ -91,6 +104,10 @@ impl Codec {
     /// Whether this client can show it: H.264 only by a chip, and not where the person chose the
     /// processor (D15-05-10).
     pub fn read(self) -> bool {
+        #[cfg(feature = "outside-codec")]
+        if outside::reads(self) {
+            return true;
+        }
         match self {
             Codec::Vp8 => VIDEO_CODEC_BUILT,
             Codec::H264 => {
@@ -168,6 +185,24 @@ pub trait VideoSource: Send {
 /// keep only the newest picture and wake the view.
 pub trait VideoSink: Send + Sync {
     fn on_video_frame(&self, producer_id: &str, kind: VideoKind, frame: &I420Frame);
+    /// Whether this sink reads the pictures itself, as the system of a phone does: it is then given them as they
+    /// were written ([`VideoSink::on_written`]) and never a decoded one.
+    fn reads_itself(&self) -> bool {
+        false
+    }
+    /// A picture as it was written, put together from its packets, for a sink that reads it itself. `false`: it
+    /// could not take it, and a picture that stands for itself is asked for.
+    fn on_written(
+        &self,
+        producer_id: &str,
+        kind: VideoKind,
+        codec: Codec,
+        data: &[u8],
+        whole: bool,
+    ) -> bool {
+        let _ = (producer_id, kind, codec, data, whole);
+        false
+    }
     /// Whether anybody looks at these pictures now. What nobody sees is not decoded; in a call of two the
     /// other side cannot be told to stop sending it.
     fn wants(&self, producer_id: &str) -> bool {

@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Look: String, CaseIterable, Identifiable {
-    case system, light, dark, midnight, aurora, amoled
+    case system, light, dark, midnight, aurora, amoled, contrast
     var id: String { rawValue }
 
     var label: String {
@@ -12,6 +12,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .midnight: return String(localized: "theme_midnight")
         case .aurora: return String(localized: "theme_aurora")
         case .amoled: return String(localized: "theme_amoled")
+        case .contrast: return String(localized: "theme_contrast")
         }
     }
 
@@ -23,6 +24,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .midnight: return .midnight
         case .aurora: return .aurora
         case .amoled: return .amoled
+        case .contrast: return .contrast
         }
     }
 
@@ -68,6 +70,8 @@ private func sealedFolder() -> String? {
 @main
 struct BridgeApp: App {
     @StateObject private var session = Session(vault: KeychainVault(), sealedDir: sealedFolder())
+    @StateObject private var lock = AppLock()
+    @UIApplicationDelegateAdaptor(PushedNotices.self) private var notices
     @AppStorage("bridge.look") private var look: Look = .system
     @Environment(\.scenePhase) private var phase
 
@@ -75,19 +79,31 @@ struct BridgeApp: App {
         WindowGroup {
             Root(look: $look)
                 .environmentObject(session)
+                .environmentObject(lock)
+                .onOpenURL { url in session.openLink(url.absoluteString) }
                 .task {
                     let cues = Cues()
                     session.onSound = { cue, from in cues.play(cue, from: from) }
+                    session.onNotice = { [notices] from, words, data in notices.show(from: from, words: words, data: data) }
+                    notices.session = session
                     await session.start()
                 }
+                .onChange(of: session.signedIn, initial: true) { _, inside in
+                    if inside { Task { await notices.askOnce(); await notices.seen() } }
+                }
         }
-        .onChange(of: phase) { _, now in session.awake(now == .active) }
+        .onChange(of: phase) { _, now in
+            session.awake(now == .active)
+            if now == .background { lock.leave() }
+            if now == .active, session.signedIn { Task { await notices.seen() } }
+        }
     }
 }
 
 private struct Root: View {
     @Binding var look: Look
     @EnvironmentObject private var session: Session
+    @EnvironmentObject private var lock: AppLock
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -101,7 +117,11 @@ private struct Root: View {
             case .code(let problem, let busy):
                 CodeView(problem: problem, busy: busy)
             case .inside(let me):
-                HomeView(me: me, look: $look)
+                if lock.locked {
+                    LockedView()
+                } else {
+                    HomeView(me: me, look: $look)
+                }
             case .pair(let address, let offer, let read, let ended, let problem):
                 PairView(address: address, offer: offer, read: read, ended: ended, problem: problem)
             }

@@ -13,6 +13,8 @@
     <string name="verify" formatted="false">Проверить</string>
     <string name="back" formatted="false">Назад</string>
     <string name="sign_out" formatted="false">Выйти</string>
+    <string name="sign_out_everywhere" formatted="false">Выйти везде</string>
+    <string name="sign_out_everywhere_hint" formatted="false">Завершатся сеансы на всех устройствах, включая этот.</string>
     <string name="sign_in_missing" formatted="false">Нужны имя пользователя и пароль.</string>
     <string name="wrong_credentials" formatted="false">Неверное имя пользователя или пароль.</string>
     <string name="wrong_code" formatted="false">Этот код неверный.</string>
@@ -59,9 +61,12 @@
     <string name="theme_midnight" formatted="false">Полночь</string>
     <string name="theme_aurora" formatted="false">Аврора</string>
     <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="theme_contrast" formatted="false">Высокая контрастность</string>
     <string name="second_factor" formatted="false">Для этого нужен код из приложения-аутентификатора или резервный код.</string>
     <string name="pair_code" formatted="false">Код на другом устройстве</string>
     <string name="pair_open" formatted="false">Войти с помощью другого устройства</string>
+    <string name="create_account" formatted="false">Создать аккаунт</string>
+    <string name="forgot_password" formatted="false">Забыли пароль?</string>
     <string name="pair_help" formatted="false">На устройстве, где вы уже вошли, отсканируйте это камерой или введите код в разделе «Настройки › Безопасность». Затем подтвердите вход там.</string>
     <string name="pair_getting" formatted="false">Получаем код…</string>
     <string name="pair_waiting" formatted="false">Ждём подтверждения на другом устройстве.</string>
@@ -157,6 +162,11 @@
     <string name="world_watch_ended" formatted="false">Игра, которую вы смотрели, закрыта: все вышли</string>
     <string name="game_start" formatted="false">Начать игру</string>
     <string name="game_again" formatted="false">Сыграть ещё раз</string>
+    <string name="game_course">Поле: %1$s</string>
+    <string name="game_course_choose" formatted="false">Выбрать поле</string>
+    <string name="game_course_plain" formatted="false">Три лунки, что есть на каждом сервере</string>
+    <string name="game_course_row">%1$s: лунок %2$s, пар %3$s</string>
+    <string name="game_courses_failed" formatted="false">Не удалось прочитать поля; попробуйте ещё раз</string>
     <string name="game_leave" formatted="false">Выйти из игры</string>
     <string name="game_join" formatted="false">Войти и играть</string>
     <string name="game_main" formatted="false">Играть или прыгать</string>
@@ -205,4 +215,352 @@
     <string name="sealed_write" formatted="false">Зашифрованное сообщение</string>
     <string name="message_deleted" formatted="false">Удалённое сообщение</string>
     <string name="sealed_not_sent" formatted="false">Не отправлено в зашифрованной беседе и не отправлено без шифрования.</string>
+    <string name="join_server" formatted="false">Присоединиться к серверу</string>
+    <string name="invite_field" formatted="false">Код приглашения</string>
+    <string name="close" formatted="false">Закрыть</string>
+    <string name="pinned_messages" formatted="false">Закреплённые сообщения</string>
+    <string name="pins_empty" formatted="false">Закреплённых сообщений пока нет</string>
+    <string name="pin" formatted="false">Закрепить</string>
+    <string name="unpin" formatted="false">Открепить</string>
+    <string name="search" formatted="false">Поиск</string>
+    <string name="search_field" formatted="false">Поиск…</string>
+    <string name="search_none" formatted="false">Нет результатов</string>
+    <string name="search_short" formatted="false">Введите не менее двух букв.</string>
+    <string name="saved" formatted="false">Сохранённое</string>
+    <string name="saved_empty" formatted="false">Пока ничего не сохранено</string>
+    <string name="saved_unavailable" formatted="false">Сохранённое сообщение, которое больше недоступно</string>
+    <string name="saved_remove" formatted="false">Удалить из сохранённых</string>
+    <string name="save_for_later" formatted="false">Сохранить на потом</string>
+    <string name="saved_added" formatted="false">Сообщение добавлено в список сохранённых.</string>
+    <string name="saved_already" formatted="false">Это сообщение уже в списке сохранённых.</string>
+    <string name="share_out" formatted="false">Поделиться</string>
+    <string name="app_lock_setting" formatted="false">Блокировать отпечатком, лицом или блокировкой экрана</string>
+    <string name="app_locked" formatted="false">Bridge заблокирован</string>
+    <string name="app_unlock" formatted="false">Разблокировать</string>
+    <string name="notices_server" formatted="false">Уведомлять на этом сервере</string>
+    <string name="notices_every" formatted="false">Каждое сообщение</string>
+    <string name="notices_mentions" formatted="false">Только упоминания</string>
+    <string name="notices_silent" formatted="false">Без звука</string>
+    <string name="profile" formatted="false">Профиль</string>
+    <string name="profile_name" formatted="false">Отображаемое имя</string>
+    <string name="profile_bio" formatted="false">О себе</string>
+    <string name="profile_pronouns" formatted="false">Местоимения</string>
+    <string name="dm_from" formatted="false">Кто может отправлять мне личные сообщения</string>
+    <string name="dm_everyone" formatted="false">Все</string>
+    <string name="dm_friends" formatted="false">Только друзья</string>
+    <string name="dm_nobody" formatted="false">Никто</string>
+    <string name="profile_hidden" formatted="false">Скрывать, что я в сети</string>
+    <string name="invite_people" formatted="false">Пригласить людей</string>
+    <string name="server_name" formatted="false">Название сервера</string>
+    <string name="server_leave" formatted="false">Выйти с сервера</string>
+    <string name="world_wave" formatted="false">Помахать</string>
+    <string name="world_cheer" formatted="false">Радоваться</string>
+    <string name="world_dance" formatted="false">Танцевать</string>
+    <string name="world_sit" formatted="false">Сесть</string>
+    <string name="world_stand" formatted="false">Встать</string>
+    <string name="world_remove">Удалить %1$s из мира</string>
+    <string name="world_report_harassment" formatted="false">Пожаловаться: травля</string>
+    <string name="world_report_name" formatted="false">Пожаловаться: оскорбительное имя</string>
+    <string name="world_report_disruption" formatted="false">Пожаловаться: помехи другим</string>
+    <string name="world_report_other" formatted="false">Пожаловаться: другое</string>
+    <string name="world_reported" formatted="false">Жалоба отправлена модераторам</string>
+    <string name="world_err_report" formatted="false">Не удалось отправить жалобу</string>
+    <string name="world_look" formatted="false">Изменить мой аватар</string>
+    <string name="world_look_done" formatted="false">Аватар готов</string>
+    <string name="world_part_skin">Кожа: %1$s/%2$s</string>
+    <string name="world_part_hair">Причёска: %1$s/%2$s</string>
+    <string name="world_part_hair_color">Цвет волос: %1$s/%2$s</string>
+    <string name="world_part_top">Верх: %1$s/%2$s</string>
+    <string name="world_part_bottom">Низ: %1$s/%2$s</string>
+    <string name="world_part_hat">Шляпа: %1$s/%2$s</string>
+    <string name="games_results" formatted="false">Результаты и достижения</string>
+    <string name="games_ranking" formatted="false">Рейтинг этого сообщества</string>
+    <string name="games_nobody_played" formatted="false">Здесь ещё не завершён ни один раунд.</string>
+    <string name="games_rank">%1$s. %2$s: побед %3$s из %4$s</string>
+    <string name="games_own" formatted="false">Твои игры</string>
+    <string name="games_record">%1$s: побед %2$s из %3$s</string>
+    <string name="cups_title" formatted="false">Турниры</string>
+    <string name="cup_none" formatted="false">Турниров пока нет.</string>
+    <string name="cup_open">запись открыта, игроков: %1$s из %2$s</string>
+    <string name="cup_running" formatted="false">идёт</string>
+    <string name="cup_winner">победитель: %1$s</string>
+    <string name="cup_leave_ask" formatted="false">Покинуть турнир? Если он начался, ваш соперник пройдёт дальше:</string>
+    <string name="join" formatted="false">Вступить</string>
+    <string name="leave" formatted="false">Выйти</string>
+    <string name="picture_take" formatted="false">Сделать фото</string>
+    <string name="pictures_choose" formatted="false">Выбрать до десяти фото</string>
+    <string name="picture_unreadable" formatted="false">Не удалось прочитать это фото</string>
+    <string name="pictures_sending" formatted="false">Фото отправляются…</string>
+    <string name="file_open" formatted="false">Открыть файл</string>
+    <string name="file_no_app" formatted="false">На этом телефоне нет приложения для этого файла</string>
+    <string name="file_unavailable" formatted="false">Не удалось открыть файл</string>
+    <string name="channel_unread" formatted="false">Есть новые сообщения</string>
+    <string name="events" formatted="false">События</string>
+    <string name="events_none" formatted="false">Событий нет.</string>
+    <string name="event_going" formatted="false">Приду</string>
+    <string name="event_maybe" formatted="false">Интересно</string>
+    <string name="event_not_going" formatted="false">Не приду</string>
+    <string name="event_people">Придут: %1$s</string>
+    <string name="event_place" formatted="false">Место</string>
+    <string name="inbox" formatted="false">Уведомления</string>
+    <string name="inbox_all" formatted="false">Все</string>
+    <string name="inbox_mentions" formatted="false">Упоминания</string>
+    <string name="inbox_replies" formatted="false">Ответы</string>
+    <string name="inbox_directs" formatted="false">Личные сообщения</string>
+    <string name="inbox_read_all" formatted="false">Отметить всё прочитанным</string>
+    <string name="inbox_none" formatted="false">Ничего нового</string>
+    <string name="polls" formatted="false">Опросы</string>
+    <string name="poll_new" formatted="false">Новый опрос</string>
+    <string name="poll_create" formatted="false">Создать опрос</string>
+    <string name="poll_question" formatted="false">Вопрос опроса</string>
+    <string name="poll_options_needed" formatted="false">Нужно от 2 до 10 вариантов, по одному в строке.</string>
+    <string name="poll_changeable" formatted="false">Голос можно изменить</string>
+    <string name="poll_duration" formatted="false">Длительность опроса</string>
+    <string name="poll_no_end" formatted="false">Без срока</string>
+    <string name="poll_load_failed" formatted="false">Не удалось загрузить опросы.</string>
+    <string name="polls_none" formatted="false">В этом канале пока нет опросов.</string>
+    <string name="poll_votes">Голосов: %1$s</string>
+    <string name="poll_closed" formatted="false">Голосование завершено</string>
+    <string name="poll_ends">Окончание: %1$s</string>
+    <string name="poll_several" formatted="false">Множественный выбор</string>
+    <string name="poll_fixed" formatted="false">Изменение голоса в этом опросе отключено.</string>
+    <string name="poll_mine" formatted="false">ваш голос</string>
+    <string name="poll_take_back" formatted="false">Отозвать мой голос</string>
+    <string name="remind" formatted="false">Напомнить</string>
+    <string name="remind_remove" formatted="false">Удалить напоминание</string>
+    <string name="reminded_at">Напоминание · %1$s</string>
+    <string name="reminder" formatted="false">Напоминание</string>
+    <string name="one_hour" formatted="false">1 час</string>
+    <string name="one_day" formatted="false">24 часа</string>
+    <string name="seven_days" formatted="false">7 дней</string>
+    <string name="notes_tasks" formatted="false">Заметки и задачи</string>
+    <string name="pages" formatted="false">Страницы</string>
+    <string name="tasks" formatted="false">Задачи</string>
+    <string name="no_pages" formatted="false">В этом канале пока нет страниц.</string>
+    <string name="page_title" formatted="false">Заголовок</string>
+    <string name="page_text" formatted="false">Текст</string>
+    <string name="page_saving" formatted="false">Сохранение…</string>
+    <string name="page_refused" formatted="false">Правила этого сообщества не допускают такой текст.</string>
+    <string name="page_too_long" formatted="false">Эта страница была бы длиннее допустимого.</string>
+    <string name="page_title_taken" formatted="false">Страница с таким названием уже есть.</string>
+    <string name="page_gone" formatted="false">Эта страница удалена, или вы больше не можете в ней писать.</string>
+    <string name="page_not_sent" formatted="false">Часть написанного не удалось отправить, и она не сохранена.</string>
+    <string name="page_together" formatted="false">Все на этой странице могут писать одновременно с вами.</string>
+    <string name="page_others_here" formatted="false">Здесь также пишут</string>
+    <string name="page_caret_at">%1$s: строка %2$s, столбец %3$s</string>
+    <string name="page_failed" formatted="false">Не получилось. Повторите попытку чуть позже.</string>
+    <string name="no_tasks" formatted="false">В этом канале пока нет задач.</string>
+    <string name="task_title" formatted="false">Что нужно сделать?</string>
+    <string name="task_add" formatted="false">Добавить</string>
+    <string name="due_date" formatted="false">Срок</string>
+    <string name="thread_title" formatted="false">Ветка</string>
+    <string name="reply_in_thread" formatted="false">Ответить в ветке</string>
+    <string name="reply_count">Ответы: %1$s</string>
+    <string name="forum_new_post" formatted="false">Новая публикация</string>
+    <string name="forum_create_post" formatted="false">Создать публикацию</string>
+    <string name="forum_post_title" formatted="false">Заголовок публикации</string>
+    <string name="forum_first_message" formatted="false">Первое сообщение (необязательно)</string>
+    <string name="forum_empty" formatted="false">В этом форуме пока нет сообщений.</string>
+    <string name="forum_pinned" formatted="false">Закреплено</string>
+    <string name="forum_locked" formatted="false">Заблокировано</string>
+    <string name="forum_lock" formatted="false">Заблокировать</string>
+    <string name="forum_unlock" formatted="false">Разблокировать</string>
+    <string name="forum_load_failed" formatted="false">Не удалось загрузить публикации форума.</string>
+    <string name="bots_listed" formatted="false">Каталог ботов</string>
+    <string name="bots_none" formatted="false">В каталоге нет ботов.</string>
+    <string name="bot_add" formatted="false">Добавить на сервер</string>
+    <string name="bot_add_ask">Добавить %1$s? Запрашиваемые права: %2$s</string>
+    <string name="bot_remove" formatted="false">Убрать с сервера</string>
+    <string name="bot_scope_commands" formatted="false">получать свои команды</string>
+    <string name="bot_scope_reply" formatted="false">отвечать на команды</string>
+    <string name="pkg_title" formatted="false">Маркетплейс</string>
+    <string name="pkg_kind_theme" formatted="false">Темы</string>
+    <string name="pkg_kind_game" formatted="false">Игры</string>
+    <string name="pkg_kind_template" formatted="false">Шаблоны сообществ</string>
+    <string name="pkg_search" formatted="false">Поиск пакетов</string>
+    <string name="pkg_none" formatted="false">Здесь пока нет пакетов</string>
+    <string name="pkg_more">Показать ещё (%1$s/%2$s)</string>
+    <string name="pkg_by">Издатель: %1$s</string>
+    <string name="pkg_verified">Подтверждён доменом %1$s</string>
+    <string name="pkg_not_verified" formatted="false">Издатель не подтверждён</string>
+    <string name="pkg_whole" formatted="false">Подпись проверена на этом устройстве: пакет в точности тот, который подписал издатель</string>
+    <string name="pkg_changed" formatted="false">Подпись неверна, пакет не использован</string>
+    <string name="pkg_unchecked" formatted="false">Подпись не проверена: не удалось получить пакет</string>
+    <string name="pkg_wants" formatted="false">Вы разрешаете</string>
+    <string name="pkg_wants_nothing" formatted="false">Не запрашивает разрешений</string>
+    <string name="pkg_install" formatted="false">Установить</string>
+    <string name="pkg_remove" formatted="false">Удалить</string>
+    <string name="pkg_installed" formatted="false">Установленные</string>
+    <string name="pkg_use_template" formatted="false">Создать сообщество по шаблону</string>
+    <string name="pkg_community_name" formatted="false">Название нового сообщества</string>
+    <string name="pkg_created" formatted="false">Сообщество создано</string>
+    <string name="pkg_blocked">Остановлено: %1$s</string>
+    <string name="pkg_not_available" formatted="false">Этот пакет больше нельзя установить</string>
+    <string name="pkg_key_changed" formatted="false">Ключ издателя изменился</string>
+    <string name="pkg_key_changed_about">Так бывает, когда издатель обновляет ключ, но и когда кто-то выдаёт себя за него. Если не уверены, сначала спросите издателя. Новый ключ: %1$s</string>
+    <string name="pkg_accept_key" formatted="false">Принять новый ключ</string>
+    <string name="pkg_elsewhere" formatted="false">Устанавливается в вашу учётную запись. Темы и игры используются в Bridge в браузере и на компьютере.</string>
+    <string name="pkg_needs_community" formatted="false">Чтобы установить плагин, откройте сообщество, которым управляете</string>
+    <string name="pkg_games_off" formatted="false">Игровой интерфейс на этом сервере выключен</string>
+    <string name="pkg_newer_bridge" formatted="false">Нужна более новая версия Bridge</string>
+    <string name="pkg_older_bridge" formatted="false">Не рассчитан на эту версию Bridge</string>
+    <string name="pkg_only_browser" formatted="false">Этот пакет только для браузера</string>
+    <string name="pkg_too_many" formatted="false">Достигнут предел</string>
+    <string name="pkg_older_version" formatted="false">Установленная версия новее</string>
+    <string name="pkg_perm_messages_read" formatted="false">Читать сообщения этого сообщества</string>
+    <string name="pkg_perm_messages_send" formatted="false">Писать сообщения в этом сообществе</string>
+    <string name="pkg_perm_messages_delete" formatted="false">Удалять сообщения этого сообщества</string>
+    <string name="pkg_perm_members_read" formatted="false">Видеть, кто присоединяется</string>
+    <string name="pkg_perm_roles_assign" formatted="false">Выдавать роли без власти над другими</string>
+    <string name="pkg_perm_presence_write" formatted="false">Показывать, во что вы играете</string>
+    <string name="pkg_perm_voice_party" formatted="false">Собирать вашу группу в голосовом канале</string>
+    <string name="pkg_perm_unknown">Неизвестное разрешение: %1$s</string>
+    <string name="pkg_all_categories" formatted="false">Все категории</string>
+    <string name="pkg_cat_dark" formatted="false">Тёмные</string>
+    <string name="pkg_cat_light" formatted="false">Светлые</string>
+    <string name="pkg_cat_contrast" formatted="false">Высокий контраст</string>
+    <string name="pkg_cat_colorful" formatted="false">Яркие</string>
+    <string name="pkg_cat_minimal" formatted="false">Минимализм</string>
+    <string name="pkg_cat_other" formatted="false">Другое</string>
+    <string name="pkg_cat_moderation" formatted="false">Модерация</string>
+    <string name="pkg_cat_welcome" formatted="false">Приветствие</string>
+    <string name="pkg_cat_fun" formatted="false">Развлечения</string>
+    <string name="pkg_cat_tools" formatted="false">Инструменты</string>
+    <string name="pkg_cat_integration" formatted="false">Интеграции</string>
+    <string name="pkg_cat_action" formatted="false">Экшен</string>
+    <string name="pkg_cat_adventure" formatted="false">Приключения</string>
+    <string name="pkg_cat_board" formatted="false">Настольные</string>
+    <string name="pkg_cat_cards" formatted="false">Карточные</string>
+    <string name="pkg_cat_puzzle" formatted="false">Головоломки</string>
+    <string name="pkg_cat_racing" formatted="false">Гонки</string>
+    <string name="pkg_cat_role" formatted="false">Ролевые</string>
+    <string name="pkg_cat_simulation" formatted="false">Симуляторы</string>
+    <string name="pkg_cat_sports" formatted="false">Спорт</string>
+    <string name="pkg_cat_strategy" formatted="false">Стратегии</string>
+    <string name="pkg_cat_community" formatted="false">Сообщество</string>
+    <string name="pkg_cat_gaming" formatted="false">Игры</string>
+    <string name="pkg_cat_education" formatted="false">Образование</string>
+    <string name="pkg_cat_work" formatted="false">Работа</string>
+    <string name="pkg_cat_creative" formatted="false">Творчество</string>
+    <string name="pkg_cat_technology" formatted="false">Технологии</string>
+    <string name="call_leave" formatted="false">Выйти из голосового канала</string>
+    <string name="call_mute" formatted="false">Выключить микрофон</string>
+    <string name="call_unmute" formatted="false">Включить микрофон</string>
+    <string name="call_deafen" formatted="false">Отключить звук</string>
+    <string name="call_undeafen" formatted="false">Включить звук</string>
+    <string name="call_speaking" formatted="false">Говорит</string>
+    <string name="call_mic_off" formatted="false">микрофон выключен</string>
+    <string name="call_connecting" formatted="false">Подключение…</string>
+    <string name="call_lost" formatted="false">Соединение вызова прервано</string>
+    <string name="call_failed" formatted="false">Не удалось установить соединение вызова</string>
+    <string name="call_not_joined" formatted="false">Не удалось подключиться к голосовому каналу</string>
+    <string name="call_alone" formatted="false">Пока никто не присоединился</string>
+    <string name="call_on" formatted="false">Голос подключён</string>
+    <string name="call_channel" formatted="false">Голосовой канал</string>
+    <string name="call_camera_on" formatted="false">Включить камеру</string>
+    <string name="call_camera_off" formatted="false">Выключить камеру</string>
+    <string name="call_no_camera" formatted="false">Камера не найдена</string>
+    <string name="call_camera_not_allowed" formatted="false">Bridge не разрешено использовать камеру</string>
+    <string name="call_camera_failed" formatted="false">Не удалось включить камеру</string>
+    <string name="call_screen_on" formatted="false">Показать экран</string>
+    <string name="call_screen_off" formatted="false">Остановить показ</string>
+    <string name="call_screen_sharing" formatted="false">Демонстрация экрана</string>
+    <string name="call_screen_failed" formatted="false">Не удалось показать экран или показ прерван</string>
+    <string name="call_video_unreadable" formatted="false">Этот телефон не может показать это изображение</string>
+    <string name="call_kind_camera" formatted="false">Камера</string>
+    <string name="call_kind_screen" formatted="false">Экран</string>
+    <string name="stage_channel" formatted="false">Сцена</string>
+    <string name="stage_live" formatted="false">В эфире</string>
+    <string name="stage_leave" formatted="false">Покинуть сцену</string>
+    <string name="stage_listen" formatted="false">Стать слушателем</string>
+    <string name="stage_hand_up" formatted="false">Поднять руку</string>
+    <string name="stage_hand_down" formatted="false">Опустить руку</string>
+    <string name="stage_speak" formatted="false">Стать выступающим</string>
+    <string name="stage_live_start" formatted="false">Отметить как эфир</string>
+    <string name="stage_live_end" formatted="false">Завершить эфир</string>
+    <string name="stage_topic_change" formatted="false">Изменить тему</string>
+    <string name="stage_speakers" formatted="false">Выступающие</string>
+    <string name="stage_listeners" formatted="false">Слушатели</string>
+    <string name="stage_promote" formatted="false">Сделать выступающим</string>
+    <string name="stage_demote" formatted="false">Сделать слушателем</string>
+    <string name="stage_you_speak" formatted="false">Теперь вы выступающий. Микрофон выключен; включите его, чтобы говорить.</string>
+    <string name="stage_you_listen" formatted="false">Теперь вы слушатель.</string>
+    <string name="stage_refused" formatted="false">Действие на сцене не выполнено.</string>
+    <string name="stage_role_refused" formatted="false">Не удалось изменить вашу роль на сцене.</string>
+    <string name="stage_unavailable" formatted="false">Не удалось войти на эту сцену.</string>
+    <string name="soundboard" formatted="false">Звуковая панель</string>
+    <string name="sound_play" formatted="false">Воспроизвести</string>
+    <string name="sound_played_by">%1$s воспроизводит звук: %2$s</string>
+    <string name="sounds_none" formatted="false">Здесь нет звуков.</string>
+    <string name="sounds_not_found" formatted="false">Нет звуков, соответствующих запросу.</string>
+    <string name="sound_locked" formatted="false">У вас нет разрешения на воспроизведение этого звука</string>
+    <string name="sound_search" formatted="false">Поиск звуков</string>
+    <string name="sound_players" formatted="false">Кто включал звуки</string>
+    <string name="ring_start">Позвонить %1$s</string>
+    <string name="ring_start_video">Начать видеозвонок: %1$s</string>
+    <string name="ring_incoming">%1$s звонит вам…</string>
+    <string name="ring_accept" formatted="false">Принять звонок</string>
+    <string name="ring_decline" formatted="false">Отклонить звонок</string>
+    <string name="ring_end" formatted="false">Завершить звонок</string>
+    <string name="ring_calling">Вызов %1$s…</string>
+    <string name="ring_active">Разговор: %1$s</string>
+    <string name="ring_declined" formatted="false">Вызов отклонён.</string>
+    <string name="ring_no_answer" formatted="false">Нет ответа.</string>
+    <string name="ring_missed" formatted="false">Пропущенный вызов</string>
+    <string name="ring_ended" formatted="false">Вызов завершён</string>
+    <string name="ring_elsewhere" formatted="false">На вызов ответили на другом устройстве.</string>
+    <string name="talk_kept" formatted="false">Сервер недоступен; беседа показана такой, какой была при последнем чтении на этом устройстве.</string>
+    <string name="notices_channel">Уведомлять в #%1$s</string>
+    <string name="notices_as_server" formatted="false">Как на сервере</string>
+    <string name="quiet_hours" formatted="false">Тихие часы</string>
+    <string name="quiet_from">С %1$s</string>
+    <string name="quiet_until">До %1$s</string>
+    <string name="quiet_about" formatted="false">В эти часы звуки сообщений не воспроизводятся; промежуток через полночь продолжается на следующий день. Только на этом устройстве.</string>
+    <string name="picture_choose" formatted="false">Выбрать картинку</string>
+    <string name="picture_remove" formatted="false">Убрать картинку</string>
+    <string name="picture_bad" formatted="false">Этот файл не подходит как картинка.</string>
+    <string name="notice_no_words" formatted="false">Новое сообщение</string>
+    <string name="notices_messages" formatted="false">Сообщения</string>
+    <string name="security" formatted="false">Безопасность аккаунта</string>
+    <string name="security_load_failed" formatted="false">Не удалось загрузить настройки безопасности.</string>
+    <string name="password_change" formatted="false">Сменить пароль</string>
+    <string name="password_new" formatted="false">Новый пароль</string>
+    <string name="password_repeat" formatted="false">Новый пароль ещё раз</string>
+    <string name="passwords_differ" formatted="false">Новые пароли не совпадают.</string>
+    <string name="password_changed" formatted="false">Пароль изменён. Все остальные сеансы завершены.</string>
+    <string name="password_new_length" formatted="false">Новый пароль должен содержать от 8 до 128 символов.</string>
+    <string name="password_common" formatted="false">Этот пароль злоумышленники пробуют одним из первых. Выберите другой.</string>
+    <string name="password_is_name" formatted="false">Пароль не должен совпадать с именем пользователя.</string>
+    <string name="password_leaked" formatted="false">Этот пароль есть в опубликованных списках утечек. Выберите другой.</string>
+    <string name="password_needed" formatted="false">Для этого введите пароль ещё раз.</string>
+    <string name="two_factor" formatted="false">Двухфакторный вход</string>
+    <string name="two_factor_is_on">Включён. Осталось резервных кодов: %1$s.</string>
+    <string name="two_factor_is_off" formatted="false">Выключен: аккаунт защищён только паролем.</string>
+    <string name="two_factor_start" formatted="false">Включить двухфакторный вход</string>
+    <string name="two_factor_stop" formatted="false">Выключить двухфакторный вход</string>
+    <string name="two_factor_key">Отсканируйте QR-код приложением-аутентификатором или введите ключ: %1$s. Затем введите показанный код.</string>
+    <string name="two_factor_verify" formatted="false">Проверить</string>
+    <string name="two_factor_hint" formatted="false">Введите код из приложения-аутентификатора или резервный код.</string>
+    <string name="backup_codes_new" formatted="false">Получить новые резервные коды</string>
+    <string name="backup_codes_once" formatted="false">Эти резервные коды больше не будут показаны, а прежние уже не действуют. Каждый работает один раз. Храните их в надёжном месте.</string>
+    <string name="email_change" formatted="false">Изменить адрес</string>
+    <string name="email_field" formatted="false">Адрес почты</string>
+    <string name="email_confirmed">%1$s, подтверждён</string>
+    <string name="email_unconfirmed">%1$s, ещё не подтверждён</string>
+    <string name="email_resend" formatted="false">Отправить подтверждение ещё раз</string>
+    <string name="email_sent" formatted="false">Письмо с подтверждением отправлено. Адрес начнёт действовать после перехода по ссылке.</string>
+    <string name="email_none" formatted="false">Адрес не указан: забытый пароль нельзя будет сбросить.</string>
+    <string name="passkeys" formatted="false">Ключи доступа</string>
+    <string name="passkeys_none" formatted="false">Ключей доступа нет. Новые добавляются в веб-версии.</string>
+    <string name="passkey_last" formatted="false">Этот ключ доступа сохранён: без него вы можете потерять доступ к аккаунту. Сначала задайте пароль, подтвердите почту для восстановления или добавьте ключ в другом месте.</string>
+    <string name="passkey_removed" formatted="false">Ключ доступа удалён. Остальные сеансы завершены.</string>
+    <string name="passkey_never" formatted="false">ещё не использовался</string>
+    <string name="passkey_times">Добавлен: %1$s · Последнее использование: %2$s</string>
+    <string name="passkey_device" formatted="false">Встроен в устройство</string>
+    <string name="passkey_phone" formatted="false">Телефон или планшет</string>
+    <string name="passkey_security_key" formatted="false">Ключ безопасности</string>
+    <string name="passkey_manager" formatted="false">Менеджер паролей</string>
+    <string name="passkey_other" formatted="false">Ключ доступа</string>
+    <string name="passkey_rename" formatted="false">Переименовать</string>
+    <string name="passkey_remove" formatted="false">Удалить</string>
 </resources>

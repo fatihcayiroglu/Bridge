@@ -5,7 +5,7 @@
  * viewer the players they can actually see (teammates, or line of sight within
  * view range); hidden positions never leave the server.
  */
-import { at, dist, lineOfSight, parseStick, resolveCircleBox, round4, steer } from './kit.mjs';
+import { at, closestOnBox, dist, exactKeys, finiteIn, lineOfSight, parseStick, resolveCircleBox, round4, steer } from './kit.mjs';
 import { avatar, box } from './scene.mjs';
 import { atan2, cos, sin } from './trig.mjs';
 export const ARENA = Object.freeze({ w: 40, d: 40 });
@@ -22,18 +22,119 @@ const HIDE_SECONDS = 15;
 const SEEK_SECONDS = 120;
 const TAG_RANGE = 1.6;
 const VIEW_RANGE = 14;
+/** Where the seeker waits and around which the hiders start, on the maze every server has. */
+const SEEKER_START = Object.freeze({ x: 20, z: 10 });
+const HIDERS_START = Object.freeze({ x: 20, z: 23 });
+/** Hiders start on a circle this wide around their place. */
+const HIDERS_RING = 2;
+/**
+ * What a maze built by a community may hold (D10-20-02): up to twenty-four walls inside the garden, each at least half a
+ * unit thick, a place for the seeker clear of every wall, a place for the hiders with no wall on the circle they start on,
+ * and the hiders' place reachable from the seeker's by walking. The maze every server has is such a maze.
+ */
+export const MAZE_LIMITS = Object.freeze({ walls: 24, name: 40, thin: 0.5 });
+const named = (v, most) => typeof v === 'string' && v.trim().length > 0 && v.length <= most && !/[\u0000-\u001f\u007f]/.test(v);
+/** Squared distance from p to the nearest point of a box: 0 inside it. */
+function boxSquared(p, b) {
+    const c = closestOnBox(p, b);
+    return (p.x - c.x) * (p.x - c.x) + (p.z - c.z) * (p.z - c.z);
+}
+/**
+ * The first thing that keeps walls and places from being a maze, or null when they are one: `outside` (a wall or a place
+ * not inside the garden), `seeker` (the seeker's place too near a wall), `hiders` (a wall on the circle the hiders start
+ * on) or `apart` (the hiders' place cannot be walked to from the seeker's). Walking is worked out on cells a unit wide, a
+ * cell open where a player can stand on its middle.
+ */
+export function mazeProblem(walls, seeker, hiders) {
+    const inGarden = (b) => b.w >= MAZE_LIMITS.thin && b.d >= MAZE_LIMITS.thin && b.x >= 0 && b.z >= 0 && b.x + b.w <= ARENA.w && b.z + b.d <= ARENA.d;
+    const room = HIDERS_RING + R;
+    if (walls.length > MAZE_LIMITS.walls || !walls.every(inGarden)
+        || seeker.x < R || seeker.z < R || seeker.x > ARENA.w - R || seeker.z > ARENA.d - R
+        || hiders.x < room || hiders.z < room || hiders.x > ARENA.w - room || hiders.z > ARENA.d - room)
+        return 'outside';
+    const cellOf = (p) => Math.min(ARENA.d - 1, Math.floor(p.z)) * ARENA.w + Math.min(ARENA.w - 1, Math.floor(p.x));
+    const open = [];
+    for (let j = 0; j < ARENA.d; j++)
+        for (let i = 0; i < ARENA.w; i++) {
+            const c = { x: i + 0.5, z: j + 0.5 };
+            open.push(walls.every(w => boxSquared(c, w) > R * R));
+        }
+    const from = cellOf(seeker);
+    if (!open[from] || walls.some(w => boxSquared(seeker, w) <= R * R))
+        return 'seeker';
+    if (walls.some(w => boxSquared(hiders, w) <= room * room))
+        return 'hiders';
+    const seen = new Array(open.length).fill(false);
+    const todo = [from];
+    seen[from] = true;
+    while (todo.length) {
+        const k = todo.pop();
+        const i = k % ARENA.w, j = Math.floor(k / ARENA.w);
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const ni = i + di, nj = j + dj;
+            if (ni < 0 || nj < 0 || ni >= ARENA.w || nj >= ARENA.d)
+                continue;
+            const n = nj * ARENA.w + ni;
+            if (open[n] && !seen[n]) {
+                seen[n] = true;
+                todo.push(n);
+            }
+        }
+    }
+    return seen[cellOf(hiders)] ? null : 'apart';
+}
+const placed = (v) => finiteIn(v.x, 0, ARENA.w) && finiteIn(v.z, 0, ARENA.d) ? { x: v.x, z: v.z } : null;
+/**
+ * What a host may choose, `{ name, pieces }`, read strictly: anything else is no maze at all. The pieces are one
+ * `{ kind: 'seeker', x, z }`, one `{ kind: 'hiders', x, z }` and up to twenty-four `{ kind: 'wall', x, z, w, d }`, in any
+ * order; a maze is sent back with the seeker first, then the hiders, then the walls in their order.
+ */
+export function parseHideSeekMaze(raw) {
+    if (!exactKeys(raw, ['name', 'pieces']) || !named(raw.name, MAZE_LIMITS.name))
+        return null;
+    if (!Array.isArray(raw.pieces) || raw.pieces.length > MAZE_LIMITS.walls + 2)
+        return null;
+    const walls = [];
+    let seeker = null, hiders = null;
+    for (const one of raw.pieces) {
+        if (exactKeys(one, ['kind', 'x', 'z', 'w', 'd']) && one.kind === 'wall') {
+            const at = placed(one);
+            if (!at || !finiteIn(one.w, 0, ARENA.w) || !finiteIn(one.d, 0, ARENA.d))
+                return null;
+            walls.push({ x: at.x, z: at.z, w: one.w, d: one.d });
+        }
+        else if (exactKeys(one, ['kind', 'x', 'z']) && (one.kind === 'seeker' || one.kind === 'hiders')) {
+            const at = placed(one);
+            if (!at || (one.kind === 'seeker' ? seeker : hiders))
+                return null;
+            if (one.kind === 'seeker')
+                seeker = at;
+            else
+                hiders = at;
+        }
+        else
+            return null;
+    }
+    if (!seeker || !hiders || mazeProblem(walls, seeker, hiders) !== null)
+        return null;
+    const name = raw.name.trim();
+    const [s, h] = [seeker, hiders];
+    const pieces = () => [{ kind: 'seeker', x: s.x, z: s.z }, { kind: 'hiders', x: h.x, z: h.z },
+        ...walls.map(w => ({ kind: 'wall', x: w.x, z: w.z, w: w.w, d: w.d }))];
+    return { name, walls, seeker: s, hiders: h, toJSON: () => ({ name, pieces: pieces() }) };
+}
 export function visibleTo(s, viewer, other) {
     if (viewer.id === other.id || viewer.seeker === other.seeker)
         return true;
-    return dist(viewer.pos, other.pos) <= VIEW_RANGE && lineOfSight(viewer.pos, other.pos, WALLS);
+    return dist(viewer.pos, other.pos) <= VIEW_RANGE && lineOfSight(viewer.pos, other.pos, s.walls);
 }
-function move(p, speed, dt) {
+function move(p, walls, speed, dt) {
     steer(p.vel, { x: p.input.x, z: p.input.z }, speed, 40, dt);
     if (Math.hypot(p.input.x, p.input.z) > 0.1)
         p.facing = atan2(p.input.z, p.input.x);
     p.pos.x += p.vel.x * dt;
     p.pos.z += p.vel.z * dt;
-    for (const w of WALLS)
+    for (const w of walls)
         resolveCircleBox(p.pos, R, w);
     p.pos.x = Math.min(ARENA.w - R, Math.max(R, p.pos.x));
     p.pos.z = Math.min(ARENA.d - R, Math.max(R, p.pos.z));
@@ -41,12 +142,22 @@ function move(p, speed, dt) {
 export const hideSeekGame = {
     id: 'hide-and-seek', title: 'Hide & Seek 3D', minPlayers: 3, maxPlayers: 12, realtime: true, maxInputsPerSecond: 30,
     secret: true,
-    create(players, rng) {
+    create(players, rng, setup) {
+        const maze = setup?.course ?? null;
+        const seeker = maze ? maze.seeker : SEEKER_START, hiders = maze ? maze.hiders : HIDERS_START;
         const order = rng.shuffle([...players]);
-        const ps = order.map((id, i) => ({ id, seeker: i === 0, pos: { x: 20 + cos(i) * 2, z: 23 + sin(i) * 2 },
+        const ps = order.map((id, i) => ({ id, seeker: i === 0, pos: { x: hiders.x + cos(i) * HIDERS_RING, z: hiders.z + sin(i) * HIDERS_RING },
             vel: { x: 0, z: 0 }, input: { kind: 'stick', x: 0, z: 0, jump: false, action: false }, facing: 0, taggedAt: null, tags: 0 }));
-        at(ps, 0).pos = { x: 20, z: 10 };
-        return { players: ps, time: 0, firstSeeker: at(order, 0), done: false, event: `${at(order, 0)} is seeking — hide!` };
+        at(ps, 0).pos = { x: seeker.x, z: seeker.z };
+        return { players: ps, time: 0, firstSeeker: at(order, 0), done: false, event: `${at(order, 0)} is seeking — hide!`,
+            walls: maze ? maze.walls : WALLS, mazeName: maze ? maze.name : null };
+    },
+    /** `{ course }`, a maze already read by `parseHideSeekMaze`, or nothing for the garden every server has. */
+    parseSetup(raw) {
+        if (!exactKeys(raw, ['course']))
+            return null;
+        const course = parseHideSeekMaze(raw.course);
+        return course ? { course } : null;
     },
     parseInput: parseStick,
     apply(s, player, input) { const p = s.players.find(x => x.id === player); if (!p)
@@ -61,7 +172,7 @@ export const hideSeekGame = {
                 p.vel = { x: 0, z: 0 };
                 continue;
             }
-            move(p, p.seeker ? SEEKER_SPEED : HIDER_SPEED, dt);
+            move(p, s.walls, p.seeker ? SEEKER_SPEED : HIDER_SPEED, dt);
         }
         if (!seeking)
             return;
@@ -69,7 +180,7 @@ export const hideSeekGame = {
             if (!seeker.input.action)
                 continue;
             for (const h of s.players) {
-                if (h.seeker || dist(seeker.pos, h.pos) > TAG_RANGE || !lineOfSight(seeker.pos, h.pos, WALLS))
+                if (h.seeker || dist(seeker.pos, h.pos) > TAG_RANGE || !lineOfSight(seeker.pos, h.pos, s.walls))
                     continue;
                 h.seeker = true;
                 h.taggedAt = round4(s.time - HIDE_SECONDS);
@@ -97,14 +208,18 @@ export const hideSeekGame = {
     view(s, viewer) {
         const me = s.players.find(p => p.id === viewer);
         const visible = me ? s.players.filter(o => visibleTo(s, me, o)) : [];
-        return { viewer, time: round4(s.time), hideSeconds: HIDE_SECONDS, seekSeconds: SEEK_SECONDS, event: s.event,
+        const view = { viewer, time: round4(s.time), hideSeconds: HIDE_SECONDS, seekSeconds: SEEK_SECONDS, event: s.event,
             hidersLeft: s.players.filter(p => !p.seeker).length,
             players: visible.map(p => ({ id: p.id, seeker: p.seeker, x: round4(p.pos.x), z: round4(p.pos.z), f: round4(p.facing) })) };
+        // The walls are no secret: everybody in the garden sees them.
+        if (s.mazeName !== null)
+            view.course = { name: s.mazeName, walls: s.walls.map(w => ({ x: w.x, z: w.z, w: w.w, d: w.d })) };
+        return view;
     },
 };
 export function hideSeekScene(v) {
     const prims = [box(ARENA.w / 2, -0.1, ARENA.d / 2, ARENA.w, 0.2, ARENA.d, [0.42, 0.62, 0.35])];
-    for (const w of WALLS)
+    for (const w of v.course?.walls ?? WALLS)
         prims.push(box(w.x + w.w / 2, 1.25, w.z + w.d / 2, w.w, 2.5, w.d, [0.25, 0.45, 0.25]));
     prims.push(box(ARENA.w / 2, 0.75, -0.25, ARENA.w, 1.5, 0.5, [0.5, 0.4, 0.3]), box(ARENA.w / 2, 0.75, ARENA.d + 0.25, ARENA.w, 1.5, 0.5, [0.5, 0.4, 0.3]), box(-0.25, 0.75, ARENA.d / 2, 0.5, 1.5, ARENA.d, [0.5, 0.4, 0.3]), box(ARENA.w + 0.25, 0.75, ARENA.d / 2, 0.5, 1.5, ARENA.d, [0.5, 0.4, 0.3]));
     let focus = { x: ARENA.w / 2, y: 0, z: ARENA.d / 2 };

@@ -26,6 +26,8 @@ pub mod note;
 pub mod processing;
 pub mod sdp;
 mod session;
+#[cfg(feature = "decode")]
+pub mod sound_file;
 pub mod video;
 
 pub use audio::{AudioSink, AudioSource, MeterSink, PeerLevel, SilenceSource, ToneSource};
@@ -50,6 +52,11 @@ pub enum VoiceError {
 }
 
 impl VoiceError {
+    /// The system, or the person through it, did not let this program use the camera.
+    pub fn camera_not_allowed(&self) -> bool {
+        matches!(self, VoiceError::Video(why) if why == video::CAMERA_NOT_ALLOWED)
+    }
+
     /// The server that has the room, when it is not the one that was asked.
     pub fn room_is_on(&self) -> Option<&str> {
         match self {

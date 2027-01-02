@@ -688,6 +688,53 @@ fn optimistic_send_ack_and_broadcast_do_not_duplicate() {
 }
 
 #[test]
+fn during_a_call_the_devices_are_read_again_now_and_then_and_never_outside_one() {
+    let mut state = ready();
+    assert!(state.devices_due(1_000_000).is_empty());
+    let attempt = voice_attempt(state.join_voice("v1"));
+    state.apply(voice_status(attempt, "v1", VoicePhase::Connected));
+    // The call's devices were just opened: the first reading is ten seconds in.
+    assert!(state.devices_due(1_000_000).is_empty());
+    assert!(state.devices_due(1_005_000).is_empty());
+    assert!(matches!(
+        state.devices_due(1_010_000)[..],
+        [Command::ListAudioDevices]
+    ));
+    assert!(state.devices_due(1_015_000).is_empty());
+    assert!(matches!(
+        state.devices_due(1_020_000)[..],
+        [Command::ListAudioDevices]
+    ));
+    state.leave_voice();
+    assert!(state.devices_due(1_040_000).is_empty(), "never outside one");
+}
+
+#[test]
+fn the_control_center_counts_what_waits_to_go_out_until_the_server_takes_it() {
+    let mut s = ready();
+    assert_eq!(s.waiting_to_send(), 0);
+    let first = s.submit("bir", 100.0);
+    let second = s.submit("iki", 101.0);
+    assert_eq!(s.waiting_to_send(), 2);
+    let Command::Send { ack_id, .. } = &first[0] else {
+        panic!()
+    };
+    s.apply(NetEvent::SendAcked {
+        ack_id: ack_id.clone(),
+        message_id: "m1".into(),
+    });
+    assert_eq!(s.waiting_to_send(), 1);
+    let Command::Send { ack_id, .. } = &second[0] else {
+        panic!()
+    };
+    s.apply(NetEvent::SendAcked {
+        ack_id: ack_id.clone(),
+        message_id: "m2".into(),
+    });
+    assert_eq!(s.waiting_to_send(), 0);
+}
+
+#[test]
 fn broadcast_before_ack_drops_the_local_echo() {
     let mut s = ready();
     let Command::Send { ack_id, .. } = s.submit("hızlı", 100.0).remove(0) else {

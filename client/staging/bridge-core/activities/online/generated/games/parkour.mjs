@@ -3,7 +3,7 @@
  * platforms that carry the runner, checkpoints, fall respawns and a podium.
  * The server integrates every runner; clients send only stick + jump.
  */
-import { at, parseStick, round4, steer, collideCircles } from './kit.mjs';
+import { at, exactKeys, finiteIn, parseStick, round4, steer, collideCircles } from './kit.mjs';
 import { avatar, box, colorFor } from './scene.mjs';
 import { atan2, sin } from './trig.mjs';
 export const COURSE = Object.freeze([
@@ -22,6 +22,113 @@ export const COURSE = Object.freeze([
     { x: 70, z: -2, w: 3, d: 4, top: 5.0, move: { axis: 'z', amp: 4, period: 5 } },
     { x: 76, z: -4, w: 8, d: 8, top: 5.5, finish: true },
 ]);
+/** What a course built by a community may hold. */
+export const COURSE_LIMITS = Object.freeze({
+    platforms: 40, name: 40, minX: -40, maxX: 240, minZ: -80, maxZ: 80, minSide: 1, maxSide: 24, minTop: -4, maxTop: 24,
+    minAmp: 0.5, maxAmp: 6, minPeriod: 2, maxPeriod: 12,
+    /** The highest a runner can climb in one jump from standing on a platform, with room to spare. */
+    rise: 1.6,
+    /** Of the farthest a jump carries at full run, what is counted on. */
+    carry: 0.85,
+});
+const named = (v, most) => typeof v === 'string' && v.trim().length > 0 && v.length <= most && !/[\u0000-\u001f\u007f]/.test(v);
+/**
+ * How far apart two platforms are at their nearest, over the floor, wherever a moving one is on its way: squared, so
+ * that every engine works it out to the same bit.
+ */
+function gapSquared(a, b) {
+    const span = (p, axis) => {
+        const lo = axis === 'x' ? p.x : p.z, side = axis === 'x' ? p.w : p.d;
+        const amp = p.move && p.move.axis === axis ? p.move.amp : 0;
+        return [lo - amp, lo + side + amp];
+    };
+    const [ax0, ax1] = span(a, 'x'), [az0, az1] = span(a, 'z'), [bx0, bx1] = span(b, 'x'), [bz0, bz1] = span(b, 'z');
+    const dx = Math.max(0, bx0 - ax1, ax0 - bx1), dz = Math.max(0, bz0 - az1, az0 - bz1);
+    return dx * dx + dz * dz;
+}
+/** Whether a runner standing on `a` can land on `b` with one jump. */
+export function jumpable(a, b) {
+    const dh = b.top - a.top;
+    if (dh > COURSE_LIMITS.rise)
+        return false;
+    const t = (JUMP_V + Math.sqrt(JUMP_V * JUMP_V - 2 * GRAVITY * dh)) / GRAVITY;
+    const carry = RUN_SPEED * t * COURSE_LIMITS.carry;
+    return gapSquared(a, b) <= carry * carry;
+}
+/** Which platforms can be reached from the first one, jump after jump. */
+export function reached(platforms) {
+    const seen = platforms.map((_, i) => i === 0);
+    const queue = [0];
+    for (let at = 0; at < queue.length; at++) {
+        const from = platforms[queue[at]];
+        platforms.forEach((to, i) => {
+            if (!seen[i] && jumpable(from, to)) {
+                seen[i] = true;
+                queue.push(i);
+            }
+        });
+    }
+    return seen;
+}
+/** One platform as a community built it: `kind` plain, checkpoint or finish, `move` null or how it goes to and fro. */
+export function parsePlatform(raw) {
+    const L = COURSE_LIMITS;
+    if (!exactKeys(raw, ['x', 'z', 'w', 'd', 'top', 'move', 'kind']))
+        return null;
+    if (!finiteIn(raw.w, L.minSide, L.maxSide) || !finiteIn(raw.d, L.minSide, L.maxSide))
+        return null;
+    if (!finiteIn(raw.x, L.minX, L.maxX - raw.w) || !finiteIn(raw.z, L.minZ, L.maxZ - raw.d))
+        return null;
+    if (!finiteIn(raw.top, L.minTop, L.maxTop))
+        return null;
+    if (raw.kind !== 'plain' && raw.kind !== 'checkpoint' && raw.kind !== 'finish')
+        return null;
+    const p = { x: raw.x, z: raw.z, w: raw.w, d: raw.d, top: raw.top };
+    if (raw.move !== null) {
+        const move = raw.move;
+        if (!exactKeys(move, ['axis', 'amp', 'period']) || (move.axis !== 'x' && move.axis !== 'z'))
+            return null;
+        if (!finiteIn(move.amp, L.minAmp, L.maxAmp) || !finiteIn(move.period, L.minPeriod, L.maxPeriod))
+            return null;
+        p.move = { axis: move.axis, amp: move.amp, period: move.period };
+    }
+    if (raw.kind === 'checkpoint')
+        p.checkpoint = true;
+    if (raw.kind === 'finish')
+        p.finish = true;
+    return p;
+}
+/**
+ * A course as a community built it, read strictly: its first platform is where everybody starts (a checkpoint), at
+ * least one is a finish, and every checkpoint and finish can be reached from the start; null otherwise.
+ */
+export function parseParkourCourse(raw) {
+    const L = COURSE_LIMITS;
+    if (!exactKeys(raw, ['name', 'platforms']) || !named(raw.name, L.name))
+        return null;
+    if (!Array.isArray(raw.platforms) || raw.platforms.length < 2 || raw.platforms.length > L.platforms)
+        return null;
+    const platforms = [];
+    for (const one of raw.platforms) {
+        const p = parsePlatform(one);
+        if (!p)
+            return null;
+        platforms.push(p);
+    }
+    if (!platforms[0].checkpoint || platforms[0].move)
+        return null;
+    if (!platforms.some(p => p.finish))
+        return null;
+    const seen = reached(platforms);
+    if (platforms.some((p, i) => (p.checkpoint || p.finish) && !seen[i]))
+        return null;
+    const name = raw.name.trim();
+    return { name, platforms, toJSON: () => ({ name, platforms: platforms.map(wirePlatform) }) };
+}
+/** A platform as it is sent: the shape a community builds. */
+export function wirePlatform(p) {
+    return { x: p.x, z: p.z, w: p.w, d: p.d, top: p.top, move: p.move ? { ...p.move } : null, kind: p.finish ? 'finish' : p.checkpoint ? 'checkpoint' : 'plain' };
+}
 const GRAVITY = 26;
 const JUMP_V = 10;
 const RUN_SPEED = 7.5;
@@ -41,8 +148,8 @@ function onPlatform(pos, p, t, pad = 0) {
     const o = platformOffset(p, t);
     return pos.x >= p.x + o.x - pad && pos.x <= p.x + p.w + o.x + pad && pos.z >= p.z + o.z - pad && pos.z <= p.z + p.d + o.z + pad;
 }
-function spawn(r, idx, t) {
-    const p = at(COURSE, idx);
+function spawn(r, course, idx, t) {
+    const p = at(course, idx);
     const o = platformOffset(p, t);
     r.pos = { x: p.x + o.x + p.w / 2, z: p.z + o.z + p.d / 2 };
     r.y = p.top;
@@ -50,12 +157,12 @@ function spawn(r, idx, t) {
     r.vel = { x: 0, z: 0 };
     r.ground = idx;
 }
-export function stepRunner(r, t, dt) {
+export function stepRunner(r, course, t, dt) {
     if (r.finished !== null)
         return;
     // Moving platforms carry a grounded runner.
     if (r.ground !== null) {
-        const p = at(COURSE, r.ground);
+        const p = at(course, r.ground);
         const before = platformOffset(p, t - dt), after = platformOffset(p, t);
         r.pos.x += after.x - before.x;
         r.pos.z += after.z - before.z;
@@ -73,21 +180,21 @@ export function stepRunner(r, t, dt) {
     const prevY = r.y;
     r.vy -= GRAVITY * dt;
     r.y += r.vy * dt;
-    if (r.ground !== null && !onPlatform(r.pos, at(COURSE, r.ground), t, R * 0.5))
+    if (r.ground !== null && !onPlatform(r.pos, at(course, r.ground), t, R * 0.5))
         r.ground = null;
     if (r.ground !== null) {
-        r.y = at(COURSE, r.ground).top;
+        r.y = at(course, r.ground).top;
         r.vy = 0;
     }
     else if (r.vy <= 0) {
         // Land on the highest platform whose top was crossed this step.
         let best = null;
-        COURSE.forEach((p, i) => {
-            if (onPlatform(r.pos, p, t, R * 0.5) && prevY >= p.top - 0.05 && r.y <= p.top && (best === null || p.top > at(COURSE, best).top))
+        course.forEach((p, i) => {
+            if (onPlatform(r.pos, p, t, R * 0.5) && prevY >= p.top - 0.05 && r.y <= p.top && (best === null || p.top > at(course, best).top))
                 best = i;
         });
         if (best !== null) {
-            const p = at(COURSE, best);
+            const p = at(course, best);
             r.y = p.top;
             r.vy = 0;
             r.ground = best;
@@ -96,7 +203,7 @@ export function stepRunner(r, t, dt) {
         }
     }
     // Platform side walls: running into a higher platform's side stops you.
-    for (const p of COURSE) {
+    for (const p of course) {
         if (p.top > r.y + 0.3 && onPlatform(r.pos, p, t) && r.y > p.top - 3) {
             const o = platformOffset(p, t);
             const cx = p.x + o.x + p.w / 2, cz = p.z + o.z + p.d / 2;
@@ -113,21 +220,30 @@ export function stepRunner(r, t, dt) {
     }
     if (r.y < FALL_Y) {
         r.falls++;
-        spawn(r, r.checkpoint, t);
+        spawn(r, course, r.checkpoint, t);
     }
 }
 export const parkourGame = {
     id: 'parkour-party', title: 'Parkour Party', minPlayers: 2, maxPlayers: 12, realtime: true, maxInputsPerSecond: 30,
-    create(players, rng) {
+    create(players, rng, setup) {
+        const course = setup?.course ?? null;
+        const platforms = course?.platforms ?? COURSE;
         const runners = rng.shuffle([...players]).map((id, i) => {
             const r = { id, pos: { x: 0, z: 0 }, y: 0, vy: 0, vel: { x: 0, z: 0 }, ground: 0, input: { kind: 'stick', x: 0, z: 0, jump: false, action: false },
                 checkpoint: 0, facing: 0, finished: null, falls: 0, jumpHeld: false };
-            spawn(r, 0, 0);
+            spawn(r, platforms, 0, 0);
             r.pos.x += (i % 4) * 1.2 - 1.8;
             r.pos.z += Math.floor(i / 4) * 1.2 - 1.2;
             return r;
         });
-        return { runners, time: 0, podium: [], firstFinish: null, done: false };
+        return { runners, time: 0, podium: [], firstFinish: null, done: false, platforms, course: course?.name ?? null };
+    },
+    /** `{ course }`, a course already read by `parseParkourCourse`, or nothing for the course every server has. */
+    parseSetup(raw) {
+        if (!exactKeys(raw, ['course']))
+            return null;
+        const course = parseParkourCourse(raw.course);
+        return course ? { course } : null;
     },
     parseInput: parseStick,
     apply(s, player, input) { const r = s.runners.find(x => x.id === player); if (!r)
@@ -137,7 +253,7 @@ export const parkourGame = {
             return;
         s.time += dt;
         for (const r of s.runners)
-            stepRunner(r, s.time, dt);
+            stepRunner(r, s.platforms, s.time, dt);
         for (let i = 0; i < s.runners.length; i++)
             for (let j = i + 1; j < s.runners.length; j++) {
                 const a = at(s.runners, i), b = at(s.runners, j);
@@ -145,7 +261,7 @@ export const parkourGame = {
                     collideCircles(a.pos, a.vel, b.pos, b.vel, R, R, 0.2);
             }
         for (const r of s.runners) {
-            if (r.finished === null && r.ground !== null && at(COURSE, r.ground).finish) {
+            if (r.finished === null && r.ground !== null && at(s.platforms, r.ground).finish) {
                 r.finished = round4(s.time);
                 s.podium.push(r.id);
                 s.firstFinish ??= s.time;
@@ -162,13 +278,26 @@ export const parkourGame = {
         return s.done ? { finished: true, winners: s.podium.slice(0, 1).length ? s.podium.slice(0, 1) : ranking.slice(0, 1), scores, reason: 'course' } : { finished: false, winners: [], scores };
     },
     view(s, viewer) {
-        return { viewer, time: round4(s.time), podium: [...s.podium],
+        const view = { viewer, time: round4(s.time), podium: [...s.podium],
             runners: s.runners.map(r => ({ id: r.id, x: round4(r.pos.x), y: round4(r.y), z: round4(r.pos.z), f: round4(r.facing), cp: r.checkpoint, falls: r.falls, finished: r.finished })) };
+        // Only a course of a community's own goes with each view; the one every server has is known to every client.
+        if (s.course !== null)
+            view.course = { name: s.course, platforms: s.platforms.map(wirePlatform) };
+        return view;
     },
 };
 export function parkourScene(v) {
+    const course = v.course ? v.course.platforms.map(p => parsePlatform(p)).filter((p) => p !== null) : COURSE;
     const prims = [box(40, -10.5, 0, 140, 0.4, 60, [0.25, 0.45, 0.75])];
-    COURSE.forEach(p => {
+    if (v.course) {
+        // The water under a course of its own, as wide as the course.
+        const x0 = Math.min(...course.map(p => p.x - (p.move?.axis === 'x' ? p.move.amp : 0))) - 10;
+        const x1 = Math.max(...course.map(p => p.x + p.w + (p.move?.axis === 'x' ? p.move.amp : 0))) + 10;
+        const z0 = Math.min(...course.map(p => p.z - (p.move?.axis === 'z' ? p.move.amp : 0))) - 10;
+        const z1 = Math.max(...course.map(p => p.z + p.d + (p.move?.axis === 'z' ? p.move.amp : 0))) + 10;
+        prims[0] = box((x0 + x1) / 2, -10.5, (z0 + z1) / 2, x1 - x0, 0.4, z1 - z0, [0.25, 0.45, 0.75]);
+    }
+    course.forEach(p => {
         const o = platformOffset(p, v.time);
         const c = p.finish ? [0.95, 0.8, 0.2] : p.checkpoint ? [0.3, 0.8, 0.5] : p.move ? [0.9, 0.5, 0.3] : [0.75, 0.75, 0.8];
         const h = p.top + 1.5;
@@ -183,5 +312,5 @@ export function parkourScene(v) {
     }
     const me = v.runners.find(r => r.id === v.viewer);
     return { prims, focus, zoom: 14,
-        hud: [`Time ${v.time.toFixed(1)} s`, me ? (me.finished !== null ? `Finished in ${me.finished.toFixed(1)} s` : `Checkpoint ${COURSE.slice(0, me.cp + 1).filter(p => p.checkpoint).length} · falls ${me.falls}`) : 'Spectating', `Podium: ${v.podium.join(', ') || '—'}`] };
+        hud: [`Time ${v.time.toFixed(1)} s`, me ? (me.finished !== null ? `Finished in ${me.finished.toFixed(1)} s` : `Checkpoint ${course.slice(0, me.cp + 1).filter(p => p.checkpoint).length} · falls ${me.falls}`) : 'Spectating', `Podium: ${v.podium.join(', ') || '—'}`] };
 }

@@ -15,6 +15,7 @@ import { router as dmRouter }               from '../routes/dm';
 import serverGifsRouter                     from '../routes/serverGifs';
 import scheduledRouter                      from '../routes/scheduled';
 import healthRouter, { iceConfigHandler }  from '../routes/health';
+import transportRouter from '../routes/transport';
 import { swaggerRouter }                    from '../lib/swagger';
 import mediaRouter                          from '../routes/media';
 import customEmojiRouter                    from '../routes/customEmoji';
@@ -44,6 +45,7 @@ import myCalendarRouter                     from '../routes/myCalendar';
 import channelPlaylistsRouter               from '../routes/channelPlaylists';
 import gamesRouter                          from '../routes/games';
 import serverGamesRouter                    from '../routes/serverGames';
+import gameCoursesRouter                    from '../routes/gameCourses';
 import serverTournamentsRouter              from '../routes/serverTournaments';
 import soundboardRouter                     from '../routes/soundboard';
 import discoverRouter, { adminDiscoverRouter } from '../routes/discover';
@@ -151,6 +153,8 @@ export function setupRoutes(app: Application): void {
   mountApi('/servers/:id/gifs', serverGifsRouter);
   mountApi('/scheduled', scheduledRouter);
   mountApi('/health', healthRouter);
+  // D10-05-02: whether this server offers WebTransport beside WebSocket.
+  mountApi('/transport', transportRouter);
   // Sprint 120: I7 — /api/rtc/ice-config yalnızca bu endpoint'i açar.
   // Önceden tüm healthRouter /api/rtc'ye mount ediliyordu; bu /api/rtc/stats,
   // /api/rtc/ready gibi istenmeyen path'leri açıyordu.
@@ -203,6 +207,7 @@ export function setupRoutes(app: Application): void {
   mountApi('/account/media', accountMediaRouter); // D10-21-05/06/08 a person's own media library
   mountApi('/account/calendar', myCalendarRouter); // D10-11-05 a person's own calendar across their communities
   mountApi('/servers', serverGamesRouter);
+  mountApi('/servers', gameCoursesRouter); // D10-20-02: Mini Golf courses a community draws
   mountApi('/servers', serverTournamentsRouter);
   mountApi('/games', gamesRouter);
   mountApi('/polls', pollsRouter);

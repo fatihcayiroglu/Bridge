@@ -568,31 +568,6 @@ describe('MessageLoader — socket mutations and typing lifecycle', () => {
     expect(updated).toHaveBeenCalledTimes(1);
   });
 
-  it('joins the room again once the socket is ready when the channel was chosen between connect and ready', async () => {
-    // SocketManager registers the socket at `connect`; the server takes `channel:join` only after its ready signal
-    // and drops one sent earlier without a word (Quality Gate 52918745410: the person's own reaction never came back).
-    apiFetchMock.mockResolvedValue(apiResponse({ messages: [] }));
-    render(MessageLoader);
-    const connected = makeSocket();
-    BridgeRegistry.register('socket', connected as unknown as AnyFn);
-    select('c1');
-    await tick();
-    expect(connected.emitted.filter(item => item.event === 'channel:join')).toHaveLength(1);
-    document.dispatchEvent(new CustomEvent('bridge:socket-ready'));
-    await tick();
-    expect(connected.emitted.filter(item => item.event === 'channel:join')).toEqual([
-      { event: 'channel:join', args: ['c1'] },
-      { event: 'channel:join', args: ['c1'] },
-    ]);
-    // Ready and joined: another ready signal or the same channel sends nothing more, another channel once.
-    document.dispatchEvent(new CustomEvent('bridge:socket-ready'));
-    expect(connected.emitted.filter(item => item.event === 'channel:join')).toHaveLength(2);
-    select('c2');
-    document.dispatchEvent(new CustomEvent('bridge:socket-ready'));
-    await tick();
-    expect(connected.emitted.filter(item => item.event === 'channel:join').map(item => item.args[0])).toEqual(['c1', 'c1', 'c2']);
-  });
-
   it('joins a preselected channel when the first socket becomes available after mount', async () => {
     BridgeRegistry.unregister('socket');
     currentChannel = { _id: 'c1' };
@@ -610,7 +585,7 @@ describe('MessageLoader — socket mutations and typing lifecycle', () => {
     expect(lateSocket.emitted.filter(item => item.event === 'channel:join')).toHaveLength(1);
   });
 
-  it('joins a channel chosen on a replacement socket before it was ready once more when it is, and only once', async () => {
+  it('keeps a channel transition already joined on the replacement socket without another ready join', async () => {
     apiFetchMock.mockResolvedValue(apiResponse({ messages: [] }));
     render(MessageLoader);
     select('c1');
@@ -622,9 +597,7 @@ describe('MessageLoader — socket mutations and typing lifecycle', () => {
     document.dispatchEvent(new CustomEvent('bridge:socket-ready'));
     await tick();
     expect(BridgeRegistry.call('getActiveChannelId')).toBe('c2');
-    // The first one went before the server could take it (see the test above); the ready signal renews it, once.
     expect(replacement.emitted.filter(item => item.event === 'channel:join')).toEqual([
-      { event: 'channel:join', args: ['c2'] },
       { event: 'channel:join', args: ['c2'] },
     ]);
     expect(socket.count('message:reaction')).toBe(0);

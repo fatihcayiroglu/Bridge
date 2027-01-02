@@ -142,5 +142,28 @@ data class Palette(
             bubble = Color(0xFF121520),
             ownBubble = Color(0xFF233A5E),
         )
+        val Contrast = Palette(
+            ground = Color(0xFF000000),
+            panel = Color(0xFF000000),
+            raised = Color(0xFF0D0D0D),
+            field = Color(0xFF000000),
+            line = Color(0xFF8A8A8A),
+            edge = Color(0xFFB8B8B8),
+            text = Color(0xFFFFFFFF),
+            strong = Color(0xFFFFFFFF),
+            muted = Color(0xFFD6D6D6),
+            bad = Color(0xFFFFB3B6),
+            good = Color(0xFF4ADE80),
+            warn = Color(0xFFF0B232),
+            chosen = Color(0xFF1D5AA6),
+            marked = Color(0xFF233A5E),
+            chosenEdge = Color(0xFF5AA9F7),
+            mention = Color(0xFFB9D8FC),
+            live = Color(0xFF23A55A),
+            badge = Color(0xFFC93237),
+            onBadge = Color(0xFFFFFFFF),
+            bubble = Color(0xFF0D0D0D),
+            ownBubble = Color(0xFF233A5E),
+        )
     }
 }

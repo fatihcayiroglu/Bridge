@@ -166,7 +166,7 @@ function createButton(label: string, title: string, onClick: () => void, danger 
   button.textContent = label;
   if (danger) {
     button.style.background = 'var(--danger,#e05260)';
-    button.style.color = '#fff';
+    button.style.color = 'var(--text-on-solid)';
   }
   button.addEventListener('click', onClick);
   return button;
@@ -183,7 +183,7 @@ function renderPeerMedia(container: HTMLElement, peer: PeerState): void {
     media.autoplay = true;
     if (media instanceof HTMLVideoElement) {
       media.playsInline = true;
-      media.style.cssText = 'width:72px;height:48px;object-fit:cover;border-radius:6px;background:#111';
+      media.style.cssText = 'width:72px;height:48px;object-fit:cover;border-radius:6px;background:var(--surface-video)';
     } else {
       media.style.display = 'none';
     }
@@ -210,7 +210,7 @@ function renderCallUi(): void {
       'position:fixed', 'left:16px', 'right:16px', 'bottom:16px', 'z-index:9400',
       'background:var(--bg-2,#2b2d31)', 'border:1px solid var(--border,#3f4147)',
       'border-radius:10px', 'padding:10px 12px', 'display:flex', 'align-items:center',
-      'gap:10px', 'box-shadow:0 8px 28px rgba(0,0,0,.35)', 'max-height:120px',
+      'gap:10px', 'box-shadow:var(--shadow-lg)', 'max-height:120px',
     ].join(';');
     document.body.appendChild(root);
   }
@@ -277,7 +277,7 @@ function showIncomingCall(payload: IncomingPayload): void {
     'position:fixed', 'right:16px', 'top:16px', 'z-index:9600',
     'background:var(--bg-2,#2b2d31)', 'border:1px solid var(--border,#3f4147)',
     'border-radius:10px', 'padding:14px', 'min-width:260px',
-    'box-shadow:0 8px 28px rgba(0,0,0,.4)', 'display:flex', 'flex-direction:column', 'gap:10px',
+    'box-shadow:var(--shadow-lg)', 'display:flex', 'flex-direction:column', 'gap:10px',
   ].join(';');
 
   const text = document.createElement('div');

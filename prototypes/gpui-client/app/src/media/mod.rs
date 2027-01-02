@@ -1,6 +1,10 @@
 //! Capture choices are refreshed from the OS and opened only after an explicit
 //! share action. The selected target is revalidated by the capture backend.
 
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
+use std::time::{Duration, Instant};
+
+use bridge_shell::heat::Heat;
 use bridge_voice::video::{Codec, I420Frame, VideoKind, VideoSource};
 
 pub(crate) mod previews;
@@ -238,6 +242,109 @@ struct Fitted {
     most_kbps: Option<u32>,
     /// What is left of each picture before anything else is done with it.
     part: Option<[u16; 4]>,
+    /// When the next picture may be taken, while the computer asks for fewer.
+    next: Option<Instant>,
+}
+
+/// How much the computer asks of what is sent now: 0 nothing, 1 the system slows it down for heat or the battery
+/// is nearly empty, 2 it is critically hot. Read on a thread of its own, so a slow answer never holds a picture.
+static STRAIN: AtomicU8 = AtomicU8::new(0);
+static STRAIN_READING: AtomicBool = AtomicBool::new(false);
+/// Seconds after `STRAIN_SINCE` that it was last read, and how often.
+static STRAIN_READ: AtomicU32 = AtomicU32::new(0);
+static STRAIN_TURNS: AtomicU32 = AtomicU32::new(0);
+/// The battery: whether it alone is in use, and how full it is (255: not known).
+static BATTERY: AtomicU8 = AtomicU8::new(255);
+static DRAINING: AtomicBool = AtomicBool::new(false);
+const STRAIN_EVERY: u32 = 5;
+/// The battery is asked of another program on a Mac, so less often.
+const BATTERY_EVERY: u32 = 12;
+const LOW_BATTERY: u8 = 20;
+
+fn strain_since() -> Instant {
+    static SINCE: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    *SINCE.get_or_init(Instant::now)
+}
+
+/// What the heat and the battery ask of what is sent (D13-06-13). A warm computer that is not yet slowed down
+/// asks nothing: what the person chose stays as long as it can.
+fn strain_of(heat: Option<Heat>, charge: Option<u8>, draining: bool) -> u8 {
+    match heat {
+        Some(Heat::Critical) => 2,
+        Some(Heat::Serious) => 1,
+        _ if draining && charge.is_some_and(|c| c <= LOW_BATTERY) => 1,
+        _ => 0,
+    }
+}
+
+/// The strain now; it is read again in the background when it is older than a few seconds.
+pub(crate) fn strain() -> u8 {
+    let now = strain_since().elapsed().as_secs() as u32;
+    let read = STRAIN_READ.load(Ordering::Relaxed);
+    let first = STRAIN_TURNS.load(Ordering::Relaxed) == 0;
+    if (first || now.saturating_sub(read) >= STRAIN_EVERY)
+        && !STRAIN_READING.swap(true, Ordering::AcqRel)
+    {
+        STRAIN_READ.store(now, Ordering::Relaxed);
+        let turn = STRAIN_TURNS.fetch_add(1, Ordering::Relaxed);
+        let read = std::thread::Builder::new()
+            .name("strain".into())
+            .spawn(move || {
+                if turn.is_multiple_of(BATTERY_EVERY) {
+                    BATTERY.store(
+                        bridge_shell::battery::charge().unwrap_or(255),
+                        Ordering::Relaxed,
+                    );
+                    let draining = bridge_shell::battery::on_battery().unwrap_or(false);
+                    DRAINING.store(draining, Ordering::Relaxed);
+                }
+                let charge = Some(BATTERY.load(Ordering::Relaxed)).filter(|c| *c != 255);
+                let strain = strain_of(
+                    bridge_shell::heat::heat(),
+                    charge,
+                    DRAINING.load(Ordering::Relaxed),
+                );
+                STRAIN.store(strain, Ordering::Relaxed);
+                STRAIN_READING.store(false, Ordering::Release);
+            });
+        if read.is_err() {
+            STRAIN_READING.store(false, Ordering::Release);
+        }
+    }
+    STRAIN.load(Ordering::Relaxed)
+}
+
+/// Waits so that no more than `eased` pictures a second are taken from a source that gives `own`. Fewer are taken,
+/// not taken and thrown away: what is taken keeps only its newest, so nothing that is sent is old.
+fn pace(next: &mut Option<Instant>, own: u32, eased: u32) {
+    let eased = eased.max(1);
+    if eased >= own.max(1) {
+        *next = None;
+        return;
+    }
+    let now = Instant::now();
+    let due = *next.get_or_insert(now);
+    if let Some(wait) = due.checked_duration_since(now) {
+        std::thread::sleep(wait);
+    }
+    *next = Some(due.max(now) + Duration::from_secs(1) / eased);
+}
+
+/// The most pictures a second that may go out under this strain.
+fn eased_fps(fps: u32, strain: u8) -> u32 {
+    match strain {
+        0 => fps,
+        1 => fps.min(30),
+        _ => fps.min(15),
+    }
+}
+
+fn eased_kbps(kbps: u32, strain: u8) -> u32 {
+    match strain {
+        0 => kbps,
+        1 => kbps / 4 * 3,
+        _ => kbps / 2,
+    }
 }
 
 impl Fitted {
@@ -250,6 +357,8 @@ impl Fitted {
 
 impl VideoSource for Fitted {
     fn next_frame(&mut self) -> Option<I420Frame> {
+        let (own, eased) = (self.source.fps(), self.fps());
+        pace(&mut self.next, own, eased);
         let mut frame = self.source.next_frame()?;
         if self.part.is_some() {
             frame = frame.cut(self.cut((frame.width, frame.height)));
@@ -258,14 +367,15 @@ impl VideoSource for Fitted {
         Some(frame.smaller(wide, high))
     }
     fn fps(&self) -> u32 {
-        self.source.fps()
+        eased_fps(self.source.fps(), strain())
     }
     fn size(&self) -> (u32, u32) {
         let [_, _, wide, high] = self.cut(self.source.size());
         self.size.of((wide, high))
     }
     fn bitrate_kbps(&self, codec: Codec) -> Option<u32> {
-        Some(self.size.kbps(self.size(), self.most_kbps, codec))
+        let kbps = self.size.kbps(self.size(), self.most_kbps, codec);
+        Some(eased_kbps(kbps, strain()))
     }
 }
 
@@ -425,7 +535,18 @@ pub(crate) fn open(
         size,
         most_kbps,
         part,
+        next: None,
     }))
+}
+
+/// Where Windows does not let this program use the camera, where it is allowed.
+#[cfg(target_os = "windows")]
+fn camera_said(error: String) -> String {
+    if error == bridge_voice::video::CAMERA_NOT_ALLOWED {
+        crate::i18n::t(crate::i18n::Msg::CameraNotAllowedWindows).to_string()
+    } else {
+        error
+    }
 }
 
 fn open_as_asked(
@@ -443,12 +564,13 @@ fn open_as_asked(
             CaptureTarget::AnyCamera => {
                 let first = list_cameras()?.into_iter().next();
                 let first = first.ok_or(crate::i18n::t(crate::i18n::Msg::NoCamera))?;
-                Ok(Box::new(MfCameraSource::open_selected(
-                    &first.selection,
-                    fps,
-                )?))
+                Ok(Box::new(
+                    MfCameraSource::open_selected(&first.selection, fps).map_err(camera_said)?,
+                ))
             }
-            CaptureTarget::Camera(id) => Ok(Box::new(MfCameraSource::open_selected(&id, fps)?)),
+            CaptureTarget::Camera(id) => Ok(Box::new(
+                MfCameraSource::open_selected(&id, fps).map_err(camera_said)?,
+            )),
             CaptureTarget::Monitor(id) => Ok(Box::new(WgcSource::monitor(&id, fps)?)),
             CaptureTarget::Window(id) => Ok(Box::new(WgcSource::window(&id, fps)?)),
         }
@@ -461,7 +583,13 @@ fn open_as_asked(
         };
         match target {
             CaptureTarget::AnyCamera => {
-                let camera = camera_until(&cancelled).map_err(|error| error.to_string())?;
+                let camera = camera_until(&cancelled).map_err(|error| {
+                    if error.camera_not_allowed() {
+                        crate::i18n::t(crate::i18n::Msg::CameraNotAllowedLinux).to_string()
+                    } else {
+                        error.to_string()
+                    }
+                })?;
                 let source = PipeWireSource::open(camera, fps, "Camera");
                 Ok(Box::new(source.map_err(|error| error.to_string())?))
             }
@@ -771,11 +899,64 @@ mod tests {
                 size: Size::new(high, 30),
                 most_kbps: None,
                 part: Some([PART / 2, 0, PART / 2, PART / 2]),
+                next: None,
             };
             let frame = source.next_frame().unwrap();
             assert_eq!((frame.width, frame.height), source.size());
             assert!(frame.y().iter().all(|y| *y == 200), "{high}");
         }
+    }
+
+    #[test]
+    fn heat_and_an_emptying_battery_ease_what_is_sent_and_nothing_else_does() {
+        assert_eq!(strain_of(None, None, false), 0);
+        assert_eq!(strain_of(Some(Heat::Usual), Some(90), true), 0);
+        // Warm, but not yet slowed down: what was chosen stays.
+        assert_eq!(strain_of(Some(Heat::Fair), Some(10), false), 0);
+        assert_eq!(strain_of(Some(Heat::Serious), None, false), 1);
+        assert_eq!(strain_of(Some(Heat::Critical), Some(100), false), 2);
+        assert_eq!(strain_of(None, Some(LOW_BATTERY), true), 1);
+        assert_eq!(strain_of(None, Some(LOW_BATTERY + 1), true), 0);
+        // Plugged in, a low battery is filling.
+        assert_eq!(strain_of(None, Some(5), false), 0);
+        assert_eq!(
+            (eased_fps(60, 0), eased_fps(60, 1), eased_fps(60, 2)),
+            (60, 30, 15)
+        );
+        assert_eq!((eased_fps(10, 1), eased_fps(10, 2)), (10, 10));
+        assert_eq!(
+            (
+                eased_kbps(4000, 0),
+                eased_kbps(4000, 1),
+                eased_kbps(4000, 2)
+            ),
+            (4000, 3000, 2000)
+        );
+    }
+
+    #[test]
+    fn under_strain_fewer_pictures_are_taken_and_otherwise_none_is_held_back() {
+        let mut next = None;
+        let started = Instant::now();
+        for _ in 0..4 {
+            pace(&mut next, 60, 60);
+        }
+        assert!(started.elapsed() < Duration::from_millis(20));
+        assert_eq!(next, None);
+        let started = Instant::now();
+        for _ in 0..4 {
+            pace(&mut next, 60, 20);
+        }
+        // Three gaps of a twentieth of a second.
+        assert!(
+            started.elapsed() >= Duration::from_millis(149),
+            "{:?}",
+            started.elapsed()
+        );
+        // When the strain passes, the next picture is taken at once.
+        let started = Instant::now();
+        pace(&mut next, 60, 60);
+        assert!(started.elapsed() < Duration::from_millis(20));
     }
 
     #[test]

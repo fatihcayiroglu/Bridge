@@ -15,8 +15,8 @@ interface RtcLike {
   selectedSpeakerId?: string | null;
   peers?: Map<unknown, RTCPeerConnection>;
   socket?: { connected?: boolean };
-  sendTransport?: { connectionState?: string } | null;
-  recvTransport?: { connectionState?: string } | null;
+  sendTransport?: { connectionState?: string; _handler?: { _pc?: RTCPeerConnection } } | null;
+  recvTransport?: { connectionState?: string; _handler?: { _pc?: RTCPeerConnection } } | null;
   isInVoice?: () => boolean;
   getLocalStream?: () => MediaStream | null;
   // SFU fallback keeps these internally. They remain canonical RTC-owned peer
@@ -84,10 +84,15 @@ function stateBySeverity(states: Array<string | undefined>, order: string[]): st
   return order.find(value => known.includes(value)) ?? known[0];
 }
 
-function peerConnections(rtc: RtcLike): RTCPeerConnection[] {
+export function peerConnections(rtc: RtcLike | null | undefined): RTCPeerConnection[] {
+  if (!rtc) return [];
   const unique = new Set<RTCPeerConnection>();
   for (const connection of rtc.peers?.values?.() ?? []) unique.add(connection);
   for (const connection of rtc._p2pPeers?.values?.() ?? []) unique.add(connection);
+  const sendPc = rtc.sendTransport?._handler?._pc;
+  const recvPc = rtc.recvTransport?._handler?._pc;
+  if (sendPc) unique.add(sendPc);
+  if (recvPc) unique.add(recvPc);
   return [...unique];
 }
 

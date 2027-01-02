@@ -56,28 +56,28 @@ function ensureStyles(): void {
       z-index: 2147483000;
       width: min(360px, calc(100vw - 40px));
       padding: 14px;
-      border: 1px solid rgba(255,255,255,.14);
+      border: 1px solid var(--border);
       border-radius: 14px;
-      background: rgba(25, 26, 32, .96);
-      color: #fff;
-      box-shadow: 0 18px 60px rgba(0,0,0,.35);
+      background: var(--surface-overlay);
+      color: var(--text-primary);
+      box-shadow: var(--shadow-lg);
       font: 14px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       backdrop-filter: blur(12px);
     }
     #${TOAST_ID}[hidden] { display: none; }
     #${TOAST_ID} strong { display: block; margin-bottom: 4px; font-size: 15px; }
-    #${TOAST_ID} p { margin: 0 0 12px; color: rgba(255,255,255,.78); }
+    #${TOAST_ID} p { margin: 0 0 12px; color: var(--text-secondary); }
     #${TOAST_ID} .bridge-updater-actions { display: flex; gap: 8px; justify-content: flex-end; }
     #${TOAST_ID} button {
       border: 0;
       border-radius: 10px;
       padding: 8px 12px;
       cursor: pointer;
-      color: #fff;
-      background: rgba(88,101,242,.96);
+      color: var(--text-on-solid);
+      background: var(--brand);
       font-weight: 700;
     }
-    #${TOAST_ID} button.secondary { background: rgba(255,255,255,.12); }
+    #${TOAST_ID} button.secondary { color: var(--text-primary); background: var(--surface-hover); }
     #${TOAST_ID} progress { width: 100%; height: 8px; margin: 0 0 12px; accent-color: var(--brand, #2d9cdb); }
   `;
   document.head.appendChild(style);

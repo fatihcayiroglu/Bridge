@@ -13,23 +13,23 @@ Generated from `docs/acceptance/platform-matrix.json` by `scripts/acceptance/pla
 | multi monitor | 📱 | 📱 | 📱 | 📱 | — | — | — | — | — | 📱 | 📱 |
 | keyboard mouse | ✅ | ⬜ | ✅ | ✅ | 📱 | 📱 | ✅ | ✅ | ✅ | ✅ | ✅ |
 | touch | 📱 | 📱 | 📱 | — | ✅ | ✅ | ✅ | ⬜ | ⬜ | ✅ | ✅ |
-| accessibility | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ⬜ | ⬜ | — | ✅ |
-| os key stores | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ✅ | — | — | — | ✅ | ⬜ |
+| accessibility | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ✅ | ✅ | — | ✅ |
+| os key stores | ⬜ | ⬜ | ⬜ | ✅ | ⬜ | ✅ | — | — | — | ✅ | ⬜ |
 | notifications | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
-| messaging | ⬜ | ⬜ | ◐ | ⬜ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| e2ee | ⬜ | ✅ | ✅ | ⬜ | ✅ | ◐ | ⬜ | ⬜ | ⬜ | ⬜ | ✅ |
-| voice | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
+| messaging | ◐ | ⬜ | ◐ | ◐ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| e2ee | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ | ⬜ | ⬜ | ⬜ | ✅ | ✅ |
+| voice | 📱 | 📱 | 📱 | 📱 | ◐ | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
 | video | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
-| screen sharing | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ⬜ | ⬜ | ⬜ | 📱 | ⬜ |
-| games | ✅ | ⬜ | ✅ | ✅ | ⬜ | ⬜ | ◐ | ◐ | ◐ | ✅ | ✅ |
-| file transfers | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ✅ | ⬜ | ⬜ | ⬜ | ✅ |
-| recovery | ⬜ | ⬜ | ⬜ | ⬜ | ✅ | ◐ | ✅ | ✅ | ⬜ | ◐ | ✅ |
+| screen sharing | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | ✅ | ⬜ | ⬜ | 📱 | ✅ |
+| games | ✅ | ⬜ | ✅ | ✅ | ◐ | ◐ | ◐ | ◐ | ◐ | ✅ | ✅ |
+| file transfers | ⬜ | ⬜ | ⬜ | ⬜ | ◐ | ◐ | ✅ | ⬜ | ⬜ | ⬜ | ✅ |
+| recovery | ⬜ | ⬜ | ⬜ | ⬜ | ✅ | ◐ | ✅ | ✅ | ✅ | ◐ | ✅ |
 | installers | 🔨 | ✅ | ✅ | 🔨 | ✅ | ✅ | — | — | — | 🔨 | ✅ |
 | updates | ◐ | ◐ | ◐ | ◐ | — | — | — | — | — | 📱 | ◐ |
 | battery | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | — | — | — | 📱 | 📱 |
 | thermal | 📱 | 📱 | 📱 | 📱 | 📱 | 📱 | — | — | — | 📱 | 📱 |
 
-Cells: automated 71, partial 13, builds 3, physical 84, gap 47, n/a 24.
+Cells: automated 80, partial 20, builds 3, physical 83, gap 32, n/a 24.
 
 ## Hardware-dependent gaps
 
@@ -40,7 +40,7 @@ Cells: automated 71, partial 13, builds 3, physical 84, gap 47, n/a 24.
 - **touch:** windows, linux-x11, linux-wayland. Needs the real device.
 - **accessibility:** windows, linux-x11, linux-wayland, macos, android, ios. Screen readers (Narrator, NVDA) need a person.
 - **notifications:** windows, linux-x11, linux-wayland, macos, android, ios, arm64. System notifications need a desktop session.
-- **voice:** windows, linux-x11, linux-wayland, macos, android, ios, arm64. Real microphones and speakers.
+- **voice:** windows, linux-x11, linux-wayland, macos, ios, arm64. Real microphones and speakers.
 - **video:** windows, linux-x11, linux-wayland, macos, android, ios, arm64. Real cameras.
 - **screen sharing:** windows, linux-x11, linux-wayland, macos, android, ios, arm64. Screen capture permission and real displays.
 - **updates:** arm64. Needs the real device.
@@ -52,42 +52,28 @@ Cells: automated 71, partial 13, builds 3, physical 84, gap 47, n/a 24.
 - keyboard mouse / linux-x11: No input is injected under X11 in CI.
 - touch / firefox: Touch is emulated in Chromium only.
 - touch / webkit: Touch is emulated in Chromium only.
-- accessibility / firefox: axe runs in Chromium only.
-- accessibility / webkit: axe runs in Chromium only.
 - os key stores / windows: rust/win-cred-local has no test in CI.
 - os key stores / linux-x11: No Secret Service test in CI.
 - os key stores / linux-wayland: No Secret Service test in CI.
-- os key stores / macos: No macOS Keychain test in CI.
 - os key stores / android: No Android Keystore test located.
 - os key stores / x86-64: No desktop key store test.
 - notifications / firefox: Push tested in Chromium only.
 - notifications / webkit: Push tested in Chromium only.
-- messaging / windows: The desktop shell loads the web UI, which is tested in browsers; messaging is not driven inside the shell.
 - messaging / linux-x11: Not driven inside the desktop shell.
-- messaging / macos: Not driven inside the desktop shell.
-- e2ee / windows: MLS core not tested on Windows.
-- e2ee / macos: MLS core not tested on macOS.
 - e2ee / chromium: The web reads encrypted conversations in a WebAssembly worker (unit tests in the client suite); no browser run yet, and its WebAssembly build step awaits the owner.
 - e2ee / firefox: The web reads encrypted conversations in a WebAssembly worker (unit tests in the client suite); no browser run yet, and its WebAssembly build step awaits the owner.
 - e2ee / webkit: The web reads encrypted conversations in a WebAssembly worker (unit tests in the client suite); no browser run yet, and its WebAssembly build step awaits the owner.
-- e2ee / arm64: MLS core not tested on arm64.
 - voice / firefox: Media tested in Chromium only.
 - voice / webkit: Media tested in Chromium only.
 - video / firefox: Media tested in Chromium only.
 - video / webkit: Media tested in Chromium only.
-- screen sharing / chromium: No screen sharing test.
 - screen sharing / firefox: No screen sharing test.
 - screen sharing / webkit: No screen sharing test.
-- screen sharing / x86-64: No screen sharing test.
 - games / linux-x11: Games are not driven under X11.
-- games / android: No game test on Android.
-- games / ios: No game test on iOS.
 - file transfers / windows: Not driven inside the desktop shell.
 - file transfers / linux-x11: Not driven inside the desktop shell.
 - file transfers / linux-wayland: Not driven inside the desktop shell.
 - file transfers / macos: Not driven inside the desktop shell.
-- file transfers / android: No upload test on Android.
-- file transfers / ios: No upload test on iOS.
 - file transfers / firefox: Uploads tested in Chromium only.
 - file transfers / webkit: Uploads tested in Chromium only.
 - file transfers / arm64: No upload test on arm64.
@@ -95,7 +81,6 @@ Cells: automated 71, partial 13, builds 3, physical 84, gap 47, n/a 24.
 - recovery / linux-x11: Crash and reconnect not driven in the shell.
 - recovery / linux-wayland: Crash and reconnect not driven in the shell.
 - recovery / macos: Crash and reconnect not driven in the shell.
-- recovery / webkit: Reload persistence is checked in Firefox and Chromium.
 
 ## Evidence
 
@@ -128,3 +113,7 @@ Cells: automated 71, partial 13, builds 3, physical 84, gap 47, n/a 24.
 | web_firefox | quality-gate.yml / e2e-full | Scoped cross-browser suites in Firefox |
 | web_webkit | quality-gate.yml / e2e-full | Scoped cross-browser suites in Playwright WebKit (not Safari) |
 | web_packages | quality-gate.yml / e2e-full | Game packages agreed to and taken back in all three engines |
+| web_surfaces | quality-gate.yml / e2e-full | Every panel opened, read with axe-core (WCAG 2.2 AA) and fitted to six window sizes: ten languages in Chromium, three in Firefox and WebKit |
+| web_pages | quality-gate.yml / e2e-full | Pages and tasks written by two people; what is written outlives a reload and a lost connection, in all three engines |
+| gpui_win_mac | rust-gpui.yml / gpui-client-native | The native client's own tests on a Windows (x86-64) and a macOS (Apple silicon) runner: its encrypted conversations through the MLS core between members, and its screens driven through their accessibility tree against a link double |
+| mac_keychain | rust-gpui.yml / installers | The shared core's keys in a keychain made for the run on a macOS (Apple silicon) runner: written by one process, read by the next |

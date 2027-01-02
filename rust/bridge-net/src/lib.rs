@@ -32,9 +32,11 @@ pub mod forum;
 pub mod g7;
 pub mod games;
 mod kept;
+pub mod live_page;
 pub mod messaging;
 pub mod models;
 mod packages;
+pub mod page_crdt;
 pub mod pages;
 mod pairing;
 pub mod polls;
@@ -64,7 +66,8 @@ pub use forum::{
 };
 pub use g7::{
     ChannelPref, InboxCounts, InboxDestination, InboxItem, InboxPlace, InboxResponse, InboxSender,
-    NotificationPrefs, SearchChannel, SearchMessage, SearchQuery, SearchResults,
+    MutedPlaces, NotificationPrefs, SearchChannel, SearchMessage, SearchQuery, SearchResults,
+    UnreadChannel, UnreadChannels,
 };
 pub use kept::Keeper;
 pub use messaging::{
@@ -93,8 +96,9 @@ pub use bots::{
 };
 pub use calls::{IceConfig, IceServer};
 pub use games::{
-    Achievement, GameRecord, GameResults, Match, PairingState, Standing, TOURNAMENT_NAME_MAX,
-    TOURNAMENT_PLACES, Tournament, TournamentPlayer, TournamentState, Tournaments,
+    Achievement, GameCourse, GameRecord, GameResults, Match, PairingState, Standing,
+    TOURNAMENT_NAME_MAX, TOURNAMENT_PLACES, Tournament, TournamentPlayer, TournamentState,
+    Tournaments,
 };
 pub use packages::{
     InstalledPackage, PACKAGE_REPORT_MAX, Package, PackageConsent, PackageDetail, PackageKind,

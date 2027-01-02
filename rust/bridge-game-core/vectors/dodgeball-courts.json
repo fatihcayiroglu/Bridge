@@ -1,0 +1,302 @@
+[
+ {
+  "raw": {
+   "name": " Gym ",
+   "court": [
+    16,
+    12,
+    1
+   ]
+  },
+  "course": {
+   "name": "Gym",
+   "court": [
+    16,
+    12,
+    1
+   ]
+  }
+ },
+ {
+  "raw": {
+   "name": "Hall",
+   "court": [
+    40,
+    24,
+    9
+   ]
+  },
+  "course": {
+   "name": "Hall",
+   "court": [
+    40,
+    24,
+    9
+   ]
+  }
+ },
+ {
+  "raw": {
+   "name": "Usual",
+   "court": [
+    24,
+    12,
+    5
+   ]
+  },
+  "course": {
+   "name": "Usual",
+   "court": [
+    24,
+    12,
+    5
+   ]
+  }
+ },
+ {
+  "raw": {
+   "name": "Short",
+   "court": [
+    15.5,
+    12,
+    5
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": "Long",
+   "court": [
+    40.5,
+    12,
+    5
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": "Thin",
+   "court": [
+    24,
+    11.9,
+    5
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": "Broad",
+   "court": [
+    24,
+    24.5,
+    5
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": "None",
+   "court": [
+    24,
+    12,
+    0
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": "Ten",
+   "court": [
+    24,
+    24,
+    10
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": "Half",
+   "court": [
+    24,
+    12,
+    2.5
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": "Crowded",
+   "court": [
+    24,
+    12,
+    6
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": "Fits",
+   "court": [
+    24,
+    15.4,
+    7
+   ]
+  },
+  "course": {
+   "name": "Fits",
+   "court": [
+    24,
+    15.4,
+    7
+   ]
+  }
+ },
+ {
+  "raw": {
+   "name": "Packed",
+   "court": [
+    24,
+    15.2,
+    7
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": "Two",
+   "court": [
+    24,
+    12
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": "Four",
+   "court": [
+    24,
+    12,
+    5,
+    1
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": "Text",
+   "court": [
+    "24",
+    12,
+    5
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": "Obj",
+   "court": {
+    "length": 24,
+    "width": 12,
+    "balls": 5
+   }
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": "",
+   "court": [
+    24,
+    12,
+    5
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "court": [
+    24,
+    12,
+    5
+   ]
+  },
+  "course": {
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "court": [
+    24,
+    12,
+    5
+   ]
+  }
+ },
+ {
+  "raw": {
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "court": [
+    24,
+    12,
+    5
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": "Bell\u0007",
+   "court": [
+    24,
+    12,
+    5
+   ]
+  },
+  "course": null
+ },
+ {
+  "raw": {
+   "name": "Extra",
+   "court": [
+    24,
+    12,
+    5
+   ],
+   "by": "x"
+  },
+  "course": null
+ },
+ {
+  "raw": "Court",
+  "course": null
+ },
+ {
+  "raw": null,
+  "course": null
+ },
+ {
+  "raw": [],
+  "course": null
+ },
+ {
+  "raw": {
+   "court": [
+    24,
+    12,
+    5
+   ]
+  },
+  "course": null
+ }
+]

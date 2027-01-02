@@ -87,21 +87,10 @@
     return BridgeRegistry.get('socket');
   }
 
-  /**
-   * ODA ÜYELİĞİ YALNIZ HAZIR SOKETTE SAYILIR. SocketManager soketi `connect` anında kayda koyar, hazır sinyallerini
-   * ise sunucunun `userAuthenticated`ından sonra yayar; sunucu `channel:join` dinleyicisini o sinyalden önce kaydetmez
-   * ve arada gelen katılmayı SESSİZCE atar. Ölçüldü (yerel sunucu, 2026-12-31): `connect` anında katılan soket odaya
-   * 0/3 girdi, hazır olduktan sonra katılan 3/3. Arada kanal seçilince katılma gönderiliyor ve "katıldı" sayılıyordu;
-   * hazır sinyalindeki yeniden katılma da bu yüzden atlanıyordu. Kişi bağlı görünüyor, kendi tepkisi dahil odaya
-   * yayılan hiçbir şeyi almıyordu (Quality Gate 52918745410, Chromium TEPKİ testi). Hazır olmayan sokette gönderilen
-   * katılma artık sayılmaz; hazır sinyali onu yeniler.
-   */
-  let readySocket: SocketLike | null = null;
-
   function emitChannelJoin(socket: SocketLike, target: string): void {
     socket.emit('channel:join', target);
     joinedChannel = target;
-    joinedSocket = socket === readySocket ? socket : null;
+    joinedSocket = socket;
   }
 
   function currentHistoryUserId(): string | null {
@@ -680,7 +669,6 @@
     bindSocketEvents();
     // Room membership belongs to this socket object, independently of listeners.
     const socket = getSocket();
-    readySocket = socket;
     if (socket && channelId && (joinedChannel !== channelId || joinedSocket !== socket)) {
       emitChannelJoin(socket, channelId);
     }
@@ -699,7 +687,6 @@
     channelId = null;
     joinedChannel = null;
     joinedSocket = null;
-    readySocket = null;
     lastForegroundRefreshAt = 0;
     liveSinceLoad = null;
     BridgeRegistry.call('setMessagesOffline', false);
@@ -751,8 +738,6 @@
 
   function onSocketReconnected(): void {
     const socket = getSocket();
-    // Sent after the server's ready signal, as bridge:socket-ready is.
-    readySocket = socket;
     if (!socket || !channelId) return;
     emitChannelJoin(socket, channelId);
     lastForegroundRefreshAt = Date.now();

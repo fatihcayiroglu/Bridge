@@ -32,6 +32,8 @@ extension PlayNotice {
         case .nobodyPlays: return String(localized: "world_nobody_plays")
         case .watchEnded: return String(localized: "world_watch_ended")
         case .tooFar: return String(localized: "world_too_far")
+        case .reported: return String(localized: "world_reported")
+        case .reportFailed: return String(localized: "world_err_report")
         }
     }
 }
@@ -96,7 +98,13 @@ struct WorldView: View {
                 Text(String(format: String(localized: "world_play"), heading.title))
             }
             Pad()
+            if let view {
+                Gestures(sitting: view.gesture == .sit)
+                LookEditor(look: view.look)
+                Others(people: view.others, canRemove: view.canRemove)
+            }
             GameList()
+            ResultsPanel(serverId: serverId)
             Button(String(localized: "world_leave")) {
                 session.leaveWorld()
                 dismiss()
@@ -105,8 +113,157 @@ struct WorldView: View {
         case .some(.game):
             if let match = view?.playing {
                 WorldPicture()
-                MatchPanel(match: match)
+                MatchPanel(match: match, serverId: serverId)
             }
+        }
+    }
+}
+
+/// What the avatar does for the others to see, as on the desktop; sitting down is stood up from.
+private struct Gestures: View {
+    @EnvironmentObject private var session: Session
+    let sitting: Bool
+
+    var body: some View {
+        HStack {
+            Button(String(localized: "world_wave")) { session.gesture(.wave) }
+            Button(String(localized: "world_cheer")) { session.gesture(.cheer) }
+            Button(String(localized: "world_dance")) { session.gesture(.dance) }
+            if sitting {
+                Button(String(localized: "world_stand")) { session.gesture(.none) }
+            } else {
+                Button(String(localized: "world_sit")) { session.gesture(.sit) }
+            }
+        }
+        .buttonStyle(.bordered)
+    }
+}
+
+/// The results of the community and this person's own, and the tournaments one may join or leave.
+private struct ResultsPanel: View {
+    @EnvironmentObject private var session: Session
+    let serverId: String
+    @State private var shown = false
+    @State private var results: ResultsView?
+    @State private var cups: [TournamentRow]?
+    @State private var leaving: TournamentRow?
+
+    var body: some View {
+        Button(String(localized: "games_results")) {
+            shown.toggle()
+            if shown {
+                Task {
+                    results = await session.gameResults(serverId)
+                    cups = await session.tournaments(serverId)
+                }
+            }
+        }
+        .buttonStyle(.bordered)
+        if shown {
+            if let results {
+                Text(String(localized: "games_ranking")).font(.headline).accessibilityAddTraits(.isHeader)
+                if results.standings.isEmpty { Text(String(localized: "games_nobody_played")) }
+                ForEach(Array(results.standings.enumerated()), id: \.offset) { i, row in
+                    Text(String(format: String(localized: "games_rank"), String(i + 1), row.name, String(row.won), String(row.played)))
+                        .foregroundStyle(row.you ? Color.accentColor : Color.primary)
+                }
+                if !results.mine.isEmpty {
+                    Text(String(localized: "games_own")).font(.headline).accessibilityAddTraits(.isHeader)
+                    ForEach(results.mine, id: \.title) { g in
+                        Text(String(format: String(localized: "games_record"), g.title, String(g.won), String(g.played)))
+                    }
+                }
+            }
+            if let shown = cups {
+                Text(String(localized: "cups_title")).font(.headline).accessibilityAddTraits(.isHeader)
+                if shown.isEmpty { Text(String(localized: "cup_none")) }
+                ForEach(shown, id: \.id) { cup in
+                    HStack {
+                        Text("\(cup.name) · \(cup.game) · \(state(cup))")
+                        Spacer()
+                        if cup.youInIt, cup.round != .ended {
+                            Button(String(localized: "leave")) { leaving = cup }
+                        } else if cup.round == .open, cup.taken < cup.places {
+                            Button(String(localized: "join")) {
+                                Task { if let rows = await session.joinTournament(serverId, cup.id) { cups = rows } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        EmptyView()
+            .confirmationDialog(String(localized: "cup_leave_ask"), isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }),
+                                titleVisibility: .visible, presenting: leaving) { cup in
+                Button(String(localized: "leave"), role: .destructive) {
+                    Task { if let rows = await session.leaveTournament(serverId, cup.id) { cups = rows } }
+                }
+                Button(String(localized: "cancel"), role: .cancel) {}
+            } message: { cup in
+                Text(cup.name)
+            }
+    }
+
+    private func state(_ cup: TournamentRow) -> String {
+        if let winner = cup.winner { return String(format: String(localized: "cup_winner"), winner) }
+        if cup.round == .open { return String(format: String(localized: "cup_open"), String(cup.taken), String(cup.places)) }
+        return String(localized: "cup_running")
+    }
+}
+
+/// The avatar's look, one part at a time to its next choice, as on the desktop.
+private struct LookEditor: View {
+    @EnvironmentObject private var session: Session
+    let look: [LookChoice]
+    @State private var editing = false
+
+    var body: some View {
+        Button(String(localized: editing ? "world_look_done" : "world_look")) { editing.toggle() }
+            .buttonStyle(.bordered)
+        if editing {
+            ForEach(look, id: \.part) { choice in
+                Button(String(format: String(localized: key(choice.part)), String(choice.chosen), String(choice.of))) {
+                    session.changeLook(choice.part)
+                }
+            }
+        }
+    }
+
+    private func key(_ part: LookPart) -> String.LocalizationValue {
+        switch part {
+        case .skin: return "world_part_skin"
+        case .hair: return "world_part_hair"
+        case .hairColor: return "world_part_hair_color"
+        case .top: return "world_part_top"
+        case .bottom: return "world_part_bottom"
+        case .hat: return "world_part_hat"
+        }
+    }
+}
+
+/// The others here: each can be reported to the moderators, and taken out for a while by whoever may.
+private struct Others: View {
+    @EnvironmentObject private var session: Session
+    let people: [WorldPerson]
+    let canRemove: Bool
+    @State private var chosen: WorldPerson?
+
+    var body: some View {
+        ForEach(people, id: \.userId) { one in
+            Button(one.name) { chosen = one }
+        }
+        .confirmationDialog(chosen?.name ?? "", isPresented: Binding(get: { chosen != nil }, set: { if !$0 { chosen = nil } }),
+                            titleVisibility: .visible, presenting: chosen) { one in
+            Button(String(localized: "world_report_harassment")) { session.reportInWorld(one.userId, .harassment) }
+            Button(String(localized: "world_report_name")) { session.reportInWorld(one.userId, .name) }
+            Button(String(localized: "world_report_disruption")) { session.reportInWorld(one.userId, .disruption) }
+            Button(String(localized: "world_report_other")) { session.reportInWorld(one.userId, .other) }
+            if canRemove {
+                Button(String(format: String(localized: "world_remove"), one.name), role: .destructive) {
+                    session.removeFromWorld(one.userId)
+                }
+            }
+            Button(String(localized: "cancel"), role: .cancel) {}
         }
     }
 }
@@ -225,8 +382,52 @@ private struct GameList: View {
     }
 }
 
+/// The game courses the community drew (D10-20-02): the host starts the round on one of them.
+private struct CoursesPanel: View {
+    let serverId: String
+    let game: GameInfo
+    /// Mini Golf lists each course with its holes and par; the other games by name, beside their own.
+    private var named: Bool { game.id != "mini-golf" }
+    @State private var loading = false
+    @EnvironmentObject private var session: Session
+    @State private var open = false
+    @State private var courses: [CourseRow]?
+    @State private var failed = false
+
+    var body: some View {
+        Button(failed ? String(localized: "game_courses_failed") : String(localized: "game_course_choose")) {
+            guard !loading else { return }
+            if open && !failed { open = false; return }
+            open = true
+            loading = true
+            courses = nil
+            Task {
+                failed = false
+                defer { loading = false }
+                let read = await session.gameCourses(serverId, game: game.id)
+                courses = read
+                failed = read == nil
+            }
+        }
+        .buttonStyle(.bordered)
+        .disabled(loading)
+        if open, let courses {
+            VStack(alignment: .leading, spacing: 4) {
+                Button(named ? game.title : String(localized: "game_course_plain")) { open = false; session.startRoundOn(nil) }
+                ForEach(courses, id: \.id) { course in
+                    Button(named ? course.name : String(format: String(localized: "game_course_row"), course.name, String(course.holes), String(course.pars))) {
+                        open = false
+                        session.startRoundOn(course.id)
+                    }
+                }
+            }
+        }
+    }
+}
+
 private struct MatchPanel: View {
     let match: MatchView
+    let serverId: String
     @EnvironmentObject private var session: Session
 
     var body: some View {
@@ -244,6 +445,8 @@ private struct MatchPanel: View {
             if let follows = match.follows { Text(String(format: String(localized: "world_follows"), follows)) }
         }
         if match.watchers > 0 { Text(String(format: String(localized: "world_watchers"), String(match.watchers))) }
+        if let course = match.course { Text(String(format: String(localized: "game_course"), course)) }
+        if match.canChooseCourse { CoursesPanel(serverId: serverId, game: game).id([serverId, game.id]) }
         VStack(alignment: .leading, spacing: 8) {
             if match.canStart {
                 Button(match.phase == .finished ? String(localized: "game_again") : String(localized: "game_start")) { session.startRound() }

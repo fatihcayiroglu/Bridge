@@ -42,6 +42,13 @@ export const DELIBERATELY_UNREACHABLE: Record<string, string> = {
   decor: 'world_rooms (migration 142), SQL only in WorldRoomRepository',
   // channel_whiteboards (migration 143): read and written only by WhiteboardRepository, in SQL.
   strokes: 'channel_whiteboards (migration 143), SQL only in WhiteboardRepository',
+  // game_courses and game_course_versions (migration 147): read and written only by GameCourseRepository, in SQL.
+  layout: 'game_courses, game_course_versions (migration 147), SQL only in GameCourseRepository',
+  courseId: 'game_course_versions (migration 147), SQL only in GameCourseRepository',
+  // dashboard_versions (migration 148): read and written only by DashboardRepository, in SQL.
+  dashboardId: 'dashboard_versions (migration 148), SQL only in DashboardRepository',
+  // whiteboard_versions (migration 149): read and written only by WhiteboardRepository, in SQL.
+  boardId: 'whiteboard_versions (migration 149), SQL only in WhiteboardRepository',
   // trusted_sessions (migration 145): read and written only by TrustedSessionRepository, in SQL.
   trustedAt: 'trusted_sessions (migration 145), SQL only in TrustedSessionRepository',
   reserved: '091 upload_release_keys: deletion fence, dedicated parameterized SQL and database triggers only; no generic PgCollection writes (lib/uploadReleaseFence.ts)',
@@ -106,11 +113,11 @@ export const DELIBERATELY_UNREACHABLE: Record<string, string> = {
   body: '119 channel_pages/_versions, channel_tasks: raw parameterized SQL in db/repositories/ChannelPageRepository.ts only',
   updatedBy: '119 channel_pages/_versions, channel_tasks: raw parameterized SQL in db/repositories/ChannelPageRepository.ts only',
   pageId: '119 channel_pages/_versions, channel_tasks: raw parameterized SQL in db/repositories/ChannelPageRepository.ts only',
-  savedBy: '119 channel_pages/_versions, channel_tasks: raw parameterized SQL in db/repositories/ChannelPageRepository.ts only',
-  savedAt: '119 channel_pages/_versions, channel_tasks: raw parameterized SQL in db/repositories/ChannelPageRepository.ts only',
+  savedBy: '119 channel_pages/_versions, channel_tasks: raw parameterized SQL in db/repositories/ChannelPageRepository.ts only; 146 world_room_versions, in WorldRoomRepository only; 147 game_course_versions, in GameCourseRepository only',
+  savedAt: '119 channel_pages/_versions, channel_tasks: raw parameterized SQL in db/repositories/ChannelPageRepository.ts only; 146 world_room_versions, in WorldRoomRepository only; 147 game_course_versions, in GameCourseRepository only; 148 dashboard_versions and channel_form_versions, in DashboardRepository and ChannelFormRepository only; 149 whiteboard_versions, in WhiteboardRepository only',
   done: '119 channel_pages/_versions, channel_tasks: raw parameterized SQL in db/repositories/ChannelPageRepository.ts only',
   assigneeId: '119 channel_pages/_versions, channel_tasks: raw parameterized SQL in db/repositories/ChannelPageRepository.ts only',
-  game: '120 game_results, game_result_players: raw parameterized SQL in db/repositories/GameResultRepository.ts only',
+  game: '120 game_results, game_result_players: raw parameterized SQL in db/repositories/GameResultRepository.ts only; 147 game_courses, in GameCourseRepository only',
   endedAt: '120 game_results, game_result_players: raw parameterized SQL in db/repositories/GameResultRepository.ts only',
   resultId: '120 game_results, game_result_players: raw parameterized SQL in db/repositories/GameResultRepository.ts only',
   score: '120 game_results, game_result_players: raw parameterized SQL in db/repositories/GameResultRepository.ts only',

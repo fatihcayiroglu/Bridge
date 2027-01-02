@@ -5,7 +5,8 @@ import { tick } from 'svelte';
 import ChannelPagesPanel from '../js/core/ChannelPagesPanel.svelte';
 import { BridgeRegistry } from '../js/core/bridge-registry.ts';
 import { dropPageDraft, readPageDraft } from '../js/core/local-first/page-drafts.ts';
-import { dropChannelPages } from '../js/core/local-first/page-cache.ts';
+import { dropChannelPages, readCachedPage } from '../js/core/local-first/page-cache.ts';
+import { dropChannelTasks, readWaitingTasks } from '../js/core/local-first/task-wait.ts';
 import { localeReady, setLocale } from '../js/core/i18n/index.ts';
 import { applyOp, docFromText, encodeDoc, localInsert, textOf, type CrdtOp } from '../js/core/workspace/page-crdt.ts';
 
@@ -67,6 +68,9 @@ describe('ChannelPagesPanel', () => {
     cleanup();
     await dropPageDraft('me', 'c/1');
     await dropChannelPages('me', 'c/1');
+    await dropChannelTasks('me', 'c/1');
+    await dropChannelPages('you', 'c/1');
+    await dropChannelTasks('you', 'c/1');
     for (const key of ['getMe', 'getCurrentChannel', 'getCurrentServerMembers', 'toast', 'socket', 'apiFetch']) BridgeRegistry.unregister(key);
   });
 
@@ -180,6 +184,35 @@ describe('ChannelPagesPanel', () => {
     await waitFor(() => expect(sent.filter((s) => s.what === 'POST pages/p1/changes').at(-1)!.body).toMatchObject({ title: 'House rules', ops: [] }));
     expect(await screen.findByRole('heading', { name: 'House rules' })).toBeTruthy();
     expect(sent.some((s) => s.what === 'PUT pages/p1')).toBe(false);
+    kept.mockRestore();
+  });
+
+  it('D10-04-05: shows where the others are writing by line and tells them where my caret is', async () => {
+    const kept = keepFakeFetch();
+    const shared = docFromText('first line\nsecond line', 'bridge-server');
+    replies['GET pages/p1/live'] = () => [200, { seq: 0, version: 2, title: 'Rules', tags: [], state: encodeDoc(shared), may: MAY }];
+    replies['POST pages/p1/caret'] = [204, {}];
+    await open(); await press(/^Rules/); await press('Edit');
+    const area = await screen.findByLabelText('Text') as HTMLTextAreaElement;
+    await waitFor(() => expect(area.value).toBe('first line\nsecond line'));
+    // Bob's caret is after "sec"; a caret of another page or channel, and one of no one, is not shown.
+    heard['channel:page-caret']!({ channelId: 'c/1', id: 'p1', userId: 'u2', name: 'Bob', replica: 'bobbob', at: ['bridge-server', 14] });
+    heard['channel:page-caret']!({ channelId: 'c/1', id: 'p2', userId: 'u3', name: 'Cem', replica: 'cemcem', at: null });
+    heard['channel:page-caret']!({ channelId: 'c/2', id: 'p1', userId: 'u3', name: 'Cem', replica: 'cemcem', at: null });
+    const list = await screen.findByTestId('page-others');
+    expect(list.getAttribute('aria-label')).toBe('Also writing here');
+    expect(list.textContent).toBe('Bob: line 2, column 4');
+    // My caret, moved to the end of the first line, is told once it rests.
+    area.focus();
+    area.setSelectionRange(10, 10);
+    await fireEvent.click(area);
+    await waitFor(() => expect(sent.filter((s) => s.what === 'POST pages/p1/caret')).toHaveLength(1), { timeout: 2000 });
+    expect(sent.find((s) => s.what === 'POST pages/p1/caret')!.body).toMatchObject({ at: ['bridge-server', 10] });
+    heard['channel:page-caret']!({ channelId: 'c/1', id: 'p1', userId: 'u2', name: 'Bob', replica: 'bobbob', gone: true });
+    await waitFor(() => expect(screen.queryByTestId('page-others')).toBeNull());
+    // Leaving the page says so.
+    await press('Done');
+    await waitFor(() => expect(sent.filter((s) => s.what === 'POST pages/p1/caret').at(-1)!.body).toMatchObject({ gone: true }));
     kept.mockRestore();
   });
 
@@ -513,13 +546,55 @@ describe('ChannelPagesPanel', () => {
     expect(screen.getByRole('button', { name: /^Rules/ })).toBeTruthy();
   });
 
-  it('does not promise that a task is sent later, because it is not', async () => {
+  it('a task added without a connection waits here and goes once there is one, once', async () => {
     replies['POST tasks'] = [503, { error: 'offline' }];
     await open(); await press('Tasks');
-    await fireEvent.input(await screen.findByPlaceholderText('What is to be done?'), { target: { value: 'sweep' } });
+    await fireEvent.input(await screen.findByPlaceholderText('What is to be done?'), { target: { value: 'mop' } });
     await press('Add');
-    expect((await screen.findByRole('alert')).textContent).toBe('That did not work. Try again in a moment.');
-    expect((screen.getByPlaceholderText('What is to be done?') as HTMLTextAreaElement).value).toBe('sweep');
+    expect((await screen.findByRole('alert')).textContent).toBe('No internet connection. We’ll continue when the connection returns.');
+    expect((screen.getByPlaceholderText('What is to be done?') as HTMLTextAreaElement).value).toBe('');
+    const waitingList = () => screen.queryByRole('list', { name: 'No internet connection. We’ll continue when the connection returns.' });
+    await waitFor(() => expect(waitingList()?.textContent).toContain('mop'));
+    const made = { id: 't2', title: 'mop', done: false, assigneeId: null, dueAt: null, version: 1, createdBy: 'me' };
+    replies['POST tasks'] = [201, made];
+    sent = [];
+    heard['connect']!();
+    await waitFor(() => expect(waitingList()).toBeNull());
+    expect(sent.filter((s) => s.what === 'POST tasks')).toEqual([{ what: 'POST tasks', body: { title: 'mop' } }]);
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    sent = [];
+    heard['connect']!();
+    await tick(); await tick();
+    expect(sent.some((s) => s.what === 'POST tasks')).toBe(false);
+  });
+
+  it('a task an answer that never arrived already made is not made again', async () => {
+    replies['POST tasks'] = [503, { error: 'offline' }];
+    await open(); await press('Tasks');
+    await fireEvent.input(await screen.findByPlaceholderText('What is to be done?'), { target: { value: 'mop' } });
+    await press('Add');
+    await screen.findByRole('alert');
+    replies['GET tasks'] = [200, { tasks: [TASK, { ...TASK, id: 't9', title: 'mop', createdBy: 'me' }], may: MAY }];
+    replies['POST tasks'] = [201, { ...TASK, id: 't10', title: 'mop', createdBy: 'me' }];
+    sent = [];
+    heard['connect']!();
+    await waitFor(() => expect(sent.some((s) => s.what === 'GET tasks')).toBe(true));
+    await tick(); await tick(); await tick();
+    expect(sent.some((s) => s.what === 'POST tasks')).toBe(false);
+  });
+
+  it('a change made without a connection shows at once, and never overwrites a task changed meanwhile', async () => {
+    replies['PATCH tasks/t1'] = [503, { error: 'offline' }];
+    await open(); await press('Tasks');
+    const box = await screen.findByRole('checkbox', { name: 'sweep' }) as HTMLInputElement;
+    await fireEvent.click(box);
+    expect((await screen.findByRole('alert')).textContent).toBe('No internet connection. We’ll continue when the connection returns.');
+    await waitFor(() => expect((screen.getByRole('checkbox', { name: 'sweep' }) as HTMLInputElement).checked).toBe(true));
+    replies['PATCH tasks/t1'] = [409, { code: 'CHANGED', current: { ...TASK, title: 'sweep', version: 2, done: false } }];
+    sent = [];
+    heard['connect']!();
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('This task was changed in the meantime. You see how it is now.'));
+    expect(sent.filter((s) => s.what === 'PATCH tasks/t1')).toEqual([{ what: 'PATCH tasks/t1', body: { done: true, version: 1 } }]);
   });
 
   it('another language changes the words around, not what is being written', async () => {
@@ -555,6 +630,55 @@ describe('ChannelPagesPanel', () => {
     await fireEvent.input(await field(), { target: { value: 'half' } });
     await again('you', 'c2');
     expect((await field()).value).toBe('');
+  });
+
+  it('does not show or cache a page from an earlier login on the same channel', async () => {
+    let answer!: (reply: Reply) => void;
+    replies['GET pages/p1'] = () => new Promise<Reply>((resolve) => { answer = resolve; });
+    await open(); await press(/^Rules/);
+    await waitFor(() => expect(answer).toBeDefined());
+    document.dispatchEvent(new Event('bridge:auth-logout'));
+    BridgeRegistry.register('getMe', () => ({ _id: 'you' }));
+    BridgeRegistry.call('openChannelPages');
+    await screen.findByRole('button', { name: /^Rules/ });
+    answer([200, { ...PAGE, body: 'private former session' }]);
+    await tick(); await tick(); await tick();
+    expect(screen.queryByText('private former session')).toBeNull();
+    expect(await readCachedPage('you', 'c/1', 'p1')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Rules/ })).toBeTruthy();
+    await dropChannelPages('you', 'c/1');
+  });
+
+  it('does not enqueue an old login’s failed task in the next login', async () => {
+    let answer!: (reply: Reply) => void;
+    replies['POST tasks'] = () => new Promise<Reply>((resolve) => { answer = resolve; });
+    await open(); await press('Tasks');
+    await fireEvent.input(await screen.findByPlaceholderText('What is to be done?'), { target: { value: 'private old task' } });
+    await press('Add');
+    await waitFor(() => expect(answer).toBeDefined());
+    document.dispatchEvent(new Event('bridge:auth-logout'));
+    BridgeRegistry.register('getMe', () => ({ _id: 'you' }));
+    BridgeRegistry.call('openChannelPages');
+    await screen.findByRole('checkbox', { name: 'sweep' });
+    answer([503, {}]);
+    await tick(); await tick(); await tick();
+    expect(await readWaitingTasks('you', 'c/1')).toEqual([]);
+    expect(screen.queryByText('private old task')).toBeNull();
+    await dropChannelTasks('you', 'c/1');
+  });
+
+  it('does not use a previous login’s delete confirmation in the next login', async () => {
+    let answer!: (yes: boolean) => void;
+    confirm.mockImplementationOnce(() => new Promise<boolean>((resolve) => { answer = resolve; }));
+    await open(); await press(/^Rules/); await press('Delete');
+    await waitFor(() => expect(answer).toBeDefined());
+    document.dispatchEvent(new Event('bridge:auth-logout'));
+    BridgeRegistry.register('getMe', () => ({ _id: 'you' }));
+    BridgeRegistry.call('openChannelPages');
+    await screen.findByRole('button', { name: /^Rules/ });
+    answer(true);
+    await tick(); await tick(); await tick();
+    expect(sent.some((x) => x.what.startsWith('DELETE'))).toBe(false);
   });
 
   it('is gone when the person signs out', async () => {

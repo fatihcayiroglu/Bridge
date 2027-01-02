@@ -109,3 +109,40 @@ fn chip() -> Option<f64> {
     let points = f64::from(config.width * config.height) * (at.len() - 1) as f64;
     (took > 0.).then(|| points / took)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn without_a_chip_pictures_are_written_in_vp8_by_the_processor() {
+        let soft = Speeds {
+            vp8: Some(30e6),
+            chip: None,
+        };
+        assert_eq!(soft.codec((1920, 1080)), Codec::Vp8);
+        assert_eq!(soft.at((1920, 1080)), Some(30e6));
+        // Nothing measured at all is still VP8, with no speed claimed.
+        assert_eq!(Speeds::default().codec((1280, 720)), Codec::Vp8);
+        assert_eq!(Speeds::default().at((1280, 720)), None);
+    }
+
+    #[test]
+    fn a_chip_writes_h264_up_to_what_it_takes_and_vp8_beyond() {
+        let chip = Speeds {
+            vp8: Some(30e6),
+            chip: Some(400e6),
+        };
+        assert_eq!(chip.codec((3840, 2160)), Codec::H264);
+        assert_eq!(chip.at((3840, 2160)), Some(400e6));
+        // 8K is more than H.264 levels allow: the processor's VP8 takes it.
+        assert_eq!(chip.codec((7680, 4320)), Codec::Vp8);
+        assert_eq!(chip.at((7680, 4320)), Some(30e6));
+    }
+
+    #[test]
+    fn a_room_that_cannot_show_h264_gets_no_chip() {
+        // What was measured here is not known in a test, so only the rule is: the chip is never offered for VP8.
+        assert_eq!(Speeds::known(Codec::Vp8).chip, None);
+    }
+}

@@ -3,9 +3,9 @@
 // X-P8-A / P8-01, P8-02 — transport negotiation with downgrade protection, plus the reconnect
 // measurements that justify (or refute) a better transport.
 //
-// STATUS: IMPLEMENTED_UNVERIFIED, dormant. WebSocket (Socket.IO) stays the only transport in production.
-// This is the decision logic a future WebTransport/QUIC path would call; no QUIC or WebTransport code
-// exists in this repository and none is claimed. Experimental transports are OFF unless a flag enables them.
+// STATUS: in use since 2027-01-01 (D10-05-02): client/js/core/webtransport-choice.ts reads the server's offer
+// (GET /api/transport) through `negotiate` and keeps the downgrade pin. WebSocket (Socket.IO) stays the default and
+// the fallback; WebTransport is offered only where the operator runs the door (docs/WEBTRANSPORT.md).
 //
 // Rules:
 //   · WebSocket is always available and is the fallback of last resort;

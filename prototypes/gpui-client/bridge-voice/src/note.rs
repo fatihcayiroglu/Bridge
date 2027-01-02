@@ -2,7 +2,6 @@
 //! this client recorded. The same reader opens the short sounds of a server's soundboard.
 
 use std::{
-    io::Cursor,
     sync::{
         Arc,
         atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering},
@@ -11,36 +10,21 @@ use std::{
     time::{Duration, Instant},
 };
 
-use symphonia::core::{
-    audio::sample::Sample,
-    codecs::audio::{AudioDecoderOptions, well_known::CODEC_ID_OPUS},
-    errors::Error as MediaError,
-    formats::{FormatOptions, TrackType, probe::Hint},
-    io::MediaSourceStream,
-    meta::MetadataOptions,
-};
-
+pub use crate::sound_file::decode;
 use crate::{
     AudioSink, AudioSource, Result, VoiceError,
     audio::{FRAME, RATE},
-    devices::Resampler,
     keep_time::keep_time,
 };
 
 /// The longest message that is recorded, as in the browser.
 pub const LONGEST: Duration = Duration::from_secs(5 * 60);
-/// The longest one that is played; more would fill the memory.
-const LONGEST_PLAYED: usize = 15 * 60 * RATE as usize;
 /// Bars of a waveform (`WAVEFORM_MAX_BARS` of the server).
 pub const BARS: usize = 64;
 const TICK: Duration = Duration::from_millis(20);
 const BITRATE: i32 = 32_000;
 /// One page of the file holds a second of sound.
 const PACKETS_A_PAGE: usize = 50;
-
-fn media(what: &str, e: impl std::fmt::Display) -> VoiceError {
-    VoiceError::Protocol(format!("{what}: {e}"))
-}
 
 // ── the file ─────────────────────────────────────────────────────────────────────────────────
 
@@ -184,125 +168,6 @@ fn bars(levels: &[i16]) -> Vec<u8> {
             (i32::from(peak) * 255 / i32::from(i16::MAX)) as u8
         })
         .collect()
-}
-
-/// The sound of a file as 48 kHz mono, whatever its container and codec.
-pub fn decode(file: Vec<u8>) -> Result<Vec<i16>> {
-    let stream = MediaSourceStream::new(Box::new(Cursor::new(file)), Default::default());
-    let mut format = symphonia::default::get_probe()
-        .probe(
-            &Hint::new(),
-            stream,
-            FormatOptions::default(),
-            MetadataOptions::default(),
-        )
-        .map_err(|e| media("sound file", e))?;
-    let track = format
-        .default_track(TrackType::Audio)
-        .ok_or_else(|| media("sound file", "no sound in it"))?;
-    let (id, time_base) = (track.id, track.time_base);
-    let params = track
-        .codec_params
-        .as_ref()
-        .and_then(|params| params.audio())
-        .cloned()
-        .ok_or_else(|| media("sound file", "unknown codec"))?;
-    let mut sound = Vec::new();
-    if params.codec == CODEC_ID_OPUS {
-        let mut decoder = opus::Decoder::new(RATE, opus::Channels::Mono)?;
-        let head = params.extra_data.as_deref().unwrap_or_default();
-        let skip = match head {
-            [
-                b'O',
-                b'p',
-                b'u',
-                b's',
-                b'H',
-                b'e',
-                b'a',
-                b'd',
-                _,
-                _,
-                low,
-                high,
-                ..,
-            ] => u16::from_le_bytes([*low, *high]),
-            _ => 0,
-        };
-        let mut pcm = [0i16; FRAME * 6];
-        while let Some(packet) = next(format.as_mut())? {
-            if packet.track_id != id {
-                continue;
-            }
-            // One packet that cannot be read is not the end of a message.
-            let Ok(samples) = decoder.decode(&packet.data, &mut pcm, false) else {
-                continue;
-            };
-            let cut = time_base.map_or(0, |base| {
-                packet.trim_end.get() * u64::from(base.numer.get()) * u64::from(RATE)
-                    / u64::from(base.denom.get())
-            });
-            sound.extend_from_slice(&pcm[..samples.saturating_sub(cut as usize)]);
-            within(sound.len())?;
-        }
-        sound.drain(..sound.len().min(skip.into()));
-    } else {
-        let mut decoder = symphonia::default::get_codecs()
-            .make_audio_decoder(&params, &AudioDecoderOptions::default())
-            .map_err(|e| media("sound file", e))?;
-        let mut resampler: Option<(u32, Resampler)> = None;
-        let (mut samples, mut mono, mut out) = (Vec::<f32>::new(), vec![], vec![]);
-        while let Some(packet) = next(format.as_mut())? {
-            if packet.track_id != id {
-                continue;
-            }
-            let part = match decoder.decode(&packet) {
-                Ok(part) => part,
-                Err(MediaError::DecodeError(_)) => continue,
-                Err(e) => return Err(media("sound file", e)),
-            };
-            let (rate, channels) = (part.spec().rate(), part.spec().channels().count().max(1));
-            samples.resize(part.samples_interleaved(), f32::MID);
-            part.copy_to_slice_interleaved(&mut samples);
-            mono.clear();
-            mono.extend(
-                samples
-                    .chunks_exact(channels)
-                    .map(|frame| frame.iter().sum::<f32>() / channels as f32),
-            );
-            if resampler.as_ref().is_none_or(|(from, _)| *from != rate) {
-                resampler = Some((rate, Resampler::new(rate, RATE)));
-            }
-            out.clear();
-            if let Some((_, resampler)) = &mut resampler {
-                resampler.process(&mono, &mut out);
-            }
-            sound.extend(out.iter().map(|s| (s.clamp(-1.0, 1.0) * 32767.0) as i16));
-            within(sound.len())?;
-        }
-    }
-    if sound.is_empty() {
-        return Err(media("sound file", "no sound in it"));
-    }
-    Ok(sound)
-}
-
-fn next(
-    format: &mut dyn symphonia::core::formats::FormatReader,
-) -> Result<Option<symphonia::core::packet::Packet>> {
-    match format.next_packet() {
-        Ok(packet) => Ok(packet),
-        // A recording that was cut off is played as far as it goes.
-        Err(MediaError::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => Ok(None),
-        Err(e) => Err(media("sound file", e)),
-    }
-}
-
-fn within(samples: usize) -> Result<()> {
-    if samples > LONGEST_PLAYED {
-        return Err(media("sound file", "too long"));
-    }
-    Ok(())
 }
 
 // ── recording ────────────────────────────────────────────────────────────────────────────────

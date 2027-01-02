@@ -13,6 +13,8 @@
     <string name="verify" formatted="false">Doğrula</string>
     <string name="back" formatted="false">Geri</string>
     <string name="sign_out" formatted="false">Çıkış yap</string>
+    <string name="sign_out_everywhere" formatted="false">Her yerden çıkış yap</string>
+    <string name="sign_out_everywhere_hint" formatted="false">Bütün cihazlardaki oturumlar kapanır, bu da kapanır.</string>
     <string name="sign_in_missing" formatted="false">Kullanıcı adı ve şifre gerekli.</string>
     <string name="wrong_credentials" formatted="false">Kullanıcı adı veya şifre hatalı.</string>
     <string name="wrong_code" formatted="false">Bu kod doğru değil.</string>
@@ -59,9 +61,12 @@
     <string name="theme_midnight" formatted="false">Gece Yarısı</string>
     <string name="theme_aurora" formatted="false">Aurora</string>
     <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="theme_contrast" formatted="false">Yüksek karşıtlık</string>
     <string name="second_factor" formatted="false">Bunun için doğrulama uygulamasındaki kod ya da bir yedek kod gerekiyor.</string>
     <string name="pair_code" formatted="false">Diğer cihazdaki kod</string>
     <string name="pair_open" formatted="false">Başka bir cihazla giriş yap</string>
+    <string name="create_account" formatted="false">Hesap Oluştur</string>
+    <string name="forgot_password" formatted="false">Şifremi unuttum</string>
     <string name="pair_help" formatted="false">Oturumunun açık olduğu bir cihazda bunu kamerayla tara ya da kodu Ayarlar › Güvenlik altına yaz. Sonra orada izin ver.</string>
     <string name="pair_getting" formatted="false">Kod alınıyor…</string>
     <string name="pair_waiting" formatted="false">Diğer cihazdaki onay bekleniyor.</string>
@@ -157,6 +162,11 @@
     <string name="world_watch_ended" formatted="false">İzlediğin oyun kapandı: herkes ayrıldı</string>
     <string name="game_start" formatted="false">Oyunu başlat</string>
     <string name="game_again" formatted="false">Yeniden oyna</string>
+    <string name="game_course">Parkur: %1$s</string>
+    <string name="game_course_choose" formatted="false">Parkur seç</string>
+    <string name="game_course_plain" formatted="false">Her sunucudaki üç delik</string>
+    <string name="game_course_row">%1$s: %2$s delik, par %3$s</string>
+    <string name="game_courses_failed" formatted="false">Parkurlar okunamadı; yeniden dene</string>
     <string name="game_leave" formatted="false">Oyundan çık</string>
     <string name="game_join" formatted="false">Katıl ve oyna</string>
     <string name="game_main" formatted="false">Oyna ya da zıpla</string>
@@ -205,4 +215,352 @@
     <string name="sealed_write" formatted="false">Şifreli mesaj gönder</string>
     <string name="message_deleted" formatted="false">Silinen mesaj</string>
     <string name="sealed_not_sent" formatted="false">Şifreli konuşmada gönderilmedi; okunabilir biçimde de gönderilmedi.</string>
+    <string name="join_server" formatted="false">Sunucuya katıl</string>
+    <string name="invite_field" formatted="false">Davet Kodu</string>
+    <string name="close" formatted="false">Kapat</string>
+    <string name="pinned_messages" formatted="false">Sabitlenmiş Mesajlar</string>
+    <string name="pins_empty" formatted="false">Henüz sabitlenmiş mesaj yok</string>
+    <string name="pin" formatted="false">Sabitle</string>
+    <string name="unpin" formatted="false">Sabitlemeyi Kaldır</string>
+    <string name="search" formatted="false">Arama</string>
+    <string name="search_field" formatted="false">Ara…</string>
+    <string name="search_none" formatted="false">Eşleşme bulunamadı</string>
+    <string name="search_short" formatted="false">En az iki harfle ara.</string>
+    <string name="saved" formatted="false">Kaydedilenler</string>
+    <string name="saved_empty" formatted="false">Henüz kayıt yok</string>
+    <string name="saved_unavailable" formatted="false">Artık erişilemeyen kaydedilmiş mesaj</string>
+    <string name="saved_remove" formatted="false">Kaydedilenlerden kaldır</string>
+    <string name="save_for_later" formatted="false">Sonra oku</string>
+    <string name="saved_added" formatted="false">Mesaj kaydedilenlere eklendi.</string>
+    <string name="saved_already" formatted="false">Bu mesaj zaten kaydedilenlerde.</string>
+    <string name="share_out" formatted="false">Paylaş</string>
+    <string name="app_lock_setting" formatted="false">Parmak izi, yüz veya ekran kilidiyle kilitle</string>
+    <string name="app_locked" formatted="false">Bridge kilitli</string>
+    <string name="app_unlock" formatted="false">Kilidi aç</string>
+    <string name="notices_server" formatted="false">Bu sunucuda bildir</string>
+    <string name="notices_every" formatted="false">Her mesaj</string>
+    <string name="notices_mentions" formatted="false">Yalnız bahsetmeler</string>
+    <string name="notices_silent" formatted="false">Sessiz</string>
+    <string name="profile" formatted="false">Profil</string>
+    <string name="profile_name" formatted="false">Görünen Ad</string>
+    <string name="profile_bio" formatted="false">Hakkımda</string>
+    <string name="profile_pronouns" formatted="false">Zamirler</string>
+    <string name="dm_from" formatted="false">Kimden DM alabilirim</string>
+    <string name="dm_everyone" formatted="false">Herkes</string>
+    <string name="dm_friends" formatted="false">Yalnızca arkadaşlar</string>
+    <string name="dm_nobody" formatted="false">Kimse</string>
+    <string name="profile_hidden" formatted="false">Çevrimiçi olduğumu gizle</string>
+    <string name="invite_people" formatted="false">Kişileri Davet Et</string>
+    <string name="server_name" formatted="false">Sunucu adı</string>
+    <string name="server_leave" formatted="false">Sunucudan ayrıl</string>
+    <string name="world_wave" formatted="false">El salla</string>
+    <string name="world_cheer" formatted="false">Sevin</string>
+    <string name="world_dance" formatted="false">Dans et</string>
+    <string name="world_sit" formatted="false">Otur</string>
+    <string name="world_stand" formatted="false">Ayağa kalk</string>
+    <string name="world_remove">%1$s adlı kişiyi dünyadan çıkar</string>
+    <string name="world_report_harassment" formatted="false">Bildir: taciz</string>
+    <string name="world_report_name" formatted="false">Bildir: rahatsız edici ad</string>
+    <string name="world_report_disruption" formatted="false">Bildir: rahatsızlık verme</string>
+    <string name="world_report_other" formatted="false">Bildir: diğer</string>
+    <string name="world_reported" formatted="false">Bildirim moderatörlere iletildi</string>
+    <string name="world_err_report" formatted="false">Bildirim gönderilemedi</string>
+    <string name="world_look" formatted="false">Avatarımı değiştir</string>
+    <string name="world_look_done" formatted="false">Avatar tamam</string>
+    <string name="world_part_skin">Ten: %1$s/%2$s</string>
+    <string name="world_part_hair">Saç: %1$s/%2$s</string>
+    <string name="world_part_hair_color">Saç rengi: %1$s/%2$s</string>
+    <string name="world_part_top">Üst: %1$s/%2$s</string>
+    <string name="world_part_bottom">Alt: %1$s/%2$s</string>
+    <string name="world_part_hat">Şapka: %1$s/%2$s</string>
+    <string name="games_results" formatted="false">Sonuçlar ve başarımlar</string>
+    <string name="games_ranking" formatted="false">Bu topluluğun sıralaması</string>
+    <string name="games_nobody_played" formatted="false">Burada henüz biten bir tur yok.</string>
+    <string name="games_rank">%1$s. %2$s: %4$s turda %3$s galibiyet</string>
+    <string name="games_own" formatted="false">Senin oyunların</string>
+    <string name="games_record">%1$s: %3$s turda %2$s galibiyet</string>
+    <string name="cups_title" formatted="false">Turnuvalar</string>
+    <string name="cup_none" formatted="false">Henüz turnuva yok.</string>
+    <string name="cup_open">kayıt açık, %1$s/%2$s oyuncu</string>
+    <string name="cup_running" formatted="false">sürüyor</string>
+    <string name="cup_winner">kazanan: %1$s</string>
+    <string name="cup_leave_ask" formatted="false">Turnuvadan ayrılıyor musun? Başladıysa rakibin bir üst tura geçer:</string>
+    <string name="join" formatted="false">Katıl</string>
+    <string name="leave" formatted="false">Ayrıl</string>
+    <string name="picture_take" formatted="false">Fotoğraf çek</string>
+    <string name="pictures_choose" formatted="false">En çok on fotoğraf seç</string>
+    <string name="picture_unreadable" formatted="false">Bu fotoğraf okunamadı</string>
+    <string name="pictures_sending" formatted="false">Fotoğraflar gönderiliyor…</string>
+    <string name="file_open" formatted="false">Dosyayı aç</string>
+    <string name="file_no_app" formatted="false">Bu telefonda bu dosyayı açacak bir uygulama yok</string>
+    <string name="file_unavailable" formatted="false">Dosya açılamadı</string>
+    <string name="channel_unread" formatted="false">Yeni mesajlar var</string>
+    <string name="events" formatted="false">Etkinlikler</string>
+    <string name="events_none" formatted="false">Etkinlik yok.</string>
+    <string name="event_going" formatted="false">Katılıyorum</string>
+    <string name="event_maybe" formatted="false">İlgileniyorum</string>
+    <string name="event_not_going" formatted="false">Katılmıyorum</string>
+    <string name="event_people">Gelecekler: %1$s</string>
+    <string name="event_place" formatted="false">Yer</string>
+    <string name="inbox" formatted="false">Bildirimler</string>
+    <string name="inbox_all" formatted="false">Tümü</string>
+    <string name="inbox_mentions" formatted="false">Bahsetmeler</string>
+    <string name="inbox_replies" formatted="false">Yanıtlar</string>
+    <string name="inbox_directs" formatted="false">Özel mesajlar</string>
+    <string name="inbox_read_all" formatted="false">Tümünü okundu say</string>
+    <string name="inbox_none" formatted="false">Yeni bildirim yok</string>
+    <string name="polls" formatted="false">Anketler</string>
+    <string name="poll_new" formatted="false">Yeni anket</string>
+    <string name="poll_create" formatted="false">Anket oluştur</string>
+    <string name="poll_question" formatted="false">Anket sorusu</string>
+    <string name="poll_options_needed" formatted="false">Her satıra bir tane olmak üzere 2–10 seçenek gerekli.</string>
+    <string name="poll_changeable" formatted="false">Oy değiştirilebilir</string>
+    <string name="poll_duration" formatted="false">Anket süresi</string>
+    <string name="poll_no_end" formatted="false">Süresiz</string>
+    <string name="poll_load_failed" formatted="false">Anketler yüklenemedi.</string>
+    <string name="polls_none" formatted="false">Bu kanalda henüz anket yok.</string>
+    <string name="poll_votes">%1$s oy</string>
+    <string name="poll_closed" formatted="false">Oylama bitti</string>
+    <string name="poll_ends">Bitiş: %1$s</string>
+    <string name="poll_several" formatted="false">Çoklu seçim</string>
+    <string name="poll_fixed" formatted="false">Bu ankette oy değişikliği kapalı.</string>
+    <string name="poll_mine" formatted="false">senin oyun</string>
+    <string name="poll_take_back" formatted="false">Oyumu geri al</string>
+    <string name="remind" formatted="false">Hatırlat</string>
+    <string name="remind_remove" formatted="false">Hatırlatıcıyı kaldır</string>
+    <string name="reminded_at">Hatırlatıldı · %1$s</string>
+    <string name="reminder" formatted="false">Hatırlatıcı</string>
+    <string name="one_hour" formatted="false">1 saat</string>
+    <string name="one_day" formatted="false">24 saat</string>
+    <string name="seven_days" formatted="false">7 gün</string>
+    <string name="notes_tasks" formatted="false">Notlar ve görevler</string>
+    <string name="pages" formatted="false">Sayfalar</string>
+    <string name="tasks" formatted="false">Görevler</string>
+    <string name="no_pages" formatted="false">Bu kanalda henüz sayfa yok.</string>
+    <string name="page_title" formatted="false">Başlık</string>
+    <string name="page_text" formatted="false">Metin</string>
+    <string name="page_saving" formatted="false">Kaydediliyor…</string>
+    <string name="page_refused" formatted="false">Topluluğun kuralları bu metne izin vermiyor.</string>
+    <string name="page_too_long" formatted="false">Bu sayfa, bir sayfanın olabileceğinden uzun olurdu.</string>
+    <string name="page_title_taken" formatted="false">Bu başlıkta bir sayfa zaten var.</string>
+    <string name="page_gone" formatted="false">Bu sayfa artık yok ya da artık buraya yazamazsın.</string>
+    <string name="page_not_sent" formatted="false">Yazdıklarının bir kısmı gönderilemedi ve saklanmadı.</string>
+    <string name="page_together" formatted="false">Bu sayfadaki herkes seninle aynı anda yazabilir.</string>
+    <string name="page_others_here" formatted="false">Burada yazan diğerleri</string>
+    <string name="page_caret_at">%1$s: %2$s. satır, %3$s. sütun</string>
+    <string name="page_failed" formatted="false">Olmadı. Biraz sonra yeniden dene.</string>
+    <string name="no_tasks" formatted="false">Bu kanalda henüz görev yok.</string>
+    <string name="task_title" formatted="false">Ne yapılacak?</string>
+    <string name="task_add" formatted="false">Ekle</string>
+    <string name="due_date" formatted="false">Son gün</string>
+    <string name="thread_title" formatted="false">İş parçacığı</string>
+    <string name="reply_in_thread" formatted="false">İş Parçacığında Yanıtla</string>
+    <string name="reply_count">%1$s yanıt</string>
+    <string name="forum_new_post" formatted="false">Yeni ileti</string>
+    <string name="forum_create_post" formatted="false">İletiyi oluştur</string>
+    <string name="forum_post_title" formatted="false">İleti başlığı</string>
+    <string name="forum_first_message" formatted="false">İlk mesaj (isteğe bağlı)</string>
+    <string name="forum_empty" formatted="false">Bu forumda henüz ileti yok.</string>
+    <string name="forum_pinned" formatted="false">Sabitlenmiş</string>
+    <string name="forum_locked" formatted="false">Kilitli</string>
+    <string name="forum_lock" formatted="false">Kilitle</string>
+    <string name="forum_unlock" formatted="false">Kilidi aç</string>
+    <string name="forum_load_failed" formatted="false">Forum iletileri yüklenemedi.</string>
+    <string name="bots_listed" formatted="false">Bot kataloğu</string>
+    <string name="bots_none" formatted="false">Katalogda bot yok.</string>
+    <string name="bot_add" formatted="false">Sunucuya ekle</string>
+    <string name="bot_add_ask">%1$s eklensin mi? İstediği izinler: %2$s</string>
+    <string name="bot_remove" formatted="false">Sunucudan kaldır</string>
+    <string name="bot_scope_commands" formatted="false">komutlarını almak</string>
+    <string name="bot_scope_reply" formatted="false">komutları yanıtlamak</string>
+    <string name="pkg_title" formatted="false">Marketplace</string>
+    <string name="pkg_kind_theme" formatted="false">Temalar</string>
+    <string name="pkg_kind_game" formatted="false">Oyunlar</string>
+    <string name="pkg_kind_template" formatted="false">Topluluk şablonları</string>
+    <string name="pkg_search" formatted="false">Paket ara</string>
+    <string name="pkg_none" formatted="false">Burada henüz paket yok</string>
+    <string name="pkg_more">Daha fazla göster (%1$s/%2$s)</string>
+    <string name="pkg_by">%1$s yayımladı</string>
+    <string name="pkg_verified">%1$s alan adıyla doğrulandı</string>
+    <string name="pkg_not_verified" formatted="false">Yayıncının kimliği doğrulanmadı</string>
+    <string name="pkg_whole" formatted="false">İmza bu cihazda denetlendi: paket, yayıncının imzaladığıyla aynı</string>
+    <string name="pkg_changed" formatted="false">İmza doğru değil; paket kullanılmadı</string>
+    <string name="pkg_unchecked" formatted="false">Paket alınamadığı için imza denetlenemedi</string>
+    <string name="pkg_wants" formatted="false">Şunlara izin verirsin</string>
+    <string name="pkg_wants_nothing" formatted="false">Hiçbir izin istemiyor</string>
+    <string name="pkg_install" formatted="false">Kur</string>
+    <string name="pkg_remove" formatted="false">Kaldır</string>
+    <string name="pkg_installed" formatted="false">Kurulu olanlar</string>
+    <string name="pkg_use_template" formatted="false">Bu şablonla topluluk oluştur</string>
+    <string name="pkg_community_name" formatted="false">Yeni topluluğun adı</string>
+    <string name="pkg_created" formatted="false">Topluluk oluşturuldu</string>
+    <string name="pkg_blocked">Durduruldu: %1$s</string>
+    <string name="pkg_not_available" formatted="false">Bu paket artık kurulamıyor</string>
+    <string name="pkg_key_changed" formatted="false">Yayıncının anahtarı değişti</string>
+    <string name="pkg_key_changed_about">Bu, yayıncı anahtarını yenilediğinde olur; ama başka biri onun yerine geçtiğinde de olur. Emin değilsen önce yayıncıya sor. Yeni anahtar: %1$s</string>
+    <string name="pkg_accept_key" formatted="false">Yeni anahtarı kabul et</string>
+    <string name="pkg_elsewhere" formatted="false">Hesabına kurulur. Temalar ve oyunlar Bridge\'in web ve bilgisayar uygulamasında kullanılır.</string>
+    <string name="pkg_needs_community" formatted="false">Bir eklenti kurmak için önce yönettiğin bir topluluğu aç</string>
+    <string name="pkg_games_off" formatted="false">Bu sunucuda oyun arayüzü kapalı</string>
+    <string name="pkg_newer_bridge" formatted="false">Daha yeni bir Bridge sürümü gerekiyor</string>
+    <string name="pkg_older_bridge" formatted="false">Bu Bridge sürümü için yapılmamış</string>
+    <string name="pkg_only_browser" formatted="false">Bu paket yalnızca tarayıcı içindir</string>
+    <string name="pkg_too_many" formatted="false">Sınıra ulaşıldı</string>
+    <string name="pkg_older_version" formatted="false">Kurulu sürüm daha yeni</string>
+    <string name="pkg_perm_messages_read" formatted="false">Bu toplulukta yazılan mesajları okumak</string>
+    <string name="pkg_perm_messages_send" formatted="false">Bu toplulukta mesaj yazmak</string>
+    <string name="pkg_perm_messages_delete" formatted="false">Bu topluluktaki mesajları silmek</string>
+    <string name="pkg_perm_members_read" formatted="false">Kimlerin katıldığını görmek</string>
+    <string name="pkg_perm_roles_assign" formatted="false">Başkaları üzerinde yetkisi olmayan rolleri vermek</string>
+    <string name="pkg_perm_presence_write" formatted="false">Oynarken durumunu göstermek</string>
+    <string name="pkg_perm_voice_party" formatted="false">Sesli kanalda takımını kurmak</string>
+    <string name="pkg_perm_unknown">Bilinmeyen izin: %1$s</string>
+    <string name="pkg_all_categories" formatted="false">Bütün kategoriler</string>
+    <string name="pkg_cat_dark" formatted="false">Koyu</string>
+    <string name="pkg_cat_light" formatted="false">Açık</string>
+    <string name="pkg_cat_contrast" formatted="false">Yüksek karşıtlık</string>
+    <string name="pkg_cat_colorful" formatted="false">Renkli</string>
+    <string name="pkg_cat_minimal" formatted="false">Sade</string>
+    <string name="pkg_cat_other" formatted="false">Diğer</string>
+    <string name="pkg_cat_moderation" formatted="false">Moderasyon</string>
+    <string name="pkg_cat_welcome" formatted="false">Karşılama</string>
+    <string name="pkg_cat_fun" formatted="false">Eğlence</string>
+    <string name="pkg_cat_tools" formatted="false">Araçlar</string>
+    <string name="pkg_cat_integration" formatted="false">Bağlantılar</string>
+    <string name="pkg_cat_action" formatted="false">Aksiyon</string>
+    <string name="pkg_cat_adventure" formatted="false">Macera</string>
+    <string name="pkg_cat_board" formatted="false">Masa oyunu</string>
+    <string name="pkg_cat_cards" formatted="false">Kart oyunu</string>
+    <string name="pkg_cat_puzzle" formatted="false">Bulmaca</string>
+    <string name="pkg_cat_racing" formatted="false">Yarış</string>
+    <string name="pkg_cat_role" formatted="false">Rol yapma</string>
+    <string name="pkg_cat_simulation" formatted="false">Simülasyon</string>
+    <string name="pkg_cat_sports" formatted="false">Spor</string>
+    <string name="pkg_cat_strategy" formatted="false">Strateji</string>
+    <string name="pkg_cat_community" formatted="false">Topluluk</string>
+    <string name="pkg_cat_gaming" formatted="false">Oyun</string>
+    <string name="pkg_cat_education" formatted="false">Eğitim</string>
+    <string name="pkg_cat_work" formatted="false">İş</string>
+    <string name="pkg_cat_creative" formatted="false">Yaratıcı</string>
+    <string name="pkg_cat_technology" formatted="false">Teknoloji</string>
+    <string name="call_leave" formatted="false">Ses kanalından ayrıl</string>
+    <string name="call_mute" formatted="false">Sustur</string>
+    <string name="call_unmute" formatted="false">Sesi Aç</string>
+    <string name="call_deafen" formatted="false">Sesi Kes</string>
+    <string name="call_undeafen" formatted="false">Dinlemeyi Aç</string>
+    <string name="call_speaking" formatted="false">Konuşuyor</string>
+    <string name="call_mic_off" formatted="false">mikrofonu kapalı</string>
+    <string name="call_connecting" formatted="false">Bağlanıyor…</string>
+    <string name="call_lost" formatted="false">Arama bağlantısı koptu</string>
+    <string name="call_failed" formatted="false">Arama bağlantısı kurulamadı</string>
+    <string name="call_not_joined" formatted="false">Ses kanalına bağlanılamadı</string>
+    <string name="call_alone" formatted="false">Henüz kimse katılmadı</string>
+    <string name="call_on" formatted="false">Sese bağlı</string>
+    <string name="call_channel" formatted="false">Ses Kanalı</string>
+    <string name="call_camera_on" formatted="false">Kamerayı aç</string>
+    <string name="call_camera_off" formatted="false">Kamerayı kapat</string>
+    <string name="call_no_camera" formatted="false">Kamera bulunamadı</string>
+    <string name="call_camera_not_allowed" formatted="false">Bridge\'in kamerayı kullanmasına izin verilmedi</string>
+    <string name="call_camera_failed" formatted="false">Kamera açılamadı</string>
+    <string name="call_screen_on" formatted="false">Ekranı paylaş</string>
+    <string name="call_screen_off" formatted="false">Paylaşmayı durdur</string>
+    <string name="call_screen_sharing" formatted="false">Ekran paylaşılıyor</string>
+    <string name="call_screen_failed" formatted="false">Ekran paylaşımı başlatılamadı veya kesildi</string>
+    <string name="call_video_unreadable" formatted="false">Bu telefon bu görüntüyü gösteremiyor</string>
+    <string name="call_kind_camera" formatted="false">Kamera</string>
+    <string name="call_kind_screen" formatted="false">Ekran</string>
+    <string name="stage_channel" formatted="false">Sahne</string>
+    <string name="stage_live" formatted="false">Canlı</string>
+    <string name="stage_leave" formatted="false">Sahneden ayrıl</string>
+    <string name="stage_listen" formatted="false">Dinleyici ol</string>
+    <string name="stage_hand_up" formatted="false">El kaldır</string>
+    <string name="stage_hand_down" formatted="false">Elini indir</string>
+    <string name="stage_speak" formatted="false">Konuşmacı ol</string>
+    <string name="stage_live_start" formatted="false">Canlı olarak işaretle</string>
+    <string name="stage_live_end" formatted="false">Canlıyı bitir</string>
+    <string name="stage_topic_change" formatted="false">Konuyu değiştir</string>
+    <string name="stage_speakers" formatted="false">Konuşmacılar</string>
+    <string name="stage_listeners" formatted="false">Dinleyiciler</string>
+    <string name="stage_promote" formatted="false">Konuşmacı yap</string>
+    <string name="stage_demote" formatted="false">Dinleyici yap</string>
+    <string name="stage_you_speak" formatted="false">Artık konuşmacısın. Mikrofonun kapalı; konuşmak için aç.</string>
+    <string name="stage_you_listen" formatted="false">Artık dinleyicisin.</string>
+    <string name="stage_refused" formatted="false">Sahne işlemi tamamlanamadı.</string>
+    <string name="stage_role_refused" formatted="false">Sahnedeki rolün değiştirilemedi.</string>
+    <string name="stage_unavailable" formatted="false">Bu sahneye katılamadın.</string>
+    <string name="soundboard" formatted="false">Ses panosu</string>
+    <string name="sound_play" formatted="false">Çal</string>
+    <string name="sound_played_by">%1$s bir ses çaldı: %2$s</string>
+    <string name="sounds_none" formatted="false">Burada ses yok.</string>
+    <string name="sounds_not_found" formatted="false">Aramanla eşleşen ses yok.</string>
+    <string name="sound_locked" formatted="false">Bu sesi çalma iznin yok</string>
+    <string name="sound_search" formatted="false">Ses ara</string>
+    <string name="sound_players" formatted="false">Ses çalanlar</string>
+    <string name="ring_start">%1$s kişisini ara</string>
+    <string name="ring_start_video">%1$s ile görüntülü arama başlat</string>
+    <string name="ring_incoming">%1$s sizi arıyor…</string>
+    <string name="ring_accept" formatted="false">Aramayı kabul et</string>
+    <string name="ring_decline" formatted="false">Aramayı reddet</string>
+    <string name="ring_end" formatted="false">Aramayı sonlandır</string>
+    <string name="ring_calling">%1$s aranıyor…</string>
+    <string name="ring_active">%1$s ile görüşüyorsun</string>
+    <string name="ring_declined" formatted="false">Arama reddedildi.</string>
+    <string name="ring_no_answer" formatted="false">Yanıt yok.</string>
+    <string name="ring_missed" formatted="false">Cevapsız arama</string>
+    <string name="ring_ended" formatted="false">Çağrı sonlandı</string>
+    <string name="ring_elsewhere" formatted="false">Arama başka bir cihazında yanıtlandı.</string>
+    <string name="talk_kept" formatted="false">Sunucuya ulaşılamadı; bu sohbet bu cihazda en son okunduğu hâliyle gösteriliyor.</string>
+    <string name="notices_channel">#%1$s kanalında bildir</string>
+    <string name="notices_as_server" formatted="false">Sunucudaki gibi</string>
+    <string name="quiet_hours" formatted="false">Sessiz saatler</string>
+    <string name="quiet_from">Başlangıç: %1$s</string>
+    <string name="quiet_until">Bitiş: %1$s</string>
+    <string name="quiet_about" formatted="false">Bu saatlerde mesaj sesleri çalmaz; gece yarısını geçen bir aralık ertesi güne sürer. Yalnız bu cihazda.</string>
+    <string name="picture_choose" formatted="false">Resim seç</string>
+    <string name="picture_remove" formatted="false">Resmi kaldır</string>
+    <string name="picture_bad" formatted="false">Bu dosya kullanılabilir bir resim değil.</string>
+    <string name="notice_no_words" formatted="false">Yeni mesaj</string>
+    <string name="notices_messages" formatted="false">Mesajlar</string>
+    <string name="security" formatted="false">Hesap güvenliği</string>
+    <string name="security_load_failed" formatted="false">Güvenlik ayarları yüklenemedi.</string>
+    <string name="password_change" formatted="false">Parolayı değiştir</string>
+    <string name="password_new" formatted="false">Yeni parola</string>
+    <string name="password_repeat" formatted="false">Yeni parola, bir daha</string>
+    <string name="passwords_differ" formatted="false">İki yeni parola aynı değil.</string>
+    <string name="password_changed" formatted="false">Parola değişti. Diğer bütün oturumlar kapandı.</string>
+    <string name="password_new_length" formatted="false">Yeni parola 8 ile 128 karakter arasında olmalı.</string>
+    <string name="password_common" formatted="false">Bu şifre saldırganların ilk denediği şifrelerden. Başka bir şifre seç.</string>
+    <string name="password_is_name" formatted="false">Şifre kullanıcı adıyla aynı olamaz.</string>
+    <string name="password_leaked" formatted="false">Bu şifre yayımlanmış sızıntı listelerinde geçiyor. Başka bir şifre seç.</string>
+    <string name="password_needed" formatted="false">Bu işlem için şifrenizi yeniden girin.</string>
+    <string name="two_factor" formatted="false">İki adımlı doğrulama</string>
+    <string name="two_factor_is_on">Açık. Kalan yedek kod: %1$s.</string>
+    <string name="two_factor_is_off" formatted="false">Kapalı: hesabı yalnız parola koruyor.</string>
+    <string name="two_factor_start" formatted="false">İki adımlı doğrulamayı aç</string>
+    <string name="two_factor_stop" formatted="false">İki adımlı doğrulamayı kapat</string>
+    <string name="two_factor_key">Karekodu doğrulama uygulamanla tara ya da şu anahtarı yaz: %1$s. Sonra uygulamadaki kodu gir.</string>
+    <string name="two_factor_verify" formatted="false">Doğrula</string>
+    <string name="two_factor_hint" formatted="false">Doğrulama uygulamanızdaki kodu veya yedek kodu girin.</string>
+    <string name="backup_codes_new" formatted="false">Yeni yedek kodlar al</string>
+    <string name="backup_codes_once" formatted="false">Bu yedek kodlar bir daha gösterilmez; eskileri artık geçmez. Her biri bir kez kullanılır. Güvenli bir yerde sakla.</string>
+    <string name="email_change" formatted="false">Adresi değiştir</string>
+    <string name="email_field" formatted="false">E-posta adresi</string>
+    <string name="email_confirmed">%1$s, doğrulandı</string>
+    <string name="email_unconfirmed">%1$s, henüz doğrulanmadı</string>
+    <string name="email_resend" formatted="false">Doğrulama iletisini yeniden gönder</string>
+    <string name="email_sent" formatted="false">Doğrulama iletisi gönderildi. Adres, iletideki bağlantı açılınca geçerli olur.</string>
+    <string name="email_none" formatted="false">Adres yok: parola unutulursa hesap kurtarılamaz.</string>
+    <string name="passkeys" formatted="false">Geçiş anahtarları</string>
+    <string name="passkeys_none" formatted="false">Geçiş anahtarı yok. Yenisi web sürümünden eklenir.</string>
+    <string name="passkey_last" formatted="false">Bu geçiş anahtarı silinmedi: onsuz hesabına giremeyebilirsin. Önce parola belirle, kurtarma e-postanı doğrula ya da başka bir yere geçiş anahtarı ekle.</string>
+    <string name="passkey_removed" formatted="false">Geçiş anahtarı silindi. Diğer oturumlar kapatıldı.</string>
+    <string name="passkey_never" formatted="false">henüz kullanılmadı</string>
+    <string name="passkey_times">Eklendi: %1$s · Son kullanım: %2$s</string>
+    <string name="passkey_device" formatted="false">Bilgisayarın veya cihazın kendisi</string>
+    <string name="passkey_phone" formatted="false">Telefon veya tablet</string>
+    <string name="passkey_security_key" formatted="false">Güvenlik anahtarı</string>
+    <string name="passkey_manager" formatted="false">Parola yöneticisi</string>
+    <string name="passkey_other" formatted="false">Geçiş anahtarı</string>
+    <string name="passkey_rename" formatted="false">Yeniden adlandır</string>
+    <string name="passkey_remove" formatted="false">Kaldır</string>
 </resources>

@@ -13,6 +13,8 @@
     <string name="verify" formatted="false">確認</string>
     <string name="back" formatted="false">戻る</string>
     <string name="sign_out" formatted="false">サインアウト</string>
+    <string name="sign_out_everywhere" formatted="false">すべての場所でサインアウト</string>
+    <string name="sign_out_everywhere_hint" formatted="false">このデバイスを含むすべてのデバイスのセッションが終了します。</string>
     <string name="sign_in_missing" formatted="false">ユーザー名とパスワードが必要です。</string>
     <string name="wrong_credentials" formatted="false">ユーザー名またはパスワードが正しくありません。</string>
     <string name="wrong_code" formatted="false">そのコードは正しくありません。</string>
@@ -59,9 +61,12 @@
     <string name="theme_midnight" formatted="false">ミッドナイト</string>
     <string name="theme_aurora" formatted="false">オーロラ</string>
     <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="theme_contrast" formatted="false">ハイコントラスト</string>
     <string name="second_factor" formatted="false">これには認証アプリのコードかバックアップコードが必要です。</string>
     <string name="pair_code" formatted="false">もう一方のデバイスのコード</string>
     <string name="pair_open" formatted="false">別のデバイスでログイン</string>
+    <string name="create_account" formatted="false">アカウント作成</string>
+    <string name="forgot_password" formatted="false">パスワードをお忘れですか？</string>
     <string name="pair_help" formatted="false">ログイン済みのデバイスのカメラで読み取るか、「設定 › セキュリティ」でコードを入力し、そこで許可してください。</string>
     <string name="pair_getting" formatted="false">コードを取得しています…</string>
     <string name="pair_waiting" formatted="false">別のデバイスでの許可を待っています。</string>
@@ -157,6 +162,11 @@
     <string name="world_watch_ended" formatted="false">観戦していたゲームは全員が抜けたため終了しました</string>
     <string name="game_start" formatted="false">ゲームを始める</string>
     <string name="game_again" formatted="false">もう一度遊ぶ</string>
+    <string name="game_course">コース：%1$s</string>
+    <string name="game_course_choose" formatted="false">コースを選ぶ</string>
+    <string name="game_course_plain" formatted="false">どのサーバーにもある 3 ホール</string>
+    <string name="game_course_row">%1$s：%2$s ホール、パー %3$s</string>
+    <string name="game_courses_failed" formatted="false">コースを読み込めませんでした。もう一度お試しください</string>
     <string name="game_leave" formatted="false">ゲームをやめる</string>
     <string name="game_join" formatted="false">参加して遊ぶ</string>
     <string name="game_main" formatted="false">プレイまたはジャンプ</string>
@@ -205,4 +215,352 @@
     <string name="sealed_write" formatted="false">暗号化されたメッセージ</string>
     <string name="message_deleted" formatted="false">削除されたメッセージ</string>
     <string name="sealed_not_sent" formatted="false">暗号化された会話で送信されませんでした。暗号化なしでも送信していません。</string>
+    <string name="join_server" formatted="false">サーバーに参加</string>
+    <string name="invite_field" formatted="false">招待コード</string>
+    <string name="close" formatted="false">閉じる</string>
+    <string name="pinned_messages" formatted="false">ピン留めされたメッセージ</string>
+    <string name="pins_empty" formatted="false">ピン留めされたメッセージはまだありません</string>
+    <string name="pin" formatted="false">固定</string>
+    <string name="unpin" formatted="false">固定解除</string>
+    <string name="search" formatted="false">検索</string>
+    <string name="search_field" formatted="false">検索…</string>
+    <string name="search_none" formatted="false">結果が見つかりません</string>
+    <string name="search_short" formatted="false">2文字以上で検索してください。</string>
+    <string name="saved" formatted="false">保存済み</string>
+    <string name="saved_empty" formatted="false">まだ保存されたものはありません</string>
+    <string name="saved_unavailable" formatted="false">アクセスできなくなった保存済みメッセージ</string>
+    <string name="saved_remove" formatted="false">保存済みから削除</string>
+    <string name="save_for_later" formatted="false">後で読むために保存</string>
+    <string name="saved_added" formatted="false">メッセージを保存済み一覧に追加しました。</string>
+    <string name="saved_already" formatted="false">このメッセージはすでに保存済み一覧にあります。</string>
+    <string name="share_out" formatted="false">共有</string>
+    <string name="app_lock_setting" formatted="false">指紋、顔、または画面ロックでロック</string>
+    <string name="app_locked" formatted="false">Bridge はロックされています</string>
+    <string name="app_unlock" formatted="false">ロック解除</string>
+    <string name="notices_server" formatted="false">このサーバーの通知</string>
+    <string name="notices_every" formatted="false">すべてのメッセージ</string>
+    <string name="notices_mentions" formatted="false">メンションのみ</string>
+    <string name="notices_silent" formatted="false">ミュート</string>
+    <string name="profile" formatted="false">プロフィール</string>
+    <string name="profile_name" formatted="false">表示名</string>
+    <string name="profile_bio" formatted="false">自己紹介</string>
+    <string name="profile_pronouns" formatted="false">代名詞</string>
+    <string name="dm_from" formatted="false">DM を受け取れる相手</string>
+    <string name="dm_everyone" formatted="false">全員</string>
+    <string name="dm_friends" formatted="false">友達のみ</string>
+    <string name="dm_nobody" formatted="false">誰も許可しない</string>
+    <string name="profile_hidden" formatted="false">オンラインであることを隠す</string>
+    <string name="invite_people" formatted="false">メンバーを招待</string>
+    <string name="server_name" formatted="false">サーバー名</string>
+    <string name="server_leave" formatted="false">サーバーから退出</string>
+    <string name="world_wave" formatted="false">手を振る</string>
+    <string name="world_cheer" formatted="false">喜ぶ</string>
+    <string name="world_dance" formatted="false">踊る</string>
+    <string name="world_sit" formatted="false">座る</string>
+    <string name="world_stand" formatted="false">立つ</string>
+    <string name="world_remove">%1$sさんをワールドから退出させる</string>
+    <string name="world_report_harassment" formatted="false">報告: 嫌がらせ</string>
+    <string name="world_report_name" formatted="false">報告: 不快な名前</string>
+    <string name="world_report_disruption" formatted="false">報告: 妨害行為</string>
+    <string name="world_report_other" formatted="false">報告: その他</string>
+    <string name="world_reported" formatted="false">報告をモデレーターに送信しました</string>
+    <string name="world_err_report" formatted="false">報告を送信できませんでした</string>
+    <string name="world_look" formatted="false">アバターを変更</string>
+    <string name="world_look_done" formatted="false">アバター完了</string>
+    <string name="world_part_skin">肌: %1$s/%2$s</string>
+    <string name="world_part_hair">髪型: %1$s/%2$s</string>
+    <string name="world_part_hair_color">髪の色: %1$s/%2$s</string>
+    <string name="world_part_top">上着: %1$s/%2$s</string>
+    <string name="world_part_bottom">下: %1$s/%2$s</string>
+    <string name="world_part_hat">帽子: %1$s/%2$s</string>
+    <string name="games_results" formatted="false">結果と実績</string>
+    <string name="games_ranking" formatted="false">このコミュニティのランキング</string>
+    <string name="games_nobody_played" formatted="false">ここではまだ終わったラウンドがありません。</string>
+    <string name="games_rank">%1$s. %2$s：%4$s戦%3$s勝</string>
+    <string name="games_own" formatted="false">あなたのゲーム</string>
+    <string name="games_record">%1$s：%3$s戦%2$s勝</string>
+    <string name="cups_title" formatted="false">トーナメント</string>
+    <string name="cup_none" formatted="false">トーナメントはまだありません。</string>
+    <string name="cup_open">参加受付中、%2$s人中%1$s人</string>
+    <string name="cup_running" formatted="false">進行中</string>
+    <string name="cup_winner">優勝：%1$s</string>
+    <string name="cup_leave_ask" formatted="false">トーナメントを抜けますか？開始後は対戦相手が勝ち進みます：</string>
+    <string name="join" formatted="false">参加</string>
+    <string name="leave" formatted="false">退出</string>
+    <string name="picture_take" formatted="false">写真を撮る</string>
+    <string name="pictures_choose" formatted="false">写真を10枚まで選ぶ</string>
+    <string name="picture_unreadable" formatted="false">この写真を読み込めませんでした</string>
+    <string name="pictures_sending" formatted="false">写真を送信しています…</string>
+    <string name="file_open" formatted="false">ファイルを開く</string>
+    <string name="file_no_app" formatted="false">この端末にはこのファイルを開けるアプリがありません</string>
+    <string name="file_unavailable" formatted="false">ファイルを開けませんでした</string>
+    <string name="channel_unread" formatted="false">新しいメッセージがあります</string>
+    <string name="events" formatted="false">イベント</string>
+    <string name="events_none" formatted="false">イベントはありません。</string>
+    <string name="event_going" formatted="false">参加する</string>
+    <string name="event_maybe" formatted="false">興味あり</string>
+    <string name="event_not_going" formatted="false">参加しない</string>
+    <string name="event_people">参加予定: %1$s</string>
+    <string name="event_place" formatted="false">場所</string>
+    <string name="inbox" formatted="false">通知</string>
+    <string name="inbox_all" formatted="false">すべて</string>
+    <string name="inbox_mentions" formatted="false">メンション</string>
+    <string name="inbox_replies" formatted="false">返信</string>
+    <string name="inbox_directs" formatted="false">プライベートメッセージ</string>
+    <string name="inbox_read_all" formatted="false">すべて既読にする</string>
+    <string name="inbox_none" formatted="false">新しい通知はありません</string>
+    <string name="polls" formatted="false">投票</string>
+    <string name="poll_new" formatted="false">新しい投票</string>
+    <string name="poll_create" formatted="false">アンケートを作成</string>
+    <string name="poll_question" formatted="false">投票の質問</string>
+    <string name="poll_options_needed" formatted="false">選択肢は1行に1つ、2～10個必要です。</string>
+    <string name="poll_changeable" formatted="false">投票を変更可能</string>
+    <string name="poll_duration" formatted="false">投票期間</string>
+    <string name="poll_no_end" formatted="false">期限なし</string>
+    <string name="poll_load_failed" formatted="false">投票を読み込めませんでした。</string>
+    <string name="polls_none" formatted="false">このチャンネルにはまだ投票がありません。</string>
+    <string name="poll_votes">%1$s 票</string>
+    <string name="poll_closed" formatted="false">投票終了</string>
+    <string name="poll_ends">終了：%1$s</string>
+    <string name="poll_several" formatted="false">複数選択</string>
+    <string name="poll_fixed" formatted="false">この投票では投票の変更は無効です。</string>
+    <string name="poll_mine" formatted="false">あなたの投票</string>
+    <string name="poll_take_back" formatted="false">投票を取り消す</string>
+    <string name="remind" formatted="false">リマインド</string>
+    <string name="remind_remove" formatted="false">リマインダーを削除</string>
+    <string name="reminded_at">通知済み · %1$s</string>
+    <string name="reminder" formatted="false">リマインダー</string>
+    <string name="one_hour" formatted="false">1時間</string>
+    <string name="one_day" formatted="false">24時間</string>
+    <string name="seven_days" formatted="false">7日</string>
+    <string name="notes_tasks" formatted="false">メモとタスク</string>
+    <string name="pages" formatted="false">ページ</string>
+    <string name="tasks" formatted="false">タスク</string>
+    <string name="no_pages" formatted="false">このチャンネルにはまだページがありません。</string>
+    <string name="page_title" formatted="false">タイトル</string>
+    <string name="page_text" formatted="false">本文</string>
+    <string name="page_saving" formatted="false">保存中…</string>
+    <string name="page_refused" formatted="false">このコミュニティのルールでは、この文章は許可されていません。</string>
+    <string name="page_too_long" formatted="false">このページは許可された長さを超えてしまいます。</string>
+    <string name="page_title_taken" formatted="false">このタイトルのページはすでにあります。</string>
+    <string name="page_gone" formatted="false">このページは削除されたか、書き込めなくなりました。</string>
+    <string name="page_not_sent" formatted="false">入力した内容の一部を送信できず、保存されませんでした。</string>
+    <string name="page_together" formatted="false">このページの全員が同時に書き込めます。</string>
+    <string name="page_others_here" formatted="false">ここで書いているほかの人</string>
+    <string name="page_caret_at">%1$s：%2$s 行 %3$s 列</string>
+    <string name="page_failed" formatted="false">うまくいきませんでした。しばらくしてからもう一度お試しください。</string>
+    <string name="no_tasks" formatted="false">このチャンネルにはまだタスクがありません。</string>
+    <string name="task_title" formatted="false">何をしますか？</string>
+    <string name="task_add" formatted="false">追加</string>
+    <string name="due_date" formatted="false">期限</string>
+    <string name="thread_title" formatted="false">スレッド</string>
+    <string name="reply_in_thread" formatted="false">スレッドで返信</string>
+    <string name="reply_count">返信 %1$s 件</string>
+    <string name="forum_new_post" formatted="false">新規投稿</string>
+    <string name="forum_create_post" formatted="false">投稿を作成</string>
+    <string name="forum_post_title" formatted="false">投稿タイトル</string>
+    <string name="forum_first_message" formatted="false">最初のメッセージ（任意）</string>
+    <string name="forum_empty" formatted="false">このフォーラムにはまだ投稿がありません。</string>
+    <string name="forum_pinned" formatted="false">固定済み</string>
+    <string name="forum_locked" formatted="false">ロック済み</string>
+    <string name="forum_lock" formatted="false">ロック</string>
+    <string name="forum_unlock" formatted="false">ロック解除</string>
+    <string name="forum_load_failed" formatted="false">フォーラム投稿を読み込めませんでした。</string>
+    <string name="bots_listed" formatted="false">ボットカタログ</string>
+    <string name="bots_none" formatted="false">カタログにボットはありません。</string>
+    <string name="bot_add" formatted="false">サーバーに追加</string>
+    <string name="bot_add_ask">%1$s を追加しますか？求める権限: %2$s</string>
+    <string name="bot_remove" formatted="false">サーバーから削除</string>
+    <string name="bot_scope_commands" formatted="false">自分のコマンドの受信</string>
+    <string name="bot_scope_reply" formatted="false">コマンドへの返信</string>
+    <string name="pkg_title" formatted="false">マーケットプレイス</string>
+    <string name="pkg_kind_theme" formatted="false">テーマ</string>
+    <string name="pkg_kind_game" formatted="false">ゲーム</string>
+    <string name="pkg_kind_template" formatted="false">コミュニティのテンプレート</string>
+    <string name="pkg_search" formatted="false">パッケージを検索</string>
+    <string name="pkg_none" formatted="false">まだパッケージがありません</string>
+    <string name="pkg_more">さらに表示（%1$s/%2$s）</string>
+    <string name="pkg_by">公開者: %1$s</string>
+    <string name="pkg_verified">ドメイン %1$s で確認済み</string>
+    <string name="pkg_not_verified" formatted="false">公開者は確認されていません</string>
+    <string name="pkg_whole" formatted="false">このデバイスで署名を確認済み：発行者が署名した内容と一致します</string>
+    <string name="pkg_changed" formatted="false">署名が正しくないため、パッケージは使われませんでした</string>
+    <string name="pkg_unchecked" formatted="false">パッケージを取得できなかったため、署名を確認できませんでした</string>
+    <string name="pkg_wants" formatted="false">許可する内容</string>
+    <string name="pkg_wants_nothing" formatted="false">権限は必要ありません</string>
+    <string name="pkg_install" formatted="false">インストール</string>
+    <string name="pkg_remove" formatted="false">削除</string>
+    <string name="pkg_installed" formatted="false">インストール済み</string>
+    <string name="pkg_use_template" formatted="false">このテンプレートで作成</string>
+    <string name="pkg_community_name" formatted="false">新しいコミュニティの名前</string>
+    <string name="pkg_created" formatted="false">コミュニティを作成しました</string>
+    <string name="pkg_blocked">停止されました: %1$s</string>
+    <string name="pkg_not_available" formatted="false">このパッケージはもうインストールできません</string>
+    <string name="pkg_key_changed" formatted="false">公開者の鍵が変わりました</string>
+    <string name="pkg_key_changed_about">公開者が鍵を更新したときに起こりますが、別人がなりすましたときにも起こります。不明な場合は先に公開者に確認してください。新しい鍵: %1$s</string>
+    <string name="pkg_accept_key" formatted="false">新しい鍵を受け入れる</string>
+    <string name="pkg_elsewhere" formatted="false">あなたのアカウントにインストールされます。テーマとゲームは、ウェブ版とパソコン版の Bridge で使えます。</string>
+    <string name="pkg_needs_community" formatted="false">プラグインを入れるには、管理しているコミュニティを開いてください</string>
+    <string name="pkg_games_off" formatted="false">このサーバーではゲーム連携が無効です</string>
+    <string name="pkg_newer_bridge" formatted="false">より新しい Bridge が必要です</string>
+    <string name="pkg_older_bridge" formatted="false">この Bridge のバージョン向けではありません</string>
+    <string name="pkg_only_browser" formatted="false">このパッケージはブラウザー専用です</string>
+    <string name="pkg_too_many" formatted="false">上限に達しました</string>
+    <string name="pkg_older_version" formatted="false">インストール済みの方が新しいです</string>
+    <string name="pkg_perm_messages_read" formatted="false">このコミュニティのメッセージを読む</string>
+    <string name="pkg_perm_messages_send" formatted="false">このコミュニティにメッセージを書く</string>
+    <string name="pkg_perm_messages_delete" formatted="false">このコミュニティのメッセージを削除する</string>
+    <string name="pkg_perm_members_read" formatted="false">参加した人を見る</string>
+    <string name="pkg_perm_roles_assign" formatted="false">他人への権限を持たないロールを付与する</string>
+    <string name="pkg_perm_presence_write" formatted="false">プレイ中の内容を表示する</string>
+    <string name="pkg_perm_voice_party" formatted="false">ボイスチャンネルでパーティーを組む</string>
+    <string name="pkg_perm_unknown">不明な権限: %1$s</string>
+    <string name="pkg_all_categories" formatted="false">すべてのカテゴリ</string>
+    <string name="pkg_cat_dark" formatted="false">ダーク</string>
+    <string name="pkg_cat_light" formatted="false">ライト</string>
+    <string name="pkg_cat_contrast" formatted="false">ハイコントラスト</string>
+    <string name="pkg_cat_colorful" formatted="false">カラフル</string>
+    <string name="pkg_cat_minimal" formatted="false">ミニマル</string>
+    <string name="pkg_cat_other" formatted="false">その他</string>
+    <string name="pkg_cat_moderation" formatted="false">モデレーション</string>
+    <string name="pkg_cat_welcome" formatted="false">歓迎</string>
+    <string name="pkg_cat_fun" formatted="false">楽しみ</string>
+    <string name="pkg_cat_tools" formatted="false">ツール</string>
+    <string name="pkg_cat_integration" formatted="false">連携</string>
+    <string name="pkg_cat_action" formatted="false">アクション</string>
+    <string name="pkg_cat_adventure" formatted="false">アドベンチャー</string>
+    <string name="pkg_cat_board" formatted="false">ボードゲーム</string>
+    <string name="pkg_cat_cards" formatted="false">カードゲーム</string>
+    <string name="pkg_cat_puzzle" formatted="false">パズル</string>
+    <string name="pkg_cat_racing" formatted="false">レース</string>
+    <string name="pkg_cat_role" formatted="false">ロールプレイング</string>
+    <string name="pkg_cat_simulation" formatted="false">シミュレーション</string>
+    <string name="pkg_cat_sports" formatted="false">スポーツ</string>
+    <string name="pkg_cat_strategy" formatted="false">ストラテジー</string>
+    <string name="pkg_cat_community" formatted="false">コミュニティ</string>
+    <string name="pkg_cat_gaming" formatted="false">ゲーム</string>
+    <string name="pkg_cat_education" formatted="false">教育</string>
+    <string name="pkg_cat_work" formatted="false">仕事</string>
+    <string name="pkg_cat_creative" formatted="false">クリエイティブ</string>
+    <string name="pkg_cat_technology" formatted="false">テクノロジー</string>
+    <string name="call_leave" formatted="false">ボイスチャンネルを退出</string>
+    <string name="call_mute" formatted="false">ミュート</string>
+    <string name="call_unmute" formatted="false">ミュート解除</string>
+    <string name="call_deafen" formatted="false">スピーカーをミュート</string>
+    <string name="call_undeafen" formatted="false">スピーカーのミュート解除</string>
+    <string name="call_speaking" formatted="false">発言中</string>
+    <string name="call_mic_off" formatted="false">マイク オフ</string>
+    <string name="call_connecting" formatted="false">接続中…</string>
+    <string name="call_lost" formatted="false">通話接続が切断されました</string>
+    <string name="call_failed" formatted="false">通話接続を確立できませんでした</string>
+    <string name="call_not_joined" formatted="false">ボイスチャンネルに接続できませんでした</string>
+    <string name="call_alone" formatted="false">まだ誰も参加していません</string>
+    <string name="call_on" formatted="false">ボイス接続中</string>
+    <string name="call_channel" formatted="false">ボイスチャンネル</string>
+    <string name="call_camera_on" formatted="false">カメラをオン</string>
+    <string name="call_camera_off" formatted="false">カメラをオフ</string>
+    <string name="call_no_camera" formatted="false">カメラが見つかりません</string>
+    <string name="call_camera_not_allowed" formatted="false">Bridge にカメラの使用が許可されていません</string>
+    <string name="call_camera_failed" formatted="false">カメラをオンにできませんでした</string>
+    <string name="call_screen_on" formatted="false">画面を共有</string>
+    <string name="call_screen_off" formatted="false">共有を停止</string>
+    <string name="call_screen_sharing" formatted="false">画面を共有中</string>
+    <string name="call_screen_failed" formatted="false">画面共有に失敗したか中断されました</string>
+    <string name="call_video_unreadable" formatted="false">この端末ではこの映像を表示できません</string>
+    <string name="call_kind_camera" formatted="false">カメラ</string>
+    <string name="call_kind_screen" formatted="false">画面</string>
+    <string name="stage_channel" formatted="false">ステージ</string>
+    <string name="stage_live" formatted="false">ライブ</string>
+    <string name="stage_leave" formatted="false">ステージを退出</string>
+    <string name="stage_listen" formatted="false">リスナーになる</string>
+    <string name="stage_hand_up" formatted="false">手を挙げる</string>
+    <string name="stage_hand_down" formatted="false">手を下げる</string>
+    <string name="stage_speak" formatted="false">スピーカーになる</string>
+    <string name="stage_live_start" formatted="false">ライブにする</string>
+    <string name="stage_live_end" formatted="false">ライブを終了</string>
+    <string name="stage_topic_change" formatted="false">トピックを変更</string>
+    <string name="stage_speakers" formatted="false">スピーカー</string>
+    <string name="stage_listeners" formatted="false">リスナー</string>
+    <string name="stage_promote" formatted="false">スピーカーにする</string>
+    <string name="stage_demote" formatted="false">リスナーにする</string>
+    <string name="stage_you_speak" formatted="false">スピーカーになりました。マイクはミュート中です。話すには解除してください。</string>
+    <string name="stage_you_listen" formatted="false">リスナーになりました。</string>
+    <string name="stage_refused" formatted="false">ステージの操作を完了できませんでした。</string>
+    <string name="stage_role_refused" formatted="false">ステージでの役割を変更できませんでした。</string>
+    <string name="stage_unavailable" formatted="false">このステージに参加できませんでした。</string>
+    <string name="soundboard" formatted="false">サウンドボード</string>
+    <string name="sound_play" formatted="false">再生</string>
+    <string name="sound_played_by">%1$sさんがサウンドを再生しました: %2$s</string>
+    <string name="sounds_none" formatted="false">ここにサウンドはありません。</string>
+    <string name="sounds_not_found" formatted="false">検索に一致するサウンドはありません。</string>
+    <string name="sound_locked" formatted="false">このサウンドを再生する権限がありません</string>
+    <string name="sound_search" formatted="false">サウンドを検索</string>
+    <string name="sound_players" formatted="false">サウンドを再生した人</string>
+    <string name="ring_start">%1$sさんに発信</string>
+    <string name="ring_start_video">%1$s とビデオ通話を開始</string>
+    <string name="ring_incoming">%1$sさんから着信中…</string>
+    <string name="ring_accept" formatted="false">通話に応答</string>
+    <string name="ring_decline" formatted="false">通話を拒否</string>
+    <string name="ring_end" formatted="false">通話を終了</string>
+    <string name="ring_calling">%1$sさんを呼び出し中…</string>
+    <string name="ring_active">%1$sさんと通話中</string>
+    <string name="ring_declined" formatted="false">通話は拒否されました。</string>
+    <string name="ring_no_answer" formatted="false">応答がありません。</string>
+    <string name="ring_missed" formatted="false">不在着信</string>
+    <string name="ring_ended" formatted="false">通話が終了しました</string>
+    <string name="ring_elsewhere" formatted="false">別のデバイスで応答しました。</string>
+    <string name="talk_kept" formatted="false">サーバーに接続できません。この会話は、このデバイスで最後に読んだときの状態で表示されています。</string>
+    <string name="notices_channel">#%1$s の通知</string>
+    <string name="notices_as_server" formatted="false">サーバーと同じ</string>
+    <string name="quiet_hours" formatted="false">おやすみ時間</string>
+    <string name="quiet_from">開始 %1$s</string>
+    <string name="quiet_until">終了 %1$s</string>
+    <string name="quiet_about" formatted="false">この時間はメッセージの音を鳴らしません。午前0時をまたぐ範囲は翌日まで続きます。このデバイスのみ。</string>
+    <string name="picture_choose" formatted="false">画像を選択</string>
+    <string name="picture_remove" formatted="false">画像を削除</string>
+    <string name="picture_bad" formatted="false">このファイルは画像として使えません。</string>
+    <string name="notice_no_words" formatted="false">新しいメッセージ</string>
+    <string name="notices_messages" formatted="false">メッセージ</string>
+    <string name="security" formatted="false">アカウントのセキュリティ</string>
+    <string name="security_load_failed" formatted="false">セキュリティ設定を読み込めませんでした。</string>
+    <string name="password_change" formatted="false">パスワードを変更</string>
+    <string name="password_new" formatted="false">新しいパスワード</string>
+    <string name="password_repeat" formatted="false">新しいパスワード（再入力）</string>
+    <string name="passwords_differ" formatted="false">新しいパスワードが一致しません。</string>
+    <string name="password_changed" formatted="false">パスワードを変更しました。他のセッションはすべて終了しました。</string>
+    <string name="password_new_length" formatted="false">新しいパスワードは8～128文字にしてください。</string>
+    <string name="password_common" formatted="false">このパスワードは攻撃者が最初に試すものの一つです。別のものを選んでください。</string>
+    <string name="password_is_name" formatted="false">ユーザー名と同じパスワードは使えません。</string>
+    <string name="password_leaked" formatted="false">このパスワードは公開されている漏えいリストに含まれています。別のものを選んでください。</string>
+    <string name="password_needed" formatted="false">この操作にはパスワードの再入力が必要です。</string>
+    <string name="two_factor" formatted="false">2段階認証</string>
+    <string name="two_factor_is_on">オン。残りのバックアップコード：%1$s。</string>
+    <string name="two_factor_is_off" formatted="false">オフ：パスワードだけで保護されています。</string>
+    <string name="two_factor_start" formatted="false">2段階認証をオンにする</string>
+    <string name="two_factor_stop" formatted="false">2段階認証をオフにする</string>
+    <string name="two_factor_key">認証アプリでQRコードを読み取るか、このキーを入力してください：%1$s。その後、表示されたコードを入力します。</string>
+    <string name="two_factor_verify" formatted="false">確認</string>
+    <string name="two_factor_hint" formatted="false">認証アプリのコードまたはバックアップコードを入力してください。</string>
+    <string name="backup_codes_new" formatted="false">新しいバックアップコードを取得</string>
+    <string name="backup_codes_once" formatted="false">これらのバックアップコードは二度と表示されず、以前のものは使えなくなります。それぞれ1回だけ使えます。安全な場所に保管してください。</string>
+    <string name="email_change" formatted="false">アドレスを変更</string>
+    <string name="email_field" formatted="false">メールアドレス</string>
+    <string name="email_confirmed">%1$s（確認済み）</string>
+    <string name="email_unconfirmed">%1$s（未確認）</string>
+    <string name="email_resend" formatted="false">確認メールを再送信</string>
+    <string name="email_sent" formatted="false">確認メールを送信しました。リンクを開くとアドレスが有効になります。</string>
+    <string name="email_none" formatted="false">アドレス未登録：忘れたパスワードは再設定できません。</string>
+    <string name="passkeys" formatted="false">パスキー</string>
+    <string name="passkeys_none" formatted="false">パスキーはありません。追加はウェブ版で行います。</string>
+    <string name="passkey_last" formatted="false">このパスキーは削除しませんでした。これがないとアカウントに入れなくなるおそれがあります。先にパスワードを設定するか、復旧用メールアドレスを確認するか、別の場所にパスキーを追加してください。</string>
+    <string name="passkey_removed" formatted="false">パスキーを削除しました。ほかのセッションはサインアウトされました。</string>
+    <string name="passkey_never" formatted="false">未使用</string>
+    <string name="passkey_times">追加: %1$s · 最終使用: %2$s</string>
+    <string name="passkey_device" formatted="false">デバイスに内蔵</string>
+    <string name="passkey_phone" formatted="false">スマートフォンまたはタブレット</string>
+    <string name="passkey_security_key" formatted="false">セキュリティキー</string>
+    <string name="passkey_manager" formatted="false">パスワードマネージャー</string>
+    <string name="passkey_other" formatted="false">パスキー</string>
+    <string name="passkey_rename" formatted="false">名前を変更</string>
+    <string name="passkey_remove" formatted="false">削除</string>
 </resources>

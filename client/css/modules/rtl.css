@@ -27,7 +27,7 @@
 .rtl .channel-sidebar {
   left:  unset;
   right: 0;
-  border-left:  1px solid rgba(255,255,255,.06);
+  border-left:  1px solid var(--border-faint);
   border-right: none;
 }
 
@@ -75,7 +75,7 @@
 .rtl .members-panel {
   right: unset;
   left:  0;
-  border-right: 1px solid rgba(255,255,255,.06);
+  border-right: 1px solid var(--border-faint);
   border-left:  none;
 }
 
@@ -157,7 +157,7 @@
 /* ── Ayarlar modal sekmeleri ─────────────────────────────────── */
 .rtl .settings-sidebar {
   border-right: none;
-  border-left:  1px solid rgba(255,255,255,.08);
+  border-left:  1px solid var(--border-faint);
 }
 .rtl .settings-tab-item {
   text-align:    right;
@@ -217,5 +217,5 @@
   left:   unset;
   right:  0;
   border-left:  none;
-  border-right: 1px solid rgba(255,255,255,.08);
+  border-right: 1px solid var(--border-faint);
 }

@@ -44,7 +44,7 @@ pub use bots::{BotChange, BotPage, BotScope, BotWriting, Bots};
 pub use channels::{BITRATES, CategoryChange, Rules, heading_above};
 pub(crate) use cups::refusal as cup_refused;
 pub use cups::{CupAsk, CupChange, Cups, opponent};
-pub use events::{EventChange, EventPage, EventRef, EventWriting, Events, event_ref};
+pub use events::{EventChange, EventHere, EventPage, EventRef, EventWriting, Events, event_ref};
 pub use forum::{Forum, ForumChange};
 pub use games::{Found, Games, How, SeekEvent};
 pub use groups::{GROUP_MOST, GroupAsk, GroupChange, GroupWriting, Groups};
@@ -145,6 +145,12 @@ pub enum Cmd {
     Games {
         generation: u64,
         server_id: String,
+    },
+    /// The courses for the selected game.
+    Courses {
+        generation: u64,
+        server_id: String,
+        game: &'static str,
     },
     Cups {
         generation: u64,
@@ -344,6 +350,10 @@ pub enum Event {
     Games {
         generation: u64,
         result: Result<bridge_net::GameResults, String>,
+    },
+    Courses {
+        generation: u64,
+        result: Result<Vec<bridge_net::GameCourse>, String>,
     },
     Pages {
         generation: u64,
@@ -672,6 +682,56 @@ impl AppState {
         })
     }
 
+    /// Shows or puts away the courses the host may choose from.
+    pub fn toggle_game_courses(&mut self) -> Vec<Command> {
+        let Some(world) = &mut self.world else {
+            return vec![];
+        };
+        let Some(game) = world.game.as_ref().filter(|g| g.can_choose_course()) else {
+            return vec![];
+        };
+        let game_id = game.state.info.id;
+        if world
+            .courses
+            .take()
+            .is_some_and(|c| c.game_id == game_id && !c.failed)
+        {
+            return vec![];
+        }
+        let mut all = self.channels.iter();
+        let home = all.find(|(_, list)| list.iter().any(|c| c.id == world.channel_id));
+        let Some((server_id, _)) = home else {
+            return vec![];
+        };
+        let generation = self.social.next();
+        world.courses = Some(crate::world::Courses {
+            game_id,
+            generation,
+            failed: false,
+            list: None,
+        });
+        s(Cmd::Courses {
+            game: game_id,
+            generation,
+            server_id: server_id.clone(),
+        })
+    }
+
+    fn apply_courses(
+        &mut self,
+        generation: u64,
+        result: Result<Vec<bridge_net::GameCourse>, String>,
+    ) {
+        let open = self.world.as_mut().and_then(|w| w.courses.as_mut());
+        let Some(open) = open.filter(|open| open.generation == generation) else {
+            return;
+        };
+        match result {
+            Ok(list) => open.list = Some(list),
+            Err(_) => open.failed = true,
+        }
+    }
+
     fn apply_games(&mut self, generation: u64, result: Result<bridge_net::GameResults, String>) {
         let world = self.world.as_mut().and_then(|w| w.results.as_mut());
         let panel = self.social.games.results.as_mut().map(|(_, open)| open);
@@ -930,6 +990,7 @@ impl AppState {
             due.extend(self.games_due());
             due.extend(self.cups_due());
             due.extend(self.look_due());
+            due.extend(self.devices_due(now));
             due
         } else {
             vec![]
@@ -1003,6 +1064,7 @@ impl AppState {
                 result,
             } => return self.apply_forum(generation, created, refused, result),
             Event::Games { generation, result } => self.apply_games(generation, result),
+            Event::Courses { generation, result } => self.apply_courses(generation, result),
             Event::CupsChanged { server_id } => self.cups_changed(&server_id),
             Event::Cups {
                 generation,

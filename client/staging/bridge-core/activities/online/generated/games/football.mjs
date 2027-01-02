@@ -3,10 +3,11 @@
  * contact, kicks with cooldown and reach checks, goals, kickoff resets and a
  * match clock. Clients send stick input; "action" requests a kick.
  */
-import { at, collideCircles, containCircle, dist, len, norm, parseStick, round4, steer, sub } from './kit.mjs';
+import { at, collideCircles, containCircle, dist, exactKeys, finiteIn, len, norm, parseStick, round4, steer, sub } from './kit.mjs';
 import { avatar, ball, box } from './scene.mjs';
 import { atan2 } from './trig.mjs';
 export const PITCH = Object.freeze({ hw: 15, hd: 9, goalHalf: 2.5, goalDepth: 1.6 });
+const PITCH_USUAL = PITCH;
 const PLAYER_R = 0.6;
 const BALL_R = 0.35;
 const RUN = 6.5;
@@ -17,6 +18,41 @@ const KICK_REACH = PLAYER_R + BALL_R + 0.45;
 const KICK_COOLDOWN = 0.4;
 const MATCH_SECONDS = 180;
 const KICKOFF_PAUSE = 2;
+/**
+ * What a pitch built by a community may be (D10-20-02): twenty to fifty long, twelve to thirty wide and goals three to
+ * ten wide, at least four narrower than the pitch, so that ten players line up at kick-off and the posts stand on it.
+ * The pitch every server has is thirty by eighteen with goals five wide.
+ */
+export const PITCH_LIMITS = Object.freeze({ name: 40, length: [20, 50], width: [12, 30], goal: [3, 10], beside: 4 });
+const named = (v, most) => typeof v === 'string' && v.trim().length > 0 && v.length <= most && !/[\u0000-\u001f\u007f]/.test(v);
+/** The first measure out of bounds, or null: `length`, `width` or `goal` (too wide for the pitch counts as one). */
+export function pitchProblem(length, width, goal) {
+    const L = PITCH_LIMITS;
+    if (!finiteIn(length, L.length[0], L.length[1]))
+        return 'length';
+    if (!finiteIn(width, L.width[0], L.width[1]))
+        return 'width';
+    if (!finiteIn(goal, L.goal[0], L.goal[1]) || goal > width - L.beside)
+        return 'goal';
+    return null;
+}
+/** What a host may choose, `{ name, pitch: [length, width, goal] }`, read strictly: anything else is no pitch at all. */
+export function parseFootballPitch(raw) {
+    if (!exactKeys(raw, ['name', 'pitch']) || !named(raw.name, PITCH_LIMITS.name))
+        return null;
+    if (!Array.isArray(raw.pitch) || raw.pitch.length !== 3 || !raw.pitch.every(v => typeof v === 'number'))
+        return null;
+    const [length, width, goal] = raw.pitch;
+    if (pitchProblem(length, width, goal) !== null)
+        return null;
+    const name = raw.name.trim();
+    const pitch = [length, width, goal];
+    return { name, pitch, toJSON: () => ({ name, pitch: [...pitch] }) };
+}
+/** The measures the rules run on, from a pitch's length, width and goal. */
+export function pitchOf([length, width, goal]) {
+    return { hw: length / 2, hd: width / 2, goalHalf: goal / 2, goalDepth: PITCH.goalDepth };
+}
 function kickoff(s) {
     s.ball = { pos: { x: 0, z: 0 }, vel: { x: 0, z: 0 } };
     const perTeam = [0, 0];
@@ -29,6 +65,7 @@ function kickoff(s) {
     s.pause = KICKOFF_PAUSE;
 }
 export function stepFootball(s, dt) {
+    const PITCH = s.pitch;
     if (s.pause > 0) {
         s.pause -= dt;
         return;
@@ -84,12 +121,21 @@ export function stepFootball(s, dt) {
 }
 export const footballGame = {
     id: 'mini-football', title: 'Mini Football', minPlayers: 2, maxPlayers: 10, realtime: true, maxInputsPerSecond: 30,
-    create(players, rng) {
+    create(players, rng, setup) {
+        const built = setup?.course ?? null;
         const ps = rng.shuffle([...players]).map((id, i) => ({ id, team: (i % 2), pos: { x: 0, z: 0 }, vel: { x: 0, z: 0 },
             input: { kind: 'stick', x: 0, z: 0, jump: false, action: false }, facing: 0, cooldown: 0, goals: 0 }));
-        const s = { players: ps, ball: { pos: { x: 0, z: 0 }, vel: { x: 0, z: 0 } }, score: [0, 0], clock: 0, pause: 0, lastTouch: null, event: 'kick-off', done: false };
+        const s = { players: ps, ball: { pos: { x: 0, z: 0 }, vel: { x: 0, z: 0 } }, score: [0, 0], clock: 0, pause: 0, lastTouch: null, event: 'kick-off', done: false,
+            pitch: built ? pitchOf(built.pitch) : PITCH, pitchName: built ? built.name : null, measures: built ? built.pitch : null };
         kickoff(s);
         return s;
+    },
+    /** `{ course }`, a pitch already read by `parseFootballPitch`, or nothing for the pitch every server has. */
+    parseSetup(raw) {
+        if (!exactKeys(raw, ['course']))
+            return null;
+        const course = parseFootballPitch(raw.course);
+        return course ? { course } : null;
     },
     parseInput: parseStick,
     apply(s, player, input) { const p = s.players.find(x => x.id === player); if (!p)
@@ -116,12 +162,17 @@ export const footballGame = {
         return { finished: true, winners: win === null ? [] : s.players.filter(p => p.team === win).map(p => p.id), scores, reason: win === null ? 'draw' : 'goals' };
     },
     view(s, viewer) {
-        return { viewer, score: [...s.score], clock: round4(s.clock), limit: MATCH_SECONDS, event: s.event, pause: round4(Math.max(0, s.pause)),
+        const view = { viewer, score: [...s.score], clock: round4(s.clock), limit: MATCH_SECONDS, event: s.event, pause: round4(Math.max(0, s.pause)),
             ball: { x: round4(s.ball.pos.x), z: round4(s.ball.pos.z) },
             players: s.players.map(p => ({ id: p.id, team: p.team, x: round4(p.pos.x), z: round4(p.pos.z), f: round4(p.facing), goals: p.goals })) };
+        if (s.pitchName !== null && s.measures !== null)
+            view.course = { name: s.pitchName, pitch: [...s.measures] };
+        return view;
     },
 };
 export function footballScene(v) {
+    const built = v.course ? parseFootballPitch(v.course) : null;
+    const PITCH = built ? pitchOf(built.pitch) : PITCH_USUAL;
     const prims = [box(0, -0.1, 0, PITCH.hw * 2 + 4, 0.2, PITCH.hd * 2 + 4, [0.2, 0.55, 0.25]),
         box(0, 0.01, 0, 0.15, 0.02, PITCH.hd * 2, [0.95, 0.95, 0.95])];
     for (const side of [-1, 1]) {

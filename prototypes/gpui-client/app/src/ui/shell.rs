@@ -377,6 +377,12 @@ impl ClientView {
         cx.notify();
     }
 
+    /// Folds the rail away or brings it back (D12-04-08); kept with the layout.
+    pub(super) fn toggle_rail(&mut self, cx: &mut Context<Self>) {
+        (self.state).arrange(|l| l.rail_hidden = !l.rail_hidden);
+        cx.notify();
+    }
+
     // ── the rail ──
 
     pub(super) fn rail(&self, cx: &Context<Self>) -> gpui::Div {
@@ -957,14 +963,20 @@ impl ClientView {
             let face = self.face(&p.name, Some(&face), 24.);
             let look = self.voice_person(face, &p.name, (p.speaking, p.muted, p.deafened));
             let sign = |sign| icon(sign, 14., theme::rgb(theme::MUTED));
+            // Only where they come through badly: a good line needs no sign.
+            let heard = self.state.hearing.of(&p.id).and_then(hearing_bars);
             let look = look
                 .children(p.shares.then(|| sign(Icon::Screen)))
                 .children(p.camera.then(|| sign(Icon::Video)))
+                .children(heard)
                 .cursor_pointer()
                 .rounded(kit::corner(kit::SMALL))
                 .hover(|d| d.bg(theme::rgb(theme::BUTTON)));
             let mut about = i18n::tf(Msg::PersonOptions, &[("name", &p.name)]);
             for word in watch::states(p) {
+                about = format!("{about}, {word}");
+            }
+            if let Some(word) = self.state.hearing.of(&p.id).and_then(hearing_word) {
                 about = format!("{about}, {word}");
             }
             let key = format!("person-{}", p.id);
@@ -1773,6 +1785,40 @@ fn shade() -> gpui::Div {
         .items_center()
         .justify_center()
         .bg(gpui::rgba(0x0000008c))
+}
+
+/// Bars of how well somebody comes through, where it is worth a look: two of three for a weak line, one for a poor.
+fn hearing_bars(hearing: crate::hearing::Hearing) -> Option<gpui::Div> {
+    use crate::hearing::Hearing;
+    let (lit, colour) = match hearing {
+        Hearing::Good => return None,
+        Hearing::Weak => (2, theme::WARN),
+        Hearing::Poor => (1, theme::BAD),
+    };
+    let bars = (1..=3).map(|n| {
+        div()
+            .w(px(3.))
+            .h(px(3. + 3. * n as f32))
+            .rounded(px(1.))
+            .bg(theme::rgb(if n <= lit { colour } else { theme::LINE }))
+    });
+    Some(
+        div()
+            .flex()
+            .items_end()
+            .gap(px(1.5))
+            .h(px(12.))
+            .children(bars),
+    )
+}
+
+fn hearing_word(hearing: crate::hearing::Hearing) -> Option<&'static str> {
+    use crate::hearing::Hearing;
+    match hearing {
+        Hearing::Good => None,
+        Hearing::Weak => Some(i18n::t(Msg::PersonHeardWeak)),
+        Hearing::Poor => Some(i18n::t(Msg::PersonHeardPoor)),
+    }
 }
 
 #[cfg(test)]

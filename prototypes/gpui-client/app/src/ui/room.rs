@@ -412,22 +412,81 @@ impl ClientView {
             !prefs.noise_off,
             AppState::toggle_noise_suppression,
         );
+        let gain = filter(
+            "voice-gain",
+            Msg::VoiceAutoGain,
+            !prefs.gain_off,
+            AppState::toggle_gain_control,
+        );
         let filters_about = quiet(i18n::t(Msg::VoiceFiltersAbout))
             .px_2()
             .text_size(kit::text(kit::CAPTION));
-        let level = f32::from(self.state.audio_levels.mic.min(100)) / 100.;
-        let meter = div()
-            .mx_2()
-            .h(px(4.))
-            .rounded(px(2.))
-            .bg(theme::rgb(theme::FIELD))
-            .child(
+        // What the microphone hears and what the speaker plays, each beside its sign (D14-03-02).
+        let meter = |sign, percent: u8| {
+            let level = f32::from(percent.min(100)) / 100.;
+            let bar = div()
+                .flex_1()
+                .h(px(4.))
+                .rounded(px(2.))
+                .bg(theme::rgb(theme::FIELD))
+                .child(
+                    div()
+                        .h_full()
+                        .rounded(px(2.))
+                        .w(gpui::relative(level))
+                        .bg(theme::rgb(theme::LIVE)),
+                );
+            div()
+                .mx_2()
+                .flex()
+                .items_center()
+                .gap_1p5()
+                .child(icon(sign, 13., theme::rgb(theme::MUTED)))
+                .child(bar)
+        };
+        // A test of the chosen microphone and speaker, beside a call or without one: what is said is played back.
+        let trial = self.state.notes.trial;
+        let (sign, words) = match trial {
+            None => (Icon::Mic, Msg::DeviceTestMic),
+            Some(_) => (Icon::Pause, Msg::DeviceStopTest),
+        };
+        let test = self.press(
+            choice(sign, i18n::t(words), trial.is_some()),
+            Press::new("voice-device-test", i18n::t(words)).on(trial.is_some()),
+            cx,
+            |v, _, cx| v.act(AppState::try_devices, cx),
+        );
+        let trial_line = match trial {
+            Some(crate::notes::Trial::Listening { level, .. }) => Some(
                 div()
-                    .h_full()
-                    .rounded(px(2.))
-                    .w(gpui::relative(level))
-                    .bg(theme::rgb(theme::LIVE)),
-            );
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(quiet(i18n::t(Msg::DeviceTestSpeak)).px_2())
+                    .child(meter(Icon::Mic, (level * 100.).round() as u8)),
+            ),
+            Some(crate::notes::Trial::Hearing) => Some(
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(quiet(i18n::t(Msg::DeviceTestHearing)).px_2()),
+            ),
+            None => self.state.notes.trial_problem.as_ref().map(|why| {
+                div().child(
+                    quiet(format!("{}: {why}", i18n::t(Msg::DeviceTestMic)))
+                        .px_2()
+                        .text_color(theme::rgb(theme::BAD)),
+                )
+            }),
+        };
+        let trial_line = trial_line.map(|line| line.text_size(kit::text(kit::CAPTION)));
+        let levels = self.state.audio_levels;
+        let meter = div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(meter(Icon::Mic, levels.mic))
+            .child(meter(Icon::Speaker, levels.speaker));
         let list = |label, input: bool| {
             let (listed, chosen) = match input {
                 true => (&devices.inputs, &prefs.input_device),
@@ -465,8 +524,11 @@ impl ClientView {
             .child(talk)
             .child(echo)
             .child(noise)
+            .child(gain)
             .child(filters_about)
             .child(meter)
+            .child(test)
+            .children(trial_line)
             .child(list(Msg::InputDevice, true))
             .child(list(Msg::OutputDevice, false))
             .child(again)

@@ -139,6 +139,29 @@ struct Palette: Equatable {
         bubble: Color(rgb: 0x121520),
         ownBubble: Color(rgb: 0x233a5e)
     )
+    static let contrast = Palette(
+        ground: Color(rgb: 0x000000),
+        panel: Color(rgb: 0x000000),
+        raised: Color(rgb: 0x0d0d0d),
+        field: Color(rgb: 0x000000),
+        line: Color(rgb: 0x8a8a8a),
+        edge: Color(rgb: 0xb8b8b8),
+        text: Color(rgb: 0xffffff),
+        strong: Color(rgb: 0xffffff),
+        muted: Color(rgb: 0xd6d6d6),
+        bad: Color(rgb: 0xffb3b6),
+        good: Color(rgb: 0x4ade80),
+        warn: Color(rgb: 0xf0b232),
+        chosen: Color(rgb: 0x1d5aa6),
+        marked: Color(rgb: 0x233a5e),
+        chosenEdge: Color(rgb: 0x5aa9f7),
+        mention: Color(rgb: 0xb9d8fc),
+        live: Color(rgb: 0x23a55a),
+        badge: Color(rgb: 0xc93237),
+        onBadge: Color(rgb: 0xffffff),
+        bubble: Color(rgb: 0x0d0d0d),
+        ownBubble: Color(rgb: 0x233a5e)
+    )
 }
 
 extension Color {

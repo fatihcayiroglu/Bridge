@@ -1,12 +1,15 @@
 package com.bridge.mobile
 
+import com.bridge.core.AccountPage
 import com.bridge.core.Bridge
 import com.bridge.core.Changed
 import com.bridge.core.Cue
 import com.bridge.core.GameControl
 import com.bridge.core.Stage
 import com.bridge.core.Watcher
+import com.bridge.core.inviteCode
 import com.bridge.core.Link
+import com.bridge.core.Opened
 import com.bridge.core.Place
 import com.bridge.core.SealedTrouble
 import com.bridge.core.Trouble
@@ -79,6 +82,81 @@ class SessionTest {
         assertEquals(64, Trouble.Refused("X".repeat(500)).shown().code!!.length)
         assertEquals(Shown(Problem.Unexpected), IllegalStateException("stack and secrets").shown())
         assertEquals(Shown(Problem.SecondFactor), Trouble.SecondFactor().shown())
+    }
+
+    @Test
+    fun `an account is made and a password set anew on the server's own page`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val session = Session(scope, MemoryVault(), MemoryAddress())
+        assertEquals("https://bridge.example/?auth=register", session.accountPageOf("Bridge.Example", AccountPage.REGISTER))
+        assertEquals("http://10.0.2.2:3000/?auth=forgot", session.accountPageOf("http://10.0.2.2:3000", AccountPage.FORGOT))
+        assertNull(session.accountPageOf("http://bridge.example", AccountPage.REGISTER))
+        assertEquals(Problem.AddressPlain, (session.screen.value as Screen.SignIn).problem!!.problem)
+        session.close()
+        scope.cancel()
+    }
+
+    @Test
+    fun `an invite is read from its code or its pasted link`() = runBlocking {
+        assertEquals("a1b2_-", inviteCode(" https://bridge.example/invite/a1b2_-?x=1 "))
+        assertEquals("a1b2_-", inviteCode("a1b2_-"))
+        assertNull(inviteCode("a b"))
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val session = Session(scope, MemoryVault(), MemoryAddress())
+        assertNull(session.joinByInvite("a1b2"), "signed in nowhere: no server is joined")
+        session.close()
+        scope.cancel()
+    }
+
+    @Test
+    fun `a link that opens the app names a place and never a sign-in`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val session = Session(scope, MemoryVault(), MemoryAddress())
+        session.openLink("bridge://auth/callback?token=abc")
+        assertNull(session.opened.value, "a sign-in is never read from a link")
+        session.openLink("com.bridge.app://invite/a1b2")
+        assertEquals(Opened.Invite("a1b2"), session.opened.value)
+        session.followed()
+        assertNull(session.opened.value)
+        assertNull(session.placeOfLink(Opened.Direct("u1")), "signed in nowhere: it leads nowhere")
+        session.close()
+        scope.cancel()
+    }
+
+    @Test
+    fun `pins and a search need a sign-in first`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val session = Session(scope, MemoryVault(), MemoryAddress())
+        val channel = Place.Channel("s", "c")
+        assertNull(session.pinned(channel))
+        assertTrue(!session.pin(channel, "m", pinned = true))
+        assertNull(session.search("s", "words"))
+        assertNull(session.save(channel, "m"))
+        assertNull(session.saved())
+        assertTrue(!session.unsave("x"))
+        assertNull(session.serverNotices("s"))
+        assertNull(session.profile())
+        assertNull(session.makeInvite("s"))
+        assertNull(session.gameResults("s"))
+        assertNull(session.joinTournament("s", "t"))
+        assertTrue(!session.leaveServer("s"))
+        assertTrue(!session.sendPictures(channel, listOf(com.bridge.core.Picture("a.jpg", "image/jpeg", byteArrayOf(1))), ""))
+        assertTrue(!session.renameServer("s", "n"))
+        assertNull(session.saveProfile("a", "", ""))
+        assertNull(session.setDmFrom(com.bridge.core.DmFrom.FRIENDS))
+        assertNull(session.setHidden(true))
+        assertTrue(!session.setServerNotices("s", com.bridge.core.Notices.SILENT))
+        session.close()
+        scope.cancel()
+    }
+
+    @Test
+    fun `signing out everywhere needs a sign-in first`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val session = Session(scope, MemoryVault(), MemoryAddress())
+        assertTrue(!session.signOutEverywhere(), "signed in nowhere: nothing ends")
+        session.close()
+        scope.cancel()
     }
 
     @Test

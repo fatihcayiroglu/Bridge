@@ -31,6 +31,7 @@ type Frame = { t: number; event?: string; hud?: string[]; players?: Named[]; kar
 type Run = {
   seed: number; n?: number; ticks: number; frames: Frame[]; result: GameResult; log?: unknown[];
   scene?: { prims: number; focus: unknown; zoom: number; hud: string[] };
+  course?: unknown;
 };
 type Input = (id: string, raw: unknown) => string | null;
 /** Applies everything the players do in tick `t`; true ends the match before that tick runs. */
@@ -45,7 +46,11 @@ function moduleOf(id: string): AnyGameModule {
 function replay(game: string, run: Run, script: Script): void {
   const module = moduleOf(game);
   const players = Array.from({ length: run.n ?? 2 }, (_, i) => `p${i}`);
-  const state = module.create(players, new Rng(run.seed));
+  const setup = run.course === undefined ? undefined : module.parseSetup?.({ course: run.course }) ?? undefined;
+  if (run.course !== undefined) expect(setup).toBeDefined();
+  const state = setup === undefined
+    ? module.create(players, new Rng(run.seed))
+    : module.create(players, new Rng(run.seed), setup);
   const draw = () => {
     const scene = SCENES[game]?.(module.view(state, 'p0'));
     if (!scene) throw new Error(`no scene for ${game}`);
@@ -170,11 +175,13 @@ describe('recorded matches, replayed from their input logs', () => {
         for (const [, id, x, z, jump] of entries(t)) {
           if (x !== 'lift') { expect(input(id, stick(x, z, false, jump === 1))).toBeNull(); continue; }
           // The recording puts one runner on the finish platform.
-          const runner = (state as ParkourState).runners.find(r => r.id === id);
-          const finish = COURSE.at(-1);
+          const parkour = state as ParkourState;
+          const runner = parkour.runners.find(r => r.id === id);
+          const platforms = parkour.platforms ?? COURSE;
+          const finish = platforms.at(-1);
           if (!runner || !finish) throw new Error('nobody to lift');
           Object.assign(runner, {
-            pos: { x: finish.x + finish.w / 2, z: finish.z + finish.d / 2 }, y: finish.top, vy: 0, vel: { x: 0, z: 0 }, ground: COURSE.length - 1,
+            pos: { x: finish.x + finish.w / 2, z: finish.z + finish.d / 2 }, y: finish.top, vy: 0, vel: { x: 0, z: 0 }, ground: platforms.length - 1,
           });
         }
       });

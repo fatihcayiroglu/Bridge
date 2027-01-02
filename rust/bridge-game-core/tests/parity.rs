@@ -179,12 +179,88 @@ fn kart_track_distance_matches() {
 #[test]
 fn last_one_standing_simulation_matches() {
     for run in load("lastone.json").as_array().expect("array") {
+        replay_last_one(run, None);
+    }
+}
+
+/// A floor as `parseLastOneFloor` reads the vector's own.
+fn built_floor(raw: &Value) -> lastone::Floor {
+    let rows = raw["rows"]
+        .as_array()
+        .expect("rows")
+        .iter()
+        .map(|r| r.as_str().expect("row").to_owned())
+        .collect();
+    lastone::check_floor(raw["name"].as_str().expect("name"), rows).expect("a floor to run on")
+}
+
+/// D10-20-02: rounds on floors a community built replay to the bit, every runner starts where
+/// TypeScript stands them, and the view names the floor.
+#[test]
+fn last_one_standing_on_a_built_floor_matches() {
+    for run in load("lastone-built.json").as_array().expect("array") {
+        let seed = u32::try_from(run["seed"].as_u64().expect("seed")).expect("u32");
+        let n = usize::try_from(run["n"].as_u64().expect("n")).expect("usize");
+        let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let game = LastOne::on_floor(&refs, &mut Rng::new(seed), built_floor(&run["course"]));
+        for (p, want) in game
+            .players
+            .iter()
+            .zip(run["start"].as_array().expect("start"))
+        {
+            assert_eq!(p.id, want[0].as_str().expect("id"), "seed {seed} start");
+            close(p.pos.x, f(&want[1]), 0.0, "start x");
+            close(p.pos.z, f(&want[2]), 0.0, "start z");
+            close(p.facing, f(&want[3]), 0.0, "start facing");
+        }
+        let view = game.view("p0");
+        let rows: String = run["course"]["rows"]
+            .as_array()
+            .expect("rows")
+            .iter()
+            .map(|r| r.as_str().expect("row"))
+            .collect();
+        assert_eq!(view.tiles.len(), rows.len());
+        for (got, c) in view.tiles.iter().zip(rows.chars()) {
+            close(
+                *got,
+                if c == '#' { 0.0 } else { -1.0 },
+                0.0,
+                "a gap from the start",
+            );
+        }
+        assert_eq!(
+            view.course.as_ref().map(|c| c.name.as_str()),
+            run["view"]["course"]["name"].as_str()
+        );
+        assert_eq!(
+            lastone::scene(&view).prims.len(),
+            usize::try_from(run["scene"].as_u64().expect("prims")).expect("usize"),
+            "seed {seed}: a gap from the start is drawn as no tile"
+        );
+        replay_last_one(run, Some(built_floor(&run["course"])));
+    }
+    assert!(
+        LastOne::new(&["a", "b"], &mut Rng::new(1))
+            .view("a")
+            .course
+            .is_none(),
+        "the square floor goes with no name"
+    );
+}
+
+fn replay_last_one(run: &Value, floor: Option<lastone::Floor>) {
+    {
         let seed = u32::try_from(run["seed"].as_u64().expect("seed")).expect("u32");
         let n = usize::try_from(run["n"].as_u64().expect("n")).expect("usize");
         let ticks = run["ticks"].as_u64().expect("ticks");
         let ids: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
         let refs: Vec<&str> = ids.iter().map(String::as_str).collect();
-        let mut game = LastOne::new(&refs, &mut Rng::new(seed));
+        let mut game = match floor {
+            None => LastOne::new(&refs, &mut Rng::new(seed)),
+            Some(floor) => LastOne::on_floor(&refs, &mut Rng::new(seed), floor),
+        };
         let mut inputs = Rng::new(seed ^ 0x5bd1_e995);
         let frames = run["frames"].as_array().expect("frames");
         let mut next_frame = 0;
@@ -333,15 +409,92 @@ fn ids(v: &Value) -> Vec<&str> {
 
 #[test]
 fn hide_and_seek_full_matches_typescript() {
-    let q = |v: f64| js_round(v * 1000.0) / 1000.0;
     for run in load("hideseek.json").as_array().expect("array") {
+        replay_hide_seek(run, None);
+    }
+}
+
+/// A maze as `parseHideSeekMaze` reads the vector's own pieces.
+fn built_maze(raw: &Value) -> hideseek::Maze {
+    let pieces = raw["pieces"].as_array().expect("pieces");
+    let at = |kind: &str| {
+        let p = pieces.iter().find(|p| p["kind"] == kind).expect("a place");
+        Vec2::new(f(&p["x"]), f(&p["z"]))
+    };
+    let walls = pieces
+        .iter()
+        .filter(|p| p["kind"] == "wall")
+        .map(|w| bridge_game_core::kit::Box2 {
+            x: f(&w["x"]),
+            z: f(&w["z"]),
+            w: f(&w["w"]),
+            d: f(&w["d"]),
+        })
+        .collect();
+    hideseek::check_maze(
+        raw["name"].as_str().expect("name"),
+        walls,
+        at("seeker"),
+        at("hiders"),
+    )
+    .expect("a maze to play in")
+}
+
+/// D10-20-02: rounds in mazes a community built replay to the bit, every player starts where
+/// TypeScript stands them, and the view carries the maze.
+#[test]
+fn hide_and_seek_in_a_built_maze_matches() {
+    for run in load("hideseek-built.json").as_array().expect("array") {
+        let seed = u32::try_from(run["seed"].as_u64().expect("seed")).expect("u32");
+        let n = usize::try_from(run["n"].as_u64().expect("n")).expect("usize");
+        let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let game = HideSeek::in_maze(&refs, &mut Rng::new(seed), built_maze(&run["course"]));
+        for (p, want) in game
+            .players
+            .iter()
+            .zip(run["start"].as_array().expect("start"))
+        {
+            assert_eq!(p.id, want[0].as_str().expect("id"), "seed {seed} start");
+            close(p.pos.x, f(&want[1]), 0.0, "start x");
+            close(p.pos.z, f(&want[2]), 0.0, "start z");
+        }
+        let course = game
+            .view("p0")
+            .course
+            .expect("a built maze goes with the view");
+        let want = &run["view"]["course"];
+        assert_eq!(course.name, want["name"].as_str().expect("name"));
+        let walls = want["walls"].as_array().expect("walls");
+        assert_eq!(course.walls.len(), walls.len());
+        for (got, want) in course.walls.iter().zip(walls) {
+            close(got.x, f(&want["x"]), 0.0, "wall x");
+            close(got.w, f(&want["w"]), 0.0, "wall w");
+        }
+        replay_hide_seek(run, Some(built_maze(&run["course"])));
+    }
+    assert!(
+        HideSeek::new(&["a", "b", "c"], &mut Rng::new(1))
+            .view("a")
+            .course
+            .is_none(),
+        "the usual garden goes with no maze"
+    );
+}
+
+fn replay_hide_seek(run: &Value, maze: Option<hideseek::Maze>) {
+    let q = |v: f64| js_round(v * 1000.0) / 1000.0;
+    {
         let seed = u32::try_from(run["seed"].as_u64().expect("seed")).expect("u32");
         let n = usize::try_from(run["n"].as_u64().expect("n")).expect("usize");
         let ticks = run["ticks"].as_u64().expect("ticks");
         let chase = run["chase"].as_bool().expect("chase");
         let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
         let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-        let mut game = HideSeek::new(&refs, &mut Rng::new(seed));
+        let mut game = match maze {
+            None => HideSeek::new(&refs, &mut Rng::new(seed)),
+            Some(maze) => HideSeek::in_maze(&refs, &mut Rng::new(seed), maze),
+        };
         let mut inputs = Rng::new(seed ^ 0x2545_f491);
         let frames = run["frames"].as_array().expect("frames");
         let mut next_frame = 0;
@@ -605,19 +758,72 @@ fn contain_circle_reflects_only_the_outward_component() {
 
 #[test]
 fn football_full_matches_typescript() {
+    for run in load("football.json").as_array().expect("array") {
+        replay_football(run, None);
+    }
+}
+
+/// A pitch as `parseFootballPitch` reads the vector's own.
+fn built_pitch(raw: &Value) -> football::BuiltPitch {
+    let m: Vec<f64> = raw["pitch"]
+        .as_array()
+        .expect("pitch")
+        .iter()
+        .map(f)
+        .collect();
+    football::check_pitch(raw["name"].as_str().expect("name"), [m[0], m[1], m[2]])
+        .expect("a pitch to play on")
+}
+
+/// D10-20-02: matches on pitches a community built replay to the bit, and the view carries the pitch.
+#[test]
+fn football_on_a_built_pitch_matches() {
+    for run in load("football-built.json").as_array().expect("array") {
+        let pitch = built_pitch(&run["course"]);
+        let game = Football::on_pitch(&["p0", "p1"], &mut Rng::new(1), pitch.clone());
+        let course = game
+            .view("p0")
+            .course
+            .expect("a built pitch goes with the view");
+        assert_eq!(
+            course.name,
+            run["view"]["course"]["name"].as_str().expect("name")
+        );
+        let want: Vec<f64> = run["view"]["course"]["pitch"]
+            .as_array()
+            .expect("pitch")
+            .iter()
+            .map(f)
+            .collect();
+        assert_eq!(course.pitch, want);
+        replay_football(run, Some(pitch));
+    }
+    assert!(
+        Football::new(&["a", "b"], &mut Rng::new(1))
+            .view("a")
+            .course
+            .is_none(),
+        "the usual pitch goes with no course"
+    );
+}
+
+fn replay_football(run: &Value, pitch: Option<football::BuiltPitch>) {
     let q = |v: f64| js_round(v * 1000.0) / 1000.0;
     let toward = |dx: f64, dz: f64| {
         let m = dx.abs().max(dz.abs()).max(1e-9);
         (q(dx / m), q(dz / m))
     };
     let reach2 = football::KICK_REACH * football::KICK_REACH;
-    for run in load("football.json").as_array().expect("array") {
+    {
         let seed = u32::try_from(run["seed"].as_u64().expect("seed")).expect("u32");
         let n = usize::try_from(run["n"].as_u64().expect("n")).expect("usize");
         let ticks = run["ticks"].as_u64().expect("ticks");
         let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
         let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-        let mut game = Football::new(&refs, &mut Rng::new(seed));
+        let mut game = match pitch {
+            None => Football::new(&refs, &mut Rng::new(seed)),
+            Some(pitch) => Football::on_pitch(&refs, &mut Rng::new(seed), pitch),
+        };
         let mut inputs = Rng::new(seed ^ 0x68e3_1da4);
         let frames = run["frames"].as_array().expect("frames");
         let mut next_frame = 0;
@@ -631,7 +837,10 @@ fn football_full_matches_typescript() {
                 let ((x, z), action) = if wander {
                     ((rx, rz), false)
                 } else if bx * bx + bz * bz <= reach2 {
-                    (toward(attack * 16.0 - me.pos.x, -me.pos.z), true)
+                    (
+                        toward(attack * (game.pitch.hw + 1.0) - me.pos.x, -me.pos.z),
+                        true,
+                    )
                 } else {
                     (toward(bx - attack * 0.8, bz), false)
                 };
@@ -819,6 +1028,56 @@ fn hypot_is_bit_identical_to_v8() {
 
 #[test]
 fn dodgeball_full_matches_typescript() {
+    for run in load("dodgeball.json").as_array().expect("array") {
+        replay_dodgeball(run, None);
+    }
+}
+
+/// A court as `parseDodgeCourt` reads the vector's own.
+fn built_court(raw: &Value) -> dodgeball::BuiltCourt {
+    let m: Vec<f64> = raw["court"]
+        .as_array()
+        .expect("court")
+        .iter()
+        .map(f)
+        .collect();
+    dodgeball::check_court(raw["name"].as_str().expect("name"), [m[0], m[1], m[2]])
+        .expect("a court to play on")
+}
+
+/// D10-20-02: games on courts a community built replay to the bit, and the view carries the court.
+#[test]
+fn dodgeball_on_a_built_court_matches() {
+    for run in load("dodgeball-built.json").as_array().expect("array") {
+        let court = built_court(&run["course"]);
+        let game = Dodgeball::on_court(&["p0", "p1"], &mut Rng::new(1), court.clone());
+        let view = game
+            .view("p0")
+            .court
+            .expect("a built court goes with the view");
+        assert_eq!(
+            view.name,
+            run["view"]["court"]["name"].as_str().expect("name")
+        );
+        let want: Vec<f64> = run["view"]["court"]["court"]
+            .as_array()
+            .expect("court")
+            .iter()
+            .map(f)
+            .collect();
+        assert_eq!(view.court, want);
+        replay_dodgeball(run, Some(court));
+    }
+    assert!(
+        Dodgeball::new(&["a", "b"], &mut Rng::new(1))
+            .view("a")
+            .court
+            .is_none(),
+        "the usual court goes with no court"
+    );
+}
+
+fn replay_dodgeball(run: &Value, court: Option<dodgeball::BuiltCourt>) {
     let q = |v: f64| js_round(v * 1000.0) / 1000.0;
     let toward = |dx: f64, dz: f64| {
         let m = dx.abs().max(dz.abs()).max(1e-9);
@@ -839,14 +1098,17 @@ fn dodgeball_full_matches_typescript() {
     };
     let opt_str = |v: &Value| v.as_str().map(str::to_owned);
     let opt_usize = |v: &Value| v.as_u64().map(|n| usize::try_from(n).expect("usize"));
-    for run in load("dodgeball.json").as_array().expect("array") {
+    {
         let seed = u32::try_from(run["seed"].as_u64().expect("seed")).expect("u32");
         let n = usize::try_from(run["n"].as_u64().expect("n")).expect("usize");
         let ticks = run["ticks"].as_u64().expect("ticks");
         let passive = run["passive"].as_bool().expect("passive");
         let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
         let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-        let mut game = Dodgeball::new(&refs, &mut Rng::new(seed));
+        let mut game = match court {
+            None => Dodgeball::new(&refs, &mut Rng::new(seed)),
+            Some(court) => Dodgeball::on_court(&refs, &mut Rng::new(seed), court),
+        };
         let mut inputs = Rng::new(seed ^ 0x1b87_3593);
         let frames = run["frames"].as_array().expect("frames");
         let mut next_frame = 0;
@@ -1274,7 +1536,10 @@ fn mini_golf_replays_typescript_inputs_exactly() {
         let ticks = run["ticks"].as_u64().expect("ticks");
         let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
         let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-        let mut game = Golf::new(&refs, &mut Rng::new(seed));
+        let mut game = match run.get("course") {
+            None => Golf::new(&refs, &mut Rng::new(seed)),
+            Some(raw) => Golf::on_course(&refs, &mut Rng::new(seed), drawn_course(raw)),
+        };
         let log = run["log"].as_array().expect("log");
         let frames = run["frames"].as_array().expect("frames");
         let (mut next_input, mut next_frame) = (0, 0);
@@ -1400,7 +1665,92 @@ fn mini_golf_replays_typescript_inputs_exactly() {
         );
         close(scene.zoom, f(&want_scene["zoom"]), 0.0, "zoom");
         assert_eq!(scene.hud, ids(&want_scene["hud"]), "seed {seed} hud");
+        if let Some(view) = run.get("view") {
+            // The view a client reads carries the hole of a community's course, as TypeScript sends it.
+            let read: golf::View = serde_json::from_value(view.clone()).expect("a golf view");
+            assert_eq!(
+                read.course,
+                game.view("p0").course,
+                "seed {seed} course in the view"
+            );
+            assert_eq!(
+                golf::scene(&read).prims.len(),
+                scene.prims.len(),
+                "seed {seed} scene from the view"
+            );
+        }
     }
+}
+
+/// A course of the vectors as the server's door reads it, held to the same limits.
+fn drawn_course(raw: &Value) -> golf::Course {
+    let num = |v: &Value| v.as_f64().expect("number");
+    let point = |v: &Value| Vec2::new(num(&v["x"]), num(&v["z"]));
+    let part = |v: &Value| Box2 {
+        x: num(&v["x"]),
+        z: num(&v["z"]),
+        w: num(&v["w"]),
+        d: num(&v["d"]),
+    };
+    let holes = raw["holes"]
+        .as_array()
+        .expect("holes")
+        .iter()
+        .map(|h| golf::Hole {
+            name: h["name"].as_str().expect("name").to_owned().into(),
+            w: num(&h["w"]),
+            d: num(&h["d"]),
+            par: u32::try_from(h["par"].as_u64().expect("par")).expect("u32"),
+            tee: point(&h["tee"]),
+            cup: point(&h["cup"]),
+            walls: h["walls"]
+                .as_array()
+                .expect("walls")
+                .iter()
+                .map(part)
+                .collect::<Vec<_>>()
+                .into(),
+            slopes: h["slopes"]
+                .as_array()
+                .expect("slopes")
+                .iter()
+                .map(|s| golf::Slope {
+                    area: part(s),
+                    ax: num(&s["ax"]),
+                    az: num(&s["az"]),
+                })
+                .collect::<Vec<_>>()
+                .into(),
+        })
+        .collect();
+    golf::check_course(raw["name"].as_str().expect("name"), holes)
+        .expect("a course that can be played")
+}
+
+#[test]
+fn a_course_is_refused_where_its_cup_cannot_be_reached() {
+    let open = golf::HOLES[0].clone();
+    assert!(golf::reachable(&open));
+    let mut closed = open.clone();
+    closed.walls = vec![Box2 {
+        x: 12.0,
+        z: 0.0,
+        w: 1.0,
+        d: 10.0,
+    }]
+    .into();
+    assert!(!golf::reachable(&closed));
+    assert_eq!(
+        golf::check_course("Closed", vec![closed]),
+        Err("unreachable_cup")
+    );
+    assert_eq!(golf::check_course("Empty", vec![]), Err("invalid_course"));
+    assert_eq!(
+        golf::check_course("Open", vec![open; 10]).err(),
+        Some("invalid_course")
+    );
+    let course = golf::check_course("  Open  ", vec![golf::HOLES[1].clone()]).expect("open");
+    assert_eq!(course.name(), "Open");
 }
 
 #[test]
@@ -1433,7 +1783,10 @@ fn parkour_replays_typescript_inputs_exactly() {
         let ticks = run["ticks"].as_u64().expect("ticks");
         let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
         let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-        let mut game = Parkour::new(&refs, &mut Rng::new(seed));
+        let mut game = match run.get("course") {
+            None => Parkour::new(&refs, &mut Rng::new(seed)),
+            Some(raw) => Parkour::on_course(&refs, &mut Rng::new(seed), built_course(raw)),
+        };
         let log = run["log"].as_array().expect("log");
         let frames = run["frames"].as_array().expect("frames");
         let (mut next_input, mut next_frame) = (0, 0);
@@ -1443,8 +1796,8 @@ fn parkour_replays_typescript_inputs_exactly() {
                 let id = entry[1].as_str().expect("id");
                 if entry[2].as_str() == Some("lift") {
                     // The same state change the generator made: onto the finish platform.
-                    let fin = COURSE.len() - 1;
-                    let p = COURSE[fin];
+                    let fin = game.platforms.len() - 1;
+                    let p = game.platforms[fin];
                     let r = game
                         .runners
                         .iter_mut()
@@ -1564,7 +1917,105 @@ fn parkour_replays_typescript_inputs_exactly() {
             );
         }
         assert_eq!(scene.hud, ids(&want_scene["hud"]), "seed {seed} hud");
+        if let Some(view) = run.get("view") {
+            // The course goes with the view, as TypeScript sends it.
+            let course = game
+                .view("p0")
+                .course
+                .expect("a built course goes with the view");
+            assert_eq!(course.name, view["course"]["name"].as_str().expect("name"));
+            let want: Vec<&Value> = view["course"]["platforms"]
+                .as_array()
+                .expect("platforms")
+                .iter()
+                .collect();
+            assert_eq!(course.platforms.len(), want.len());
+            for (got, want) in course.platforms.iter().zip(want) {
+                assert_eq!(got.kind, want["kind"].as_str().expect("kind"));
+                assert_eq!(
+                    (got.x, got.z, got.w, got.d, got.top),
+                    (
+                        f(&want["x"]),
+                        f(&want["z"]),
+                        f(&want["w"]),
+                        f(&want["d"]),
+                        f(&want["top"])
+                    )
+                );
+                assert_eq!(
+                    got.motion
+                        .as_ref()
+                        .map(|m| (m.axis.as_str(), m.amp, m.period)),
+                    want["move"].as_object().map(|m| (
+                        m["axis"].as_str().expect("axis"),
+                        f(&m["amp"]),
+                        f(&m["period"])
+                    ))
+                );
+            }
+        } else {
+            assert!(
+                game.view("p0").course.is_none(),
+                "the usual course goes with no view"
+            );
+        }
     }
+}
+
+/// A course of the vectors as the server's door reads it, held to the same limits.
+fn built_course(raw: &Value) -> parkour::Course {
+    let platforms = raw["platforms"]
+        .as_array()
+        .expect("platforms")
+        .iter()
+        .map(|p| {
+            let wire = parkour::WirePlatform {
+                x: f(&p["x"]),
+                z: f(&p["z"]),
+                w: f(&p["w"]),
+                d: f(&p["d"]),
+                top: f(&p["top"]),
+                motion: p["move"].as_object().map(|m| parkour::WireMotion {
+                    axis: m["axis"].as_str().expect("axis").to_owned(),
+                    amp: f(&m["amp"]),
+                    period: f(&m["period"]),
+                }),
+                kind: p["kind"].as_str().expect("kind").to_owned(),
+            };
+            wire.platform().expect("a known kind")
+        })
+        .collect();
+    parkour::check_course(raw["name"].as_str().expect("name"), platforms)
+        .expect("a course that can be run")
+}
+
+#[test]
+fn a_parkour_course_is_refused_where_its_finish_cannot_be_reached() {
+    let usual: Vec<parkour::Platform> = COURSE.to_vec();
+    assert!(parkour::check_course("Usual", usual.clone()).is_ok());
+    let mut far = usual.clone();
+    let last = far.len() - 1;
+    far[last].x += 20.0;
+    assert_eq!(
+        parkour::check_course("Far", far).err(),
+        Some("unreachable_finish")
+    );
+    let mut high = usual.clone();
+    high[last].top += 3.0;
+    assert_eq!(
+        parkour::check_course("High", high).err(),
+        Some("unreachable_finish")
+    );
+    let mut moving_start = usual;
+    moving_start[0].motion = Some(parkour::Motion {
+        axis: parkour::Axis::X,
+        amp: 1.0,
+        period: 3.0,
+    });
+    assert_eq!(
+        parkour::check_course("Moving", moving_start).err(),
+        Some("invalid_course")
+    );
 }
 
 #[test]
@@ -2000,12 +2451,101 @@ fn tower_full_game_replays_typescript_drops_exactly() {
 #[test]
 fn kart_race_replays_typescript_inputs_exactly() {
     for run in load("kart-race.json").as_array().expect("array") {
+        replay_kart(run, None);
+    }
+}
+
+/// A community's track of the vectors as the server's door reads it, held to the same limits.
+fn built_track(raw: &Value) -> kart::Track {
+    let points = raw["points"]
+        .as_array()
+        .expect("points")
+        .iter()
+        .map(|p| Vec2::new(f(&p["x"]), f(&p["z"])))
+        .collect();
+    kart::check_track(raw["name"].as_str().expect("name"), points)
+        .expect("a track that can be raced")
+}
+
+#[test]
+fn kart_race_on_a_built_track_replays_typescript_inputs_exactly() {
+    let built = load("kart-built.json");
+    for run in built["races"].as_array().expect("races") {
+        let track = built_track(&run["course"]);
+        replay_kart(run, Some(track));
+        // The track goes with the view, as TypeScript sends it.
+        let view = &run["view"]["course"];
+        let seed = u32::try_from(run["seed"].as_u64().expect("seed")).expect("u32");
+        let n = usize::try_from(run["n"].as_u64().expect("n")).expect("usize");
+        let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let race = Race::on_track(&refs, &mut Rng::new(seed), built_track(&run["course"]));
+        let course = race
+            .view("p0")
+            .course
+            .expect("a built track goes with the view");
+        assert_eq!(course.name, view["name"].as_str().expect("name"));
+        let want = view["points"].as_array().expect("points");
+        assert_eq!(course.points.len(), want.len());
+        for (got, want) in course.points.iter().zip(want) {
+            close(got.x, f(&want["x"]), 0.0, "point x");
+            close(got.z, f(&want["z"]), 0.0, "point z");
+        }
+        // The grid stands where TypeScript puts it.
+        for (k, want) in race
+            .karts
+            .iter()
+            .zip(run["start"].as_array().expect("start"))
+        {
+            assert_eq!(k.id, want[0].as_str().expect("id"));
+            close(k.pos.x, f(&want[1]), 0.0, "grid x");
+            close(k.pos.z, f(&want[2]), 0.0, "grid z");
+            close(k.heading, f(&want[3]), 0.0, "grid heading");
+        }
+    }
+    // The grids of eight karts on two tracks, built from the same corners TypeScript stood them on.
+    let corners = [
+        built["races"][0]["course"]["points"].clone(),
+        serde_json::json!([{"x": 0, "z": 0}, {"x": 30, "z": 20}, {"x": 0, "z": 40}, {"x": -30, "z": 20}]),
+    ];
+    let names: Vec<String> = (0..8).map(|i| format!("p{i}")).collect();
+    let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+    for (i, (grid, points)) in built["grids"]
+        .as_array()
+        .expect("grids")
+        .iter()
+        .zip(&corners)
+        .enumerate()
+    {
+        let track = built_track(&serde_json::json!({ "name": "Grid", "points": points }));
+        let race = Race::on_track(&refs, &mut Rng::new(12), track);
+        for (k, want) in race.karts.iter().zip(grid.as_array().expect("grid")) {
+            assert_eq!(k.id, want[0].as_str().expect("id"), "grid {i}");
+            close(k.pos.x, f(&want[1]), 0.0, &format!("grid {i} x"));
+            close(k.pos.z, f(&want[2]), 0.0, &format!("grid {i} z"));
+            close(k.heading, f(&want[3]), 0.0, &format!("grid {i} heading"));
+        }
+    }
+    assert!(
+        Race::new(&["a", "b"], &mut Rng::new(1))
+            .view("a")
+            .course
+            .is_none(),
+        "the usual circuit goes with no view"
+    );
+}
+
+fn replay_kart(run: &Value, built: Option<kart::Track>) {
+    {
         let seed = u32::try_from(run["seed"].as_u64().expect("seed")).expect("u32");
         let n = usize::try_from(run["n"].as_u64().expect("n")).expect("usize");
         let ticks = run["ticks"].as_u64().expect("ticks");
         let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
         let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-        let mut race = Race::new(&refs, &mut Rng::new(seed));
+        let mut race = match built {
+            None => Race::new(&refs, &mut Rng::new(seed)),
+            Some(track) => Race::on_track(&refs, &mut Rng::new(seed), track),
+        };
         let grid: Vec<String> = race.karts.iter().map(|k| k.id.clone()).collect();
         assert_eq!(grid, ids(&run["grid"]), "seed {seed} grid");
         let log = run["log"].as_array().expect("log");

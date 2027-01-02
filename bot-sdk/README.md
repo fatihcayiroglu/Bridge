@@ -645,6 +645,30 @@ bot.on('disconnect', reason => {
 
 # Runtime status
 
+## Tüm API (BridgeApi)
+
+Botların yanında, bir kişinin ya da bir aracın Bridge API'sinin **her işlemine** tipli olarak ulaşması için
+`BridgeApi` vardır (D10-40-03). İşlemler, adları, yolları ve tipleri `docs/api/openapi.yaml`'dan üretilir
+(`node scripts/generate-api-sdk.mjs`, `npm run generate:openapi-runtime` de çalıştırır); açıklamanın vermediği
+yanıtlar `unknown` tiplidir.
+
+```ts
+import { BridgeApi, BridgeCallError } from 'bridge-bot-sdk';
+
+const api = new BridgeApi({ baseUrl: 'https://bridge.example' });
+await api.signIn('ada', 'parola');                 // jeton saklanır; değişiklikler CSRF jetonuyla gider
+const servers = await api.call('listMyServers');
+const log = await api.call('getServersServerIdAuditLog', { params: { serverId: 's1' }, query: { limit: 50 } });
+try {
+  await api.call('createServer', { body: { name: 'Yeni' } });
+} catch (e) {
+  if (e instanceof BridgeCallError) console.log(e.status, e.code);
+}
+```
+
+Bir bot kendi `Bot brg_bot_…` jetonunu `token` olarak verir. Yalnızca eskimiş bir CSRF jetonu bir kez yeniden alınır;
+başka hiçbir istek kendiliğinden tekrarlanmaz.
+
 ## Shipping transport status
 
 Bot transportu artık üç gerçek yüzeye sahiptir:

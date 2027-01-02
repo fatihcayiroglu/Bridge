@@ -12,7 +12,7 @@ vi.mock('../js/core/permissions/myPermissions.ts', () => ({ canManageChannels: v
 import { BridgeRegistry } from '../js/core/bridge-registry.ts';
 import ChannelActionMenu from '../js/core/channel-perms/ChannelActionMenu.svelte';
 import WorldRoomEditor from '../js/core/world-room/WorldRoomEditor.svelte';
-import { problemOf, roomOf, snap, type Item } from '../js/core/world-room/world-room.ts';
+import { NO_STEPS, STEPS_KEPT, problemOf, redo, remember, roomOf, snap, undo, type Item, type Room } from '../js/core/world-room/world-room.ts';
 import { localeReady, setLocale } from '../js/core/i18n/index.ts';
 
 const reply = (body: unknown, status = 200) => ({ ok: status < 300, status, json: async () => body }) as unknown as Response;
@@ -51,6 +51,39 @@ describe('what the editor sees at once', () => {
     expect(snap(3.26)).toBe(3.5);
     expect(roomOf({ theme: 'pink', items: [{ kind: 'sofa', x: 1, z: 1 }, { kind: 'crate', x: 1, z: 2 }], version: 4 }))
       .toEqual({ theme: 'classic', items: [item('crate', 1, 2)], version: 4 });
+  });
+});
+
+describe('undo and redo (D10-20-09)', () => {
+  const room = (items: Item[], theme: Room['theme'] = 'classic', version = 7): Room => ({ theme, items, version });
+  it('goes back and forward over the changes, never over the version the server gave', () => {
+    let steps = remember(NO_STEPS, room([]));
+    let now = room([item('bench', 1, 1)], 'night', 9);
+    const back = undo(steps, now)!;
+    expect(back.room).toEqual(room([], 'classic', 9));
+    steps = back.steps;
+    expect(undo(steps, back.room)).toBeNull();
+    const ahead = redo(steps, back.room)!;
+    expect(ahead.room).toEqual(now);
+    expect(redo(ahead.steps, ahead.room)).toBeNull();
+    // A new change after an undo cannot be redone over any more.
+    steps = remember(back.steps, back.room);
+    expect(steps.ahead).toEqual([]);
+    now = room([item('crate', 2, 2)]);
+    expect(undo(steps, now)!.room.items).toEqual([]);
+  });
+
+  it('keeps the last fifty steps, one for the same room twice, and copies what it keeps', () => {
+    let steps = NO_STEPS;
+    for (let i = 0; i < STEPS_KEPT + 5; i++) steps = remember(steps, room([item('crate', i, 0)]));
+    expect(steps.back).toHaveLength(STEPS_KEPT);
+    expect(steps.back[0]!.items[0]!.x).toBe(5);
+    const same = remember(steps, room([item('crate', STEPS_KEPT + 4, 0)]));
+    expect(same.back).toHaveLength(STEPS_KEPT);
+    const items = [item('bench', 1, 1)];
+    const kept = remember(NO_STEPS, room(items));
+    items[0]!.x = 9;
+    expect(kept.back[0]!.items[0]!.x).toBe(1);
   });
 });
 
@@ -93,6 +126,81 @@ describe('WorldRoomEditor', () => {
     expect(document.querySelector('.wr-said')!.textContent).toMatch(/everyone in this world sees it now/);
   });
 
+  it('undoes and redoes a thing put, its place and the colours, by its buttons and by the keyboard', async () => {
+    open();
+    await settle();
+    const [undoButton, redoButton] = [...document.querySelectorAll<HTMLButtonElement>('.wr-footer .btn')].filter((b) => /Undo|Redo/.test(b.textContent!));
+    expect(undoButton!.disabled && redoButton!.disabled).toBe(true);
+    const svg = document.querySelector<SVGSVGElement>('svg.wr-map')!;
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 384, height: 384, right: 384, bottom: 384, x: 0, y: 0, toJSON: () => ({}) });
+    svg.dispatchEvent(new MouseEvent('click', { clientX: 288, clientY: 48, bubbles: true }));
+    flushSync();
+    const select = document.querySelector<HTMLSelectElement>('select')!;
+    select.value = 'winter';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    flushSync();
+    expect(document.querySelectorAll('.wr-list li')).toHaveLength(2);
+    undoButton!.click();
+    flushSync();
+    expect(document.querySelector<HTMLSelectElement>('select')!.value).toBe('garden');
+    expect(document.querySelectorAll('.wr-list li')).toHaveLength(2);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+    flushSync();
+    expect(document.querySelectorAll('.wr-list li')).toHaveLength(1);
+    expect(undoButton!.disabled).toBe(true);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, shiftKey: true, bubbles: true }));
+    flushSync();
+    expect(document.querySelectorAll('.wr-list li')).toHaveLength(2);
+    redoButton!.click();
+    flushSync();
+    expect(document.querySelector<HTMLSelectElement>('select')!.value).toBe('winter');
+    expect(redoButton!.disabled).toBe(true);
+    // In a field, its own undo is left to the field.
+    const x = document.querySelector<HTMLInputElement>('.wr-list li input')!;
+    x.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+    flushSync();
+    expect(document.querySelectorAll('.wr-list li')).toHaveLength(2);
+    // What is kept is the room as it stands after the steps.
+    document.querySelector<HTMLButtonElement>('.wr-footer .btn-primary')!.click();
+    await settle();
+    const body = JSON.parse(String((puts()[0]![1] as RequestInit).body)) as Record<string, unknown>;
+    expect(body.theme).toBe('winter');
+    expect(body.version).toBe(2);
+  });
+
+  it('lists the earlier versions and brings one back into the editor, kept only when saved (D10-20-10)', async () => {
+    mockApiFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') return reply({ ...JSON.parse(String(init.body)), version: 3, may: { change: true } });
+      if (url.endsWith('/world-room/versions')) return reply({ versions: [{ version: 1, theme: 'night', items: 2, savedAt: 1_700_000_000_000 }] });
+      if (url.endsWith('/world-room/versions/1')) return reply({ theme: 'night', items: [item('crate', 10, 10), item('rug', 0, 0)], version: 1, savedAt: 1 });
+      return reply(kept);
+    });
+    instance = mount(WorldRoomEditor, { target: host, props: { channelId: 'v1', channelName: 'v', onClose: vi.fn() } });
+    await settle();
+    const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('.wr-card button')].find((b) => b.textContent === name)!;
+    button('Earlier versions').click();
+    await settle();
+    const list = document.querySelector('[data-testid="world-room-versions"]')!;
+    expect(list.textContent).toMatch(/Version 1/);
+    expect(list.textContent).toMatch(/Night, 2 things/i);
+    button('Edit this version').click();
+    await settle();
+    expect(document.querySelector<HTMLSelectElement>('select')!.value).toBe('night');
+    expect(document.querySelectorAll('.wr-list li')).toHaveLength(2);
+    expect(document.querySelector('.wr-said')!.textContent).toMatch(/save to keep it/);
+    expect(puts()).toHaveLength(0);
+    // It is a step: undone, the room is as before.
+    button('Undo').click();
+    flushSync();
+    expect(document.querySelector<HTMLSelectElement>('select')!.value).toBe('garden');
+    button('Redo').click();
+    flushSync();
+    document.querySelector<HTMLButtonElement>('.wr-footer .btn-primary')!.click();
+    await settle();
+    // Kept on top of the version that is there now, not the old one.
+    expect(JSON.parse(String((puts()[0]![1] as RequestInit).body))).toMatchObject({ theme: 'night', version: 2 });
+  });
+
   it('says why the server refused, and shows the room as it is after someone else changed it', async () => {
     open(kept, () => reply({ code: 'SHUTS_IN' }, 400));
     await settle();
@@ -106,6 +214,8 @@ describe('WorldRoomEditor', () => {
     expect(document.querySelector('.wr-error')!.textContent).toMatch(/Someone changed the room/);
     expect(document.querySelector<HTMLSelectElement>('select')!.value).toBe('night');
     expect(document.querySelectorAll('.wr-list li')).toHaveLength(0);
+    // Their room is not undone into this one.
+    expect([...document.querySelectorAll<HTMLButtonElement>('.wr-footer .btn')].find((b) => b.textContent === 'Undo')!.disabled).toBe(true);
   });
 
   it('without the right to change it, the room is only shown; with the world off, that is said', async () => {

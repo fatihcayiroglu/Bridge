@@ -251,6 +251,7 @@ impl ClientView {
         presses.shown.clear();
         presses.at.clear();
         self.bounds.borrow_mut().clear();
+        a11y::begin_said();
     }
 
     /// The frame is drawn. Forgets the buttons that are gone.

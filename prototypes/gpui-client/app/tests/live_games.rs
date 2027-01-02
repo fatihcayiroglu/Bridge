@@ -24,7 +24,6 @@ use bridge_game_core::{
     world::PORTALS,
 };
 use bridge_gpui_client::{
-    i18n::Locale,
     social::{CupChange, opponent},
     state::{ConnState, Panel},
     world::{
@@ -32,6 +31,7 @@ use bridge_gpui_client::{
         game::{GameUi, Phase, Press},
     },
 };
+use bridge_play::Locale;
 
 mod cable;
 mod world_lab;

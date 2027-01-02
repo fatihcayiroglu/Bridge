@@ -816,6 +816,46 @@ jobs:
             npx playwright test --project=$project --retries=0 --output=test-results/$project --reporter=list || status=1
           done
           exit $status
+      - name: Real-browser WebTransport E2E (QUIC/HTTP3, pinned short-lived test cert)
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          WT_DIR=$(mktemp -d /tmp/bridge-wt.XXXXXX)
+          WT_PID=""
+          cleanup() {
+            if [ -n "$WT_PID" ]; then kill "$WT_PID" 2>/dev/null || true; fi
+            rm -rf "$WT_DIR"
+          }
+          trap cleanup EXIT
+
+          # Generate an ephemeral 7-day ECDSA P-256 certificate (W3C WebTransport serverCertificateHashes requires <=14d ECDSA).
+          openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$WT_DIR/key.pem"
+          openssl req -new -x509 -key "$WT_DIR/key.pem" -out "$WT_DIR/cert.pem" -days 7 \
+            -subj "/CN=127.0.0.1" -addext "subjectAltName=IP:127.0.0.1,DNS:localhost"
+          WT_CERT_HASH=$(openssl x509 -in "$WT_DIR/cert.pem" -outform der | openssl dgst -sha256 -binary | base64 -w0)
+          WT_SECRET=$(openssl rand -hex 24)
+
+          cargo build --manifest-path rust/Cargo.toml -p bridge-webtransport --bin bridge-webtransport
+
+          BRIDGE_WEBTRANSPORT_LISTEN=127.0.0.1:4443 \
+          BRIDGE_WEBTRANSPORT_CERT="$WT_DIR/cert.pem" \
+          BRIDGE_WEBTRANSPORT_KEY="$WT_DIR/key.pem" \
+          BRIDGE_WEBTRANSPORT_RELAY=127.0.0.1:3101 \
+          BRIDGE_WEBTRANSPORT_RELAY_SECRET="$WT_SECRET" \
+          BRIDGE_WEBTRANSPORT_ORIGINS="http://127.0.0.1:3000,http://localhost:3000" \
+            ./rust/target/debug/bridge-webtransport &
+          WT_PID=$!
+          sleep 1
+          kill -0 "$WT_PID"
+
+          cd e2e
+          EXTRA_CONNECT_SRC="https://127.0.0.1:4443" \
+          E2E_WEBTRANSPORT=1 \
+          E2E_WEBTRANSPORT_URL="https://127.0.0.1:4443/socket.io/?EIO=4&transport=webtransport" \
+          E2E_WEBTRANSPORT_CERT_HASH="$WT_CERT_HASH" \
+          BRIDGE_WEBTRANSPORT_RELAY_PORT=3101 \
+          BRIDGE_WEBTRANSPORT_RELAY_SECRET="$WT_SECRET" \
+            npx playwright test tests/webtransport.spec.ts --project=webtransport --retries=0 --output=test-results/webtransport --reporter=list
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v7

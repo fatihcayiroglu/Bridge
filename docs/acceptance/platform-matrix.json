@@ -438,6 +438,73 @@
    "jobs": [
     "e2e-full"
    ]
+  },
+  "web_surfaces": {
+   "workflow": "quality-gate.yml",
+   "kind": "runs",
+   "platforms": [
+    "chromium",
+    "firefox",
+    "webkit",
+    "x86-64"
+   ],
+   "tests": [
+    "e2e/tests/cross-browser-surfaces.spec.ts"
+   ],
+   "what": "Every panel opened, read with axe-core (WCAG 2.2 AA) and fitted to six window sizes: ten languages in Chromium, three in Firefox and WebKit",
+   "jobs": [
+    "e2e-full"
+   ]
+  },
+  "web_pages": {
+   "workflow": "quality-gate.yml",
+   "kind": "runs",
+   "platforms": [
+    "chromium",
+    "firefox",
+    "webkit",
+    "x86-64"
+   ],
+   "tests": [
+    "e2e/tests/cross-browser-pages.spec.ts"
+   ],
+   "what": "Pages and tasks written by two people; what is written outlives a reload and a lost connection, in all three engines",
+   "jobs": [
+    "e2e-full"
+   ]
+  },
+  "gpui_win_mac": {
+   "workflow": "rust-gpui.yml",
+   "kind": "runs",
+   "platforms": [
+    "windows",
+    "macos",
+    "x86-64",
+    "arm64"
+   ],
+   "tests": [
+    "prototypes/gpui-client/app/src/sealed/tests.rs",
+    "prototypes/gpui-client/app/tests/ui_tests.rs"
+   ],
+   "what": "The native client's own tests on a Windows (x86-64) and a macOS (Apple silicon) runner: its encrypted conversations through the MLS core between members, and its screens driven through their accessibility tree against a link double",
+   "jobs": [
+    "gpui-client-native"
+   ]
+  },
+  "mac_keychain": {
+   "workflow": "rust-gpui.yml",
+   "kind": "runs",
+   "platforms": [
+    "macos",
+    "arm64"
+   ],
+   "tests": [
+    "rust/bridge-core/tests/os_keystore.rs"
+   ],
+   "what": "The shared core's keys in a keychain made for the run on a macOS (Apple silicon) runner: written by one process, read by the next",
+   "jobs": [
+    "installers"
+   ]
   }
  },
  "capabilities": {
@@ -918,14 +985,16 @@
     ]
    },
    "firefox": {
-    "state": "gap",
-    "evidence": [],
-    "note": "axe runs in Chromium only."
+    "state": "automated",
+    "evidence": [
+     "web_surfaces"
+    ]
    },
    "webkit": {
-    "state": "gap",
-    "evidence": [],
-    "note": "axe runs in Chromium only."
+    "state": "automated",
+    "evidence": [
+     "web_surfaces"
+    ]
    },
    "arm64": {
     "state": "n/a",
@@ -956,9 +1025,10 @@
     "note": "No Secret Service test in CI."
    },
    "macos": {
-    "state": "gap",
-    "evidence": [],
-    "note": "No macOS Keychain test in CI."
+    "state": "automated",
+    "evidence": [
+     "mac_keychain"
+    ]
    },
    "android": {
     "state": "gap",
@@ -1060,9 +1130,11 @@
   },
   "messaging": {
    "windows": {
-    "state": "gap",
-    "evidence": [],
-    "note": "The desktop shell loads the web UI, which is tested in browsers; messaging is not driven inside the shell."
+    "state": "partial",
+    "evidence": [
+     "gpui_win_mac"
+    ],
+    "note": "The native client's messaging screens are driven there (history, sending, drafts, threads, reports) against a link double, not a server; the server side runs in the web's suites."
    },
    "linux-x11": {
     "state": "gap",
@@ -1077,9 +1149,11 @@
     "note": "The native client is tested against the core; not end to end."
    },
    "macos": {
-    "state": "gap",
-    "evidence": [],
-    "note": "Not driven inside the desktop shell."
+    "state": "partial",
+    "evidence": [
+     "gpui_win_mac"
+    ],
+    "note": "The native client's messaging screens are driven there (history, sending, drafts, threads, reports) against a link double, not a server; the server side runs in the web's suites."
    },
    "android": {
     "state": "automated",
@@ -1127,9 +1201,10 @@
   },
   "e2ee": {
    "windows": {
-    "state": "gap",
-    "evidence": [],
-    "note": "MLS core not tested on Windows."
+    "state": "automated",
+    "evidence": [
+     "gpui_win_mac"
+    ]
    },
    "linux-x11": {
     "state": "automated",
@@ -1144,9 +1219,10 @@
     ]
    },
    "macos": {
-    "state": "gap",
-    "evidence": [],
-    "note": "MLS core not tested on macOS."
+    "state": "automated",
+    "evidence": [
+     "gpui_win_mac"
+    ]
    },
    "android": {
     "state": "automated",
@@ -1177,9 +1253,10 @@
     "note": "The web reads encrypted conversations in a WebAssembly worker (unit tests in the client suite); no browser run yet, and its WebAssembly build step awaits the owner."
    },
    "arm64": {
-    "state": "gap",
-    "evidence": [],
-    "note": "MLS core not tested on arm64."
+    "state": "automated",
+    "evidence": [
+     "gpui_win_mac"
+    ]
    },
    "x86-64": {
     "state": "automated",
@@ -1210,9 +1287,11 @@
     "note": "Real microphones and speakers."
    },
    "android": {
-    "state": "physical",
-    "evidence": [],
-    "note": "Real microphones and speakers."
+    "state": "partial",
+    "evidence": [
+     "android_core"
+    ],
+    "note": "The shared core joins a call and two phones’ cores talk against a real server, a tone said into one heard by the other (live_server.rs); the microphone and speaker of a real phone are not driven."
    },
    "ios": {
     "state": "physical",
@@ -1338,9 +1417,11 @@
     "note": "Needs the real device."
    },
    "chromium": {
-    "state": "gap",
-    "evidence": [],
-    "note": "No screen sharing test."
+    "state": "automated",
+    "evidence": [
+     "web_media"
+    ],
+    "note": "An entire screen of Chromium's fake capture source is shared in a voice channel, its video bytes reach the other side, and stopping clears the remote view (voice-media.spec.ts)."
    },
    "firefox": {
     "state": "gap",
@@ -1358,9 +1439,11 @@
     "note": "Needs the real device."
    },
    "x86-64": {
-    "state": "gap",
-    "evidence": [],
-    "note": "No screen sharing test."
+    "state": "automated",
+    "evidence": [
+     "web_media"
+    ],
+    "note": "The web's share in Chromium on x86-64; the native captures need real displays."
    }
   },
   "games": {
@@ -1388,14 +1471,18 @@
     ]
    },
    "android": {
-    "state": "gap",
-    "evidence": [],
-    "note": "No game test on Android."
+    "state": "partial",
+    "evidence": [
+     "android_core"
+    ],
+    "note": "The shared core walks into the world and plays a round of Tower Chaos against a real server (live_server.rs); the Android screens are not driven."
    },
    "ios": {
-    "state": "gap",
-    "evidence": [],
-    "note": "No game test on iOS."
+    "state": "partial",
+    "evidence": [
+     "ios_core"
+    ],
+    "note": "The Swift session walks into the world of a voice channel on the simulator against a real server and to Tower Chaos's portal, where the match waits with this phone as its host (SessionTests.swift); no round between two phones there, and the iOS screens are not driven."
    },
    "chromium": {
     "state": "partial",
@@ -1455,14 +1542,18 @@
     "note": "Not driven inside the desktop shell."
    },
    "android": {
-    "state": "gap",
-    "evidence": [],
-    "note": "No upload test on Android."
+    "state": "partial",
+    "evidence": [
+     "android_core"
+    ],
+    "note": "The shared core sends pictures to a channel of a real server and opens what came (live_server.rs); the Android screens are not driven."
    },
    "ios": {
-    "state": "gap",
-    "evidence": [],
-    "note": "No upload test on iOS."
+    "state": "partial",
+    "evidence": [
+     "ios_core"
+    ],
+    "note": "The Swift session sends a picture to a channel of a real server on the simulator and opens what came back (SessionTests.swift); the iOS screens are not driven."
    },
    "chromium": {
     "state": "automated",
@@ -1540,9 +1631,11 @@
     ]
    },
    "webkit": {
-    "state": "gap",
-    "evidence": [],
-    "note": "Reload persistence is checked in Firefox and Chromium."
+    "state": "automated",
+    "evidence": [
+     "web_webkit",
+     "web_pages"
+    ]
    },
    "arm64": {
     "state": "partial",

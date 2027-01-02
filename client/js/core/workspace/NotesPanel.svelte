@@ -1,6 +1,7 @@
 <!-- client/js/core/workspace/NotesPanel.svelte — a person's own notes (server/routes/notes.ts; D10-11-02, D10-12-01/03).
      Only they read them. What is being written is kept encrypted on this device until it is saved (local-first/page-drafts),
-     and a change names the version it was made from, so that another device of theirs is never written over unseen. -->
+     and a change names the version it was made from, so that another device of theirs is never written over unseen.
+     The list and the notes read here are kept encrypted too (local-first/note-cache), and read without a connection. -->
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
   import { t, localeTag } from '../i18n/reactive.svelte.ts';
@@ -9,6 +10,7 @@
   import { closeExclusivePeers } from '../exclusive-surface.ts';
   import { confirmProductAction } from '../product-dialog.ts';
   import { dropPageDraft, keepPageDraft, readPageDraft, type PageDraft } from '../local-first/page-drafts.ts';
+  import { dropCachedNote, keepNote, keepNoteList, readCachedNote, readNoteList } from '../local-first/note-cache.ts';
   import LinkGraph from './LinkGraph.svelte';
   import { parseTags, showTags } from './tags.ts';
 
@@ -31,6 +33,8 @@
   let error = $state('');
   let busy = $state(false);
   let loading = $state(false);
+  /** When what is shown was read, if it comes from this device because there is no connection. */
+  let keptAt = $state<number | null>(null);
   let owner = '';
   let keepTimer: ReturnType<typeof setTimeout> | undefined;
   let returnFocus: HTMLElement | null = null;
@@ -68,14 +72,33 @@
     const asked = !text ? '' : text.startsWith('#') ? `?tag=${encodeURIComponent(text.slice(1))}` : `?q=${encodeURIComponent(text)}`;
     const a = await ask('GET', asked);
     loading = false;
-    if (ok(a)) { notes = a.body.notes as Head[]; error = ''; } else error = why(a);
+    if (ok(a)) {
+      notes = a.body.notes as Head[]; error = ''; keptAt = null;
+      // Only the whole list is the list: what a search found is not.
+      if (!asked) void keepNoteList(owner, notes);
+      return;
+    }
+    error = why(a);
+    if (a.status === 0 && !asked) {
+      const who = owner;
+      const kept = await readNoteList(who);
+      if (kept && visible && who === owner && !query.trim()) { notes = kept.list; keptAt = kept.at; error = ''; }
+    }
   }
   async function show(id: string): Promise<void> {
     if (!await leaveDraft()) return;
     versions = null; graph = null;
     const a = await ask('GET', `/${encodeURIComponent(id)}`);
+    if (a.status === 0) {
+      // Read here before: shown as it was then.
+      const who = owner;
+      const kept = await readCachedNote(who, id);
+      if (kept && visible && who === owner && !draft) { note = kept.note; keptAt = kept.at; error = ''; backlinks = []; return; }
+    }
+    if (a.status === 404) void dropCachedNote(owner, id);
     if (!ok(a)) { error = why(a); note = null; void load(); return; }
-    note = a.body as unknown as Note; error = '';
+    note = a.body as unknown as Note; error = ''; keptAt = null;
+    void keepNote(owner, note);
     backlinks = [];
     const b = await ask('GET', `/${encodeURIComponent(id)}/backlinks`);
     if (ok(b) && note?.id === id) backlinks = b.body.notes as Head[];
@@ -113,7 +136,7 @@
     const a = draft.id ? await ask('PUT', `/${encodeURIComponent(draft.id)}`, { ...words, version: draft.version }) : await ask('POST', '', words);
     busy = false;
     if (!draft) return;
-    if (ok(a)) { note = a.body as unknown as Note; endWriting(); void load(); backlinks = []; return; }
+    if (ok(a)) { note = a.body as unknown as Note; keptAt = null; void keepNote(owner, note); endWriting(); void load(); backlinks = []; return; }
     if (a.body.code === 'CHANGED') { theirs = a.body.current as Note; error = t('nt_changed', 'Bu not başka bir cihazında değişti.'); return; }
     error = why(a);
   }
@@ -122,6 +145,7 @@
   async function remove(from: Note): Promise<void> {
     if (!await confirmProductAction({ title: t('pg_delete_ask'), message: from.title, confirmLabel: t('msg_action_delete'), tone: 'danger' })) return;
     const a = await ask('DELETE', `/${encodeURIComponent(from.id)}`);
+    if (ok(a) || a.status === 404) void dropCachedNote(owner, from.id);
     if (ok(a)) { note = null; void load(); } else error = why(a);
   }
   async function showVersions(from: Note): Promise<void> {
@@ -149,7 +173,7 @@
     closeExclusivePeers('notes');
     returnFocus = document.activeElement as HTMLElement | null;
     owner = me();
-    notes = []; note = null; draft = null; theirs = null; versions = null; graph = null; error = ''; query = ''; backlinks = [];
+    notes = []; note = null; draft = null; theirs = null; versions = null; graph = null; error = ''; query = ''; backlinks = []; keptAt = null;
     visible = true;
     void load();
     void (async () => {
@@ -207,6 +231,7 @@
           <button type="button" onclick={() => { note = null; versions = null; error = ''; }}>← {t('nt_title', 'Notlarım')}</button>
           <h3>{note.title}</h3>
           <p class="nt-muted">{t('pg_version', undefined, { version: note.version, date: when(note.updatedAt) })}</p>
+          {#if keptAt}<p class="nt-muted" role="status" data-testid="note-kept">{t('pg_kept_at', undefined, { date: when(keptAt) })}</p>{/if}
           {#if note.tags.length}<p class="nt-tags">{#each note.tags as tag (tag)}<button type="button" onclick={() => { note = null; query = `#${tag}`; void load(); }}>#{tag}</button>{/each}</p>{/if}
           <div class="nt-text">{#each note.body.split(/\[\[([^[\]\n|]{1,120})\]\]/) as piece, at (at)}{#if at % 2}<button type="button" class="nt-link" onclick={() => follow(piece)}>{piece}</button>{:else}{piece}{/if}{/each}</div>
           {#if backlinks.length}
@@ -232,6 +257,7 @@
           <button type="button" class="main" onclick={() => write(null)}>{t('nt_new', 'Yeni not')}</button>
         </div>
         {#if graph}<LinkGraph nodes={graph.nodes} edges={graph.edges} missing={graph.missing} onOpen={(id) => void show(id)} />{/if}
+        {#if keptAt}<p class="nt-muted" role="status" data-testid="notes-kept">{t('pg_kept_at', undefined, { date: when(keptAt) })}</p>{/if}
         {#if loading && !notes.length}<p class="nt-muted" role="status">{t('loading')}</p>
         {:else if !notes.length}<p class="nt-muted">{query.trim() ? t('ws_no_hits', 'Bulunamadı.') : t('nt_none', 'Henüz notun yok.')}</p>{/if}
         <ul>{#each notes as one (one.id)}<li><button type="button" class="nt-open" onclick={() => void show(one.id)}>{one.title}<small>{when(one.updatedAt)}{#if one.tags.length} · {one.tags.map((x) => `#${x}`).join(' ')}{/if}</small></button></li>{/each}</ul>

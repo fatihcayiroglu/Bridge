@@ -132,6 +132,44 @@ RUN('forms of a channel', () => {
       .toMatchObject({ anonymous: false, questions: [{ id: 'x', kind: 'long', label: 'New', required: false, options: [] }] });
   });
 
+  test('each change of what a form asks keeps it as it was, the newest twenty, for its maker or a moderator alone', async () => {
+    const form = await make();
+    expect((await as(ANNA, 'get', `/${OPEN}/forms/${form.id}/versions`).expect(200)).body.versions).toEqual([]);
+    // Opening or closing it keeps nothing; nor does the same title again.
+    await as(ANNA, 'put', `/${OPEN}/forms/${form.id}`, { closed: true }).expect(200);
+    await as(ANNA, 'put', `/${OPEN}/forms/${form.id}`, { title: 'Picnic', closed: false }).expect(200);
+    expect((await as(ANNA, 'get', `/${OPEN}/forms/${form.id}/versions`).expect(200)).body.versions).toEqual([]);
+    const before = (await as(ANNA, 'get', `/${OPEN}/forms/${form.id}`).expect(200)).body;
+    const changed = (await as(ANNA, 'put', `/${OPEN}/forms/${form.id}`, { title: 'Party', questions: [{ id: 'x', kind: 'long', label: 'New' }] }).expect(200)).body;
+    expect((await as(MOD, 'get', `/${OPEN}/forms/${form.id}/versions`).expect(200)).body.versions)
+      .toEqual([{ version: 1, title: 'Picnic', questions: 3, savedAt: before.updatedAt }]);
+    const one = (await as(ANNA, 'get', `/${OPEN}/forms/${form.id}/versions/1`).expect(200)).body;
+    expect(one).toEqual({ version: 1, title: 'Picnic', description: before.description, questions: before.questions, anonymous: false, savedAt: before.updatedAt });
+    await as(ANNA, 'get', `/${OPEN}/forms/${form.id}/versions/2`).expect(404);
+    await as(ANNA, 'get', `/${OPEN}/forms/${form.id}/versions/nope`).expect(404);
+    for (const path of ['/versions', '/versions/1']) {
+      expect((await as(BEN, 'get', `/${OPEN}/forms/${form.id}${path}`)).body.code).toBe('NOT_YOURS');
+      await as(OUTSIDE, 'get', `/${OPEN}/forms/${form.id}${path}`).expect(403);
+      await as(ANNA, 'get', `/${HIDDEN}/forms/${form.id}${path}`).expect(404);
+    }
+    // Brought back by saving it again, as any change; once anyone answered, what was asked stays and nothing is kept.
+    const back = (await as(ANNA, 'put', `/${OPEN}/forms/${form.id}`, { title: one.title, description: one.description, questions: one.questions, anonymous: one.anonymous }).expect(200)).body;
+    expect(back).toMatchObject({ title: 'Picnic', questions: before.questions });
+    expect((await as(ANNA, 'get', `/${OPEN}/forms/${form.id}/versions`)).body.versions.map((v: { version: number; title: string }) => [v.version, v.title]))
+      .toEqual([[2, 'Party'], [1, 'Picnic']]);
+    expect(changed.title).toBe('Party');
+    await as(BEN, 'put', `/${OPEN}/forms/${form.id}/response`, { answers: { name: 'Ben' } }).expect(200);
+    await as(ANNA, 'put', `/${OPEN}/forms/${form.id}`, { title: 'Gone', questions: [{ id: 'y', kind: 'short', label: 'No' }] }).expect(409);
+    expect((await as(ANNA, 'get', `/${OPEN}/forms/${form.id}/versions`)).body.versions).toHaveLength(2);
+    for (let i = 0; i < 25; i += 1) await as(ANNA, 'put', `/${OPEN}/forms/${form.id}`, { title: `Picnic ${i}` }).expect(200);
+    const kept = (await as(ANNA, 'get', `/${OPEN}/forms/${form.id}/versions`)).body.versions as Array<{ version: number; title: string }>;
+    expect(kept).toHaveLength(20);
+    expect(kept[0]).toMatchObject({ version: 27, title: 'Picnic 23' });
+    expect(kept.at(-1)!.version).toBe(8);
+    await as(ANNA, 'delete', `/${OPEN}/forms/${form.id}`).expect(204);
+    expect(await q('SELECT 1 FROM channel_form_versions WHERE "formId" = $1', [form.id])).toEqual([]);
+  });
+
   test('the rights and rules of the channel hold: who sees it, the words, encryption, time-outs and limits', async () => {
     await as(BEN, 'get', `/${HIDDEN}/forms`).expect(403);
     await as(OUTSIDE, 'get', `/${OPEN}/forms`).expect(403);
@@ -167,10 +205,13 @@ RUN('forms of a channel', () => {
     const form = await make({}, BEN);
     await as(BEN, 'put', `/${OPEN}/forms/${form.id}/response`, { answers: { name: 'Ben' } }).expect(200);
     await as(ANNA, 'put', `/${OPEN}/forms/${form.id}/response`, { answers: { name: 'Anna' } }).expect(200);
+    // Its earlier versions go with the channel too.
+    await as(BEN, 'put', `/${OPEN}/forms/${form.id}`, { title: 'Picnic again' }).expect(200);
+    expect(await q('SELECT version FROM channel_form_versions WHERE "formId" = $1', [form.id])).toEqual([{ version: 1 }]);
     await eraseAccountData(db._pool, db._transaction as TransactionRunner, BEN);
     expect(await q('SELECT "createdBy" FROM channel_forms WHERE _id = $1', [form.id])).toEqual([{ createdBy: TOMBSTONE_USER_ID }]);
     expect(await q('SELECT "userId" FROM channel_form_responses WHERE "formId" = $1', [form.id])).toEqual([{ userId: ANNA }]);
     await q('DELETE FROM channels WHERE _id = $1', [OPEN]);
-    expect(await q('SELECT 1 FROM channel_forms WHERE _id = $1 UNION ALL SELECT 1 FROM channel_form_responses WHERE "formId" = $1', [form.id])).toEqual([]);
+    expect(await q('SELECT 1 FROM channel_forms WHERE _id = $1 UNION ALL SELECT 1 FROM channel_form_responses WHERE "formId" = $1 UNION ALL SELECT 1 FROM channel_form_versions WHERE "formId" = $1', [form.id])).toEqual([]);
   });
 });

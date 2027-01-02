@@ -1,7 +1,7 @@
 # ADR-0014 — Cross-platform client architecture: Svelte 5 web, Electron desktop, React Native mobile, shared TypeScript core, Bridge Media Engine
 
 **Date:** 2026-10-21
-**Status:** Accepted as direction. Implementation of the shared core and the React Native client is **P8 work and has not started**; P8 is blocked until P7 closes ([P7 contract](P7_TRUST_SOCIAL_FOUNDATION.md), [closure ledger](P7_FINAL_CLOSURE_LEDGER_20261016.md)).
+**Status:** Accepted as direction, 2026-10-21, and partly superseded by the owner since: the desktop (D2) by [ADR-0015](ADR-0015-rust-gpui-desktop-target.md) on 2026-12-10 (Rust + GPUI), and the phones (D3, and D4 and D5 for phones) by [ADR-0018](ADR-0018-native-mobile-clients.md) on 2026-12-27 (Kotlin/Compose and Swift/SwiftUI on the shared Rust core `rust/bridge-mobile`). No React Native client was built. D1 (web) and D6 (Bridge Media Engine) stand. Where the phones stand: [docs/mobile/NATIVE-PARITY.md](mobile/NATIVE-PARITY.md). The status written on 2026-10-21 was: "Implementation of the shared core and the React Native client is P8 work and has not started; P8 is blocked until P7 closes ([P7 contract](P7_TRUST_SOCIAL_FOUNDATION.md), [closure ledger](P7_FINAL_CLOSURE_LEDGER_20261016.md))."
 **Builds on:** [ADR-0002](ADR-0002-svelte-vs-vue.md), [ADR-0008](ADR-0008-frontend-framework-strategy.md), [FRONTEND_ARCHITECTURE.md](FRONTEND_ARCHITECTURE.md)
 **Measured at:** `main` `17d0a6a84c846e74ad0feec08cdc6d336eb554a4` (2026-10-21)
 
@@ -62,11 +62,15 @@ Two observations drive this ADR:
 
 ### D4. Kotlin/Swift only where the platform requires it
 
+> **Superseded for phones on 2026-12-27 by [ADR-0018](ADR-0018-native-mobile-clients.md):** the phones' apps are wholly Kotlin and Swift, over one Rust core shared with the desktop, not small modules under a JavaScript app.
+
 Native code is limited to platform services with no adequate JavaScript path. Each module exposes a small typed interface consumed by the shared core's adapter interfaces (D5), so business logic is not duplicated in Kotlin and Swift.
 
 **Reverse if:** a module's JavaScript-side logic starts diverging between platforms; then the logic moves back into the shared core.
 
 ### D5. A framework-independent TypeScript core, extracted incrementally
+
+> **Superseded for phones on 2026-12-27 by [ADR-0018](ADR-0018-native-mobile-clients.md):** the phones share the desktop's Rust crates (`bridge-net`, `bridge-core`, `bridge-e2ee`, `bridge-play`, `bridge-voice`) through `rust/bridge-mobile`; the TypeScript core stays the web's.
 
 **Why:** the local-first store already shows the pattern working: `EncryptedLocalStore` takes a `LocalFirstRecordBackend` and a `LocalFirstKeyProvider`, so a React Native SQLite backend and a Keystore/Keychain key provider can be added without touching its logic. The same pattern — explicit interfaces, injected platform services, no `window`/`document`, no Svelte/React imports, testable in Node — is extended to API, auth, messaging, synchronization and media signaling.
 

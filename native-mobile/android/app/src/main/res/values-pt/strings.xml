@@ -13,6 +13,8 @@
     <string name="verify" formatted="false">Verificar</string>
     <string name="back" formatted="false">Voltar</string>
     <string name="sign_out" formatted="false">Sair</string>
+    <string name="sign_out_everywhere" formatted="false">Sair de todos os lugares</string>
+    <string name="sign_out_everywhere_hint" formatted="false">As sessões em todos os dispositivos são encerradas, esta também.</string>
     <string name="sign_in_missing" formatted="false">Nome de usuário e senha são necessários.</string>
     <string name="wrong_credentials" formatted="false">O nome de usuário ou a senha está incorreto.</string>
     <string name="wrong_code" formatted="false">Esse código não está correto.</string>
@@ -59,9 +61,12 @@
     <string name="theme_midnight" formatted="false">Meia-noite</string>
     <string name="theme_aurora" formatted="false">Aurora</string>
     <string name="theme_amoled" formatted="false">AMOLED</string>
+    <string name="theme_contrast" formatted="false">Alto contraste</string>
     <string name="second_factor" formatted="false">Para isso é preciso um código do seu app autenticador ou um código de backup.</string>
     <string name="pair_code" formatted="false">Código no outro dispositivo</string>
     <string name="pair_open" formatted="false">Entrar com outro dispositivo</string>
+    <string name="create_account" formatted="false">Criar conta</string>
+    <string name="forgot_password" formatted="false">Esqueceu a senha?</string>
     <string name="pair_help" formatted="false">Em um dispositivo com a sessão aberta, escaneie isto com a câmera ou digite o código em Configurações › Segurança. Depois permita por lá.</string>
     <string name="pair_getting" formatted="false">Obtendo um código…</string>
     <string name="pair_waiting" formatted="false">Aguardando o outro dispositivo.</string>
@@ -157,6 +162,11 @@
     <string name="world_watch_ended" formatted="false">O jogo que você assistia foi encerrado: todos saíram</string>
     <string name="game_start" formatted="false">Começar o jogo</string>
     <string name="game_again" formatted="false">Jogar de novo</string>
+    <string name="game_course">Campo: %1$s</string>
+    <string name="game_course_choose" formatted="false">Escolher um campo</string>
+    <string name="game_course_plain" formatted="false">Os três buracos de todos os servidores</string>
+    <string name="game_course_row">%1$s: %2$s buracos, par %3$s</string>
+    <string name="game_courses_failed" formatted="false">Não foi possível ler os campos; tente de novo</string>
     <string name="game_leave" formatted="false">Sair do jogo</string>
     <string name="game_join" formatted="false">Entrar e jogar</string>
     <string name="game_main" formatted="false">Jogar ou pular</string>
@@ -205,4 +215,352 @@
     <string name="sealed_write" formatted="false">Mensagem criptografada</string>
     <string name="message_deleted" formatted="false">Mensagem excluída</string>
     <string name="sealed_not_sent" formatted="false">Não foi enviado na conversa criptografada, nem sem criptografia.</string>
+    <string name="join_server" formatted="false">Entrar em um servidor</string>
+    <string name="invite_field" formatted="false">Código de convite</string>
+    <string name="close" formatted="false">Fechar</string>
+    <string name="pinned_messages" formatted="false">Mensagens fixadas</string>
+    <string name="pins_empty" formatted="false">Ainda não há mensagens fixadas</string>
+    <string name="pin" formatted="false">Fixar</string>
+    <string name="unpin" formatted="false">Desafixar</string>
+    <string name="search" formatted="false">Pesquisa</string>
+    <string name="search_field" formatted="false">Pesquisar…</string>
+    <string name="search_none" formatted="false">Sem resultados</string>
+    <string name="search_short" formatted="false">Pesquise com pelo menos duas letras.</string>
+    <string name="saved" formatted="false">Salvos</string>
+    <string name="saved_empty" formatted="false">Nada salvo ainda</string>
+    <string name="saved_unavailable" formatted="false">Mensagem salva que não está mais acessível</string>
+    <string name="saved_remove" formatted="false">Remover dos salvos</string>
+    <string name="save_for_later" formatted="false">Salvar para depois</string>
+    <string name="saved_added" formatted="false">Mensagem adicionada à sua lista de Salvos.</string>
+    <string name="saved_already" formatted="false">Esta mensagem já está na sua lista de Salvos.</string>
+    <string name="share_out" formatted="false">Compartilhar</string>
+    <string name="app_lock_setting" formatted="false">Bloquear com digital, rosto ou bloqueio de tela</string>
+    <string name="app_locked" formatted="false">O Bridge está bloqueado</string>
+    <string name="app_unlock" formatted="false">Desbloquear</string>
+    <string name="notices_server" formatted="false">Avisar neste servidor</string>
+    <string name="notices_every" formatted="false">Todas as mensagens</string>
+    <string name="notices_mentions" formatted="false">Só menções</string>
+    <string name="notices_silent" formatted="false">Silenciado</string>
+    <string name="profile" formatted="false">Perfil</string>
+    <string name="profile_name" formatted="false">Nome de exibição</string>
+    <string name="profile_bio" formatted="false">Sobre mim</string>
+    <string name="profile_pronouns" formatted="false">Pronomes</string>
+    <string name="dm_from" formatted="false">Quem pode me enviar DMs</string>
+    <string name="dm_everyone" formatted="false">Todos</string>
+    <string name="dm_friends" formatted="false">Apenas amigos</string>
+    <string name="dm_nobody" formatted="false">Ninguém</string>
+    <string name="profile_hidden" formatted="false">Ocultar que estou online</string>
+    <string name="invite_people" formatted="false">Convidar pessoas</string>
+    <string name="server_name" formatted="false">Nome do servidor</string>
+    <string name="server_leave" formatted="false">Sair do servidor</string>
+    <string name="world_wave" formatted="false">Acenar</string>
+    <string name="world_cheer" formatted="false">Comemorar</string>
+    <string name="world_dance" formatted="false">Dançar</string>
+    <string name="world_sit" formatted="false">Sentar</string>
+    <string name="world_stand" formatted="false">Levantar</string>
+    <string name="world_remove">Remover %1$s do mundo</string>
+    <string name="world_report_harassment" formatted="false">Denunciar: assédio</string>
+    <string name="world_report_name" formatted="false">Denunciar: nome ofensivo</string>
+    <string name="world_report_disruption" formatted="false">Denunciar: perturbação</string>
+    <string name="world_report_other" formatted="false">Denunciar: outro</string>
+    <string name="world_reported" formatted="false">A denúncia foi enviada aos moderadores</string>
+    <string name="world_err_report" formatted="false">Não foi possível enviar a denúncia</string>
+    <string name="world_look" formatted="false">Mudar meu avatar</string>
+    <string name="world_look_done" formatted="false">Avatar pronto</string>
+    <string name="world_part_skin">Pele: %1$s/%2$s</string>
+    <string name="world_part_hair">Cabelo: %1$s/%2$s</string>
+    <string name="world_part_hair_color">Cor do cabelo: %1$s/%2$s</string>
+    <string name="world_part_top">Parte de cima: %1$s/%2$s</string>
+    <string name="world_part_bottom">Parte de baixo: %1$s/%2$s</string>
+    <string name="world_part_hat">Chapéu: %1$s/%2$s</string>
+    <string name="games_results" formatted="false">Resultados e conquistas</string>
+    <string name="games_ranking" formatted="false">Classificação desta comunidade</string>
+    <string name="games_nobody_played" formatted="false">Ainda não terminou nenhuma ronda aqui.</string>
+    <string name="games_rank">%1$s. %2$s: %3$s vitórias em %4$s</string>
+    <string name="games_own" formatted="false">Os teus jogos</string>
+    <string name="games_record">%1$s: %2$s vitórias em %3$s</string>
+    <string name="cups_title" formatted="false">Torneios</string>
+    <string name="cup_none" formatted="false">Ainda não há torneios.</string>
+    <string name="cup_open">inscrições abertas, %1$s de %2$s jogadores</string>
+    <string name="cup_running" formatted="false">a decorrer</string>
+    <string name="cup_winner">vencedor: %1$s</string>
+    <string name="cup_leave_ask" formatted="false">Sair do torneio? Se já começou, o teu adversário segue em frente:</string>
+    <string name="join" formatted="false">Entrar</string>
+    <string name="leave" formatted="false">Sair</string>
+    <string name="picture_take" formatted="false">Tirar foto</string>
+    <string name="pictures_choose" formatted="false">Escolher até dez fotos</string>
+    <string name="picture_unreadable" formatted="false">Não foi possível ler esta foto</string>
+    <string name="pictures_sending" formatted="false">Enviando as fotos…</string>
+    <string name="file_open" formatted="false">Abrir o arquivo</string>
+    <string name="file_no_app" formatted="false">Nenhum app deste celular abre este arquivo</string>
+    <string name="file_unavailable" formatted="false">Não foi possível abrir o arquivo</string>
+    <string name="channel_unread" formatted="false">Há mensagens novas</string>
+    <string name="events" formatted="false">Eventos</string>
+    <string name="events_none" formatted="false">Não há eventos.</string>
+    <string name="event_going" formatted="false">Vou</string>
+    <string name="event_maybe" formatted="false">Tenho interesse</string>
+    <string name="event_not_going" formatted="false">Não vou</string>
+    <string name="event_people">Virão: %1$s</string>
+    <string name="event_place" formatted="false">Local</string>
+    <string name="inbox" formatted="false">Notificações</string>
+    <string name="inbox_all" formatted="false">Tudo</string>
+    <string name="inbox_mentions" formatted="false">Menções</string>
+    <string name="inbox_replies" formatted="false">Respostas</string>
+    <string name="inbox_directs" formatted="false">Mensagens privadas</string>
+    <string name="inbox_read_all" formatted="false">Marcar tudo como lido</string>
+    <string name="inbox_none" formatted="false">Nada de novo</string>
+    <string name="polls" formatted="false">Enquetes</string>
+    <string name="poll_new" formatted="false">Nova enquete</string>
+    <string name="poll_create" formatted="false">Criar enquete</string>
+    <string name="poll_question" formatted="false">Pergunta da enquete</string>
+    <string name="poll_options_needed" formatted="false">São necessárias 2 a 10 opções, uma por linha.</string>
+    <string name="poll_changeable" formatted="false">O voto pode ser alterado</string>
+    <string name="poll_duration" formatted="false">Duração da enquete</string>
+    <string name="poll_no_end" formatted="false">Sem expiração</string>
+    <string name="poll_load_failed" formatted="false">Não foi possível carregar as enquetes.</string>
+    <string name="polls_none" formatted="false">Ainda não há enquetes neste canal.</string>
+    <string name="poll_votes">%1$s votos</string>
+    <string name="poll_closed" formatted="false">Votação encerrada</string>
+    <string name="poll_ends">Termina: %1$s</string>
+    <string name="poll_several" formatted="false">Escolha múltipla</string>
+    <string name="poll_fixed" formatted="false">A alteração de voto está desativada nesta enquete.</string>
+    <string name="poll_mine" formatted="false">o seu voto</string>
+    <string name="poll_take_back" formatted="false">Retirar meu voto</string>
+    <string name="remind" formatted="false">Lembrar</string>
+    <string name="remind_remove" formatted="false">Remover lembrete</string>
+    <string name="reminded_at">Lembrado · %1$s</string>
+    <string name="reminder" formatted="false">Lembrete</string>
+    <string name="one_hour" formatted="false">1 hora</string>
+    <string name="one_day" formatted="false">24 horas</string>
+    <string name="seven_days" formatted="false">7 dias</string>
+    <string name="notes_tasks" formatted="false">Notas e tarefas</string>
+    <string name="pages" formatted="false">Páginas</string>
+    <string name="tasks" formatted="false">Tarefas</string>
+    <string name="no_pages" formatted="false">Ainda não há páginas neste canal.</string>
+    <string name="page_title" formatted="false">Título</string>
+    <string name="page_text" formatted="false">Texto</string>
+    <string name="page_saving" formatted="false">Salvando…</string>
+    <string name="page_refused" formatted="false">As regras desta comunidade não permitem este texto.</string>
+    <string name="page_too_long" formatted="false">Esta página ficaria mais longa do que o permitido.</string>
+    <string name="page_title_taken" formatted="false">Já existe uma página com este título.</string>
+    <string name="page_gone" formatted="false">Esta página não existe mais ou você não pode mais escrever nela.</string>
+    <string name="page_not_sent" formatted="false">Parte do que você digitou não pôde ser enviada e não foi guardada.</string>
+    <string name="page_together" formatted="false">Todos nesta página podem digitar ao mesmo tempo que você.</string>
+    <string name="page_others_here" formatted="false">Também escrevendo aqui</string>
+    <string name="page_caret_at">%1$s: linha %2$s, coluna %3$s</string>
+    <string name="page_failed" formatted="false">Não funcionou. Tente de novo em instantes.</string>
+    <string name="no_tasks" formatted="false">Ainda não há tarefas neste canal.</string>
+    <string name="task_title" formatted="false">O que precisa ser feito?</string>
+    <string name="task_add" formatted="false">Adicionar</string>
+    <string name="due_date" formatted="false">Prazo</string>
+    <string name="thread_title" formatted="false">Tópico</string>
+    <string name="reply_in_thread" formatted="false">Responder no tópico</string>
+    <string name="reply_count">Respostas: %1$s</string>
+    <string name="forum_new_post" formatted="false">Nova publicação</string>
+    <string name="forum_create_post" formatted="false">Criar publicação</string>
+    <string name="forum_post_title" formatted="false">Título da publicação</string>
+    <string name="forum_first_message" formatted="false">Primeira mensagem (opcional)</string>
+    <string name="forum_empty" formatted="false">Ainda não há publicações neste fórum.</string>
+    <string name="forum_pinned" formatted="false">Fixado</string>
+    <string name="forum_locked" formatted="false">Bloqueado</string>
+    <string name="forum_lock" formatted="false">Bloquear</string>
+    <string name="forum_unlock" formatted="false">Desbloquear</string>
+    <string name="forum_load_failed" formatted="false">Não foi possível carregar as publicações do fórum.</string>
+    <string name="bots_listed" formatted="false">Catálogo de bots</string>
+    <string name="bots_none" formatted="false">Não há bots no catálogo.</string>
+    <string name="bot_add" formatted="false">Adicionar ao servidor</string>
+    <string name="bot_add_ask">Adicionar %1$s? Permissões pedidas: %2$s</string>
+    <string name="bot_remove" formatted="false">Remover do servidor</string>
+    <string name="bot_scope_commands" formatted="false">receber seus comandos</string>
+    <string name="bot_scope_reply" formatted="false">responder a comandos</string>
+    <string name="pkg_title" formatted="false">Marketplace</string>
+    <string name="pkg_kind_theme" formatted="false">Temas</string>
+    <string name="pkg_kind_game" formatted="false">Jogos</string>
+    <string name="pkg_kind_template" formatted="false">Modelos de comunidade</string>
+    <string name="pkg_search" formatted="false">Buscar pacotes</string>
+    <string name="pkg_none" formatted="false">Ainda não há pacotes aqui</string>
+    <string name="pkg_more">Mostrar mais (%1$s/%2$s)</string>
+    <string name="pkg_by">Publicado por %1$s</string>
+    <string name="pkg_verified">Verificado com o domínio %1$s</string>
+    <string name="pkg_not_verified" formatted="false">O editor não está verificado</string>
+    <string name="pkg_whole" formatted="false">Assinatura verificada neste dispositivo: o pacote é exatamente o que o editor assinou</string>
+    <string name="pkg_changed" formatted="false">A assinatura não está correta; o pacote não foi usado</string>
+    <string name="pkg_unchecked" formatted="false">Não foi possível verificar a assinatura porque o pacote não pôde ser obtido</string>
+    <string name="pkg_wants" formatted="false">Você permite</string>
+    <string name="pkg_wants_nothing" formatted="false">Não pede permissões</string>
+    <string name="pkg_install" formatted="false">Instalar</string>
+    <string name="pkg_remove" formatted="false">Remover</string>
+    <string name="pkg_installed" formatted="false">Instalados</string>
+    <string name="pkg_use_template" formatted="false">Criar uma comunidade com isto</string>
+    <string name="pkg_community_name" formatted="false">Nome da nova comunidade</string>
+    <string name="pkg_created" formatted="false">Comunidade criada</string>
+    <string name="pkg_blocked">Interrompido: %1$s</string>
+    <string name="pkg_not_available" formatted="false">Este pacote não pode mais ser instalado</string>
+    <string name="pkg_key_changed" formatted="false">A chave do editor mudou</string>
+    <string name="pkg_key_changed_about">Isso acontece quando o editor renova a chave, mas também quando alguém toma o lugar dele. Em dúvida, pergunte antes ao editor. Nova chave: %1$s</string>
+    <string name="pkg_accept_key" formatted="false">Aceitar a nova chave</string>
+    <string name="pkg_elsewhere" formatted="false">É instalado na sua conta. Temas e jogos são usados no Bridge na web e no computador.</string>
+    <string name="pkg_needs_community" formatted="false">Para instalar um plugin, abra antes uma comunidade que você administra</string>
+    <string name="pkg_games_off" formatted="false">A interface de jogos está desativada neste servidor</string>
+    <string name="pkg_newer_bridge" formatted="false">Precisa de uma versão mais nova do Bridge</string>
+    <string name="pkg_older_bridge" formatted="false">Não foi feito para esta versão do Bridge</string>
+    <string name="pkg_only_browser" formatted="false">Este pacote é só para o navegador</string>
+    <string name="pkg_too_many" formatted="false">O limite foi atingido</string>
+    <string name="pkg_older_version" formatted="false">A versão instalada é mais nova</string>
+    <string name="pkg_perm_messages_read" formatted="false">Ler as mensagens desta comunidade</string>
+    <string name="pkg_perm_messages_send" formatted="false">Escrever mensagens nesta comunidade</string>
+    <string name="pkg_perm_messages_delete" formatted="false">Apagar mensagens desta comunidade</string>
+    <string name="pkg_perm_members_read" formatted="false">Ver quem entra</string>
+    <string name="pkg_perm_roles_assign" formatted="false">Dar cargos sem poder sobre outros</string>
+    <string name="pkg_perm_presence_write" formatted="false">Mostrar o que você está jogando</string>
+    <string name="pkg_perm_voice_party" formatted="false">Montar seu grupo num canal de voz</string>
+    <string name="pkg_perm_unknown">Permissão desconhecida: %1$s</string>
+    <string name="pkg_all_categories" formatted="false">Todas as categorias</string>
+    <string name="pkg_cat_dark" formatted="false">Escuro</string>
+    <string name="pkg_cat_light" formatted="false">Claro</string>
+    <string name="pkg_cat_contrast" formatted="false">Alto contraste</string>
+    <string name="pkg_cat_colorful" formatted="false">Colorido</string>
+    <string name="pkg_cat_minimal" formatted="false">Minimalista</string>
+    <string name="pkg_cat_other" formatted="false">Outros</string>
+    <string name="pkg_cat_moderation" formatted="false">Moderação</string>
+    <string name="pkg_cat_welcome" formatted="false">Boas-vindas</string>
+    <string name="pkg_cat_fun" formatted="false">Diversão</string>
+    <string name="pkg_cat_tools" formatted="false">Ferramentas</string>
+    <string name="pkg_cat_integration" formatted="false">Integrações</string>
+    <string name="pkg_cat_action" formatted="false">Ação</string>
+    <string name="pkg_cat_adventure" formatted="false">Aventura</string>
+    <string name="pkg_cat_board" formatted="false">Tabuleiro</string>
+    <string name="pkg_cat_cards" formatted="false">Cartas</string>
+    <string name="pkg_cat_puzzle" formatted="false">Quebra-cabeça</string>
+    <string name="pkg_cat_racing" formatted="false">Corrida</string>
+    <string name="pkg_cat_role" formatted="false">RPG</string>
+    <string name="pkg_cat_simulation" formatted="false">Simulação</string>
+    <string name="pkg_cat_sports" formatted="false">Esportes</string>
+    <string name="pkg_cat_strategy" formatted="false">Estratégia</string>
+    <string name="pkg_cat_community" formatted="false">Comunidade</string>
+    <string name="pkg_cat_gaming" formatted="false">Jogos</string>
+    <string name="pkg_cat_education" formatted="false">Educação</string>
+    <string name="pkg_cat_work" formatted="false">Trabalho</string>
+    <string name="pkg_cat_creative" formatted="false">Criativo</string>
+    <string name="pkg_cat_technology" formatted="false">Tecnologia</string>
+    <string name="call_leave" formatted="false">Sair do canal de voz</string>
+    <string name="call_mute" formatted="false">Silenciar</string>
+    <string name="call_unmute" formatted="false">Ativar microfone</string>
+    <string name="call_deafen" formatted="false">Desativar áudio</string>
+    <string name="call_undeafen" formatted="false">Ativar áudio</string>
+    <string name="call_speaking" formatted="false">Falando</string>
+    <string name="call_mic_off" formatted="false">microfone desligado</string>
+    <string name="call_connecting" formatted="false">Conectando…</string>
+    <string name="call_lost" formatted="false">A conexão da chamada foi interrompida</string>
+    <string name="call_failed" formatted="false">Não foi possível estabelecer a conexão da chamada</string>
+    <string name="call_not_joined" formatted="false">Não foi possível entrar no canal de voz</string>
+    <string name="call_alone" formatted="false">Ainda ninguém entrou</string>
+    <string name="call_on" formatted="false">Voz conectada</string>
+    <string name="call_channel" formatted="false">Canal de voz</string>
+    <string name="call_camera_on" formatted="false">Ligar câmera</string>
+    <string name="call_camera_off" formatted="false">Desligar a câmera</string>
+    <string name="call_no_camera" formatted="false">Nenhuma câmera encontrada</string>
+    <string name="call_camera_not_allowed" formatted="false">O Bridge não tem permissão para usar a câmera</string>
+    <string name="call_camera_failed" formatted="false">Não foi possível ligar a câmera</string>
+    <string name="call_screen_on" formatted="false">Compartilhar tela</string>
+    <string name="call_screen_off" formatted="false">Parar de compartilhar</string>
+    <string name="call_screen_sharing" formatted="false">Compartilhando tela</string>
+    <string name="call_screen_failed" formatted="false">O compartilhamento de tela falhou ou foi interrompido</string>
+    <string name="call_video_unreadable" formatted="false">Este telefone não consegue mostrar esta imagem</string>
+    <string name="call_kind_camera" formatted="false">Câmera</string>
+    <string name="call_kind_screen" formatted="false">Tela</string>
+    <string name="stage_channel" formatted="false">Palco</string>
+    <string name="stage_live" formatted="false">Ao vivo</string>
+    <string name="stage_leave" formatted="false">Sair do palco</string>
+    <string name="stage_listen" formatted="false">Ser ouvinte</string>
+    <string name="stage_hand_up" formatted="false">Levantar a mão</string>
+    <string name="stage_hand_down" formatted="false">Baixar a mão</string>
+    <string name="stage_speak" formatted="false">Ser orador</string>
+    <string name="stage_live_start" formatted="false">Marcar como ao vivo</string>
+    <string name="stage_live_end" formatted="false">Encerrar ao vivo</string>
+    <string name="stage_topic_change" formatted="false">Mudar o tema</string>
+    <string name="stage_speakers" formatted="false">Oradores</string>
+    <string name="stage_listeners" formatted="false">Ouvintes</string>
+    <string name="stage_promote" formatted="false">Tornar orador</string>
+    <string name="stage_demote" formatted="false">Tornar ouvinte</string>
+    <string name="stage_you_speak" formatted="false">Agora você é orador. Seu microfone está silenciado; ative-o para falar.</string>
+    <string name="stage_you_listen" formatted="false">Agora você é ouvinte.</string>
+    <string name="stage_refused" formatted="false">A ação no palco não foi concluída.</string>
+    <string name="stage_role_refused" formatted="false">Não foi possível mudar seu papel no palco.</string>
+    <string name="stage_unavailable" formatted="false">Não foi possível entrar neste palco.</string>
+    <string name="soundboard" formatted="false">Painel de sons</string>
+    <string name="sound_play" formatted="false">Tocar</string>
+    <string name="sound_played_by">%1$s tocou um som: %2$s</string>
+    <string name="sounds_none" formatted="false">Não há sons aqui.</string>
+    <string name="sounds_not_found" formatted="false">Nenhum som corresponde à sua pesquisa.</string>
+    <string name="sound_locked" formatted="false">Você não tem permissão para reproduzir este som</string>
+    <string name="sound_search" formatted="false">Buscar sons</string>
+    <string name="sound_players" formatted="false">Quem tocou sons</string>
+    <string name="ring_start">Ligar para %1$s</string>
+    <string name="ring_start_video">Iniciar videochamada com %1$s</string>
+    <string name="ring_incoming">%1$s está ligando para você…</string>
+    <string name="ring_accept" formatted="false">Aceitar chamada</string>
+    <string name="ring_decline" formatted="false">Recusar chamada</string>
+    <string name="ring_end" formatted="false">Encerrar chamada</string>
+    <string name="ring_calling">Ligando para %1$s…</string>
+    <string name="ring_active">Em chamada com %1$s</string>
+    <string name="ring_declined" formatted="false">A chamada foi recusada.</string>
+    <string name="ring_no_answer" formatted="false">Sem resposta.</string>
+    <string name="ring_missed" formatted="false">Chamada perdida</string>
+    <string name="ring_ended" formatted="false">Chamada encerrada</string>
+    <string name="ring_elsewhere" formatted="false">A chamada foi atendida noutro dispositivo.</string>
+    <string name="talk_kept" formatted="false">Não é possível alcançar o servidor; esta conversa aparece como estava da última vez que foi lida neste dispositivo.</string>
+    <string name="notices_channel">Avisar em #%1$s</string>
+    <string name="notices_as_server" formatted="false">Como no servidor</string>
+    <string name="quiet_hours" formatted="false">Horas de silêncio</string>
+    <string name="quiet_from">Das %1$s</string>
+    <string name="quiet_until">Até %1$s</string>
+    <string name="quiet_about" formatted="false">Sem sons de mensagens nestas horas; um intervalo que passa da meia-noite continua no dia seguinte. Só neste dispositivo.</string>
+    <string name="picture_choose" formatted="false">Escolher uma imagem</string>
+    <string name="picture_remove" formatted="false">Remover a imagem</string>
+    <string name="picture_bad" formatted="false">Este arquivo não é uma imagem utilizável.</string>
+    <string name="notice_no_words" formatted="false">Nova mensagem</string>
+    <string name="notices_messages" formatted="false">Mensagens</string>
+    <string name="security" formatted="false">Segurança da conta</string>
+    <string name="security_load_failed" formatted="false">Não foi possível carregar as configurações de segurança.</string>
+    <string name="password_change" formatted="false">Alterar senha</string>
+    <string name="password_new" formatted="false">Nova senha</string>
+    <string name="password_repeat" formatted="false">Nova senha novamente</string>
+    <string name="passwords_differ" formatted="false">As duas senhas novas não são iguais.</string>
+    <string name="password_changed" formatted="false">Senha alterada. Todas as outras sessões foram encerradas.</string>
+    <string name="password_new_length" formatted="false">A nova senha precisa de 8 a 128 caracteres.</string>
+    <string name="password_common" formatted="false">Esta senha está entre as primeiras que os invasores tentam. Escolha outra.</string>
+    <string name="password_is_name" formatted="false">A senha não pode ser igual ao nome de usuário.</string>
+    <string name="password_leaked" formatted="false">Esta senha aparece em listas publicadas de senhas vazadas. Escolha outra.</string>
+    <string name="password_needed" formatted="false">Digite sua senha novamente para isto.</string>
+    <string name="two_factor" formatted="false">Verificação em duas etapas</string>
+    <string name="two_factor_is_on">Ativada. Códigos de backup restantes: %1$s.</string>
+    <string name="two_factor_is_off" formatted="false">Desativada: só a senha protege a conta.</string>
+    <string name="two_factor_start" formatted="false">Ativar a verificação em duas etapas</string>
+    <string name="two_factor_stop" formatted="false">Desativar a verificação em duas etapas</string>
+    <string name="two_factor_key">Leia o código QR com seu app autenticador ou digite esta chave: %1$s. Depois informe o código mostrado.</string>
+    <string name="two_factor_verify" formatted="false">Verificar</string>
+    <string name="two_factor_hint" formatted="false">Digite o código do aplicativo de autenticação ou um código de recuperação.</string>
+    <string name="backup_codes_new" formatted="false">Obter novos códigos de backup</string>
+    <string name="backup_codes_once" formatted="false">Estes códigos de backup não serão mostrados de novo e os antigos deixaram de valer. Cada um vale uma vez. Guarde-os em lugar seguro.</string>
+    <string name="email_change" formatted="false">Alterar endereço</string>
+    <string name="email_field" formatted="false">Endereço de e-mail</string>
+    <string name="email_confirmed">%1$s, confirmado</string>
+    <string name="email_unconfirmed">%1$s, ainda não confirmado</string>
+    <string name="email_resend" formatted="false">Reenviar a confirmação</string>
+    <string name="email_sent" formatted="false">Uma confirmação foi enviada. O endereço passa a valer quando o link for aberto.</string>
+    <string name="email_none" formatted="false">Sem endereço: uma senha esquecida não poderá ser redefinida.</string>
+    <string name="passkeys" formatted="false">Chaves de acesso</string>
+    <string name="passkeys_none" formatted="false">Nenhuma chave de acesso. Novas são adicionadas na versão web.</string>
+    <string name="passkey_last" formatted="false">Esta chave de acesso foi mantida: sem ela você poderia perder o acesso à conta. Antes defina uma senha, verifique o seu e-mail de recuperação ou adicione uma chave em outro lugar.</string>
+    <string name="passkey_removed" formatted="false">A chave de acesso foi removida. As outras sessões foram encerradas.</string>
+    <string name="passkey_never" formatted="false">ainda não usada</string>
+    <string name="passkey_times">Adicionada: %1$s · Último uso: %2$s</string>
+    <string name="passkey_device" formatted="false">Integrada a um dispositivo</string>
+    <string name="passkey_phone" formatted="false">Celular ou tablet</string>
+    <string name="passkey_security_key" formatted="false">Chave de segurança</string>
+    <string name="passkey_manager" formatted="false">Gerenciador de senhas</string>
+    <string name="passkey_other" formatted="false">Chave de acesso</string>
+    <string name="passkey_rename" formatted="false">Renomear</string>
+    <string name="passkey_remove" formatted="false">Remover</string>
 </resources>

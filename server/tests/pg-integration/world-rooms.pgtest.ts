@@ -20,7 +20,7 @@ import request from 'supertest';
 
 const db = require('../../db/loader').default;
 const { default: worldRoomsRouter } = require('../../routes/worldRooms');
-const { WorldRooms } = require('../../db/repositories/WorldRoomRepository');
+const { WorldRooms, ROOM_VERSIONS_KEPT: WorldRoomsVersionsKept } = require('../../db/repositories/WorldRoomRepository');
 const { PERMS } = require('../../lib/permissions');
 
 const RUN = process.env.PG_TEST_URL ? describe : describe.skip;
@@ -34,6 +34,7 @@ RUN('the room of a voice channel', () => {
   const clean = async () => {
     await q('DELETE FROM audit_logs WHERE "serverId" = $1', [S]).catch(() => undefined);
     await q('DELETE FROM channel_overrides WHERE "channelId" LIKE $1', [`${P}%`]);
+    await q('DELETE FROM world_room_versions WHERE "channelId" LIKE $1', [`${P}%`]);
     await q('DELETE FROM world_rooms WHERE "channelId" LIKE $1', [`${P}%`]);
     await q('DELETE FROM members WHERE "serverId" = $1', [S]);
     await q('DELETE FROM channels WHERE "serverId" = $1', [S]);
@@ -61,6 +62,7 @@ RUN('the room of a voice channel', () => {
   beforeEach(async () => {
     process.env.SOCIAL_WORLD_ENABLED = 'true';
     mockShown.mockClear();
+    await q('DELETE FROM world_room_versions WHERE "channelId" LIKE $1', [`${P}%`]);
     await q('DELETE FROM world_rooms WHERE "channelId" LIKE $1', [`${P}%`]);
   });
   afterAll(async () => { delete process.env.SOCIAL_WORLD_ENABLED; await clean(); await db._pool.end(); });
@@ -77,6 +79,36 @@ RUN('the room of a voice channel', () => {
     const stale = (await as(OWNER, 'put', VOICE, { theme: 'winter', items: [], version: 0 }).expect(409)).body;
     expect(stale).toMatchObject({ code: 'CHANGED', current: { theme: 'night', version: 1 } });
     expect((await as(OWNER, 'put', VOICE, { theme: 'winter', items: [], version: 1 }).expect(200)).body).toMatchObject({ version: 2 });
+  });
+
+  test('each change keeps the room as it was before it, the newest twenty, and one is brought back by keeping it again (D10-20-10)', async () => {
+    const get = (who: string, path: string) => request(app).get(`/api/channels/${VOICE}/world-room${path}`).set('x-as', who);
+    expect((await get(ANNA, '/versions').expect(200)).body).toEqual({ versions: [] });
+    await as(ANNA, 'put', VOICE, { ...ROOM, version: 0 }).expect(200);
+    // The first room had nothing before it.
+    expect((await get(ANNA, '/versions').expect(200)).body.versions).toEqual([]);
+    await as(OWNER, 'put', VOICE, { theme: 'winter', items: [], version: 1 }).expect(200);
+    const [one] = (await get(OWNER, '/versions').expect(200)).body.versions;
+    expect(one).toMatchObject({ version: 1, theme: 'night', items: 2 });
+    const earlier = (await get(OWNER, '/versions/1').expect(200)).body;
+    expect(earlier).toMatchObject({ version: 1, theme: 'night', items: [ROOM.items[0], { ...ROOM.items[1], turned: false }] });
+    expect((await get(OWNER, '/versions/9').expect(404)).body.code).toBe('NOT_FOUND');
+    expect((await get(OWNER, '/versions/x').expect(404)).body.code).toBe('NOT_FOUND');
+    // Who may not see the channel sees none of its versions.
+    expect((await get(BEN, '/versions').expect(403)).body.code).toBe('FORBIDDEN');
+    expect((await get(BEN, '/versions/1').expect(403)).body.code).toBe('FORBIDDEN');
+    // Brought back: kept again as any room, a new version on top.
+    const back = (await as(OWNER, 'put', VOICE, { theme: earlier.theme, items: earlier.items, version: 2 }).expect(200)).body;
+    expect(back).toMatchObject({ theme: 'night', version: 3 });
+    expect((await get(OWNER, '/versions').expect(200)).body.versions.map((v: { version: number }) => v.version)).toEqual([2, 1]);
+    // A refused or stale change keeps nothing.
+    await as(OWNER, 'put', VOICE, { theme: 'winter', items: [], version: 1 }).expect(409);
+    expect((await get(OWNER, '/versions').expect(200)).body.versions).toHaveLength(2);
+    for (let v = 3; v < 25; v += 1) await as(OWNER, 'put', VOICE, { theme: v % 2 ? 'garden' : 'night', items: [], version: v }).expect(200);
+    const all = (await get(OWNER, '/versions').expect(200)).body.versions.map((v: { version: number }) => v.version);
+    expect(all).toHaveLength(WorldRoomsVersionsKept);
+    expect(all[0]).toBe(24);
+    expect(await q('SELECT count(*)::int AS n FROM world_room_versions WHERE "channelId" = $1', [VOICE])).toEqual([{ n: WorldRoomsVersionsKept }]);
   });
 
   test('what cannot be is refused before anything is kept', async () => {
@@ -116,8 +148,10 @@ RUN('the room of a voice channel', () => {
     await expect(q('UPDATE world_rooms SET theme = \'pink\' WHERE "channelId" = $1', [VOICE])).rejects.toThrow(/check/);
     await q('INSERT INTO channels (_id, "serverId", name, type, "createdAt") VALUES ($1, $2, \'gone\', \'voice\', 1)', [`${P}gone`, S]);
     await as(OWNER, 'put', `${P}gone`, { ...ROOM, version: 0 }).expect(200);
+    await as(OWNER, 'put', `${P}gone`, { theme: 'winter', items: [], version: 1 }).expect(200);
     await q('DELETE FROM channels WHERE _id = $1', [`${P}gone`]);
     expect(await q('SELECT 1 FROM world_rooms WHERE "channelId" = $1', [`${P}gone`])).toEqual([]);
+    expect(await q('SELECT 1 FROM world_room_versions WHERE "channelId" = $1', [`${P}gone`])).toEqual([]);
     // Removing the account of whoever changed it keeps the room and forgets who.
     await q('INSERT INTO users (_id, username, "displayName", password, "createdAt") VALUES ($1, $1, $1, \'x\', 1)', [`${P}temp`]);
     await q('UPDATE world_rooms SET "updatedBy" = $2 WHERE "channelId" = $1', [VOICE, `${P}temp`]);

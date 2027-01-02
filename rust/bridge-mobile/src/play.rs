@@ -16,14 +16,14 @@ use std::{
 };
 
 use bridge_game_core::{
-    avatar::Appearance,
+    avatar::{Appearance, Emote, Part},
     games::{self, CATALOG, Control, Info},
     world::{PORTALS, portal_near},
 };
 use bridge_net::ApiError;
 use bridge_play::{
     GameUi, Held, Locale, Phase, Press, WorldCommand, WorldEvent, WorldNotice, WorldUi,
-    world::Outcome,
+    world::{Outcome, Reason},
 };
 use bridge_soft3d::{Camera, Framebuffer, Meshes, view_projection};
 use serde_json::{Value, json};
@@ -117,6 +117,118 @@ pub enum PlayNotice {
     WatchEnded,
     /// The way to the portal was blocked.
     TooFar,
+    /// A report reached the moderators.
+    Reported,
+    ReportFailed,
+}
+
+/// As many others as the desktop lists in its world panel.
+const OTHERS_LISTED: usize = 15;
+
+/// What an avatar does for the others to see; nobody sees it at a game.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum Gesture {
+    None,
+    Wave,
+    Cheer,
+    Dance,
+    Sit,
+}
+
+impl From<Gesture> for Emote {
+    fn from(g: Gesture) -> Self {
+        match g {
+            Gesture::None => Emote::None,
+            Gesture::Wave => Emote::Wave,
+            Gesture::Cheer => Emote::Cheer,
+            Gesture::Dance => Emote::Dance,
+            Gesture::Sit => Emote::Sit,
+        }
+    }
+}
+
+impl From<Emote> for Gesture {
+    fn from(e: Emote) -> Self {
+        match e {
+            Emote::None => Gesture::None,
+            Emote::Wave => Gesture::Wave,
+            Emote::Cheer => Gesture::Cheer,
+            Emote::Dance => Gesture::Dance,
+            Emote::Sit => Gesture::Sit,
+        }
+    }
+}
+
+/// Why somebody in the world is reported, as the desktop offers it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum ReportWhy {
+    Harassment,
+    Name,
+    Disruption,
+    Other,
+}
+
+impl From<ReportWhy> for Reason {
+    fn from(why: ReportWhy) -> Self {
+        match why {
+            ReportWhy::Harassment => Reason::Harassment,
+            ReportWhy::Name => Reason::Name,
+            ReportWhy::Disruption => Reason::Disruption,
+            ReportWhy::Other => Reason::Other,
+        }
+    }
+}
+
+/// One thing of the avatar's look that a person chooses, as the desktop offers it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum LookPart {
+    Skin,
+    Hair,
+    HairColor,
+    Top,
+    Bottom,
+    Hat,
+}
+
+impl From<LookPart> for Part {
+    fn from(p: LookPart) -> Self {
+        match p {
+            LookPart::Skin => Part::Skin,
+            LookPart::Hair => Part::Hair,
+            LookPart::HairColor => Part::HairColor,
+            LookPart::Top => Part::Top,
+            LookPart::Bottom => Part::Bottom,
+            LookPart::Hat => Part::Hat,
+        }
+    }
+}
+
+/// A part with the choice made, counted from 1, of so many.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
+pub struct LookChoice {
+    pub part: LookPart,
+    pub chosen: u8,
+    pub of: u8,
+}
+
+const LOOK_PARTS: [LookPart; 6] = [
+    LookPart::Skin,
+    LookPart::Hair,
+    LookPart::HairColor,
+    LookPart::Top,
+    LookPart::Bottom,
+    LookPart::Hat,
+];
+
+/// Somebody else in the world.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct WorldPerson {
+    pub user_id: String,
+    pub name: String,
+    /// How loud their voice is heard here, in percent: 100 close by, 0 out of earshot.
+    pub heard: u8,
+    /// Where it is heard from, in percent: -100 left, 100 right.
+    pub side: i8,
 }
 
 impl From<WorldNotice> for PlayNotice {
@@ -127,7 +239,9 @@ impl From<WorldNotice> for PlayNotice {
             WorldNotice::Forbidden => Self::Forbidden,
             WorldNotice::Replaced => Self::Replaced,
             WorldNotice::Lost => Self::Lost,
-            WorldNotice::Failed | WorldNotice::Reported | WorldNotice::ReportFailed => Self::Failed,
+            WorldNotice::Failed => Self::Failed,
+            WorldNotice::Reported => Self::Reported,
+            WorldNotice::ReportFailed => Self::ReportFailed,
             WorldNotice::GameFull => Self::GameFull,
             WorldNotice::GameFailed => Self::GameFailed,
             WorldNotice::NobodyPlays => Self::NobodyPlays,
@@ -164,6 +278,10 @@ pub struct MatchView {
     pub watching: bool,
     pub watchers: u64,
     pub can_start: bool,
+    /// The host may choose a community course for this game.
+    pub can_choose_course: bool,
+    /// The community's course being played; none on the built-in course.
+    pub course: Option<String>,
     /// Somebody who looks on can sit down now.
     pub can_join: bool,
     pub can_shoot: bool,
@@ -194,6 +312,14 @@ pub struct PlayView {
     pub heading: Option<GameInfo>,
     pub watching_on_arrival: bool,
     pub playing: Option<MatchView>,
+    /// What this person's avatar does now.
+    pub gesture: Gesture,
+    /// The others in the world, at most as many as the desktop lists.
+    pub others: Vec<WorldPerson>,
+    /// This person may take somebody out of the world for a while.
+    pub can_remove: bool,
+    /// The avatar's look as the world shows it; empty outside the world.
+    pub look: Vec<LookChoice>,
 }
 
 /// A press on a game's buttons.
@@ -250,7 +376,7 @@ pub struct Frame {
 #[derive(Debug, Default)]
 pub(crate) struct Play {
     /// Server and channel, from the moment the way in was asked for.
-    place: Option<(String, String)>,
+    pub(crate) place: Option<(String, String)>,
     entering: bool,
     world: Option<WorldUi>,
     held: Option<Held>,
@@ -298,6 +424,45 @@ impl Play {
                 .map(GameInfo::from),
             watching_on_arrival: self.heading.is_some_and(|(_, watch, _)| watch),
             playing: self.game().map(match_view),
+            gesture: world
+                .and_then(WorldUi::own)
+                .map_or(Gesture::None, |me| me.emote.into()),
+            others: world
+                .map(|w| {
+                    let me = w.position();
+                    let at: std::collections::HashMap<&str, bridge_game_core::kit::Vec2> =
+                        w.drawn_others().collect();
+                    w.others()
+                        .take(OTHERS_LISTED)
+                        .map(|a| {
+                            let heard = at
+                                .get(a.user_id.as_str())
+                                .map(|at| bridge_play::world::heard_from(me, *at));
+                            let percent = |v: f32| (v.clamp(-1., 1.) * 100.).round() as i16;
+                            WorldPerson {
+                                user_id: a.user_id.clone(),
+                                name: a.name.clone(),
+                                heard: heard.map_or(100, |h| percent(h.gain) as u8),
+                                side: heard.map_or(0, |h| percent(h.pan) as i8),
+                            }
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+            can_remove: world.is_some_and(|w| w.can_remove),
+            look: world
+                .and_then(WorldUi::own)
+                .map(|me| {
+                    LOOK_PARTS
+                        .iter()
+                        .map(|&part| LookChoice {
+                            part,
+                            chosen: me.look.get(part.into()) + 1,
+                            of: Part::from(part).choices(),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
         }
     }
 
@@ -341,6 +506,8 @@ fn match_view(game: &GameUi) -> MatchView {
         watching: state.watching,
         watchers: state.watchers,
         can_start: game.can_start(),
+        can_choose_course: game.can_choose_course(),
+        course: game.course().map(str::to_owned),
         can_join: game.can_join(),
         can_shoot: game.can_shoot(),
         can_place: game.can_place(),
@@ -523,8 +690,12 @@ impl Inner {
     }
 
     fn leave_voice(self: &Arc<Self>, (server_id, channel_id): (String, String)) {
+        if self.call_channel().as_deref() == Some(channel_id.as_str()) {
+            // The call is in this room still (`call.rs`).
+            return;
+        }
         let Ok(rt) = self.live() else { return };
-        tokio::spawn(async move {
+        crate::spawn(async move {
             let payload = json!({ "channelId": channel_id, "serverId": server_id });
             let _ = rt.emit("voice:leave", payload).await;
         });
@@ -541,7 +712,7 @@ impl Inner {
             return;
         };
         let (event, payload) = command.wire(&channel);
-        tokio::spawn(async move {
+        crate::spawn(async move {
             let _ = rt.emit(event, payload).await;
         });
     }
@@ -661,6 +832,10 @@ impl Bridge {
         let inner = self.inner_arc().clone();
         let rt = inner.live()?;
         self.leave_world();
+        if inner.call_channel().is_some_and(|call| call != channel_id) {
+            // One room at a time: the call of another channel ends.
+            inner.end_call(None);
+        }
         let generation = {
             let mut state = inner.state();
             let play = &mut state.play;
@@ -715,29 +890,14 @@ impl Bridge {
             inner.tell_play();
             return Err(inner.heard::<()>(Err(error)).unwrap_err());
         }
-        tokio::spawn(run(Arc::downgrade(&inner), generation));
-        tokio::spawn(give_up(Arc::downgrade(&inner), generation));
+        crate::spawn(run(Arc::downgrade(&inner), generation));
+        crate::spawn(give_up(Arc::downgrade(&inner), generation));
         Ok(())
     }
 
     /// Leaves the world and its voice room.
     pub fn leave_world(&self) {
-        let inner = self.inner_arc();
-        let mut state = inner.state();
-        let in_world = state.play.world.is_some();
-        let channel = state.play.place.as_ref().map(|(_, c)| c.clone());
-        let place = state.play.out(None);
-        drop(state);
-        if let (true, Some(channel), Ok(rt)) = (in_world, channel, inner.live()) {
-            let (event, payload) = WorldCommand::Leave.wire(&channel);
-            tokio::spawn(async move {
-                let _ = rt.emit(event, payload).await;
-            });
-        }
-        if let Some(place) = place {
-            inner.leave_voice(place);
-        }
-        inner.tell_play();
+        self.inner_arc().leave_world();
     }
 
     /// Walks to the portal of `game` and goes in, or looks on there.
@@ -761,6 +921,63 @@ impl Bridge {
         inner.tell_play();
     }
 
+    /// For the others to see; nobody sees it at a game, so it is not sent there.
+    pub fn gesture(&self, gesture: Gesture) {
+        let inner = self.inner_arc();
+        let in_world = inner
+            .state()
+            .play
+            .world
+            .as_ref()
+            .is_some_and(|w| w.game.is_none());
+        if in_world {
+            inner.send_world(WorldCommand::Emote(gesture.into()));
+        }
+    }
+
+    /// The next choice of one part of the look; the server keeps it for the account, so every device shows it.
+    pub fn change_look(&self, part: LookPart) {
+        let inner = self.inner_arc();
+        let look = {
+            let state = inner.state();
+            let Some(world) = state.play.world.as_ref().filter(|w| w.game.is_none()) else {
+                return;
+            };
+            let Some(me) = world.own() else {
+                return;
+            };
+            let mut look = me.look;
+            look.cycle(part.into(), true);
+            look
+        };
+        inner.send_world(WorldCommand::Look(look));
+    }
+
+    /// Tells the moderators about somebody here; the answer comes as a notice.
+    pub fn report_in_world(&self, user_id: String, why: ReportWhy) {
+        let inner = self.inner_arc();
+        if inner.state().play.world.is_some() {
+            inner.send_world(WorldCommand::Report {
+                user_id,
+                reason: why.into(),
+            });
+        }
+    }
+
+    /// Takes somebody out of the world for a while; the server decides whether this person may.
+    pub fn remove_from_world(&self, user_id: String) {
+        let inner = self.inner_arc();
+        let may = inner
+            .state()
+            .play
+            .world
+            .as_ref()
+            .is_some_and(|w| w.can_remove);
+        if may {
+            inner.send_world(WorldCommand::Remove { user_id });
+        }
+    }
+
     /// Somebody who looks on sits down.
     pub fn join_match(&self) {
         let inner = self.inner_arc();
@@ -775,6 +992,19 @@ impl Bridge {
         let may = inner.state().play.game().is_some_and(GameUi::can_start);
         if may {
             inner.send_world(WorldCommand::GameStart);
+        }
+    }
+
+    /// Starts a round on a community course or the built-in course (`None`); the next rounds keep it. A course the server no longer has is refused.
+    pub fn start_round_on(&self, course_id: Option<String>) {
+        let inner = self.inner_arc();
+        let may = inner
+            .state()
+            .play
+            .game()
+            .is_some_and(GameUi::can_choose_course);
+        if may {
+            inner.send_world(WorldCommand::GameStartOn { course: course_id });
         }
     }
 
@@ -857,6 +1087,46 @@ impl Bridge {
             labels,
             lines,
         })
+    }
+}
+
+impl Inner {
+    /// Where the others in the world of `channel` are heard from, by user; `None` when this phone is not in it.
+    pub(crate) fn heard_in_world(
+        &self,
+        channel: &str,
+    ) -> Option<std::collections::HashMap<String, bridge_play::world::Heard>> {
+        let state = self.state();
+        if state.play.place.as_ref()?.1 != channel {
+            return None;
+        }
+        let world = state.play.world.as_ref()?;
+        let me = world.position();
+        let heard = world
+            .drawn_others()
+            .map(|(id, at)| (id.to_owned(), bridge_play::world::heard_from(me, at)));
+        Some(heard.collect())
+    }
+
+    /// Leaves the world and its voice room.
+    pub(crate) fn leave_world(self: &Arc<Self>) {
+        let inner = self;
+        let mut state = inner.state();
+
+        let in_world = state.play.world.is_some();
+        let channel = state.play.place.as_ref().map(|(_, c)| c.clone());
+        let place = state.play.out(None);
+        drop(state);
+        if let (true, Some(channel), Ok(rt)) = (in_world, channel, inner.live()) {
+            let (event, payload) = WorldCommand::Leave.wire(&channel);
+            crate::spawn(async move {
+                let _ = rt.emit(event, payload).await;
+            });
+        }
+        if let Some(place) = place {
+            inner.leave_voice(place);
+        }
+        inner.tell_play();
     }
 }
 

@@ -7,6 +7,7 @@
   import { getAPI } from '../globals.js';
   import { confirmProductAction } from '../product-dialog.ts';
   import StepList from './StepList.svelte';
+  import { editHistory, undoKeys } from '../undo/edit-history.svelte.ts';
   import { blankDefinition, cleanTrigger, countSteps, freshIds, TRIGGERS, FIELDS, type Definition, type RunView, type Workflow } from './workflow-model';
 
   interface Row { _id: string; name?: string }
@@ -39,6 +40,12 @@
   let result = $state<RunView | null>(null);
   let sampleText = $state(''); let sampleName = $state('');
   let importText = $state('');
+  // Every change in the editor can be undone and redone (D10-20-09); saving keeps what is shown.
+  const history = editHistory(
+    () => ({ name: editing.name, definition: editing.definition, vars }),
+    (was) => { editing = { ...editing, name: was.name, definition: was.definition }; vars = was.vars; },
+  );
+  const onKeydown = undoKeys(history);
 
   const base = (): string => `${getAPI()}/api/servers/${encodeURIComponent(serverId)}/automation`;
   const json = (method: string, body?: unknown): RequestInit => ({ method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -109,6 +116,7 @@
     editing = { id: w.id, name: w.name, version: w.version ?? 0, definition: { ...d, steps: w.id ? d.steps : freshIds(d.steps) } };
     vars = Object.entries(d.variables ?? {}).map(([k, v]) => ({ k, v }));
     result = null; versions = null; notice = ''; editorOpen = true;
+    history.reset();
   }
 
   function definitionOf(e: typeof editing): Definition {
@@ -196,6 +204,8 @@
   onMount(() => { void load(); });
 </script>
 
+<svelte:window onkeydown={(e) => { if (editorOpen) onKeydown(e); }} />
+
 <article class="wf" aria-labelledby="wf-heading">
   <h3 id="wf-heading">{t('wf_title')}</h3>
   <p class="state">{t('wf_about')}</p>
@@ -260,6 +270,8 @@
       <div class="actions">
         <button class="primary" disabled={busy || !editing.name.trim()} onclick={() => void save()}>{t('save')}</button>
         <button disabled={busy} onclick={() => { editorOpen = false; versions = null; }}>{t('back')}</button>
+        <button disabled={busy || !history.canUndo} aria-keyshortcuts="Control+Z Meta+Z" onclick={() => history.undo()}>{t('wr_undo')}</button>
+        <button disabled={busy || !history.canRedo} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y" onclick={() => history.redo()}>{t('wr_redo')}</button>
         {#if editing.id}<button disabled={busy} onclick={() => void showVersions()}>{t('wf_versions')}</button>{/if}
       </div>
       {#if editing.id}

@@ -123,12 +123,25 @@ export default defineConfig({
       use: {
         ...devices['Desktop Firefox'],
         locale: 'tr-TR',
+        // A made-up microphone and camera, asked for with no prompt, for the call between two people
+        // (cross-browser-voice.spec.ts). Loopback addresses are allowed for the connection, as Chromium does.
+        launchOptions: {
+          firefoxUserPrefs: {
+            'media.navigator.streams.fake': true,
+            'media.navigator.permission.disabled': true,
+            'media.autoplay.default': 0,
+            'media.peerconnection.ice.loopback': true,
+            'media.peerconnection.ice.obfuscate_host_addresses': false,
+            'media.peerconnection.ice.default_address_only': false,
+            'media.peerconnection.ice.proxy_only_if_behind_proxy': false,
+          },
+        },
         // `storageState` bu projede PROJE BAZINDA verilir (ust duzeyde yok).
         // Ilk denemede atlandigi icin testler OTURUMSUZ kosmus ve giris
         // ekraninda takilmisti.
         storageState: 'fixtures/auth-state.json',
       },
-      testMatch: /cross-browser-(core|journeys|product|account|narrow|profile|pairing|accounts|password-strength|packages|surfaces|soundboard|pages|appearance|sign-in-lists)\.spec\.ts/,
+      testMatch: /cross-browser-(core|journeys|product|account|narrow|profile|pairing|accounts|password-strength|packages|surfaces|soundboard|pages|appearance|sign-in-lists|voice|touch)\.spec\.ts/,
       // Every panel in all ten languages runs in Chromium; here three of them, one of each kind of writing and one with long words.
       grepInvert: /surfaces in (?!tr|de|ja)/,
     },
@@ -139,7 +152,7 @@ export default defineConfig({
         locale: 'tr-TR',
         storageState: 'fixtures/auth-state.json',
       },
-      testMatch: /cross-browser-(core|journeys|product|account|narrow|profile|pairing|accounts|password-strength|packages|surfaces|soundboard|pages|appearance|sign-in-lists)\.spec\.ts/,
+      testMatch: /cross-browser-(core|journeys|product|account|narrow|profile|pairing|accounts|password-strength|packages|surfaces|soundboard|pages|appearance|sign-in-lists|touch)\.spec\.ts/,
       // Every panel in all ten languages runs in Chromium; here three of them, one of each kind of writing and one with long words.
       grepInvert: /surfaces in (?!tr|de|ja)/,
     },
@@ -156,14 +169,22 @@ export default defineConfig({
       // burada da calistirmak, giris/kayit formlarini OTURUM ACIKKEN taramak
       // demekti — iki proje birbirinin varsayimini bozuyordu.
       // `media-automation.spec.ts` de sahte medya bayraklarina ihtiyac duyar;
-      // yalnizca `voice-media` projesinde kosar.
-      testIgnore: [/remote-storage\.spec\.ts/, /global\.setup\.ts/, /a11y\.smoke\.spec\.ts/, /voice-media\.spec\.ts/, /media-automation\.spec\.ts/, /live-captions\.spec\.ts/, /mobile\.spec\.ts/, /visual-review\.spec\.ts/, /overlay-family\.spec\.ts/, /perf-probe\.spec\.ts/, /perf-benchmark\.spec\.ts/, /a11y-keyboard-journeys\.spec\.ts/],
+      // yalnizca `voice-media` projesinde kosar. `cross-browser-voice.spec.ts` de oyle: iki kisilik gorusme Chromium'da
+      // sahte mikrofonla `voice-media` projesinde, Firefox'ta kendi projesinde kosar.
+      testIgnore: [/remote-storage\.spec\.ts/, /webtransport\.spec\.ts/, /global\.setup\.ts/, /a11y\.smoke\.spec\.ts/, /voice-media\.spec\.ts/, /cross-browser-voice\.spec\.ts/, /media-automation\.spec\.ts/, /live-captions\.spec\.ts/, /mobile\.spec\.ts/, /visual-review\.spec\.ts/, /overlay-family\.spec\.ts/, /perf-probe\.spec\.ts/, /perf-benchmark\.spec\.ts/, /a11y-keyboard-journeys\.spec\.ts/],
     },
     // S3-remote project runs only against an isolated real MinIO service.
     {
       name: 's3-remote',
       use: { ...devices['Desktop Chrome'], storageState: 'fixtures/auth-state.json' },
       testMatch: /remote-storage\.spec\.ts/,
+    },
+    // Real-browser WebTransport (QUIC/HTTP3) project running against rust/bridge-webtransport
+    // with a short-lived ECDSA test certificate pinned strictly via serverCertificateHashes.
+    {
+      name: 'webtransport',
+      use: { ...devices['Desktop Chrome'], storageState: 'fixtures/auth-state.json' },
+      testMatch: /webtransport\.spec\.ts/,
     },
     // Mobile viewport testleri
     {
@@ -195,7 +216,7 @@ export default defineConfig({
           ],
         },
       },
-      testMatch: /(voice-media|media-automation|live-captions)\.spec\.ts/,
+      testMatch: /(voice-media|media-automation|live-captions|cross-browser-voice)\.spec\.ts/,
     },
     {
       // ── GORSEL INCELEME URETICISI ────────────────────────────────────────

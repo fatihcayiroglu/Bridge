@@ -364,19 +364,33 @@
     }
   }
 
+  /**
+   * The server keeps room membership per socket and takes `thread:join` only after its ready signal, so a new socket,
+   * or the same one after a reconnect, has to join the open thread's room again; binding the listener alone hears
+   * nothing. After a reconnect the replies written meanwhile are read again too.
+   */
+  function onSocketLifecycle(event: Event): void {
+    bindSocket();
+    if (!thread) return;
+    socket()?.emit('thread:join', thread._id);
+    if (event.type === 'bridge:socket-reconnected') void fetchMessages(false);
+  }
+
   onMount(() => {
     BridgeRegistry.register('openThread', open);
     BridgeRegistry.register('openExistingThread', openExisting);
     BridgeRegistry.register('closeThread', close);
     bindSocket();
-    document.addEventListener('bridge:socket-ready', bindSocket);
+    document.addEventListener('bridge:socket-ready', onSocketLifecycle);
+    document.addEventListener('bridge:socket-reconnected', onSocketLifecycle);
   });
 
   onDestroy(() => {
     persistDraft();
     if (thread) socket()?.emit('thread:leave', thread._id);
     if (boundSocket) boundSocket.off('thread:message:new', onRealtimeMessage);
-    document.removeEventListener('bridge:socket-ready', bindSocket);
+    document.removeEventListener('bridge:socket-ready', onSocketLifecycle);
+    document.removeEventListener('bridge:socket-reconnected', onSocketLifecycle);
     BridgeRegistry.unregister('openThread');
     BridgeRegistry.unregister('openExistingThread');
     BridgeRegistry.unregister('closeThread');

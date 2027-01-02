@@ -188,6 +188,30 @@ describe('when a cue sounds', () => {
     expect(burst.decide({ kind: 'mention' }, prefs(), QUIET, BURST_MS + 100).sound).toBe(true);
   });
 
+  it('does not keep a cue muted when the device clock moves backwards', () => {
+    const gate = new CueGate();
+    expect(gate.decide({ kind: 'message' }, prefs(), QUIET, 10_000).sound).toBe(true);
+    expect(gate.decide({ kind: 'message' }, prefs(), QUIET, 10_100).sound).toBe(false);
+
+    // NTP/manual clock adjustment: timestamps recorded in the future no longer count.
+    expect(gate.decide({ kind: 'message' }, prefs(), QUIET, 5_000).sound).toBe(true);
+    expect(gate.decide({ kind: 'message' }, prefs(), QUIET, 5_100).sound).toBe(false);
+    expect(gate.decide({ kind: 'message' }, prefs(), QUIET, 5_000 + SAME_CUE_MS).sound).toBe(true);
+  });
+
+  it('clears burst entries from the future after a backward clock adjustment', () => {
+    const gate = new CueGate();
+    const kinds: CueKind[] = ['message', 'mention', 'voiceJoin', 'voiceLeave'];
+    for (let i = 0; i < kinds.length; i++) {
+      expect(gate.decide({ kind: kinds[i]! }, prefs(), QUIET, 20_000 + i * 10).sound).toBe(true);
+    }
+    expect(gate.decide({ kind: 'connectBack' }, prefs(), QUIET, 20_100).sound).toBe(false);
+
+    // Without dropping future entries, the four old sounds block the next ten seconds.
+    expect(gate.decide({ kind: 'connectBack' }, prefs(), QUIET, 4_000).sound).toBe(true);
+    expect(gate.decide({ kind: 'connectLost' }, prefs(), QUIET, 4_100).sound).toBe(true);
+  });
+
   it('vibrates only for what touches the person, and only if they want it', () => {
     expect(new CueGate().decide({ kind: 'mention' }, prefs(), QUIET, 0).vibrate).toBe(false);
     expect(new CueGate().decide({ kind: 'mention' }, prefs({ vibrate: true }), QUIET, 0).vibrate).toBe(true);
@@ -199,6 +223,8 @@ describe('the player', () => {
   let ctx: ReturnType<typeof fakeContext>;
   let kept: CuePrefs;
   let player: CuePlayer;
+  let currentDevice = { ...QUIET };
+  let priorityContacts = new Set<string>();
   const vibrate = vi.fn();
   let now = 0;
 
@@ -207,9 +233,18 @@ describe('the player', () => {
     document.body.innerHTML = '';
     ctx = fakeContext('suspended');
     kept = prefs();
+    currentDevice = { ...QUIET };
+    priorityContacts = new Set<string>();
     now = 100_000;
     vibrate.mockReset();
-    player = new CuePlayer({ context: () => ctx, prefs: () => kept, device: () => QUIET, now: () => now, vibrate });
+    player = new CuePlayer({
+      context: () => ctx,
+      prefs: () => kept,
+      device: () => currentDevice,
+      priority: () => priorityContacts,
+      now: () => now,
+      vibrate,
+    });
   });
   afterEach(() => { player.stopRing(); vi.useRealTimers(); });
 
@@ -233,6 +268,34 @@ describe('the player', () => {
     expect(ctx.resume).toHaveBeenCalled();
     player.cue({ kind: 'message' }, 'Message from Ada');
     expect(ctx.started.map(s => s.freq)).toEqual(cueScore('message').notes.map(n => n.freq));
+  });
+
+  it('restores notification sounds on the next gesture after the browser closes AudioContext', () => {
+    const retired = fakeContext('running');
+    const fresh = fakeContext('running');
+    const context = vi.fn()
+      .mockReturnValueOnce(retired)
+      .mockReturnValueOnce(fresh);
+    const recovering = new CuePlayer({
+      context,
+      prefs: () => kept,
+      device: () => currentDevice,
+      now: () => now,
+    });
+
+    recovering.unlock();
+    expect(context).toHaveBeenCalledTimes(1);
+    retired.state = 'closed';
+    // Events arriving before the next gesture remain silent; do not attempt
+    // to play on the closed context or bypass the browser's autoplay rules.
+    recovering.cue({ kind: 'message' }, 'Before the gesture');
+    expect(retired.started).toHaveLength(0);
+
+    recovering.unlock();
+    expect(context).toHaveBeenCalledTimes(2);
+    recovering.cue({ kind: 'connectBack' }, 'Connected again');
+    expect(fresh.started).toHaveLength(cueScore('connectBack').notes.length);
+    expect(retired.started).toHaveLength(0);
   });
 
   it('shows without saying, or says without showing, as asked', () => {
@@ -271,6 +334,40 @@ describe('the player', () => {
     expect(player.ringing).toBeNull();
   });
 
+  it('moves an unanswered call to the fresh AudioContext after a device reset', () => {
+    const retired = fakeContext('running');
+    const fresh = fakeContext('running');
+    const context = vi.fn()
+      .mockReturnValueOnce(retired)
+      .mockReturnValueOnce(fresh);
+    const recovering = new CuePlayer({
+      context,
+      prefs: () => kept,
+      device: () => currentDevice,
+      now: () => now,
+    });
+    recovering.unlock();
+    recovering.startRing('reset-call', 'Ada is calling');
+    const pass = cueScore('call').notes.length;
+    expect(retired.started).toHaveLength(pass);
+
+    retired.state = 'closed';
+    // The next ring interval must not try to schedule notes on a closed
+    // context, and must not create one without another user gesture.
+    vi.advanceTimersByTime(2000);
+    expect(retired.started).toHaveLength(pass);
+    expect(context).toHaveBeenCalledTimes(1);
+
+    recovering.unlock();
+    expect(context).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(2000);
+    expect(retired.started).toHaveLength(pass);
+    expect(fresh.started).toHaveLength(pass);
+    recovering.stopRing('reset-call');
+    vi.advanceTimersByTime(2000);
+    expect(fresh.started).toHaveLength(pass);
+  });
+
   it('stops ringing at once when the sound of calls is turned off', () => {
     player.unlock();
     player.startRing('call-1', 'Ada is calling');
@@ -279,6 +376,65 @@ describe('the player', () => {
     const before = ctx.started.length;
     vi.advanceTimersByTime(2000);
     expect(ctx.started).toHaveLength(before);
+  });
+
+  it('rechecks DND, quiet hours and priority contacts while a call is ringing', () => {
+    player.unlock();
+    player.startRing('call-1', 'Ada is calling', { from: 'ada' });
+    const pass = cueScore('call').notes.length;
+    expect(ctx.started).toHaveLength(pass);
+
+    // Turning on DND after the first ring must silence the following passes.
+    currentDevice.dnd = true;
+    vi.advanceTimersByTime(2000);
+    expect(ctx.started).toHaveLength(pass);
+    expect(player.ringing).toBe('call-1');
+
+    // Priority contacts are allowed through DND without starting another call.
+    priorityContacts.add('ada');
+    vi.advanceTimersByTime(2000);
+    expect(ctx.started).toHaveLength(2 * pass);
+
+    // The same live check must also respect a quiet-hours window.
+    priorityContacts.delete('ada');
+    currentDevice.dnd = false;
+    currentDevice.quietEnabled = true;
+    now = new Date(2027, 0, 2, 23, 30).getTime();
+    vi.advanceTimersByTime(2000);
+    expect(ctx.started).toHaveLength(2 * pass);
+
+    // At the end of quiet hours, the unanswered call can resume.
+    now = new Date(2027, 0, 3, 8, 30).getTime();
+    vi.advanceTimersByTime(2000);
+    expect(ctx.started).toHaveLength(3 * pass);
+  });
+
+  it('ring repeats do not exhaust the notification sound budget', () => {
+    player.unlock();
+    player.startRing('call-1', 'Ada is calling');
+
+    // Calls must still ring repeatedly, but their passes cannot count as
+    // separate notifications and silence an unrelated incoming message.
+    const ringNotes = cueScore('call').notes.length;
+    vi.advanceTimersByTime(8000);
+    expect(ctx.started).toHaveLength(5 * ringNotes);
+    const beforeMessage = ctx.started.length;
+    const outcome = player.cue({ kind: 'message' }, 'Message from Bo');
+    expect(outcome.sound).toBe(true);
+    expect(ctx.started).toHaveLength(beforeMessage + cueScore('message').notes.length);
+  });
+
+  it('does not repeat a ringing call after the person mutes its volume', () => {
+    player.unlock();
+    player.startRing('call-1', 'Ada is calling');
+    const pass = cueScore('call').notes.length;
+    kept.volume = 0;
+    vi.advanceTimersByTime(2000);
+    expect(ctx.started).toHaveLength(pass);
+
+    kept.volume = 40;
+    vi.advanceTimersByTime(2000);
+    expect(ctx.started).toHaveLength(2 * pass);
   });
 
   it('vibrates a phone that is allowed to', () => {

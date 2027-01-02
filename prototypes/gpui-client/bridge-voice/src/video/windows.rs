@@ -21,7 +21,7 @@ use windows::Graphics::Capture::{
 use windows::Graphics::DirectX::Direct3D11::IDirect3DDevice;
 use windows::Graphics::DirectX::DirectXPixelFormat;
 use windows::Win32::Foundation::{
-    ERROR_SUCCESS, GetLastError, HMODULE, HWND, LPARAM, RECT, SetLastError,
+    E_ACCESSDENIED, ERROR_SUCCESS, GetLastError, HMODULE, HWND, LPARAM, RECT, SetLastError,
 };
 use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_HARDWARE;
 use windows::Win32::Graphics::Direct3D11::{
@@ -933,9 +933,14 @@ impl CameraReader {
     fn open_activation(activate: IMFActivate, mf: MfRuntime, fps_hint: u32) -> CaptureResult<Self> {
         // SAFETY: COM activation and source-reader setup; every object is owned by `Self`.
         unsafe {
-            let source: IMFMediaSource = activate
-                .ActivateObject()
-                .map_err(err("ActivateObject<IMFMediaSource>"))?;
+            // Settings › Privacy & security › Camera, off for this program or for all: named as such.
+            let source: IMFMediaSource = activate.ActivateObject().map_err(|e| {
+                if e.code() == E_ACCESSDENIED {
+                    super::CAMERA_NOT_ALLOWED.to_string()
+                } else {
+                    err("ActivateObject<IMFMediaSource>")(e)
+                }
+            })?;
             let mut attrs: Option<IMFAttributes> = None;
             MFCreateAttributes(&mut attrs, 1).map_err(err("MFCreateAttributes"))?;
             let attrs = attrs.ok_or("MFCreateAttributes returned nothing")?;

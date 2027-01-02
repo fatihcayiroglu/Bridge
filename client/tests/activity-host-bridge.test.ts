@@ -426,6 +426,42 @@ describe('activity-bridge — draw-together saved whiteboards (D10-11-07)', () =
     expect(h.pagePostMessage.mock.calls[0]![0]).toMatchObject({ type: 'draw-together:boards', boards: [], failed: true });
   });
 
+  it('the host reads the earlier versions of a board for the page, and passes only what each was (D10-20-10)', async () => {
+    const listBoardVersions = vi.fn().mockResolvedValue({
+      versions: [
+        { version: 2, title: 'Plan', strokeCount: 3, savedAt: 9, strokes: [{ secret: true }], savedBy: 'u' },
+        { version: 0, title: 'Bad', strokeCount: 1, savedAt: 1 },
+        { version: 1, title: 'First', strokeCount: 'x', savedAt: 'y' },
+      ],
+    });
+    const h = makeHarness({ ...DRAW, listBoardVersions });
+    h.fromPage({ type: 'draw-together:list-board-versions', channelId: 'channel-1', sessionId: 'stale', boardId: ID });
+    h.fromPage({ type: 'draw-together:list-board-versions', channelId: 'channel-1', sessionId: 'session-abc', boardId: '../../x' });
+    h.fromPage({ type: 'draw-together:list-board-versions', channelId: 'channel-1', sessionId: 'session-abc' });
+    expect(listBoardVersions).not.toHaveBeenCalled();
+    h.fromPage({ type: 'draw-together:list-board-versions', channelId: 'channel-1', sessionId: 'session-abc', boardId: ID });
+    expect(listBoardVersions.mock.calls).toEqual([[ID]]);
+    await vi.waitFor(() => expect(h.pagePostMessage).toHaveBeenCalled());
+    expect(h.pagePostMessage.mock.calls[0]![0]).toEqual({
+      type: 'draw-together:board-versions',
+      boardId: ID,
+      versions: [{ version: 2, title: 'Plan', strokeCount: 3, savedAt: 9 }, { version: 1, title: 'First', strokeCount: 0, savedAt: 0 }],
+    });
+    expect(h.socketEmit).not.toHaveBeenCalled();
+  });
+
+  it('versions the host could not read reach the page as a failure; opening one goes to the server as any board', async () => {
+    const h = makeHarness({ ...DRAW, listBoardVersions: vi.fn().mockRejectedValue(new Error('403')) });
+    h.fromPage({ type: 'draw-together:list-board-versions', channelId: 'channel-1', sessionId: 'session-abc', boardId: ID });
+    await vi.waitFor(() => expect(h.pagePostMessage).toHaveBeenCalled());
+    expect(h.pagePostMessage.mock.calls[0]![0]).toEqual({ type: 'draw-together:board-versions', boardId: ID, versions: [], failed: true });
+    h.fromPage({ type: 'draw-together:send', event: 'draw:open-board', payload: { channelId: 'elsewhere', boardId: ID, version: 1 } });
+    expect(h.socketEmit).toHaveBeenLastCalledWith('draw:open-board', { channelId: 'channel-1', boardId: ID, version: 1 });
+    const bare = makeHarness(DRAW);
+    bare.fromPage({ type: 'draw-together:list-board-versions', channelId: 'channel-1', sessionId: 'session-abc', boardId: ID });
+    expect(bare.pagePostMessage).not.toHaveBeenCalled();
+  });
+
   it('a download asks the host only for a board id of the right shape, and only from this session', () => {
     const downloadBoard = vi.fn();
     const h = makeHarness({ ...DRAW, downloadBoard });

@@ -996,6 +996,69 @@ mod tests {
     }
 
     #[gpui::test]
+    fn the_search_keeps_the_sources_whose_name_or_program_answers_it(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        let _turn = crate::sound_prefs::hold_processing();
+        if !bridge_voice::video::VIDEO_CODEC_BUILT {
+            return share_is_not_offered(cx);
+        }
+        let camera = |name: &str, program: Option<&str>| {
+            let mut c = CaptureChoice::new(CaptureTarget::AnyCamera, name, Some((1280, 720)));
+            c.program = program.map(|p| (p.to_string(), 7));
+            c
+        };
+        let (view, cx, _peer) = picker_and_peer(cx, camera("Ön kamera", None), false);
+        view.update_in(cx, |v, _, cx| {
+            v.state.capture_targets.choices = vec![
+                camera("Ön kamera", None),
+                camera("Arka kamera", None),
+                camera("Sanal", Some("İzleyici")),
+            ];
+            v.shell.picker.as_mut().unwrap().tab = crate::media::Tab::Cameras;
+            cx.notify();
+        });
+        let shown = |view: &Entity<ClientView>, cx: &mut gpui::VisualTestContext, words: &str| {
+            view.update_in(cx, |v, _, cx| {
+                v.shell
+                    .share_field
+                    .update(cx, |f, cx| f.set_text(words, cx));
+            });
+            cx.run_until_parked();
+            view.read_with(cx, |v, cx| {
+                v.share_choices(cx)
+                    .into_iter()
+                    .map(|c| c.name)
+                    .collect::<Vec<_>>()
+            })
+        };
+        assert_eq!(
+            shown(&view, cx, "").len(),
+            3,
+            "nothing searched, all of the tab"
+        );
+        assert_eq!(shown(&view, cx, "arka"), ["Arka kamera"]);
+        assert_eq!(
+            shown(&view, cx, "izleyici"),
+            ["Sanal"],
+            "by its program too"
+        );
+        assert!(shown(&view, cx, "yok böyle").is_empty());
+        // The search stays in the window, wide or narrow, where the kinds of sources fold into a menu.
+        for wide in [1500., 800., 640., 520., 420., 360.] {
+            cx.simulate_resize(gpui::size(px(wide), px(700.)));
+            cx.run_until_parked();
+            let field = view.read_with(cx, |v, cx| {
+                v.shell.share_field.read(cx).layout().map(|l| l.bounds)
+            });
+            let field = field.unwrap_or_else(|| panic!("no search at {wide}"));
+            // The search keeps its own least width (120 with its sign), and so room for a few words.
+            assert!(field.size.width >= px(90.), "{wide}: {:?}", field.size);
+            assert!(field.right() <= px(wide), "{wide}: {:?}", field);
+        }
+    }
+
+    #[gpui::test]
     fn nothing_is_sent_before_share_is_pressed_and_its_buttons_stay_in_reach(
         cx: &mut gpui::TestAppContext,
     ) {
