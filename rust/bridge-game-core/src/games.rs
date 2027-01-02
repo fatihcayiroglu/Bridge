@@ -305,6 +305,7 @@ enum Built {
     LastOne(lastone::Floor),
     HideSeek(hideseek::Maze),
     Football(football::BuiltPitch),
+    Dodgeball(dodgeball::BuiltCourt),
 }
 
 impl Game {
@@ -377,6 +378,20 @@ impl Game {
         Self::made("mini-football", players, seed, Some(Built::Football(pitch)))
     }
 
+    /// Dodgeball Arena on a community's court, already held to its limits by [`dodgeball::check_court`].
+    pub fn dodgeball_on_court(
+        players: &[&str],
+        seed: u32,
+        court: dodgeball::BuiltCourt,
+    ) -> Result<Game, &'static str> {
+        Self::made(
+            "dodgeball-arena",
+            players,
+            seed,
+            Some(Built::Dodgeball(court)),
+        )
+    }
+
     fn made(
         id: &str,
         players: &[&str],
@@ -406,6 +421,11 @@ impl Game {
             }
             Some(Built::Football(pitch)) => {
                 return Ok(Game::Football(Football::on_pitch(players, &mut rng, pitch)));
+            }
+            Some(Built::Dodgeball(court)) => {
+                return Ok(Game::Dodgeball(Dodgeball::on_court(
+                    players, &mut rng, court,
+                )));
             }
             None => {}
         }

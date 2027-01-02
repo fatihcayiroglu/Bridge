@@ -1,5 +1,5 @@
 // server/routes/gameCourses.ts — courses a community builds for Mini Golf, Parkour Party, Mini Kart Racing, Last One
-// Standing, Hide & Seek and Mini Football
+// Standing, Hide & Seek, Mini Football and Dodgeball Arena
 // (D10-10-20, D10-20-02, migration 147).
 //
 // GET    /api/servers/:sid/game-courses[?game=parkour-party]   { courses, may: { change } }, Mini Golf's when no game
@@ -8,7 +8,8 @@
 //                                                              { game: 'mini-kart-racing', name, points }
 //                                                              { game: 'last-one-standing', name, rows }
 //                                                              { game: 'hide-and-seek', name, pieces }
-//                                                              or { game: 'mini-football', name, pitch: [length, width, goal] }
+//                                                              { game: 'mini-football', name, pitch: [length, width, goal] }
+//                                                              or { game: 'dodgeball-arena', name, court: [length, width, balls] }
 // PUT    /api/servers/:sid/game-courses/:id                    the same with { version }; a course keeps its game
 // DELETE /api/servers/:sid/game-courses/:id
 // GET    /api/servers/:sid/game-courses/:id/versions           its earlier versions, the newest first
@@ -17,9 +18,9 @@
 // Every member sees the courses, so that whoever hosts a round can choose one; whoever may manage the community builds
 // them, and each change is in its audit log. A course is read by its game's reader before it is kept (`parseCourse` in
 // games/golf.ts, `parseParkourCourse` in games/parkour.ts, `parseKartTrack` in games/kart.ts, `parseLastOneFloor` in
-// games/lastone.ts, `parseHideSeekMaze` in games/hideseek.ts, `parseFootballPitch` in games/football.ts): a cup that cannot be reached from its tee, a finish from
+// games/lastone.ts, `parseHideSeekMaze` in games/hideseek.ts, `parseFootballPitch` in games/football.ts, `parseDodgeCourt` in games/dodgeball.ts): a cup that cannot be reached from its tee, a finish from
 // the start, a track whose stretches come too near or turn too sharply, a floor with a tile that cannot be run to, or a
-// maze whose hiders cannot be walked to, or a pitch out of its measures, is refused. Off with the world (SOCIAL_WORLD_ENABLED), as the games are.
+// maze whose hiders cannot be walked to, or a pitch or a court out of its measures, is refused. Off with the world (SOCIAL_WORLD_ENABLED), as the games are.
 
 /**
  * @openapi
@@ -30,9 +31,9 @@
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - { name: sid, in: path, required: true, schema: { type: string } }
- *       - { name: game, in: query, required: false, schema: { type: string, enum: [mini-golf, parkour-party, mini-kart-racing, last-one-standing, hide-and-seek, mini-football] } }
+ *       - { name: game, in: query, required: false, schema: { type: string, enum: [mini-golf, parkour-party, mini-kart-racing, last-one-standing, hide-and-seek, mini-football, dodgeball-arena] } }
  *     responses:
- *       200: { description: 'Each course with its holes and par, its platforms and checkpoints, its corners and the length of a lap, the side and tiles of its floor, the walls of its maze, or the measures of its pitch, and whether the caller may change them' }
+ *       200: { description: 'Each course with its holes and par, its platforms and checkpoints, its corners and the length of a lap, the side and tiles of its floor, the walls of its maze, the measures of its pitch, or the measures and balls of its court, and whether the caller may change them' }
  *       400: { description: 'INVALID: a game without courses' }
  *       403: { description: 'Not a member' }
  *       404: { description: 'The games are switched off' }
@@ -44,7 +45,7 @@
  *       - { name: sid, in: path, required: true, schema: { type: string } }
  *     responses:
  *       201: { description: 'The course as kept' }
- *       400: { description: 'INVALID: one to nine holes whose cups can be reached from their tees, two to forty platforms whose checkpoints and finishes can be reached from the start, four to twenty-four corners of a track that can be raced, ten to twenty rows of at least fifty tiles that can all be run to, a maze of up to twenty-four walls whose hiders can be walked to from the seeker, or a pitch 20 to 50 long, 12 to 30 wide, with goals 3 to 10 wide and at least 4 narrower than the pitch' }
+ *       400: { description: 'INVALID: one to nine holes whose cups can be reached from their tees, two to forty platforms whose checkpoints and finishes can be reached from the start, four to twenty-four corners of a track that can be raced, ten to twenty rows of at least fifty tiles that can all be run to, a maze of up to twenty-four walls whose hiders can be walked to from the seeker, a pitch 20 to 50 long, 12 to 30 wide, with goals 3 to 10 wide and at least 4 narrower than the pitch, or a court 16 to 40 long and 12 to 24 wide with 1 to 9 balls that lie along its centre line' }
  *       403: { description: 'Not a member, or without MANAGE_SERVER' }
  *       409: { description: 'FULL, or NAME_TAKEN' }
  * /servers/{sid}/game-courses/{id}:
@@ -162,7 +163,7 @@ function answer(res: Response, saved: Saved, status = 200) {
 
 const notFound = (res: Response) => res.status(404).json({ error: 'Not found', code: 'NOT_FOUND' });
 const invalid = (res: Response) => res.status(400).json({
-  error: 'One to nine holes whose cups can be reached from their tees, two to forty platforms whose checkpoints and finishes can be reached from the start, four to twenty-four corners of a track that can be raced, ten to twenty rows of at least fifty tiles that can all be run to, a maze of up to twenty-four walls whose hiders can be walked to from the seeker, or a pitch 20 to 50 long, 12 to 30 wide, with goals 3 to 10 wide and at least 4 narrower than the pitch',
+  error: 'One to nine holes whose cups can be reached from their tees, two to forty platforms whose checkpoints and finishes can be reached from the start, four to twenty-four corners of a track that can be raced, ten to twenty rows of at least fifty tiles that can all be run to, a maze of up to twenty-four walls whose hiders can be walked to from the seeker, a pitch 20 to 50 long, 12 to 30 wide, with goals 3 to 10 wide and at least 4 narrower than the pitch, or a court 16 to 40 long and 12 to 24 wide with 1 to 9 balls that lie along its centre line',
   code: 'INVALID',
 });
 

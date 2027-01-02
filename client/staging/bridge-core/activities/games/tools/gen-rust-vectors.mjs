@@ -15,7 +15,7 @@ import { trackDistance, kartGame, kartScene, TRACK, parseKartTrack } from '../ka
 import { lastOneGame, lastOneScene, parseLastOneFloor } from '../lastone.ts';
 import { hideSeekGame, hideSeekScene, parseHideSeekMaze, WALLS as HIDESEEK_WALLS } from '../hideseek.ts';
 import { footballGame, footballScene, parseFootballPitch } from '../football.ts';
-import { dodgeballGame, dodgeScene } from '../dodgeball.ts';
+import { dodgeballGame, dodgeScene, parseDodgeCourt } from '../dodgeball.ts';
 import { escapeGame, escapeScene, nearestInteractable, INTERACTABLES } from '../escape.ts';
 import { golfGame, golfScene, HOLES, parseCourse } from '../golf.ts';
 import { parkourGame, parkourScene, COURSE, platformOffset, parseParkourCourse } from '../parkour.ts';
@@ -246,9 +246,10 @@ write('football-pitches.json', footballPitches.map(raw => ({ raw, course: parseF
 // the nearest free ball and presses every 4th tick (a pick-up in reach, a catch brace
 // otherwise). A seeded 40% of ticks are random moves. Squared distances only. A passive run
 // never presses, so it reaches the time limit.
-function dodgeRun(seed, n, ticks, passive = false) {
+function dodgeRun(seed, n, ticks, passive = false, built = null) {
   const players = Array.from({ length: n }, (_, i) => `p${i}`);
-  const s = dodgeballGame.create(players, new Rng(seed));
+  const setup = built === null ? null : dodgeballGame.parseSetup({ course: built });
+  const s = setup === null ? dodgeballGame.create(players, new Rng(seed)) : dodgeballGame.create(players, new Rng(seed), setup);
   const inputs = new Rng((seed ^ 0x1b873593) >>> 0);
   const q = v => Math.round(v * 1000) / 1000;
   const toward = (dx, dz) => { const m = Math.max(Math.abs(dx), Math.abs(dz), 1e-9); return [q(dx / m), q(dz / m)]; };
@@ -281,9 +282,24 @@ function dodgeRun(seed, n, ticks, passive = false) {
     if (finished) break;
   }
   const scene = dodgeScene(dodgeballGame.view(s, 'p0'));
-  return { seed, n, ticks, passive, frames, result: dodgeballGame.result(s), scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
+  return { seed, n, ticks, passive, frames, result: dodgeballGame.result(s), scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud },
+    ...(built === null ? {} : { course: built, view: { court: dodgeballGame.view(s, 'p0').court } }) };
 }
 write('dodgeball.json', [dodgeRun(5, 2, 3200), dodgeRun(17, 6, 3200), dodgeRun(29, 12, 3200), dodgeRun(41, 8, 3200), dodgeRun(53, 4, 3200, true)]);
+// Dodgeball Arena on courts a community built (D10-20-02): games replayed to the bit, and what `parseDodgeCourt` takes
+// and refuses, for the Rust door's reading of the same setups.
+const COURT_SMALL = { name: ' Gym ', court: [16, 12, 1] };
+const COURT_BIG = { name: 'Hall', court: [40, 24, 9] };
+write('dodgeball-built.json', [dodgeRun(7, 4, 3200, false, COURT_SMALL), dodgeRun(19, 12, 3200, false, COURT_BIG), dodgeRun(3, 6, 3200, false, { name: 'Odd', court: [27.5, 15.25, 4] })]);
+const dodgeCourts = [
+  COURT_SMALL, COURT_BIG, { name: 'Usual', court: [24, 12, 5] }, { name: 'Short', court: [15.5, 12, 5] }, { name: 'Long', court: [40.5, 12, 5] },
+  { name: 'Thin', court: [24, 11.9, 5] }, { name: 'Broad', court: [24, 24.5, 5] }, { name: 'None', court: [24, 12, 0] }, { name: 'Ten', court: [24, 24, 10] },
+  { name: 'Half', court: [24, 12, 2.5] }, { name: 'Crowded', court: [24, 12, 6] }, { name: 'Fits', court: [24, 15.4, 7] }, { name: 'Packed', court: [24, 15.2, 7] }, { name: 'Two', court: [24, 12] },
+  { name: 'Four', court: [24, 12, 5, 1] }, { name: 'Text', court: ['24', 12, 5] }, { name: 'Obj', court: { length: 24, width: 12, balls: 5 } },
+  { name: '', court: [24, 12, 5] }, { name: 'x'.repeat(40), court: [24, 12, 5] }, { name: 'x'.repeat(41), court: [24, 12, 5] },
+  { name: 'Bell\u0007', court: [24, 12, 5] }, { name: 'Extra', court: [24, 12, 5], by: 'x' }, 'Court', null, [], { court: [24, 12, 5] },
+];
+write('dodgeball-courts.json', dodgeCourts.map(raw => ({ raw, course: parseDodgeCourt(raw) })));
 
 // 10. Escape Room. Solving it takes a plan, so this section records every input it applies
 // (sticks only when they change) and Rust replays the log: the vectors pin the game, not the

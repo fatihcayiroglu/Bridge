@@ -66,6 +66,14 @@ describe('course decoding and isolation', () => {
     expect(await GameCourses.list('s3', 'mini-football')).toEqual([{ id: 'c9', name: 'Yard', length: 20, width: 12, goal: 3, version: 1, updatedAt: 20 }]);
   });
 
+  it('reads a court from its measures and balls and lists it with them', async () => {
+    expect(builtOf('dodgeball-arena', ' Gym ', [16, 12, 1])).toEqual({ game: 'dodgeball-arena', name: 'Gym', layout: [16, 12, 1] });
+    expect(builtOf('dodgeball-arena', 'Gym', [24, 12, 6])).toBeNull();
+    expect(builtOf('dodgeball-arena', 'Gym', [24, 12, 2.5])).toBeNull();
+    mockQuery.mockResolvedValueOnce(rows({ ...row, _id: 'c11', game: 'dodgeball-arena', name: 'Gym', layout: [16, 12, 1] }, { ...row, _id: 'c12', game: 'dodgeball-arena', layout: [16, 12, 0] }));
+    expect(await GameCourses.list('s3', 'dodgeball-arena')).toEqual([{ id: 'c11', name: 'Gym', length: 16, width: 12, balls: 1, version: 1, updatedAt: 20 }]);
+  });
+
   it('lists a floor with its side and its tiles', async () => {
     const floor = ['....######', ...Array.from({ length: 9 }, () => '#'.repeat(10))];
     mockQuery.mockResolvedValueOnce(rows({ ...row, _id: 'c5', game: 'last-one-standing', name: 'Corner', layout: floor }, { ...row, _id: 'c6', game: 'last-one-standing', layout: floor.slice(1) }));

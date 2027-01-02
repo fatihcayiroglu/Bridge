@@ -244,6 +244,21 @@ RUN('Mini Golf courses of a community', () => {
     expect((await call('anna', 'get', `/${made.id}/versions/1`).expect(200)).body.pitch).toEqual([20, 12, 3]);
   });
 
+  test('Dodgeball Arena courts: built and listed apart from the other games, refused out of their measures', async () => {
+    const GYM = { game: 'dodgeball-arena', name: 'Gym', court: [16, 12, 1] };
+    const made = (await call('owner', 'post', '', GYM).expect(201)).body;
+    expect(made).toMatchObject({ game: 'dodgeball-arena', name: 'Gym', version: 1, court: [16, 12, 1] });
+    const list = (await call('anna', 'get', '?game=dodgeball-arena').expect(200)).body;
+    expect(list).toEqual({ game: 'dodgeball-arena', courses: [{ id: made.id, name: 'Gym', length: 16, width: 12, balls: 1, version: 1, updatedAt: made.updatedAt }], may: { change: false } });
+    expect((await call('anna', 'get', '?game=mini-football').expect(200)).body.courses).toEqual([]);
+    for (const bad of [[15, 12, 1], [16, 25, 1], [24, 12, 6], [24, 12, 2.5], [16, 12], ['16', 12, 1]]) {
+      expect((await call('owner', 'post', '', { ...GYM, court: bad }).expect(400)).body.code).toBe('INVALID');
+    }
+    const changed = (await call('owner', 'put', `/${made.id}`, { ...GYM, court: [40, 24, 9], version: 1 }).expect(200)).body;
+    expect(changed).toMatchObject({ game: 'dodgeball-arena', version: 2, court: [40, 24, 9] });
+    expect((await call('anna', 'get', `/${made.id}/versions/1`).expect(200)).body.court).toEqual([16, 12, 1]);
+  });
+
   test('so many earlier versions; so many courses, even when made at once; they go with the community', async () => {
     const made = (await call('owner', 'post', '', COURSE).expect(201)).body;
     let version = 1;

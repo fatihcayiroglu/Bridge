@@ -5,10 +5,11 @@
  * ball who presses action while a live ball arrives catches it, putting the
  * thrower out instead. Last team standing wins.
  */
-import { at, containCircle, dist, len, norm, parseStick, round4, steer } from './kit.mjs';
+import { at, containCircle, dist, exactKeys, finiteIn, len, norm, parseStick, round4, steer } from './kit.mjs';
 import { avatar, ball, box } from './scene.mjs';
 import { atan2, cos, sin } from './trig.mjs';
 export const COURT = Object.freeze({ hw: 12, hd: 6 });
+const COURT_USUAL = COURT;
 const R = 0.5;
 const BALL_R = 0.3;
 const RUN = 6;
@@ -19,8 +20,42 @@ const CATCH_WINDOW = 0.35;
 const BALL_SUBSTEPS = 4;
 const BALL_COUNT = 5;
 const TIME_LIMIT = 150;
-function side(team) { return team === 0 ? [-COURT.hw, 0] : [0, COURT.hw]; }
+/** How far apart the balls lie along the centre line at the start. */
+const BALL_GAP = 2.2;
+/**
+ * What a court built by a community may be (D10-20-02): sixteen to forty long, twelve to twenty-four wide, so that six
+ * players of a team line up on their half, and one to nine balls, as many as lie along the centre line a unit clear of
+ * the walls. The court every server has is twenty-four by twelve with five balls.
+ */
+export const COURT_LIMITS = Object.freeze({ name: 40, length: [16, 40], width: [12, 24], balls: [1, 9] });
+const named = (v, most) => typeof v === 'string' && v.trim().length > 0 && v.length <= most && !/[\u0000-\u001f\u007f]/.test(v);
+/** The first measure out of bounds, or null: `length`, `width` or `balls` (more than lie along the line counts as one). */
+export function courtProblem(length, width, balls) {
+    const L = COURT_LIMITS;
+    if (!finiteIn(length, L.length[0], L.length[1]))
+        return 'length';
+    if (!finiteIn(width, L.width[0], L.width[1]))
+        return 'width';
+    if (!Number.isInteger(balls) || balls < L.balls[0] || balls > L.balls[1] || (balls - 1) / 2 * BALL_GAP > width / 2 - 1)
+        return 'balls';
+    return null;
+}
+/** What a host may choose, `{ name, court: [length, width, balls] }`, read strictly: anything else is no court at all. */
+export function parseDodgeCourt(raw) {
+    if (!exactKeys(raw, ['name', 'court']) || !named(raw.name, COURT_LIMITS.name))
+        return null;
+    if (!Array.isArray(raw.court) || raw.court.length !== 3 || !raw.court.every(v => typeof v === 'number'))
+        return null;
+    const [length, width, balls] = raw.court;
+    if (courtProblem(length, width, balls) !== null)
+        return null;
+    const name = raw.name.trim();
+    const court = [length, width, balls];
+    return { name, court, toJSON: () => ({ name, court: [...court] }) };
+}
+function side(team, hw) { return team === 0 ? [-hw, 0] : [0, hw]; }
 export function stepDodge(s, dt) {
+    const COURT = s.court;
     s.time += dt;
     for (const p of s.players) {
         if (p.out)
@@ -31,7 +66,7 @@ export function stepDodge(s, dt) {
             p.facing = atan2(p.input.z, p.input.x);
         p.pos.x += p.vel.x * dt;
         p.pos.z += p.vel.z * dt;
-        const [minX, maxX] = side(p.team);
+        const [minX, maxX] = side(p.team, COURT.hw);
         containCircle(p.pos, p.vel, R, minX, -COURT.hd, maxX, COURT.hd, 0);
         const pressed = p.input.action && !p.actionHeld;
         p.actionHeld = p.input.action;
@@ -128,7 +163,10 @@ function dropBall(s, p) {
 function teamAlive(s, t) { return s.players.filter(p => p.team === t && !p.out).length; }
 export const dodgeballGame = {
     id: 'dodgeball-arena', title: 'Dodgeball Arena', minPlayers: 2, maxPlayers: 12, realtime: true, maxInputsPerSecond: 30,
-    create(players, rng) {
+    create(players, rng, setup) {
+        const built = setup?.course ?? null;
+        const COURT = built ? { hw: built.court[0] / 2, hd: built.court[1] / 2 } : COURT_USUAL;
+        const n = built ? built.court[2] : BALL_COUNT;
         const count = [0, 0];
         const ps = rng.shuffle([...players]).map((id, i) => {
             const team = (i % 2);
@@ -136,8 +174,16 @@ export const dodgeballGame = {
             return { id, team, pos: { x: (team === 0 ? -1 : 1) * (COURT.hw - 2), z: (k - 2.5) * 2 }, vel: { x: 0, z: 0 },
                 input: { kind: 'stick', x: 0, z: 0, jump: false, action: false }, facing: team === 0 ? 0 : Math.PI, out: false, holding: null, actionHeld: false, hits: 0, catching: 0 };
         });
-        const balls = Array.from({ length: BALL_COUNT }, (_, i) => ({ pos: { x: (i % 2 === 0 ? -0.8 : 0.8), z: (i - 2) * 2.2 }, vel: { x: 0, z: 0 }, holder: null, thrower: null, live: 0, team: null }));
-        return { players: ps, balls, time: 0, event: 'rush for the balls!', done: false };
+        const balls = Array.from({ length: n }, (_, i) => ({ pos: { x: (i % 2 === 0 ? -0.8 : 0.8), z: (i - (n - 1) / 2) * BALL_GAP }, vel: { x: 0, z: 0 }, holder: null, thrower: null, live: 0, team: null }));
+        return { players: ps, balls, time: 0, event: 'rush for the balls!', done: false,
+            court: COURT, courtName: built ? built.name : null, measures: built ? built.court : null };
+    },
+    /** `{ course }`, a court already read by `parseDodgeCourt`, or nothing for the court every server has. */
+    parseSetup(raw) {
+        if (!exactKeys(raw, ['course']))
+            return null;
+        const course = parseDodgeCourt(raw.course);
+        return course ? { course } : null;
     },
     parseInput: parseStick,
     apply(s, player, input) { const p = s.players.find(x => x.id === player); if (!p)
@@ -170,12 +216,17 @@ export const dodgeballGame = {
         return { finished: true, winners: win === null ? [] : s.players.filter(p => p.team === win).map(p => p.id), scores, reason: win === null ? 'draw' : 'last_team' };
     },
     view(s, viewer) {
-        return { viewer, time: round4(s.time), limit: TIME_LIMIT, event: s.event, alive: [teamAlive(s, 0), teamAlive(s, 1)],
+        const view = { viewer, time: round4(s.time), limit: TIME_LIMIT, event: s.event, alive: [teamAlive(s, 0), teamAlive(s, 1)],
             players: s.players.map(p => ({ id: p.id, team: p.team, out: p.out, x: round4(p.pos.x), z: round4(p.pos.z), f: round4(p.facing), holding: p.holding !== null })),
             balls: s.balls.map(b => ({ x: round4(b.pos.x), z: round4(b.pos.z), live: b.live > 0, held: b.holder !== null })) };
+        if (s.courtName !== null && s.measures !== null)
+            view.court = { name: s.courtName, court: [...s.measures] };
+        return view;
     },
 };
 export function dodgeScene(v) {
+    const built = v.court ? parseDodgeCourt(v.court) : null;
+    const COURT = built ? { hw: built.court[0] / 2, hd: built.court[1] / 2 } : COURT_USUAL;
     const prims = [box(-COURT.hw / 2, -0.1, 0, COURT.hw, 0.2, COURT.hd * 2, [0.35, 0.45, 0.75]), box(COURT.hw / 2, -0.1, 0, COURT.hw, 0.2, COURT.hd * 2, [0.75, 0.45, 0.35]),
         box(0, 0.02, 0, 0.2, 0.04, COURT.hd * 2, [0.95, 0.95, 0.95])];
     for (const z of [-COURT.hd - 0.25, COURT.hd + 0.25])

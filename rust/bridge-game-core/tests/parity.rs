@@ -1028,6 +1028,56 @@ fn hypot_is_bit_identical_to_v8() {
 
 #[test]
 fn dodgeball_full_matches_typescript() {
+    for run in load("dodgeball.json").as_array().expect("array") {
+        replay_dodgeball(run, None);
+    }
+}
+
+/// A court as `parseDodgeCourt` reads the vector's own.
+fn built_court(raw: &Value) -> dodgeball::BuiltCourt {
+    let m: Vec<f64> = raw["court"]
+        .as_array()
+        .expect("court")
+        .iter()
+        .map(f)
+        .collect();
+    dodgeball::check_court(raw["name"].as_str().expect("name"), [m[0], m[1], m[2]])
+        .expect("a court to play on")
+}
+
+/// D10-20-02: games on courts a community built replay to the bit, and the view carries the court.
+#[test]
+fn dodgeball_on_a_built_court_matches() {
+    for run in load("dodgeball-built.json").as_array().expect("array") {
+        let court = built_court(&run["course"]);
+        let game = Dodgeball::on_court(&["p0", "p1"], &mut Rng::new(1), court.clone());
+        let view = game
+            .view("p0")
+            .court
+            .expect("a built court goes with the view");
+        assert_eq!(
+            view.name,
+            run["view"]["court"]["name"].as_str().expect("name")
+        );
+        let want: Vec<f64> = run["view"]["court"]["court"]
+            .as_array()
+            .expect("court")
+            .iter()
+            .map(f)
+            .collect();
+        assert_eq!(view.court, want);
+        replay_dodgeball(run, Some(court));
+    }
+    assert!(
+        Dodgeball::new(&["a", "b"], &mut Rng::new(1))
+            .view("a")
+            .court
+            .is_none(),
+        "the usual court goes with no court"
+    );
+}
+
+fn replay_dodgeball(run: &Value, court: Option<dodgeball::BuiltCourt>) {
     let q = |v: f64| js_round(v * 1000.0) / 1000.0;
     let toward = |dx: f64, dz: f64| {
         let m = dx.abs().max(dz.abs()).max(1e-9);
@@ -1048,14 +1098,17 @@ fn dodgeball_full_matches_typescript() {
     };
     let opt_str = |v: &Value| v.as_str().map(str::to_owned);
     let opt_usize = |v: &Value| v.as_u64().map(|n| usize::try_from(n).expect("usize"));
-    for run in load("dodgeball.json").as_array().expect("array") {
+    {
         let seed = u32::try_from(run["seed"].as_u64().expect("seed")).expect("u32");
         let n = usize::try_from(run["n"].as_u64().expect("n")).expect("usize");
         let ticks = run["ticks"].as_u64().expect("ticks");
         let passive = run["passive"].as_bool().expect("passive");
         let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
         let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-        let mut game = Dodgeball::new(&refs, &mut Rng::new(seed));
+        let mut game = match court {
+            None => Dodgeball::new(&refs, &mut Rng::new(seed)),
+            Some(court) => Dodgeball::on_court(&refs, &mut Rng::new(seed), court),
+        };
         let mut inputs = Rng::new(seed ^ 0x1b87_3593);
         let frames = run["frames"].as_array().expect("frames");
         let mut next_frame = 0;

@@ -56,6 +56,7 @@ const kart = { game: 'mini-kart-racing', name: 'Loop', points: [{ x: 0, z: 0 }, 
 const floor = { game: 'last-one-standing', name: 'Square', rows: Array.from({ length: 10 }, () => '#'.repeat(10)) };
 const maze = { game: 'hide-and-seek', name: 'Yard', pieces: [{ kind: 'seeker', x: 20, z: 10 }, { kind: 'hiders', x: 20, z: 23 }, { kind: 'wall', x: 2, z: 20, w: 4, d: 0.5 }] };
 const pitch = { game: 'mini-football', name: 'Yard', pitch: [20, 12, 3] };
+const court = { game: 'dodgeball-arena', name: 'Gym', court: [16, 12, 1] };
 const kept = { id: 'course', serverId: 'community', game: 'mini-golf', name: 'Harbour', version: 1, holes: golf.holes };
 type Method = 'get' | 'post' | 'put' | 'delete';
 const call = (method: Method, suffix = '', body?: unknown, who = 'manager') => {
@@ -119,6 +120,7 @@ describe('course access', () => {
     expect((await call('get', '?game=hide-and-seek')).body.game).toBe('hide-and-seek');
     expect(mockCourses.list).toHaveBeenLastCalledWith('community', 'hide-and-seek');
     expect((await call('get', '?game=mini-football')).body.game).toBe('mini-football');
+    expect((await call('get', '?game=dodgeball-arena')).body.game).toBe('dodgeball-arena');
     expect(mockPermissions).toHaveBeenLastCalledWith('manager', 'community', null);
     mockPermissions.mockRejectedValueOnce(new Error('down'));
     expect((await call('get')).body.may).toEqual({ change: false });
@@ -178,6 +180,12 @@ describe('course creation and editing', () => {
     mockCourses.create.mockResolvedValue({ ok: true, value: { ...kept, game: 'mini-football', name: 'Yard' } });
     expect((await call('post', '', pitch)).status).toBe(201);
     expect(mockCourses.create).toHaveBeenLastCalledWith('community', { game: 'mini-football', name: 'Yard', layout: pitch.pitch }, 'manager');
+    mockCourses.create.mockResolvedValue({ ok: true, value: { ...kept, game: 'dodgeball-arena', name: 'Gym' } });
+    expect((await call('post', '', court)).status).toBe(201);
+    expect(mockCourses.create).toHaveBeenLastCalledWith('community', { game: 'dodgeball-arena', name: 'Gym', layout: court.court }, 'manager');
+    for (const bad of [{ ...court, court: [24, 12, 6] }, { ...court, court: [16, 12] }, { ...court, pitch: [20, 12, 3] }]) {
+      expect((await call('post', '', bad)).body.code).toBe('INVALID');
+    }
     for (const bad of [{ ...pitch, pitch: [20, 12, 9] }, { ...pitch, pitch: { length: 20 } }, { ...pitch, rows: [] }]) {
       expect((await call('post', '', bad)).body.code).toBe('INVALID');
     }

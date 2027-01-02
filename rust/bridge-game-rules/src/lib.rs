@@ -289,6 +289,20 @@ pub fn parse_football_pitch(raw: &Value) -> Option<football::BuiltPitch> {
     .ok()
 }
 
+/// `parseSetup` of Dodgeball Arena, as strictly as `parseDodgeCourt` in dodgeball.ts reads a court.
+pub fn parse_dodge_court(raw: &Value) -> Option<dodgeball::BuiltCourt> {
+    let m = exact(raw, &["course"])?;
+    let c = exact(&m["course"], &["name", "court"])?;
+    let [length, width, balls] = c["court"].as_array()?.as_slice() else {
+        return None;
+    };
+    dodgeball::check_court(
+        c["name"].as_str()?,
+        [length.as_f64()?, width.as_f64()?, balls.as_f64()?],
+    )
+    .ok()
+}
+
 /// A maze in the wire shape of `toJSON` in hideseek.ts: the seeker, the hiders, then the walls.
 pub fn wire_maze(maze: &hideseek::Maze) -> Value {
     let (s, h) = (maze.seeker(), maze.hiders());
@@ -423,11 +437,17 @@ pub fn wire_view(view: View) -> Value {
             }
             out
         }
-        View::Dodgeball(v) => json!({
-            "viewer": v.viewer, "time": v.time, "limit": dodgeball::TIME_LIMIT, "event": v.event, "alive": v.alive,
-            "players": v.players.iter().map(|p| json!({"id": p.id, "team": p.team, "out": p.out, "x": p.x, "z": p.z, "f": p.f, "holding": p.holding})).collect::<Vec<_>>(),
-            "balls": v.balls.iter().map(|b| json!({"x": b.x, "z": b.z, "live": b.live, "held": b.held})).collect::<Vec<_>>(),
-        }),
+        View::Dodgeball(v) => {
+            let mut out = json!({
+                "viewer": v.viewer, "time": v.time, "limit": dodgeball::TIME_LIMIT, "event": v.event, "alive": v.alive,
+                "players": v.players.iter().map(|p| json!({"id": p.id, "team": p.team, "out": p.out, "x": p.x, "z": p.z, "f": p.f, "holding": p.holding})).collect::<Vec<_>>(),
+                "balls": v.balls.iter().map(|b| json!({"x": b.x, "z": b.z, "live": b.live, "held": b.held})).collect::<Vec<_>>(),
+            });
+            if let Some(c) = &v.court {
+                out["court"] = json!({"name": c.name, "court": c.court});
+            }
+            out
+        }
         View::Escape(v) => json!({
             "viewer": v.viewer, "time": v.time, "limit": escape::TIME_LIMIT, "innerOpen": v.inner_open, "exitOpen": v.exit_open,
             "levers": v.levers, "cooldown": v.cooldown, "event": v.event, "clues": v.clues, "plates": v.plates,
@@ -479,7 +499,7 @@ impl Rules {
     }
 
     /// `setup` is the host's choice as `parseSetup` reads it: a community's course, for mini golf, Parkour Party,
-    /// Mini Kart Racing, Mini Football, Hide & Seek and Last One Standing.
+    /// Mini Kart Racing, Mini Football, Dodgeball Arena, Hide & Seek and Last One Standing.
     pub fn with_setup(
         id: &str,
         players: &[&str],
@@ -499,6 +519,11 @@ impl Rules {
             Some(raw) if id == "mini-kart-racing" => {
                 Game::kart_on_track(players, seed, parse_kart_track(raw).ok_or("invalid_setup")?)?
             }
+            Some(raw) if id == "dodgeball-arena" => Game::dodgeball_on_court(
+                players,
+                seed,
+                parse_dodge_court(raw).ok_or("invalid_setup")?,
+            )?,
             Some(raw) if id == "mini-football" => Game::football_on_pitch(
                 players,
                 seed,
@@ -678,6 +703,45 @@ mod tests {
                 .expect("kart")
                 .view("a")
                 .get("course")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn dodgeball_courts_are_read_as_strictly_as_in_typescript() {
+        let cases: Value = serde_json::from_str(include_str!(
+            "../../bridge-game-core/vectors/dodgeball-courts.json"
+        ))
+        .expect("vectors");
+        for (i, case) in cases.as_array().expect("cases").iter().enumerate() {
+            let read = parse_dodge_court(&json!({"course": case["raw"]}));
+            match (&read, &case["course"]) {
+                (None, Value::Null) => {}
+                (Some(court), want) => {
+                    let got = json!({"name": court.name(), "court": court.measures()});
+                    assert!(alike(&got, want), "case {i}: {got} is not {want}");
+                }
+                (None, want) => panic!("case {i}: refused, but TypeScript reads {want}"),
+            }
+        }
+        assert!(parse_dodge_court(&json!({"course": cases[0]["raw"], "more": 1})).is_none());
+        let setup = json!({"course": cases[0]["raw"]});
+        let rules =
+            Rules::with_setup("dodgeball-arena", &["a", "b"], 3, Some(&setup)).expect("a court");
+        let view = rules.view("a");
+        assert_eq!(view["court"]["name"], "Gym");
+        assert!(alike(&view["court"]["court"], &cases[0]["raw"]["court"]));
+        assert_eq!(view["balls"].as_array().map(Vec::len), Some(1));
+        let refused = json!({"course": cases[3]["raw"]});
+        assert_eq!(
+            Rules::with_setup("dodgeball-arena", &["a", "b"], 3, Some(&refused)).err(),
+            Some("invalid_setup")
+        );
+        assert!(
+            Rules::new("dodgeball-arena", &["a", "b"], 3)
+                .expect("dodgeball")
+                .view("a")
+                .get("court")
                 .is_none()
         );
     }

@@ -23,15 +23,120 @@ const LIVE_TIME: f64 = 0.9;
 const PICK_RANGE: f64 = R + BALL_R + 0.4;
 const CATCH_WINDOW: f64 = 0.35;
 const BALL_SUBSTEPS: u32 = 4;
-pub const BALL_COUNT: usize = 5;
+pub const BALL_COUNT: u32 = 5;
 pub const TIME_LIMIT: f64 = 150.0;
 
-const COURT: Bounds = Bounds {
-    min_x: -HALF_W,
-    min_z: -HALF_D,
-    max_x: HALF_W,
-    max_z: HALF_D,
-};
+/// How far apart the balls lie along the centre line at the start.
+const BALL_GAP: f64 = 2.2;
+
+/// Half the length and half the width of a court (`Court` in dodgeball.ts).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Court {
+    pub hw: f64,
+    pub hd: f64,
+}
+
+impl Court {
+    /// The court every server has.
+    pub const USUAL: Court = Court {
+        hw: HALF_W,
+        hd: HALF_D,
+    };
+
+    fn of(built: &BuiltCourt) -> Court {
+        Court {
+            hw: built.measures[0] / 2.0,
+            hd: built.measures[1] / 2.0,
+        }
+    }
+
+    fn whole(self) -> Bounds {
+        Bounds {
+            min_x: -self.hw,
+            min_z: -self.hd,
+            max_x: self.hw,
+            max_z: self.hd,
+        }
+    }
+
+    /// A team's half of the court.
+    fn side(self, team: usize) -> Bounds {
+        let (min_x, max_x) = if team == 0 {
+            (-self.hw, 0.0)
+        } else {
+            (0.0, self.hw)
+        };
+        Bounds {
+            min_x,
+            min_z: -self.hd,
+            max_x,
+            max_z: self.hd,
+        }
+    }
+}
+
+/// What a court built by a community may be (`COURT_LIMITS` in dodgeball.ts).
+pub mod limits {
+    pub const NAME: usize = 40;
+    pub const LENGTH: (f64, f64) = (16.0, 40.0);
+    pub const WIDTH: (f64, f64) = (12.0, 24.0);
+    pub const BALLS: (u32, u32) = (1, 9);
+}
+
+/// A court a community built (D10-20-02): its name and its length, width and number of balls.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BuiltCourt {
+    name: String,
+    measures: [f64; 3],
+    balls: u32,
+}
+
+impl BuiltCourt {
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn measures(&self) -> [f64; 3] {
+        self.measures
+    }
+}
+
+/// The whole number of balls, when it is one the limits allow.
+fn balls_of(balls: f64) -> Option<u32> {
+    (limits::BALLS.0..=limits::BALLS.1).find(|&k| f64::from(k) == balls)
+}
+
+/// The first measure out of bounds, as `courtProblem` in dodgeball.ts: `length`, `width` or `balls`.
+pub fn court_problem(length: f64, width: f64, balls: f64) -> Option<&'static str> {
+    let within = |v: f64, (lo, hi): (f64, f64)| v.is_finite() && v >= lo && v <= hi;
+    if !within(length, limits::LENGTH) {
+        return Some("length");
+    }
+    if !within(width, limits::WIDTH) {
+        return Some("width");
+    }
+    match balls_of(balls) {
+        Some(n) if (f64::from(n) - 1.0) / 2.0 * BALL_GAP <= width / 2.0 - 1.0 => None,
+        _ => Some("balls"),
+    }
+}
+
+/// A court as `parseDodgeCourt` reads it.
+pub fn check_court(name: &str, measures: [f64; 3]) -> Result<BuiltCourt, &'static str> {
+    let trimmed = name.trim();
+    let named = !trimmed.is_empty()
+        && name.encode_utf16().count() <= limits::NAME
+        && !name.chars().any(|c| c <= '\u{1f}' || c == '\u{7f}');
+    let [length, width, balls] = measures;
+    if !named || court_problem(length, width, balls).is_some() {
+        return Err("invalid_court");
+    }
+    Ok(BuiltCourt {
+        name: trimmed.to_owned(),
+        measures,
+        balls: balls_of(balls).ok_or("invalid_court")?,
+    })
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Player {
@@ -70,6 +175,10 @@ pub struct Dodgeball {
     pub time: f64,
     pub event: String,
     pub done: bool,
+    /// The measures played on: a community's, or [`Court::USUAL`].
+    pub court: Court,
+    /// The community's court, by name and as it was built; `None` on the court every server has.
+    pub built: Option<BuiltCourt>,
 }
 
 /// Same shape as `GameResult` in `match.ts`; scores keep the players' order.
@@ -117,25 +226,33 @@ pub struct View {
     pub alive: [usize; 2],
     pub players: Vec<ViewPlayer>,
     pub balls: Vec<ViewBall>,
+    /// Only a court of a community's own; the court every server has is known to every client.
+    #[cfg_attr(feature = "wire", serde(default))]
+    pub court: Option<ViewCourt>,
 }
 
-/// A team's half of the court.
-fn side(team: usize) -> Bounds {
-    let (min_x, max_x) = if team == 0 {
-        (-HALF_W, 0.0)
-    } else {
-        (0.0, HALF_W)
-    };
-    Bounds {
-        min_x,
-        min_z: -HALF_D,
-        max_x,
-        max_z: HALF_D,
-    }
+/// A community's court as a view carries it: its name, and its length, width and number of balls.
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "wire", derive(serde::Deserialize))]
+pub struct ViewCourt {
+    pub name: String,
+    pub court: Vec<f64>,
 }
 
 impl Dodgeball {
     pub fn new(players: &[&str], rng: &mut Rng) -> Self {
+        Self::made(players, rng, None)
+    }
+
+    /// Dodgeball Arena on a community's court, already held to its limits by [`check_court`]
+    /// (`dodgeballGame.create(roster, rng, { course })`).
+    pub fn on_court(players: &[&str], rng: &mut Rng, built: BuiltCourt) -> Self {
+        Self::made(players, rng, Some(built))
+    }
+
+    fn made(players: &[&str], rng: &mut Rng, built: Option<BuiltCourt>) -> Self {
+        let court = built.as_ref().map_or(Court::USUAL, Court::of);
+        let n = built.as_ref().map_or(BALL_COUNT, |b| b.balls);
         let mut order: Vec<String> = players.iter().map(|s| (*s).to_owned()).collect();
         rng.shuffle(&mut order);
         let mut count = [0u32; 2];
@@ -150,7 +267,7 @@ impl Dodgeball {
                 Player {
                     id,
                     team,
-                    pos: Vec2::new(sign * (HALF_W - 2.0), (k - 2.5) * 2.0),
+                    pos: Vec2::new(sign * (court.hw - 2.0), (k - 2.5) * 2.0),
                     vel: Vec2::ZERO,
                     dir: Vec2::ZERO,
                     action: false,
@@ -163,12 +280,12 @@ impl Dodgeball {
                 }
             })
             .collect();
-        let balls = (0u32..)
-            .take(BALL_COUNT)
+        let middle = (f64::from(n) - 1.0) / 2.0;
+        let balls = (0..n)
             .map(|i| Ball {
                 pos: Vec2::new(
                     if i % 2 == 0 { -0.8 } else { 0.8 },
-                    (f64::from(i) - 2.0) * 2.2,
+                    (f64::from(i) - middle) * BALL_GAP,
                 ),
                 vel: Vec2::ZERO,
                 holder: None,
@@ -183,6 +300,8 @@ impl Dodgeball {
             time: 0.0,
             event: "rush for the balls!".to_owned(),
             done: false,
+            court,
+            built,
         }
     }
 
@@ -230,6 +349,7 @@ impl Dodgeball {
 
     /// `stepDodge` in TypeScript.
     fn step(&mut self, dt: f64) {
+        let court = self.court;
         self.time += dt;
         for pi in 0..self.players.len() {
             let p = &mut self.players[pi];
@@ -244,7 +364,7 @@ impl Dodgeball {
             }
             p.pos.x += p.vel.x * dt;
             p.pos.z += p.vel.z * dt;
-            contain_circle(&mut p.pos, &mut p.vel, R, side(p.team), 0.0);
+            contain_circle(&mut p.pos, &mut p.vel, R, court.side(p.team), 0.0);
             let pressed = p.action && !p.action_held;
             p.action_held = p.action;
             if !pressed {
@@ -310,7 +430,7 @@ impl Dodgeball {
                 let b = &mut self.balls[bi];
                 b.pos.x += b.vel.x * h;
                 b.pos.z += b.vel.z * h;
-                if contain_circle(&mut b.pos, &mut b.vel, BALL_R, COURT, 0.5) {
+                if contain_circle(&mut b.pos, &mut b.vel, BALL_R, court.whole(), 0.5) {
                     b.live = 0.0;
                 }
                 if b.live <= 0.0 {
@@ -457,6 +577,10 @@ impl Dodgeball {
                     held: b.holder.is_some(),
                 })
                 .collect(),
+            court: self.built.as_ref().map(|b| ViewCourt {
+                name: b.name.clone(),
+                court: b.measures.to_vec(),
+            }),
         }
     }
 }
@@ -472,7 +596,13 @@ const DEAD_BALL: Rgb = [0.85, 0.2, 0.25];
 
 /// Same scene as `dodgeScene` in TypeScript.
 pub fn scene(v: &View) -> Scene {
-    let (w, d) = (HALF_W, HALF_D);
+    // A community's court is drawn as it was built; one that is not a court is drawn as the usual one.
+    let built = v.court.as_ref().and_then(|c| match c.court[..] {
+        [length, width, balls] => check_court(&c.name, [length, width, balls]).ok(),
+        _ => None,
+    });
+    let court = built.as_ref().map_or(Court::USUAL, Court::of);
+    let (w, d) = (court.hw, court.hd);
     let mut prims: Vec<Prim> = vec![
         cube(-w / 2.0, -0.1, 0.0, w, 0.2, d * 2.0, BLUE_FLOOR),
         cube(w / 2.0, -0.1, 0.0, w, 0.2, d * 2.0, ORANGE_FLOOR),

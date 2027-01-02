@@ -17647,14 +17647,15 @@
                 "mini-kart-racing",
                 "last-one-standing",
                 "hide-and-seek",
-                "mini-football"
+                "mini-football",
+                "dodgeball-arena"
               ]
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "Each course with its holes and par, its platforms and checkpoints, its corners and the length of a lap, the side and tiles of its floor, the walls of its maze, or the measures of its pitch, and whether the caller may change them"
+            "description": "Each course with its holes and par, its platforms and checkpoints, its corners and the length of a lap, the side and tiles of its floor, the walls of its maze, the measures of its pitch, or the measures and balls of its court, and whether the caller may change them"
           },
           "400": {
             "description": "INVALID: a game without courses"
@@ -17675,7 +17676,7 @@
         "tags": [
           "Activity"
         ],
-        "summary": "Build a course (MANAGE_SERVER): for Mini Golf one to nine holes whose cups can be reached from their tees, for Parkour Party two to forty platforms whose checkpoints and finishes can be reached from the start, for Mini Kart Racing four to twenty-four corners of a track that can be raced, for Last One Standing ten to twenty rows of at least fifty tiles that can all be run to, for Hide & Seek up to twenty-four walls with the hiders' place walkable from the seeker's, for Mini Football a pitch's length, width and goal (D10-20-02)",
+        "summary": "Build a course (MANAGE_SERVER): for Mini Golf one to nine holes whose cups can be reached from their tees, for Parkour Party two to forty platforms whose checkpoints and finishes can be reached from the start, for Mini Kart Racing four to twenty-four corners of a track that can be raced, for Last One Standing ten to twenty rows of at least fifty tiles that can all be run to, for Hide & Seek up to twenty-four walls with the hiders' place walkable from the seeker's, for Mini Football a pitch's length, width and goal, for Dodgeball Arena a court's length, width and balls (D10-20-02)",
         "security": [
           {
             "bearerAuth": []
