@@ -1,3 +1,2 @@
 ids	by	since	until	what
-D10-42-11	gpt6	2027-01-02T17:41Z	2027-01-03T05:41Z	Prevent web notification sound suppression after device clock rollback
 D10-42-12	gpt6	2027-01-02T17:42Z	2027-01-03T03:42Z	Recheck DND quiet hours and priority contacts on every ongoing web call ring
