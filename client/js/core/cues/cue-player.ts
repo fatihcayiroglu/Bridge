@@ -184,12 +184,20 @@ export class CuePlayer {
       shown.textContent = text;
       shown.dataset.kind = kind;
       shown.hidden = false;
+    } else {
+      // A previous visible cue must not linger when this cue is spoken only.
+      shown.hidden = true;
+      shown.textContent = '';
+      delete shown.dataset.kind;
     }
     if (outcome.announce) {
       // A call is said at once; the rest waits until the screen reader is quiet.
       said.setAttribute('aria-live', kind === 'call' ? 'assertive' : 'polite');
       said.textContent = '';
       said.textContent = text;
+    } else {
+      // Do not leave old announcement text exposed when the new cue is visual only.
+      said.textContent = '';
     }
     if (this.lineTimer) clearTimeout(this.lineTimer);
     this.lineTimer = setTimeout(() => {
