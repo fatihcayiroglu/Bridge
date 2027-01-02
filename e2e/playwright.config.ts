@@ -171,13 +171,20 @@ export default defineConfig({
       // `media-automation.spec.ts` de sahte medya bayraklarina ihtiyac duyar;
       // yalnizca `voice-media` projesinde kosar. `cross-browser-voice.spec.ts` de oyle: iki kisilik gorusme Chromium'da
       // sahte mikrofonla `voice-media` projesinde, Firefox'ta kendi projesinde kosar.
-      testIgnore: [/remote-storage\.spec\.ts/, /global\.setup\.ts/, /a11y\.smoke\.spec\.ts/, /voice-media\.spec\.ts/, /cross-browser-voice\.spec\.ts/, /media-automation\.spec\.ts/, /live-captions\.spec\.ts/, /mobile\.spec\.ts/, /visual-review\.spec\.ts/, /overlay-family\.spec\.ts/, /perf-probe\.spec\.ts/, /perf-benchmark\.spec\.ts/, /a11y-keyboard-journeys\.spec\.ts/],
+      testIgnore: [/remote-storage\.spec\.ts/, /webtransport\.spec\.ts/, /global\.setup\.ts/, /a11y\.smoke\.spec\.ts/, /voice-media\.spec\.ts/, /cross-browser-voice\.spec\.ts/, /media-automation\.spec\.ts/, /live-captions\.spec\.ts/, /mobile\.spec\.ts/, /visual-review\.spec\.ts/, /overlay-family\.spec\.ts/, /perf-probe\.spec\.ts/, /perf-benchmark\.spec\.ts/, /a11y-keyboard-journeys\.spec\.ts/],
     },
     // S3-remote project runs only against an isolated real MinIO service.
     {
       name: 's3-remote',
       use: { ...devices['Desktop Chrome'], storageState: 'fixtures/auth-state.json' },
       testMatch: /remote-storage\.spec\.ts/,
+    },
+    // Real-browser WebTransport (QUIC/HTTP3) project running against rust/bridge-webtransport
+    // with a short-lived ECDSA test certificate pinned strictly via serverCertificateHashes.
+    {
+      name: 'webtransport',
+      use: { ...devices['Desktop Chrome'], storageState: 'fixtures/auth-state.json' },
+      testMatch: /webtransport\.spec\.ts/,
     },
     // Mobile viewport testleri
     {

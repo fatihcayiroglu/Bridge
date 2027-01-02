@@ -171,6 +171,7 @@ LOCALES.forEach((locale, at) => test(`surfaces in ${locale}`, async ({ page, req
         if (SHOTS && at < 2 && width < 7680) await page.screenshot({ path: path.join(SHOTS, `${locale}-${where.replace(/\W+/g, '_')}-${width}.png`) });
       }
       await page.setViewportSize({ width: 1366, height: 768 });
+      await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
     });
     await reloadPage(page);
     await expect(page.locator('#app')).toBeVisible({ timeout: 25_000 });

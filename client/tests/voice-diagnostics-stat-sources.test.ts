@@ -17,7 +17,7 @@
 //   • Negatif/NaN değerler yok sayılır.
 //   • Cihaz etiketleri izin verilmeden boş gelir; boş etiket yedek ada düşer.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { collectVoiceDiagnostics } from '../js/core/voice-diagnostics.ts';
+import { collectVoiceDiagnostics, peerConnections } from '../js/core/voice-diagnostics.ts';
 
 function device(kind: MediaDeviceKind, deviceId: string, label: string): MediaDeviceInfo {
   return { kind, deviceId, label, groupId: '', toJSON: () => ({}) } as MediaDeviceInfo;
@@ -151,6 +151,26 @@ describe('round-trip time sources', () => {
       _p2pPeers: new Map([['p', peerWith([{ type: 'remote-inbound-rtp', roundTripTime: 0.01 }])]]),
     });
     expect(snapshot.latencyMs).toBe(10);
+  });
+
+  it('collects stats from mediasoup SFU sendTransport and recvTransport peer connections', async () => {
+    installMedia([]);
+    const sendPc = peerWith([
+      { type: 'candidate-pair', state: 'succeeded', nominated: true, currentRoundTripTime: 0.02 },
+    ]);
+    const recvPc = peerWith([
+      { type: 'inbound-rtp', kind: 'audio', packetsLost: 1, packetsReceived: 99, jitter: 0.004 },
+    ]);
+    const snapshot = await collectVoiceDiagnostics({
+      sendTransport: { connectionState: 'connected', _handler: { _pc: sendPc } },
+      recvTransport: { connectionState: 'connected', _handler: { _pc: recvPc } },
+    });
+    expect(snapshot.peerCount).toBe(2);
+    expect(snapshot.latencyMs).toBe(20);
+    expect(snapshot.packetLossPercent).toBe(1);
+    expect(snapshot.connectionQuality.quality).toBe('excellent');
+    expect(peerConnections(null)).toEqual([]);
+    expect(peerConnections(undefined)).toEqual([]);
   });
 });
 

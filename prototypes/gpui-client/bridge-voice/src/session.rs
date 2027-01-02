@@ -1483,13 +1483,11 @@ impl VoiceSession {
     /// them, and for who sends nothing.
     pub async fn round_trip(&self) -> Option<Duration> {
         let report = self.send_pc.get_stats().await;
-        let took = report.reports.into_values().filter_map(|one| match one {
+        let samples = report.reports.into_values().filter_map(|one| match one {
             webrtc::stats::StatsReportType::RemoteInboundRTP(one) => one.round_trip_time,
             _ => None,
         });
-        let took = took.filter(|ms| ms.is_finite() && *ms > 0.);
-        took.reduce(f64::min)
-            .map(|ms| Duration::from_secs_f64(ms / 1000.))
+        shortest_round_trip(samples)
     }
 
     pub fn channel_id(&self) -> &str {
@@ -2096,6 +2094,25 @@ mod gaps_tests {
         assert_eq!(lost(&[65534, 65535, 1, 2]), 1, "the numbers begin anew");
         assert_eq!(lost(&[7, 7, 8]), 0, "twice");
     }
+
+    #[test]
+    fn round_trip_picks_shortest_positive_finite_sample() {
+        assert_eq!(super::shortest_round_trip(std::iter::empty()), None);
+        assert_eq!(
+            super::shortest_round_trip([0.0, -5.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY]),
+            None
+        );
+        let rtt = super::shortest_round_trip([f64::NAN, 42.5, 0.0, 12.25, 88.0]).unwrap();
+        assert_eq!(rtt, Duration::from_micros(12_250));
+    }
+}
+
+fn shortest_round_trip(samples_ms: impl IntoIterator<Item = f64>) -> Option<Duration> {
+    samples_ms
+        .into_iter()
+        .filter(|ms| ms.is_finite() && *ms > 0.)
+        .reduce(f64::min)
+        .map(|ms| Duration::from_secs_f64(ms / 1000.))
 }
 
 #[cfg(test)]

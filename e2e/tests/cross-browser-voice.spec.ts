@@ -37,7 +37,11 @@ function heard(page: Page): Promise<Heard> {
       const live = new Set(pc.getTransceivers()
         .filter(t => t.receiver.track.readyState === 'live' && t.currentDirection !== 'sendonly' && t.currentDirection !== 'inactive')
         .map(t => t.mid));
-      const stats = await pc.getStats();
+      const stats = await Promise.race<RTCStatsReport | null>([
+        pc.getStats(),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 3_000)),
+      ]);
+      if (!stats) continue;
       stats.forEach((r: Record<string, unknown>) => {
         if (r.type === 'outbound-rtp' && r.kind === 'audio') out.sent += Number(r.packetsSent ?? 0);
         if (r.type === 'inbound-rtp' && r.kind === 'audio' && (r.mid === undefined || live.has(r.mid as string))) {
@@ -135,12 +139,20 @@ test.describe('voice between two people', () => {
       await expect(a.locator('audio.remote-audio')).toHaveCount(0);
       await enter(b, serverId, channel);
 
+      // Wait until both peers have completed SFU join/produce/consume and attached the remote audio track
+      // before polling RTCPeerConnection.getStats() (avoids hammering getStats mid-handshake in Firefox).
+      await expect(a.locator('audio.remote-audio')).toHaveCount(1, { timeout: 20_000 });
+      await expect(b.locator('audio.remote-audio')).toHaveCount(1, { timeout: 20_000 });
+
       const arrived = (f: Heard) => f.received > 0 && f.bytes > 0 && f.sent > 0;
       try {
-        await expect.poll(async () => arrived(await heard(b)), { message: 'the first one is not heard by the second', timeout: 30_000 }).toBe(true);
-        await expect.poll(async () => arrived(await heard(a)), { message: 'the second one is not heard by the first', timeout: 30_000 }).toBe(true);
+        await expect.poll(async () => arrived(await heard(a)), { message: 'the second one is not heard by the first', timeout: 30_000, intervals: [500, 1000, 1000] }).toBe(true);
+        await expect.poll(async () => arrived(await heard(b)), { message: 'the first one is not heard by the second', timeout: 30_000, intervals: [500, 1000, 1000] }).toBe(true);
       } catch (err) {
-        const detail = [await diag(a, 'A', logsA), await diag(b, 'B', logsB)].join('\n');
+        const detail = [
+          `${await diag(a, 'A', logsA)} heard=${JSON.stringify(await heard(a).catch(() => null))}`,
+          `${await diag(b, 'B', logsB)} heard=${JSON.stringify(await heard(b).catch(() => null))}`,
+        ].join('\n');
         throw new Error(`${err instanceof Error ? err.message : String(err)}\n--- WebRTC diagnostics ---\n${detail}`);
       }
 

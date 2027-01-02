@@ -187,8 +187,12 @@ test('a game is agreed to and taken back; a template makes a community', async (
   await page.getByRole('button', { name: T.mkt_use_template! }).click();
   const name = `Players ${run()}`;
   await page.locator('.bridge-product-dialog-input').fill(name);
-  await yes(page, T.mkt_use_template!);
-  await expect(page.locator('.toast', { hasText: T.mkt_created! })).toBeVisible();
+  const [createdRes] = await Promise.all([
+    page.waitForResponse((res) => res.request().method() === 'POST' && /\/api\/marketplace\/.+\/use$/.test(res.url()), { timeout: 20_000 }),
+    yes(page, T.mkt_use_template!),
+  ]);
+  expect(createdRes.ok(), `template creation failed with HTTP ${createdRes.status()}`).toBe(true);
+  await expect(page.locator('.toast', { hasText: T.mkt_created! })).toBeVisible({ timeout: 10_000 });
   const servers = await ok<Array<{ _id: string; name: string }>>(await apiRequest(request, 'GET', `${BASE}/api/servers`, undefined, shelf.reader.token), 'servers');
   const made = servers.find((one) => one.name === name)!;
   const channels = await ok<Array<{ name: string; type: string }>>(await apiRequest(request, 'GET', `${BASE}/api/servers/${made._id}/channels`, undefined, shelf.reader.token), 'channels');

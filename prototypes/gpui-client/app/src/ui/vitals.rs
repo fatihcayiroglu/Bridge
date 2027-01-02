@@ -507,9 +507,7 @@ impl ClientView {
         facts.push(named(Msg::VitalCard, &drawn_by));
         // What a processor draws lies in the memory above.
         if screen.is_none_or(|card| !card.is_software_emulated) {
-            let held = self.vitals.machine.card;
-            let held = held.map(|bytes| format!("{} MB", bytes >> 20));
-            let held = held.unwrap_or_else(|| i18n::t(Msg::VitalUnknown).into());
+            let held = format_card_memory(self.vitals.machine.card);
             facts.push(named(Msg::VitalCardMemory, &held));
         }
         facts
@@ -571,9 +569,23 @@ impl ClientView {
     }
 }
 
+fn format_card_memory(bytes: Option<u64>) -> String {
+    bytes
+        .map(|bytes| format!("{} MB", bytes >> 20))
+        .unwrap_or_else(|| i18n::t(Msg::VitalUnknown).into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// D13-07-17: VRAM usage is formatted in megabytes when reported and marked unknown otherwise.
+    #[test]
+    fn card_memory_reports_megabytes_or_unknown() {
+        assert_eq!(format_card_memory(Some(512 * 1024 * 1024)), "512 MB");
+        assert_eq!(format_card_memory(Some(0)), "0 MB");
+        assert_eq!(format_card_memory(None), i18n::t(Msg::VitalUnknown));
+    }
 
     /// D12-06-16: a measured value is shown with its unit; what the system does not tell is said to
     /// be unknown, never shown as nothing or as a zero.
