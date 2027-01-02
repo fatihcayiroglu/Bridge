@@ -758,19 +758,72 @@ fn contain_circle_reflects_only_the_outward_component() {
 
 #[test]
 fn football_full_matches_typescript() {
+    for run in load("football.json").as_array().expect("array") {
+        replay_football(run, None);
+    }
+}
+
+/// A pitch as `parseFootballPitch` reads the vector's own.
+fn built_pitch(raw: &Value) -> football::BuiltPitch {
+    let m: Vec<f64> = raw["pitch"]
+        .as_array()
+        .expect("pitch")
+        .iter()
+        .map(f)
+        .collect();
+    football::check_pitch(raw["name"].as_str().expect("name"), [m[0], m[1], m[2]])
+        .expect("a pitch to play on")
+}
+
+/// D10-20-02: matches on pitches a community built replay to the bit, and the view carries the pitch.
+#[test]
+fn football_on_a_built_pitch_matches() {
+    for run in load("football-built.json").as_array().expect("array") {
+        let pitch = built_pitch(&run["course"]);
+        let game = Football::on_pitch(&["p0", "p1"], &mut Rng::new(1), pitch.clone());
+        let course = game
+            .view("p0")
+            .course
+            .expect("a built pitch goes with the view");
+        assert_eq!(
+            course.name,
+            run["view"]["course"]["name"].as_str().expect("name")
+        );
+        let want: Vec<f64> = run["view"]["course"]["pitch"]
+            .as_array()
+            .expect("pitch")
+            .iter()
+            .map(f)
+            .collect();
+        assert_eq!(course.pitch, want);
+        replay_football(run, Some(pitch));
+    }
+    assert!(
+        Football::new(&["a", "b"], &mut Rng::new(1))
+            .view("a")
+            .course
+            .is_none(),
+        "the usual pitch goes with no course"
+    );
+}
+
+fn replay_football(run: &Value, pitch: Option<football::BuiltPitch>) {
     let q = |v: f64| js_round(v * 1000.0) / 1000.0;
     let toward = |dx: f64, dz: f64| {
         let m = dx.abs().max(dz.abs()).max(1e-9);
         (q(dx / m), q(dz / m))
     };
     let reach2 = football::KICK_REACH * football::KICK_REACH;
-    for run in load("football.json").as_array().expect("array") {
+    {
         let seed = u32::try_from(run["seed"].as_u64().expect("seed")).expect("u32");
         let n = usize::try_from(run["n"].as_u64().expect("n")).expect("usize");
         let ticks = run["ticks"].as_u64().expect("ticks");
         let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
         let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-        let mut game = Football::new(&refs, &mut Rng::new(seed));
+        let mut game = match pitch {
+            None => Football::new(&refs, &mut Rng::new(seed)),
+            Some(pitch) => Football::on_pitch(&refs, &mut Rng::new(seed), pitch),
+        };
         let mut inputs = Rng::new(seed ^ 0x68e3_1da4);
         let frames = run["frames"].as_array().expect("frames");
         let mut next_frame = 0;
@@ -784,7 +837,10 @@ fn football_full_matches_typescript() {
                 let ((x, z), action) = if wander {
                     ((rx, rz), false)
                 } else if bx * bx + bz * bz <= reach2 {
-                    (toward(attack * 16.0 - me.pos.x, -me.pos.z), true)
+                    (
+                        toward(attack * (game.pitch.hw + 1.0) - me.pos.x, -me.pos.z),
+                        true,
+                    )
                 } else {
                     (toward(bx - attack * 0.8, bz), false)
                 };

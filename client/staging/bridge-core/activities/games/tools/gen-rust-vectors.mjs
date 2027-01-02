@@ -14,7 +14,7 @@ import { landBlock, towerGame, towerScene, craneX } from '../tower.ts';
 import { trackDistance, kartGame, kartScene, TRACK, parseKartTrack } from '../kart.ts';
 import { lastOneGame, lastOneScene, parseLastOneFloor } from '../lastone.ts';
 import { hideSeekGame, hideSeekScene, parseHideSeekMaze, WALLS as HIDESEEK_WALLS } from '../hideseek.ts';
-import { footballGame, footballScene } from '../football.ts';
+import { footballGame, footballScene, parseFootballPitch } from '../football.ts';
 import { dodgeballGame, dodgeScene } from '../dodgeball.ts';
 import { escapeGame, escapeScene, nearestInteractable, INTERACTABLES } from '../escape.ts';
 import { golfGame, golfScene, HOLES, parseCourse } from '../golf.ts';
@@ -190,9 +190,10 @@ write('hideseek-mazes.json', hideSeekMazes.map(raw => ({ raw, course: parseHideS
 // 7. Full Mini Football matches. Each player gets behind the ball (squared distances and
 // max-normalised directions only, so both languages make the same choice), kicks toward the
 // other goal when in reach, and on a seeded 20% of ticks moves at random instead.
-function footballRun(seed, n, ticks) {
+function footballRun(seed, n, ticks, built = null) {
   const players = Array.from({ length: n }, (_, i) => `p${i}`);
-  const s = footballGame.create(players, new Rng(seed));
+  const setup = built === null ? null : footballGame.parseSetup({ course: built });
+  const s = setup === null ? footballGame.create(players, new Rng(seed)) : footballGame.create(players, new Rng(seed), setup);
   const inputs = new Rng((seed ^ 0x68e31da4) >>> 0);
   const q = v => Math.round(v * 1000) / 1000;
   const toward = (dx, dz) => { const m = Math.max(Math.abs(dx), Math.abs(dz), 1e-9); return [q(dx / m), q(dz / m)]; };
@@ -207,7 +208,7 @@ function footballRun(seed, n, ticks) {
       const bx = s.ball.pos.x - me.pos.x, bz = s.ball.pos.z - me.pos.z;
       let x, z, action = false;
       if (wander) { x = rx; z = rz; }
-      else if (bx * bx + bz * bz <= reach2) { [x, z] = toward(attack * 16 - me.pos.x, -me.pos.z); action = true; }
+      else if (bx * bx + bz * bz <= reach2) { [x, z] = toward(attack * (s.pitch.hw + 1) - me.pos.x, -me.pos.z); action = true; }
       else [x, z] = toward(bx - attack * 0.8, bz);
       footballGame.apply(s, id, footballGame.parseInput({ kind: 'stick', x, z, jump: false, action }));
     }
@@ -222,9 +223,24 @@ function footballRun(seed, n, ticks) {
     if (finished) break;
   }
   const scene = footballScene(footballGame.view(s, 'p0'));
-  return { seed, n, ticks, frames, result: footballGame.result(s), scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
+  return { seed, n, ticks, frames, result: footballGame.result(s), scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud },
+    ...(built === null ? {} : { course: built, view: { course: footballGame.view(s, 'p0').course } }) };
 }
 write('football.json', [footballRun(11, 2, 5200), footballRun(23, 4, 5200), footballRun(31, 7, 5200), footballRun(8, 10, 5200)]);
+// Mini Football on pitches a community built (D10-20-02): matches replayed to the bit, and what `parseFootballPitch` takes
+// and refuses, for the Rust door's reading of the same setups.
+const PITCH_SMALL = { name: ' Backyard ', pitch: [20, 12, 3] };
+const PITCH_WIDE = { name: 'Stadium', pitch: [50, 30, 10] };
+write('football-built.json', [footballRun(5, 4, 5200, PITCH_SMALL), footballRun(17, 10, 5200, PITCH_WIDE), footballRun(9, 6, 5200, { name: 'Odd', pitch: [33.5, 21.25, 7.5] })]);
+const footballPitches = [
+  PITCH_SMALL, PITCH_WIDE, { name: 'Usual', pitch: [30, 18, 5] }, { name: 'Short', pitch: [19.5, 18, 5] }, { name: 'Long', pitch: [50.5, 18, 5] },
+  { name: 'Thin', pitch: [30, 11.9, 5] }, { name: 'Broad', pitch: [30, 31, 5] }, { name: 'Tight', pitch: [30, 18, 2.9] }, { name: 'Open', pitch: [30, 18, 10.5] },
+  { name: 'Edge', pitch: [30, 12, 8] }, { name: 'Over', pitch: [30, 12, 8.5] }, { name: 'Two', pitch: [30, 18] }, { name: 'Four', pitch: [30, 18, 5, 1] },
+  { name: 'Text', pitch: ['30', 18, 5] }, { name: 'Obj', pitch: { length: 30, width: 18, goal: 5 } }, { name: '', pitch: [30, 18, 5] },
+  { name: 'x'.repeat(40), pitch: [30, 18, 5] }, { name: 'x'.repeat(41), pitch: [30, 18, 5] }, { name: 'Bell\u0007', pitch: [30, 18, 5] },
+  { name: 'Extra', pitch: [30, 18, 5], by: 'x' }, 'Pitch', null, [], { pitch: [30, 18, 5] },
+];
+write('football-pitches.json', footballPitches.map(raw => ({ raw, course: parseFootballPitch(raw) })));
 // 9. Full Dodgeball games. A player with a ball turns to the nearest standing opponent and
 // presses action every 25th tick (a press is an edge, so it throws); without one it walks to
 // the nearest free ball and presses every 4th tick (a pick-up in reach, a catch brace

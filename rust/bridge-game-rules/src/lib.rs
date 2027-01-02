@@ -275,6 +275,20 @@ pub fn parse_hide_seek_maze(raw: &Value) -> Option<hideseek::Maze> {
     hideseek::check_maze(c["name"].as_str()?, walls, seeker?, hiders?).ok()
 }
 
+/// `parseSetup` of Mini Football, as strictly as `parseFootballPitch` in football.ts reads a pitch.
+pub fn parse_football_pitch(raw: &Value) -> Option<football::BuiltPitch> {
+    let m = exact(raw, &["course"])?;
+    let c = exact(&m["course"], &["name", "pitch"])?;
+    let [length, width, goal] = c["pitch"].as_array()?.as_slice() else {
+        return None;
+    };
+    football::check_pitch(
+        c["name"].as_str()?,
+        [length.as_f64()?, width.as_f64()?, goal.as_f64()?],
+    )
+    .ok()
+}
+
 /// A maze in the wire shape of `toJSON` in hideseek.ts: the seeker, the hiders, then the walls.
 pub fn wire_maze(maze: &hideseek::Maze) -> Value {
     let (s, h) = (maze.seeker(), maze.hiders());
@@ -384,11 +398,17 @@ pub fn wire_view(view: View) -> Value {
             }
             view
         }
-        View::Football(v) => json!({
-            "viewer": v.viewer, "score": v.score, "clock": v.clock, "limit": football::MATCH_SECONDS, "event": v.event,
-            "pause": v.pause, "ball": {"x": v.ball.x, "z": v.ball.z},
-            "players": v.players.iter().map(|p| json!({"id": p.id, "team": p.team, "x": p.x, "z": p.z, "f": p.f, "goals": p.goals})).collect::<Vec<_>>(),
-        }),
+        View::Football(v) => {
+            let mut out = json!({
+                "viewer": v.viewer, "score": v.score, "clock": v.clock, "limit": football::MATCH_SECONDS, "event": v.event,
+                "pause": v.pause, "ball": {"x": v.ball.x, "z": v.ball.z},
+                "players": v.players.iter().map(|p| json!({"id": p.id, "team": p.team, "x": p.x, "z": p.z, "f": p.f, "goals": p.goals})).collect::<Vec<_>>(),
+            });
+            if let Some(c) = &v.course {
+                out["course"] = json!({"name": c.name, "pitch": c.pitch});
+            }
+            out
+        }
         View::HideSeek(v) => {
             let mut out = json!({
                 "viewer": v.viewer, "time": v.time, "hideSeconds": hideseek::HIDE_SECONDS, "seekSeconds": hideseek::SEEK_SECONDS,
@@ -459,7 +479,7 @@ impl Rules {
     }
 
     /// `setup` is the host's choice as `parseSetup` reads it: a community's course, for mini golf, Parkour Party,
-    /// Mini Kart Racing, Hide & Seek and Last One Standing.
+    /// Mini Kart Racing, Mini Football, Hide & Seek and Last One Standing.
     pub fn with_setup(
         id: &str,
         players: &[&str],
@@ -479,6 +499,11 @@ impl Rules {
             Some(raw) if id == "mini-kart-racing" => {
                 Game::kart_on_track(players, seed, parse_kart_track(raw).ok_or("invalid_setup")?)?
             }
+            Some(raw) if id == "mini-football" => Game::football_on_pitch(
+                players,
+                seed,
+                parse_football_pitch(raw).ok_or("invalid_setup")?,
+            )?,
             Some(raw) if id == "hide-and-seek" => Game::hide_seek_in_maze(
                 players,
                 seed,
@@ -651,6 +676,44 @@ mod tests {
         assert!(
             Rules::new("mini-kart-racing", &["a", "b"], 3)
                 .expect("kart")
+                .view("a")
+                .get("course")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn football_pitches_are_read_as_strictly_as_in_typescript() {
+        let cases: Value = serde_json::from_str(include_str!(
+            "../../bridge-game-core/vectors/football-pitches.json"
+        ))
+        .expect("vectors");
+        for (i, case) in cases.as_array().expect("cases").iter().enumerate() {
+            let read = parse_football_pitch(&json!({"course": case["raw"]}));
+            match (&read, &case["course"]) {
+                (None, Value::Null) => {}
+                (Some(pitch), want) => {
+                    let got = json!({"name": pitch.name(), "pitch": pitch.measures()});
+                    assert!(alike(&got, want), "case {i}: {got} is not {want}");
+                }
+                (None, want) => panic!("case {i}: refused, but TypeScript reads {want}"),
+            }
+        }
+        assert!(parse_football_pitch(&json!({"course": cases[0]["raw"], "more": 1})).is_none());
+        let setup = json!({"course": cases[0]["raw"]});
+        let rules =
+            Rules::with_setup("mini-football", &["a", "b"], 3, Some(&setup)).expect("a pitch");
+        let view = rules.view("a");
+        assert_eq!(view["course"]["name"], "Backyard");
+        assert!(alike(&view["course"]["pitch"], &cases[0]["raw"]["pitch"]));
+        let refused = json!({"course": cases[3]["raw"]});
+        assert_eq!(
+            Rules::with_setup("mini-football", &["a", "b"], 3, Some(&refused)).err(),
+            Some("invalid_setup")
+        );
+        assert!(
+            Rules::new("mini-football", &["a", "b"], 3)
+                .expect("football")
                 .view("a")
                 .get("course")
                 .is_none()

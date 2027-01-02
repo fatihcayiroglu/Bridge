@@ -1546,13 +1546,13 @@ const EXTRA_TABLES: string[] = [
   PRIMARY KEY ("channelId", version)
 )`,
   `CREATE INDEX IF NOT EXISTS idx_world_room_versions_saved_by ON world_room_versions("savedBy")`,
-  // Migration 147 — courses a community builds for Mini Golf, Parkour Party, Mini Kart Racing, Last One Standing and Hide
-  // & Seek (D10-20-02) and their earlier versions,
+  // Migration 147 — courses a community builds for Mini Golf, Parkour Party, Mini Kart Racing, Last One Standing, Hide &
+  // Seek and Mini Football (D10-20-02) and their earlier versions,
   // SQL only (GameCourseRepository).
   `CREATE TABLE IF NOT EXISTS game_courses (
   _id TEXT PRIMARY KEY,
   "serverId" TEXT NOT NULL REFERENCES servers(_id) ON DELETE CASCADE,
-  game TEXT NOT NULL CHECK (game IN ('mini-golf', 'parkour-party', 'mini-kart-racing', 'last-one-standing', 'hide-and-seek')),
+  game TEXT NOT NULL CHECK (game IN ('mini-golf', 'parkour-party', 'mini-kart-racing', 'last-one-standing', 'hide-and-seek', 'mini-football')),
   name TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 40),
   layout JSONB NOT NULL CHECK (jsonb_typeof(layout) = 'array' AND jsonb_array_length(layout) BETWEEN 1 AND 40),
   version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),

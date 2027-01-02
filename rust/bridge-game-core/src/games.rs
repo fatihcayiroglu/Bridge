@@ -304,6 +304,7 @@ enum Built {
     Kart(kart::Track),
     LastOne(lastone::Floor),
     HideSeek(hideseek::Maze),
+    Football(football::BuiltPitch),
 }
 
 impl Game {
@@ -367,6 +368,15 @@ impl Game {
         Self::made("hide-and-seek", players, seed, Some(Built::HideSeek(maze)))
     }
 
+    /// Mini Football on a community's pitch, already held to its limits by [`football::check_pitch`].
+    pub fn football_on_pitch(
+        players: &[&str],
+        seed: u32,
+        pitch: football::BuiltPitch,
+    ) -> Result<Game, &'static str> {
+        Self::made("mini-football", players, seed, Some(Built::Football(pitch)))
+    }
+
     fn made(
         id: &str,
         players: &[&str],
@@ -393,6 +403,9 @@ impl Game {
             }
             Some(Built::HideSeek(maze)) => {
                 return Ok(Game::HideSeek(HideSeek::in_maze(players, &mut rng, maze)));
+            }
+            Some(Built::Football(pitch)) => {
+                return Ok(Game::Football(Football::on_pitch(players, &mut rng, pitch)));
             }
             None => {}
         }
