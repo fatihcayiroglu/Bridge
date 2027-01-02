@@ -384,9 +384,13 @@ impl AppState {
     pub(crate) fn cue_voice_people(&mut self, attempt: u64, people: &[crate::state::VoicePerson]) {
         if self.cue_people_of != Some(attempt) {
             self.cue_people_of = Some(attempt);
+            // The initial roster is a baseline, not a series of new joins.
+            self.voice_people = people.to_vec();
             return;
         }
-        let before = std::mem::take(&mut self.voice_people);
+        // Keep the latest roster, including changes to names and mute state.
+        // Otherwise every update re-announces the same joins and departures.
+        let before = std::mem::replace(&mut self.voice_people, people.to_vec());
         for came in people
             .iter()
             .filter(|p| !before.iter().any(|b| b.id == p.id))
@@ -401,7 +405,6 @@ impl AppState {
             let words = i18n::tf(Msg::CueVoiceLeave, &[("name", &left.name)]);
             self.cue(CueKind::VoiceLeave, About::Nothing, words);
         }
-        self.voice_people = before;
     }
 
     /// This person is in the voice channel now (`true`), or has left it.
@@ -699,11 +702,12 @@ mod tests {
         let t0 = Instant::now();
         let there = vec![person("a", "Ada")];
         s.cue_voice_people(1, &there);
-        s.voice_people = there;
+        assert_eq!(s.voice_people, there, "initial list becomes the baseline");
         assert!(s.take_cues(t0, true).is_empty(), "already there");
+
         let now = vec![person("b", "Ben")];
         s.cue_voice_people(1, &now);
-        s.voice_people = now;
+        assert_eq!(s.voice_people, now, "each update stores the current list");
         assert_eq!(
             sounded(&s.take_cues(t0, true)),
             ["bridge-cue:voiceJoin", "bridge-cue:voiceLeave"]
@@ -712,9 +716,35 @@ mod tests {
             s.cues.said.as_ref().unwrap().0.contains("Ada"),
             "the last one is said"
         );
+
+        // The same roster again must not re-announce a join or a departure,
+        // even after the sound-rate limit has expired.
+        s.cue_voice_people(1, &now);
+        assert!(
+            sounded(&s.take_cues(t0 + SAME_CUE, true)).is_empty(),
+            "an unchanged roster has no new events"
+        );
+
+        // A new voice session starts with its own roster, without announcing
+        // everyone as newly joined or everyone from the old call as gone.
+        let another = vec![person("c", "Cem")];
+        s.cue_voice_people(2, &another);
+        assert_eq!(s.voice_people, another);
+        assert!(
+            sounded(&s.take_cues(t0 + SAME_CUE * 2, true)).is_empty(),
+            "the first roster in a new session is silent"
+        );
+
+        s.cue_voice_people(2, &[]);
+        assert!(s.voice_people.is_empty());
+        assert_eq!(
+            sounded(&s.take_cues(t0 + SAME_CUE * 3, true)),
+            ["bridge-cue:voiceLeave"],
+            "a member leaving the new session is announced once"
+        );
         s.cue_own_voice(false);
         assert_eq!(
-            sounded(&s.take_cues(t0 + SAME_CUE, true)),
+            sounded(&s.take_cues(t0 + SAME_CUE * 4, true)),
             ["bridge-cue:voiceLeave"]
         );
     }
