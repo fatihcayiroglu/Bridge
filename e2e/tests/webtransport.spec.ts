@@ -139,32 +139,34 @@ test.describe('WebTransport real-browser negotiation and data transfer (D10-05-0
       badHash.set(goodHash);
       badHash[0] = (badHash[0]! ^ 0xff) & 0xff;
 
-      let badPathRejected = false;
+      let badPathError = '';
       try {
         const wt = new WT(`${origin}/not-socket-io`, {
           serverCertificateHashes: [{ algorithm: 'sha-256', value: goodHash }],
         });
         await wt.ready;
         wt.close();
-      } catch {
-        badPathRejected = true;
+      } catch (err) {
+        badPathError = String(err);
       }
 
-      let badHashRejected = false;
+      let badHashError = '';
       try {
         const wt = new WT(wtUrl, {
           serverCertificateHashes: [{ algorithm: 'sha-256', value: badHash }],
         });
         await wt.ready;
         wt.close();
-      } catch {
-        badHashRejected = true;
+      } catch (err) {
+        badHashError = String(err);
       }
 
-      return { badPathRejected, badHashRejected };
+      return { badPathError, badHashError };
     }, { origin: baseOrigin, wtUrl: WT_URL, certHashB64: CERT_HASH_B64 });
 
-    expect(errors.badPathRejected, 'Non-Socket.IO WebTransport path must be rejected by bridge-webtransport').toBe(true);
-    expect(errors.badHashRejected, 'Tampered certificate hash must be rejected by Chromium TLS verification').toBe(true);
+    expect(errors.badPathError, 'Non-Socket.IO WebTransport path must be rejected by bridge-webtransport').toBeTruthy();
+    expect(errors.badPathError).not.toContain('Content Security Policy');
+    expect(errors.badHashError, 'Tampered certificate hash must be rejected by Chromium TLS verification').toBeTruthy();
+    expect(errors.badHashError).not.toContain('Content Security Policy');
   });
 });

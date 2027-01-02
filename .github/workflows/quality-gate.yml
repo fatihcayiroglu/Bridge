@@ -849,6 +849,7 @@ jobs:
           kill -0 "$WT_PID"
 
           cd e2e
+          EXTRA_CONNECT_SRC="https://127.0.0.1:4443" \
           E2E_WEBTRANSPORT=1 \
           E2E_WEBTRANSPORT_URL="https://127.0.0.1:4443/socket.io/?EIO=4&transport=webtransport" \
           E2E_WEBTRANSPORT_CERT_HASH="$WT_CERT_HASH" \

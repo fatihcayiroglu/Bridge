@@ -5308,4 +5308,30 @@ mod device_tests {
         let fewer = devices(&[("usb", "Headset")], &[("spk", "Speakers")]);
         assert_eq!(device_change(&before, &fewer, &prefs), None);
     }
+
+    #[test]
+    fn camera_mic_and_screen_never_enable_without_explicit_action() {
+        let mut state = AppState::default();
+        assert!(state.voice.is_none());
+        assert!(!state.capture_status.camera);
+        assert!(!state.capture_status.screen);
+        assert!(state.capture_status.running.is_empty());
+
+        let me: User = serde_json::from_value(serde_json::json!({
+            "_id": "u1",
+            "username": "ada",
+            "displayName": "Ada"
+        }))
+        .unwrap();
+        let cmds = state.apply(NetEvent::LoggedIn { user: me });
+        assert!(state.voice.is_none());
+        assert!(!state.capture_status.camera);
+        assert!(!state.capture_status.screen);
+        assert!(
+            !cmds
+                .iter()
+                .any(|c| matches!(c, Command::JoinVoice { .. } | Command::Capture { .. })),
+            "login must never auto-enable microphone, camera, or screen capture"
+        );
+    }
 }
