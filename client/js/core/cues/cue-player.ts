@@ -63,7 +63,7 @@ export class CuePlayer {
 
   /** The person touched the page: from now on sound is allowed. */
   unlock(): void {
-    if (!this.ctx) this.ctx = this.deps.context();
+    if (!this.ctx || this.ctx.state === 'closed') this.ctx = this.deps.context();
     if (this.ctx?.state === 'suspended') void this.ctx.resume?.().catch(() => {});
   }
 
@@ -125,7 +125,14 @@ export class CuePlayer {
         stopPass(); // also cancel notes still scheduled by the previous pass
         return;
       }
-      stopPass = playScore(ctx, score, again.volume);
+      // The browser can close an AudioContext (for example after a device change).
+      // Reuse the current context after the next user gesture unlocks a fresh one.
+      const liveCtx = this.audio();
+      if (!liveCtx) {
+        stopPass();
+        return;
+      }
+      stopPass = playScore(liveCtx, score, again.volume);
     }, every);
     const timer = setTimeout(() => this.stopRing(id), RING_MAX_MS);
     this.ring = { id, timer, loop, stopNow: () => stopPass() };
