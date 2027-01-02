@@ -303,6 +303,7 @@ enum Built {
     Parkour(parkour::Course),
     Kart(kart::Track),
     LastOne(lastone::Floor),
+    HideSeek(hideseek::Maze),
 }
 
 impl Game {
@@ -357,6 +358,15 @@ impl Game {
         )
     }
 
+    /// Hide & Seek in a community's maze, already held to its limits by [`hideseek::check_maze`].
+    pub fn hide_seek_in_maze(
+        players: &[&str],
+        seed: u32,
+        maze: hideseek::Maze,
+    ) -> Result<Game, &'static str> {
+        Self::made("hide-and-seek", players, seed, Some(Built::HideSeek(maze)))
+    }
+
     fn made(
         id: &str,
         players: &[&str],
@@ -380,6 +390,9 @@ impl Game {
             }
             Some(Built::LastOne(floor)) => {
                 return Ok(Game::LastOne(LastOne::on_floor(players, &mut rng, floor)));
+            }
+            Some(Built::HideSeek(maze)) => {
+                return Ok(Game::HideSeek(HideSeek::in_maze(players, &mut rng, maze)));
             }
             None => {}
         }

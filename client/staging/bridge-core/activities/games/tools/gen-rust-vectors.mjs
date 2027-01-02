@@ -13,7 +13,7 @@ import { atan2, cos, sin } from '../trig.ts';
 import { landBlock, towerGame, towerScene, craneX } from '../tower.ts';
 import { trackDistance, kartGame, kartScene, TRACK, parseKartTrack } from '../kart.ts';
 import { lastOneGame, lastOneScene, parseLastOneFloor } from '../lastone.ts';
-import { hideSeekGame, hideSeekScene } from '../hideseek.ts';
+import { hideSeekGame, hideSeekScene, parseHideSeekMaze, WALLS as HIDESEEK_WALLS } from '../hideseek.ts';
 import { footballGame, footballScene } from '../football.ts';
 import { dodgeballGame, dodgeScene } from '../dodgeball.ts';
 import { escapeGame, escapeScene, nearestInteractable, INTERACTABLES } from '../escape.ts';
@@ -114,9 +114,11 @@ write('lastone-floors.json', lastOneFloors.map(raw => ({ raw, course: parseLastO
 // 6. Full Hide & Seek simulations. Hiders wander on a seeded stream; seekers chase the
 // nearest hider (squared distance, no hypot, so both languages pick the same target) and
 // hold action, so tagging, the end conditions and the anti-wallhack view are all exercised.
-function hideSeekRun(seed, n, ticks, chase = true) {
+function hideSeekRun(seed, n, ticks, chase = true, built = null) {
   const players = Array.from({ length: n }, (_, i) => `p${i}`);
-  const s = hideSeekGame.create(players, new Rng(seed));
+  const setup = built === null ? null : hideSeekGame.parseSetup({ course: built });
+  const s = setup === null ? hideSeekGame.create(players, new Rng(seed)) : hideSeekGame.create(players, new Rng(seed), setup);
+  const start = s.players.map(p => [p.id, p.pos.x, p.pos.z]);
   const inputs = new Rng((seed ^ 0x2545f491) >>> 0);
   const q = v => Math.round(v * 1000) / 1000;
   const frames = [];
@@ -149,9 +151,42 @@ function hideSeekRun(seed, n, ticks, chase = true) {
   }
   const view = hideSeekGame.view(s, 'p0');
   const scene = hideSeekScene(view);
-  return { seed, n, ticks, chase, frames, result: hideSeekGame.result(s), view, scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
+  return { seed, n, ticks, chase, frames, result: hideSeekGame.result(s), view, scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud },
+    ...(built === null ? {} : { course: built, start }) };
 }
 write('hideseek.json', [hideSeekRun(3, 3, 2800), hideSeekRun(77, 6, 2800), hideSeekRun(4242, 12, 2800), hideSeekRun(5, 4, 2800, false)]);
+// Hide & Seek in mazes a community built (D10-20-02): rounds replayed to the bit, where each player starts, and what
+// `parseHideSeekMaze` takes and refuses, for the Rust door's reading of the same setups.
+const wall = (x, z, w, d) => ({ kind: 'wall', x, z, w, d });
+const maze = (name, walls, seeker, hiders) => ({ name, pieces: [{ kind: 'seeker', ...seeker }, { kind: 'hiders', ...hiders }, ...walls] });
+const MAZE_YARD = maze(' Courtyard ', [wall(8, 8, 24, 1), wall(8, 31, 24, 1), wall(8, 9, 1, 8), wall(31, 23, 1, 8), wall(14, 15, 12, 10), wall(2, 20, 4, 0.5)],
+  { x: 4, z: 4 }, { x: 20, z: 36 });
+const MAZE_OPEN = maze('Open field', [], { x: 20, z: 20 }, { x: 6.5, z: 33.5 });
+write('hideseek-built.json', [hideSeekRun(11, 4, 2800, true, MAZE_YARD), hideSeekRun(29, 8, 2800, true, MAZE_OPEN), hideSeekRun(3, 5, 2800, false, MAZE_YARD)]);
+const usualWalls = HIDESEEK_WALLS.map(w => wall(w.x, w.z, w.w, w.d));
+const usual = maze('Usual', usualWalls, { x: 20, z: 10 }, { x: 20, z: 23 });
+const withWalls = (walls, name = 'Usual') => maze(name, walls, { x: 20, z: 10 }, { x: 20, z: 23 });
+const hideSeekMazes = [
+  MAZE_YARD, MAZE_OPEN, usual,
+  withWalls(Array.from({ length: 24 }, (_, i) => wall(1 + (i % 6) * 6, 30 + Math.floor(i / 6) * 2, 2, 0.5))),
+  withWalls(Array.from({ length: 25 }, (_, i) => wall(1 + (i % 6) * 6, 30 + Math.floor(i / 6) * 2, 2, 0.5))),
+  withWalls([wall(39, 0, 2, 2)]), withWalls([wall(0, 0, 0.4, 5)]), withWalls([wall(-1, 0, 2, 2)]),
+  maze('Usual', usualWalls, { x: 0.2, z: 10 }, { x: 20, z: 23 }), maze('Usual', usualWalls, { x: 20, z: 10 }, { x: 1, z: 23 }),
+  maze('Usual', usualWalls, { x: 20, z: 10 }, { x: 37.6, z: 23 }),
+  withWalls([...usualWalls, wall(19, 9, 2, 2)]), withWalls([wall(20.2, 9, 1, 1)]), withWalls([wall(21.5, 23, 1, 1)]), withWalls([wall(22.46, 23, 1, 1)]),
+  withWalls([wall(0, 16, 40, 1)]), withWalls([wall(0, 16, 39, 1)]), withWalls([wall(0, 16, 39.2, 1)]),
+  // The same pieces in another order are the same maze; two seekers, no hiders or a piece of no kind are none.
+  { name: 'Mixed', pieces: [wall(2, 20, 4, 0.5), { kind: 'hiders', x: 20, z: 23 }, wall(8, 8, 2, 1), { kind: 'seeker', x: 20, z: 10 }] },
+  { name: 'Two', pieces: [{ kind: 'seeker', x: 20, z: 10 }, { kind: 'seeker', x: 21, z: 10 }, { kind: 'hiders', x: 20, z: 23 }] },
+  { name: 'Alone', pieces: [{ kind: 'seeker', x: 20, z: 10 }] },
+  { name: 'Odd', pieces: [{ kind: 'seeker', x: 20, z: 10 }, { kind: 'hiders', x: 20, z: 23 }, { kind: 'tree', x: 1, z: 1 }] },
+  { name: 'Tall', pieces: [{ kind: 'seeker', x: 20, z: 10 }, { kind: 'hiders', x: 20, z: 23 }, { kind: 'wall', x: 1, z: 1, w: 2, d: 2, h: 3 }] },
+  { name: 'Text', pieces: [{ kind: 'seeker', x: '20', z: 10 }, { kind: 'hiders', x: 20, z: 23 }] },
+  { name: 'Far', pieces: [{ kind: 'seeker', x: 41, z: 10 }, { kind: 'hiders', x: 20, z: 23 }] },
+  { ...usual, name: '' }, { ...usual, name: 'x'.repeat(40) }, { ...usual, name: 'x'.repeat(41) }, { ...usual, name: 'Bell\u0007' },
+  { ...usual, by: 'x' }, { name: 'None', pieces: 'none' }, 'Garden', null, [], { pieces: [] },
+];
+write('hideseek-mazes.json', hideSeekMazes.map(raw => ({ raw, course: parseHideSeekMaze(raw) })));
 // 7. Full Mini Football matches. Each player gets behind the ball (squared distances and
 // max-normalised directions only, so both languages make the same choice), kicks toward the
 // other goal when in reach, and on a seeded 20% of ticks moves at random instead.

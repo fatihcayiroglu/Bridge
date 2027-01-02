@@ -1,12 +1,13 @@
-// server/routes/gameCourses.ts — courses a community builds for Mini Golf, Parkour Party, Mini Kart Racing and Last One
-// Standing
+// server/routes/gameCourses.ts — courses a community builds for Mini Golf, Parkour Party, Mini Kart Racing, Last One
+// Standing and Hide & Seek
 // (D10-10-20, D10-20-02, migration 147).
 //
 // GET    /api/servers/:sid/game-courses[?game=parkour-party]   { courses, may: { change } }, Mini Golf's when no game
-// GET    /api/servers/:sid/game-courses/:id                    one course with its holes, platforms, corners or rows, and its game
+// GET    /api/servers/:sid/game-courses/:id                    one course with its holes, platforms, corners, rows or pieces, and its game
 // POST   /api/servers/:sid/game-courses                        { name, holes }, { game: 'parkour-party', name, platforms }
 //                                                              { game: 'mini-kart-racing', name, points }
-//                                                              or { game: 'last-one-standing', name, rows }
+//                                                              { game: 'last-one-standing', name, rows }
+//                                                              or { game: 'hide-and-seek', name, pieces }
 // PUT    /api/servers/:sid/game-courses/:id                    the same with { version }; a course keeps its game
 // DELETE /api/servers/:sid/game-courses/:id
 // GET    /api/servers/:sid/game-courses/:id/versions           its earlier versions, the newest first
@@ -15,8 +16,9 @@
 // Every member sees the courses, so that whoever hosts a round can choose one; whoever may manage the community builds
 // them, and each change is in its audit log. A course is read by its game's reader before it is kept (`parseCourse` in
 // games/golf.ts, `parseParkourCourse` in games/parkour.ts, `parseKartTrack` in games/kart.ts, `parseLastOneFloor` in
-// games/lastone.ts): a cup that cannot be reached from its tee, a finish from the start, a track whose stretches come too
-// near or turn too sharply, or a floor with a tile that cannot be run to, is refused. Off with the world (SOCIAL_WORLD_ENABLED), as the games are.
+// games/lastone.ts, `parseHideSeekMaze` in games/hideseek.ts): a cup that cannot be reached from its tee, a finish from
+// the start, a track whose stretches come too near or turn too sharply, a floor with a tile that cannot be run to, or a
+// maze whose hiders cannot be walked to, is refused. Off with the world (SOCIAL_WORLD_ENABLED), as the games are.
 
 /**
  * @openapi
@@ -27,9 +29,9 @@
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - { name: sid, in: path, required: true, schema: { type: string } }
- *       - { name: game, in: query, required: false, schema: { type: string, enum: [mini-golf, parkour-party, mini-kart-racing, last-one-standing] } }
+ *       - { name: game, in: query, required: false, schema: { type: string, enum: [mini-golf, parkour-party, mini-kart-racing, last-one-standing, hide-and-seek] } }
  *     responses:
- *       200: { description: 'Each course with its holes and par, its platforms and checkpoints, its corners and the length of a lap, or the side and tiles of its floor, and whether the caller may change them' }
+ *       200: { description: 'Each course with its holes and par, its platforms and checkpoints, its corners and the length of a lap, the side and tiles of its floor, or the walls of its maze, and whether the caller may change them' }
  *       400: { description: 'INVALID: a game without courses' }
  *       403: { description: 'Not a member' }
  *       404: { description: 'The games are switched off' }
@@ -41,13 +43,13 @@
  *       - { name: sid, in: path, required: true, schema: { type: string } }
  *     responses:
  *       201: { description: 'The course as kept' }
- *       400: { description: 'INVALID: one to nine holes whose cups can be reached from their tees, two to forty platforms whose checkpoints and finishes can be reached from the start, four to twenty-four corners of a track that can be raced, or ten to twenty rows of at least fifty tiles that can all be run to' }
+ *       400: { description: 'INVALID: one to nine holes whose cups can be reached from their tees, two to forty platforms whose checkpoints and finishes can be reached from the start, four to twenty-four corners of a track that can be raced, ten to twenty rows of at least fifty tiles that can all be run to, or a maze of up to twenty-four walls whose hiders can be walked to from the seeker' }
  *       403: { description: 'Not a member, or without MANAGE_SERVER' }
  *       409: { description: 'FULL, or NAME_TAKEN' }
  * /servers/{sid}/game-courses/{id}:
  *   get:
  *     tags: [Activity]
- *     summary: One course with its holes, platforms, corners or rows
+ *     summary: One course with its holes, platforms, corners, rows or pieces
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - { name: sid, in: path, required: true, schema: { type: string } }
@@ -89,7 +91,7 @@
  *       - { name: sid, in: path, required: true, schema: { type: string } }
  *       - { name: id, in: path, required: true, schema: { type: string } }
  *     responses:
- *       200: { description: 'Each version, its name, how many holes, platforms, corners or rows it had and when it was made' }
+ *       200: { description: 'Each version, its name, how many holes, platforms, corners, rows or pieces it had and when it was made' }
  *       403: { description: 'Not a member' }
  *       404: { description: 'No such course' }
  * /servers/{sid}/game-courses/{id}/versions/{version}:
@@ -159,7 +161,7 @@ function answer(res: Response, saved: Saved, status = 200) {
 
 const notFound = (res: Response) => res.status(404).json({ error: 'Not found', code: 'NOT_FOUND' });
 const invalid = (res: Response) => res.status(400).json({
-  error: 'One to nine holes whose cups can be reached from their tees, two to forty platforms whose checkpoints and finishes can be reached from the start, four to twenty-four corners of a track that can be raced, or ten to twenty rows of at least fifty tiles that can all be run to',
+  error: 'One to nine holes whose cups can be reached from their tees, two to forty platforms whose checkpoints and finishes can be reached from the start, four to twenty-four corners of a track that can be raced, ten to twenty rows of at least fifty tiles that can all be run to, or a maze of up to twenty-four walls whose hiders can be walked to from the seeker',
   code: 'INVALID',
 });
 

@@ -1,16 +1,18 @@
 -- Migration 147: courses a community builds for its games (D10-10-20, D10-20-02): Mini Golf courses of one to nine holes
 -- of walls and slopes (games/golf.ts `parseCourse`), Parkour Party courses of two to forty platforms
 -- (games/parkour.ts `parseParkourCourse`), Mini Kart Racing tracks of four to twenty-four corners (games/kart.ts
--- `parseKartTrack`), and Last One Standing floors of ten to twenty rows of tiles and gaps (games/lastone.ts
--- `parseLastOneFloor`). Each is checked by the server before it is kept, so that every cup can be reached from its tee,
--- every finish from the start, every stretch of a track raced and every tile of a floor run to; the host of a round
--- chooses one. `layout` is the holes, the platforms, the corners or the rows as they were built. Each change keeps the course as it was before it (D10-20-10),
+-- `parseKartTrack`), Last One Standing floors of ten to twenty rows of tiles and gaps (games/lastone.ts
+-- `parseLastOneFloor`), and Hide & Seek mazes of up to twenty-four walls with a seeker's and the hiders' place
+-- (games/hideseek.ts `parseHideSeekMaze`). Each is checked by the server before it is kept, so that every cup can be
+-- reached from its tee, every finish from the start, every stretch of a track raced, every tile of a floor run to and
+-- the hiders' place walked to from the seeker's; the host of a round chooses one. `layout` is the holes, the platforms,
+-- the corners, the rows or the pieces as they were built. Each change keeps the course as it was before it (D10-20-10),
 -- the newest 20 a course.
 -- Read and written only in SQL by db/repositories/GameCourseRepository.ts.
 CREATE TABLE IF NOT EXISTS game_courses (
   _id TEXT PRIMARY KEY,
   "serverId" TEXT NOT NULL REFERENCES servers(_id) ON DELETE CASCADE,
-  game TEXT NOT NULL CHECK (game IN ('mini-golf', 'parkour-party', 'mini-kart-racing', 'last-one-standing')),
+  game TEXT NOT NULL CHECK (game IN ('mini-golf', 'parkour-party', 'mini-kart-racing', 'last-one-standing', 'hide-and-seek')),
   name TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 40),
   layout JSONB NOT NULL CHECK (jsonb_typeof(layout) = 'array' AND jsonb_array_length(layout) BETWEEN 1 AND 40),
   version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),

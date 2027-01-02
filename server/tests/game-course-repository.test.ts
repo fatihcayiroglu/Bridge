@@ -48,6 +48,16 @@ describe('course decoding and isolation', () => {
     expect(builtOf('last-one-standing', 'Split', [...full.slice(0, 5), '.'.repeat(10), ...full.slice(6)])).toBeNull();
   });
 
+  it('reads a maze from its pieces in any order and lists it with its walls', async () => {
+    const pieces = [{ kind: 'wall', x: 2, z: 20, w: 4, d: 0.5 }, { kind: 'hiders', x: 20, z: 23 }, { kind: 'seeker', x: 20, z: 10 }];
+    const kept = [pieces[2], pieces[1], pieces[0]];
+    expect(builtOf('hide-and-seek', ' Yard ', pieces)).toEqual({ game: 'hide-and-seek', name: 'Yard', layout: kept });
+    expect(builtOf('hide-and-seek', 'Yard', pieces.slice(0, 2))).toBeNull();
+    expect(builtOf('hide-and-seek', 'Yard', [...kept, { kind: 'wall', x: 0, z: 16, w: 40, d: 1 }])).toBeNull();
+    mockQuery.mockResolvedValueOnce(rows({ ...row, _id: 'c7', game: 'hide-and-seek', name: 'Yard', layout: kept }, { ...row, _id: 'c8', game: 'hide-and-seek', layout: kept.slice(1) }));
+    expect(await GameCourses.list('s3', 'hide-and-seek')).toEqual([{ id: 'c7', name: 'Yard', walls: 1, version: 1, updatedAt: 20 }]);
+  });
+
   it('lists a floor with its side and its tiles', async () => {
     const floor = ['....######', ...Array.from({ length: 9 }, () => '#'.repeat(10))];
     mockQuery.mockResolvedValueOnce(rows({ ...row, _id: 'c5', game: 'last-one-standing', name: 'Corner', layout: floor }, { ...row, _id: 'c6', game: 'last-one-standing', layout: floor.slice(1) }));

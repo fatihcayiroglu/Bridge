@@ -409,15 +409,92 @@ fn ids(v: &Value) -> Vec<&str> {
 
 #[test]
 fn hide_and_seek_full_matches_typescript() {
-    let q = |v: f64| js_round(v * 1000.0) / 1000.0;
     for run in load("hideseek.json").as_array().expect("array") {
+        replay_hide_seek(run, None);
+    }
+}
+
+/// A maze as `parseHideSeekMaze` reads the vector's own pieces.
+fn built_maze(raw: &Value) -> hideseek::Maze {
+    let pieces = raw["pieces"].as_array().expect("pieces");
+    let at = |kind: &str| {
+        let p = pieces.iter().find(|p| p["kind"] == kind).expect("a place");
+        Vec2::new(f(&p["x"]), f(&p["z"]))
+    };
+    let walls = pieces
+        .iter()
+        .filter(|p| p["kind"] == "wall")
+        .map(|w| bridge_game_core::kit::Box2 {
+            x: f(&w["x"]),
+            z: f(&w["z"]),
+            w: f(&w["w"]),
+            d: f(&w["d"]),
+        })
+        .collect();
+    hideseek::check_maze(
+        raw["name"].as_str().expect("name"),
+        walls,
+        at("seeker"),
+        at("hiders"),
+    )
+    .expect("a maze to play in")
+}
+
+/// D10-20-02: rounds in mazes a community built replay to the bit, every player starts where
+/// TypeScript stands them, and the view carries the maze.
+#[test]
+fn hide_and_seek_in_a_built_maze_matches() {
+    for run in load("hideseek-built.json").as_array().expect("array") {
+        let seed = u32::try_from(run["seed"].as_u64().expect("seed")).expect("u32");
+        let n = usize::try_from(run["n"].as_u64().expect("n")).expect("usize");
+        let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let game = HideSeek::in_maze(&refs, &mut Rng::new(seed), built_maze(&run["course"]));
+        for (p, want) in game
+            .players
+            .iter()
+            .zip(run["start"].as_array().expect("start"))
+        {
+            assert_eq!(p.id, want[0].as_str().expect("id"), "seed {seed} start");
+            close(p.pos.x, f(&want[1]), 0.0, "start x");
+            close(p.pos.z, f(&want[2]), 0.0, "start z");
+        }
+        let course = game
+            .view("p0")
+            .course
+            .expect("a built maze goes with the view");
+        let want = &run["view"]["course"];
+        assert_eq!(course.name, want["name"].as_str().expect("name"));
+        let walls = want["walls"].as_array().expect("walls");
+        assert_eq!(course.walls.len(), walls.len());
+        for (got, want) in course.walls.iter().zip(walls) {
+            close(got.x, f(&want["x"]), 0.0, "wall x");
+            close(got.w, f(&want["w"]), 0.0, "wall w");
+        }
+        replay_hide_seek(run, Some(built_maze(&run["course"])));
+    }
+    assert!(
+        HideSeek::new(&["a", "b", "c"], &mut Rng::new(1))
+            .view("a")
+            .course
+            .is_none(),
+        "the usual garden goes with no maze"
+    );
+}
+
+fn replay_hide_seek(run: &Value, maze: Option<hideseek::Maze>) {
+    let q = |v: f64| js_round(v * 1000.0) / 1000.0;
+    {
         let seed = u32::try_from(run["seed"].as_u64().expect("seed")).expect("u32");
         let n = usize::try_from(run["n"].as_u64().expect("n")).expect("usize");
         let ticks = run["ticks"].as_u64().expect("ticks");
         let chase = run["chase"].as_bool().expect("chase");
         let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
         let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-        let mut game = HideSeek::new(&refs, &mut Rng::new(seed));
+        let mut game = match maze {
+            None => HideSeek::new(&refs, &mut Rng::new(seed)),
+            Some(maze) => HideSeek::in_maze(&refs, &mut Rng::new(seed), maze),
+        };
         let mut inputs = Rng::new(seed ^ 0x2545_f491);
         let frames = run["frames"].as_array().expect("frames");
         let mut next_frame = 0;

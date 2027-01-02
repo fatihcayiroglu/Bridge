@@ -54,6 +54,7 @@ const parkour = { game: 'parkour-party', name: 'Roofs',
   platforms: [platform(-4, 0, 'checkpoint'), platform(3, 1), platform(9, 1.5, 'finish')] };
 const kart = { game: 'mini-kart-racing', name: 'Loop', points: [{ x: 0, z: 0 }, { x: 40, z: 0 }, { x: 40, z: 30 }, { x: 0, z: 30 }] };
 const floor = { game: 'last-one-standing', name: 'Square', rows: Array.from({ length: 10 }, () => '#'.repeat(10)) };
+const maze = { game: 'hide-and-seek', name: 'Yard', pieces: [{ kind: 'seeker', x: 20, z: 10 }, { kind: 'hiders', x: 20, z: 23 }, { kind: 'wall', x: 2, z: 20, w: 4, d: 0.5 }] };
 const kept = { id: 'course', serverId: 'community', game: 'mini-golf', name: 'Harbour', version: 1, holes: golf.holes };
 type Method = 'get' | 'post' | 'put' | 'delete';
 const call = (method: Method, suffix = '', body?: unknown, who = 'manager') => {
@@ -114,6 +115,8 @@ describe('course access', () => {
     expect(mockCourses.list).toHaveBeenLastCalledWith('community', 'mini-kart-racing');
     expect((await call('get', '?game=last-one-standing')).body.game).toBe('last-one-standing');
     expect(mockCourses.list).toHaveBeenLastCalledWith('community', 'last-one-standing');
+    expect((await call('get', '?game=hide-and-seek')).body.game).toBe('hide-and-seek');
+    expect(mockCourses.list).toHaveBeenLastCalledWith('community', 'hide-and-seek');
     expect(mockPermissions).toHaveBeenLastCalledWith('manager', 'community', null);
     mockPermissions.mockRejectedValueOnce(new Error('down'));
     expect((await call('get')).body.may).toEqual({ change: false });
@@ -166,6 +169,13 @@ describe('course creation and editing', () => {
     expect((await call('post', '', floor)).status).toBe(201);
     expect(mockCourses.create).toHaveBeenLastCalledWith('community', { game: 'last-one-standing', name: 'Square', layout: floor.rows }, 'manager');
     expect(mockAudit).toHaveBeenLastCalledWith(expect.objectContaining({ extra: { game: 'last-one-standing', name: 'Square', parts: 10 } }));
+    mockCourses.create.mockResolvedValue({ ok: true, value: { ...kept, game: 'hide-and-seek', name: 'Yard' } });
+    expect((await call('post', '', maze)).status).toBe(201);
+    expect(mockCourses.create).toHaveBeenLastCalledWith('community', { game: 'hide-and-seek', name: 'Yard', layout: maze.pieces }, 'manager');
+    expect(mockAudit).toHaveBeenLastCalledWith(expect.objectContaining({ extra: { game: 'hide-and-seek', name: 'Yard', parts: 3 } }));
+    for (const bad of [{ ...maze, pieces: maze.pieces.slice(1) }, { ...maze, walls: [] }, { ...maze, rows: floor.rows }]) {
+      expect((await call('post', '', bad)).body.code).toBe('INVALID');
+    }
     for (const bad of [{ ...floor, rows: floor.rows.slice(1) }, { ...floor, rows: [...floor.rows.slice(0, 9), '##########x'] }, { ...floor, points: kart.points }, { name: 'Square', rows: floor.rows }]) {
       expect((await call('post', '', bad)).body.code).toBe('INVALID');
     }

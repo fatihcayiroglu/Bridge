@@ -209,6 +209,27 @@ RUN('Mini Golf courses of a community', () => {
     expect((await call('anna', 'get', `/${made.id}/versions/1`).expect(200)).body.rows).toEqual(CROSS.rows);
   });
 
+  test('Hide & Seek mazes: built and listed apart from the other games, refused where the hiders cannot be walked to', async () => {
+    const wall = (x: number, z: number, w: number, d: number) => ({ kind: 'wall', x, z, w, d });
+    const YARD = { game: 'hide-and-seek', name: 'Yard', pieces: [{ kind: 'seeker', x: 4, z: 4 }, { kind: 'hiders', x: 20, z: 36 }, wall(8, 8, 24, 1), wall(14, 15, 12, 10)] };
+    const made = (await call('owner', 'post', '', YARD).expect(201)).body;
+    expect(made).toMatchObject({ game: 'hide-and-seek', name: 'Yard', version: 1, pieces: YARD.pieces });
+    const list = (await call('anna', 'get', '?game=hide-and-seek').expect(200)).body;
+    expect(list).toEqual({ game: 'hide-and-seek', courses: [{ id: made.id, name: 'Yard', walls: 2, version: 1, updatedAt: made.updatedAt }], may: { change: false } });
+    const with_ = (...more: object[]) => ({ ...YARD, pieces: [...YARD.pieces.slice(0, 2), ...more] });
+    for (const bad of [
+      with_(wall(0, 16, 40, 1)),                                   // the garden cut in two
+      with_(wall(3, 3, 2, 2)),                                     // a wall on the seeker
+      with_(wall(21, 35, 1, 1)),                                   // a wall where the hiders start
+      with_(wall(39, 0, 2, 2)),                                    // a wall outside the garden
+      { ...YARD, pieces: YARD.pieces.slice(1) },                   // no seeker
+      { ...YARD, rows: ['#'] }, { name: 'Yard', pieces: YARD.pieces },
+    ]) expect((await call('owner', 'post', '', bad).expect(400)).body.code).toBe('INVALID');
+    const changed = (await call('owner', 'put', `/${made.id}`, { ...with_(), name: 'Open', version: 1 }).expect(200)).body;
+    expect(changed).toMatchObject({ game: 'hide-and-seek', name: 'Open', version: 2, pieces: YARD.pieces.slice(0, 2) });
+    expect((await call('anna', 'get', `/${made.id}/versions/1`).expect(200)).body.pieces).toEqual(YARD.pieces);
+  });
+
   test('so many earlier versions; so many courses, even when made at once; they go with the community', async () => {
     const made = (await call('owner', 'post', '', COURSE).expect(201)).body;
     let version = 1;

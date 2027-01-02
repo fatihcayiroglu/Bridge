@@ -239,6 +239,57 @@ pub fn parse_last_one_floor(raw: &Value) -> Option<lastone::Floor> {
     lastone::check_floor(c["name"].as_str()?, rows).ok()
 }
 
+/// `parseSetup` of Hide & Seek, as strictly as `parseHideSeekMaze` in hideseek.ts reads a maze: one
+/// seeker, one hiders' place and up to twenty-four walls, in any order.
+pub fn parse_hide_seek_maze(raw: &Value) -> Option<hideseek::Maze> {
+    let m = exact(raw, &["course"])?;
+    let c = exact(&m["course"], &["name", "pieces"])?;
+    let pieces = c["pieces"].as_array()?;
+    if pieces.len() > hideseek::limits::WALLS + 2 {
+        return None;
+    }
+    let (mut walls, mut seeker, mut hiders) = (Vec::new(), None, None);
+    for piece in pieces {
+        if let Some(w) = exact(piece, &["kind", "x", "z", "w", "d"]).filter(|w| w["kind"] == "wall")
+        {
+            walls.push(Box2 {
+                x: w["x"].as_f64()?,
+                z: w["z"].as_f64()?,
+                w: w["w"].as_f64()?,
+                d: w["d"].as_f64()?,
+            });
+            continue;
+        }
+        let p = exact(piece, &["kind", "x", "z"])?;
+        let at = Some(Vec2::new(p["x"].as_f64()?, p["z"].as_f64()?));
+        let slot = match p["kind"].as_str()? {
+            "seeker" => &mut seeker,
+            "hiders" => &mut hiders,
+            _ => return None,
+        };
+        if slot.is_some() {
+            return None;
+        }
+        *slot = at;
+    }
+    hideseek::check_maze(c["name"].as_str()?, walls, seeker?, hiders?).ok()
+}
+
+/// A maze in the wire shape of `toJSON` in hideseek.ts: the seeker, the hiders, then the walls.
+pub fn wire_maze(maze: &hideseek::Maze) -> Value {
+    let (s, h) = (maze.seeker(), maze.hiders());
+    let mut pieces = vec![
+        json!({"kind": "seeker", "x": s.x, "z": s.z}),
+        json!({"kind": "hiders", "x": h.x, "z": h.z}),
+    ];
+    pieces.extend(
+        maze.walls()
+            .iter()
+            .map(|w| json!({"kind": "wall", "x": w.x, "z": w.z, "w": w.w, "d": w.d})),
+    );
+    json!({"name": maze.name(), "pieces": pieces})
+}
+
 fn wire_points(points: impl IntoIterator<Item = (f64, f64)>) -> Vec<Value> {
     points
         .into_iter()
@@ -338,11 +389,20 @@ pub fn wire_view(view: View) -> Value {
             "pause": v.pause, "ball": {"x": v.ball.x, "z": v.ball.z},
             "players": v.players.iter().map(|p| json!({"id": p.id, "team": p.team, "x": p.x, "z": p.z, "f": p.f, "goals": p.goals})).collect::<Vec<_>>(),
         }),
-        View::HideSeek(v) => json!({
-            "viewer": v.viewer, "time": v.time, "hideSeconds": hideseek::HIDE_SECONDS, "seekSeconds": hideseek::SEEK_SECONDS,
-            "event": v.event, "hidersLeft": v.hiders_left,
-            "players": v.players.iter().map(|p| json!({"id": p.id, "seeker": p.seeker, "x": p.x, "z": p.z, "f": p.f})).collect::<Vec<_>>(),
-        }),
+        View::HideSeek(v) => {
+            let mut out = json!({
+                "viewer": v.viewer, "time": v.time, "hideSeconds": hideseek::HIDE_SECONDS, "seekSeconds": hideseek::SEEK_SECONDS,
+                "event": v.event, "hidersLeft": v.hiders_left,
+                "players": v.players.iter().map(|p| json!({"id": p.id, "seeker": p.seeker, "x": p.x, "z": p.z, "f": p.f})).collect::<Vec<_>>(),
+            });
+            if let Some(c) = &v.course {
+                out["course"] = json!({
+                    "name": c.name,
+                    "walls": c.walls.iter().map(|w| json!({"x": w.x, "z": w.z, "w": w.w, "d": w.d})).collect::<Vec<_>>(),
+                });
+            }
+            out
+        }
         View::Dodgeball(v) => json!({
             "viewer": v.viewer, "time": v.time, "limit": dodgeball::TIME_LIMIT, "event": v.event, "alive": v.alive,
             "players": v.players.iter().map(|p| json!({"id": p.id, "team": p.team, "out": p.out, "x": p.x, "z": p.z, "f": p.f, "holding": p.holding})).collect::<Vec<_>>(),
@@ -399,7 +459,7 @@ impl Rules {
     }
 
     /// `setup` is the host's choice as `parseSetup` reads it: a community's course, for mini golf, Parkour Party,
-    /// Mini Kart Racing and Last One Standing.
+    /// Mini Kart Racing, Hide & Seek and Last One Standing.
     pub fn with_setup(
         id: &str,
         players: &[&str],
@@ -419,6 +479,11 @@ impl Rules {
             Some(raw) if id == "mini-kart-racing" => {
                 Game::kart_on_track(players, seed, parse_kart_track(raw).ok_or("invalid_setup")?)?
             }
+            Some(raw) if id == "hide-and-seek" => Game::hide_seek_in_maze(
+                players,
+                seed,
+                parse_hide_seek_maze(raw).ok_or("invalid_setup")?,
+            )?,
             Some(raw) if id == "last-one-standing" => Game::last_one_on_floor(
                 players,
                 seed,
@@ -586,6 +651,51 @@ mod tests {
         assert!(
             Rules::new("mini-kart-racing", &["a", "b"], 3)
                 .expect("kart")
+                .view("a")
+                .get("course")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn hide_seek_mazes_are_read_as_strictly_as_in_typescript() {
+        let cases: Value = serde_json::from_str(include_str!(
+            "../../bridge-game-core/vectors/hideseek-mazes.json"
+        ))
+        .expect("vectors");
+        for (i, case) in cases.as_array().expect("cases").iter().enumerate() {
+            let read = parse_hide_seek_maze(&json!({"course": case["raw"]}));
+            match (&read, &case["course"]) {
+                (None, Value::Null) => {}
+                (Some(maze), want) => {
+                    let got = wire_maze(maze);
+                    assert!(alike(&got, want), "case {i}: {got} is not {want}");
+                }
+                (None, want) => panic!("case {i}: refused, but TypeScript reads {want}"),
+            }
+        }
+        assert!(parse_hide_seek_maze(&json!({"course": cases[0]["raw"], "more": 1})).is_none());
+        let setup = json!({"course": cases[0]["raw"]});
+        let rules =
+            Rules::with_setup("hide-and-seek", &["a", "b", "c"], 3, Some(&setup)).expect("a maze");
+        let view = rules.view("a");
+        assert_eq!(view["course"]["name"], "Courtyard");
+        let walls: Vec<Value> = cases[0]["raw"]["pieces"]
+            .as_array()
+            .expect("pieces")
+            .iter()
+            .filter(|p| p["kind"] == "wall")
+            .map(|p| json!({"x": p["x"], "z": p["z"], "w": p["w"], "d": p["d"]}))
+            .collect();
+        assert!(alike(&view["course"]["walls"], &Value::Array(walls)));
+        let refused = json!({"course": cases[4]["raw"]});
+        assert_eq!(
+            Rules::with_setup("hide-and-seek", &["a", "b", "c"], 3, Some(&refused)).err(),
+            Some("invalid_setup")
+        );
+        assert!(
+            Rules::new("hide-and-seek", &["a", "b", "c"], 3)
+                .expect("hide and seek")
                 .view("a")
                 .get("course")
                 .is_none()

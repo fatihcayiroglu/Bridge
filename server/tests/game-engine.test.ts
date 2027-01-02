@@ -245,6 +245,40 @@ describe('the Rust rules decide as the TypeScript rules (ADR-0019)', () => {
     }
   });
 
+  it('Hide & Seek in a community maze: the Rust rules read the same mazes and play them alike (D10-20-02)', () => {
+    type Case = { raw: unknown; course: unknown };
+    const cases = JSON.parse(readFileSync(join(__dirname, '../../rust/bridge-game-core/vectors/hideseek-mazes.json'), 'utf8')) as Case[];
+    const ts = GAME_MODULES.find(m => m.id === 'hide-and-seek')!;
+    const rust = rustModule(rules, ts);
+    for (const { raw, course } of cases) {
+      const setup = ts.parseSetup!({ course: raw });
+      expect(setup === null ? null : plain((setup as { course: unknown }).course)).toEqual(course);
+      if (setup === null) expect(() => rules.create('hide-and-seek', ['a', 'b', 'c'], 1, {}, { course: raw })).toThrow('invalid_setup');
+    }
+    for (const which of [0, 1]) {
+      const setup = ts.parseSetup!({ course: (cases[which] as Case).raw });
+      for (let m = 0; m < 3; m++) {
+        const r = new Rng(53 + m * 29 + which * 11);
+        const players = Array.from({ length: 3 + r.int(10) }, (_, i) => `h${m}x${i}`);
+        const seed = 1 + r.int(2 ** 31);
+        const a = ts.create(players, new Rng(seed), setup);
+        const b = rust.create(players, new Rng(seed), setup);
+        for (let step = 0; step < 3000 && !(ts.result(a) as { finished: boolean }).finished; step++) {
+          const raw = randomInput(ts, r);
+          const pa = ts.parseInput(raw);
+          if (pa !== null && step % 3 === 0) {
+            const who = players[r.int(players.length)]!;
+            expect([step, refusal(() => rust.apply(b, who, rust.parseInput(raw)))]).toEqual([step, refusal(() => ts.apply(a, who, pa))]);
+          }
+          ts.tick(a, 0.05);
+          rust.tick(b, 0.05);
+          if (step % 50 === 0) for (const who of players) expect([step, who, firstDifference(plain(ts.view(a, who)), rust.view(b, who))]).toEqual([step, who, null]);
+        }
+        expect(firstDifference(plain(ts.result(a)), rust.result(b))).toBeNull();
+      }
+    }
+  });
+
   it('Tower Chaos with rigid bodies plays the recorded match to the bit (as natively on every processor)', () => {
     type Kept = { seed: number; players: string[]; waits: number[]; frames: unknown[] };
     const kept = JSON.parse(readFileSync(join(__dirname, '../../rust/bridge-game-core/vectors/tower-physics.json'), 'utf8')) as Kept;
