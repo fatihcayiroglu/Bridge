@@ -115,6 +115,7 @@ impl Bridge {
             "last-one-standing" => {
                 inner.heard(inner.api.floor_courses(&session, &server_id).await)?
             }
+            "hide-and-seek" => inner.heard(inner.api.maze_courses(&session, &server_id).await)?,
             _ => return Ok(Vec::new()),
         };
         Ok(all

@@ -299,6 +299,40 @@ impl Api {
             .collect())
     }
 
+    /// The Hide & Seek mazes of a community (D10-20-02), held to the game's response tag and its own row schema as the
+    /// other games are: no more than twenty-four walls.
+    pub async fn maze_courses(&self, token: &str, server_id: &str) -> Result<Vec<GameCourse>> {
+        #[derive(Deserialize)]
+        struct Maze {
+            id: String,
+            name: String,
+            walls: u32,
+        }
+        #[derive(Deserialize)]
+        struct Mazes {
+            game: String,
+            courses: Vec<Maze>,
+        }
+        let path = format!(
+            "/servers/{}/game-courses?game=hide-and-seek",
+            url_encode(server_id)
+        );
+        let answer: Mazes = self.get(&path, token).await?;
+        if answer.game != "hide-and-seek" || answer.courses.iter().any(|r| r.walls > 24) {
+            return Err(crate::ApiError::Decode("invalid maze list".into()));
+        }
+        Ok(answer
+            .courses
+            .into_iter()
+            .map(|r| GameCourse {
+                id: r.id,
+                name: r.name,
+                holes: 0,
+                pars: 0,
+            })
+            .collect())
+    }
+
     /// Save a community course. The server validates the layout for the requested game.
     pub async fn create_game_course(
         &self,
@@ -315,17 +349,30 @@ impl Api {
             platforms: Option<Vec<serde_json::Value>>,
             points: Option<Vec<serde_json::Value>>,
             rows: Option<Vec<serde_json::Value>>,
+            pieces: Option<Vec<serde_json::Value>>,
         }
         let path = format!("/servers/{}/game-courses", url_encode(server_id));
         let kept: Kept = self
             .mutate(Method::POST, &path, token, course.clone())
             .await?;
-        let parts = (kept.holes, kept.platforms, kept.points, kept.rows);
-        let holes = match (kept.game.as_str(), parts) {
-            ("mini-golf", (Some(holes), None, None, None)) => holes,
-            ("parkour-party", (None, Some(_), None, None))
-            | ("mini-kart-racing", (None, None, Some(_), None))
-            | ("last-one-standing", (None, None, None, Some(_))) => Vec::new(),
+        let parts = [
+            kept.platforms.is_some(),
+            kept.points.is_some(),
+            kept.rows.is_some(),
+            kept.pieces.is_some(),
+        ];
+        let others = |only: Option<usize>| {
+            parts
+                .iter()
+                .enumerate()
+                .all(|(i, has)| *has == (Some(i) == only))
+        };
+        let holes = match (kept.game.as_str(), kept.holes) {
+            ("mini-golf", Some(holes)) if others(None) => holes,
+            ("parkour-party", None) if others(Some(0)) => Vec::new(),
+            ("mini-kart-racing", None) if others(Some(1)) => Vec::new(),
+            ("last-one-standing", None) if others(Some(2)) => Vec::new(),
+            ("hide-and-seek", None) if others(Some(3)) => Vec::new(),
             _ => return Err(crate::ApiError::Decode("unexpected course layout".into())),
         };
         let pars = holes.iter().filter_map(|h| h["par"].as_u64()).sum::<u64>();

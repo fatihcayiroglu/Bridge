@@ -4199,6 +4199,111 @@ async fn two_phones_run_last_one_standing_on_a_floor_their_community_built() {
     phone_b.sign_out().await.unwrap();
 }
 
+/// D10-20-02: a community builds a Hide & Seek maze; a phone lists it for that game only, and three phones (the fewest a
+/// round takes) play in it against a real server, the maze's walls in what each is sent.
+#[tokio::test]
+async fn three_phones_play_hide_and_seek_in_a_maze_their_community_built() {
+    let base = base();
+    let ada = person(&base, "ada").await;
+    let ben = person(&base, "ben").await;
+    let cem = person(&base, "cem").await;
+    let server = ada.api.create_server(&ada.token, "Bahçe").await.unwrap();
+    let voice = ada
+        .api
+        .create_channel_of_kind(&ada.token, &server.id, "Mor", "voice")
+        .await
+        .unwrap();
+    let code = ada.api.create_invite(&ada.token, &server.id).await.unwrap();
+    ben.api.use_invite(&ben.token, &code).await.unwrap();
+    cem.api.use_invite(&cem.token, &code).await.unwrap();
+    let wall = |x: f64, z: f64, w: f64, d: f64| serde_json::json!({"kind": "wall", "x": x, "z": z, "w": w, "d": d});
+    let maze = serde_json::json!({ "game": "hide-and-seek", "name": "Courtyard", "pieces": [
+        {"kind": "seeker", "x": 4, "z": 4}, {"kind": "hiders", "x": 20, "z": 36},
+        wall(8.0, 8.0, 24.0, 1.0), wall(14.0, 15.0, 12.0, 10.0),
+    ]});
+    let course = ada
+        .api
+        .create_game_course(&ada.token, &server.id, &maze)
+        .await
+        .unwrap();
+    let cut = serde_json::json!({ "game": "hide-and-seek", "name": "Cut", "pieces": [
+        {"kind": "seeker", "x": 4, "z": 4}, {"kind": "hiders", "x": 20, "z": 36}, wall(0.0, 16.0, 40.0, 1.0),
+    ]});
+    assert!(
+        ada.api
+            .create_game_course(&ada.token, &server.id, &cut)
+            .await
+            .is_err(),
+        "a maze whose hiders cannot be walked to is refused"
+    );
+    let phones: Vec<_> = (0..3)
+        .map(|_| phone(&base, &Arc::new(Keys::default())))
+        .collect();
+    let mut phones = phones;
+    for ((p, told), who) in phones.iter_mut().zip([&ada, &ben, &cem]) {
+        p.sign_in(who.name.clone(), who.password.clone())
+            .await
+            .unwrap();
+        eventually(told, || p.link() == Link::Online).await;
+    }
+    let courses = phones[1]
+        .0
+        .courses_for_game(server.id.clone(), "hide-and-seek".into())
+        .await
+        .unwrap();
+    assert_eq!(courses.len(), 1);
+    assert_eq!(courses[0].id, course.id);
+    assert_eq!(courses[0].name, "Courtyard");
+    assert!(
+        phones[1]
+            .0
+            .courses_for_game(server.id.clone(), "last-one-standing".into())
+            .await
+            .unwrap()
+            .is_empty(),
+        "a maze is no floor"
+    );
+
+    for (p, told) in &mut phones {
+        p.enter_world(server.id.clone(), voice.id.clone())
+            .await
+            .unwrap();
+        eventually(told, || p.play().stage == Stage::World).await;
+    }
+    for (p, told) in &mut phones {
+        p.go_to_game("hide-and-seek".into(), false);
+        after_walking(told, || p.play().stage == Stage::Game).await;
+    }
+    {
+        let (host, told) = &mut phones[0];
+        eventually(told, || {
+            host.play()
+                .playing
+                .is_some_and(|m| m.players.len() == 3 && m.can_choose_course)
+        })
+        .await;
+    }
+    assert!(
+        !phones[2].0.play().playing.unwrap().can_choose_course,
+        "only the host chooses"
+    );
+    phones[0].0.start_round_on(Some(course.id.clone()));
+    for (p, told) in &mut phones {
+        eventually(told, || {
+            p.play().playing.is_some_and(|m| {
+                m.phase == RoundPhase::Playing && m.course.as_deref() == Some("Courtyard")
+            })
+        })
+        .await;
+    }
+    for (p, _) in &phones {
+        p.leave_world();
+    }
+    for (p, _) in &phones {
+        p.sign_out().await.unwrap();
+    }
+}
+
 /// A picture as libvpx would write it, the frame's number inside: one that stands for itself begins with the key
 /// frame's start code and size, as the server's reader looks for them.
 fn vp8_picture(n: u32, whole: bool) -> Vec<u8> {

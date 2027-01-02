@@ -8,6 +8,7 @@
   import ParkourCourses from './ParkourCourses.svelte';
   import KartTracks from './KartTracks.svelte';
   import LastOneFloors from './LastOneFloors.svelte';
+  import HideSeekMazes from './HideSeekMazes.svelte';
   import { onMount } from 'svelte';
   import { apiFetch } from '../../api-fetch.ts';
   import { getAPI } from '../../globals.ts';
@@ -27,7 +28,7 @@
 
   const serverId = $derived(String(store.serverId || ''));
   /** Whose courses are shown: Mini Golf's here, or those of another game in its own editor. */
-  let game = $state<'golf' | 'parkour' | 'kart' | 'lastone'>('golf');
+  let game = $state<'golf' | 'parkour' | 'kart' | 'lastone' | 'hideseek'>('golf');
   let otherDrawing = $state(false);
   let courses = $state<CourseRow[]>([]);
   let may = $state(false);
@@ -233,7 +234,7 @@
 
 {#if !editing}
   <div class="gc-head">
-    {#each [['golf', 'Mini Golf'], ['parkour', 'Parkour Party'], ['kart', 'Mini Kart Racing'], ['lastone', 'Last One Standing']] as const as [which, name] (which)}
+    {#each [['golf', 'Mini Golf'], ['parkour', 'Parkour Party'], ['kart', 'Mini Kart Racing'], ['lastone', 'Last One Standing'], ['hideseek', 'Hide & Seek 3D']] as const as [which, name] (which)}
       <button type="button" class="btn" disabled={busy || (otherDrawing && game !== which)} aria-pressed={game === which}
         onclick={() => { game = which; }}>{name}</button>
     {/each}
@@ -250,6 +251,10 @@
 {:else if game === 'lastone'}
   {#key serverId}
     <LastOneFloors {ask} {serverId} bind:drawing={otherDrawing} />
+  {/key}
+{:else if game === 'hideseek'}
+  {#key serverId}
+    <HideSeekMazes {ask} {serverId} bind:drawing={otherDrawing} />
   {/key}
 {:else}
 <section class="gc" data-testid="golf-courses">
