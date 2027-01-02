@@ -114,8 +114,22 @@ export class CuePlayer {
     let stopPass = playScore(ctx, score, prefs.volume);
     const every = Math.max(scoreLength(score), score.repeatAfter ?? 2) * 1000;
     const loop = setInterval(() => {
+      // Settings may change while a call is ringing. Re-evaluate the same
+      // priority-contact, DND and quiet-hours policy used for its first ring.
       const again = this.deps.prefs();
-      if (!again.sound.call) return;
+      const at = this.deps.now();
+      const allowed = this.gate.decide(
+        { kind: 'call', from: opts.from },
+        again,
+        this.deps.device(),
+        at,
+        new Date(at),
+        this.deps.priority(),
+      ).sound;
+      if (!allowed) {
+        stopPass(); // also cancel notes still scheduled by the previous pass
+        return;
+      }
       stopPass = playScore(ctx, score, again.volume);
     }, every);
     const timer = setTimeout(() => this.stopRing(id), RING_MAX_MS);
