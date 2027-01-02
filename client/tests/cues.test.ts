@@ -352,6 +352,12 @@ describe('the player', () => {
     expect(retired.started).toHaveLength(pass);
 
     retired.state = 'closed';
+    // The next ring interval must not try to schedule notes on a closed
+    // context, and must not create one without another user gesture.
+    vi.advanceTimersByTime(2000);
+    expect(retired.started).toHaveLength(pass);
+    expect(context).toHaveBeenCalledTimes(1);
+
     recovering.unlock();
     expect(context).toHaveBeenCalledTimes(2);
     vi.advanceTimersByTime(2000);
