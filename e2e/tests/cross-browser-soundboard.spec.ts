@@ -225,9 +225,10 @@ Object.keys(TEXTS).forEach((locale, at) => test(`soundboard: lies right in ${loc
       await expect.poll(() => tab.evaluate((one) => { const r = one.getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.left >= 0 && r.right <= innerWidth && (top === one || one.contains(top)); }), { message: `${width}x${height} ${await tab.textContent()}`, timeout: 3000 }).toBe(true);
     }
     await page.locator('.soundboard-category').first().evaluate((one) => one.scrollIntoView({ inline: 'start', block: 'nearest' }));
-    await page.waitForTimeout(80);
-    const strip = await page.evaluate(() => { const one = document.querySelector<HTMLElement>('.soundboard-categories')!; return { more: one.scrollWidth > one.clientWidth + 1, said: one.parentElement!.hasAttribute('data-more-after') }; });
-    expect(strip.said, `${width}x${height}`).toBe(strip.more);
+    await expect.poll(
+      () => page.evaluate(() => { const one = document.querySelector<HTMLElement>('.soundboard-categories')!; return (one.scrollWidth > one.clientWidth + 1) === one.parentElement!.hasAttribute('data-more-after'); }),
+      { message: `${width}x${height}`, timeout: 3000 },
+    ).toBe(true);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${locale}-${theme}-${width}.png`) });
   }
   const axe = await new AxeBuilder({ page }).include('#soundboard-panel').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze() as { violations: Array<{ id: string; nodes: Array<{ html: string }> }> };

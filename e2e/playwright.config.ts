@@ -131,6 +131,9 @@ export default defineConfig({
             'media.navigator.permission.disabled': true,
             'media.autoplay.default': 0,
             'media.peerconnection.ice.loopback': true,
+            'media.peerconnection.ice.obfuscate_host_addresses': false,
+            'media.peerconnection.ice.default_address_only': false,
+            'media.peerconnection.ice.proxy_only_if_behind_proxy': false,
           },
         },
         // `storageState` bu projede PROJE BAZINDA verilir (ust duzeyde yok).

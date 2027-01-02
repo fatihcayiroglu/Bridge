@@ -60,4 +60,21 @@ describe('plugin API version negotiation', () => {
     expect(result.reasons.some((r) => r.includes('bridgeApi'))).toBe(true);
     expect(result.reasons.some((r) => r.includes('admin:write'))).toBe(true);
   });
+
+  test.each([
+    ['legacy omitted', undefined, true, 1],
+    ['v1 exact', 1, true, 1],
+    ['v2 future', 2, false, null],
+    ['v3 future', 3, false, null],
+    ['v10 future', 10, false, null],
+    ['MAX_SAFE_INTEGER', Number.MAX_SAFE_INTEGER, false, null],
+    ['MIN_SAFE_INTEGER', Number.MIN_SAFE_INTEGER, false, null],
+  ])('compatibility matrix: %s (bridgeApi=%p) -> ok=%s', (_label, bridgeApi, expectedOk, expectedVersion) => {
+    const meta = bridgeApi === undefined ? { ...base } : { ...base, bridgeApi };
+    const verdict = checkPluginApiVersion(meta);
+    expect(verdict.ok).toBe(expectedOk);
+    expect(pluginApiVersion(meta)).toBe(expectedVersion);
+    expect(validateManifest(meta).ok).toBe(expectedOk);
+    expect(isAllowed(meta)).toBe(expectedOk);
+  });
 });
