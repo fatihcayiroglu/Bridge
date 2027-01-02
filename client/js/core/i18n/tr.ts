@@ -4498,6 +4498,8 @@ const translations: Record<string, string> = {
   "pg_live_together": "Birlikte yazılıyor",
   "pg_live_loading": "Yükleniyor…",
   "pg_live_saved": "Her şey kaydedildi",
+  "pg_others_here": "Burada yazan diğerleri",
+  "pg_caret_at": "{name}: {line}. satır, {column}. sütun",
   "pg_live_sending": "Gönderiliyor…",
   "pg_live_offline": "Bağlantı yok; yazdıkların bağlantı gelince gönderilecek",
   "pg_live_too_long": "Sayfa bu kadar uzun olamaz; son yazılanlar kaydedilmedi",

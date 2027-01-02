@@ -18,6 +18,7 @@
   import { parseTags, showTags } from './workspace/tags.ts';
   import { pageFromFile, pageToMarkdown } from './workspace/page-files.ts';
   import { createLivePage, type LivePage, type LiveStatus } from './workspace/live-page.ts';
+  import { createCarets, type Carets, type OtherCaret } from './workspace/page-carets.ts';
 
   interface Head { id: string; title: string; version: number; updatedAt: number; tags?: string[] }
   interface Page extends Head { body: string; createdBy: string | null }
@@ -84,6 +85,11 @@
   // others type comes in. Without it (an older server, no connection when it opened) the page is saved whole.
   let live: LivePage | null = null;
   let liveStatus = $state<LiveStatus | null>(null);
+  // D10-04-05: where the others typing in this page are, by line; and where this device's caret is, for them.
+  let carets: Carets | null = null;
+  let others = $state<OtherCaret[]>([]);
+  let caretsTimer: ReturnType<typeof setInterval> | undefined;
+  const lookAgain = (): void => { others = carets?.others() ?? []; };
   // D10-11-10, D10-11-13: what is shown was kept on this device, as it was then; null: as the server says now.
   let keptAt = $state<number | null>(null);
   let bodyArea = $state<HTMLTextAreaElement | null>(null);
@@ -238,7 +244,18 @@
   }
   /** Typing together has begun: the shared text is there. */
   const liveReady = (): boolean => !!live && !!liveStatus && liveStatus !== 'loading';
-  function stopLive(): void { live?.stop(); live = null; liveStatus = null; }
+  function stopLive(): void {
+    carets?.stop(); carets = null; others = []; clearInterval(caretsTimer);
+    live?.stop(); live = null; liveStatus = null;
+  }
+  /** The caret of the page being written moved (typing, a click, the arrow keys). */
+  function caretMoved(): void { if (bodyArea && document.activeElement === bodyArea) carets?.moved(bodyArea.selectionEnd ?? null); }
+  function onCaret(payload: unknown): void {
+    const what = payload as { channelId?: unknown; id?: unknown } | null;
+    if (!visible || !carets || what?.channelId !== channelId || !draft || what.id !== draft.id) return;
+    carets.heard(payload);
+    lookAgain();
+  }
   async function goLive(id: string): Promise<void> {
     stopLive();
     const at = scope();
@@ -264,6 +281,7 @@
         // is there (below), and is not put out of the field by it.
         if (liveStatus === 'loading' && written(draft) !== draft.was) return;
         draft.body = text;
+        lookAgain();
         if (caret !== null && bodyArea && document.activeElement === bodyArea) {
           const position = caret;
           queueMicrotask(() => { if (current(at) && live === made && bodyArea) { bodyArea.selectionStart = position; bodyArea.selectionEnd = position; } });
@@ -290,11 +308,16 @@
     }
     begun = true;
     if (draft && !made.pending) { draft.was = written(draft); keep(); }
+    carets = createCarets({ live: made, send: (body) => { void ask('POST', `pages/${encodeURIComponent(id)}/caret`, body, at); } });
+    caretsTimer = setInterval(lookAgain, 5_000);
+    caretMoved();
   }
   // Read from the fields themselves: the binding may not have written the draft yet when these run.
   function typed(e: Event): void {
     const area = e.currentTarget as HTMLTextAreaElement;
     live?.edit(area.value, area.selectionStart ?? null);
+    carets?.moved(area.selectionEnd ?? null);
+    lookAgain();
   }
   function retitled(): void {
     if (!live || !draft) return;
@@ -635,7 +658,7 @@
   onMount(() => {
     BridgeRegistry.register('openChannelPages', open); BridgeRegistry.register('closeChannelPages', close);
     socket = BridgeRegistry.get<SocketLike>('socket') ?? null;
-    socket?.on('channel:pages', onChanged); socket?.on('connect', onConnected);
+    socket?.on('channel:pages', onChanged); socket?.on('connect', onConnected); socket?.on('channel:page-caret', onCaret);
     for (const event of ACCESS) socket?.on(event, onAccess);
     window.addEventListener('pagehide', keep); window.addEventListener('online', onConnected);
     document.addEventListener('bridge:auth-logout', onSessionEnded, { capture: true });
@@ -643,7 +666,7 @@
   onDestroy(() => {
     viewEpoch++; visible = false;
     BridgeRegistry.unregister('openChannelPages'); BridgeRegistry.unregister('closeChannelPages');
-    socket?.off?.('channel:pages', onChanged); socket?.off?.('connect', onConnected);
+    socket?.off?.('channel:pages', onChanged); socket?.off?.('connect', onConnected); socket?.off?.('channel:page-caret', onCaret);
     for (const event of ACCESS) socket?.off?.(event, onAccess);
     window.removeEventListener('pagehide', keep); window.removeEventListener('online', onConnected);
     document.removeEventListener('bridge:auth-logout', onSessionEnded, true);
@@ -678,7 +701,8 @@
         {#if draft}
           <form oninput={keepSoon} onsubmit={(e) => { e.preventDefault(); void save(); }}>
             <label>{t('forum_title')}<input maxlength="120" bind:value={draft.title} bind:this={titleField} oninput={retitled} /></label>
-            <label>{t('pg_text')}<textarea rows="12" maxlength="50000" bind:value={draft.body} bind:this={bodyArea} oninput={typed}></textarea></label>
+            <label>{t('pg_text')}<textarea rows="12" maxlength="50000" bind:value={draft.body} bind:this={bodyArea} oninput={typed} onkeyup={caretMoved} onclick={caretMoved} onselect={caretMoved}></textarea></label>
+            {#if others.length}<ul class="pg-others" aria-label={t('pg_others_here')} data-testid="page-others">{#each others as o (o.replica)}<li>{t('pg_caret_at', undefined, { name: o.name, line: o.line, column: o.column })}</li>{/each}</ul>{/if}
             <label>{t('ws_tags', 'Etiketler')}<input bind:value={draft.tags} bind:this={tagsField} oninput={retitled} placeholder={t('ws_tags_hint', 'virgülle ayır: rehber, kurallar')} /></label>
             {#if draft.tags && parseTags(draft.tags).dropped}<p class="pg-muted">{t('ws_tags_dropped', 'En fazla 10 etiket; harf, rakam, - ve _ kullanılabilir. Uymayanlar kaydedilmez.')}</p>{/if}
             <p class="pg-muted">{t('pg_hint')}</p>
@@ -878,4 +902,5 @@ a.pg-open{display:block;color:var(--text-primary);text-decoration:none;border:1p
   .pg-task select{flex:1;max-width:none}
   .pg-board{grid-template-columns:1fr}
 }
+  .pg-others { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--text-muted); font-size: var(--text-sm); }
 </style>

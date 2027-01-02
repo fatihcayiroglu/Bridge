@@ -346,6 +346,8 @@
     <string name="page_gone" formatted="false">Esta página não existe mais ou você não pode mais escrever nela.</string>
     <string name="page_not_sent" formatted="false">Parte do que você digitou não pôde ser enviada e não foi guardada.</string>
     <string name="page_together" formatted="false">Todos nesta página podem digitar ao mesmo tempo que você.</string>
+    <string name="page_others_here" formatted="false">Também escrevendo aqui</string>
+    <string name="page_caret_at">%1$s: linha %2$s, coluna %3$s</string>
     <string name="page_failed" formatted="false">Não funcionou. Tente de novo em instantes.</string>
     <string name="no_tasks" formatted="false">Ainda não há tarefas neste canal.</string>
     <string name="task_title" formatted="false">O que precisa ser feito?</string>

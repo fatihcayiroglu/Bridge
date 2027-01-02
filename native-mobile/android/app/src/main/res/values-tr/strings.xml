@@ -346,6 +346,8 @@
     <string name="page_gone" formatted="false">Bu sayfa artık yok ya da artık buraya yazamazsın.</string>
     <string name="page_not_sent" formatted="false">Yazdıklarının bir kısmı gönderilemedi ve saklanmadı.</string>
     <string name="page_together" formatted="false">Bu sayfadaki herkes seninle aynı anda yazabilir.</string>
+    <string name="page_others_here" formatted="false">Burada yazan diğerleri</string>
+    <string name="page_caret_at">%1$s: %2$s. satır, %3$s. sütun</string>
     <string name="page_failed" formatted="false">Olmadı. Biraz sonra yeniden dene.</string>
     <string name="no_tasks" formatted="false">Bu kanalda henüz görev yok.</string>
     <string name="task_title" formatted="false">Ne yapılacak?</string>

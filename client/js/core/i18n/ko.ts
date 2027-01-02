@@ -4527,6 +4527,8 @@ const translations: Record<string, string> = {
   "pg_live_together": "함께 편집 중",
   "pg_live_loading": "불러오는 중…",
   "pg_live_saved": "모두 저장됨",
+  "pg_others_here": "여기서 함께 쓰는 사람",
+  "pg_caret_at": "{name}: {line}행 {column}열",
   "pg_live_sending": "보내는 중…",
   "pg_live_offline": "연결 없음. 입력한 내용은 연결되면 보내집니다",
   "pg_live_too_long": "페이지가 너무 깁니다. 마지막 입력은 저장되지 않았습니다",

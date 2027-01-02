@@ -347,6 +347,8 @@ page_title_taken PageTaken
 page_gone PageGone
 page_not_sent PageNotSent
 page_together PageTogether
+page_others_here PageOthersHere
+page_caret_at PageCaretAt
 page_failed PagesFailed
 no_tasks NoTasks
 task_title TaskTitle

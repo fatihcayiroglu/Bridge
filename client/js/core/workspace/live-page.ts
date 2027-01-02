@@ -42,6 +42,10 @@ export interface LivePage {
   heard(seq: number): Promise<void>;
   flush(): Promise<void>;
   stop(): void;
+  /** D10-04-05: the letter a caret at `index` follows, as the changes name letters; null at the start. */
+  anchorOf(index: number): CharId | null;
+  /** Where a caret that follows `anchor` is in the text now; null when this device does not know that letter yet. */
+  placeOf(anchor: CharId | null): number | null;
   readonly text: string;
   readonly seq: number;
   readonly replica: string;
@@ -289,6 +293,14 @@ export function createLivePage(opts: LivePageOptions): LivePage {
       stopped = true;
       if (timer !== null) timers.clear(timer);
       timer = null;
+    },
+    anchorOf(index) { return index > 0 ? idAt(doc, index - 1) : null; },
+    placeOf(anchor) {
+      if (anchor === null) return 0;
+      const at = indexOfId(doc, anchor);
+      if (at < 0) return null;
+      // A letter that was deleted leaves the caret where it stood; one that is there has the caret after it.
+      return idAt(doc, at)?.[0] === anchor[0] && idAt(doc, at)?.[1] === anchor[1] ? at + 1 : at;
     },
     get text() { return textOf(doc); },
     get seq() { return seq; },

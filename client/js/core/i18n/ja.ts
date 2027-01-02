@@ -4527,6 +4527,8 @@ const translations: Record<string, string> = {
   "pg_live_together": "共同で編集中",
   "pg_live_loading": "読み込み中…",
   "pg_live_saved": "すべて保存済み",
+  "pg_others_here": "ここで書いているほかの人",
+  "pg_caret_at": "{name}：{line} 行 {column} 列",
   "pg_live_sending": "送信中…",
   "pg_live_offline": "接続がありません。入力内容は接続が戻ると送信されます",
   "pg_live_too_long": "ページが長すぎます。最後の入力は保存されませんでした",

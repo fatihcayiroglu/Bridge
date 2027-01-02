@@ -344,6 +344,8 @@
 "page_gone" = "This page is gone, or you can no longer write in it.";
 "page_not_sent" = "Some of what you typed could not be sent, so it was not kept.";
 "page_together" = "Everyone in this page can type at the same time as you.";
+"page_others_here" = "Also writing here";
+"page_caret_at" = "%1$@: line %2$@, column %3$@";
 "page_failed" = "That did not work. Try again in a moment.";
 "no_tasks" = "There are no tasks in this channel yet.";
 "task_title" = "What is to be done?";

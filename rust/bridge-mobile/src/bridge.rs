@@ -635,6 +635,10 @@ impl Inner {
                 self.stage_event(&event, &payload);
                 self.sound_event(&event, &payload);
                 self.ring_event(&event, &payload);
+                // A page being written hears what others typed in it; the lists of pages hear it as well, below.
+                if event == "channel:pages" {
+                    self.page_event(&payload);
+                }
                 if event.starts_with("world:") {
                     self.world_event(&event, &payload);
                 } else if let Some(event) = messaging::classify(&event, &payload) {
@@ -655,8 +659,8 @@ impl Inner {
                     crate::spawn(async move { this.servers().await });
                 } else if event == "channel:activity" {
                     self.channel_activity(&payload);
-                } else if event == "channel:pages" {
-                    self.page_event(&payload);
+                } else if event == "channel:page-caret" {
+                    self.page_caret_event(&payload);
                 } else if event.starts_with("channel:") {
                     let server = payload.get("serverId").and_then(|id| id.as_str());
                     let known = |id: &&str| self.state().channels.contains_key(*id);

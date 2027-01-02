@@ -344,6 +344,8 @@
 "page_gone" = "Esta página não existe mais ou você não pode mais escrever nela.";
 "page_not_sent" = "Parte do que você digitou não pôde ser enviada e não foi guardada.";
 "page_together" = "Todos nesta página podem digitar ao mesmo tempo que você.";
+"page_others_here" = "Também escrevendo aqui";
+"page_caret_at" = "%1$@: linha %2$@, coluna %3$@";
 "page_failed" = "Não funcionou. Tente de novo em instantes.";
 "no_tasks" = "Ainda não há tarefas neste canal.";
 "task_title" = "O que precisa ser feito?";

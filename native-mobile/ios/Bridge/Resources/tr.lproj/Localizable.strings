@@ -344,6 +344,8 @@
 "page_gone" = "Bu sayfa artık yok ya da artık buraya yazamazsın.";
 "page_not_sent" = "Yazdıklarının bir kısmı gönderilemedi ve saklanmadı.";
 "page_together" = "Bu sayfadaki herkes seninle aynı anda yazabilir.";
+"page_others_here" = "Burada yazan diğerleri";
+"page_caret_at" = "%1$@: %2$@. satır, %3$@. sütun";
 "page_failed" = "Olmadı. Biraz sonra yeniden dene.";
 "no_tasks" = "Bu kanalda henüz görev yok.";
 "task_title" = "Ne yapılacak?";

@@ -344,6 +344,8 @@
 "page_gone" = "此页面已不存在，或你已无法编辑。";
 "page_not_sent" = "你输入的部分内容未能发送，因此未保存。";
 "page_together" = "此页面中的所有人都可以与你同时输入。";
+"page_others_here" = "也在这里编辑";
+"page_caret_at" = "%1$@：第 %2$@ 行，第 %3$@ 列";
 "page_failed" = "操作失败，请稍后重试。";
 "no_tasks" = "此频道暂无任务。";
 "task_title" = "要做什么？";

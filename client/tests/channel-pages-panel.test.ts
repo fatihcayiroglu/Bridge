@@ -187,6 +187,35 @@ describe('ChannelPagesPanel', () => {
     kept.mockRestore();
   });
 
+  it('D10-04-05: shows where the others are writing by line and tells them where my caret is', async () => {
+    const kept = keepFakeFetch();
+    const shared = docFromText('first line\nsecond line', 'bridge-server');
+    replies['GET pages/p1/live'] = () => [200, { seq: 0, version: 2, title: 'Rules', tags: [], state: encodeDoc(shared), may: MAY }];
+    replies['POST pages/p1/caret'] = [204, {}];
+    await open(); await press(/^Rules/); await press('Edit');
+    const area = await screen.findByLabelText('Text') as HTMLTextAreaElement;
+    await waitFor(() => expect(area.value).toBe('first line\nsecond line'));
+    // Bob's caret is after "sec"; a caret of another page or channel, and one of no one, is not shown.
+    heard['channel:page-caret']!({ channelId: 'c/1', id: 'p1', userId: 'u2', name: 'Bob', replica: 'bobbob', at: ['bridge-server', 14] });
+    heard['channel:page-caret']!({ channelId: 'c/1', id: 'p2', userId: 'u3', name: 'Cem', replica: 'cemcem', at: null });
+    heard['channel:page-caret']!({ channelId: 'c/2', id: 'p1', userId: 'u3', name: 'Cem', replica: 'cemcem', at: null });
+    const list = await screen.findByTestId('page-others');
+    expect(list.getAttribute('aria-label')).toBe('Also writing here');
+    expect(list.textContent).toBe('Bob: line 2, column 4');
+    // My caret, moved to the end of the first line, is told once it rests.
+    area.focus();
+    area.setSelectionRange(10, 10);
+    await fireEvent.click(area);
+    await waitFor(() => expect(sent.filter((s) => s.what === 'POST pages/p1/caret')).toHaveLength(1), { timeout: 2000 });
+    expect(sent.find((s) => s.what === 'POST pages/p1/caret')!.body).toMatchObject({ at: ['bridge-server', 10] });
+    heard['channel:page-caret']!({ channelId: 'c/1', id: 'p1', userId: 'u2', name: 'Bob', replica: 'bobbob', gone: true });
+    await waitFor(() => expect(screen.queryByTestId('page-others')).toBeNull());
+    // Leaving the page says so.
+    await press('Done');
+    await waitFor(() => expect(sent.filter((s) => s.what === 'POST pages/p1/caret').at(-1)!.body).toMatchObject({ gone: true }));
+    kept.mockRestore();
+  });
+
   it('D10-11-11: what is typed while the shared text is still on its way is kept and sent on top of it', async () => {
     const kept = keepFakeFetch();
     const shared = docFromText(PAGE.body, 'bridge-server');

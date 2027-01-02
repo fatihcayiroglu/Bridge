@@ -4493,6 +4493,8 @@ const translations: Record<string, string> = {
   "pg_live_together": "Typed together",
   "pg_live_loading": "Loading…",
   "pg_live_saved": "Everything is saved",
+  "pg_others_here": "Also writing here",
+  "pg_caret_at": "{name}: line {line}, column {column}",
   "pg_live_sending": "Sending…",
   "pg_live_offline": "No connection; what you type is sent once it is back",
   "pg_live_too_long": "The page cannot be this long; the last words were not saved",

@@ -346,6 +346,8 @@
     <string name="page_gone" formatted="false">Эта страница удалена, или вы больше не можете в ней писать.</string>
     <string name="page_not_sent" formatted="false">Часть написанного не удалось отправить, и она не сохранена.</string>
     <string name="page_together" formatted="false">Все на этой странице могут писать одновременно с вами.</string>
+    <string name="page_others_here" formatted="false">Здесь также пишут</string>
+    <string name="page_caret_at">%1$s: строка %2$s, столбец %3$s</string>
     <string name="page_failed" formatted="false">Не получилось. Повторите попытку чуть позже.</string>
     <string name="no_tasks" formatted="false">В этом канале пока нет задач.</string>
     <string name="task_title" formatted="false">Что нужно сделать?</string>

@@ -158,6 +158,14 @@ private struct PageWriter: View {
                     VStack(alignment: .leading) {
                         Text(status).accessibilityAddTraits(.updatesFrequently)
                         Text(String(localized: "page_together"))
+                        // D10-04-05: where the others writing in this page are, by line and column.
+                        let others = session.pageEdit?.others ?? []
+                        if !others.isEmpty {
+                            Text(String(localized: "page_others_here"))
+                            ForEach(Array(others.enumerated()), id: \.offset) { _, other in
+                                Text(String(format: String(localized: "page_caret_at"), other.name, String(other.line), String(other.column)))
+                            }
+                        }
                     }
                 }
             }

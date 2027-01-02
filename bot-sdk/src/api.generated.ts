@@ -554,6 +554,7 @@ export const OPERATIONS = {
   postChannelsCidFollow: { method: 'POST', path: "/channels/{cid}/follow", query: [], body: null },
   postChannelsCidMessagesMidCrosspost: { method: 'POST', path: "/channels/{cid}/messages/{mid}/crosspost", query: [], body: null },
   postChannelsCidPages: { method: 'POST', path: "/channels/{cid}/pages", query: [], body: 'json' },
+  postChannelsCidPagesIdCaret: { method: 'POST', path: "/channels/{cid}/pages/{id}/caret", query: [], body: 'json' },
   postChannelsCidPagesIdChanges: { method: 'POST', path: "/channels/{cid}/pages/{id}/changes", query: [], body: 'json' },
   postChannelsCidPolls: { method: 'POST', path: "/channels/{cid}/polls", query: [], body: 'json' },
   postChannelsCidTasks: { method: 'POST', path: "/channels/{cid}/tasks", query: [], body: 'json' },
@@ -1736,6 +1737,8 @@ export interface Operations {
   postChannelsCidMessagesMidCrosspost: { params: { cid: string | number; mid: string | number }; query: Record<string, never>; body: unknown; bodyRequired: false; response: unknown };
   /** POST /channels/{cid}/pages: Write a new page */
   postChannelsCidPages: { params: { cid: string | number }; query: Record<string, never>; body: { title: string; body: string }; bodyRequired: true; response: Schemas["ChannelPage"] };
+  /** POST /channels/{cid}/pages/{id}/caret: Where a writer's caret is in a page typed together (D10-04-05); the channel's room hears it with who it is, nothing is kept */
+  postChannelsCidPagesIdCaret: { params: { cid: string | number; id: string | number }; query: Record<string, never>; body: { replica: string; at?: Array<unknown> | null; gone?: boolean }; bodyRequired: true; response: void };
   /** POST /channels/{cid}/pages/{id}/changes: Changes typed on a device, taken in in the server's order; the rules of the channel hold for the text that comes out */
   postChannelsCidPagesIdChanges: { params: { cid: string | number; id: string | number }; query: Record<string, never>; body: { replica: string; since: number; ops: Array<{ [key: string]: unknown }>; title?: string; tags?: Array<string> }; bodyRequired: true; response: { seq?: number; version?: number; title?: string; tags?: Array<string>; missed?: Array<{ [key: string]: unknown }> } };
   /** POST /channels/{cid}/polls: Anket oluştur */

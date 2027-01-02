@@ -2056,6 +2056,8 @@ pub enum Msg {
     PageGone,
     PageNotSent,
     PageTogether,
+    PageOthersHere,
+    PageCaretAt,
     OfflineWaiting,
     PhoneServerAddress,
     PhoneAddressPlain,
@@ -2144,7 +2146,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 2105] = [
+pub static CATALOG: [Entry; 2107] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -34556,6 +34558,38 @@ pub static CATALOG: [Entry; 2105] = [
             "Todos nesta página podem digitar ao mesmo tempo que você.",
             "Alle auf dieser Seite können gleichzeitig mit dir schreiben.",
             "Tout le monde sur cette page peut écrire en même temps que toi.",
+        ],
+    ),
+    e(
+        Msg::PageOthersHere,
+        None,
+        [
+            "Burada yazan diğerleri",
+            "Also writing here",
+            "También escriben aquí",
+            "Здесь также пишут",
+            "ここで書いているほかの人",
+            "여기서 함께 쓰는 사람",
+            "也在这里编辑",
+            "Também escrevendo aqui",
+            "Schreiben auch hier",
+            "Écrivent aussi ici",
+        ],
+    ),
+    e(
+        Msg::PageCaretAt,
+        None,
+        [
+            "{name}: {line}. satır, {column}. sütun",
+            "{name}: line {line}, column {column}",
+            "{name}: línea {line}, columna {column}",
+            "{name}: строка {line}, столбец {column}",
+            "{name}：{line} 行 {column} 列",
+            "{name}: {line}행 {column}열",
+            "{name}：第 {line} 行，第 {column} 列",
+            "{name}: linha {line}, coluna {column}",
+            "{name}: Zeile {line}, Spalte {column}",
+            "{name} : ligne {line}, colonne {column}",
         ],
     ),
     e(

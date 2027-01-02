@@ -13,9 +13,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use bridge_mobile::{
     Answer, Attached, Bridge, CallEnd, Changed, Delivery, Entered, EventRow, GamePress,
-    InboxFilter, Line, Link, Opened, PackageWhole, PageEditStatus, Paired, Picture, Place,
-    PlayNotice, PushService, RingEnd, RingPhase, RoundPhase, SealedStanding, SealedTrust, Stage,
-    Trouble, Vault, VaultError, VideoCodec, Watcher, opened_notice,
+    InboxFilter, Line, Link, Opened, OtherWriter, PackageWhole, PageEditStatus, Paired, Picture,
+    Place, PlayNotice, PushService, RingEnd, RingPhase, RoundPhase, SealedStanding, SealedTrust,
+    Stage, Trouble, Vault, VaultError, VideoCodec, Watcher, opened_notice,
 };
 use bridge_net::{Api, Realtime, random_id};
 use tokio::sync::mpsc;
@@ -5027,6 +5027,65 @@ async fn a_phone_and_another_device_write_one_page_together() {
         .await
         .unwrap();
     assert_eq!(kept.body, ">> Merhaba dünya 🌍");
+
+    // D10-04-05: Ben's caret, after "Merhaba" on the other device, is shown on the phone by line and column; the
+    // phone's own caret reaches the room too.
+    desk.tell_caret(&ben.api, &ben.token, Some(desk.anchor(10).as_ref()))
+        .await
+        .unwrap();
+    eventually(&mut told_a, || {
+        phone_a.page_editing().is_some_and(|v| {
+            v.others
+                == [OtherWriter {
+                    name: "ben Çağrı".into(),
+                    line: 1,
+                    column: 11,
+                }]
+        })
+    })
+    .await;
+    // Text typed before it moves the caret along with its letter.
+    assert!(desk.edit("🙂\n>> Merhaba dünya 🌍"));
+    // The room says the page changed: the phone, which sent nothing since, takes it in from there.
+    let (sent, _) = desk.flush(&ben.api, &ben.token).await;
+    assert_eq!(sent, bridge_net::live_page::LiveStatus::Saved);
+    eventually(&mut told_a, || {
+        phone_a.page_editing().is_some_and(|v| {
+            v.text == "🙂\n>> Merhaba dünya 🌍"
+                && v.others
+                    .first()
+                    .is_some_and(|w| (w.line, w.column) == (2, 11))
+        })
+    })
+    .await;
+    // The phone's caret is told half a second after it rests: Ben's device reads it from the room as a third device.
+    let (phone_c, mut told_c) = phone(&base, &Arc::new(Keys::default()));
+    phone_c
+        .sign_in(ben.name.clone(), ben.password.clone())
+        .await
+        .unwrap();
+    eventually(&mut told_c, || phone_c.link() == Link::Online).await;
+    phone_c
+        .open_page(channel.id.clone(), page.id.clone())
+        .await
+        .unwrap();
+    let text = phone_a.page_editing().unwrap().text;
+    phone_a.edit_page(text, Some(3)).await.unwrap();
+    eventually(&mut told_c, || {
+        phone_c.page_editing().is_some_and(|v| {
+            v.others
+                .iter()
+                .any(|w| w.name == "ada Çağrı" && (w.line, w.column) == (2, 1))
+        })
+    })
+    .await;
+    desk.tell_caret(&ben.api, &ben.token, None).await.unwrap();
+    eventually(&mut told_a, || {
+        phone_a.page_editing().is_some_and(|v| v.others.is_empty())
+    })
+    .await;
+    phone_c.close_page().await;
+    phone_c.sign_out().await.unwrap();
 
     // A new title goes after the words; Ben reads it.
     phone_a.retitle_page("Plan 2027".into()).await.unwrap();

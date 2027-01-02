@@ -12222,6 +12222,62 @@ paths:
         429:
           description: Too many changes
       operationId: post_channels_cid_pages_id_changes
+  /channels/{cid}/pages/{id}/caret:
+    post:
+      tags:
+      - Pages
+      summary: Where a writer's caret is in a page typed together (D10-04-05); the channel's room hears it with who it is, nothing is kept
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: cid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - replica
+              properties:
+                replica:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{4,32}$
+                at:
+                  description: The letter the caret follows, as [replica, counter], or null at the start
+                  nullable: true
+                  type: array
+                  minItems: 2
+                  maxItems: 2
+                  items: {}
+                gone:
+                  type: boolean
+                  description: The writer left the page; instead of at
+      responses:
+        204:
+          description: Heard by the channel's room
+        400:
+          description: replica and at, or gone
+        401:
+          description: Not signed in
+        403:
+          description: Not a member, timed out, or without the permission for it here
+        404:
+          description: Not found
+        409:
+          description: CHANNEL_ENCRYPTED
+        429:
+          description: Too many
+      operationId: post_channels_cid_pages_id_caret
   /channels/{cid}/pages/{id}/versions:
     get:
       tags:

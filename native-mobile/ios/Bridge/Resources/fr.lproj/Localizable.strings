@@ -344,6 +344,8 @@
 "page_gone" = "Cette page n’existe plus, ou tu ne peux plus y écrire.";
 "page_not_sent" = "Une partie de ce que tu as saisi n’a pas pu être envoyée et n’a pas été conservée.";
 "page_together" = "Tout le monde sur cette page peut écrire en même temps que toi.";
+"page_others_here" = "Écrivent aussi ici";
+"page_caret_at" = "%1$@ : ligne %2$@, colonne %3$@";
 "page_failed" = "Cela n’a pas fonctionné. Réessayez dans un instant.";
 "no_tasks" = "Il n’y a pas encore de tâche dans ce salon.";
 "task_title" = "Que faut-il faire ?";

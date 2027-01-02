@@ -346,6 +346,8 @@
     <string name="page_gone" formatted="false">This page is gone, or you can no longer write in it.</string>
     <string name="page_not_sent" formatted="false">Some of what you typed could not be sent, so it was not kept.</string>
     <string name="page_together" formatted="false">Everyone in this page can type at the same time as you.</string>
+    <string name="page_others_here" formatted="false">Also writing here</string>
+    <string name="page_caret_at">%1$s: line %2$s, column %3$s</string>
     <string name="page_failed" formatted="false">That did not work. Try again in a moment.</string>
     <string name="no_tasks" formatted="false">There are no tasks in this channel yet.</string>
     <string name="task_title" formatted="false">What is to be done?</string>

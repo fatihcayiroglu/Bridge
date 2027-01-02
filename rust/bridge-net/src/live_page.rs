@@ -212,6 +212,11 @@ impl LivePage {
         &self.page_id
     }
 
+    /// The name of this editing session, as its changes and its caret are told.
+    pub fn replica(&self) -> &str {
+        &self.replica
+    }
+
     pub fn channel_id(&self) -> &str {
         &self.channel_id
     }
@@ -282,6 +287,36 @@ impl LivePage {
             None => was.min(len).min(if was == 0 { 0 } else { len }),
             Some(id) => index_of_id(&self.doc, id).map_or(was.min(len), |i| (i + 1).min(len)),
         }
+    }
+
+    /// Where a caret that follows `anchor` is now, as `placeOf` in the web's live-page.ts: after the letter when it is
+    /// there, where it stood when it was deleted, at the start for none; `None` when this device has not heard of it.
+    pub fn caret_of(&self, anchor: Option<&CharId>) -> Option<usize> {
+        let Some(id) = anchor else { return Some(0) };
+        let at = index_of_id(&self.doc, id)?;
+        Some(if id_at(&self.doc, at).as_ref() == Some(id) {
+            at + 1
+        } else {
+            at
+        })
+    }
+
+    /// D10-04-05: tells the channel's room where this session's caret is (the letter it follows, or the start), or,
+    /// with `gone`, that it left the page. Nothing of it is kept.
+    pub async fn tell_caret(
+        &self,
+        api: &Api,
+        token: &str,
+        caret: Option<Option<&CharId>>,
+    ) -> Result<()> {
+        let path = Self::path(&self.channel_id, &self.page_id, "caret");
+        let body = match caret {
+            Some(at) => json!({ "replica": self.replica, "at": at }),
+            None => json!({ "replica": self.replica, "gone": true }),
+        };
+        api.mutate::<Value>(Method::POST, &path, token, body)
+            .await
+            .map(|_| ())
     }
 
     fn took(&mut self, version: Option<u32>, title: Option<String>, tags: Option<Vec<String>>) {

@@ -259,6 +259,18 @@ private fun PageWriter(scope: CoroutineScope, session: Session, channelId: Strin
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
                 Text(stringResource(R.string.page_together), style = MaterialTheme.typography.labelSmall)
+                // D10-04-05: where the others writing in this page are, by line and column.
+                val others = edit?.others.orEmpty()
+                if (others.isNotEmpty()) {
+                    Text(stringResource(R.string.page_others_here), style = MaterialTheme.typography.labelSmall)
+                    others.forEach { other ->
+                        Text(
+                            stringResource(R.string.page_caret_at, other.name, other.line.toString(), other.column.toString()),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         },
         confirmButton = { TextButton(onClick = done) { Text(stringResource(R.string.close)) } },

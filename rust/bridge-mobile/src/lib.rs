@@ -64,7 +64,7 @@ pub use notices::Notices;
 pub use packages::{
     MyPackage, PHONE_PACKAGE_KINDS, PackageRow, PackageShelf, PackageView, PackageWhole,
 };
-pub use page_edit::{PageEditStatus, PageEditView};
+pub use page_edit::{OtherWriter, PageEditStatus, PageEditView};
 pub use pairing::{PairAsk, PairOffer, Paired};
 pub use people::{AskRow, BlockedRow, FriendRow, PeopleView, Presence};
 pub use pictures::{PICTURES_AT_MOST, Picture};
