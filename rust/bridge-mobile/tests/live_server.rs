@@ -4083,6 +4083,122 @@ async fn two_phones_race_mini_karts_on_a_track_their_community_drew() {
     phone_b.sign_out().await.unwrap();
 }
 
+/// D10-20-02: a community builds a Last One Standing floor with gaps from the start; a phone lists it for that game only,
+/// and two phones run a round on it against a real server.
+#[tokio::test]
+async fn two_phones_run_last_one_standing_on_a_floor_their_community_built() {
+    let base = base();
+    let ada = person(&base, "ada").await;
+    let ben = person(&base, "ben").await;
+    let server = ada.api.create_server(&ada.token, "Zemin").await.unwrap();
+    let voice = ada
+        .api
+        .create_channel_of_kind(&ada.token, &server.id, "Mavi", "voice")
+        .await
+        .unwrap();
+    let code = ada.api.create_invite(&ada.token, &server.id).await.unwrap();
+    ben.api.use_invite(&ben.token, &code).await.unwrap();
+    // Twelve rows, the four corners cut out: a cross of eighty tiles.
+    let rows: Vec<String> = (0..12)
+        .map(|j| {
+            (0..12)
+                .map(|i| {
+                    let cut = (i < 4 || i > 7) && (j < 4 || j > 7);
+                    if cut { '.' } else { '#' }
+                })
+                .collect()
+        })
+        .collect();
+    let floor =
+        serde_json::json!({ "game": "last-one-standing", "name": "Crossroads", "rows": rows });
+    let course = ada
+        .api
+        .create_game_course(&ada.token, &server.id, &floor)
+        .await
+        .unwrap();
+    let cut = serde_json::json!({ "game": "last-one-standing", "name": "Cut", "rows": rows.iter().enumerate()
+        .map(|(j, r)| if j == 5 { ".".repeat(12) } else { r.clone() }).collect::<Vec<_>>() });
+    assert!(
+        ada.api
+            .create_game_course(&ada.token, &server.id, &cut)
+            .await
+            .is_err(),
+        "a floor cut in two is refused"
+    );
+    let (phone_a, mut told_a) = phone(&base, &Arc::new(Keys::default()));
+    let (phone_b, mut told_b) = phone(&base, &Arc::new(Keys::default()));
+    phone_a
+        .sign_in(ada.name.clone(), ada.password.clone())
+        .await
+        .unwrap();
+    phone_b
+        .sign_in(ben.name.clone(), ben.password.clone())
+        .await
+        .unwrap();
+    eventually(&mut told_a, || phone_a.link() == Link::Online).await;
+    eventually(&mut told_b, || phone_b.link() == Link::Online).await;
+    assert!(
+        phone_b
+            .courses_for_game(server.id.clone(), "mini-kart-racing".into())
+            .await
+            .unwrap()
+            .is_empty(),
+        "a floor is no track"
+    );
+    let courses = phone_b
+        .courses_for_game(server.id.clone(), "last-one-standing".into())
+        .await
+        .unwrap();
+    assert_eq!(courses.len(), 1);
+    assert_eq!(courses[0].id, course.id);
+    assert_eq!(courses[0].name, "Crossroads");
+
+    phone_a
+        .enter_world(server.id.clone(), voice.id.clone())
+        .await
+        .unwrap();
+    eventually(&mut told_a, || phone_a.play().stage == Stage::World).await;
+    phone_b
+        .enter_world(server.id.clone(), voice.id.clone())
+        .await
+        .unwrap();
+    eventually(&mut told_b, || phone_b.play().stage == Stage::World).await;
+    phone_a.go_to_game("last-one-standing".into(), false);
+    after_walking(&mut told_a, || phone_a.play().stage == Stage::Game).await;
+    phone_b.go_to_game("last-one-standing".into(), false);
+    after_walking(&mut told_b, || phone_b.play().stage == Stage::Game).await;
+    eventually(&mut told_a, || {
+        phone_a
+            .play()
+            .playing
+            .is_some_and(|m| m.players.len() == 2 && m.can_choose_course)
+    })
+    .await;
+    assert!(
+        !phone_b.play().playing.unwrap().can_choose_course,
+        "only the host chooses"
+    );
+
+    phone_a.start_round_on(Some(course.id.clone()));
+    eventually(&mut told_b, || {
+        phone_b.play().playing.is_some_and(|m| {
+            m.phase == RoundPhase::Playing && m.course.as_deref() == Some("Crossroads")
+        })
+    })
+    .await;
+    eventually(&mut told_a, || {
+        phone_a
+            .play()
+            .playing
+            .is_some_and(|m| m.course.as_deref() == Some("Crossroads"))
+    })
+    .await;
+    phone_a.leave_world();
+    phone_b.leave_world();
+    phone_a.sign_out().await.unwrap();
+    phone_b.sign_out().await.unwrap();
+}
+
 /// A picture as libvpx would write it, the frame's number inside: one that stands for itself begins with the key
 /// frame's start code and size, as the server's reader looks for them.
 fn vp8_picture(n: u32, whole: bool) -> Vec<u8> {

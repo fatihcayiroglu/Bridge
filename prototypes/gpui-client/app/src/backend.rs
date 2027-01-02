@@ -3785,6 +3785,7 @@ async fn social_exec(
             result: match game {
                 "parkour-party" => api.parkour_courses(token, &server_id).await,
                 "mini-kart-racing" => api.kart_courses(token, &server_id).await,
+                "last-one-standing" => api.floor_courses(token, &server_id).await,
                 _ => api.game_courses(token, &server_id).await,
             }
             .map_err(|e| err_text(&e)),
