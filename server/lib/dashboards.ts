@@ -17,7 +17,6 @@ export type TileKind = (typeof TILE_KINDS)[number];
 export interface Tile { id: string; kind: TileKind; days?: (typeof DAYS)[number]; top?: number; channelId?: string; text?: string }
 
 const ID = /^[a-z0-9]{1,12}$/;
-// eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 
 /** The name of a dashboard, trimmed; null when it cannot be one. */
