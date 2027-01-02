@@ -270,6 +270,34 @@ describe('the player', () => {
     expect(ctx.started.map(s => s.freq)).toEqual(cueScore('message').notes.map(n => n.freq));
   });
 
+  it('restores notification sounds on the next gesture after the browser closes AudioContext', () => {
+    const retired = fakeContext('running');
+    const fresh = fakeContext('running');
+    const context = vi.fn()
+      .mockReturnValueOnce(retired)
+      .mockReturnValueOnce(fresh);
+    const recovering = new CuePlayer({
+      context,
+      prefs: () => kept,
+      device: () => currentDevice,
+      now: () => now,
+    });
+
+    recovering.unlock();
+    expect(context).toHaveBeenCalledTimes(1);
+    retired.state = 'closed';
+    // Events arriving before the next gesture remain silent; do not attempt
+    // to play on the closed context or bypass the browser's autoplay rules.
+    recovering.cue({ kind: 'message' }, 'Before the gesture');
+    expect(retired.started).toHaveLength(0);
+
+    recovering.unlock();
+    expect(context).toHaveBeenCalledTimes(2);
+    recovering.cue({ kind: 'connectBack' }, 'Connected again');
+    expect(fresh.started).toHaveLength(cueScore('connectBack').notes.length);
+    expect(retired.started).toHaveLength(0);
+  });
+
   it('shows without saying, or says without showing, as asked', () => {
     kept = prefs({ show: false });
     player.cue({ kind: 'connectLost' }, 'Connection lost');
@@ -304,6 +332,34 @@ describe('the player', () => {
     expect(ctx.started).toHaveLength(4 * pass);
     vi.advanceTimersByTime(RING_MAX_MS);
     expect(player.ringing).toBeNull();
+  });
+
+  it('moves an unanswered call to the fresh AudioContext after a device reset', () => {
+    const retired = fakeContext('running');
+    const fresh = fakeContext('running');
+    const context = vi.fn()
+      .mockReturnValueOnce(retired)
+      .mockReturnValueOnce(fresh);
+    const recovering = new CuePlayer({
+      context,
+      prefs: () => kept,
+      device: () => currentDevice,
+      now: () => now,
+    });
+    recovering.unlock();
+    recovering.startRing('reset-call', 'Ada is calling');
+    const pass = cueScore('call').notes.length;
+    expect(retired.started).toHaveLength(pass);
+
+    retired.state = 'closed';
+    recovering.unlock();
+    expect(context).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(2000);
+    expect(retired.started).toHaveLength(pass);
+    expect(fresh.started).toHaveLength(pass);
+    recovering.stopRing('reset-call');
+    vi.advanceTimersByTime(2000);
+    expect(fresh.started).toHaveLength(pass);
   });
 
   it('stops ringing at once when the sound of calls is turned off', () => {
