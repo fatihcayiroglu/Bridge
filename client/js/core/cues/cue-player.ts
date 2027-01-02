@@ -117,15 +117,10 @@ export class CuePlayer {
       // Settings may change while a call is ringing. Re-evaluate the same
       // priority-contact, DND and quiet-hours policy used for its first ring.
       const again = this.deps.prefs();
-      const at = this.deps.now();
-      const allowed = this.gate.decide(
-        { kind: 'call', from: opts.from },
-        again,
-        this.deps.device(),
-        at,
-        new Date(at),
-        this.deps.priority(),
-      ).sound;
+      // Ring repeats must not consume CueGate's shared notification burst budget.
+      // A call only needs its live sound setting and attention policy rechecked.
+      const allowed = again.sound.call && again.volume > 0
+        && !silencedFor(this.deps.device(), opts.from, this.deps.priority(), new Date(this.deps.now()));
       if (!allowed) {
         stopPass(); // also cancel notes still scheduled by the previous pass
         return;
