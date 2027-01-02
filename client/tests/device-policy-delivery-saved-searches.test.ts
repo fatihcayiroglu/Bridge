@@ -119,6 +119,41 @@ describe('cihaz politikası kalıcılığı', () => {
     expect(loadNotificationDevicePolicy()).toEqual(DEFAULT_NOTIFICATION_DEVICE_POLICY);
   });
 
+  it('localStorage özellik erişimi engellense bile tercihleri okuyup kaydedebilir', async () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    const { posts } = installServiceWorker();
+    try {
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        get: () => { throw new DOMException('Storage denied', 'SecurityError'); },
+      });
+      expect(loadNotificationDevicePolicy()).toEqual(DEFAULT_NOTIFICATION_DEVICE_POLICY);
+      await expect(saveNotificationDevicePolicy(policy({ dnd: true }))).resolves.toBeUndefined();
+      expect(posts).toEqual([{
+        type: 'SET_NOTIFICATION_POLICY',
+        notificationPolicy: policy({ dnd: true }),
+      }]);
+    } finally {
+      if (original) Object.defineProperty(globalThis, 'localStorage', original);
+      else Reflect.deleteProperty(globalThis, 'localStorage');
+    }
+  });
+
+  it('serviceWorker property erişimi engellense bile kaydetme tamamlanır', async () => {
+    const original = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+    try {
+      Object.defineProperty(navigator, 'serviceWorker', {
+        configurable: true,
+        get: () => { throw new DOMException('Worker denied', 'SecurityError'); },
+      });
+      await expect(saveNotificationDevicePolicy(policy({ dnd: true }))).resolves.toBeUndefined();
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).dnd).toBe(true);
+    } finally {
+      if (original) Object.defineProperty(navigator, 'serviceWorker', original);
+      else Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
+  });
+
   it('kaydedilen politika okunurken yeniden normalize edilir', () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ dnd: true, quietEnabled: true, quietStart: '99:99', quietEnd: '07:30' }));
 
@@ -159,6 +194,31 @@ describe('cihaz politikası kalıcılığı', () => {
     });
     await saveNotificationDevicePolicy(policy());
     expect(waitingPosts).toHaveLength(1);
+  });
+
+  it('kayıtsız Service Worker için hiç çözümlenmeyen ready sözünü beklemez', async () => {
+    const getRegistration = vi.fn(async () => undefined);
+    installServiceWorker({
+      controller: null,
+      getRegistration,
+      ready: new Promise(() => { /* never settles without an active registration */ }),
+    });
+    await expect(saveNotificationDevicePolicy(policy({ quietEnabled: true }))).resolves.toBeUndefined();
+    expect(getRegistration).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).quietEnabled).toBe(true);
+  });
+
+  it('mevcut Service Worker denetleyicisine ready beklemeden aktarır', async () => {
+    const sent: unknown[] = [];
+    const getRegistration = vi.fn();
+    installServiceWorker({
+      controller: { postMessage: (message: unknown) => sent.push(message) },
+      getRegistration,
+      ready: new Promise(() => { /* must not be awaited */ }),
+    });
+    await expect(saveNotificationDevicePolicy(policy({ dnd: true }))).resolves.toBeUndefined();
+    expect(getRegistration).not.toHaveBeenCalled();
+    expect(sent).toEqual([{ type: 'SET_NOTIFICATION_POLICY', notificationPolicy: policy({ dnd: true }) }]);
   });
 
   it('Service Worker yoksa, hazır değilse veya hiç worker yoksa kayıt yine de tamamlanır', async () => {
