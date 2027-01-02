@@ -4254,8 +4254,9 @@ impl AppState {
             }
             NetEvent::VoicePeople { attempt, people } => {
                 if attempt == self.voice_attempt && self.voice_connected() {
+                    // cue_voice_people owns the roster update and compares it to the
+                    // previous snapshot before emitting join/leave announcements.
                     self.cue_voice_people(attempt, &people);
-                    self.voice_people = people;
                 }
                 vec![]
             }
