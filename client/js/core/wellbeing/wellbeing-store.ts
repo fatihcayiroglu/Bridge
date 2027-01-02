@@ -73,12 +73,24 @@ export function normalizePriority(value: unknown): string[] {
 export const loadPriority = (): string[] => normalizePriority(read(PRIORITY_KEY));
 
 async function tellWorker(ids: string[]): Promise<void> {
-  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
   try {
-    const reg = await navigator.serviceWorker.ready;
-    const target = navigator.serviceWorker.controller ?? reg.active ?? reg.waiting;
-    target?.postMessage({ type: 'SET_PRIORITY_CONTACTS', ids });
-  } catch { /* no service worker here */ }
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    const sw = navigator.serviceWorker;
+    if (!sw) return;
+    const message = { type: 'SET_PRIORITY_CONTACTS', ids };
+
+    // A controlling worker can receive the list immediately. When there is
+    // no registered worker, serviceWorker.ready never resolves; saving a
+    // priority contact must not wait forever for a future installation.
+    if (sw.controller) {
+      sw.controller.postMessage(message);
+      return;
+    }
+    const reg = typeof sw.getRegistration === 'function'
+      ? await sw.getRegistration()
+      : await sw.ready;
+    (reg?.active ?? reg?.waiting)?.postMessage(message);
+  } catch { /* no worker, blocked API or denied permission */ }
 }
 
 export async function savePriority(ids: unknown): Promise<string[]> {
